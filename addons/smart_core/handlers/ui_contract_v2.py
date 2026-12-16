@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v272"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v273"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -975,7 +975,7 @@ class UiContractV2Handler(BaseIntentHandler):
         # including entry-contract re-resolution and orchestration overlays.
         self.env = projection_env
         self.su_env = projection_su_env
-        self._request_carrier = RequestScopedCarrier(self.env)
+        self._request_carrier = RequestScopedCarrier(self.env, reuse_relation_facts=initialize_create)
         cache_model = str(params.get("model") or ui_params.get("model") or "").strip()
         action_id, _action_error = parse_positive_int(
             params.get("action_id") or params.get("actionId") or ui_params.get("action_id"),

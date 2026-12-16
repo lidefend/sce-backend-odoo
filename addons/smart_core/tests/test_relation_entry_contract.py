@@ -86,6 +86,102 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assembler = assembler_cls.__new__(assembler_cls)
         self.assembler.env = {}
 
+    def test_pilot_relation_facts_remain_bound_to_the_original_actor_environment(self):
+        from odoo.addons.smart_core.core.native_view_parsed_cache import RequestScopedCarrier
+
+        cursor = types.SimpleNamespace(closed=False)
+        scope = {"allowed_company_ids": [7, 8], "current_project_id": 12}
+        env = types.SimpleNamespace(uid=17, su=False, cr=cursor, context=scope)
+        carrier = RequestScopedCarrier(env, reuse_relation_facts=True)
+        model_access, inline_creates = carrier.relation_facts(env)
+        model_access[("x.related", "read")] = True
+        inline_creates[("x.related", True)] = {"enabled": True}
+        for overrides in (
+            {}, {"uid": 18}, {"su": True}, {"cr": types.SimpleNamespace(closed=False)},
+            {"context": {**scope, "allowed_company_ids": [8, 7]}},
+            {"context": {**scope, "current_project_id": 30}},
+        ):
+            other = types.SimpleNamespace(**{**vars(env), **overrides})
+            self.assertIsNone(carrier.relation_facts(other))
+        self.assertIsNone(RequestScopedCarrier(env).relation_facts(env))
+        self.assertEqual(RequestScopedCarrier(env, reuse_relation_facts=True).relation_facts(env), ({}, {}))
+        cursor.closed = True
+        self.assertIsNone(carrier.relation_facts(env))
+        carrier.close()
+        self.assertEqual((model_access, inline_creates), ({}, {}))
+
+    def test_relation_passes_reuse_target_acl_but_still_check_each_source_field(self):
+        from odoo.addons.smart_core.core.native_view_parsed_cache import RequestScopedCarrier
+
+        class Environment(dict):
+            cr = types.SimpleNamespace(closed=False)
+            uid = 17
+            su = False
+            user = types.SimpleNamespace(groups_id=types.SimpleNamespace(ids=[]))
+            context = {"allowed_company_ids": [7]}
+
+        field_names = ("first_id", "second_id")
+        source = types.SimpleNamespace(
+            _fields={name: types.SimpleNamespace(type="many2one", comodel_name="x.related") for name in field_names},
+            check_field_access_rights=Mock(return_value=True),
+        )
+        target = types.SimpleNamespace(
+            _rec_name="name",
+            check_access_rights=Mock(side_effect=lambda op, **_kw: op != "unlink"),
+            fields_get=Mock(return_value={"name": {"required": True}, "company_id": {"required": True}}),
+            default_get=Mock(return_value={"company_id": 7}),
+        )
+        env = Environment({"x.master": source, "x.related": target, "ir.ui.menu": Mock(_visible_menu_ids=Mock(return_value=[]))})
+        self.assembler.env = env
+        self.assembler.include_relation_search_dialogs = False
+        carrier = RequestScopedCarrier(env, reuse_relation_facts=True)
+        declaration = {"fields": {name: {"type": "many2one", "relation": "x.related"} for name in field_names}, "views": {}}
+        first, second = copy.deepcopy(declaration), copy.deepcopy(declaration)
+        with patch.object(self.assembler, "_relation_open_authority", return_value=(set(), {})):
+            self.assembler._inject_relation_entry_contract(first, "x.master", carrier=carrier)
+            self.assembler._inject_relation_entry_contract(second, "x.master", carrier=carrier)
+        self.assertEqual(first, second)
+        self.assertEqual(target.check_access_rights.call_count, 4)
+        self.assertEqual(source.check_field_access_rights.call_count, 4)
+        target.default_get.assert_called_once_with(["company_id"])
+        first["fields"]["first_id"]["relation_entry"]["inline_create"]["name_field"] = "changed"
+        self.assertEqual(second["fields"]["first_id"]["relation_entry"]["inline_create"]["name_field"], "name")
+
+    def test_relation_authority_does_not_memoize_acl_errors_or_partial_defaults(self):
+        source = types.SimpleNamespace(
+            _fields={"related_id": types.SimpleNamespace(type="many2one", comodel_name="x.related")},
+            check_field_access_rights=Mock(return_value=True),
+        )
+        target = types.SimpleNamespace(
+            _rec_name="name",
+            check_access_rights=Mock(side_effect=[True, RuntimeError("read ACL unavailable"), True, True, True]),
+            fields_get=Mock(return_value={"name": {"required": True}, "company_id": {"required": True}}),
+            default_get=Mock(side_effect=[RuntimeError("defaults unavailable"), {"company_id": 7}, {}]),
+        )
+        self.assembler.env = {"x.master": source, "x.related": target}
+        model_access = {}
+        failed = self.assembler._native_relation_field_authority("x.master", "related_id", "x.related", model_access)
+        self.assertEqual(failed["source_authority"]["target_access"], dict.fromkeys(("read", "create", "write", "unlink"), False))
+        self.assertEqual(model_access, {("x.related", "read"): True})
+        recovered = self.assembler._native_relation_field_authority("x.master", "related_id", "x.related", model_access)
+        self.assertTrue(recovered["can_create"])
+
+        inline_creates = {}
+        base = {"model": "x.related", "can_read": True, "can_create": True}
+        def inline(defaults=None):
+            descriptor = {"relation": "x.related", "widget_options": {"relation_entry": {"default_vals": defaults or {}}}}
+            return self.assembler._build_relation_entry_for_field(
+                "related_id", descriptor, base, "x.master", model_access=model_access,
+                inline_creates=inline_creates, include_search_dialog=False,
+            )["inline_create"]
+
+        self.assertFalse(inline()["enabled"])
+        self.assertEqual(inline_creates, {})
+        self.assertTrue(inline()["enabled"])
+        self.assertTrue(inline()["enabled"])
+        self.assertTrue(inline({"company_id": 7})["enabled"])
+        self.assertEqual([item.args[0] for item in target.default_get.call_args_list], [["company_id"], ["company_id"], []])
+
     def test_inline_create_requests_only_acl_filtered_required_field_metadata(self):
         relation = types.SimpleNamespace(
             _rec_name="name",
@@ -610,6 +706,35 @@ class TestRelationEntryContract(unittest.TestCase):
                     self.assertEqual(entry["action_id"], 55)
                     self.assertEqual(entry["menu_id"], 6)
                     self.assertEqual(entry["scene_key"], "entry.x.open_menu")
+
+    def test_request_scene_index_preserves_raw_admission_and_ambiguity(self):
+        from odoo.addons.smart_core.delivery import runtime_route_authority
+        from odoo.addons.smart_core.handlers import ui_contract_v2_authority
+
+        good = {"scene_key": "good", "action_id": 10, "menu_id": 2, "model": "x.related"}
+        restricted = {**good, "scene_key": "restricted", "action_id": 11}
+        ambiguous = {**good, "scene_key": "ambiguous", "action_id": 12}
+        authority = {
+            "primary_actions": [good, restricted, ambiguous],
+            "contextual_actions": [
+                {**restricted, "context_requirements": {"id": True}},
+                {**ambiguous, "action_id": 13},
+                {**good, "action_id": 14, "allowed": False},
+            ],
+        }
+        keys = {10: "good", 11: "restricted", 12: "ambiguous"}
+        request_rows = {}
+        with patch.object(
+            ui_contract_v2_authority, "native_relation_scene_key", side_effect=lambda _env, action, _menu: keys[action],
+        ), patch.object(runtime_route_authority, "published_route_authority", return_value=authority) as load:
+            for action, model, expected in (
+                (10, "x.related", "good"), (11, "x.related", ""), (12, "x.related", ""), (10, "x.other", ""),
+            ):
+                result = ui_contract_v2_authority.published_relation_create_scene_key(
+                    self.assembler.env, action, 2, model, scene_rows=request_rows,
+                )
+                self.assertEqual(result, expected)
+            self.assertEqual(load.call_count, 1)
 
     def test_routed_create_checks_the_native_target_action_and_form(self):
         from odoo.addons.smart_core.app_config_engine.services.resolvers import action_resolver

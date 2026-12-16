@@ -34,7 +34,7 @@ def _context_digest(env: Any) -> tuple[tuple[str, str], ...]:
 class RequestScopedCarrier:
     """One request, one cursor, one user, one effective view context."""
 
-    def __init__(self, env: Any):
+    def __init__(self, env: Any, *, reuse_relation_facts: bool = False):
         self._owner_env = env
         self._cursor = getattr(env, "cr", None)
         self._uid = int(getattr(env, "uid", 0) or 0)
@@ -43,6 +43,10 @@ class RequestScopedCarrier:
         self._entries: "OrderedDict[tuple, dict[str, Any]]" = OrderedDict()
         self._relation_dialogs: dict[tuple, dict[str, Any]] = {}
         self._actor_fields: dict[str, dict[str, Any]] = {}
+        self._reuse_relation_facts = reuse_relation_facts and not self._su
+        self._relation_model_access: dict[tuple[str, str], bool] = {}
+        self._relation_inline_creates: dict[tuple, dict[str, Any]] = {}
+        self._relation_scene_rows: dict[str, dict] = {}
 
     def _matches(self, env: Any) -> bool:
         cursor = getattr(env, "cr", None)
@@ -89,6 +93,17 @@ class RequestScopedCarrier:
             return self._relation_dialogs
         return None
 
+    def relation_facts(self, env: Any) -> tuple[dict[tuple[str, str], bool], dict[tuple, dict[str, Any]]] | None:
+        """Share model ACLs and inline-create facts in the original actor environment."""
+        if self._reuse_relation_facts and env is self._owner_env and self._matches(env):
+            return self._relation_model_access, self._relation_inline_creates
+        return None
+
+    def relation_scene_rows(self, env: Any) -> dict[str, dict] | None:
+        if self._reuse_relation_facts and env is self._owner_env and self._matches(env):
+            return self._relation_scene_rows
+        return None
+
     def remember_actor_fields(self, env: Any, model: str, fields: dict[str, Any]) -> None:
         if not self._su and env is self._owner_env and self._matches(env):
             try:
@@ -106,6 +121,9 @@ class RequestScopedCarrier:
         self._entries.clear()
         self._relation_dialogs.clear()
         self._actor_fields.clear()
+        self._relation_model_access.clear()
+        self._relation_inline_creates.clear()
+        self._relation_scene_rows.clear()
         self._owner_env = None
         self._cursor = None
 

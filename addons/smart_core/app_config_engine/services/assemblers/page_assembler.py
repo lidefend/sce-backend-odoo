@@ -549,10 +549,19 @@ class PageAssembler:
         """
         request_context = (
             request_context
-            if callable(getattr(request_context, "fact", None))
+            if getattr(request_context, "env", None) is self.env
+            and callable(getattr(request_context, "fact", None))
             and callable(getattr(request_context, "resolve", None))
             else None
         )
+        if request_context is not None:
+            from ....delivery.runtime_route_authority import EFFECTIVE_ROUTE_AUTHORITY_FACT
+
+            fact = request_context.fact(EFFECTIVE_ROUTE_AUTHORITY_FACT)
+            if not isinstance(getattr(fact, "value", None), dict):
+                # An in-flight publication build may itself assemble a page.
+                # Use the ordinary authority path until it has a final fact.
+                request_context = None
         model = p.get("model")
         if not model:
             # 如动作没有模型，退回诊断契约
@@ -592,8 +601,8 @@ class PageAssembler:
         }
         action_domain, action_domain_raw = self._normalize_action_domain(action, action_eval_context)
         action_context, action_context_raw = self._normalize_action_context(action, action_eval_context)
-        request_context = p.get("context") if isinstance(p.get("context"), dict) else {}
-        effective_context = self._merge_entry_context(action_context, request_context)
+        parameter_context = p.get("context") if isinstance(p.get("context"), dict) else {}
+        effective_context = self._merge_entry_context(action_context, parameter_context)
         env_context = self.env.context if isinstance(self.env.context, dict) else {}
         for key in ("current_project_id", "default_project_id", "allowed_company_ids", "lang", "tz"):
             if env_context.get(key) and key not in effective_context:
@@ -703,8 +712,8 @@ class PageAssembler:
         requested_view_raw = (
             p.get("view_id")
             or p.get("viewId")
-            or request_context.get("contract_view_id")
-            or request_context.get("requested_view_id")
+            or parameter_context.get("contract_view_id")
+            or parameter_context.get("requested_view_id")
             or env_context.get("contract_view_id")
             or env_context.get("requested_view_id")
         )
@@ -718,8 +727,8 @@ class PageAssembler:
         requested_view_type = str(
             p.get("view_type")
             or p.get("viewType")
-            or request_context.get("view_type")
-            or request_context.get("viewType")
+            or parameter_context.get("view_type")
+            or parameter_context.get("viewType")
             or env_context.get("view_type")
             or env_context.get("viewType")
             or ""
@@ -3376,13 +3385,15 @@ class PageAssembler:
         )
         dialog_required_fields = demand_declaration["dialog_required_fields"]
         relation_demand_ready_at = time.monotonic()
-        if request_context is None:
-            relation_entry_map = self._build_relation_entry_map(relation_models)
-        else:
-            relation_entry_map = self._build_relation_entry_map(
-                relation_models,
-                request_context=request_context,
-            )
+        relation_facts = carrier.relation_facts(self.env) if carrier is not None else None
+        model_access, inline_creates = relation_facts or (None, None)
+        scene_rows = carrier.relation_scene_rows(self.env) if carrier is not None else None
+        map_options = {}
+        if request_context is not None:
+            map_options["request_context"] = request_context
+        if model_access is not None:
+            map_options["model_access"] = model_access
+        relation_entry_map = self._build_relation_entry_map(relation_models, **map_options)
         relation_map_ready_at = time.monotonic()
         relation_projection_cache = {}
         projected_relation_entries = {}
@@ -3421,6 +3432,9 @@ class PageAssembler:
                     relation_projection_cache=relation_projection_cache,
                     relation_cache_key=relation_cache_key,
                     request_context=request_context,
+                    model_access=model_access,
+                    inline_creates=inline_creates,
+                    scene_rows=scene_rows,
                     include_search_dialog=(
                         str(field_name) in hierarchy_dialog_fields
                         or (
@@ -3673,6 +3687,9 @@ class PageAssembler:
         relation_projection_cache=None,
         relation_cache_key="",
         request_context=None,
+        model_access=None,
+        inline_creates=None,
+        scene_rows=None,
         include_search_dialog=True,
     ):
         entry = dict(base_entry or {})
@@ -3681,6 +3698,7 @@ class PageAssembler:
             model_name,
             field_name,
             relation,
+            model_access,
         )
         if native_relation:
             relation = native_relation["relation_model"] or relation
@@ -3833,11 +3851,12 @@ class PageAssembler:
             scene_cache_key = ("create_scene", relation, create_menu_id, create_action_id)
             if scene_cache_key not in projection_cache:
                 scene_key = published_relation_create_scene_key(
-                    self.env, create_action_id, create_menu_id, relation, request_context=request_context,
+                    self.env, create_action_id, create_menu_id, relation,
+                    request_context=request_context, scene_rows=scene_rows,
                 )
                 if not scene_key:
                     scene_result = ("", "RELATION_CREATE_SCENE_NOT_PUBLISHED")
-                elif not self._relation_target_allows_create(relation, create_action_id):
+                elif not self._relation_target_allows_create(relation, create_action_id, model_access):
                     scene_result = ("", "RELATION_CREATE_SCENE_READONLY")
                 else:
                     scene_result = (scene_key, "")
@@ -3857,17 +3876,23 @@ class PageAssembler:
             json.dumps(default_vals, sort_keys=True, separators=(",", ":"), default=str),
         )
         inline_create = projection_cache.get(inline_cache_key)
+        if not isinstance(inline_create, dict) and inline_creates is not None:
+            inline_create = inline_creates.get(inline_cache_key)
         shared_inline_key = ("inline_create", str(relation_cache_key or "").strip(), *inline_cache_key[1:])
         if not isinstance(inline_create, dict) and relation_cache_key:
             shared_inline = _RELATION_SEARCH_DIALOG_HOT_CACHE.get(shared_inline_key)
             if isinstance(shared_inline, dict):
                 inline_create = deepcopy(shared_inline)
         if not isinstance(inline_create, dict):
+            inline_options = {}
+            if inline_creates is not None:
+                inline_options["request_entry"] = (inline_creates, inline_cache_key)
             inline_create = self._build_relation_inline_create_contract(
                 relation,
                 can_read=can_read,
                 can_create=can_create,
                 default_vals=default_vals,
+                **inline_options,
             )
             projection_cache[inline_cache_key] = deepcopy(inline_create)
             if relation_cache_key:
@@ -3980,7 +4005,17 @@ class PageAssembler:
             entry["search_dialog"] = search_dialog
         return entry
 
-    def _native_relation_field_authority(self, model_name, field_name, declared_relation):
+    def _check_relation_model_access(self, model_name, operation, model_access=None, *, model=None):
+        key = (model_name, operation)
+        if model_access is not None and key in model_access:
+            return model_access[key]
+        target = model if model is not None else self.env[model_name]
+        allowed = bool(target.check_access_rights(operation, raise_exception=False))
+        if model_access is not None:
+            model_access[key] = allowed
+        return allowed
+
+    def _native_relation_field_authority(self, model_name, field_name, declared_relation, model_access=None):
         """Project relation authority from ORM/model/view facts.
 
         The returned verdict can only reduce an already-declared capability. It
@@ -4030,8 +4065,8 @@ class PageAssembler:
         try:
             target_model = self.env[relation_model]
             target_rights = {
-                operation: bool(
-                    target_model.check_access_rights(operation, raise_exception=False)
+                operation: self._check_relation_model_access(
+                    relation_model, operation, model_access, model=target_model,
                 )
                 for operation in ("read", "create", "write", "unlink")
             }
@@ -4081,12 +4116,11 @@ class PageAssembler:
             },
         }
 
-    def _relation_target_allows_create(self, relation, action_id):
+    def _relation_target_allows_create(self, relation, action_id, model_access=None):
         from ..resolvers.action_resolver import ActionResolver
 
         try:
-            model = self.env[relation]
-            if not model.check_access_rights("create", raise_exception=False):
+            if not self._check_relation_model_access(relation, "create", model_access):
                 return False
             resolver = ActionResolver(self.env)
             action = resolver.drill_down_action(resolver.resolve_action(action_id=action_id))
@@ -4235,7 +4269,9 @@ class PageAssembler:
             "source": "relation_target_native_view",
         }
 
-    def _build_relation_inline_create_contract(self, relation, *, can_read, can_create, default_vals=None):
+    def _build_relation_inline_create_contract(
+        self, relation, *, can_read, can_create, default_vals=None, request_entry=None,
+    ):
         relation = str(relation or "").strip()
         defaults = default_vals if isinstance(default_vals, dict) else {}
         if not relation or not can_read or not can_create:
@@ -4246,11 +4282,13 @@ class PageAssembler:
                 "name_field": "",
                 "reason_code": "RELATION_CREATE_FORBIDDEN",
             }
+        native_facts_loaded = True
         try:
             Model = self.env[relation]
             fields_map = Model.fields_get(attributes=["required"])
             rec_name = str(getattr(Model, "_rec_name", "") or "name").strip() or "name"
         except Exception:
+            native_facts_loaded = False
             fields_map = {}
             rec_name = "name"
         if rec_name not in fields_map and "name" in fields_map:
@@ -4268,6 +4306,7 @@ class PageAssembler:
                 if name not in {rec_name, "display_name"} and name not in defaults
             ])
         except Exception:
+            native_facts_loaded = False
             default_get_vals = {}
         unresolved_required = [
             name
@@ -4275,7 +4314,7 @@ class PageAssembler:
             if name not in {rec_name, "display_name"} and name not in defaults and name not in default_get_vals
         ]
         if not rec_name or not isinstance(descriptor, dict) or unresolved_required:
-            return {
+            inline_create = {
                 "enabled": False,
                 "create_on_no_match": False,
                 "match": "single_contains_or_exact",
@@ -4283,14 +4322,19 @@ class PageAssembler:
                 "reason_code": "RELATION_REQUIRED_FIELDS_UNRESOLVED",
                 "required_fields": unresolved_required,
             }
-        return {
-            "enabled": True,
-            "create_on_no_match": True,
-            "match": "single_contains_or_exact",
-            "name_field": rec_name,
-            "value_source": "typed_keyword",
-            "reason_code": "INLINE_CREATE_READY",
-        }
+        else:
+            inline_create = {
+                "enabled": True,
+                "create_on_no_match": True,
+                "match": "single_contains_or_exact",
+                "name_field": rec_name,
+                "value_source": "typed_keyword",
+                "reason_code": "INLINE_CREATE_READY",
+            }
+        if request_entry is not None and native_facts_loaded and isinstance(default_get_vals, dict):
+            cache, key = request_entry
+            cache[key] = deepcopy(inline_create)
+        return inline_create
 
     def _relation_open_authority(self, relation_models, *, request_context=None, resolved_actions=None):
         """Published relation open entries for the current principal.
@@ -4357,7 +4401,7 @@ class PageAssembler:
             published_open_by_model[model_name] = (int(menu_id), action)
         return published_pairs, published_open_by_model
 
-    def _build_relation_entry_map(self, relation_models, *, request_context=None):
+    def _build_relation_entry_map(self, relation_models, *, request_context=None, model_access=None):
         relation_models = sorted(str(m).strip() for m in (relation_models or []) if str(m).strip())
         if not relation_models:
             return {}
@@ -4371,19 +4415,9 @@ class PageAssembler:
             group_ids = set(record.groups_id.ids)
             return not group_ids or bool(group_ids & user_group_ids)
 
-        def _safe_can_create(model_name):
+        def _safe_can(model_name, operation):
             try:
-                return bool(self.env[model_name].check_access_rights("create", raise_exception=False))
-            except Exception:
-                return False
-        def _safe_can_read(model_name):
-            try:
-                return bool(self.env[model_name].check_access_rights("read", raise_exception=False))
-            except Exception:
-                return False
-        def _safe_can_write(model_name):
-            try:
-                return bool(self.env[model_name].check_access_rights("write", raise_exception=False))
+                return self._check_relation_model_access(model_name, operation, model_access)
             except Exception:
                 return False
         def _safe_delete_policy(model_name):
@@ -4462,9 +4496,9 @@ class PageAssembler:
                 "view_mode": str(action.view_mode or "form") if action else "form",
                 "entry_intent": "open",
                 "can_open": bool(can_open),
-                "model_write_authority": _safe_can_write(relation),
-                "can_read": _safe_can_read(relation),
-                "can_create": _safe_can_create(relation),
+                "model_write_authority": _safe_can(relation, "write"),
+                "can_read": _safe_can(relation, "read"),
+                "can_create": _safe_can(relation, "create"),
                 "delete_policy": _safe_delete_policy(relation),
                 "source": "backend_contract",
             }

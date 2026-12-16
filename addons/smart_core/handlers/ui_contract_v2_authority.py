@@ -153,15 +153,27 @@ def native_relation_scene_key(env, action_id, menu_id):
 
 
 
-def published_relation_create_scene_key(env, action_id, menu_id, relation, *, request_context=None):
+def published_relation_create_scene_key(env, action_id, menu_id, relation, *, request_context=None, scene_rows=None):
     from ..delivery.runtime_route_authority import (
+        index_published_native_scene_rows,
         published_native_scene_rows,
         published_route_authority,
     )
 
     key = native_relation_scene_key(env, action_id, menu_id)
-    authority = published_route_authority(env, request_context=request_context)
-    rows = published_native_scene_rows(authority, key) if key else {}
+    if not key:
+        return ""
+    if scene_rows is not None and request_context is None:
+        indexed = scene_rows.get("published")
+        if indexed is None:
+            authority = published_route_authority(env)
+            indexed = index_published_native_scene_rows(authority)
+            if authority:
+                scene_rows["published"] = indexed
+        rows = indexed.get(key, {})
+    else:
+        authority = published_route_authority(env, request_context=request_context)
+        rows = published_native_scene_rows(authority, key)
     row = rows.get((menu_id, action_id))
     if len(rows) != 1 or row is None or row.get("context_requirements"):
         return ""

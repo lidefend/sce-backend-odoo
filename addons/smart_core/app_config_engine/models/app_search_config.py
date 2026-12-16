@@ -726,7 +726,7 @@ class AppSearchConfig(models.Model):
             scoped_action_id = int(action_id or 0)
         except (TypeError, ValueError):
             scoped_action_id = 0
-        domain = [('model_id', '=', model_name)]
+        domain = [('model_id', '=', model_name), ('user_id', 'in', [False, self.env.uid])]
         if 'action_id' in F._fields:
             if scoped_action_id > 0:
                 domain.append(('action_id', 'in', [False, scoped_action_id]))

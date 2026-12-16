@@ -108,6 +108,14 @@ def published_native_scene_rows(authority: dict, scene_key: str) -> dict:
     return {pair: row for key, pair, row in _iter_published_native_scene_entries(authority) if key == scene_key}
 
 
+def index_published_native_scene_rows(authority: dict) -> dict:
+    """Keep raw verdicts and the same pair overwrite rule for create admission."""
+    index = {}
+    for key, pair, row in _iter_published_native_scene_entries(authority):
+        index.setdefault(key, {})[pair] = row
+    return index
+
+
 def index_published_scene_targets(authority: dict) -> dict:
     """Index the final publication verdicts, preserving ambiguity by native pair."""
     index = {}
