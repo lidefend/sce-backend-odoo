@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v272"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1608,6 +1608,24 @@ class UiContractV2Handler(BaseIntentHandler):
         action_entitlements_at = time.monotonic()
         if native_form_source:
             self._refresh_native_form_projection(source_contract)
+        native_layout_structure = None
+        if (
+            scene_native_request and scene_envelope and native_form_source and is_create_request
+            and not runtime_record_id and not onchange_authorization and not shared_source
+            and cache_key and source_token
+        ):
+            marker = source_contract["nativeFormProjection"]
+            layout_view_id = (marker.get("page") or {}).get("formViewId") or _source_view_id(source_contract)
+            if layout_view_id:
+                structure_gate = (
+                    ASSEMBLED_CONTRACT_CACHE_VERSION, client_type, delivery_profile,
+                    limit_params, negotiation["contractVersion"], scene_envelope, layout_view_id,
+                )
+                previous = (cached_source or {}).get("_native_layout_structure") or {}
+                native_layout_structure = {
+                    "previous": previous["nodes"] if previous.get("gate") == structure_gate else {},
+                    "current": {},
+                }
         draft_feedback_proof = controlled_draft_proof(source_contract)
         node_validation_proof = {}
         contract_v2 = assemble_unified_page_contract_v2(
@@ -1616,6 +1634,7 @@ class UiContractV2Handler(BaseIntentHandler):
             draft_feedback=draft_feedback_proof,
             carrier=getattr(self, "_request_carrier", None),
             node_validation_proof=node_validation_proof,
+            native_layout_structure=native_layout_structure,
             scene_envelope=scene_envelope,
             source_type=runtime_source_type,
             client_type=client_type,
@@ -1883,6 +1902,11 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         runtime_etag_slot["value"] = str((contract_v2.get("meta") or {}).get("etag") or "")
         assembled_digest_slot.update(sealed_semantic_digests(contract_v2))
+        if (native_layout_structure is not None
+                and native_layout_structure["previous"] != native_layout_structure["current"]):
+            CONTRACT_PROJECTION_HOT_CACHE.remember_native_layout(
+                cache_key, source_token, structure_gate, native_layout_structure["current"],
+            )
         runtime_sealed_at = time.monotonic()
         assembler_stages.update({
             "route_collection_presentation": int((collection_presentation_at - route_source_ready_at) * 1000),

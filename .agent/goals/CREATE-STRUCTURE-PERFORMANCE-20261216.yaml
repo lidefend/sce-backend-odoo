@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: CREATE-STRUCTURE-PERFORMANCE-20261216
+  title: Measure create structure performance against exact post-J09 main
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Isolated candidate and control performance only
+  module: [smart_core, frontend]
+  standard_vs_user_specific: shared_platform
+  baseline:
+    branch: main
+    full_sha: e2563b3359e78a787e7cd17876c620343de6ef88
+  exclusions: [full release workflow, merge, deploy, performance budget changes]

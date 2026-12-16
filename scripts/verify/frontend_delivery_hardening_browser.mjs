@@ -1570,6 +1570,11 @@ async function main() {
         if (!row || !captureFormOpenRequests) return;
         row.status = response.status();
         row.duration_ms = Date.now() - row.started_at;
+        const timing = response.headers()['server-timing'] || '';
+        row.server_stages_ms = Object.fromEntries(
+          [...timing.matchAll(/(?:^|,)[ ]*(dispatch|dispatch_handler_run|response_policy_transaction|json_response);dur=(\d+(?:\.\d+)?)(?=,|$)/g)]
+            .map(([, phase, milliseconds]) => [phase, Number(milliseconds)]),
+        );
       };
       page.on('request', onFormOpenRequest);
       page.on('response', onFormOpenResponse);

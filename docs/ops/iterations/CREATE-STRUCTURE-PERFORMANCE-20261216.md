@@ -1,0 +1,3 @@
+# Payment create structure performance pair
+
+This disposable performance branch combines the product structure commit with the merged-base readiness harness for a paired run against exact post-J09 main. The wrapper overlays just the frontend measurement harness onto the base; neither base server source nor candidate product source is replaced. Numeric headers provided by each backend are recorded when present. Conditional contract responses on the baseline do not publish Server-Timing, so detailed conditional backend phases come from the separate shell experiment and must not be attributed to this paired browser comparison.
