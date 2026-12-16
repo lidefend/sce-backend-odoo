@@ -40,6 +40,12 @@ def differences(left, right, path=()):
 
 
 def result_facts(result):
+    if isinstance(result, dict):
+        if result.get("ok") is not True:
+            reason = (result.get("error") or {}).get("reason_code") or "UNSPECIFIED"
+            print(f"PERF10_ERROR=onchange:{reason}", flush=True)
+            raise ValueError("expected successful legacy fixture operation")
+        return result
     if not result.ok:
         raise ValueError(f"expected successful fixture operation; code={result.code}")
     return {"code": result.code, "data": result.data}
