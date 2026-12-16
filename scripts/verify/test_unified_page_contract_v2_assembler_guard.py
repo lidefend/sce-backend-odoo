@@ -257,6 +257,20 @@ class CollaborationAssemblerProjectionTest(unittest.TestCase):
             )
         self.assertEqual(staged, sealed)
 
+    def test_internal_authority_assembly_has_no_delivery_seal(self) -> None:
+        source = {"model": "demo.model"}
+        public = self.assembler.assemble_unified_page_contract_v2(
+            copy.deepcopy(source), source_type="native_surface_projection",
+        )
+        authority = self.assembler.assemble_unified_page_contract_v2(
+            copy.deepcopy(source), source_type="native_surface_projection", seal_assembly=False,
+        )
+        self.assertNotIn("lifecycle", authority.get("meta", {}))
+        self.assertEqual(
+            {key: value for key, value in authority.items() if key != "meta"},
+            {key: value for key, value in public.items() if key != "meta"},
+        )
+
     def test_every_accepted_collaboration_key_is_projected(self) -> None:
         contract = {"runtimeContract": {}}
         self.assembler._inject_collaboration_runtime_contract(

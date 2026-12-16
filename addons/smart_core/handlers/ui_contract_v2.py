@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v274"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v275"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -794,6 +794,9 @@ class UiContractV2Handler(BaseIntentHandler):
                 self._request_carrier = None
             self._native_form_view_projection = None
 
+    def _builds_onchange_authority_only(self) -> bool:
+        return getattr(self, "_onchange_authorization_request", None) is not None
+
     def project_onchange_authorization(self, params, record):
         """Re-enter ordinary contract authorization and capture its status for onchange."""
         from odoo.exceptions import AccessError
@@ -1020,6 +1023,7 @@ class UiContractV2Handler(BaseIntentHandler):
         if record_error is not None:
             return record_error
         onchange_authorization = getattr(self, "_onchange_authorization_request", None)
+        authority_only = self._builds_onchange_authority_only()
         # Record-bound sources mutate the assembled source graph, so they must
         # never take the shared assembled read. Create requests may share only
         # when the live-default fingerprint makes the entry exact; their returned
@@ -1274,6 +1278,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     projection_su_env,
                     base_ui_params or ui_params,
                     carrier=self._request_carrier,
+                    **({"include_relation_search_dialogs": False} if authority_only else {}),
                 )
                 dispatch_ready_at = time.monotonic()
                 assembler_stages["source_native_dispatch"] = int((dispatch_ready_at - dispatch_started_at) * 1000)
@@ -1662,6 +1667,7 @@ class UiContractV2Handler(BaseIntentHandler):
             stage_timings=assembler_stages,
             contract_version=negotiation["contractVersion"],
             **({"runtime_delivery_digests": runtime_delivery_digests} if initialize_create else {}),
+            **({"seal_assembly": False} if authority_only else {}),
         )
         if not requested_view_type_matches(contract_v2, requested_view_type):
             raise FormConfigurationError("REQUESTED_VIEW_TYPE_MISMATCH", "pageInfo.viewType")
@@ -1787,10 +1793,12 @@ class UiContractV2Handler(BaseIntentHandler):
             model_fields=model_fields,
             relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
-        relation_search_projected = self._project_form_relation_actions(
-            contract_v2, model=model, action_id=action_id, menu_id=menu_id,
-            record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
-        )
+        relation_search_projected = False
+        if not authority_only:
+            relation_search_projected = self._project_form_relation_actions(
+                contract_v2, model=model, action_id=action_id, menu_id=menu_id,
+                record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
+            )
         _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
@@ -2560,7 +2568,10 @@ class UiContractV2Handler(BaseIntentHandler):
                 normalized_render_profile = "edit"
             source_contract["render_profile"] = normalized_render_profile
             context_ready_at = time.monotonic()
-            assembler = PageAssembler(self.env, self.su_env)
+            assembler_options = {}
+            if self._builds_onchange_authority_only():
+                assembler_options["include_relation_search_dialogs"] = False
+            assembler = PageAssembler(self.env, self.su_env, **assembler_options)
             assembler._inject_relation_entry_contract(
                 source_contract,
                 model,
@@ -4478,6 +4489,7 @@ class UiContractV2Handler(BaseIntentHandler):
         ui_params: dict[str, Any],
         *,
         carrier: Any | None = None,
+        include_relation_search_dialogs: bool = True,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         direct_params = dict(ui_params)
         op = str(direct_params.pop("op", "") or direct_params.get("subject") or "").strip().lower()
@@ -4499,7 +4511,8 @@ class UiContractV2Handler(BaseIntentHandler):
             direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
-        result = ActionDispatcher(env, su_env).dispatch(direct_params)
+        source_options = {} if include_relation_search_dialogs else {"include_relation_search_dialogs": False}
+        result = ActionDispatcher(env, su_env, **source_options).dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
             raise ValueError("native surface projection returned an invalid source payload")
         data, versions = result
