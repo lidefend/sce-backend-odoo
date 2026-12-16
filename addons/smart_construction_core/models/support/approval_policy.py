@@ -825,11 +825,33 @@ class ScApprovalPolicy(models.Model):
                 continue
             if policy.runtime_state != "tier_validation":
                 policy.with_context(skip_tier_sync=True).write({"runtime_state": "tier_validation"})
-            for step in policy.step_ids:
+            previous_signature = None
+            previous_definition = TierDefinition.browse()
+            for step in policy.step_ids.sorted(lambda item: (item.sequence, item.id)):
                 if not step.approve_group_id:
                     continue
                 vals = policy._tier_definition_vals(step)
                 definition = step.tier_definition_id.sudo()
+                signature = (
+                    (step.approve_group_id.id, vals["definition_domain"])
+                    if step.active
+                    else None
+                )
+                if signature and signature == previous_signature:
+                    if definition and definition != previous_definition:
+                        has_reviews = bool(self.env["tier.review"].sudo().search([
+                            ("definition_id", "=", definition.id),
+                        ], limit=1))
+                        if has_reviews:
+                            definition.write({"active": False})
+                        else:
+                            definition.unlink()
+                    if step.tier_definition_id != previous_definition:
+                        step.sudo().with_context(skip_tier_sync=True).write({
+                            "tier_definition_id": previous_definition.id,
+                        })
+                    synced |= previous_definition
+                    continue
                 if (
                     definition
                     and policy._tier_definition_has_live_reviews(definition)
@@ -851,6 +873,9 @@ class ScApprovalPolicy(models.Model):
                     tier_def = TierDefinition.create(vals)
                     step.sudo().with_context(skip_tier_sync=True).write({"tier_definition_id": tier_def.id})
                 synced |= tier_def
+                if signature:
+                    previous_signature = signature
+                    previous_definition = tier_def
         self._sync_tier_server_action_groups(self.sudo().mapped("target_model"))
         return synced
 

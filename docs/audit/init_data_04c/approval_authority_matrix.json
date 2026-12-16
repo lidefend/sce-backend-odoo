@@ -2484,11 +2484,11 @@
     {
       "gap_id": "G-002",
       "impacted_business": "construction.contract,sc.general.contract",
-      "observed_behavior": "contract_user and operation_user both map to group_sc_cap_contract_user; default templates place them consecutively",
+      "observed_behavior": "consecutive active steps with the same approval group and amount domain share one Tier Definition and one approval review; changing the group or domain splits the definitions again",
       "priority": "P1",
-      "recommendation_owner": "INIT-DATA-04C-02 approval chain design",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:70",
-      "status": "GAP",
+      "recommendation_owner": "CLOSED by INIT-DATA-04C equivalent consecutive-step coalescing",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:828|addons/smart_construction_core/models/support/approval_policy.py:840",
+      "status": "CLOSED",
       "title": "合同模板连续步骤共享同一执行组"
     },
     {
@@ -2517,7 +2517,7 @@
       "observed_behavior": "sync creates and links a new definition revision when a live review exists; the old definition is removed from future matching without changing its reviewer, domain or callback semantics",
       "priority": "P1",
       "recommendation_owner": "CLOSED by INIT-DATA-04C approval in-flight definition revision",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:793|addons/smart_construction_core/models/support/approval_policy.py:842|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:793|addons/smart_construction_core/models/support/approval_policy.py:864|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
       "status": "CLOSED",
       "title": "审批规则同步会原地修改进行中审批所用的 Tier Definition"
     },
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "9f15ddae4a8eef279abb8411340e0a4bd518088b6b4e34697b3a5b74834ac958",
+    "installed_source_digest": "8ce3e003845babb9e5a9046744dec52357a962880340132700c5e293477b4d88",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6422,7 +6422,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "9f15ddae4a8eef279abb8411340e0a4bd518088b6b4e34697b3a5b74834ac958",
+  "source_digest": "8ce3e003845babb9e5a9046744dec52357a962880340132700c5e293477b4d88",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6468,8 +6468,8 @@
     "fresh_install_empty_approval_scopes": 17,
     "fresh_install_populated_approval_scopes": 0,
     "gaps": 12,
-    "gaps_closed": 9,
-    "gaps_open": 3,
+    "gaps_closed": 10,
+    "gaps_open": 2,
     "inactive_orphan_tier_definitions": 0,
     "installed_active_tier_definitions": 0,
     "installed_policies": 15,

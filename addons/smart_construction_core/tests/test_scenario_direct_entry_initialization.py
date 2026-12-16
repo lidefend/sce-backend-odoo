@@ -65,6 +65,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_company_scoped_approval_reviewers()
         self._assert_self_approval_is_blocked()
         self._assert_project_owner_approval_binding()
+        self._assert_consecutive_same_group_steps_coalesce()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -2110,6 +2111,78 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'smart_construction_core.group_sc_cap_project_manager'
             ).sudo().users.ids),
             original_group_users,
+        )
+
+    def _assert_consecutive_same_group_steps_coalesce(self):
+        Policy = self.env['sc.approval.policy'].sudo()
+        executive_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        finance_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_manager'
+        ).sudo()
+        original_users = {
+            executive_group.id: set(executive_group.users.ids),
+            finance_group.id: set(finance_group.users.ids),
+        }
+        admin = self.env.ref('base.user_admin').sudo()
+        company = self.env.company
+        policy_code = 'init_data_04c_consecutive_group_probe'
+        with self.env.cr.savepoint() as chain_fixture:
+            executive_group.write({'users': [(6, 0, [admin.id])]})
+            finance_group.write({'users': [(6, 0, [admin.id])]})
+            policy = Policy.create({
+                'name': '连续同组审批归并检查',
+                'code': policy_code,
+                'target_model': 'project.project',
+                'company_id': company.id,
+                'approval_required': True,
+                'mode': 'linear',
+                'step_ids': [
+                    (0, 0, {
+                        'name': '执行组审核一',
+                        'sequence': 10,
+                        'approval_scope_key': 'executive',
+                    }),
+                    (0, 0, {
+                        'name': '执行组审核二',
+                        'sequence': 20,
+                        'approval_scope_key': 'executive',
+                    }),
+                ],
+            })
+            steps = policy.step_ids.sorted('sequence')
+            self.assertEqual(len(steps), 2)
+            self.assertEqual(steps[0].tier_definition_id, steps[1].tier_definition_id)
+            self.assertTrue(steps[0].tier_definition_id.active)
+
+            project = self.env['project.project'].sudo().create({
+                'name': '连续同组审批项目',
+                'company_id': company.id,
+            })
+            reviews = project.request_validation()
+            self.assertEqual(len(reviews), 1)
+            self.assertEqual(reviews.definition_id, steps[0].tier_definition_id)
+
+            steps[1].write({'approval_scope_key': 'finance_manager'})
+            self.assertNotEqual(
+                steps[0].tier_definition_id,
+                steps[1].tier_definition_id,
+            )
+            chain_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', '=', policy_code)]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_users[executive_group.id],
+        )
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_finance_manager'
+            ).sudo().users.ids),
+            original_users[finance_group.id],
         )
 
     def _assert_default_disabled_submission_flows(self):

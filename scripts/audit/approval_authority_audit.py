@@ -3197,6 +3197,28 @@ def _project_owner_approval_runtime_verified(
     )
 
 
+def _consecutive_same_group_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("consecutive_same_group")
+    return isinstance(probe, dict) and all(
+        probe.get(key) is True
+        for key in (
+            "steps_share_definition",
+            "single_review_created",
+            "different_group_splits",
+            "rollback_verified",
+        )
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3319,6 +3341,9 @@ def build_gap_register(
     project_owner_approval_closed = (
         _project_owner_approval_runtime_verified(runtime)
     )
+    consecutive_same_group_closed = (
+        _consecutive_same_group_runtime_verified(runtime)
+    )
     gaps = [
         {
             "gap_id": "G-001",
@@ -3347,17 +3372,26 @@ def build_gap_register(
         {
             "gap_id": "G-002",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if consecutive_same_group_closed else "GAP",
             "title": "合同模板连续步骤共享同一执行组",
             "impacted_business": "construction.contract,sc.general.contract",
             "observed_behavior": (
-                "contract_user and operation_user both map to "
+                "consecutive active steps with the same approval group and amount domain "
+                "share one Tier Definition and one approval review; changing the group or "
+                "domain splits the definitions again"
+                if consecutive_same_group_closed
+                else "contract_user and operation_user both map to "
                 "group_sc_cap_contract_user; default templates place them consecutively"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'APPROVAL_SCOPE_GROUP_XMLIDS')}"
+                f"{policy}:{_line_at(POLICY_MODEL, 'previous_signature =')}|"
+                f"{policy}:{_line_at(POLICY_MODEL, 'if signature and signature == previous_signature:')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 approval chain design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C equivalent consecutive-step coalescing"
+                if consecutive_same_group_closed
+                else "INIT-DATA-04C-02 approval chain design"
+            ),
         },
         {
             "gap_id": "G-003",
@@ -5219,6 +5253,12 @@ project_owner_approval = {
     "unqualified_owner_rejected": False,
     "rollback_verified": False,
 }
+consecutive_same_group = {
+    "steps_share_definition": False,
+    "single_review_created": False,
+    "different_group_splits": False,
+    "rollback_verified": False,
+}
 probe_savepoint = env.cr.savepoint()
 probe_company_b_id = 0
 probe_other_user_id = 0
@@ -5499,6 +5539,35 @@ try:
         project_owner_approval["unqualified_owner_rejected"] = (
             "当前项目负责人不在有效审批资格" in str(error)
         )
+
+    probe_step.write({"approval_scope_key": "finance_manager"})
+    probe_policy.write({
+        "mode": "linear",
+        "step_ids": [(0, 0, {
+            "name": "Coalesced approval step probe",
+            "sequence": 20,
+            "approval_scope_key": "finance_manager",
+        })],
+    })
+    chain_steps = probe_policy.step_ids.sorted(
+        lambda step: (step.sequence, step.id)
+    )
+    consecutive_same_group["steps_share_definition"] = (
+        len(chain_steps) == 2
+        and chain_steps[0].tier_definition_id
+        == chain_steps[1].tier_definition_id
+    )
+    chain_project = env["project.project"].sudo().create({
+        "name": "Coalesced approval request probe",
+        "company_id": env.company.id,
+    })
+    chain_reviews = chain_project.request_validation()
+    consecutive_same_group["single_review_created"] = len(chain_reviews) == 1
+    chain_steps[1].write({"approval_scope_key": "contract_manager"})
+    consecutive_same_group["different_group_splits"] = (
+        chain_steps[0].tier_definition_id
+        != chain_steps[1].tier_definition_id
+    )
 finally:
     probe_savepoint.rollback()
     env.invalidate_all()
@@ -5557,6 +5626,11 @@ project_owner_approval["rollback_verified"] = (
         active_test=False
     ).search_count([]) == tier_definition_count_before
 )
+consecutive_same_group["rollback_verified"] = (
+    env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
 
 summary = {
     "policy_count": len(policies),
@@ -5596,6 +5670,7 @@ payload = {
     "company_scoped_reviewers": company_scoped_reviewers,
     "self_approval": self_approval,
     "project_owner_approval": project_owner_approval,
+    "consecutive_same_group": consecutive_same_group,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(

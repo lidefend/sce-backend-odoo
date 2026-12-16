@@ -676,6 +676,61 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back["project_owner_approval"]["rollback_verified"] = False
         self.assertEqual(project_owner_gap(unrolled_back)["status"], "GAP")
 
+    def test_same_group_consecutive_gap_requires_coalescing_runtime_evidence(self):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "consecutive_same_group": {
+                "steps_share_definition": True,
+                "single_review_created": True,
+                "different_group_splits": True,
+                "rollback_verified": True,
+            },
+        }
+
+        def same_group_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {row["gap_id"]: row for row in gaps}["G-002"]
+
+        self.assertEqual(same_group_gap(base_runtime)["status"], "CLOSED")
+        missing_probe = deepcopy(base_runtime)
+        missing_probe.pop("consecutive_same_group")
+        self.assertEqual(same_group_gap(missing_probe)["status"], "GAP")
+        duplicate_review = deepcopy(base_runtime)
+        duplicate_review["consecutive_same_group"][
+            "single_review_created"
+        ] = False
+        self.assertEqual(same_group_gap(duplicate_review)["status"], "GAP")
+        no_split = deepcopy(base_runtime)
+        no_split["consecutive_same_group"]["different_group_splits"] = False
+        self.assertEqual(same_group_gap(no_split)["status"], "GAP")
+        unrolled_back = deepcopy(base_runtime)
+        unrolled_back["consecutive_same_group"]["rollback_verified"] = False
+        self.assertEqual(same_group_gap(unrolled_back)["status"], "GAP")
+
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             old_output = audit.OUTPUT_DIR

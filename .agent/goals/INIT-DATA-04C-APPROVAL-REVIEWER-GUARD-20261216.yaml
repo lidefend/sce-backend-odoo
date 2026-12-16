@@ -9,7 +9,7 @@ goal:
     - smart_construction_core
     - init_data_04c_audit
   standard_vs_user_specific: enterprise_standard_product_fact
-  objective: Close G-003, G-004, G-005, G-009 and G-010 together by binding project-manager approval to the current project owner, rejecting submissions without an independent active company-eligible reviewer, preventing self-approval, preserving in-flight review semantics, and storing only reviewers available in the record company.
+  objective: Close G-002, G-003, G-004, G-005, G-009 and G-010 together by coalescing equivalent consecutive approval groups, binding project-manager approval to the current project owner, rejecting invalid reviewers, preventing self-approval, preserving in-flight review semantics, and storing only company-eligible reviewers.
   why_here: The guard applies to every smart_construction_core business model that uses the shared tier.validation submission path. The approval audit belongs to the existing P4 init-data audit because it records and reconciles installed behavior rather than defining product policy.
   why_not_elsewhere:
     - Odoo and OCA external module source is read-only; the industry module extends the existing tier.validation hook.
@@ -26,9 +26,10 @@ goal:
     - Approval reviewer computation and the pre-creation guard use the same enabled-user, company-membership rule; cross-company group members do not enter reviewer_ids.
     - The requester is excluded from stored reviewers and cannot approve or reject a review they requested, even if they remain a member of the approval group.
     - A `project_manager` approval step assigns only the current project's owner when that user is an enabled member of the qualification group and company; other managers are excluded and an unowned project fails before review creation.
+    - Consecutive active steps with the same approval group and amount domain share one Tier Definition and create one approval level; changing either group or domain splits them again.
     - No default approval policy is enabled and no other approval gap is closed.
   exclusions:
-    - G-002, G-007 and G-008
+    - G-007 and G-008
     - Default approval enablement, role or ACL changes, company-scope reviewer filtering and self-approval policy
     - OCA or native Odoo source changes
     - Frontend runtime, persistent migration, Practice, deployment and automatic merge
