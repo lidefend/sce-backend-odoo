@@ -16,6 +16,12 @@ on:
         type: boolean
         default: false
 
+      performance_diagnostic_control_sha:
+        description: "Measure one exact ancestor and the branch HEAD without full release validation"
+        required: false
+        type: string
+        default: ''
+
 permissions:
   contents: read
   actions: read
@@ -49,6 +55,7 @@ jobs:
       CI_PROJECT_NAME: sc-fe-release-${{ github.run_id }}-${{ github.run_attempt }}
       CANDIDATE_REQUESTED: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
       PAYMENT_REQUEST_DIAGNOSTIC: ${{ inputs.payment_request_diagnostic && '1' || '0' }}
+      PERFORMANCE_DIAGNOSTIC_CONTROL_SHA: ${{ inputs.performance_diagnostic_control_sha || '' }}
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
@@ -102,6 +109,12 @@ jobs:
         id: effective_lane
         run: |
           set -euo pipefail
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            test "${GITHUB_EVENT_NAME}" = workflow_dispatch
+            test "${GITHUB_REF}" != refs/heads/main
+            test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1
+            printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
+          fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
           if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
@@ -237,6 +250,7 @@ jobs:
           fi
 
       - name: Execute owned-logic frontend baseline
+        if: env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         id: owned_logic_baseline
         env:
           OWNED_LOGIC_TARGETS_JSON: ${{ steps.owned_logic.outputs.owned_logic_targets_json }}
@@ -264,8 +278,12 @@ jobs:
             echo "- targets executed: ${#targets[@]}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
+      - name: Verify payment amount readiness guard for performance diagnostic
+        if: env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != ''
+        run: python3 scripts/verify/test_frontend_delivery_hardening_guard.py PaymentCreateFailureEvidenceTest
+
       - name: Upload owned-logic frontend plan identity
-        if: success()
+        if: success() && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: owned-logic-frontend-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
@@ -339,7 +357,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
-          requested_control_sha="${REQUESTED_CONTROL_SHA}"
+          requested_control_sha="${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-${REQUESTED_CONTROL_SHA}}"
           if [ -z "${requested_control_sha}" ]; then
             requested_control_sha="$(git rev-parse "${CHECKOUT_SHA}^1")"
           fi
@@ -349,6 +367,9 @@ jobs:
           printf '%s' "${control_sha}" | grep -Eq '^[0-9a-f]{40}$'
           test "${control_sha}" != "${CHECKOUT_SHA}"
           git merge-base --is-ancestor "${control_sha}" "${CHECKOUT_SHA}"
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            test "${control_sha}" = "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}"
+          fi
           printf 'sha=%s\n' "${control_sha}" >> "${GITHUB_OUTPUT}"
           control_dir="$(dirname "${PERFORMANCE_CONTROL_REPORT}")"
           mkdir -p "${control_dir}"
@@ -398,7 +419,7 @@ jobs:
 
       - name: Run the single authoritative frontend release command
         id: release
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         env:
           FRONTEND_RELEASE_PR_HEAD_SHA: ${{ env.PR_HEAD_SHA }}
           SC_REUSE_RELEASE_PERFORMANCE: '1'
@@ -417,7 +438,7 @@ jobs:
         run: make --no-print-directory verify.frontend.payment_request.diagnostic
 
       - name: Execute governed managed ORM regressions
-        if: steps.effective_lane.outputs.frontend_mode == 'full'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/managed-orm"
@@ -425,7 +446,7 @@ jobs:
           python3 scripts/ci/backend_changed_test_coverage.py --record-managed "${RUNNER_TEMP}/managed-orm.log" \
             --head "${CHECKOUT_SHA}" --output "${RUNNER_TEMP}/managed-orm/managed-test-evidence.json"
       - name: Upload managed ORM execution identities
-        if: steps.effective_lane.outputs.frontend_mode == 'full'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: managed-orm-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
@@ -434,7 +455,7 @@ jobs:
           retention-days: 7
 
       - name: Fail closed on command or evidence identity
-        if: always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         env:
           OWNED_LOGIC_OUTCOME: ${{ steps.owned_logic_baseline.outcome }}
           RELEASE_COMMAND_OUTCOME: ${{ steps.release.outcome }}
@@ -511,7 +532,7 @@ jobs:
           )
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: frontend-release-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
+          name: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && 'frontend-performance-diagnostic' || 'frontend-release-evidence' }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
           retention-days: 30
           if-no-files-found: error
           path: |

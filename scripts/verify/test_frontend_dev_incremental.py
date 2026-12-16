@@ -424,9 +424,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         selected = select_iteration_targets(["scripts/verify/frontend_performance_budget.test.mjs"])
         self.assertIn("verify.frontend.release_tools.unit", selected)
         self.assertNotIn("verify.frontend.release.unit", selected)
-        sampled = select_iteration_targets(["scripts/verify/frontend_runtime_performance_sample.mjs"])
-        self.assertIn("verify.frontend.release_tools.unit", sampled)
-        self.assertNotIn("verify.frontend.release.unit", sampled)
+        for path in (
+            "scripts/verify/frontend_runtime_performance_sample.mjs",
+            "scripts/verify/frontend_performance_harness.mjs",
+            "scripts/verify/frontend_performance_harness.paths",
+        ):
+            with self.subTest(path=path):
+                sampled = select_iteration_targets([path])
+                self.assertIn("verify.frontend.release_tools.unit", sampled)
+                self.assertNotIn("verify.frontend.release.unit", sampled)
         self.assertNotIn("verify.frontend.release_tools.unit", select_iteration_targets(["docs/unrelated.md"]))
 
     def test_native_import_synthetic_browser_is_available_in_development(self):

@@ -8,7 +8,8 @@ import { createRequire } from 'node:module';
 import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
 import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
-import { measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
+import { measureRuntimeSample, measureShortVisibilityWait } from './frontend_runtime_performance_sample.mjs';
+import { performanceHarnessSha256 } from './frontend_performance_harness.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
 import {
   evaluatePerformanceAttempt,
@@ -868,10 +869,8 @@ async function measureProjectIntake(browser, role, samples) {
         let readyTiming;
         const sample = await measureRuntimeSample(page, async () => {
           await menu.click();
-          await Promise.all([
-            name.waitFor({ state: 'visible', timeout: 45000 }),
-            submit.waitFor({ state: 'visible', timeout: 45000 }),
-          ]);
+          const confirmed = await measureShortVisibilityWait([name, submit], performance.now(), 45000);
+          check(confirmed.status === 'visible', `project intake controls unavailable: ${confirmed.status}`);
           readyTiming = await page.evaluate((mark) => {
             const click = performance.getEntriesByName(mark, 'mark').at(-1);
             if (click) return {
@@ -1129,6 +1128,8 @@ async function main() {
       maximum_attempts: PERF_MAX_ATTEMPTS,
       session_id: MEASUREMENT_SESSION_ID,
       protocol: 'frontend-performance-protocol/v1',
+      readiness_protocol: 'playwright-bounded-visibility-v1',
+      harness_sha256: performanceHarnessSha256(),
     },
     operation_phases: {
       login_to_interactive: [],
@@ -1575,7 +1576,7 @@ async function main() {
       captureFormOpenRequests = true;
       await navigateSpa(page, listRoute(TARGETS.payment_request), READY_ACTION_LIST_SELECTOR);
       const formWarmupOffset = formOpenRequests.length;
-      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup');
+      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup', { boundedAmountWait: true });
       performanceReport.form_open_requests = {
         warmup: formOpenRequests.slice(formWarmupOffset),
         samples: [],
@@ -1591,7 +1592,7 @@ async function main() {
           ));
           const requestOffset = formOpenRequests.length;
           formSamples.push(await time(async () => {
-            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`);
+            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`, { boundedAmountWait: true });
           }));
           performanceReport.form_open_requests.samples.push(formOpenRequests.slice(requestOffset));
         }
@@ -1789,7 +1790,7 @@ function paymentCreateControlDiagnostic(surface) {
   };
 }
 
-async function openPaymentCreateFromList(page, target, label) {
+async function openPaymentCreateFromList(page, target, label, { boundedAmountWait = false } = {}) {
   const listSurface = page.locator('[data-product-page-mode="list"] [data-list-status]:visible');
   await listSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await listSurface.count() === 1, `${label}: active payment list identity is not unique`);
@@ -1831,7 +1832,13 @@ async function openPaymentCreateFromList(page, target, label) {
   await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await paymentCreateSurface.count() === 1, `${label}: payment create form identity is not unique`);
   try {
-    await paymentCreateSurface.locator('[data-field-name="amount"] input').waitFor({ state: 'visible', timeout: 45000 });
+    const amount = paymentCreateSurface.locator('[data-field-name="amount"] input');
+    if (boundedAmountWait) {
+      const confirmed = await measureShortVisibilityWait([amount], performance.now(), 45000);
+      check(confirmed.status === 'visible', `payment create amount field unavailable: ${confirmed.status}`);
+    } else {
+      await amount.waitFor({ state: 'visible', timeout: 45000 });
+    }
   } catch (error) {
     const controlDiagnostic = await paymentCreateSurface.evaluate(paymentCreateControlDiagnostic);
     fs.writeFileSync(path.join(OUT, 'payment-create-failure.json'), `${JSON.stringify({

@@ -210,6 +210,26 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         setup = next(s for s in steps if s.get('name') == 'Generate isolated acceptance environment')
         self.assertIn("run_contract_diagnostic == 'true'", setup['if'])
 
+    def test_manual_performance_diagnostic_is_branch_only_and_never_runs_full_release(self):
+        workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
+        steps = {step.get("name"): step for step in workflow["jobs"]["frontend_release_gate"]["steps"]}
+        lane = steps["Resolve effective frontend lane"]["run"]
+        for required in ('test "${GITHUB_EVENT_NAME}" = workflow_dispatch',
+                         'test "${GITHUB_REF}" != refs/heads/main',
+                         'test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1'):
+            self.assertIn(required, lane)
+        control = steps["Measure same-environment performance control"]["run"]
+        self.assertIn('test "${control_sha}" = "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}"', control)
+        guard = steps["Verify payment amount readiness guard for performance diagnostic"]
+        self.assertEqual(guard["if"], "env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != ''")
+        self.assertIn("PaymentCreateFailureEvidenceTest", guard["run"])
+        for name in ("Execute owned-logic frontend baseline", "Run the single authoritative frontend release command",
+                     "Execute governed managed ORM regressions", "Upload managed ORM execution identities",
+                     "Fail closed on command or evidence identity"):
+            self.assertIn("env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''", steps[name]["if"])
+        artifact = steps["Upload current-run non-sensitive release evidence"]["with"]["name"]
+        self.assertIn("'frontend-performance-diagnostic' || 'frontend-release-evidence'", artifact)
+
     def test_frontend_performance_retry_is_isolated_before_release(self) -> None:
         workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
         steps = workflow["jobs"]["frontend_release_gate"]["steps"]
