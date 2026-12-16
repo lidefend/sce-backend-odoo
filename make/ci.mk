@@ -1394,6 +1394,7 @@ verify.owned_logic_validation.unit: guard.prod.forbid
 
 .PHONY: ci.frontend_release_gate.dispatch
 PAYMENT_REQUEST_DIAGNOSTIC ?= 0
+FRONTEND_PERFORMANCE_READINESS_DIAGNOSTICS ?= 0
 ci.frontend_release_gate.dispatch: guard.prod.forbid
 	@bash -c '\
 	set -euo pipefail; \
@@ -1423,6 +1424,9 @@ ci.frontend_release_gate.dispatch: guard.prod.forbid
 	echo "[ci.frontend_release_gate.dispatch] repo=$$repo branch=$$branch exact_head=$$expected"; \
 	if [ "$(PAYMENT_REQUEST_DIAGNOSTIC)" = "1" ]; then \
 	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f payment_request_diagnostic=true; \
+	elif [ "$(FRONTEND_PERFORMANCE_READINESS_DIAGNOSTICS)" = "1" ]; then \
+	  test "$$branch" != main; \
+	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f performance_readiness_diagnostics=true; \
 	else \
 	  gh workflow run frontend_release_gate.yml --ref "$$branch"; \
 	fi; \
