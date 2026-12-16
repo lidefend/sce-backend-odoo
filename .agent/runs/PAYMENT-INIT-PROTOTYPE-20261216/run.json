@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "id": "PAYMENT-INIT-PROTOTYPE-20261216",
+  "branch": "fix/payment-init-prototype-20261216",
+  "baseline_sha": "9d6dd23da24caacbf6ffddfbbe63e273dc19f6bb",
+  "status": "active",
+  "scope": [
+    ".agent/goals/PAYMENT-INIT-PROTOTYPE-20261216.yaml",
+    "docs/ops/iterations/PAYMENT-INIT-PROTOTYPE-20261216.md",
+    ".agent/runs/PAYMENT-INIT-PROTOTYPE-20261216/run.json",
+    ".agent/active-runs.json",
+    "scripts/verify/payment_create_init_prototype.py",
+    "scripts/verify/test_payment_create_init_prototype.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "standard Python parity seam tests and current-source audit"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "python3 -m unittest scripts.verify.test_payment_create_init_prototype",
+      "reason": "Exercise exact request-local admission and baseline/candidate difference reporting."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "reason": "Independent proof with no published candidate or product activation."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "No release qualification in this exercise."
+    }
+  },
+  "checks": {},
+  "next_exact_step": "Validate the isolated request-local parity seam.",
+  "goal": ".agent/goals/PAYMENT-INIT-PROTOTYPE-20261216.yaml",
+  "record": "docs/ops/iterations/PAYMENT-INIT-PROTOTYPE-20261216.md"
+}
