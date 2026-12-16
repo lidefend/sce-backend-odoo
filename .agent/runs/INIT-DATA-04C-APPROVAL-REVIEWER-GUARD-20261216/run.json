@@ -110,7 +110,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified G-009 slice, push it to PR #1277 without merging, then continue with the remaining approval gaps on the same branch.",
+  "next_exact_step": "Commit and push G-003 to PR #1277 without merging, then continue with the remaining G-002, G-007 and G-008 approval gaps on the same branch.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

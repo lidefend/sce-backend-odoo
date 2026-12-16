@@ -2661,6 +2661,9 @@ def build_runtime_behavior(
         _company_scoped_reviewers_runtime_verified(runtime)
     )
     self_approval_closed = _self_approval_runtime_verified(runtime)
+    project_owner_approval_closed = (
+        _project_owner_approval_runtime_verified(runtime)
+    )
     reviewer_guard_row = (
         "tier.validation rejects a group step with no active reviewer before creating tier.review",
         "blocked before an unreviewable task can be created",
@@ -2712,6 +2715,37 @@ def build_runtime_behavior(
         "GAP",
         f"{policy}:{_line_at(POLICY_MODEL, 'def _approve_submission_review')}",
         "G-009",
+    )
+    project_owner_approval_rows = (
+        (
+            "project_manager steps select the current project's owner when that owner is in the active company-qualified group",
+            "current project owner is the sole assigned approver",
+            "VERIFIED",
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _current_project')}",
+            "",
+        ),
+        (
+            "other project managers in the capability group and unowned projects do not receive reviewer assignment",
+            "peers are excluded and unowned or unqualified projects fail closed",
+            "VERIFIED",
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}",
+            "",
+        ),
+    ) if project_owner_approval_closed else (
+        (
+            "project_manager scope maps to the capability group; OCA selects all group users and does not query project.user_id",
+            "not dynamically bound to the current project's owner",
+            "GAP",
+            f"{policy}:{_line_at(POLICY_MODEL, 'APPROVAL_SCOPE_GROUP_XMLIDS')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
+            "G-003",
+        ),
+        (
+            "other users in the same capability group receive reviewer_ids; workbench/record-rule access may filter some records but assignment is not project-local",
+            "not deterministically excluded at approval assignment",
+            "GAP",
+            f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}|{_relative(WORKBENCH_SERVICE)}:{_line_at(WORKBENCH_SERVICE, 'def authorize_review_origin')}",
+            "G-003",
+        ),
     )
     rows = [
         (
@@ -2772,20 +2806,12 @@ def build_runtime_behavior(
         (
             "A08",
             "当前项目负责人审批",
-            "project_manager scope maps to the capability group; OCA selects all group users and does not query project.user_id",
-            "not dynamically bound to the current project's owner",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'APPROVAL_SCOPE_GROUP_XMLIDS')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
-            "G-003",
+            *project_owner_approval_rows[0],
         ),
         (
             "A09",
             "其他项目负责人",
-            "other users in the same capability group receive reviewer_ids; workbench/record-rule access may filter some records but assignment is not project-local",
-            "not deterministically excluded at approval assignment",
-            "GAP",
-            f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}|{_relative(WORKBENCH_SERVICE)}:{_line_at(WORKBENCH_SERVICE, 'def authorize_review_origin')}",
-            "G-003",
+            *project_owner_approval_rows[1],
         ),
         (
             "A10",
@@ -3145,6 +3171,32 @@ def _self_approval_runtime_verified(
     )
 
 
+def _project_owner_approval_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require current-owner selection, peer exclusion and fail-closed cases."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("project_owner_approval")
+    if not isinstance(probe, dict):
+        return False
+    return all(
+        probe.get(key) is True
+        for key in (
+            "owner_assigned",
+            "peer_manager_excluded",
+            "unowned_rejected",
+            "unqualified_owner_rejected",
+            "rollback_verified",
+        )
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3264,6 +3316,9 @@ def build_gap_register(
         _company_scoped_reviewers_runtime_verified(runtime)
     )
     self_approval_closed = _self_approval_runtime_verified(runtime)
+    project_owner_approval_closed = (
+        _project_owner_approval_runtime_verified(runtime)
+    )
     gaps = [
         {
             "gap_id": "G-001",
@@ -3307,18 +3362,29 @@ def build_gap_register(
         {
             "gap_id": "G-003",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if project_owner_approval_closed else "GAP",
             "title": "项目负责人审批资格未绑定当前项目负责人",
             "impacted_business": "project_manager approval steps",
             "observed_behavior": (
-                "Tier Definition uses project_manager capability group; OCA populates "
+                "project_manager steps select only the current project.user_id when "
+                "that owner is an eligible active member of the qualification group; "
+                "other managers and unowned projects fail closed"
+                if project_owner_approval_closed
+                else "Tier Definition uses project_manager capability group; OCA populates "
                 "reviewer_ids from all group users and has no project.user_id predicate"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'def _tier_definition_vals')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _current_project')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}|"
                 f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 dynamic approval identity design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C current-project-owner binding"
+                if project_owner_approval_closed
+                else "INIT-DATA-04C-02 dynamic approval identity design"
+            ),
         },
         {
             "gap_id": "G-004",
@@ -5089,6 +5155,12 @@ probe_finance_group = env.ref(
     "smart_construction_core.group_sc_cap_finance_manager"
 ).sudo()
 probe_finance_group_users_before = set(probe_finance_group.users.ids)
+probe_project_manager_group = env.ref(
+    "smart_construction_core.group_sc_cap_project_manager"
+).sudo()
+probe_project_manager_users_before = set(
+    probe_project_manager_group.users.ids
+)
 review_count_before = env["tier.review"].sudo().search_count([])
 tier_definition_count_before = env["tier.definition"].sudo().with_context(
     active_test=False
@@ -5138,6 +5210,13 @@ self_approval = {
     "independent_can_review": False,
     "approve_blocked": False,
     "reject_blocked": False,
+    "rollback_verified": False,
+}
+project_owner_approval = {
+    "owner_assigned": False,
+    "peer_manager_excluded": False,
+    "unowned_rejected": False,
+    "unqualified_owner_rejected": False,
     "rollback_verified": False,
 }
 probe_savepoint = env.cr.savepoint()
@@ -5371,6 +5450,55 @@ try:
         reviewed_project.with_user(admin_actor).reject_tier()
     except AccessError:
         self_approval["reject_blocked"] = True
+
+    probe_project_manager_group.write({"users": [(6, 0, [])]})
+    probe_project_manager_group.write({"users": [
+        (4, admin.id),
+        (4, probe_independent_user.id),
+    ]})
+    probe_step.write({
+        "name": "Current project owner approval step",
+        "approval_scope_key": "project_manager",
+    })
+    owned_project = env["project.project"].sudo().create({
+        "name": "Current project owner probe",
+        "company_id": env.company.id,
+        "user_id": probe_independent_user.id,
+    })
+    owned_reviews = owned_project.request_validation()
+    project_owner_approval.update({
+        "owner_assigned": (
+            bool(owned_reviews)
+            and probe_independent_user in owned_reviews.reviewer_ids
+        ),
+        "peer_manager_excluded": (
+            bool(owned_reviews)
+            and admin not in owned_reviews.reviewer_ids
+        ),
+    })
+    unowned_project = env["project.project"].sudo().create({
+        "name": "No project owner probe",
+        "company_id": env.company.id,
+        "user_id": False,
+    })
+    try:
+        unowned_project.request_validation()
+    except UserError as error:
+        project_owner_approval["unowned_rejected"] = (
+            "当前项目负责人不在有效审批资格" in str(error)
+        )
+    probe_project_manager_group.write({"users": [(3, probe_independent_user.id)]})
+    unqualified_project = env["project.project"].sudo().create({
+        "name": "Unqualified project owner probe",
+        "company_id": env.company.id,
+        "user_id": probe_independent_user.id,
+    })
+    try:
+        unqualified_project.request_validation()
+    except UserError as error:
+        project_owner_approval["unqualified_owner_rejected"] = (
+            "当前项目负责人不在有效审批资格" in str(error)
+        )
 finally:
     probe_savepoint.rollback()
     env.invalidate_all()
@@ -5419,6 +5547,16 @@ self_approval["rollback_verified"] = (
         active_test=False
     ).search_count([]) == user_count_before
 )
+post_project_manager_group = env.ref(
+    "smart_construction_core.group_sc_cap_project_manager"
+).sudo()
+project_owner_approval["rollback_verified"] = (
+    set(post_project_manager_group.users.ids)
+    == probe_project_manager_users_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
 
 summary = {
     "policy_count": len(policies),
@@ -5457,6 +5595,7 @@ payload = {
     "in_flight_definition": in_flight_definition,
     "company_scoped_reviewers": company_scoped_reviewers,
     "self_approval": self_approval,
+    "project_owner_approval": project_owner_approval,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(

@@ -186,9 +186,9 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_3f4f90d3e61b",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_3f4f90d3e61b/capture.log",
-  "capture_log_sha256": "6199c0bd1cfc456f32443ed9aca3e47d2ccd29d15ca00b8eb10339715db7397d",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_ee87aa1db073",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_ee87aa1db073/capture.log",
+  "capture_log_sha256": "5bc8623c3f67c08e3b37439480fd448deaa8f5e75c3f045fb3a2411bf57a7bf0",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "company_scoped_reviewers": {
@@ -198,11 +198,11 @@
     "company_b_has_other_company_user": true,
     "rollback_verified": true
   },
-  "database": "sc_init_std_3f4f90d3e61b",
+  "database": "sc_init_std_ee87aa1db073",
   "database_identity": {
-    "expected_database": "sc_init_std_3f4f90d3e61b",
+    "expected_database": "sc_init_std_ee87aa1db073",
     "matched": true,
-    "observed_database": "sc_init_std_3f4f90d3e61b"
+    "observed_database": "sc_init_std_ee87aa1db073"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
@@ -219,7 +219,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "ff3324694e88f4a2ee3a308f98b6f505c8a43df6c712b36201d9a6813d6747e8",
+  "install_log_sha256": "66dec5f26d6fb98f5c5aec209ccdd02bf8a5bedc3e1bf2b5945a9b0c8ed49402",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1318,7 +1318,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "13e5162036f5a7e9fbc83f75d7d113b6d313e6e538dc4e157fd38a284c831b5f",
+  "installed_source_digest": "9f15ddae4a8eef279abb8411340e0a4bd518088b6b4e34697b3a5b74834ac958",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -1814,6 +1814,13 @@
       "xmlid": "smart_construction_core.approval_policy_settlement_adjustment"
     }
   ],
+  "project_owner_approval": {
+    "owner_assigned": true,
+    "peer_manager_excluded": true,
+    "rollback_verified": true,
+    "unowned_rejected": true,
+    "unqualified_owner_rejected": true
+  },
   "reviewer_guard": {
     "active_reviewer_accepted": true,
     "active_reviewer_active_count": 1,

@@ -2390,7 +2390,7 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:16|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:53|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
       "gap_id": "G-003,G-010",
       "implementation": "tier.validation rejects empty active approval groups before creation; tier.review.reviewer_ids = reviewer_group_id.users",
       "observed_behavior": "empty groups fail closed; project-owner and company filtering remain open",
@@ -2494,11 +2494,11 @@
     {
       "gap_id": "G-003",
       "impacted_business": "project_manager approval steps",
-      "observed_behavior": "Tier Definition uses project_manager capability group; OCA populates reviewer_ids from all group users and has no project.user_id predicate",
+      "observed_behavior": "project_manager steps select only the current project.user_id when that owner is an eligible active member of the qualification group; other managers and unowned projects fail closed",
       "priority": "P1",
-      "recommendation_owner": "INIT-DATA-04C-02 dynamic approval identity design",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:771|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
-      "status": "GAP",
+      "recommendation_owner": "CLOSED by INIT-DATA-04C current-project-owner binding",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:25|addons/smart_construction_core/models/support/approval_reviewer_guard.py:37|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
+      "status": "CLOSED",
       "title": "项目负责人审批资格未绑定当前项目负责人"
     },
     {
@@ -2507,7 +2507,7 @@
       "observed_behavior": "tier.validation rejects a matching group step with no active reviewer before tier.review creation; isolated runtime evidence verifies rejection, active-reviewer acceptance and rollback",
       "priority": "P1",
       "recommendation_owner": "CLOSED by INIT-DATA-04C approval reviewer guard",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:16|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:53|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
       "status": "CLOSED",
       "title": "有效审批组为空时仍可生成无法办理的审批实例"
     },
@@ -2557,7 +2557,7 @@
       "observed_behavior": "the requester is excluded from reviewer_ids; self-only groups fail before creation and direct approve/reject calls are denied",
       "priority": "P2",
       "recommendation_owner": "CLOSED by INIT-DATA-04C segregation-of-duty guard",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:43|addons/smart_construction_core/models/support/approval_reviewer_guard.py:93",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:88|addons/smart_construction_core/models/support/approval_reviewer_guard.py:1",
       "status": "CLOSED",
       "title": "未禁止申请人审批本人单据"
     },
@@ -2567,7 +2567,7 @@
       "observed_behavior": "tier.review and the pre-creation guard keep only enabled users allowed in the record company; two-way isolated runtime evidence excludes cross-company group members",
       "priority": "P2",
       "recommendation_owner": "CLOSED by INIT-DATA-04C company-scoped approval reviewers",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:6|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:11|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
       "status": "CLOSED",
       "title": "审批人组本身不按公司过滤"
     },
@@ -6253,7 +6253,7 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:16",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:53",
       "gap_id": "",
       "observed_behavior": "tier.validation rejects a group step with no active reviewer before creating tier.review",
       "outcome": "blocked before an unreviewable task can be created",
@@ -6280,7 +6280,7 @@
       "verification_status": "GAP"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:43",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:88",
       "gap_id": "",
       "observed_behavior": "the requester is excluded from stored reviewers, self-only groups fail before creation and direct approve/reject calls are denied",
       "outcome": "segregation of duties is enforced at assignment and execution",
@@ -6289,25 +6289,25 @@
       "verification_status": "VERIFIED"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:70|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
-      "gap_id": "G-003",
-      "observed_behavior": "project_manager scope maps to the capability group; OCA selects all group users and does not query project.user_id",
-      "outcome": "not dynamically bound to the current project's owner",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:25",
+      "gap_id": "",
+      "observed_behavior": "project_manager steps select the current project's owner when that owner is in the active company-qualified group",
+      "outcome": "current project owner is the sole assigned approver",
       "scenario": "当前项目负责人审批",
       "scenario_id": "A08",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
-      "evidence": "addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156|addons/smart_construction_core/services/review_work_item_service.py:15",
-      "gap_id": "G-003",
-      "observed_behavior": "other users in the same capability group receive reviewer_ids; workbench/record-rule access may filter some records but assignment is not project-local",
-      "outcome": "not deterministically excluded at approval assignment",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:37",
+      "gap_id": "",
+      "observed_behavior": "other project managers in the capability group and unowned projects do not receive reviewer assignment",
+      "outcome": "peers are excluded and unowned or unqualified projects fail closed",
       "scenario": "其他项目负责人",
       "scenario_id": "A09",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:6",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:11",
       "gap_id": "",
       "observed_behavior": "tier.review stores only enabled users allowed in the record company; the same filter gates submission",
       "outcome": "reviewer assignment and workbench company access agree",
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "13e5162036f5a7e9fbc83f75d7d113b6d313e6e538dc4e157fd38a284c831b5f",
+    "installed_source_digest": "9f15ddae4a8eef279abb8411340e0a4bd518088b6b4e34697b3a5b74834ac958",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6422,7 +6422,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "13e5162036f5a7e9fbc83f75d7d113b6d313e6e538dc4e157fd38a284c831b5f",
+  "source_digest": "9f15ddae4a8eef279abb8411340e0a4bd518088b6b4e34697b3a5b74834ac958",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6468,8 +6468,8 @@
     "fresh_install_empty_approval_scopes": 17,
     "fresh_install_populated_approval_scopes": 0,
     "gaps": 12,
-    "gaps_closed": 8,
-    "gaps_open": 4,
+    "gaps_closed": 9,
+    "gaps_open": 3,
     "inactive_orphan_tier_definitions": 0,
     "installed_active_tier_definitions": 0,
     "installed_policies": 15,

@@ -3,11 +3,48 @@ from odoo import _, models
 from odoo.exceptions import AccessError, UserError
 
 
+PROJECT_MANAGER_GROUP_XMLID = (
+    "smart_construction_core.group_sc_cap_project_manager"
+)
+
+
 def _company_scoped_reviewers(users, company):
     """Keep enabled users who are allowed to operate in the review company."""
     return users.filtered(
         lambda user: user.active and company in user.company_ids
     )
+
+
+def _is_project_manager_definition(definition):
+    group = definition.reviewer_group_id
+    if not group:
+        return False
+    return group.get_external_id().get(group.id) == PROJECT_MANAGER_GROUP_XMLID
+
+
+def _current_project(record):
+    if record._name == "project.project":
+        return record
+    for field_name in ("project_id", "project"):
+        if field_name not in record._fields:
+            continue
+        project = record[field_name]
+        if project and project._name == "project.project":
+            return project
+    return record.browse()
+
+
+def _group_reviewers(definition, record, company, requester_id):
+    reviewers = _company_scoped_reviewers(
+        definition.reviewer_group_id.sudo().users,
+        company,
+    )
+    if _is_project_manager_definition(definition):
+        owner = _current_project(record).sudo().user_id
+        reviewers = reviewers.filtered(
+            lambda user: bool(owner) and user.id == owner.id
+        )
+    return reviewers.filtered(lambda user: user.id != requester_id)
 
 
 class TierValidationReviewerGuard(models.AbstractModel):
@@ -21,19 +58,27 @@ class TierValidationReviewerGuard(models.AbstractModel):
                 if "company_id" in self._fields and self.company_id
                 else self.env.company
             )
-            active_reviewers = _company_scoped_reviewers(
+            company_reviewers = _company_scoped_reviewers(
                 definition.reviewer_group_id.sudo().users,
                 company,
             )
-            if not active_reviewers:
+            if not company_reviewers:
                 raise UserError(_(
                     "审批步骤「%s」没有启用状态的审批人，无法提交，请先配置审批岗位人员。",
                     definition.name or _("未命名审批步骤"),
                 ))
-            independent_reviewers = active_reviewers.filtered(
-                lambda user: user.id != self.env.uid
+            reviewers = _group_reviewers(
+                definition,
+                self,
+                company,
+                self.env.uid,
             )
-            if not independent_reviewers:
+            if _is_project_manager_definition(definition) and not reviewers:
+                raise UserError(_(
+                    "审批步骤「%s」的当前项目负责人不在有效审批资格内，无法提交。",
+                    definition.name or _("未命名审批步骤"),
+                ))
+            if not reviewers:
                 raise UserError(_(
                     "审批步骤「%s」没有独立于申请人的审批人，申请人不能审批本人单据。",
                     definition.name or _("未命名审批步骤"),
@@ -86,10 +131,19 @@ class TierReviewCompanyScope(models.Model):
     def _get_reviewers(self):
         reviewers = super()._get_reviewers()
         company = self.company_id or self.env.company
-        allowed_ids = set(_company_scoped_reviewers(
-            reviewers.sudo(),
-            company,
-        ).ids)
-        if self.requested_by:
-            allowed_ids.discard(self.requested_by.id)
+        requester_id = self.requested_by.id or 0
+        if self.review_type == "group" and self.definition_id:
+            record = self.env[self.model].sudo().browse(self.res_id)
+            allowed_ids = set(_group_reviewers(
+                self.definition_id.sudo(),
+                record,
+                company,
+                requester_id,
+            ).ids)
+        else:
+            allowed_ids = set(_company_scoped_reviewers(
+                reviewers.sudo(),
+                company,
+            ).ids)
+            allowed_ids.discard(requester_id)
         return reviewers.filtered(lambda user: user.id in allowed_ids)

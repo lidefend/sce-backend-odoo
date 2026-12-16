@@ -64,6 +64,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_in_flight_approval_definition_stability()
         self._assert_company_scoped_approval_reviewers()
         self._assert_self_approval_is_blocked()
+        self._assert_project_owner_approval_binding()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -2017,6 +2018,96 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(
             set(self.env.ref(
                 'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_group_users,
+        )
+
+    def _assert_project_owner_approval_binding(self):
+        Users = self.env['res.users'].sudo().with_context(no_reset_password=True)
+        Policy = self.env['sc.approval.policy'].sudo()
+        review_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_project_manager'
+        ).sudo()
+        original_group_users = set(review_group.users.ids)
+        base_group = self.env.ref('base.group_user')
+        project_group = self.env.ref('project.group_project_user')
+        company = self.env.company
+        policy_code = 'init_data_04c_project_owner_probe'
+        owner_id = False
+        peer_id = False
+        with self.env.cr.savepoint() as project_owner_fixture:
+            review_group.write({'users': [(6, 0, [])]})
+            owner = Users.create({
+                'name': '当前项目负责人',
+                'login': 'init_data_04c_current_project_owner',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    review_group.id,
+                ])],
+            })
+            owner_id = owner.id
+            peer = Users.create({
+                'name': '其他项目经理',
+                'login': 'init_data_04c_other_project_manager',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    review_group.id,
+                ])],
+            })
+            peer_id = peer.id
+            Policy.create({
+                'name': '当前项目负责人审批',
+                'code': policy_code,
+                'target_model': 'project.project',
+                'company_id': company.id,
+                'approval_required': True,
+                'mode': 'single',
+                'step_ids': [(0, 0, {
+                    'name': '项目负责人审批步骤',
+                    'approval_scope_key': 'project_manager',
+                })],
+            })
+
+            owned_project = self.env['project.project'].sudo().create({
+                'name': '绑定当前负责人项目',
+                'company_id': company.id,
+                'user_id': owner.id,
+            })
+            owned_review = owned_project.request_validation()
+            self.assertEqual(owned_review.reviewer_ids, owner)
+            self.assertNotIn(peer, owned_review.reviewer_ids)
+
+            unowned_project = self.env['project.project'].sudo().create({
+                'name': '无负责人项目',
+                'company_id': company.id,
+                'user_id': False,
+            })
+            with self.assertRaisesRegex(UserError, '当前项目负责人不在有效审批资格'):
+                unowned_project.request_validation()
+            self.assertFalse(unowned_project.review_ids)
+
+            review_group.write({'users': [(3, owner.id)]})
+            disqualified_project = self.env['project.project'].sudo().create({
+                'name': '负责人无审批资格项目',
+                'company_id': company.id,
+                'user_id': owner.id,
+            })
+            with self.assertRaisesRegex(UserError, '当前项目负责人不在有效审批资格'):
+                disqualified_project.request_validation()
+            self.assertFalse(disqualified_project.review_ids)
+            project_owner_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', '=', policy_code)]))
+        self.assertFalse(Users.search_count([('id', 'in', [owner_id, peer_id])]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_project_manager'
             ).sudo().users.ids),
             original_group_users,
         )

@@ -615,6 +615,67 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back["self_approval"]["rollback_verified"] = False
         self.assertEqual(self_approval_gap(unrolled_back)["status"], "GAP")
 
+    def test_project_owner_gap_requires_current_owner_runtime_evidence(self):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_probe = {
+            "owner_assigned": True,
+            "peer_manager_excluded": True,
+            "unowned_rejected": True,
+            "unqualified_owner_rejected": True,
+            "rollback_verified": True,
+        }
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "project_owner_approval": base_probe,
+        }
+
+        def project_owner_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {row["gap_id"]: row for row in gaps}["G-003"]
+
+        self.assertEqual(project_owner_gap(base_runtime)["status"], "CLOSED")
+        behavior = audit.build_runtime_behavior(base_runtime)
+        self.assertEqual(behavior[7]["verification_status"], "VERIFIED")
+        self.assertEqual(behavior[8]["verification_status"], "VERIFIED")
+        missing_probe = deepcopy(base_runtime)
+        missing_probe.pop("project_owner_approval")
+        self.assertEqual(project_owner_gap(missing_probe)["status"], "GAP")
+        wrong_owner = deepcopy(base_runtime)
+        wrong_owner["project_owner_approval"]["owner_assigned"] = False
+        self.assertEqual(project_owner_gap(wrong_owner)["status"], "GAP")
+        peer_included = deepcopy(base_runtime)
+        peer_included["project_owner_approval"]["peer_manager_excluded"] = False
+        self.assertEqual(project_owner_gap(peer_included)["status"], "GAP")
+        unowned_allowed = deepcopy(base_runtime)
+        unowned_allowed["project_owner_approval"]["unowned_rejected"] = False
+        self.assertEqual(project_owner_gap(unowned_allowed)["status"], "GAP")
+        unrolled_back = deepcopy(base_runtime)
+        unrolled_back["project_owner_approval"]["rollback_verified"] = False
+        self.assertEqual(project_owner_gap(unrolled_back)["status"], "GAP")
+
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             old_output = audit.OUTPUT_DIR
