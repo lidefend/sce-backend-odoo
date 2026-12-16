@@ -1932,7 +1932,7 @@ verify.frontend.payment_source_stage.audit: guard.prod.forbid check-compose-proj
 .PHONY: verify.frontend.payment_source_scope.parity
 verify.frontend.payment_source_scope.parity: guard.prod.forbid check-compose-project check-compose-env
 	@set -eu; \
-	test "$${GITHUB_ACTIONS:-}" = true && test "$${PERF09_RELATION_AUDIT:-}" = 1; \
+	test "$${GITHUB_ACTIONS:-}" = true && test "$${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" = "$${PERF10_CONTROL:-missing}"; \
 	log="$$(mktemp)"; trap 'rm -f "$$log"' EXIT; \
 	$(RUN_ENV) DB_NAME=sc_frontend_acceptance SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 ODOO_SHELL_RUN_ISOLATED=1 \
 	  bash scripts/ops/odoo_shell_exec.sh < scripts/verify/payment_source_scope_parity.py > "$$log" 2>&1 \
