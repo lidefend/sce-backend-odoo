@@ -6,6 +6,10 @@ from unittest.mock import patch
 
 from odoo import api
 from odoo.exceptions import AccessError, MissingError
+from odoo.addons.smart_core.delivery.runtime_route_authority import (
+    published_native_scene_rows,
+    published_route_authority,
+)
 from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
@@ -24,7 +28,9 @@ def compare_maps(reference, candidate):
 def response_facts(response):
     error = response.get("error") or {}
     patch = response.get("unified_page_patch_v2") or {}
-    widgets = (patch.get("statusPatch") or {}).get("widgetStatus") or []
+    widget_occurrences = {}
+    for row in (patch.get("statusPatch") or {}).get("widgetStatus") or []:
+        widget_occurrences.setdefault(row["widgetId"], []).append(row)
     data = response.get("data") or {}
     return {
         "ok": response.get("ok") is True,
@@ -35,7 +41,7 @@ def response_facts(response):
         "modifiers_patch": data.get("modifiers_patch") or {},
         "line_patches": data.get("line_patches") or [],
         "warnings": data.get("warnings") or [],
-        "widgets": {row["widgetId"]: row for row in widgets},
+        "widgets": widget_occurrences,
     }
 
 
@@ -56,10 +62,14 @@ def execute(actor, params, *, authority_only):
         page = form.get("pageInfo") or {}
         status = (form.get("statusContract") or {}).get("globalStatus") or {}
         context = ((form.get("dataContract") or {}).get("dataMeta") or {}).get("sourceContext") or {}
+        envelope = form.get("sceneEnvelope") or {}
+        native_target = envelope.get("nativeTarget") or {}
         observed.append({
-            "scene": request.get("scene_key"),
-            "action_id": request.get("action_id"),
-            "menu_id": request.get("menu_id"),
+            "scene": (envelope.get("identity") or {}).get("key"),
+            "requested_scene": request.get("scene_key"),
+            "admission_mode": (envelope.get("admission") or {}).get("mode"),
+            "action_id": native_target.get("actionId"),
+            "menu_id": native_target.get("menuId"),
             "view_id": context.get("formViewId"),
             "uid": handler.env.uid,
             "company_id": handler.env.company.id,
@@ -79,7 +89,7 @@ def execute(actor, params, *, authority_only):
     return observed, response_facts(result)
 
 
-def compare(actor, params, *, expect_allowed):
+def compare(actor, params, *, expect_allowed, expected_identity):
     before, reference = execute(actor, params, authority_only=False)
     after, candidate = execute(actor, params, authority_only=True)
     compare_calls = lambda calls: [
@@ -91,13 +101,26 @@ def compare(actor, params, *, expect_allowed):
     }
     different = compare_maps(reference, candidate)
     authority_same = compare_calls(before) == compare_calls(after)
-    active = bool(before and after and before[0].get("write_fields") and after[0].get("write_fields"))
-    expectation_met = reference["ok"] == expect_allowed and (not expect_allowed or active)
+    identity_diffs = [
+        key for key, value in expected_identity.items()
+        if any(call.get(key) != value for call in before + after if not call.get("denial"))
+    ]
+    if reference["ok"] != expect_allowed:
+        observation = "UNEXPECTED_REFERENCE_STATUS"
+    elif expect_allowed and not before:
+        observation = "REFERENCE_AUTHORITY_NOT_EXERCISED"
+    elif expect_allowed and not before[0].get("write_fields"):
+        observation = "REFERENCE_NO_WRITABLE_FIELDS"
+    elif identity_diffs:
+        observation = "UNEXPECTED_ADMISSION_IDENTITY"
+    else:
+        observation = "EXPECTED_REFERENCE_STATUS"
     return {
-        "result": "PASS" if authority_same and not different and expectation_met else "FAIL",
+        "result": "PASS" if authority_same and not different and observation == "EXPECTED_REFERENCE_STATUS" else "FAIL",
         "authority_same": authority_same,
         "expected_allowed": expect_allowed,
-        "expected_authority_path_exercised": expectation_met,
+        "observation": observation,
+        "different_identity_keys": identity_diffs,
         "reference_authority": before,
         "candidate_authority": after,
         "reference_status": {key: reference.get(key) for key in ("ok", "code", "reason", "applied_fields")},
@@ -110,7 +133,8 @@ def compare(actor, params, *, expect_allowed):
 def main(shell):
     if shell.cr.dbname != "sc_frontend_acceptance":
         raise ValueError("expected the disposable frontend acceptance database")
-    menu = shell.ref(CORE + "menu_sc_user_payment_apply")
+    menu_xmlid = CORE + "menu_sc_user_payment_apply"
+    menu = shell.ref(menu_xmlid)
     action = shell.ref(CORE + "action_payment_request_user_payment_apply")
     first = shell.ref(FIXTURE + "fe_delivery_hardening_payment_request_a")
     other = shell.ref(FIXTURE + "fe_request_c_001")
@@ -119,6 +143,12 @@ def main(shell):
     finance_env = api.Environment(shell.cr, finance.id, {"allowed_company_ids": [first.company_id.id], "lang": "zh_CN"})
     if finance_env.su or menu.action != action or action.res_model != first._name or first.company_id == other.company_id:
         raise ValueError("fixture route, actor or company identity differs")
+
+    scene_key = "entry." + menu_xmlid
+    published = published_route_authority(finance_env)
+    released = published_native_scene_rows(published, scene_key).get((menu.id, action.id))
+    if not released or released.get("model") != action.res_model:
+        return {"schema_version": 1, "result": "ERROR", "error_type": "PaymentSceneNotReleased"}
 
     model = finance_env[action.res_model].with_context(active_action_id=action.id, active_menu_id=menu.id)
     declared_view = next(view for view, kind in action.views if kind == "form")
@@ -129,17 +159,32 @@ def main(shell):
         "values": {"amount": float(first.amount or 1.0)},
         "changed_fields": ["amount"],
         "include_v2_patch": True,
+        "scene_key": scene_key,
         "context": {"active_action_id": action.id, "active_menu_id": menu.id,
                     "allowed_company_ids": [first.company_id.id], "lang": "zh_CN"},
     }
+    identity = {
+        "scene": scene_key,
+        "requested_scene": scene_key,
+        "admission_mode": "scene",
+        "action_id": action.id,
+        "menu_id": menu.id,
+        "view_id": form_id,
+        "uid": finance.id,
+        "company_id": first.company_id.id,
+        "model": action.res_model,
+    }
     results = {
-        "create": compare(finance_env, params, expect_allowed=True),
-        "edit": compare(finance_env, {**params, "res_id": first.id}, expect_allowed=True),
-        "different_company": compare(finance_env, {**params, "res_id": other.id}, expect_allowed=False),
+        "create": compare(finance_env, params, expect_allowed=True, expected_identity=identity),
+        "edit": compare(finance_env, {**params, "res_id": first.id}, expect_allowed=True, expected_identity=identity),
+        "different_company": compare(
+            finance_env, {**params, "res_id": other.id}, expect_allowed=False, expected_identity=identity,
+        ),
     }
     return {
         "schema_version": 1,
         "result": "PASS" if all(row["result"] == "PASS" for row in results.values()) else "FAIL",
+        "identity": identity,
         "cases": results,
     }
 
