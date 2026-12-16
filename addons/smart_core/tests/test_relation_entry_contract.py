@@ -86,6 +86,27 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assembler = assembler_cls.__new__(assembler_cls)
         self.assembler.env = {}
 
+    def test_search_replay_field_is_bound_to_actor_cursor_and_model(self):
+        from odoo.addons.smart_core.core.native_relation_search_scope import (
+            relation_search_replay, relation_search_replay_field,
+        )
+
+        actor = types.SimpleNamespace(uid=17, su=False, cr=object())
+        other_actor = types.SimpleNamespace(uid=18, su=False, cr=actor.cr)
+        other_transaction = types.SimpleNamespace(uid=17, su=False, cr=object())
+        elevated = types.SimpleNamespace(uid=17, su=True, cr=actor.cr)
+        source = {"model": "x.master", "field": "partner_id"}
+        self.assertIsNone(relation_search_replay_field(actor, "x.master"))
+        with self.assertRaises(RuntimeError):
+            with relation_search_replay(actor, source):
+                self.assertEqual(relation_search_replay_field(actor, "x.master"), "partner_id")
+                self.assertIsNone(relation_search_replay_field(actor, "x.other"))
+                self.assertIsNone(relation_search_replay_field(other_actor, "x.master"))
+                self.assertIsNone(relation_search_replay_field(other_transaction, "x.master"))
+                self.assertIsNone(relation_search_replay_field(elevated, "x.master"))
+                raise RuntimeError("restore request scope")
+        self.assertIsNone(relation_search_replay_field(actor, "x.master"))
+
     def test_pilot_relation_facts_remain_bound_to_the_original_actor_environment(self):
         from odoo.addons.smart_core.core.native_view_parsed_cache import RequestScopedCarrier
 

@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v274"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v275"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1086,8 +1086,13 @@ class UiContractV2Handler(BaseIntentHandler):
                 or any(str(value or "").strip().lower() not in {"", "new"} for value in record_markers)
             ):
                 return self._err(400, "该请求与创建表单身份不一致")
+        from ..core.native_relation_search_scope import is_relation_search_replay
         base_ui_params = projection_base_params(ui_params)
-        if initialize_create:
+        if is_relation_search_replay(self.env):
+            # The partial search replay never reads or publishes the general
+            # page source, whose relation descriptors have different coverage.
+            base_params = None
+        elif initialize_create:
             # Existing create source snapshots carry defaults and authority.
             # Compute the pilot's projection and initialization together.
             base_params = None

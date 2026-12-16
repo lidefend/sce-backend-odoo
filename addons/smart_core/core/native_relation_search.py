@@ -16,6 +16,7 @@ from .native_relation_context import (
     RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
     SCOPE_KEYS, record_context, resolve_candidate_domain,
 )
+from .native_relation_search_scope import relation_search_replay, replay_for_model
 from .relation_action_authority import _entry_source, _relation_fields
 
 
@@ -226,7 +227,6 @@ _PROTOCOL = {
 }
 _REPLAY_SCOPE_KEYS = SCOPE_KEYS - {"context", "uid", "su", "force_company"}
 
-
 def _effective_candidate_target(contract, parent, target_model, raw_context):
     source = ((contract.get("dataContract") or {}).get("dataMeta") or {}).get("sourceContext") or {}
     parent_context = {
@@ -265,6 +265,7 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         route = None
     primary = route[0] if route else None
     compiled = {}
+    replay = replay_for_model(parent.env, parent._name)
     for node in _relation_fields(contract):
         info = node.get("fieldInfo") or {}
         entry = info.get("relation_entry") or info.get("relationEntry") or {}
@@ -277,13 +278,15 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         if not native or native.comodel_name != model:
             continue
         projected = True
+        reference = {**source, "entry": primary}
+        if replay and reference != replay.source:
+            continue
         if action_id and primary is None:
             entry_key = "relation_entry" if "relation_entry" in info else "relationEntry"
             info[entry_key] = {**entry, "search_dialog": {
                 **dialog, "execution": {"available": False, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"},
             }}
             continue
-        reference = {**source, "entry": primary}
         spec = {"available": False, "reason_code": "RELATION_SEARCH_VIEW_UNAVAILABLE", "source": reference}
         try:
             raw_context = (node.get("attributes") or {}).get("context") or info.get("contextRaw")
@@ -295,6 +298,8 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
             if key not in compiled:
                 compiled[key] = compile_relation_search(target, search_view)
             view_id, token, filters, groups, facets = compiled[key]
+            if replay:
+                replay.compiled = (*key, compiled[key])
             spec = {
                 **_PROTOCOL, "available": True, "source": reference,
                 "view_id": view_id, "view_token": token,
@@ -402,13 +407,21 @@ def _load_source(handler, source, target_model, params, context):
 
 def prepare_relation_search(handler, model, search, params, context):
     filters, group, facet_ids, facet_values = _request_spec(search)
-    contract, parent, node, entry, spec = _load_source(handler, search["source"], model, params, context)
+    with relation_search_replay(handler.env, search["source"]) as replay:
+        contract, parent, node, entry, spec = _load_source(handler, search["source"], model, params, context)
     if spec.get("reason_code") == RELATION_DRAFT_CONTEXT_REQUIRED:
         raise NativeRelationDraftContextRequired("missing parent draft field values")
     if search["view_token"] != spec.get("view_token"):
         raise RelationSearchError("RELATION_SEARCH_CHANGED")
     parent, target = _effective_candidate_target(contract, parent, model, node.get("context"))
-    _, token, definitions, groups, facets = compile_relation_search(target, _target_search_view(target, entry))
+    search_view = _target_search_view(target, entry)
+    key = (target._name, search_view, json.dumps(dict(target.env.context), default=str, sort_keys=True))
+    if replay.compiled and replay.compiled[:3] == key:
+        _, token, definitions, groups, facets = replay.compiled[3]
+    else:
+        # The native occurrence may use a different context from the
+        # published form projection. In that case its token must be recomputed.
+        _, token, definitions, groups, facets = compile_relation_search(target, search_view)
     if token != spec["view_token"]:
         raise RelationSearchError("RELATION_SEARCH_CHANGED")
     if group is not None and group not in groups:

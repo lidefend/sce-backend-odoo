@@ -3384,6 +3384,11 @@ class PageAssembler:
             layout_relation_overrides=layout_relation_overrides,
         )
         dialog_required_fields = demand_declaration["dialog_required_fields"]
+        from odoo.addons.smart_core.core.native_relation_search_scope import relation_search_replay_field
+
+        replay_field = relation_search_replay_field(self.env, model_name)
+        if replay_field is not None:
+            dialog_required_fields = dialog_required_fields & {replay_field}
         relation_demand_ready_at = time.monotonic()
         relation_facts = carrier.relation_facts(self.env) if carrier is not None else None
         model_access, inline_creates = relation_facts or (None, None)

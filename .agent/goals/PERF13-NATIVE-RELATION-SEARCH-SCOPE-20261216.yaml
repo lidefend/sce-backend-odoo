@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF13-NATIVE-RELATION-SEARCH-SCOPE-20261216
+  title: Scope native relation-search replay to the selected field
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Native relation search in Contract V2
+  module: [smart_core]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/perf12-seal-create-on-delivery-20261216
+    full_sha: 3c39bc42f4bdecf92254d86a78d0ad068e3aca13
+  objective: Use the current native view and field authorization to project only the searched relationship.
+  exclusions: [full release, merge, deployment, performance budget changes]
