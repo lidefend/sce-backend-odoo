@@ -1,6 +1,8 @@
 """Run the prototype against the disposable frontend acceptance database."""
 
 import json
+from pathlib import Path
+import traceback
 
 from odoo import api
 
@@ -15,7 +17,7 @@ def main(shell, capture):
     actor = api.Environment(shell.cr, finance.id,
                             {"allowed_company_ids": [payment.company_id.id], "lang": "zh_CN"})
     result = compare_payment_initialization(actor, capture["create"], capture["onchange"],
-                                            capture["defaults"], capture["default_record"])
+                                            capture["defaults"], capture["default_record"], capture["onchange_response"])
     result["changed_fields"] = capture["onchange"].get("changed_fields")
     return result
 
@@ -24,7 +26,12 @@ if "env" in globals():
     try:
         report = main(env, PAYMENT_BROWSER_CAPTURE)
     except Exception as error:
-        report = {"result": "ERROR", "error_type": type(error).__name__}
+        origin = traceback.extract_tb(error.__traceback__)[-1]
+        report = {
+            "result": "ERROR",
+            "error_type": type(error).__name__,
+            "origin": {"file": Path(origin.filename).name, "function": origin.name, "line": origin.lineno},
+        }
     finally:
         env.cr.rollback()
     print("PAYMENT_CREATE_INIT_PROTOTYPE_JSON=" + json.dumps(report, sort_keys=True))

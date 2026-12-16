@@ -1521,8 +1521,9 @@ verify.frontend.payment_request.diagnostic: guard.prod.forbid check-compose-proj
 	  test -n "$$parity_line" || { printf '%s\n' "$$parity_output"; exit 2; }; \
 	  mkdir -p artifacts/frontend-release-audit; \
 	  printf '%s\n' "$$parity_line" | jq --arg source_sha "$$(git rev-parse HEAD)" \
+	    --arg baseline_sha 'c340c7540ccc687849346b7c46a1c4aa51f2f125' \
 	    --arg run_id "$${GITHUB_RUN_ID:?}" --arg run_attempt "$${GITHUB_RUN_ATTEMPT:?}" \
-	    '. + {source_sha: $$source_sha, run_id: $$run_id, run_attempt: $$run_attempt}' \
+	    '. + {source_sha: $$source_sha, baseline_sha: $$baseline_sha, run_id: $$run_id, run_attempt: $$run_attempt}' \
 	    > artifacts/frontend-release-audit/payment-create-init-prototype.json; \
 	  jq -e '.result == "PASS"' artifacts/frontend-release-audit/payment-create-init-prototype.json >/dev/null; \
 	fi; \

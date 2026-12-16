@@ -2,7 +2,7 @@ from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from scripts.verify.payment_create_init_prototype import compare_handlers, different_paths
+from scripts.verify.payment_create_init_prototype import browser_json, compare_handlers, different_paths
 
 
 class PaymentCreateInitializationPrototypeTests(unittest.TestCase):
@@ -21,6 +21,12 @@ class PaymentCreateInitializationPrototypeTests(unittest.TestCase):
                          [("lines", 0, 0), ("lines", 0, 1),
                           ("lines", 1, 0), ("lines", 1, 1)])
         self.assertEqual(different_paths({"lines": []}, {"lines": [[]]}), [("lines",)])
+
+    def test_browser_number_serialization_keeps_wire_type_boundaries(self):
+        candidate = browser_json({"items": (False, 0.0, None, "", 1.25)})
+        self.assertEqual(different_paths({"items": [False, 0, None, "", 1.25]}, candidate), [])
+        self.assertEqual(different_paths({"items": [0, False, None, "", 1.25]}, candidate),
+                         [("items", 0), ("items", 1)])
 
     def test_record_or_missing_patch_is_rejected_before_execution(self):
         create = {"source_type": "scene_contract", "render_profile": "create",
@@ -95,7 +101,8 @@ class PaymentCreateInitializationPrototypeTests(unittest.TestCase):
             result = compare_handlers(ui, Onchange, actor, create, draft)
         self.assertEqual(result, {"result": "PASS", "reference_contract_authorization_calls": 1,
                                   "reused_request_local_authorities": 1, "different_paths": [],
-                                  "input_difference_paths": [], "default_difference_paths": []})
+                                  "input_difference_paths": [], "default_difference_paths": [],
+                                  "browser_output_difference_paths": [], "authority_difference_paths": []})
 
         form["sceneEnvelope"]["nativeTarget"]["menuId"] = 29
         with patch.dict("sys.modules", {"odoo.exceptions": exceptions}):

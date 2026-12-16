@@ -6,6 +6,7 @@ onchange. This research harness has no intent registration or wire contract.
 
 from copy import deepcopy
 import json
+import sys
 from unittest.mock import patch
 
 
@@ -29,19 +30,74 @@ def different_paths(left, right, path=()):
     return [] if left == right else [path]
 
 
-def compare_payment_initialization(actor, scene_params, first_browser_params, browser_defaults, browser_default_record):
+def browser_json(value):
+    """Preserve the JSON wire types after the browser parses and serializes numbers."""
+    def normalize(item):
+        if isinstance(item, dict):
+            return {key: normalize(value) for key, value in item.items()}
+        if isinstance(item, list):
+            return [normalize(value) for value in item]
+        if type(item) is float and item.is_integer():
+            return int(item)
+        return item
+    return normalize(json.loads(json.dumps(value, default=str)))
+
+
+def compare_payment_initialization(actor, scene_params, first_browser_params, browser_defaults, browser_default_record, browser_response):
     from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
     from odoo.addons.smart_core.handlers import ui_contract_v2
 
     from odoo.addons.smart_core.core.create_initial_input import derive_initial_input
 
-    return compare_handlers(
-        ui_contract_v2, ApiOnchangeHandler, actor, scene_params, first_browser_params,
-        build_input=derive_initial_input, browser_defaults=browser_defaults, browser_default_record=browser_default_record,
-    )
+    default_calls = []
+    model_class = type(actor["payment.request"])
+    original_default_get = model_class.default_get
+    known_callers = {
+        "_create_defaults_fingerprint": "cache_fingerprint",
+        "_inject_create_defaults": "delivered_main_data",
+        "_op_default_get": "declared_default_source",
+        "derive_initial_input": "declared_default_source",
+        "_execute_native_onchange": "onchange_completion",
+    }
+
+    def observe_default_get(recordset, fields):
+        caller = sys._getframe(1)
+        origin = "other"
+        while caller is not None:
+            name = caller.f_code.co_name
+            if name in known_callers:
+                origin = known_callers[name]
+                break
+            if caller.f_globals.get("__name__", "").endswith(".api_onchange"):
+                origin = "onchange_completion"
+                break
+            caller = caller.f_back
+        result = original_default_get(recordset, fields)
+        default_calls.append({
+            "source": origin,
+            "model": recordset._name,
+            "fields": list(fields),
+            "effective_context_types": {
+                key: type(value).__name__ for key, value in recordset.env.context.items()
+            },
+            "returned_types": {
+                name: type(value).__name__ for name, value in result.items()
+            },
+        })
+        return result
+
+    with patch.object(model_class, "default_get", observe_default_get):
+        report = compare_handlers(
+            ui_contract_v2, ApiOnchangeHandler, actor, scene_params, first_browser_params,
+            build_input=derive_initial_input, browser_defaults=browser_defaults, browser_default_record=browser_default_record,
+            browser_response=browser_response,
+        )
+    report["native_default_calls"] = default_calls
+    return report
 
 
-def compare_handlers(ui, onchange_class, actor, scene_params, first_browser_params, *, build_input=None, browser_defaults=None, browser_default_record=None):
+def compare_handlers(ui, onchange_class, actor, scene_params, first_browser_params, *, build_input=None,
+                     browser_defaults=None, browser_default_record=None, browser_response=None):
     """Exercise existing handlers and return only parity paths and call counts."""
     if not (
         scene_params.get("source_type") == "scene_contract"
@@ -89,20 +145,23 @@ def compare_handlers(ui, onchange_class, actor, scene_params, first_browser_para
     default_differences = []
     if build_input is not None:
         derived = build_input(actor, form, runtime_sources[0], scene_params)
-        candidate_params = json.loads(json.dumps(derived["onchange_params"], default=str))
+        candidate_params = browser_json(derived["onchange_params"])
         input_differences = different_paths(first_browser_params, candidate_params)
-        observed_defaults = {key: browser_defaults.get(key) for key in ("model", "fields", "context")}
+        observed_defaults = {key: browser_defaults.get(key) for key in ("op", "model", "fields", "context")}
         observed_defaults["record"] = browser_default_record
         derived_defaults = {key: derived["default_reads"][key] for key in observed_defaults}
-        default_differences = different_paths(observed_defaults, json.loads(json.dumps(derived_defaults, default=str)))
+        default_differences = different_paths(observed_defaults, browser_json(derived_defaults))
 
     requests = []
+    authority_results = []
     contract_handler = ui.UiContractV2Handler
     original_authorization = contract_handler.project_onchange_authorization
 
     def reference(owner, params, record):
         requests.append(deepcopy(params))
-        return original_authorization(owner, params, record)
+        result = original_authorization(owner, params, record)
+        authority_results.append(result)
+        return result
 
     with patch.object(contract_handler, "project_onchange_authorization", reference):
         old = onchange_class(actor).handle({"params": deepcopy(first_browser_params)})
@@ -132,6 +191,7 @@ def compare_handlers(ui, onchange_class, actor, scene_params, first_browser_para
             authority = owner._onchange_authorization_result
             if authority is None:
                 raise AccessError("CREATE_AUTHORITY_REUSE_UNAVAILABLE")
+            authority_results.append(authority)
             reused += 1
             return authority
         finally:
@@ -147,10 +207,32 @@ def compare_handlers(ui, onchange_class, actor, scene_params, first_browser_para
                 "v2_patch": {key: value for key, value in patch.items() if key != "meta"}}
 
     differences = different_paths(semantics(old), semantics(new))
+    browser_differences = [] if browser_response is None else different_paths(
+        semantics(browser_response), browser_json(semantics(old)),
+    )
+    def authority_semantics(result):
+        contract, _, write_fields = result
+        return {
+            "global": (contract.get("statusContract") or {}).get("globalStatus"),
+            "create_save": [
+                {key: rule.get(key) for key in ("allowed", "disabled", "actionSemantics")}
+                for rule in (contract.get("actionContract") or {}).get("actionRuleList") or []
+                if rule.get("actionId") == "form.save"
+            ],
+            "model_write_fields": sorted(write_fields),
+        }
+
+    authority_differences = [] if reused != 1 else different_paths(
+        authority_semantics(authority_results[0]), authority_semantics(authority_results[1]),
+    )
     return {
-        "result": "PASS" if reused == 1 and not differences and not input_differences and not default_differences else "FAIL",
+        "result": "PASS" if reused == 1 and not any((
+            differences, input_differences, default_differences, browser_differences, authority_differences,
+        )) else "FAIL",
         "input_difference_paths": input_differences,
         "default_difference_paths": default_differences,
+        "browser_output_difference_paths": browser_differences,
+        "authority_difference_paths": authority_differences,
         "reference_contract_authorization_calls": len(requests),
         "reused_request_local_authorities": reused,
         "different_paths": differences,

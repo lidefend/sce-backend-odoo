@@ -1227,6 +1227,7 @@ async function main() {
         fs.writeFileSync(onchangeInputFile, JSON.stringify({
           create: contractResponse.request().postDataJSON().params,
           onchange: response.request().postDataJSON().params,
+          onchange_response: envelope,
           defaults: defaultResponse.request().postDataJSON().params,
           default_record: (await defaultResponse.json()).data?.record,
         }), { mode: 0o600 });

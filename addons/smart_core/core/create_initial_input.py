@@ -80,7 +80,7 @@ def _present(value, kind):
     return bool(value)
 
 
-def derive_initial_input(actor, form, source, scene_params):
+def derive_initial_input(actor, form, source, scene_params, *, read_defaults=None):
     """Read only current server-owned declarations and native defaults."""
     from ..handlers.api_data import ApiDataHandler
     from ..handlers.ui_contract_v2 import _merge_route_default_context
@@ -105,11 +105,16 @@ def derive_initial_input(actor, form, source, scene_params):
     kinds = {name: descriptor.get("fieldType") or "" for name, descriptor in fields.items()}
     default_fields = sorted(set(params["fields"]) & (fields.keys() | {"display_name"}))
     default_context = params.get("context") or {}
-    env_model = actor[model].with_context(default_context)
-    declared_fields = [
-        name for name in ApiDataHandler(actor)._filter_readable_fields(env_model, default_fields) if name != "id"
-    ]
-    explicit_defaults = env_model.default_get(declared_fields)
+    default_request = {**params, "fields": default_fields, "context": default_context}
+    if read_defaults is None:
+        def read_defaults(request):
+            result = ApiDataHandler(actor).run(payload={"params": request})
+            if not isinstance(result, tuple) or len(result) != 2:
+                raise ValueError("create form default source did not return data")
+            return result[0]
+    explicit_defaults = read_defaults(default_request).get("record")
+    if not isinstance(explicit_defaults, dict):
+        raise ValueError("create form default source did not return a record")
     main_data = data.get("mainData") or {}
     defaults = dict(main_data)
     route_defaults = _merge_route_default_context(scene_params.get("context") or {}, scene_params.get("context_raw") or scene_params.get("contextRaw"))
@@ -155,6 +160,6 @@ def derive_initial_input(actor, form, source, scene_params):
         "include_v2_patch": True,
     }
     return {"values": defaults, "onchange_params": onchange_params, "default_reads": {
-        "model": model, "fields": default_fields, "readable_fields": declared_fields,
+        "op": default_request["op"], "model": model, "fields": default_fields,
         "context": default_context, "record": explicit_defaults,
     }}
