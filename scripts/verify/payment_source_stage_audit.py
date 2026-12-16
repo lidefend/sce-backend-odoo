@@ -56,10 +56,13 @@ def run_sample(registry, uid, context, defaults, *, mode, reference=None):
     with registry.cursor() as cursor:
         cursor.execute("SET TRANSACTION READ ONLY")
         actor = api.Environment(cursor, uid, context, su=False)
+        original_native_form = assembly._assemble_native_form_projection
         original_normalize = assembly._normalize_native_layout_nodes
         original_copy = assembly._copy_native_layout_node
         captures = []
         layouts = []
+        native_form_calls = []
+        compiled_form = None
         copy_count = 0
 
         def copy_node(row, node_type):
@@ -82,12 +85,11 @@ def run_sample(registry, uid, context, defaults, *, mode, reference=None):
                     "inputs": {k: v for k, v in opts.items() if k not in {"container_status", "widget_status"}},
                 })
                 if mode == "replay":
-                    if not reference or identity != reference[0]:
-                        raise RuntimeError("layout replay cannot use a different effective input")
-                    result, statuses = deepcopy(reference[1])
-                    for target, values in zip(status_lists, statuses):
-                        target.extend(values)
-                    hit = True
+                    if reference and identity == reference["layout"][0]:
+                        result, statuses = deepcopy(reference["layout"][1])
+                        for target, values in zip(status_lists, statuses):
+                            target.extend(values)
+                        hit = True
             if not hit:
                 result = original_normalize(rows, fields, **opts)
             if mode == "capture":
@@ -101,8 +103,30 @@ def run_sample(registry, uid, context, defaults, *, mode, reference=None):
             })
             return result
 
+        def native_form(source, *, client_type, request_id, fact_env=None):
+            nonlocal compiled_form
+            started = perf_counter_ns()
+            replayed = False
+            if mode in {"capture", "replay_v2_source"}:
+                identity = digest({
+                    "source": source, "client_type": client_type, "request_id": request_id,
+                    "actor": [fact_env.uid, fact_env.su, fact_env.company.id, fact_env.companies.ids],
+                })
+                if mode == "replay_v2_source" and identity == reference["assembled"][0]:
+                    result = deepcopy(reference["assembled"][1])
+                    replayed = True
+            if not replayed:
+                result = original_native_form(source, client_type=client_type, request_id=request_id, fact_env=fact_env)
+            if mode == "capture":
+                compiled_form = (identity, deepcopy(result))
+            native_form_calls.append({
+                "ms": round((perf_counter_ns() - started) / 1_000_000, 3), "replayed": replayed,
+            })
+            return result
+
         with (
             patch.object(assembly, "_copy_native_layout_node", copy_node),
+            patch.object(assembly, "_assemble_native_form_projection", native_form),
             patch.object(assembly, "_normalize_native_layout_nodes", normalize),
         ):
             sql_before, started = cursor.sql_log_count, perf_counter_ns()
@@ -112,16 +136,17 @@ def run_sample(registry, uid, context, defaults, *, mode, reference=None):
         data = reply.data or {}
         if not reply.ok or (data.get("createInitialization") or {}).get("status") != "complete":
             raise RuntimeError(f"valid create request failed in {mode}, code={reply.code}")
-        if len(layouts) != 1:
-            raise RuntimeError(f"expected one payment form normalization in {mode}, saw {len(layouts)}")
+        if len(native_form_calls) != 1 or len(layouts) != (0 if native_form_calls[0]["replayed"] else 1):
+            raise RuntimeError(f"unexpected native V2 form or layout execution count in {mode}")
         payload = contract_semantic_payload(data)
         result = {
-            "handler_ms": elapsed, "sql": sql, "layout": layouts[0], "copied_nodes": copy_count,
+            "handler_ms": elapsed, "sql": sql, "layout": layouts[0] if layouts else None,
+            "native_form": native_form_calls[0], "copied_nodes": copy_count,
             "stages": (reply.meta.get("projection_cache") or {}).get("stages_ms") or {},
             "semantic_sha256": digest(payload), "etag": (data.get("meta") or {}).get("etag"),
         }
         cursor.rollback()
-        return result, payload, captures[0] if captures else None
+        return result, payload, {"layout": captures[0], "assembled": compiled_form} if captures else None
 
 
 if env.cr.dbname != "sc_frontend_acceptance":
@@ -157,12 +182,13 @@ for name, defaults in cases.items():
     observations[name] = []
     for index in range(5 if name == "list_entry" else 1):
         pair, payloads = {}, {}
-        order = ("control", "candidate", "replay")
+        order = ("control", "candidate", "replay", "replay_v2_source")
+        order = order[index % len(order):] + order[:index % len(order)]
         if index % 2:
             order = tuple(reversed(order))
         for mode in order:
             pair[mode], payloads[mode], _ = run_sample(registry, uid, context, defaults, mode=mode, reference=reference)
-        for mode in ("candidate", "replay"):
+        for mode in ("candidate", "replay", "replay_v2_source"):
             pair[mode]["parity"] = different_paths(payloads["control"], payloads[mode])
         observations[name].append(pair)
 print("PERF10_RESULT=" + json.dumps({
