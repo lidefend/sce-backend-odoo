@@ -7,9 +7,17 @@ import { setTimeout as delay } from 'node:timers/promises';
 // in the same poll so a transiently visible control cannot latch readiness.
 export async function measureShortVisibilityWait(locators, startedAt, timeoutMs) {
   const deadline = startedAt + timeoutMs;
+  let timer;
+  const expires = new Promise(resolve => {
+    timer = setTimeout(() => resolve(null), Math.max(0, deadline - performance.now()));
+  });
   try {
     while (performance.now() < deadline) {
-      const visible = await Promise.all(locators.map(locator => locator.isVisible()));
+      const visible = await Promise.race([
+        Promise.all(locators.map(locator => locator.isVisible())),
+        expires,
+      ]);
+      if (visible === null) break;
       const now = performance.now();
       if (visible.every(Boolean) && now <= deadline) {
         return { status: 'visible', wait_ms: Math.round(now - startedAt) };
@@ -21,6 +29,8 @@ export async function measureShortVisibilityWait(locators, startedAt, timeoutMs)
     // A strict locator or detached-page error remains visible to the original
     // waiter. The companion timing by itself carries no release decision.
     return { status: 'unavailable', wait_ms: null };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

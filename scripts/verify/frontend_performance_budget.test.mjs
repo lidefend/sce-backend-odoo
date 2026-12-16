@@ -80,6 +80,9 @@ assert.deepEqual(await measureShortVisibilityWait([
   { isVisible: async () => false },
 ], performance.now(), 10), { status: 'timeout', wait_ms: null });
 assert.deepEqual(await measureShortVisibilityWait([
+  { isVisible: () => new Promise(() => {}) },
+], performance.now(), 10), { status: 'timeout', wait_ms: null });
+assert.deepEqual(await measureShortVisibilityWait([
   { isVisible: async () => { throw new Error('strict locator error'); } },
 ], performance.now(), 1000), { status: 'unavailable', wait_ms: null });
 console.log('[frontend_readiness_diagnostics] PASS paired poll, timeout and diagnostic error isolation');
