@@ -49,7 +49,22 @@
       "inputs": [
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/construction_core_extension_policy_accessors_split_guard.py",
+        "scripts/verify/line_budgets.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/core_extension_policy_accessors.py",
         "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/views/support/my_work_views.xml",
+        "addons/smart_construction_core/services/product_menu_source.py",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_primary_center_baseline_v1.json",
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        "addons/smart_construction_scene/services/product_scene_entry_projection.py",
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_core/delivery/scene_identity.py",
+        "make",
         "make/guards.mk"
       ]
     },
@@ -58,8 +73,19 @@
       "kind": "offline",
       "inputs": [
         "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/scripts/config_workbench_operation_acceptance.mjs",
+        "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+        "frontend/apps/web/src/app/contract/contractGap.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/app/navigationSelectionCore.js",
+        "frontend/apps/web/src/app/resolvers/menuResolverCore.js",
         "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/router/index.ts",
         "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/package.json",
         "frontend/pnpm-lock.yaml",
         "make/runtime_ops.mk"
       ]
