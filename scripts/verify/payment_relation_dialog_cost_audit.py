@@ -414,6 +414,6 @@ if env.cr.dbname != "sc_frontend_acceptance":
 os.environ["SC_CREATE_INITIALIZATION_SCENE"] = SCENE
 env.cr.rollback()
 env.cr.execute("SET TRANSACTION READ ONLY")
-identity, context = payment_scope(env)
+fixture_uid, fixture_context = payment_scope(env)
 env.cr.rollback()
-print("PERF09_RESULT=" + json.dumps(audit(env.registry, identity, context), ensure_ascii=False), flush=True)
+print("PERF09_RESULT=" + json.dumps(audit(env.registry, fixture_uid, fixture_context), ensure_ascii=False), flush=True)
