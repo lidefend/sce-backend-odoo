@@ -61,7 +61,7 @@ jobs:
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
       PERF08_OPT_IN_CONTROL: 3c39bc42f4bdecf92254d86a78d0ad068e3aca13
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
-      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf15-create-relation-pair-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf16-payment-create-critical-path-20261217' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -365,17 +365,25 @@ jobs:
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
 
-      - name: Compare original and context-resolved create relation scheduling
-        id: perf09_handler
-        if: env.PERF09_RELATION_AUDIT == '1'
-        run: make --no-print-directory verify.frontend.payment_source_stage.audit
+      - name: Replay the exact payment create response in Chromium
+        id: perf09_browser
+        if: ${{ !cancelled() && steps.perf09_fixture.outcome == 'success' && env.PERF09_RELATION_AUDIT == '1' }}
+        env:
+          VITE_ENABLE_CREATE_INITIALIZATION: '1'
+          VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERF08_PAYMENT_SCENE }}
+        run: |
+          set -euo pipefail
+          pnpm -C frontend/apps/web exec playwright install chromium
+          SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}" \
+            docker compose up -d --no-deps --force-recreate --wait odoo
+          make --no-print-directory verify.frontend.payment_create_response_replay.audit
 
-      - name: Upload payment API boundary evidence
-        if: env.PERF09_RELATION_AUDIT == '1'
+      - name: Upload payment create browser replay
+        if: ${{ !cancelled() && steps.perf09_browser.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: payment-native-source-cost-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
-          path: artifacts/frontend-delivery-hardening/payment-native-source-cost.json
+          name: payment-create-browser-replay-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
+          path: artifacts/frontend-delivery-hardening/payment-create-response-replay.json
           if-no-files-found: error
           retention-days: 30
 

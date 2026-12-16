@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF16-PAYMENT-CREATE-CRITICAL-PATH-20261217
+  title: Isolate payment create response handling and browser confirmation
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Disposable frontend acceptance timing
+  module: [smart_core]
+  standard_vs_user_specific: isolated_fixture
+  baseline:
+    branch: audit/perf15-create-relation-pair-20261216
+    full_sha: 5b302bb1741bac296a313b8b12424128a4f73fad
+  objective: Measure live and exact replay to a genuinely editable payment form and separate driver delay.
+  exclusions: [product rollout, formal timing changes, full release, merge, deployment]
