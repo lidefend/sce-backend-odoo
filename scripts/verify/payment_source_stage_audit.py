@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from odoo import api
+from odoo.exceptions import AccessError
 from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.native_operation_proxy import NativeOperationProxy
@@ -202,12 +203,18 @@ def runtime_create(registry, uid, context, defaults, *, followup=None):
                     with phase("api.onchange:after_create_form_initialized"):
                         reply = handler.execute_intent("api.onchange", payload={"params": followup_params}, context=context)
                     row["subsequent_onchange"] = intent_facts(reply)
-                with phase("api.data/create:preflight"), patch.object(NativeOperationProxy, "create", dry_create):
-                    save = handler.execute_intent(
-                        "api.data", payload={"params": {"op": "create", "model": MODEL, "vals": followup["vals"]}},
-                        context=context,
-                    )
-                row["save_preflight"] = {**intent_facts(save), "proxy": dry_write}
+                try:
+                    with phase("api.data/create:nested_effect_boundary"), patch.object(NativeOperationProxy, "create", dry_create):
+                        save = handler.execute_intent(
+                            "api.data", payload={"params": {"op": "create", "model": MODEL, "vals": followup["vals"]}},
+                            context=context,
+                        )
+                except AccessError as exc:
+                    if str(exc) != "NESTED_INTENT_EFFECT_ESCALATION_DENIED":
+                        raise
+                    row["save_preflight"] = {"nested_mutation_denied": True, "orm_create_executed": False}
+                else:
+                    row["save_preflight"] = {**intent_facts(save), "proxy": dry_write}
 
                 entry = next(
                     (
