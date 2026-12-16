@@ -8,6 +8,8 @@ import zlib
 from odoo import api, fields, models
 from odoo.addons.smart_core.utils.extension_hooks import call_extension_hook_first
 
+from ..core.subscription_plan_scope import resolve_projected_subscription_plan
+
 
 _logger = logging.getLogger(__name__)
 
@@ -191,6 +193,11 @@ class ScEntitlement(models.Model):
         # Subscription validity is platform policy, not the caller's editable
         # timezone. Use one UTC business date for login, tokens and native rules.
         today = fields.Date.context_today(self.with_context(tz='UTC'))
+        return resolve_projected_subscription_plan(
+            self.env, company.id, today, lambda: self._find_subscription_plan(company, today),
+        )
+
+    def _find_subscription_plan(self, company, today):
         sub = self.env["sc.subscription"].sudo().search([
             ("company_id", "=", company.id),
             ("state", "in", ("trial", "active")),

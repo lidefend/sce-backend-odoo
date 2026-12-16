@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v273"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v274"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -4245,7 +4245,13 @@ class UiContractV2Handler(BaseIntentHandler):
         native_params["source_type"] = "ui.contract"
         native_params.pop("sourceType", None)
         binding_ready_at = time.monotonic()
-        result = self._handle_contract(native_params, scene_native_request=True)
+        if native_params.get("create_initialization") is True:
+            from ..core.subscription_plan_scope import subscription_plan_projection_scope
+
+            with subscription_plan_projection_scope(self.env.cr):
+                result = self._handle_contract(native_params, scene_native_request=True)
+        else:
+            result = self._handle_contract(native_params, scene_native_request=True)
         if result.ok and result.code != 304:
             entry_timings["native_target_binding"] = round((binding_ready_at - declaration_ready_at) * 1000, 3)
             result.meta["scene_entry_timing_ms"] = entry_timings

@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF10-SUBSCRIPTION-PLAN-SCOPE-20261216
+  title: Reuse subscription plan selection within one create request
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Native company authorization in Contract V2
+  module: [smart_core]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/create-init-product-20261216
+    full_sha: c57b34c00d1c58a08ad9ef08d715e4a149f69c8c
+  objective: Reuse the effective subscription plan choice within the same read-only request and transaction.
+  exclusions: [cross-request authorization caches, full release, merge, deployment, performance budget changes]

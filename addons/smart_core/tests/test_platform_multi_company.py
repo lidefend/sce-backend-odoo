@@ -1,9 +1,11 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import AccessDenied, AccessError
 from odoo.tests import TransactionCase, tagged
 
+from ..core.subscription_plan_scope import subscription_plan_projection_scope
 from ..security.auth import _validated_token_principal
 from ..security.credential_service import _principal_for_user, _role_xmlids
 
@@ -45,6 +47,34 @@ class TestPlatformMultiCompany(TransactionCase):
         self.plan.multi_company_enabled = True
         self.assertEqual(set(self.principal().allowed_company_ids), {self.a.id, self.b.id})
         self.assertNotIn(self.c.id, self.principal().allowed_company_ids)
+
+    def test_plan_projection_reuses_only_the_same_selection_scope(self):
+        self.plan.multi_company_enabled = True
+        other = self.plan.copy({'code': 'auth02-projection-alternate', 'multi_company_enabled': False})
+        self.env['sc.subscription'].create({
+            'company_id': self.b.id, 'plan_id': other.id, 'state': 'active',
+        })
+        model = self.env['sc.entitlement'].with_user(self.user).sudo()
+        plan_finder = type(model)._find_subscription_plan
+        calls = []
+
+        def counted(record, company, today):
+            calls.append((record.env.uid, company.id, today))
+            return plan_finder(record, company, today)
+
+        with patch.object(type(model), '_find_subscription_plan', counted):
+            with subscription_plan_projection_scope(self.env.cr):
+                self.assertEqual(model._resolve_plan(self.a), self.plan)
+                self.assertEqual(model._resolve_plan(self.a), self.plan)
+                self.assertEqual(model._resolve_plan(self.b), other)
+                scoped = model.with_context(allowed_company_ids=[self.b.id, self.a.id])
+                self.assertEqual(scoped._resolve_plan(self.a), self.plan)
+                self.assertEqual(scoped._resolve_plan(self.a), self.plan)
+                self.assertEqual(model.with_user(self.env.user).sudo()._resolve_plan(self.a), self.plan)
+                self.assertEqual(len(calls), 4)
+            self.subscription.plan_id = other
+            self.assertEqual(model._resolve_plan(self.a), other)
+            self.assertEqual(len(calls), 5)
 
     def test_context_cannot_select_a_more_permissive_plan(self):
         other = self.plan.copy({'code': 'auth02-other-plan', 'multi_company_enabled': True})
@@ -93,7 +123,6 @@ class TestPlatformMultiCompany(TransactionCase):
         self.assertEqual(self.user._sc_authorized_company_ids(), [self.a.id])
 
     def test_caller_timezone_cannot_activate_future_subscription(self):
-        from unittest.mock import patch
         today = fields.Date.today()
         self.plan.multi_company_enabled = True
         self.subscription.start_date = today + timedelta(days=1)
@@ -119,7 +148,6 @@ class TestPlatformMultiCompany(TransactionCase):
             partner.with_env(Partners.env).read(['name'])
 
     def test_native_rule_cache_observes_license_expiry(self):
-        from unittest.mock import patch
         partner = self.env['res.partner'].create({'name': 'AUTH02 expiry', 'company_id': self.b.id})
         Partners = self.env['res.partner'].with_user(self.user).with_context(allowed_company_ids=[self.a.id, self.b.id])
         today = fields.Date.today()
