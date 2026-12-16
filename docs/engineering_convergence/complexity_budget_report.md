@@ -18,8 +18,8 @@ Generated from repository source files. This report is informational during the 
 | 7268 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7074 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6828 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
-| 6019 | Python source | `scripts/audit/approval_authority_audit.py` |
+| 6940 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 6124 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
@@ -178,6 +178,7 @@ Generated from repository source files. This report is informational during the 
 | 1153 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1152 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
+| 1150 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
@@ -192,7 +193,6 @@ Generated from repository source files. This report is informational during the 
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
-| 1087 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1084 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
 | 1078 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
@@ -309,8 +309,8 @@ Generated from repository source files. This report is informational during the 
 | 7268 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7074 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6828 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
-| 6019 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
+| 6940 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 6124 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |

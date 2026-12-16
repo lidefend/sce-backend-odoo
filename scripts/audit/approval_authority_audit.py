@@ -2664,6 +2664,9 @@ def build_runtime_behavior(
     project_owner_approval_closed = (
         _project_owner_approval_runtime_verified(runtime)
     )
+    consecutive_reviewer_dedupe_closed = (
+        _consecutive_reviewer_dedupe_runtime_verified(runtime)
+    )
     reviewer_guard_row = (
         "tier.validation rejects a group step with no active reviewer before creating tier.review",
         "blocked before an unreviewable task can be created",
@@ -2747,6 +2750,19 @@ def build_runtime_behavior(
             "G-003",
         ),
     )
+    consecutive_reviewer_row = (
+        "each adjacent review excludes reviewers assigned to the immediately preceding step",
+        "no user is asked to approve consecutive steps; exhausted groups fail closed",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}",
+        "",
+    ) if consecutive_reviewer_dedupe_closed else (
+        "sync creates one sequential Tier Definition per step without reviewer de-duplication",
+        "same person can be asked to approve consecutive steps",
+        "GAP",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}",
+        "G-008",
+    )
     rows = [
         (
             "A01",
@@ -2792,11 +2808,7 @@ def build_runtime_behavior(
         (
             "A06",
             "连续步骤为同一人员",
-            "sync creates one sequential Tier Definition per step without reviewer de-duplication",
-            "same person can be asked to approve consecutive steps",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}",
-            "G-008",
+            *consecutive_reviewer_row,
         ),
         (
             "A07",
@@ -3219,6 +3231,30 @@ def _consecutive_same_group_runtime_verified(
     )
 
 
+def _consecutive_reviewer_dedupe_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("consecutive_reviewer_dedupe")
+    return isinstance(probe, dict) and all(
+        probe.get(key) is True
+        for key in (
+            "two_reviews_created",
+            "first_step_reviewers",
+            "second_step_reviewers",
+            "no_adjacent_overlap",
+            "exhausted_rejected",
+            "rollback_verified",
+        )
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3343,6 +3379,9 @@ def build_gap_register(
     )
     consecutive_same_group_closed = (
         _consecutive_same_group_runtime_verified(runtime)
+    )
+    consecutive_reviewer_dedupe_closed = (
+        _consecutive_reviewer_dedupe_runtime_verified(runtime)
     )
     gaps = [
         {
@@ -3518,15 +3557,27 @@ def build_gap_register(
         {
             "gap_id": "G-008",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if consecutive_reviewer_dedupe_closed else "GAP",
             "title": "连续步骤未去重同一审批人",
             "impacted_business": "multi-step policies",
             "observed_behavior": (
-                "every configured step creates an independent sequential Tier Definition; "
+                "each adjacent review excludes reviewers already assigned to the "
+                "immediately preceding step; exhaustion fails before review creation"
+                if consecutive_reviewer_dedupe_closed
+                else "every configured step creates an independent sequential Tier Definition; "
                 "the same user may approve multiple consecutive steps"
             ),
-            "source_evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}",
-            "recommendation_owner": "INIT-DATA-04C-02 chain simplicity design",
+            "source_evidence": (
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'previous_reviews =')}"
+            ),
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C adjacent-review reviewer de-duplication"
+                if consecutive_reviewer_dedupe_closed
+                else "INIT-DATA-04C-02 chain simplicity design"
+            ),
         },
         {
             "gap_id": "G-009",
@@ -5259,6 +5310,14 @@ consecutive_same_group = {
     "different_group_splits": False,
     "rollback_verified": False,
 }
+consecutive_reviewer_dedupe = {
+    "two_reviews_created": False,
+    "first_step_reviewers": False,
+    "second_step_reviewers": False,
+    "no_adjacent_overlap": False,
+    "exhausted_rejected": False,
+    "rollback_verified": False,
+}
 probe_savepoint = env.cr.savepoint()
 probe_company_b_id = 0
 probe_other_user_id = 0
@@ -5568,6 +5627,44 @@ try:
         chain_steps[0].tier_definition_id
         != chain_steps[1].tier_definition_id
     )
+
+    chain_steps[0].write({"approval_scope_key": "executive"})
+    chain_steps[1].write({"approval_scope_key": "finance_manager"})
+    dedupe_project = env["project.project"].sudo().create({
+        "name": "Consecutive reviewer dedupe probe",
+        "company_id": env.company.id,
+    })
+    dedupe_reviews = dedupe_project.request_validation().sorted("sequence")
+    consecutive_reviewer_dedupe.update({
+        "two_reviews_created": len(dedupe_reviews) == 2,
+        "first_step_reviewers": (
+            len(dedupe_reviews) == 2
+            and set(dedupe_reviews[0].reviewer_ids.ids) == {admin.id}
+        ),
+        "second_step_reviewers": (
+            len(dedupe_reviews) == 2
+            and set(dedupe_reviews[1].reviewer_ids.ids)
+            == {probe_independent_user.id}
+        ),
+        "no_adjacent_overlap": (
+            len(dedupe_reviews) == 2
+            and not (
+                dedupe_reviews[0].reviewer_ids
+                & dedupe_reviews[1].reviewer_ids
+            )
+        ),
+    })
+    probe_finance_group.write({"users": [(3, probe_independent_user.id)]})
+    exhausted_project = env["project.project"].sudo().create({
+        "name": "Consecutive reviewer exhaustion probe",
+        "company_id": env.company.id,
+    })
+    try:
+        exhausted_project.request_validation()
+    except UserError as error:
+        consecutive_reviewer_dedupe["exhausted_rejected"] = (
+            "没有不同于上一步的审批人" in str(error)
+        )
 finally:
     probe_savepoint.rollback()
     env.invalidate_all()
@@ -5631,6 +5728,13 @@ consecutive_same_group["rollback_verified"] = (
         active_test=False
     ).search_count([]) == tier_definition_count_before
 )
+consecutive_reviewer_dedupe["rollback_verified"] = (
+    set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
 
 summary = {
     "policy_count": len(policies),
@@ -5671,6 +5775,7 @@ payload = {
     "self_approval": self_approval,
     "project_owner_approval": project_owner_approval,
     "consecutive_same_group": consecutive_same_group,
+    "consecutive_reviewer_dedupe": consecutive_reviewer_dedupe,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(

@@ -66,6 +66,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_self_approval_is_blocked()
         self._assert_project_owner_approval_binding()
         self._assert_consecutive_same_group_steps_coalesce()
+        self._assert_consecutive_reviewers_are_distinct()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -2183,6 +2184,117 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'smart_construction_core.group_sc_cap_finance_manager'
             ).sudo().users.ids),
             original_users[finance_group.id],
+        )
+
+    def _assert_consecutive_reviewers_are_distinct(self):
+        Users = self.env['res.users'].sudo().with_context(no_reset_password=True)
+        Policy = self.env['sc.approval.policy'].sudo()
+        first_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        second_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_manager'
+        ).sudo()
+        original_users = {
+            first_group.id: set(first_group.users.ids),
+            second_group.id: set(second_group.users.ids),
+        }
+        base_group = self.env.ref('base.group_user')
+        project_group = self.env.ref('project.group_project_user')
+        company = self.env.company
+        policy_code = 'init_data_04c_distinct_reviewer_probe'
+        user_ids = []
+        with self.env.cr.savepoint() as dedupe_fixture:
+            first_group.write({'users': [(6, 0, [])]})
+            second_group.write({'users': [(6, 0, [])]})
+            shared = Users.create({
+                'name': '连续共享审批人',
+                'login': 'init_data_04c_shared_chain_reviewer',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    first_group.id,
+                    second_group.id,
+                ])],
+            })
+            first_only = Users.create({
+                'name': '第一层专属审批人',
+                'login': 'init_data_04c_first_chain_reviewer',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    first_group.id,
+                ])],
+            })
+            second_only = Users.create({
+                'name': '第二层专属审批人',
+                'login': 'init_data_04c_second_chain_reviewer',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    second_group.id,
+                ])],
+            })
+            user_ids = [shared.id, first_only.id, second_only.id]
+            Policy.create({
+                'name': '连续步骤审批人去重',
+                'code': policy_code,
+                'target_model': 'project.project',
+                'company_id': company.id,
+                'approval_required': True,
+                'mode': 'linear',
+                'step_ids': [
+                    (0, 0, {
+                        'name': '第一层审核',
+                        'sequence': 10,
+                        'approval_scope_key': 'executive',
+                    }),
+                    (0, 0, {
+                        'name': '第二层审核',
+                        'sequence': 20,
+                        'approval_scope_key': 'finance_manager',
+                    }),
+                ],
+            })
+            project = self.env['project.project'].sudo().create({
+                'name': '连续审批人去重项目',
+                'company_id': company.id,
+            })
+            reviews = project.request_validation().sorted('sequence')
+            self.assertEqual(len(reviews), 2)
+            self.assertEqual(reviews[0].reviewer_ids, shared | first_only)
+            self.assertEqual(reviews[1].reviewer_ids, second_only)
+            self.assertFalse(reviews[0].reviewer_ids & reviews[1].reviewer_ids)
+
+            second_group.write({'users': [(3, second_only.id)]})
+            exhausted_project = self.env['project.project'].sudo().create({
+                'name': '连续审批人耗尽项目',
+                'company_id': company.id,
+            })
+            with self.assertRaisesRegex(UserError, '没有不同于上一步的审批人'):
+                exhausted_project.request_validation()
+            self.assertFalse(exhausted_project.review_ids)
+            dedupe_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', '=', policy_code)]))
+        self.assertFalse(Users.search_count([('id', 'in', user_ids)]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_users[first_group.id],
+        )
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_finance_manager'
+            ).sudo().users.ids),
+            original_users[second_group.id],
         )
 
     def _assert_default_disabled_submission_flows(self):

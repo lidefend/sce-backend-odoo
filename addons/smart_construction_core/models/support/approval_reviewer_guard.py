@@ -104,6 +104,54 @@ class TierValidationReviewerGuard(models.AbstractModel):
         if forbidden:
             raise AccessError(_("申请人不能审批或驳回本人单据。"))
 
+    def request_validation(self):
+        """Create a review chain without repeating presenters across tiers."""
+        TierDefinition = self.env["tier.definition"]
+        TierReview = self.env["tier.review"]
+        vals_list = []
+        for record in self:
+            if not (
+                record._check_state_from_condition()
+                and record.need_validation
+            ):
+                continue
+            definitions = TierDefinition.search([
+                ("model", "=", record._name),
+                ("company_id", "in", [False] + record._get_company().ids),
+            ], order="sequence desc")
+            sequence = 0
+            previous_reviewer_ids = set()
+            for definition in definitions:
+                if not record.evaluate_tier(definition):
+                    continue
+                sequence += 1
+                vals = record._prepare_tier_review_vals(definition, sequence)
+                if definition.review_type == "group":
+                    company = (
+                        record.company_id
+                        if "company_id" in record._fields
+                        and record.company_id
+                        else record.env.company
+                    )
+                    candidates = _group_reviewers(
+                        definition,
+                        record,
+                        company,
+                        record.env.uid,
+                    )
+                    eligible_ids = set(candidates.ids) - previous_reviewer_ids
+                    if not eligible_ids:
+                        raise UserError(_(
+                            "连续审批步骤没有不同于上一步的审批人，无法提交。"
+                        ))
+                    previous_reviewer_ids = eligible_ids
+                vals_list.append(vals)
+        created_reviews = TierReview.create(vals_list)
+        if any(self.mapped("can_review")):
+            self._update_counter({"review_created": True})
+        self._notify_review_requested(created_reviews)
+        return created_reviews
+
     def validate_tier(self):
         self._assert_not_self_approver()
         return super().validate_tier()
@@ -121,12 +169,41 @@ class TierReviewCompanyScope(models.Model):
         for field_name in (
             "company_id",
             "requested_by",
+            "model",
+            "res_id",
+            "sequence",
             "reviewer_group_id.users.company_ids",
             "reviewer_group_id.users.active",
         ):
             if field_name not in names:
                 names.append(field_name)
         return names
+
+    def _compute_reviewer_ids(self):
+        ordered = self.sorted(lambda review: (
+            review.model or "",
+            review.res_id or 0,
+            review.sequence or 0,
+            review.id or 0,
+        ))
+        previous_by_chain = {}
+        for review in ordered:
+            reviewers = review._get_reviewers()
+            chain = (review.model, review.res_id)
+            previous = previous_by_chain.get(chain)
+            if previous is None:
+                previous_review = self.env["tier.review"].sudo().search([
+                    ("model", "=", review.model),
+                    ("res_id", "=", review.res_id),
+                    ("sequence", "<", review.sequence),
+                    ("id", "!=", review.id or 0),
+                ], order="sequence desc", limit=1)
+                previous = previous_review.reviewer_ids
+            previous_ids = set(previous.sudo().ids)
+            review.reviewer_ids = reviewers.filtered(
+                lambda user: user.id not in previous_ids
+            )
+            previous_by_chain[chain] = review.reviewer_ids
 
     def _get_reviewers(self):
         reviewers = super()._get_reviewers()

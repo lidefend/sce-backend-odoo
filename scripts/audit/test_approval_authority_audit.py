@@ -731,6 +731,69 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back["consecutive_same_group"]["rollback_verified"] = False
         self.assertEqual(same_group_gap(unrolled_back)["status"], "GAP")
 
+    def test_consecutive_reviewer_gap_requires_adjacent_dedupe_evidence(self):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "consecutive_reviewer_dedupe": {
+                "two_reviews_created": True,
+                "first_step_reviewers": True,
+                "second_step_reviewers": True,
+                "no_adjacent_overlap": True,
+                "exhausted_rejected": True,
+                "rollback_verified": True,
+            },
+        }
+
+        def dedupe_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {row["gap_id"]: row for row in gaps}["G-008"]
+
+        self.assertEqual(dedupe_gap(base_runtime)["status"], "CLOSED")
+        self.assertEqual(
+            audit.build_runtime_behavior(base_runtime)[5][
+                "verification_status"
+            ],
+            "VERIFIED",
+        )
+        missing_probe = deepcopy(base_runtime)
+        missing_probe.pop("consecutive_reviewer_dedupe")
+        self.assertEqual(dedupe_gap(missing_probe)["status"], "GAP")
+        overlap = deepcopy(base_runtime)
+        overlap["consecutive_reviewer_dedupe"]["no_adjacent_overlap"] = False
+        self.assertEqual(dedupe_gap(overlap)["status"], "GAP")
+        exhausted_allowed = deepcopy(base_runtime)
+        exhausted_allowed["consecutive_reviewer_dedupe"][
+            "exhausted_rejected"
+        ] = False
+        self.assertEqual(dedupe_gap(exhausted_allowed)["status"], "GAP")
+        unrolled_back = deepcopy(base_runtime)
+        unrolled_back["consecutive_reviewer_dedupe"]["rollback_verified"] = False
+        self.assertEqual(dedupe_gap(unrolled_back)["status"], "GAP")
+
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             old_output = audit.OUTPUT_DIR

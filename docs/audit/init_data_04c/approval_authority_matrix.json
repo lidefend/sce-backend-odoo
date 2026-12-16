@@ -2544,11 +2544,11 @@
     {
       "gap_id": "G-008",
       "impacted_business": "multi-step policies",
-      "observed_behavior": "every configured step creates an independent sequential Tier Definition; the same user may approve multiple consecutive steps",
+      "observed_behavior": "each adjacent review excludes reviewers already assigned to the immediately preceding step; exhaustion fails before review creation",
       "priority": "P2",
-      "recommendation_owner": "INIT-DATA-04C-02 chain simplicity design",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:813",
-      "status": "GAP",
+      "recommendation_owner": "CLOSED by INIT-DATA-04C adjacent-review reviewer de-duplication",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:107|addons/smart_construction_core/models/support/approval_reviewer_guard.py:1",
+      "status": "CLOSED",
       "title": "连续步骤未去重同一审批人"
     },
     {
@@ -6271,13 +6271,13 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:813",
-      "gap_id": "G-008",
-      "observed_behavior": "sync creates one sequential Tier Definition per step without reviewer de-duplication",
-      "outcome": "same person can be asked to approve consecutive steps",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:107",
+      "gap_id": "",
+      "observed_behavior": "each adjacent review excludes reviewers assigned to the immediately preceding step",
+      "outcome": "no user is asked to approve consecutive steps; exhausted groups fail closed",
       "scenario": "连续步骤为同一人员",
       "scenario_id": "A06",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:88",
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "8ce3e003845babb9e5a9046744dec52357a962880340132700c5e293477b4d88",
+    "installed_source_digest": "b4bcb22c959c6e9b28d7ba737906fed3289cdcd2c8980d33df75b27bfa41a120",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6422,7 +6422,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "8ce3e003845babb9e5a9046744dec52357a962880340132700c5e293477b4d88",
+  "source_digest": "b4bcb22c959c6e9b28d7ba737906fed3289cdcd2c8980d33df75b27bfa41a120",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6468,8 +6468,8 @@
     "fresh_install_empty_approval_scopes": 17,
     "fresh_install_populated_approval_scopes": 0,
     "gaps": 12,
-    "gaps_closed": 10,
-    "gaps_open": 2,
+    "gaps_closed": 11,
+    "gaps_open": 1,
     "inactive_orphan_tier_definitions": 0,
     "installed_active_tier_definitions": 0,
     "installed_policies": 15,
