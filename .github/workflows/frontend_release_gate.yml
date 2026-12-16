@@ -61,6 +61,7 @@ jobs:
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
       PERF08_OPT_IN_CONTROL: 945e42772b005d315aa78deb538864d9f421b747
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/perf08-relation-paired-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -352,9 +353,28 @@ jobs:
           docker compose build odoo
           make db.frontend.acceptance.ensure
 
+      - name: Audit relation dialog cost in the disposable fixture
+        if: env.PERF09_RELATION_AUDIT == '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
+          git diff --quiet c57b34c00d1c58a08ad9ef08d715e4a149f69c8c HEAD -- addons frontend
+          make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
+          make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
+          make --no-print-directory verify.frontend.payment_relation_dialog_cost.audit
+
+      - name: Upload relation dialog cost audit
+        if: env.PERF09_RELATION_AUDIT == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payment-relation-dialog-cost-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
+          path: artifacts/frontend-delivery-hardening/payment-relation-dialog-cost.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Measure same-environment performance control
         id: performance_control
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERF09_RELATION_AUDIT != '1'
         env:
           REQUESTED_CONTROL_SHA: ${{ env.PERFORMANCE_CONTROL_SHA }}
         run: |
@@ -407,7 +427,7 @@ jobs:
           test -f "${PERFORMANCE_CONTROL_REPORT}"
 
       - name: Validate same-environment performance control
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERF09_RELATION_AUDIT != '1'
         run: |
           set -euo pipefail
           node scripts/verify/frontend_performance_decision.mjs validate-control \
@@ -418,7 +438,7 @@ jobs:
 
       - name: Run bounded frontend performance gate
         id: performance
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERF09_RELATION_AUDIT != '1'
         env:
           DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON: ${{ env.PERFORMANCE_CONTROL_REPORT }}
           DELIVERY_HARDENING_CONTROL_SHA: ${{ steps.performance_control.outputs.sha }}

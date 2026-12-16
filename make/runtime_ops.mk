@@ -1917,3 +1917,13 @@ daily.personnel_views: guard.prod.forbid verify.daily.personnel_views.unit
 verify.path_namespace.acceptance.unit: guard.prod.forbid
 	@python3 -m unittest scripts/ops/test_path_ns_c_acceptance.py -v
 	@python3 -m unittest scripts/verify/test_path_ns_c_s4_browser_probe_credentials.py -v
+
+.PHONY: verify.frontend.payment_relation_dialog_cost.audit
+verify.frontend.payment_relation_dialog_cost.audit: guard.prod.forbid check-compose-project check-compose-env
+	@set -eu; \
+	test "$${GITHUB_ACTIONS:-}" = true && test "$${PERF09_RELATION_AUDIT:-}" = 1; \
+	log="$$(mktemp)"; trap 'rm -f "$$log"' EXIT; \
+	$(RUN_ENV) DB_NAME=sc_frontend_acceptance SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 ODOO_SHELL_RUN_ISOLATED=1 \
+	  bash scripts/ops/odoo_shell_exec.sh < scripts/verify/payment_relation_dialog_cost_audit.py > "$$log" 2>&1; \
+	python3 -c 'import json, sys; print(json.dumps(json.loads(next(line.removeprefix("PERF09_RESULT=") for line in open(sys.argv[1]) if line.startswith("PERF09_RESULT="))), indent=2))' \
+	  "$$log" > artifacts/frontend-delivery-hardening/payment-relation-dialog-cost.json

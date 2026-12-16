@@ -8,7 +8,9 @@
     ".github/workflows/frontend_release_gate.yml",
     "docs/ops/iterations/PERF08-RELATION-PAIRED-20261216.md",
     "docs/engineering_convergence",
-    "scripts/ci/test_ci_risk_workflow_contract.py"
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "make/runtime_ops.mk",
+    "scripts/verify/payment_relation_dialog_cost_audit.py"
   ],
   "environment": {
     "kind": "offline",
@@ -23,7 +25,7 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "ci.frontend_release_gate.dispatch",
-      "reason": "Collect five same-harness uninstrumented samples against exact 945e"
+      "reason": "PERF-09 read-only dialog attribution and parity prototypes on the exact c57 product tree in a disposable acceptance fixture"
     },
     "scheduled_release": {
       "status": "excluded",
@@ -53,7 +55,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish this diagnostics branch and compare exact product commits after the typed authority and delivery comparison.",
+  "next_exact_step": "Read PERF-09 stage cost and parity, then compare a safe candidate without profiling only if the diagnostic establishes a worthwhile saving.",
   "id": "PERF08-RELATION-PAIRED-20261216",
   "branch": "fix/perf08-relation-paired-20261216",
   "status": "active",
