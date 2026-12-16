@@ -273,7 +273,6 @@ def main() -> int:
             status_field="stage_id",
             is_model_tree_contract=lambda data, model: model == "project.project",
             legacy_field_presentation=lambda model, name: {"widget": "monetary"} if name == "amount_total" else {},
-            deep_clone_json_like=lambda value: dict(value) if isinstance(value, dict) else value,
             apply_standard_search_toolbar_labels=list_surface.apply_standard_search_toolbar_labels,
         )
         tree = (list_data.get("views") or {}).get("tree") or {}
@@ -346,7 +345,6 @@ def main() -> int:
             status_field="",
             is_model_tree_contract=lambda data, model: model == "project.project",
             legacy_field_presentation=lambda model, name: {},
-            deep_clone_json_like=lambda value: dict(value) if isinstance(value, dict) else value,
             apply_standard_search_toolbar_labels=list_surface.apply_standard_search_toolbar_labels,
         )
         create_policies = create_data.get("surface_policies") or {}
@@ -382,7 +380,6 @@ def main() -> int:
             status_field="",
             is_model_tree_contract=lambda data, model: model == "project.project",
             legacy_field_presentation=lambda model, name: {},
-            deep_clone_json_like=lambda value: dict(value) if isinstance(value, dict) else value,
             apply_standard_search_toolbar_labels=list_surface.apply_standard_search_toolbar_labels,
         )
         readonly_actions = ((readonly_data.get("surface_policies") or {}).get("collection_capabilities") or {}).get("actions") or []

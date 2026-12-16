@@ -4124,6 +4124,7 @@ RULES = (
     )),
     Rule((
         "scripts/verify/contract_form_runtime_state_protocol_guard.py",
+        "scripts/verify/contract_governance_list_surface_split_guard.py",
     ), (
         "verify.contract.architecture.suite",
     )),

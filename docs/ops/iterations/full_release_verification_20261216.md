@@ -38,3 +38,12 @@ selectors from their own module, and the Store continues to export them for its
 existing callers. The list action guard also checks the sixteenth ScButton
 placement, which is the declared row action slot, by asserting the resolver and
 execution both consume the current row.
+
+The professional guard replay exposed four additional failures after the
+role check. The entry guard verifies both relays reaching the single contract
+fetch and decoder. The form-state guard verifies all three parameter failures
+through the same action status event. The list guard passes the current
+governance helper signature while checking the same projected capabilities.
+The company-scope registry records the existing private batch receipt controls,
+including current-record access on readback. These checks do not require a
+change to the production contract or batch receipt implementation.
