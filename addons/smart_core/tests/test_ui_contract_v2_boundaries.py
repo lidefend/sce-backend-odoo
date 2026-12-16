@@ -517,9 +517,13 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                      and any(isinstance(t, ast.Name) and t.id == "relation_search_projected" for t in n.targets))
         end = next(i for i in range(start, len(handle.body)) if isinstance(handle.body[i], ast.If)
                    and "CONTRACT_PROJECTION_HOT_CACHE.put_generated" in ast.unparse(handle.body[i]))
+        authority_assignment = next(
+            n for n in handle.body[:start] if isinstance(n, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "authority_only" for t in n.targets)
+        )
         segment = [n for n in handle.body[start:end] if not isinstance(n, (ast.Import, ast.ImportFrom))]
         boundary = ast.parse("def validate_contract(contract_v2):\n    pass").body[0]
-        boundary.body = [*segment, ast.parse("return node_validation_contract").body[0]]
+        boundary.body = [authority_assignment, *segment, ast.parse("return node_validation_contract").body[0]]
         program = compile(ast.fix_missing_locations(ast.Module(body=[boundary], type_ignores=[])), str(path), "exec")
         for record, create, key, token, copies, onchange, authority_only in [
             (7, False, "key", "token", 0, False, False), (0, True, "key", "token", 0, False, False),
