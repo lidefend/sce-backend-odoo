@@ -14,6 +14,7 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
     "addons/smart_core/tests/test_http_result_policy.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "docker-compose.yml",
     "docs/architecture/unified_page_contract_v2/examples/form_project.json",
     "docs/architecture/unified_page_contract_v2/examples/list_project.json",
@@ -36,6 +37,8 @@
     "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
     "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "scripts/verify/test_frontend_v2_policy_projection_guard.py",
     "scripts/verify/test_unified_page_contract_v2_schema_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/unified_page_contract_v2_schema_guard.py"

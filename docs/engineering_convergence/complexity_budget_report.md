@@ -17,7 +17,7 @@ Generated from repository source files. This report is informational during the 
 | 7667 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7311 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7074 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7075 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6303 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5239 | Python source | `scripts/audit/approval_authority_audit.py` |
@@ -185,10 +185,10 @@ Generated from repository source files. This report is informational during the 
 | 1129 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1122 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
+| 1121 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
 | 1103 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
-| 1102 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
@@ -307,7 +307,7 @@ Generated from repository source files. This report is informational during the 
 | 7667 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7311 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7074 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7075 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6303 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5239 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
