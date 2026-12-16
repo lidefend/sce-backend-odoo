@@ -94,7 +94,8 @@ class PaymentCreateInitializationPrototypeTests(unittest.TestCase):
         with patch.dict("sys.modules", {"odoo.exceptions": exceptions}):
             result = compare_handlers(ui, Onchange, actor, create, draft)
         self.assertEqual(result, {"result": "PASS", "reference_contract_authorization_calls": 1,
-                                  "reused_request_local_authorities": 1, "different_paths": []})
+                                  "reused_request_local_authorities": 1, "different_paths": [],
+                                  "input_difference_paths": [], "default_difference_paths": []})
 
         form["sceneEnvelope"]["nativeTarget"]["menuId"] = 29
         with patch.dict("sys.modules", {"odoo.exceptions": exceptions}):
