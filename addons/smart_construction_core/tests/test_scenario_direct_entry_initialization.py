@@ -63,6 +63,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_approval_reviewer_guard()
         self._assert_in_flight_approval_definition_stability()
         self._assert_company_scoped_approval_reviewers()
+        self._assert_self_approval_is_blocked()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -1930,6 +1931,95 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         self.assertFalse(Company.search_count([('id', '=', other_company_id)]))
         self.assertFalse(Users.search_count([('id', '=', other_user_id)]))
+
+    def _assert_self_approval_is_blocked(self):
+        Users = self.env['res.users'].sudo().with_context(no_reset_password=True)
+        Policy = self.env['sc.approval.policy'].sudo()
+        review_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        original_group_users = set(review_group.users.ids)
+        base_group = self.env.ref('base.group_user')
+        project_group = self.env.ref('project.group_project_user')
+        company = self.env.company
+        policy_code = 'init_data_04c_self_approval_probe'
+        requester_id = False
+        reviewer_id = False
+        with self.env.cr.savepoint() as self_approval_fixture:
+            review_group.write({'users': [(6, 0, [])]})
+            requester = Users.create({
+                'name': '自审申请人',
+                'login': 'init_data_04c_self_approval_requester',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    review_group.id,
+                ])],
+            })
+            requester_id = requester.id
+            reviewer = Users.create({
+                'name': '独立审批人',
+                'login': 'init_data_04c_independent_reviewer',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                ])],
+            })
+            reviewer_id = reviewer.id
+            Policy.create({
+                'name': '禁止自审检查',
+                'code': policy_code,
+                'target_model': 'project.project',
+                'company_id': company.id,
+                'approval_required': True,
+                'mode': 'single',
+                'step_ids': [(0, 0, {
+                    'name': '独立审批步骤',
+                    'approval_scope_key': 'executive',
+                })],
+            })
+
+            self_only_project = self.env['project.project'].sudo().create({
+                'name': '仅有申请人的审批项目',
+                'company_id': company.id,
+            })
+            with self.assertRaisesRegex(UserError, '没有独立于申请人的审批人'):
+                self_only_project.with_user(requester).request_validation()
+            self.assertFalse(self_only_project.review_ids)
+
+            review_group.write({'users': [(4, reviewer.id)]})
+            reviewed_project = self.env['project.project'].sudo().create({
+                'name': '申请人不得自审项目',
+                'company_id': company.id,
+            })
+            review = reviewed_project.with_user(
+                requester
+            ).request_validation()
+            self.assertEqual(review.requested_by, requester)
+            self.assertEqual(review.reviewer_ids, reviewer)
+            self.assertNotIn(requester, review.reviewer_ids)
+            self.assertTrue(reviewed_project.with_user(reviewer).can_review)
+            with self.assertRaisesRegex(AccessError, '申请人不能审批或驳回'):
+                reviewed_project.with_user(requester).validate_tier()
+            with self.assertRaisesRegex(AccessError, '申请人不能审批或驳回'):
+                reviewed_project.with_user(requester).reject_tier()
+            self_approval_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', '=', policy_code)]))
+        self.assertFalse(Users.search_count([('id', 'in', [
+            requester_id,
+            reviewer_id,
+        ])]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_group_users,
+        )
 
     def _assert_default_disabled_submission_flows(self):
         flow_savepoint = self.env.cr.savepoint()

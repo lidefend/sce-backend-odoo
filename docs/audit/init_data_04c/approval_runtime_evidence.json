@@ -186,9 +186,9 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_e2539a700cdb",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_e2539a700cdb/capture.log",
-  "capture_log_sha256": "93ad7ca5dc4de2558da8349d041d6ce2715bd499cb4bdcfab199085a5441832a",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_3f4f90d3e61b",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_3f4f90d3e61b/capture.log",
+  "capture_log_sha256": "6199c0bd1cfc456f32443ed9aca3e47d2ccd29d15ca00b8eb10339715db7397d",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "company_scoped_reviewers": {
@@ -198,11 +198,11 @@
     "company_b_has_other_company_user": true,
     "rollback_verified": true
   },
-  "database": "sc_init_std_e2539a700cdb",
+  "database": "sc_init_std_3f4f90d3e61b",
   "database_identity": {
-    "expected_database": "sc_init_std_e2539a700cdb",
+    "expected_database": "sc_init_std_3f4f90d3e61b",
     "matched": true,
-    "observed_database": "sc_init_std_e2539a700cdb"
+    "observed_database": "sc_init_std_3f4f90d3e61b"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
@@ -219,7 +219,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "e3f735f2fed7447ffff7501f81be190a52f494a7fa40292f972229a27de71d94",
+  "install_log_sha256": "ff3324694e88f4a2ee3a308f98b6f505c8a43df6c712b36201d9a6813d6747e8",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1318,7 +1318,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "752e518140f95aadff1a131e093bd2c344a238b74ec5ed2fa302116ac3aa1f08",
+  "installed_source_digest": "13e5162036f5a7e9fbc83f75d7d113b6d313e6e538dc4e157fd38a284c831b5f",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -1824,6 +1824,17 @@
     "rollback_verified": true
   },
   "schema": "sce.init_data_04c.approval_runtime_evidence.v3",
+  "self_approval": {
+    "approve_blocked": true,
+    "independent_can_review": true,
+    "independent_reviewer_assigned": true,
+    "reject_blocked": true,
+    "requester_excluded": true,
+    "review_created": true,
+    "rollback_verified": true,
+    "self_only_rejected": true,
+    "self_only_review_count": 0
+  },
   "summary": {
     "active_tier_definition_count": 0,
     "all_tier_definition_count": 15,

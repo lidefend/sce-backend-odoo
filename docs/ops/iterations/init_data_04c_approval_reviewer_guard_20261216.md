@@ -6,7 +6,7 @@ Candidate: `feature/init-data-approval-review-safety-20261216`.
 ## Product responsibility
 
 This batch continues on one initialization-data approval-safety branch and
-locally closes three related approval gaps:
+locally closes four related approval gaps:
 
 - G-004: a matching enabled approval step without an active reviewer fails
   before any `tier.review` is created.
@@ -15,11 +15,13 @@ locally closes three related approval gaps:
   by the in-flight review.
 - G-010: reviewer computation and the pre-creation guard retain only enabled
   users allowed in the record company.
+- G-009: the requester is excluded from stored reviewers and cannot approve or
+  reject their own document.
 
 ## Formal layer declaration
 
 - Formal Product Layer: P1 construction industry standard product, with P4 evidence generation.
-- Layer Target: shared company-aware approval guard in `tier.validation`, `tier.review` reviewer computation, Tier Definition revision on in-flight sync, and derived approval audit.
+- Layer Target: shared company-aware approval and segregation-of-duty guards in `tier.validation`, `tier.review` reviewer computation, Tier Definition revision on in-flight sync, and derived approval audit.
 - Module: `smart_construction_core`; existing `init_data_04c` audit tooling.
 - Standard vs User-Specific: enterprise standard product fact.
 - Why Here: all construction business models using tier validation share this submission path, and the gap affects every enabled approval policy.
@@ -38,19 +40,21 @@ locally closes three related approval gaps:
 - A shared reviewer group may contain users from multiple companies, but each
   review stores only enabled reviewers allowed in its own company; a company
   with no such reviewer fails before review creation.
+- A group containing only the requester fails before review creation; when an
+  independent reviewer exists, the requester is excluded from stored reviewers
+  and direct approve/reject calls are denied.
 - The sole product fact selector proves these paths on a freshly installed database.
 - The isolated approval runtime audit records empty rejection, zero persisted
   reviews, active acceptance, immutable old semantics, new-revision use, rollback
   and disposable-database cleanup.
-- G-004, G-005 and G-010 close only when every corresponding runtime fact is
-  verified; all other gaps stay open.
+- G-004, G-005, G-009 and G-010 close only when every corresponding runtime fact
+  is verified; all other gaps stay open.
 
 ## Excluded scope
 
-No default approval policy is enabled. G-002, G-003 and G-007 through G-010
-remain open. No role, ACL, company-scope reviewer rule, self-approval rule,
-OCA/native source, frontend, persistent migration, deployment or user acceptance is
-changed.
+No default approval policy is enabled. G-002, G-003, G-007 and G-008
+remain open. No role, ACL, default approval policy, OCA/native source,
+frontend, persistent migration, deployment or user acceptance is changed.
 
 ## Validation responsibility
 
@@ -91,6 +95,9 @@ changed.
   gating and stored `tier.review.reviewer_ids` cannot disagree. The product and
   runtime checks use a shared group with one user in each of two companies and
   verify exclusion in both directions.
+- Excluded the requester from reviewer assignment and added explicit approval
+  and rejection denial checks, while proving that a separate eligible reviewer
+  remains available.
 - Regenerated the approval audit and complexity reports after the source change.
 
 ## Installed and runtime facts
@@ -110,19 +117,23 @@ changed.
 | Company A review excludes company B user | true |
 | Company B review contains only company B user | true |
 | Company B review excludes company A user | true |
+| Requester-only approval group | rejected before review creation |
+| Requester in stored reviewers | false |
+| Independent reviewer assigned | true |
+| Requester direct approve/reject | both denied |
 | Synthetic fixture rollback | restored |
-| Disposable approval-audit database | `sc_init_std_e2539a700cdb`, identity matched, cleanup `removed` |
-| Approval gaps closed | 7 |
-| Approval gaps still open | 5 |
+| Disposable approval-audit database | `sc_init_std_3f4f90d3e61b`, identity matched, cleanup `removed` |
+| Approval gaps closed | 8 |
+| Approval gaps still open | 4 |
 
 ## Validation evidence
 
 | Result | Tool / evidence | Status |
 | --- | --- | --- |
-| Product fact closure | `make verify.product.fact_closure.orm`; exactly one selector, `database_installation` and `installed_facts_to_generated_contract`; G-004, G-005 and G-010 positive, negative and rollback paths verified | PASS, 1 |
-| Approval audit unit | `make verify.init_data.approval_audit.unit`; includes incomplete, cross-company leak and failed-rollback counterexamples | PASS, 19 |
-| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; G-004 rejection/acceptance, G-005 revision/immutability and G-010 two-way company isolation verified; disposable database removed | PASS, 3 probes |
-| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 19 |
+| Product fact closure | `make verify.product.fact_closure.orm`; exactly one selector, `database_installation` and `installed_facts_to_generated_contract`; G-004, G-005, G-009 and G-010 positive, negative and rollback paths verified | PASS, 1 |
+| Approval audit unit | `make verify.init_data.approval_audit.unit`; includes incomplete, cross-company leak, self-approval and failed-rollback counterexamples | PASS, 20 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; G-004 rejection/acceptance, G-005 revision/immutability, G-009 segregation and G-010 two-way company isolation verified; disposable database removed | PASS, 4 probes |
+| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 20 |
 | Generated reports | `make ci.generated_evidence.preflight` | PASS, 18 |
 | Incremental iteration | `make ci.local.iteration` | PASS |
 

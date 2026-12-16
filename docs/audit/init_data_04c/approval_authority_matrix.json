@@ -2554,11 +2554,11 @@
     {
       "gap_id": "G-009",
       "impacted_business": "all unified policies",
-      "observed_behavior": "approval helper checks can_review but does not compare submitter with reviewer",
+      "observed_behavior": "the requester is excluded from reviewer_ids; self-only groups fail before creation and direct approve/reject calls are denied",
       "priority": "P2",
-      "recommendation_owner": "INIT-DATA-04C-02 segregation-of-duty design",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:304",
-      "status": "GAP",
+      "recommendation_owner": "CLOSED by INIT-DATA-04C segregation-of-duty guard",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:43|addons/smart_construction_core/models/support/approval_reviewer_guard.py:93",
+      "status": "CLOSED",
       "title": "未禁止申请人审批本人单据"
     },
     {
@@ -6280,13 +6280,13 @@
       "verification_status": "GAP"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:304",
-      "gap_id": "G-009",
-      "observed_behavior": "no submitter-versus-reviewer exclusion is present in policy approval helper or OCA reviewer selection",
-      "outcome": "self-approval allowed if user belongs to the reviewer group",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:43",
+      "gap_id": "",
+      "observed_behavior": "the requester is excluded from stored reviewers, self-only groups fail before creation and direct approve/reject calls are denied",
+      "outcome": "segregation of duties is enforced at assignment and execution",
       "scenario": "申请人与审批人为同一人",
       "scenario_id": "A07",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/models/support/approval_policy.py:70|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "752e518140f95aadff1a131e093bd2c344a238b74ec5ed2fa302116ac3aa1f08",
+    "installed_source_digest": "13e5162036f5a7e9fbc83f75d7d113b6d313e6e538dc4e157fd38a284c831b5f",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6422,7 +6422,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "752e518140f95aadff1a131e093bd2c344a238b74ec5ed2fa302116ac3aa1f08",
+  "source_digest": "13e5162036f5a7e9fbc83f75d7d113b6d313e6e538dc4e157fd38a284c831b5f",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6468,8 +6468,8 @@
     "fresh_install_empty_approval_scopes": 17,
     "fresh_install_populated_approval_scopes": 0,
     "gaps": 12,
-    "gaps_closed": 7,
-    "gaps_open": 5,
+    "gaps_closed": 8,
+    "gaps_open": 4,
     "inactive_orphan_tier_definitions": 0,
     "installed_active_tier_definitions": 0,
     "installed_policies": 15,

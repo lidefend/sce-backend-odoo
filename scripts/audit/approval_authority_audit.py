@@ -2660,6 +2660,7 @@ def build_runtime_behavior(
     company_scoped_reviewers_closed = (
         _company_scoped_reviewers_runtime_verified(runtime)
     )
+    self_approval_closed = _self_approval_runtime_verified(runtime)
     reviewer_guard_row = (
         "tier.validation rejects a group step with no active reviewer before creating tier.review",
         "blocked before an unreviewable task can be created",
@@ -2698,6 +2699,19 @@ def build_runtime_behavior(
         "STATIC_ONLY",
         f"{oca_validation}:{_line_at(OCA_TIER_VALIDATION, 'tier_definitions = td_obj.search')}|{_relative(WORKBENCH_SERVICE)}:{_line_at(WORKBENCH_SERVICE, 'company = record.company_id')}",
         "G-010",
+    )
+    self_approval_row = (
+        "the requester is excluded from stored reviewers, self-only groups fail before creation and direct approve/reject calls are denied",
+        "segregation of duties is enforced at assignment and execution",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_not_self_approver')}",
+        "",
+    ) if self_approval_closed else (
+        "no submitter-versus-reviewer exclusion is present in policy approval helper or OCA reviewer selection",
+        "self-approval allowed if user belongs to the reviewer group",
+        "GAP",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def _approve_submission_review')}",
+        "G-009",
     )
     rows = [
         (
@@ -2753,11 +2767,7 @@ def build_runtime_behavior(
         (
             "A07",
             "申请人与审批人为同一人",
-            "no submitter-versus-reviewer exclusion is present in policy approval helper or OCA reviewer selection",
-            "self-approval allowed if user belongs to the reviewer group",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'def _approve_submission_review')}",
-            "G-009",
+            *self_approval_row,
         ),
         (
             "A08",
@@ -3103,6 +3113,38 @@ def _company_scoped_reviewers_runtime_verified(
     )
 
 
+def _self_approval_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require self-only rejection, requester exclusion and action denial."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("self_approval")
+    if not isinstance(probe, dict):
+        return False
+    return (
+        probe.get("self_only_rejected") is True
+        and probe.get("self_only_review_count") == 0
+        and all(
+            probe.get(key) is True
+            for key in (
+                "review_created",
+                "requester_excluded",
+                "independent_reviewer_assigned",
+                "independent_can_review",
+                "approve_blocked",
+                "reject_blocked",
+                "rollback_verified",
+            )
+        )
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3221,6 +3263,7 @@ def build_gap_register(
     company_scoped_reviewers_closed = (
         _company_scoped_reviewers_runtime_verified(runtime)
     )
+    self_approval_closed = _self_approval_runtime_verified(runtime)
     gaps = [
         {
             "gap_id": "G-001",
@@ -3388,14 +3431,26 @@ def build_gap_register(
         {
             "gap_id": "G-009",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if self_approval_closed else "GAP",
             "title": "未禁止申请人审批本人单据",
             "impacted_business": "all unified policies",
             "observed_behavior": (
-                "approval helper checks can_review but does not compare submitter with reviewer"
+                "the requester is excluded from reviewer_ids; self-only groups fail "
+                "before creation and direct approve/reject calls are denied"
+                if self_approval_closed
+                else "approval helper checks can_review but does not compare submitter with reviewer"
             ),
-            "source_evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def _approve_submission_review')}",
-            "recommendation_owner": "INIT-DATA-04C-02 segregation-of-duty design",
+            "source_evidence": (
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_not_self_approver')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'if self.requested_by')}"
+            ),
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C segregation-of-duty guard"
+                if self_approval_closed
+                else "INIT-DATA-04C-02 segregation-of-duty design"
+            ),
         },
         {
             "gap_id": "G-010",
@@ -4876,7 +4931,7 @@ def _runtime_capture_program(
 import json
 from pathlib import Path
 
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.addons.smart_construction_core.services.product_default_roles import (
     load_product_default_roles,
 )
@@ -5074,9 +5129,21 @@ company_scoped_reviewers = {
     "company_b_excludes_company_a_user": False,
     "rollback_verified": False,
 }
+self_approval = {
+    "self_only_rejected": False,
+    "self_only_review_count": -1,
+    "review_created": False,
+    "requester_excluded": False,
+    "independent_reviewer_assigned": False,
+    "independent_can_review": False,
+    "approve_blocked": False,
+    "reject_blocked": False,
+    "rollback_verified": False,
+}
 probe_savepoint = env.cr.savepoint()
 probe_company_b_id = 0
 probe_other_user_id = 0
+probe_independent_user_id = 0
 try:
     probe_group.write({"users": [(6, 0, [])]})
     probe_policy = env["sc.approval.policy"].sudo().create({
@@ -5238,6 +5305,72 @@ try:
             admin not in probe_company_b_reviews.reviewer_ids
         ),
     })
+
+    admin_actor = env["res.users"].browse(admin.id)
+    self_only_project = env["project.project"].sudo().create({
+        "name": "Self-approval blocked probe",
+        "company_id": env.company.id,
+    })
+    try:
+        self_only_project.with_user(admin_actor).request_validation()
+    except UserError as error:
+        self_approval["self_only_rejected"] = (
+            "没有独立于申请人的审批人" in str(error)
+        )
+    self_approval["self_only_review_count"] = env[
+        "tier.review"
+    ].sudo().search_count([
+        ("model", "=", "project.project"),
+        ("res_id", "=", self_only_project.id),
+    ])
+
+    probe_independent_user = env["res.users"].sudo().with_context(
+        no_reset_password=True
+    ).create({
+        "name": "Independent approval reviewer probe",
+        "login": "init_data_independent_reviewer_probe",
+        "company_id": env.company.id,
+        "company_ids": [(6, 0, [env.company.id])],
+        "groups_id": [(6, 0, [
+            env.ref("base.group_user").id,
+            env.ref("project.group_project_user").id,
+            probe_finance_group.id,
+        ])],
+    })
+    probe_independent_user_id = probe_independent_user.id
+    reviewed_project = env["project.project"].sudo().create({
+        "name": "Self-approval review probe",
+        "company_id": env.company.id,
+    })
+    self_review_records = reviewed_project.with_user(
+        admin_actor
+    ).request_validation()
+    self_review = self_review_records[:1]
+    self_approval.update({
+        "review_created": bool(self_review),
+        "requester_excluded": (
+            bool(self_review)
+            and admin not in self_review.reviewer_ids
+        ),
+        "independent_reviewer_assigned": (
+            bool(self_review)
+            and probe_independent_user in self_review.reviewer_ids
+        ),
+        "independent_can_review": bool(
+            self_review
+            and reviewed_project.with_user(
+                probe_independent_user
+            ).can_review
+        ),
+    })
+    try:
+        reviewed_project.with_user(admin_actor).validate_tier()
+    except AccessError:
+        self_approval["approve_blocked"] = True
+    try:
+        reviewed_project.with_user(admin_actor).reject_tier()
+    except AccessError:
+        self_approval["reject_blocked"] = True
 finally:
     probe_savepoint.rollback()
     env.invalidate_all()
@@ -5273,6 +5406,15 @@ company_scoped_reviewers["rollback_verified"] = (
     and (post_admin.company_id.id or 0) == admin_company_before
     and set(post_admin.company_ids.ids) == admin_companies_before
     and env["res.company"].sudo().search_count([]) == company_count_before
+    and env["res.users"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == user_count_before
+)
+self_approval["rollback_verified"] = (
+    env["res.users"].sudo().with_context(active_test=False).search_count([
+        ("id", "=", probe_independent_user_id),
+    ]) == 0
+    and set(post_finance_group.users.ids) == probe_finance_group_users_before
     and env["res.users"].sudo().with_context(
         active_test=False
     ).search_count([]) == user_count_before
@@ -5314,6 +5456,7 @@ payload = {
     "reviewer_guard": reviewer_guard,
     "in_flight_definition": in_flight_definition,
     "company_scoped_reviewers": company_scoped_reviewers,
+    "self_approval": self_approval,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(

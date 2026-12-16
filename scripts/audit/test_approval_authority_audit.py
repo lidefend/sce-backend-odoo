@@ -542,6 +542,79 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back["company_scoped_reviewers"]["rollback_verified"] = False
         self.assertEqual(company_scope_gap(unrolled_back)["status"], "STATIC_ONLY")
 
+    def test_self_approval_gap_requires_assignment_and_action_runtime_evidence(
+        self,
+    ):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_probe = {
+            "self_only_rejected": True,
+            "self_only_review_count": 0,
+            "review_created": True,
+            "requester_excluded": True,
+            "independent_reviewer_assigned": True,
+            "independent_can_review": True,
+            "approve_blocked": True,
+            "reject_blocked": True,
+            "rollback_verified": True,
+        }
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "self_approval": base_probe,
+        }
+
+        def self_approval_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {row["gap_id"]: row for row in gaps}["G-009"]
+
+        self.assertEqual(self_approval_gap(base_runtime)["status"], "CLOSED")
+        self.assertEqual(
+            audit.build_runtime_behavior(base_runtime)[6][
+                "verification_status"
+            ],
+            "VERIFIED",
+        )
+        missing_probe = deepcopy(base_runtime)
+        missing_probe.pop("self_approval")
+        self.assertEqual(self_approval_gap(missing_probe)["status"], "GAP")
+        persisted = deepcopy(base_runtime)
+        persisted["self_approval"]["self_only_review_count"] = 1
+        self.assertEqual(self_approval_gap(persisted)["status"], "GAP")
+        assigned = deepcopy(base_runtime)
+        assigned["self_approval"]["requester_excluded"] = False
+        self.assertEqual(self_approval_gap(assigned)["status"], "GAP")
+        executable = deepcopy(base_runtime)
+        executable["self_approval"]["approve_blocked"] = False
+        self.assertEqual(self_approval_gap(executable)["status"], "GAP")
+        reversed_action = deepcopy(base_runtime)
+        reversed_action["self_approval"]["reject_blocked"] = False
+        self.assertEqual(self_approval_gap(reversed_action)["status"], "GAP")
+        unrolled_back = deepcopy(base_runtime)
+        unrolled_back["self_approval"]["rollback_verified"] = False
+        self.assertEqual(self_approval_gap(unrolled_back)["status"], "GAP")
+
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             old_output = audit.OUTPUT_DIR
