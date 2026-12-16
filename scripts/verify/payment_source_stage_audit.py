@@ -119,6 +119,11 @@ def observe(registry, uid, context, defaults, *, mode, form=True):
             "ms": ms, "sql": sql, "scope_calls": scope_calls, "sources": sources,
             "layout_keys": sorted(layout), "layout_bytes": len(json.dumps(layout, default=str).encode()),
             "native_calls": native_calls,
+            "delivered_views": [
+                {key: view.get(key) for key in ("viewType", "viewId", "projectionStatus", "selectable")}
+                for view in ((data.get("nativeActionContract") or {}).get("viewSet") or {}).get("orderedViews", [])
+            ],
+            "delivered_form_structure": bool(data.get("formStructureContract")),
         }
         cursor.rollback()
         return data, facts
@@ -142,7 +147,7 @@ def semantic(data):
         "status_contract": data.get("statusContract"),
         "layout_contract": data.get("layoutContract"),
         "data_contract": data.get("dataContract"),
-        "action_view_set": (data.get("actionContract") or {}).get("nativeActionViewSet"),
+        "action_view_set": (data.get("nativeActionContract") or {}).get("viewSet"),
     })
 
 
