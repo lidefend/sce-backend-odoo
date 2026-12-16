@@ -395,7 +395,11 @@ process.stdout.write(JSON.stringify(diagnose(surface)));
     def test_failure_evidence_is_uploaded_and_input_requirement_is_preserved(self):
         source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text()
         workflow = (ROOT / ".github/workflows/frontend_release_gate.yml").read_text()
-        self.assertIn('paymentCreateSurface.locator(\'[data-field-name="amount"] input\').waitFor', source)
+        payment_create = source.split("async function openPaymentCreateFromList(", 1)[1]
+        self.assertIn('const amount = paymentCreateSurface.locator(\'[data-field-name="amount"] input\');', payment_create)
+        self.assertIn("amount.waitFor({ state: 'visible', timeout: 45000 })", payment_create)
+        self.assertIn("measureShortVisibilityWait([amount], performance.now(), 45000)", payment_create)
+        self.assertIn("check(confirmed.status === 'visible'", payment_create)
         for suffix in ("payment-create-failure.json", "failure.json", "screenshots/failure.png"):
             self.assertIn("artifacts/frontend-delivery-hardening/" + suffix, workflow)
 

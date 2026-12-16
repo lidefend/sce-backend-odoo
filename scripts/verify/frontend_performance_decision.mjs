@@ -370,9 +370,13 @@ export function aggregatePerformanceAttempts(reports, {
     }),
   }));
   const first = reports[0];
-  const identities = new Set(reports.map((report) => (
-    `${report.git_sha || ''}|${performanceEnvironment(report).fingerprint}|${report.measurement?.session_id || ''}`
-  )));
+  const identities = new Set(reports.map((report) => JSON.stringify([
+    report.git_sha ?? '',
+    performanceEnvironment(report).fingerprint,
+    report.measurement?.session_id ?? '',
+    report.measurement?.readiness_protocol ?? 'playwright-locator-wait-v1',
+    report.measurement?.harness_sha256 ?? '',
+  ])));
   const hasDefinitiveFailure = attempts.some((row) => row.decision.status === PERFORMANCE_RESULT.FAIL);
   const hasInvalidExecution = attempts.some((row) => !row.execution.valid);
   const hasInvalidEvidence = attempts.some((row) => (
@@ -514,6 +518,37 @@ export function compareSameEnvironmentPerformance({
       reason: 'SAME_ENVIRONMENT_IDENTITY_NOT_PROVEN',
       control_environment: controlEnvironment,
       candidate_environment: candidateEnvironment,
+    };
+  }
+  if ([control, candidate].some(report => (
+    report?.decision?.reason === 'PERFORMANCE_ATTEMPT_IDENTITY_MISMATCH'
+  ))) {
+    return {
+      status: PERFORMANCE_RESULT.INCONCLUSIVE,
+      reason: 'PERFORMANCE_ATTEMPT_IDENTITY_MISMATCH',
+    };
+  }
+  const controlReadiness = control?.measurement?.readiness_protocol ?? 'playwright-locator-wait-v1';
+  const candidateReadiness = candidate?.measurement?.readiness_protocol ?? 'playwright-locator-wait-v1';
+  if (controlReadiness !== candidateReadiness) {
+    return {
+      status: PERFORMANCE_RESULT.INCONCLUSIVE,
+      reason: 'READINESS_PROTOCOL_MISMATCH',
+      control_readiness_protocol: controlReadiness,
+      candidate_readiness_protocol: candidateReadiness,
+    };
+  }
+  const controlHarness = control?.measurement?.harness_sha256;
+  const candidateHarness = candidate?.measurement?.harness_sha256;
+  // Historical artifact replay can omit both digests. A current candidate always
+  // records one, so mixed evidence must prove the exact measurement code match.
+  if ((controlHarness !== undefined || candidateHarness !== undefined)
+      && (!/^[a-f0-9]{64}$/.test(candidateHarness) || controlHarness !== candidateHarness)) {
+    return {
+      status: PERFORMANCE_RESULT.INCONCLUSIVE,
+      reason: 'MEASUREMENT_HARNESS_MISMATCH',
+      control_harness_sha256: controlHarness ?? null,
+      candidate_harness_sha256: candidateHarness ?? null,
     };
   }
   const regressionLimit = Number(maximumRegressionPercent);

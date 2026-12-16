@@ -426,9 +426,11 @@ require(
     "scripts/ci/frontend_performance_control_checkout.sh",
     "prepare_base_with_candidate_harness()",
     "restore_candidate()",
-    "extracted candidate performance harness digest mismatch",
+    "load_candidate_harness()",
+    "verify_candidate_harness()",
+    "frontend_performance_harness.paths",
+    "path is outside the frontend performance harness",
     "installed performance harness differs from candidate",
-    "restored performance harness differs from candidate",
 )
 if workflow.index("- name: Measure same-environment performance control") > workflow.index(
     "- name: Run bounded frontend performance gate"

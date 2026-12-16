@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "id": "MAIN-READINESS-PROTOCOL-20261216",
+  "branch": "fix/main-readiness-protocol-20261216",
+  "baseline_sha": "4ed02411ca8d52acb9815d4d527372f8ee625b0b",
+  "scope": [
+    "scripts/ci/frontend_performance_control_checkout.sh",
+    "scripts/ci/test_frontend_performance_control_checkout.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_performance_harness.mjs",
+    "scripts/verify/frontend_performance_harness.paths",
+    "scripts/verify/frontend_performance_decision.mjs",
+    "scripts/verify/frontend_performance_decision.test.mjs",
+    "scripts/verify/frontend_performance_budget.test.mjs",
+    "scripts/verify/frontend_runtime_performance_sample.mjs",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    ".agent/goals/MAIN-READINESS-PROTOCOL-20261216.yaml",
+    ".agent/runs/MAIN-READINESS-PROTOCOL-20261216/run.json",
+    "docs/ops/iterations/main_readiness_protocol_20261216.md",
+    ".agent/active-runs.json",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Chromium synthetic rehearsal, followed by a scoped runtime measurement"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.performance.gate.unit",
+      "reason": "Exercise the real readiness helper and the existing policy."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "four protected PR checks",
+      "reason": "Review and integrate the probe independently."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Repeat final qualification after both performance topics are integrated."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {},
+  "next_exact_step": "Verify an old-product checkout with the candidate measurement harness and run focused verification tests.",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-READINESS-PROTOCOL-20261216.yaml",
+  "record": "docs/ops/iterations/main_readiness_protocol_20261216.md"
+}
