@@ -150,6 +150,110 @@ def _load_handler():
 
 
 class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
+    def test_create_initialization_requires_exact_server_pilot_scene(self):
+        from odoo.addons.smart_core.handlers import create_initialization as initialization
+
+        with patch.dict(initialization.os.environ, {}, clear=True):
+            self.assertFalse(initialization.create_initialization_scene_allowed("entry.example"))
+            self.assertFalse(initialization.create_initialization_scene_allowed(""))
+        with patch.dict(initialization.os.environ, {"SC_CREATE_INITIALIZATION_SCENE": "entry.example"}):
+            self.assertTrue(initialization.create_initialization_scene_allowed("entry.example"))
+            self.assertFalse(initialization.create_initialization_scene_allowed("entry.example.child"))
+
+    def test_create_initialization_reads_defaults_via_existing_intent(self):
+        _load_handler()
+        from odoo.addons.smart_core.handlers import create_initialization as initialization
+
+        AccessError = initialization.AccessError
+
+        form = {"pageInfo": {"model": "example.model"}}
+        actor = types.SimpleNamespace(context={"allowed_company_ids": [2]})
+        parent = types.SimpleNamespace(execute_intent=Mock(return_value=(
+            {"record": {"count": 0}}, {"fields": ["count"]},
+        )))
+        params = {
+            "model": "example.model", "op": "default_get", "fields": ["count"],
+            "context": {"default_count": 0},
+        }
+
+        def derive(_actor, _form, _source, _scene_params, *, read_defaults):
+            with self.assertRaises(AccessError):
+                read_defaults({**params, "model": "different.model"})
+            with self.assertRaises(AccessError):
+                read_defaults({**params, "op": "read"})
+            result = read_defaults(params)
+            return {"values": result["record"], "onchange_params": {}}
+
+        with patch.object(initialization, "complete_create_initialization", return_value={"status": "complete"}) as finish:
+            self.assertEqual(initialization.initialize_created_form(parent, actor, form, {}, {}, derive),
+                             {"status": "complete"})
+        parent.execute_intent.assert_called_once_with("api.data", payload={"params": params}, context=actor.context)
+        finish.assert_called_once_with(parent, actor, form, {}, {"count": 0}, {})
+
+    def test_create_initialization_rejects_empty_or_denied_defaults(self):
+        from odoo.addons.smart_core.handlers import create_initialization as initialization
+
+        form = {"pageInfo": {"model": "example.model"}}
+        actor = types.SimpleNamespace(context={"allowed_company_ids": [2]})
+        params = {"model": "example.model", "op": "default_get", "fields": ["count"]}
+
+        def derive(_actor, _form, _source, _scene_params, *, read_defaults):
+            return read_defaults(params)
+
+        for result in ({"ok": True, "code": 304, "data": None}, {"ok": False, "code": 403}):
+            with self.subTest(result=result), self.assertRaises(initialization.AccessError):
+                parent = types.SimpleNamespace(execute_intent=Mock(return_value=result))
+                initialization.initialize_created_form(parent, actor, form, {}, {}, derive)
+
+    def test_create_initialization_authority_is_exact_and_single_use(self):
+        _load_handler()
+        from odoo.addons.smart_core.handlers.create_initialization import AccessError, _CreateFormAuthority
+
+        context = {"allowed_company_ids": [2, 3, 4], "lang": "zh_CN", "default_project_id": 72}
+        actor = types.SimpleNamespace(
+            cr=object(), uid=11, su=False, context=context,
+            company=types.SimpleNamespace(id=2), companies=types.SimpleNamespace(ids=[2, 3, 4]),
+        )
+        form = {
+            "pageInfo": {"model": "example.model"},
+            "dataContract": {"dataMeta": {"sourceContext": {"formViewId": 31}}},
+            "sceneEnvelope": {"identity": {"key": "entry.example"}, "nativeTarget": {"actionId": 22, "menuId": 15}},
+        }
+        identity = {
+            "scene_key": "entry.example", "action_id": 22, "menu_id": 15,
+            "model": "example.model", "view_id": 31, "context": context,
+        }
+
+        class Unsaved:
+            _name = "example.model"
+            env = actor
+
+            def __bool__(self):
+                return False
+
+        result = (form, {}, {"amount"})
+        scope = _CreateFormAuthority(actor, form, result, context)
+        for key, value in identity.items():
+            with self.subTest(key=key), self.assertRaises(AccessError):
+                scope.take(Unsaved(), {**identity, key: str(value) + "-different"})
+        other_company = types.SimpleNamespace(**{**vars(actor), "company": types.SimpleNamespace(id=3)})
+        record = Unsaved()
+        record.env = other_company
+        with self.assertRaises(AccessError):
+            scope.take(record, identity)
+        changed_scopes = (
+            {"companies": types.SimpleNamespace(ids=[2, 4, 3])},
+            {"context": {**context, "default_project_id": 73}},
+            {"context": {**context, "lang": "en_US"}},
+        )
+        for change in changed_scopes:
+            with self.subTest(change=change), self.assertRaises(AccessError):
+                record.env = types.SimpleNamespace(**{**vars(actor), **change})
+                scope.take(record, identity)
+        self.assertIs(scope.take(Unsaved(), identity), result)
+        with self.assertRaises(AccessError):
+            scope.take(Unsaved(), identity)
+
     def setUp(self):
         self.module = _load_handler()
 

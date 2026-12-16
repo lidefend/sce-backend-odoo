@@ -95,7 +95,7 @@ assert.equal(resolveContractV2EffectiveFormCapabilities({
 
 type Row = Record<string, unknown>;
 
-function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', versioned = false) {
+function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', versioned = false, overrides: Row = {}) {
   const noOp = () => {};
   const requests: unknown[] = [];
   const formData: Row = {};
@@ -133,6 +133,7 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
     },
     prepareVisibleOne2manyHydration: noOp,
     snapshotOriginalFormValues: () => ({}),
+    ...overrides,
   });
   return { lifecycle, requests, formData, fieldNames, recordWriteBaseline, recordReadRevision, recordMissing, feedbackDependencyPresence };
 }
@@ -231,3 +232,34 @@ for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [
 }
 
 console.log('[record-form-hydration] PASS cases=18 profile-and-capability=8 hydration=10');
+
+{
+  const onchange = {
+    patch: { amount: 10 },
+    warnings: [{ message: 'initial warning' }],
+    line_patches: [],
+    modifiers_patch: {},
+  };
+  const initialization = { status: 'complete' as const, changedFields: ['amount'], values: { name: false, status: null, amount: 0 }, onchange };
+  const form = harness(async () => { throw new Error('unexpected read'); }, 'create', false, {
+    recordId: ref(null),
+    renderProfile: ref('create'),
+    route: { query: {} },
+    clearPendingNativeAttachments: () => {},
+    restoreIntakeAutosave: () => {},
+    resolveCreateRouteRelationLabels: () => ({}),
+    defaultContractFormRecord: () => { throw new Error('unexpected default_get'); },
+    initializeOnchangeFromDefaults: () => { throw new Error('unexpected api.onchange'); },
+    applyCreateInitializationOnchange: (payload: unknown, changedFields: string[]) => {
+      assert.equal(payload, onchange);
+      assert.deepEqual(changedFields, ['amount']);
+      assert.deepEqual(form.formData, { name: false, status: null, amount: 0, unset: '', display_name: '' });
+      form.formData.amount = onchange.patch.amount;
+      return true;
+    },
+  });
+  await form.lifecycle.loadRecord(undefined, undefined, initialization);
+  assert.equal(form.formData.amount, 10);
+  assert.deepEqual([...form.feedbackDependencyPresence.value], ['name', 'status', 'amount']);
+  await assert.rejects(form.lifecycle.loadRecord(undefined, undefined, initialization), /cannot be reused/);
+}

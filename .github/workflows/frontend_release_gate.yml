@@ -383,6 +383,10 @@ jobs:
           trap restore_candidate_checkout EXIT
           SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            # Reload Python after switching the source-mounted checkout.
+            docker compose up -d --no-deps --force-recreate --wait odoo
+          fi
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
@@ -413,8 +417,14 @@ jobs:
           DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON: ${{ env.PERFORMANCE_CONTROL_REPORT }}
           DELIVERY_HARDENING_CONTROL_SHA: ${{ steps.performance_control.outputs.sha }}
           DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
+          VITE_ENABLE_CREATE_INITIALIZATION: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && '1' || '0' }}
+          VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && 'entry.smart_construction_core.menu_sc_user_payment_apply' || '' }}
         run: |
           set -euo pipefail
+          if [ -n "${VITE_CREATE_INITIALIZATION_SCENE:-}" ]; then
+            SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}" \
+              docker compose up -d --no-deps --force-recreate --wait odoo
+          fi
           make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
 
       - name: Run the single authoritative frontend release command

@@ -274,7 +274,21 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertEqual(
             performance["run"].strip(),
             "set -euo pipefail\n"
+            'if [ -n "${VITE_CREATE_INITIALIZATION_SCENE:-}" ]; then\n'
+            '  SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}" \\\n'
+            "    docker compose up -d --no-deps --force-recreate --wait odoo\n"
+            "fi\n"
             "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate",
+        )
+        self.assertIn(
+            "env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != ''",
+            performance["env"]["VITE_CREATE_INITIALIZATION_SCENE"],
+        )
+        control = steps[names.index("Measure same-environment performance control")]
+        self.assertNotIn("VITE_CREATE_INITIALIZATION_SCENE", control["env"])
+        self.assertLess(
+            control["run"].index('prepare "${CHECKOUT_SHA}" "${control_sha}"'),
+            control["run"].index("docker compose up -d --no-deps --force-recreate --wait odoo"),
         )
         self.assertNotIn("always()", performance["if"])
         self.assertNotIn("continue-on-error", performance)

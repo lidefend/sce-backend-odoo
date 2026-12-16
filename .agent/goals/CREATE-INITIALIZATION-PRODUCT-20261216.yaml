@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: CREATE-INITIALIZATION-PRODUCT-20261216
+  title: Request-local native create initialization candidate
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Contract V2 producer and frontend consumer
+  module: [smart_core, frontend]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: main
+    full_sha: c340c7540ccc687849346b7c46a1c4aa51f2f125
+  objective: Prepare a gated create-only one-response candidate using server authority and existing native operations.
+  exclusions: [product activation before semantic parity, cross-request authorization caches, full release, merge, deployment]

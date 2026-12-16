@@ -266,6 +266,37 @@ class BusinessPurposeDerivationTest(unittest.TestCase):
         self.assertIn("noticeContract", OPTIONAL_TOP_LEVEL_KEYS)
         self.assertIn("noticeContract", TOP_LEVEL_PROPERTIES)
 
+    def test_create_initialization_requires_complete_native_onchange(self) -> None:
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        validator = Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/createInitialization"})
+        complete = {
+            "status": "complete",
+            "values": {"empty_text": "", "state": False, "count": 0, "relation": None},
+            "changedFields": ["count"],
+            "onchange": {
+                "ok": True,
+                "data": {
+                    "schema_version": "v1",
+                    "patch": {},
+                    "modifiers_patch": {},
+                    "line_patches": [],
+                    "warnings": [],
+                    "applied_fields": [],
+                },
+                "unified_page_patch_v2": {"statusPatch": {"widgetStatus": []}},
+            },
+        }
+        self.assertTrue(validator.is_valid(complete))
+        for section, key in (((), "changedFields"), (("onchange", "data"), "warnings"),
+                             (("onchange", "unified_page_patch_v2", "statusPatch"), "widgetStatus")):
+            with self.subTest(key=key):
+                invalid = copy.deepcopy(complete)
+                target = invalid
+                for segment in section:
+                    target = target[segment]
+                del target[key]
+                self.assertFalse(validator.is_valid(invalid))
+
     def test_create_and_record_contract_shapes_are_schema_valid(self) -> None:
         validator = workflow_validator()
         for label, payload in (

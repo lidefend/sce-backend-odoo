@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c340c7540ccc687849346b7c46a1c4aa51f2f125",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CREATE-INITIALIZATION-PRODUCT-20261216.yaml",
+    ".agent/runs/CREATE-INITIALIZATION-PRODUCT-20261216/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/core/create_initial_input.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/create_initialization.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "addons/smart_core/tests/test_http_result_policy.py",
+    "docker-compose.yml",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/audit/test_coverage_registry",
+    "docs/engineering_convergence",
+    "docs/ops/iterations/CREATE-INITIALIZATION-PRODUCT-20261216.md",
+    "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
+    "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
+    "frontend/apps/web/scripts/record_form_hydration_test.ts",
+    "frontend/apps/web/src/api/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/test_unified_page_contract_v2_schema_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/unified_page_contract_v2_schema_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Targeted native onchange, wire integrity and initialization scope."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Scoped parity and five-sample no-profiler comparison, after the parity gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.onchange.feedback_evaluation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/handlers/create_initialization.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "addons/smart_core/core/create_initial_input.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the independently verified, exact candidate for review and run the no-profiler pair on the frozen c340 control.",
+  "id": "CREATE-INITIALIZATION-PRODUCT-20261216",
+  "branch": "fix/create-init-product-20261216",
+  "status": "active",
+  "goal": ".agent/goals/CREATE-INITIALIZATION-PRODUCT-20261216.yaml",
+  "record": "docs/ops/iterations/CREATE-INITIALIZATION-PRODUCT-20261216.md"
+}

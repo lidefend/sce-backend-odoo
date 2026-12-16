@@ -573,3 +573,48 @@ test('late 200 and late 304 completions are rejected after a context transition'
 });
 
 console.log('[contract_v2_collection_revalidation_test] PASS');
+
+test('negotiated create initialization only accepts a fresh complete form', async () => {
+  const sceneKey = 'entry.test.initialized_create';
+  const form = JSON.parse(fs.readFileSync('docs/architecture/unified_page_contract_v2/examples/form_project.json', 'utf8'));
+  form.pageInfo.sceneKey = sceneKey;
+  form.sceneEnvelope = sceneCollectionSnapshot(7, sceneKey, 'create-init').sceneEnvelope;
+  form.sceneEnvelope.nativeTarget.viewType = 'form';
+  const full = (amount: number) => ({
+    ...form,
+    createInitialization: {
+      status: 'complete',
+      changedFields: [],
+      values: { amount, active: false, partner_id: null },
+      onchange: {
+        ok: true,
+        data: { schema_version: 'v1', patch: {}, modifiers_patch: {}, line_patches: [], warnings: [], applied_fields: [] },
+        unified_page_patch_v2: { statusPatch: { widgetStatus: [] } },
+      },
+    },
+  });
+  const options = { renderProfile: 'create', initializeCreate: true } as const;
+  const calls = setFetch((_request, index) => {
+    if (index === 2) return response(undefined, 304, 'create-init-etag');
+    if (index === 3) return response(form);
+    if (index === 4) {
+      const incomplete = full(4);
+      Object.assign(incomplete.createInitialization.onchange.data, { warnings: null });
+      return response(incomplete);
+    }
+    return response(full(index), 200, 'create-init-etag');
+  });
+  const [first, second] = await Promise.all([
+    loadSceneContractV2(sceneKey, options),
+    loadSceneContractV2(sceneKey, options),
+  ]);
+  assert.deepEqual(first.snapshot.createInitialization?.values, { amount: 0, active: false, partner_id: null });
+  assert.equal(second.snapshot.createInitialization?.values.amount, 1);
+  await assert.rejects(loadSceneContractV2(sceneKey, options), /unexpected 304/);
+  await assert.rejects(loadSceneContractV2(sceneKey, options), /does not match the request/);
+  await assert.rejects(loadSceneContractV2(sceneKey, options), /complete successful initialization/);
+  await assert.rejects(loadSceneContractV2(sceneKey, { renderProfile: 'create' }), /does not match the request/);
+  assert.ok(calls.every(call => call.ifNoneMatch === ''));
+  assert.ok(calls.slice(0, 5).every(call => call.body.params.create_initialization === true));
+  assert.equal(calls[5]?.body.params.create_initialization, undefined);
+});

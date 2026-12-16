@@ -266,6 +266,20 @@ class TestIntentControllerTransactionOwner(unittest.TestCase):
         cursor.commit.assert_not_called()
         cursor.rollback.assert_not_called()
 
+    def test_create_initialization_http_response_is_complete_and_noncacheable(self):
+        initialization = {"status": "complete", "values": {"state": "draft"}}
+        result = {"ok": True, "data": {"createInitialization": initialization}, "meta": {"etag": "delivery"}}
+        response, cursor = self.invoke(result, intent="ui.contract.v2")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["data"]["createInitialization"], initialization)
+        self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+        self.assertNotIn("ETag", response.headers)
+        cursor.rollback.assert_not_called()
+
+        ordinary, _cursor = self.invoke({"ok": True, "data": {}, "meta": {"etag": "delivery"}}, intent="ui.contract.v2")
+        self.assertEqual(ordinary.headers.get("ETag"), '"delivery"')
+        self.assertNotIn("Cache-Control", ordinary.headers)
+
     def test_serialization_failure_cannot_follow_an_early_commit(self):
         response, cursor = self.invoke({"ok": True, "data": {}}, serialization_error=True, intent="api.data.write")
         self.assertEqual(response.status_code, 500)

@@ -10,13 +10,16 @@ const navigationReads = new WeakMap<SceneRoute['meta'], {
   result: Promise<ContractV2LoadResult>;
 }>();
 
-export function sceneNavigationOptions(query: SceneRoute['query']): ContractV2LoadOptions {
+export function sceneNavigationOptions(query: SceneRoute['query'], sceneKey: string): ContractV2LoadOptions {
   function text(key: string): string | undefined {
     const value = query[key];
     return String(Array.isArray(value) ? value[0] ?? '' : value ?? '').trim() || undefined;
   }
+  const initializationScene = import.meta.env?.VITE_CREATE_INITIALIZATION_SCENE;
   return {
     recordId: Number(text('record_id')) || undefined,
+    initializeCreate: import.meta.env?.VITE_ENABLE_CREATE_INITIALIZATION === '1'
+      && Boolean(initializationScene && sceneKey === initializationScene) && !text('config_mode'),
     renderProfile: text('render_profile') as ContractV2LoadOptions['renderProfile'],
     viewType: normalizeScenePageViewType(query.view_mode) || undefined,
     contextRaw: text('context_raw'),
@@ -29,7 +32,7 @@ export function startSceneNavigationRead(route: SceneRoute): void {
   const sceneKey = resolveScenePageKey(route.params.sceneKey);
   if (!sceneKey) return;
   const epoch = currentContextEpoch();
-  const result = loadSceneContractV2(sceneKey, sceneNavigationOptions(route.query));
+  const result = loadSceneContractV2(sceneKey, sceneNavigationOptions(route.query, sceneKey));
   // Keep the original rejection for the committed page, which owns error presentation.
   void result.catch(() => {});
   // Vue Router creates a new meta object for each navigation, including revisits.

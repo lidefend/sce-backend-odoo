@@ -430,4 +430,33 @@ function roundtripFixture() {
   check('create defaults trigger only declared writable onchange fields without dirtying the draft');
 }
 
+{
+  const { requests, context, form } = roundtripFixture();
+  context.recordId.value = null;
+  context.formData.a = 'baseline';
+  context.originalValues.value = { a: 'baseline' };
+  assert.equal(form.applyCreateInitializationOnchange({
+    patch: { x: 'initial server result' },
+    modifiers_patch: { x: { readonly: true } },
+    warnings: [{ message: 'initial warning' }],
+    applied_fields: [],
+  }, ['a']), true);
+  assert.equal(requests.length, 0);
+  assert.equal(context.dirtyFieldSet.size, 0);
+  assert.equal(context.formData.x, 'initial server result');
+  assert.deepEqual(context.onchangeModifiersPatch.value, { x: { readonly: true } });
+  assert.deepEqual(context.onchangeWarnings.value, [{ message: 'initial warning' }]);
+
+  form.setTextField('a', 'edit');
+  form.setTextField('a', 'baseline');
+  const later = form.runOnchangeRoundtrip();
+  const request = await waitForRequest(requests, 0);
+  assert.deepEqual(request.params.changed_fields, ['a']);
+  assert.equal(request.params.values.a, 'baseline');
+  request.resolve({ patch: { x: 'later server result' } });
+  assert.equal(await later, true);
+  assert.equal(context.formData.x, 'later server result');
+  check('prepared initialization applies native outputs once and preserves later authorized onchange');
+}
+
 console.log(`[onchange_roundtrip_race] PASS checks=${checks}`);

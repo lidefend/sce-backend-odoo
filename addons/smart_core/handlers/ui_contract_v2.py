@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v271"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -764,7 +764,10 @@ class UiContractV2Handler(BaseIntentHandler):
                 return result
             if result.ok and result.code != 304:
                 delivered_etag = str((result.data.get("meta") or {}).get("etag") or "").strip()
-                if delivered_etag and self._client_contract_etag() == delivered_etag:
+                if (
+                    "createInitialization" not in result.data
+                    and delivered_etag and self._client_contract_etag() == delivered_etag
+                ):
                     return IntentExecutionResult(
                         ok=True,
                         data=None,
@@ -915,6 +918,11 @@ class UiContractV2Handler(BaseIntentHandler):
             result.error.update(reason_code=exc.reason_code)
             return result
         source_type = str(params.get("source_type") or params.get("sourceType") or "ui.contract").strip()
+        initialize_create = params.get("create_initialization", False)
+        if type(initialize_create) is not bool:
+            return self._err(400, "创建表单初始化标记无效")
+        if initialize_create and not scene_native_request and source_type != "scene_contract":
+            return self._err(400, "创建表单初始化需要场景入口")
         if source_type == "scene_contract" and not scene_native_request:
             return self._handle_scene_contract(
                 params,
@@ -940,7 +948,21 @@ class UiContractV2Handler(BaseIntentHandler):
             if native_form_source
             else "native_surface_projection"
         )
-        projection_context = dict(getattr(self.env, "context", {}) or {})
+        actor = self.env
+        projection_context = dict(getattr(actor, "context", {}) or {})
+        if initialize_create:
+            from .create_initialization import create_initialization_scene_allowed
+
+            scene_key = str(params.get("scene_key") or "").strip()
+            if not create_initialization_scene_allowed(scene_key):
+                return self._err(403, "当前场景未启用创建表单初始化")
+            if (
+                client_type != "web_pc" or delivery_profile != "full" or not native_form_source
+                or any(params.get(key) for key in ("preview_token", "previewToken", "preview_role_key", "previewRoleKey"))
+                or projection_context.get("business_config_preview_token")
+                or getattr(self, "_onchange_authorization_request", None)
+            ):
+                return self._err(400, "该请求无法初始化创建表单")
         projection_context["contract_projection_readonly"] = True
         if entry_action_id:
             projection_context["contract_action_id"] = entry_action_id
@@ -1053,8 +1075,23 @@ class UiContractV2Handler(BaseIntentHandler):
                 params["render_profile"] = "create"
                 ui_params["render_profile"] = "create"
         is_create_request = requested_render_profile == "create" or requested_record_id == "new"
+        if initialize_create:
+            record_markers = (
+                values.get(key) for values in (params, ui_params)
+                for key in ("record_id", "recordId", "res_id", "resId")
+            )
+            if (
+                not is_create_request or runtime_record_id or requested_view_type != "form"
+                or requested_render_profile not in {"", "create"}
+                or any(str(value or "").strip().lower() not in {"", "new"} for value in record_markers)
+            ):
+                return self._err(400, "该请求与创建表单身份不一致")
         base_ui_params = projection_base_params(ui_params)
-        if is_create_request and requested_record_id != "new":
+        if initialize_create:
+            # Existing create source snapshots carry defaults and authority.
+            # Compute the pilot's projection and initialization together.
+            base_params = None
+        elif is_create_request and requested_record_id != "new":
             defaults_fingerprint = _create_defaults_fingerprint(
                 self.env,
                 cache_model,
@@ -1812,6 +1849,13 @@ class UiContractV2Handler(BaseIntentHandler):
             # The caller consumes the captured authorization in this request.
             # It never delivers a contract, so sealing and cache writes have no consumer.
             return IntentExecutionResult(ok=True, data=contract_v2)
+        if initialize_create:
+            from ..core.create_initial_input import derive_initial_input
+            from .create_initialization import initialize_created_form
+
+            contract_v2["createInitialization"] = initialize_created_form(
+                self, actor, contract_v2, source_contract, params, derive_initial_input,
+            )
         # Filled from the seal result below. The stored entry references this
         # exact dict, so the next hit carries the digests this request paid for
         # without a second walk over the payload.

@@ -26,6 +26,7 @@ TOP_LEVEL_KEYS = {
     "meta",
 }
 OPTIONAL_TOP_LEVEL_KEYS = {
+    "createInitialization",
     "sceneEnvelope",
     "formStructureContract",
     "searchContract",

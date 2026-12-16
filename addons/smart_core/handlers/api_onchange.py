@@ -115,6 +115,9 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 principal, intent_name=UiContractV2Handler.INTENT_TYPE, params=request, env=self.env,
             )
         check_intent_target_permission(self.env, UiContractV2Handler.INTENT_TYPE, request)
+        initialization = getattr(self, "_create_initialization_authority", None)
+        if initialization is not None:
+            return initialization.take(record, request)
         handler = UiContractV2Handler(self.env, context=scope)
         return handler.project_onchange_authorization(request, record)
 
