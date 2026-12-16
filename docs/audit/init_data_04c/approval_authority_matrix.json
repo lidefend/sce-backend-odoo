@@ -1875,7 +1875,7 @@
   ],
   "configuration_surface": [
     {
-      "behavior": "审批规则 selection 提供 50 个业务模型，规则页按业务模型读取当前公司或共享规则。",
+      "behavior": "审批规则 selection 提供 52 个业务模型，规则页按业务模型读取当前公司或共享规则。",
       "capability": "查看全部可配置审批业务",
       "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:223",
       "status": "SUPPORTED",
@@ -1919,23 +1919,23 @@
     {
       "behavior": "按模型声明的金额字段生成 Tier domain；未声明金额字段时拒绝金额条件。",
       "capability": "设置金额条件",
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:772",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:774",
       "status": "SUPPORTED",
       "verification_status": "STATIC_ONLY"
     },
     {
-      "behavior": "原生审批岗位人员菜单只读展示 17 岗位、人数及授权用户；人员仍由系统角色授权生成。",
+      "behavior": "原生审批岗位人员菜单只读展示 17 个岗位的全局启用在岗内部用户数及授权用户；该数量不按当前公司或具体项目资格过滤，实际提交和办理仍以审批守卫的当前资格裁决为准。",
       "capability": "查看岗位对应人员",
       "evidence": "addons/smart_construction_core/views/support/approval_scope_views.xml:1|addons/smart_construction_core/models/support/approval_scope.py:46",
-      "status": "SUPPORTED",
+      "status": "PARTIAL",
       "verification_status": "STATIC_ONLY"
     },
     {
-      "behavior": "岗位人员列表显示 user_count=0，但审批规则保存只校验岗位存在，不阻止选择没有有效用户的岗位。",
+      "behavior": "允许保存未配齐人员的审批草稿；规则启用后，提交和每次办理都会重新裁决原审批人的当前资格，无有效审批人时抛出明确配置异常，不生成无法办理的新实例，也不修改已有业务事实。",
       "capability": "识别无有效人员的岗位",
-      "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:363",
+      "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:363|addons/smart_construction_core/models/support/approval_reviewer_guard.py:73",
       "status": "PARTIAL",
-      "verification_status": "STATIC_ONLY"
+      "verification_status": "VERIFIED"
     },
     {
       "behavior": "配置写当前公司规则；运行时本地公司规则优先于共享规则。",
@@ -1945,11 +1945,11 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "behavior": "保存后会调用 sync_tier_definitions，但该同步原地修改 Tier Definition，可能影响已存在的审批实例。",
+      "behavior": "保存后会调用 sync_tier_definitions；无在途审批时按当前排序和语义正确合并或拆分定义，存在在途审批时创建新定义修订且保留旧定义语义，重复同步结果稳定。",
       "capability": "保存后同步运行规则",
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:825",
-      "status": "PARTIAL",
-      "verification_status": "STATIC_ONLY"
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:833",
+      "status": "SUPPORTED",
+      "verification_status": "VERIFIED"
     },
     {
       "behavior": "business_config_admin 标准角色的 approval_scopes 为空；配置处理器使用 sudo 代理维护规则，不自动授予审批组。",
@@ -2359,11 +2359,11 @@
   "execution_closure": [
     {
       "evidence": "addons/smart_construction_core/models/support/approval_policy.py:271",
-      "gap_id": "G-007",
+      "gap_id": "",
       "implementation": "model action calls _start_submission_review after its own guards",
-      "observed_behavior": "unified 50-model subset uses the common policy entry",
+      "observed_behavior": "unified 52-model set uses the common policy entry; contract changes and site variations preserve direct handling only when no policy is configured",
       "stage": "业务单据提交",
-      "verification_status": "STATIC_ONLY"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/models/support/approval_policy.py:253",
@@ -2374,7 +2374,7 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:355",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:357",
       "gap_id": "",
       "implementation": "caller receives false or ensure_handling_ready performs inline submit",
       "observed_behavior": "no approval instance is generated",
@@ -2387,21 +2387,21 @@
       "implementation": "request_validation creates tier.review rows from active Tier Definitions",
       "observed_behavior": "zero matching definitions raises a configuration error",
       "stage": "生成审批实例",
-      "verification_status": "STATIC_ONLY"
+      "verification_status": "VERIFIED"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:53|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
-      "gap_id": "G-003,G-010",
-      "implementation": "tier.validation rejects empty active approval groups before creation; tier.review.reviewer_ids = reviewer_group_id.users",
-      "observed_behavior": "empty groups fail closed; project-owner and company filtering remain open",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:103|addons/smart_construction_core/models/support/approval_reviewer_guard.py:37",
+      "gap_id": "",
+      "implementation": "tier.validation filters enabled, record-company, requester-excluded and current-project-owner reviewers before assignment",
+      "observed_behavior": "assignment stores the original eligible reviewer snapshot; empty, project-unqualified and wrong-company candidates fail closed",
       "stage": "确定有效审批人",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/services/review_work_item_service.py:55",
       "gap_id": "",
-      "implementation": "CurrentWorkItemService queries tier.review assigned to current user and then authorizes record scope",
-      "observed_behavior": "workbench filters through record ACL/rule and business scope",
+      "implementation": "CurrentWorkItemService queries the original tier.review assignment and authorize_review_origin rechecks current decision eligibility plus record scope",
+      "observed_behavior": "revoked or otherwise ineligible assignees receive no action authority and no replacement task",
       "stage": "进入工作台待办",
       "verification_status": "STATIC_ONLY"
     },
@@ -2414,12 +2414,12 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:320",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:94|addons/smart_construction_core/models/support/approval_reviewer_guard.py:282",
       "gap_id": "",
-      "implementation": "common _approve_submission_review/_reject_submission_review or payment-specific methods",
-      "observed_behavior": "validate/reject requires current can_review; reject can persist a reason",
+      "implementation": "common approve/reject entry re-adjudicates the original reviewer assignment against current active, role, company, project-owner and adjacent-step eligibility before any state write",
+      "observed_behavior": "ineligible users are denied, no substitute reviewer is discovered, and a missing effective approver raises a configuration error while preserving review and business facts",
       "stage": "审批处理",
-      "verification_status": "STATIC_ONLY"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/services/payment_request_action_projection.py:346|addons/smart_construction_core/services/review_work_item_service.py:15",
@@ -2438,12 +2438,12 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:101",
-      "gap_id": "G-008",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:157",
+      "gap_id": "",
       "implementation": "OCA approve_sequence selects the next pending tier",
-      "observed_behavior": "sequential order is enforced; duplicate reviewers or same person are not de-duplicated",
+      "observed_behavior": "sequential order is enforced; reviewers assigned to the immediately preceding step are excluded, and later membership changes cannot substitute an ineligible original reviewer",
       "stage": "下一审批步骤",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/models/support/approval_policy.py:284",
@@ -2454,12 +2454,12 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:344",
-      "gap_id": "G-007",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:346",
+      "gap_id": "",
       "implementation": "model methods consume _assert_submission_approved and execute their own terminal transition",
-      "observed_behavior": "implemented per model; two enterprise business approvals still bypass the unified policy",
+      "observed_behavior": "all unified models use the common policy path; models without a configured policy retain their declared direct-handling path",
       "stage": "继续专业业务办理",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/models/core/cost_plan.py:432|addons/smart_construction_core/models/core/cost_period.py:45|addons/smart_construction_core/models/support/account_extend.py:16",
@@ -2484,17 +2484,17 @@
     {
       "gap_id": "G-002",
       "impacted_business": "construction.contract,sc.general.contract",
-      "observed_behavior": "consecutive active steps with the same approval group and amount domain share one Tier Definition and one approval review; changing the group or domain splits the definitions again",
+      "observed_behavior": "consecutive active steps with the same approval group and amount domain share one Tier Definition and one approval review; without in-flight reviews, changing the group or amount domain, disabling, reordering or deleting a step preserves the remaining step's active definition; repeated sync is stable; live reviews retain the original definition semantics",
       "priority": "P1",
       "recommendation_owner": "CLOSED by INIT-DATA-04C equivalent consecutive-step coalescing",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:840|addons/smart_construction_core/models/support/approval_policy.py:852",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:833|addons/smart_construction_core/models/support/approval_policy.py:785",
       "status": "CLOSED",
       "title": "合同模板连续步骤共享同一执行组"
     },
     {
       "gap_id": "G-003",
       "impacted_business": "project_manager approval steps",
-      "observed_behavior": "project_manager steps select only the current project.user_id when that owner is an eligible active member of the qualification group; other managers and unowned projects fail closed",
+      "observed_behavior": "project_manager steps select only the current project.user_id when that owner is an eligible active member of the qualification group; other managers and unowned projects fail closed; changing the project owner during approval blocks the former assignee without substituting the new owner",
       "priority": "P1",
       "recommendation_owner": "CLOSED by INIT-DATA-04C current-project-owner binding",
       "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:25|addons/smart_construction_core/models/support/approval_reviewer_guard.py:37|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
@@ -2507,17 +2507,17 @@
       "observed_behavior": "tier.validation rejects a matching group step with no active reviewer before tier.review creation; isolated runtime evidence verifies rejection, active-reviewer acceptance and rollback",
       "priority": "P1",
       "recommendation_owner": "CLOSED by INIT-DATA-04C approval reviewer guard",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:53|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:103|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
       "status": "CLOSED",
       "title": "有效审批组为空时仍可生成无法办理的审批实例"
     },
     {
       "gap_id": "G-005",
       "impacted_business": "all pending tier.review records after configuration change",
-      "observed_behavior": "sync creates and links a new definition revision when a live review exists; the old definition is removed from future matching without changing its reviewer, domain or callback semantics",
+      "observed_behavior": "sync creates and links a new definition revision when a live review exists; the old definition's reviewer, domain and callback semantics remain unchanged; a definition still used by an unchanged step remains active, while one no longer used by any current step is removed from future matching",
       "priority": "P1",
       "recommendation_owner": "CLOSED by INIT-DATA-04C approval in-flight definition revision",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:805|addons/smart_construction_core/models/support/approval_policy.py:876|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:813|addons/smart_construction_core/models/support/approval_policy.py:935|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
       "status": "CLOSED",
       "title": "审批规则同步会原地修改进行中审批所用的 Tier Definition"
     },
@@ -2547,7 +2547,7 @@
       "observed_behavior": "each adjacent review excludes reviewers already assigned to the immediately preceding step; exhaustion fails before review creation",
       "priority": "P2",
       "recommendation_owner": "CLOSED by INIT-DATA-04C adjacent-review reviewer de-duplication",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:107|addons/smart_construction_core/models/support/approval_reviewer_guard.py:1",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:157|addons/smart_construction_core/models/support/approval_reviewer_guard.py:1",
       "status": "CLOSED",
       "title": "连续步骤未去重同一审批人"
     },
@@ -2557,7 +2557,7 @@
       "observed_behavior": "the requester is excluded from reviewer_ids; self-only groups fail before creation and direct approve/reject calls are denied",
       "priority": "P2",
       "recommendation_owner": "CLOSED by INIT-DATA-04C segregation-of-duty guard",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:88|addons/smart_construction_core/models/support/approval_reviewer_guard.py:1",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:138|addons/smart_construction_core/models/support/approval_reviewer_guard.py:1",
       "status": "CLOSED",
       "title": "未禁止申请人审批本人单据"
     },
@@ -5970,8 +5970,8 @@
   "replaced_xml_step_xmlids": [],
   "role_scope_matrix": [
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "true",
@@ -5980,7 +5980,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "配置审批执行人",
       "project_scope": "NOT_APPLICABLE: enterprise configuration/reserved scope",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "business_admin",
       "scope_label": "配置审批执行人",
       "shared_group_with": "",
@@ -5990,8 +5990,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6000,7 +6000,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "合同审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "contract_manager",
       "scope_label": "合同审核人",
       "shared_group_with": "",
@@ -6010,8 +6010,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "true",
       "empty_in_standard_roles": "false",
@@ -6020,7 +6020,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "合同经办人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "contract_user",
       "scope_label": "合同经办人",
       "shared_group_with": "operation_user",
@@ -6030,8 +6030,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6040,7 +6040,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "成本审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "cost_manager",
       "scope_label": "成本审核人",
       "shared_group_with": "",
@@ -6050,8 +6050,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6060,7 +6060,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "成本经办人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "cost_user",
       "scope_label": "成本经办人",
       "shared_group_with": "",
@@ -6070,8 +6070,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6080,7 +6080,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "管理层审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "executive",
       "scope_label": "管理层审核人",
       "shared_group_with": "",
@@ -6090,8 +6090,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6100,7 +6100,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "财务审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "finance_manager",
       "scope_label": "财务审核人",
       "shared_group_with": "",
@@ -6110,8 +6110,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6120,7 +6120,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "财务经办人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "finance_user",
       "scope_label": "财务经办人",
       "shared_group_with": "",
@@ -6130,8 +6130,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6140,7 +6140,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "物资审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "material_manager",
       "scope_label": "物资审核人",
       "shared_group_with": "",
@@ -6150,8 +6150,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "true",
       "empty_in_standard_roles": "false",
@@ -6160,7 +6160,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "经营审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "operation_user",
       "scope_label": "经营审核人",
       "shared_group_with": "contract_user",
@@ -6170,8 +6170,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6180,7 +6180,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "客商资料审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "partner_manager",
       "scope_label": "客商资料审核人",
       "shared_group_with": "",
@@ -6190,8 +6190,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6199,19 +6199,19 @@
       "group_xmlid": "smart_construction_core.group_sc_cap_project_manager",
       "label_mismatch": "false",
       "policy_selection_label": "项目经理审批资格",
-      "project_scope": "GROUP_USERS_ONLY: tier.review assigns every user in the capability group; no project.user_id filter at assignment",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "project_scope": "CURRENT_PROJECT_OWNER_ONLY: the stored assignment is restricted to the current project.user_id when that owner is an active member of the qualification group in the record company",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "project_manager",
       "scope_label": "项目经理审批资格",
       "shared_group_with": "",
       "standard_role_count": 1,
       "standard_role_labels": "项目经理",
       "standard_roles": "pm",
-      "verification_status": "STATIC_ONLY"
+      "verification_status": "VERIFIED"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6220,7 +6220,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "项目部/工程部经办",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "project_user",
       "scope_label": "项目部/工程部经办",
       "shared_group_with": "",
@@ -6230,8 +6230,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6240,7 +6240,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "采购审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "purchase_manager",
       "scope_label": "采购审核人",
       "shared_group_with": "",
@@ -6250,8 +6250,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6260,7 +6260,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "结算审核人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "settlement_manager",
       "scope_label": "结算审核人",
       "shared_group_with": "",
@@ -6270,8 +6270,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6280,7 +6280,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "结算经办人",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "settlement_user",
       "scope_label": "结算经办人",
       "shared_group_with": "",
@@ -6290,8 +6290,8 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "candidate_assignment": "reviewer_group_id.users at tier.review creation; no per-document approver list",
-      "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
+      "candidate_assignment": "tier.review stores the original assigned reviewer snapshot at creation; later membership changes do not add replacement reviewers",
+      "company_scope": "Tier Definition is company-scoped; reviewer assignment and every later decision keep only active users allowed in the record company",
       "current_group_user_count": 0,
       "duplicate_group": "false",
       "empty_in_standard_roles": "false",
@@ -6300,7 +6300,7 @@
       "label_mismatch": "false",
       "policy_selection_label": "受限财务",
       "project_scope": "GROUP_USERS_ONLY: project/record limits depend on each target model's record rules",
-      "revocation_effect": "system-role removal changes group membership; reviewer/access predicates are recomputed, but cross-request immediate revocation was not runtime-tested",
+      "revocation_effect": "before every approve/reject, original assigned reviewers are filtered by current enabled state, role membership, company eligibility, project owner and adjacent-step exclusion; no effective reviewer fails closed",
       "scope_key": "temporary_finance",
       "scope_label": "受限财务",
       "shared_group_with": "",
@@ -6339,7 +6339,7 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:53",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:103",
       "gap_id": "",
       "observed_behavior": "tier.validation rejects a group step with no active reviewer before creating tier.review",
       "outcome": "blocked before an unreviewable task can be created",
@@ -6357,7 +6357,7 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:107",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:157",
       "gap_id": "",
       "observed_behavior": "each adjacent review excludes reviewers assigned to the immediately preceding step",
       "outcome": "no user is asked to approve consecutive steps; exhausted groups fail closed",
@@ -6366,7 +6366,7 @@
       "verification_status": "VERIFIED"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:88",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:138",
       "gap_id": "",
       "observed_behavior": "the requester is excluded from stored reviewers, self-only groups fail before creation and direct approve/reject calls are denied",
       "outcome": "segregation of duties is enforced at assignment and execution",
@@ -6402,7 +6402,7 @@
       "verification_status": "VERIFIED"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:805|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:813|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
       "gap_id": "",
       "observed_behavior": "sync creates a new definition revision for future submissions while leaving the old definition's reviewer, domain and callback semantics unchanged",
       "outcome": "in-flight reviews retain their original authority; new submissions use the current configuration",
@@ -6411,13 +6411,13 @@
       "verification_status": "VERIFIED"
     },
     {
-      "evidence": "addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:137|addons/smart_construction_core/models/support/approval_policy.py:315",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:282|addons/smart_construction_core/models/support/approval_reviewer_guard.py:94",
       "gap_id": "",
-      "observed_behavior": "reviewer_ids is computed from reviewer_group_id.users and decision methods require current can_review membership",
-      "outcome": "revocation is intended to take effect on the next authorization computation",
+      "observed_behavior": "reviewer_ids is the original assignment snapshot; every approve/reject re-adjudicates enabled state, role membership, company, current project owner and adjacent-step exclusion for those original reviewers, with no automatic substitute",
+      "outcome": "ineligible users cannot decide; missing effective reviewers fail closed with a configuration error before any state write",
       "scenario": "审批中撤销人员角色",
       "scenario_id": "A12",
-      "verification_status": "STATIC_ONLY"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons/smart_construction_core/models/support/approval_policy.py:284",
@@ -6429,7 +6429,7 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:344",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:346",
       "gap_id": "",
       "observed_behavior": "business methods call _assert_submission_approved or consume the validated review before terminal transitions",
       "outcome": "model-specific execution after approval",
@@ -6447,7 +6447,7 @@
       "verification_status": "NOT_VERIFIED"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:772",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:774",
       "gap_id": "",
       "observed_behavior": "Tier Definitions use declared amount domains; zero matched definitions causes _start_submission_review to raise instead of silently approving",
       "outcome": "fails closed when approval is enabled but no tier matches",
@@ -6458,7 +6458,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "6c237fc090eaed02c78110772c9502ac8f4679b782261b710e1512e33ff04467",
+    "installed_source_digest": "ffef57865f73b227eeae9f2aeb5b0958003f0da841362783a1adce07387fb872",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6508,7 +6508,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "6c237fc090eaed02c78110772c9502ac8f4679b782261b710e1512e33ff04467",
+  "source_digest": "ffef57865f73b227eeae9f2aeb5b0958003f0da841362783a1adce07387fb872",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6548,6 +6548,7 @@
     "duplicate_group_xmlids": [
       "smart_construction_core.group_sc_cap_contract_user"
     ],
+    "dynamic_reviewer_eligibility_verified": true,
     "effective_approval_steps": 15,
     "expected_tier_definitions": 15,
     "expected_xmlidless_steps": 0,

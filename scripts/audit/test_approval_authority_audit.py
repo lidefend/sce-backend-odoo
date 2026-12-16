@@ -12,6 +12,22 @@ from unittest.mock import patch
 from scripts.audit import approval_authority_audit as audit
 
 
+DYNAMIC_REVIEWER_ELIGIBILITY_PROBE = {
+    "project_owner_changed_blocked": True,
+    "project_owner_no_substitution": True,
+    "inactive_user_blocked": True,
+    "inactive_no_substitution": True,
+    "role_revoked_blocked": True,
+    "role_revoked_no_substitution": True,
+    "company_lost_blocked": True,
+    "company_lost_no_substitution": True,
+    "adjacent_change_blocked": True,
+    "adjacent_change_no_substitution": True,
+    "facts_preserved": True,
+    "rollback_verified": True,
+}
+
+
 class ApprovalAuthorityAuditTest(unittest.TestCase):
     def test_policy_constants_cover_all_selection_models_and_scopes(self):
         constants = audit.parse_policy_constants()
@@ -105,6 +121,38 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             "配置审批执行人",
         )
         self.assertEqual(by_scope["business_admin"]["label_mismatch"], "false")
+        project_manager = by_scope["project_manager"]
+        self.assertIn(
+            "CURRENT_PROJECT_OWNER_ONLY",
+            project_manager["project_scope"],
+        )
+        self.assertIn(
+            "original assigned reviewer snapshot",
+            project_manager["candidate_assignment"],
+        )
+        self.assertIn(
+            "no effective reviewer fails closed",
+            project_manager["revocation_effect"],
+        )
+        self.assertEqual(project_manager["verification_status"], "STATIC_ONLY")
+        runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "dynamic_reviewer_eligibility": deepcopy(
+                DYNAMIC_REVIEWER_ELIGIBILITY_PROBE
+            ),
+        }
+        verified_rows, _verified_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=runtime,
+        )
+        self.assertEqual(
+            {
+                row["scope_key"]: row
+                for row in verified_rows
+            }["project_manager"]["verification_status"],
+            "VERIFIED",
+        )
 
     def test_business_inventory_includes_unified_and_direct_models(self):
         constants = audit.parse_policy_constants()
@@ -357,6 +405,9 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         base_runtime = {
             "verification_status": "VERIFIED",
             "cleanup": "removed",
+            "dynamic_reviewer_eligibility": deepcopy(
+                DYNAMIC_REVIEWER_ELIGIBILITY_PROBE
+            ),
             "reviewer_guard": {
                 "empty_group_rejected": True,
                 "empty_group_error": "审批步骤没有启用状态的审批人，无法提交。",
@@ -398,6 +449,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back = deepcopy(base_runtime)
         unrolled_back["reviewer_guard"]["rollback_verified"] = False
         self.assertEqual(guard_gap(unrolled_back)["status"], "GAP")
+        inactive_not_blocked = deepcopy(base_runtime)
+        inactive_not_blocked["dynamic_reviewer_eligibility"][
+            "inactive_user_blocked"
+        ] = False
+        self.assertEqual(
+            guard_gap(inactive_not_blocked)["status"],
+            "GAP",
+        )
         unremoved_runtime = deepcopy(base_runtime)
         unremoved_runtime["cleanup"] = "failed"
         self.assertEqual(guard_gap(unremoved_runtime)["status"], "GAP")
@@ -499,6 +558,9 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         base_runtime = {
             "verification_status": "VERIFIED",
             "cleanup": "removed",
+            "dynamic_reviewer_eligibility": deepcopy(
+                DYNAMIC_REVIEWER_ELIGIBILITY_PROBE
+            ),
             "company_scoped_reviewers": base_probe,
         }
 
@@ -541,6 +603,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back = deepcopy(base_runtime)
         unrolled_back["company_scoped_reviewers"]["rollback_verified"] = False
         self.assertEqual(company_scope_gap(unrolled_back)["status"], "STATIC_ONLY")
+        company_not_blocked = deepcopy(base_runtime)
+        company_not_blocked["dynamic_reviewer_eligibility"][
+            "company_lost_blocked"
+        ] = False
+        self.assertEqual(
+            company_scope_gap(company_not_blocked)["status"],
+            "STATIC_ONLY",
+        )
 
     def test_self_approval_gap_requires_assignment_and_action_runtime_evidence(
         self,
@@ -640,6 +710,9 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         base_runtime = {
             "verification_status": "VERIFIED",
             "cleanup": "removed",
+            "dynamic_reviewer_eligibility": deepcopy(
+                DYNAMIC_REVIEWER_ELIGIBILITY_PROBE
+            ),
             "project_owner_approval": base_probe,
         }
 
@@ -675,6 +748,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back = deepcopy(base_runtime)
         unrolled_back["project_owner_approval"]["rollback_verified"] = False
         self.assertEqual(project_owner_gap(unrolled_back)["status"], "GAP")
+        owner_change_not_blocked = deepcopy(base_runtime)
+        owner_change_not_blocked["dynamic_reviewer_eligibility"][
+            "project_owner_changed_blocked"
+        ] = False
+        self.assertEqual(
+            project_owner_gap(owner_change_not_blocked)["status"],
+            "GAP",
+        )
 
     def test_same_group_consecutive_gap_requires_coalescing_runtime_evidence(self):
         constants = audit.parse_policy_constants()
@@ -694,10 +775,20 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         base_runtime = {
             "verification_status": "VERIFIED",
             "cleanup": "removed",
+            "dynamic_reviewer_eligibility": deepcopy(
+                DYNAMIC_REVIEWER_ELIGIBILITY_PROBE
+            ),
             "consecutive_same_group": {
                 "steps_share_definition": True,
                 "single_review_created": True,
                 "different_group_splits": True,
+                "no_inflight_group_split": True,
+                "no_inflight_domain_split": True,
+                "no_inflight_disable_preserves_remaining": True,
+                "no_inflight_sequence_preserves_order": True,
+                "no_inflight_delete_preserves_remaining": True,
+                "repeat_sync_stable": True,
+                "inflight_definition_preserved": True,
                 "rollback_verified": True,
             },
         }
@@ -727,6 +818,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         no_split = deepcopy(base_runtime)
         no_split["consecutive_same_group"]["different_group_splits"] = False
         self.assertEqual(same_group_gap(no_split)["status"], "GAP")
+        no_live_split_missing = deepcopy(base_runtime)
+        no_live_split_missing["consecutive_same_group"][
+            "no_inflight_group_split"
+        ] = False
+        self.assertEqual(
+            same_group_gap(no_live_split_missing)["status"],
+            "GAP",
+        )
         unrolled_back = deepcopy(base_runtime)
         unrolled_back["consecutive_same_group"]["rollback_verified"] = False
         self.assertEqual(same_group_gap(unrolled_back)["status"], "GAP")
@@ -749,6 +848,9 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         base_runtime = {
             "verification_status": "VERIFIED",
             "cleanup": "removed",
+            "dynamic_reviewer_eligibility": deepcopy(
+                DYNAMIC_REVIEWER_ELIGIBILITY_PROBE
+            ),
             "consecutive_reviewer_dedupe": {
                 "two_reviews_created": True,
                 "first_step_reviewers": True,
@@ -793,6 +895,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back = deepcopy(base_runtime)
         unrolled_back["consecutive_reviewer_dedupe"]["rollback_verified"] = False
         self.assertEqual(dedupe_gap(unrolled_back)["status"], "GAP")
+        adjacent_not_blocked = deepcopy(base_runtime)
+        adjacent_not_blocked["dynamic_reviewer_eligibility"][
+            "adjacent_change_blocked"
+        ] = False
+        self.assertEqual(
+            dedupe_gap(adjacent_not_blocked)["status"],
+            "GAP",
+        )
 
     def test_unified_variation_gap_requires_both_runtime_chains(self):
         constants = audit.parse_policy_constants()
@@ -853,6 +963,166 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back = deepcopy(base_runtime)
         unrolled_back["unified_variation_approval"]["rollback_verified"] = False
         self.assertEqual(coverage_gap(unrolled_back)["status"], "GAP")
+
+    def test_dynamic_eligibility_requires_complete_installed_evidence(self):
+        runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "dynamic_reviewer_eligibility": deepcopy(
+                DYNAMIC_REVIEWER_ELIGIBILITY_PROBE
+            ),
+        }
+        self.assertTrue(
+            audit._dynamic_reviewer_eligibility_runtime_verified(runtime)
+        )
+        self.assertEqual(
+            audit.build_runtime_behavior(runtime)[11][
+                "verification_status"
+            ],
+            "VERIFIED",
+        )
+        for field_name in (
+            "project_owner_changed_blocked",
+            "project_owner_no_substitution",
+            "inactive_user_blocked",
+            "inactive_no_substitution",
+            "role_revoked_blocked",
+            "role_revoked_no_substitution",
+            "company_lost_blocked",
+            "company_lost_no_substitution",
+            "adjacent_change_blocked",
+            "adjacent_change_no_substitution",
+            "facts_preserved",
+            "rollback_verified",
+        ):
+            with self.subTest(field_name=field_name):
+                incomplete = deepcopy(runtime)
+                incomplete["dynamic_reviewer_eligibility"][field_name] = False
+                self.assertFalse(
+                    audit._dynamic_reviewer_eligibility_runtime_verified(
+                        incomplete
+                    )
+                )
+                self.assertEqual(
+                    audit.build_runtime_behavior(incomplete)[11][
+                        "verification_status"
+                    ],
+                    "STATIC_ONLY",
+                )
+
+    def test_generated_views_derive_counts_statuses_and_closure_from_one_fact_set(
+        self,
+    ):
+        payload = audit.build_payload(runtime=None)
+        matrix = payload["matrix"]
+        summary = matrix["summary"]
+        self.assertEqual(summary["business_models_with_unified_tier"], 52)
+        self.assertEqual(summary["approval_scopes"], 17)
+        self.assertEqual(
+            matrix["runtime_behavior"][11]["scenario_id"],
+            "A12",
+        )
+
+        configuration = {
+            row["capability"]: row
+            for row in matrix["configuration_surface"]
+        }
+        self.assertIn(
+            "52 个业务模型",
+            configuration["查看全部可配置审批业务"]["behavior"],
+        )
+        self.assertIn(
+            "17 个岗位",
+            configuration["查看岗位对应人员"]["behavior"],
+        )
+        self.assertIn(
+            "不按当前公司或具体项目资格过滤",
+            configuration["查看岗位对应人员"]["behavior"],
+        )
+        self.assertIn(
+            "无有效审批人时抛出明确配置异常",
+            configuration["识别无有效人员的岗位"]["behavior"],
+        )
+        self.assertIn(
+            "存在在途审批时创建新定义修订",
+            configuration["保存后同步运行规则"]["behavior"],
+        )
+
+        project_manager = {
+            row["scope_key"]: row
+            for row in matrix["role_scope_matrix"]
+        }["project_manager"]
+        self.assertIn(
+            "CURRENT_PROJECT_OWNER_ONLY",
+            project_manager["project_scope"],
+        )
+        self.assertIn(
+            "original assigned reviewer snapshot",
+            project_manager["candidate_assignment"],
+        )
+
+        gaps_by_id = {
+            row["gap_id"]: row for row in payload["gaps"]
+        }
+        for row in matrix["execution_closure"]:
+            if row["gap_id"]:
+                gap_ids = row["gap_id"].split(",")
+                self.assertTrue(
+                    any(
+                        gaps_by_id[gap_id]["status"] != "CLOSED"
+                        for gap_id in gap_ids
+                    ),
+                    row,
+                )
+            if row["verification_status"] == "GAP":
+                self.assertTrue(row["gap_id"], row)
+
+        closed_gaps = [
+            {**gap, "status": "CLOSED"}
+            for gap in payload["gaps"]
+        ]
+        closed_execution = {
+            row["stage"]: row
+            for row in audit.build_execution_closure(
+                payload["business"],
+                closed_gaps,
+            )
+        }
+        for stage in (
+            "业务单据提交",
+            "确定有效审批人",
+            "审批处理",
+            "下一审批步骤",
+            "继续专业业务办理",
+        ):
+            self.assertEqual(
+                closed_execution[stage]["verification_status"],
+                "VERIFIED",
+            )
+            self.assertEqual(closed_execution[stage]["gap_id"], "")
+
+        with tempfile.TemporaryDirectory() as temp:
+            old_output = audit.OUTPUT_DIR
+            old_runtime = audit.RUNTIME_EVIDENCE
+            try:
+                audit.OUTPUT_DIR = Path(temp)
+                audit.RUNTIME_EVIDENCE = (
+                    Path(temp) / "approval_runtime_evidence.json"
+                )
+                outputs = audit.generate_outputs(runtime=None)
+                report = outputs["approval_authority_audit.md"]
+                self.assertIn("52 个统一审批模型", report)
+                for stale_claim in (
+                    "50 个统一审批模型",
+                    "当前运行时不会因岗位为空",
+                    "04C-02B 只依据",
+                    "项目负责人审批尚未绑定",
+                    "不存在项目负责人动态绑定",
+                ):
+                    self.assertNotIn(stale_claim, report)
+            finally:
+                audit.OUTPUT_DIR = old_output
+                audit.RUNTIME_EVIDENCE = old_runtime
 
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:

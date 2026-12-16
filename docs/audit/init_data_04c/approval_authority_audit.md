@@ -1,4 +1,4 @@
-# INIT-DATA-04C 企业标准审批事实审计报告（04C-02B 更新）
+# INIT-DATA-04C 企业标准审批事实审计报告（03R 更新）
 
 ## 1. 结论摘要
 
@@ -12,19 +12,19 @@ Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首�
 
 按当前 15 条有效步骤应映射 15 条 Tier Definition；运行态实际存在 15 条，其中 15 条与当前步骤全字段匹配、字段差异 0 项、步骤缺少真实定义链接 0 条、重复链接 0 条、异常启用定义 0 条、0 条为已停用孤儿定义，启用 0 条。
 
-50 个统一审批模型的生命周期字段已全部完成源码提取：**52** 个为 `STATIC_ONLY`，**0** 个为 `NOT_VERIFIED`。提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。
+52 个统一审批模型的生命周期字段已全部完成源码提取：**52** 个为 `STATIC_ONLY`，**0** 个为 `NOT_VERIFIED`。提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。
 
 成本管理和会计账务补充识别 **4** 个专业控制/执行路径：成本管理 3 个，会计账务 1 个。它们均不冒充业务审批；是否纳入统一审批留给后续产品裁定。
 
-隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；当前运行时不会因岗位为空而在提交前给出配置阻断。
+隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；规则草稿可以保存；规则启用后，没有当前有效原审批人的提交或办理会明确失败关闭，不生成新审批实例，也不修改已有业务事实。
 
-问题登记结果：当前关闭 **12** 项，仍开放 **0** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
+问题登记结果：当前关闭 **12** 项，仍开放 **0** 项。状态从统一缺口登记和当前安装回读共同派生，不按单次批次手写结论。
 
 ### 四个优先问题的直接回答
 
 1. **采购审批岗位已有唯一标准角色来源。** 安装后的 19 个标准企业角色中，`purchase_manager` 绑定既有采购审核能力组；采购经办和物资主管不因此获得采购审核资格。
-2. **合同重复岗位映射仍然存在。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`；默认合同策略已不再预置连续多步，但企业配置时仍可能出现连续同组步骤。
-3. **项目负责人审批尚未绑定当前项目负责人。** `project_manager` 只映射能力组，OCA Tier Review 把该组全部用户代入 `reviewer_ids`，没有 `project.user_id` 过滤。后续记录规则仍可能拒绝多数用户打开单据，但审批资格分配本身不是项目动态身份。
+2. **合同岗位映射相同但不再形成重复审批层。** `contract_user` 与 `operation_user` 仍映射到同一个能力组；相邻且审批组、金额条件相同的启用步骤共享一个定义和一层审批，任一条件不同则保持独立定义。
+3. **项目负责人审批已绑定当前项目负责人并持续复核。** `project_manager` 步骤只分配给当前 `project.user_id`，且该负责人必须仍是资格组内启用、归属当前公司的成员；审批期间负责人变化时，原审批人失去办理资格，系统不会自动替换为新负责人。
 4. **初始化重复来源已关闭。** XML 是唯一首次安装来源，Python 模板和替换函数均已移除；安装后步骤 XMLID、Tier Definition 与清理结果逐项匹配。
 
 ## 2. 证据状态
@@ -161,20 +161,20 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 | 能力 | 状态 | 当前行为 |
 |---|---|---|
-| 查看全部可配置审批业务 | SUPPORTED | 审批规则 selection 提供 50 个业务模型，规则页按业务模型读取当前公司或共享规则。 |
+| 查看全部可配置审批业务 | SUPPORTED | 审批规则 selection 提供 52 个业务模型，规则页按业务模型读取当前公司或共享规则。 |
 | 启用、关闭审批 | SUPPORTED | approval_required/mode 归一化后保存，并同步 Tier Definition。 |
 | 增加审批步骤 | SUPPORTED | steps_set 对缺少 id 的步骤创建新 sc.approval.step，并重写 sequence。 |
 | 删除审批步骤 | PARTIAL | 低代码 steps_set 对缺失步骤执行 active=false，不物理 unlink；原生表单可删除 one2many 行。 |
 | 调整审批顺序 | SUPPORTED | steps_set 按提交数组重写 sequence，Tier Definition 使用负向优先级同步。 |
 | 设置审批岗位 | SUPPORTED | 步骤仅允许 17 个已声明 scope_key，并映射到对应 res.groups。 |
 | 设置金额条件 | SUPPORTED | 按模型声明的金额字段生成 Tier domain；未声明金额字段时拒绝金额条件。 |
-| 查看岗位对应人员 | SUPPORTED | 原生审批岗位人员菜单只读展示 17 岗位、人数及授权用户；人员仍由系统角色授权生成。 |
-| 识别无有效人员的岗位 | PARTIAL | 岗位人员列表显示 user_count=0，但审批规则保存只校验岗位存在，不阻止选择没有有效用户的岗位。 |
+| 查看岗位对应人员 | PARTIAL | 原生审批岗位人员菜单只读展示 17 个岗位的全局启用在岗内部用户数及授权用户；该数量不按当前公司或具体项目资格过滤，实际提交和办理仍以审批守卫的当前资格裁决为准。 |
+| 识别无有效人员的岗位 | PARTIAL | 允许保存未配齐人员的审批草稿；规则启用后，提交和每次办理都会重新裁决原审批人的当前资格，无有效审批人时抛出明确配置异常，不生成无法办理的新实例，也不修改已有业务事实。 |
 | 设置不同企业审批规则 | SUPPORTED | 配置写当前公司规则；运行时本地公司规则优先于共享规则。 |
-| 保存后同步运行规则 | PARTIAL | 保存后会调用 sync_tier_definitions，但该同步原地修改 Tier Definition，可能影响已存在的审批实例。 |
+| 保存后同步运行规则 | SUPPORTED | 保存后会调用 sync_tier_definitions；无在途审批时按当前排序和语义正确合并或拆分定义，存在在途审批时创建新定义修订且保留旧定义语义，重复同步结果稳定。 |
 | 配置管理员不因维护审批配置获得业务审批权 | SUPPORTED | business_config_admin 标准角色的 approval_scopes 为空；配置处理器使用 sudo 代理维护规则，不自动授予审批组。 |
 
-配置管理员能够维护规则、步骤、顺序、岗位、金额条件和公司覆盖规则，也能通过只读“审批岗位人员”页面看到每个岗位的实际人员。当前缺口不是完全看不到空岗位，而是保存规则时不阻止选择没有有效人员的岗位，也不在运行时对空候选人给出明确配置错误。
+配置管理员能够维护规则、步骤、顺序、岗位、金额条件和公司覆盖规则，也能通过只读“审批岗位人员”页面看到每个岗位的实际人员。岗位页的人数仍是全局启用在岗内部成员数，不按当前公司或具体项目资格过滤；因此它只能辅助配置，不能替代提交和办理时的当前资格裁决。草稿允许保存，启用规则若没有当前有效原审批人则明确失败关闭。
 
 ## 7. 审批执行闭环
 
@@ -182,26 +182,26 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
 
-本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_fae5e36baa9a`，回读数据库 `sc_init_std_fae5e36baa9a`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_07676d618caf`，回读数据库 `sc_init_std_07676d618caf`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
 
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
-| 业务单据提交 | unified 50-model subset uses the common policy entry | `STATIC_ONLY` |
+| 业务单据提交 | unified 52-model set uses the common policy entry; contract changes and site variations preserve direct handling only when no policy is configured | `VERIFIED` |
 | 统一审批策略判定 | company rule wins over shared; absent/disabled rule returns false | `STATIC_ONLY` |
 | 直接推进 | no approval instance is generated | `STATIC_ONLY` |
-| 生成审批实例 | zero matching definitions raises a configuration error | `STATIC_ONLY` |
-| 确定有效审批人 | empty groups fail closed; project-owner and company filtering remain open | `GAP` |
-| 进入工作台待办 | workbench filters through record ACL/rule and business scope | `STATIC_ONLY` |
+| 生成审批实例 | zero matching definitions raises a configuration error | `VERIFIED` |
+| 确定有效审批人 | assignment stores the original eligible reviewer snapshot; empty, project-unqualified and wrong-company candidates fail closed | `VERIFIED` |
+| 进入工作台待办 | revoked or otherwise ineligible assignees receive no action authority and no replacement task | `STATIC_ONLY` |
 | 打开业务单据 | unauthorized reviewer receives no valid open authority | `STATIC_ONLY` |
-| 审批处理 | validate/reject requires current can_review; reject can persist a reason | `STATIC_ONLY` |
+| 审批处理 | ineligible users are denied, no substitute reviewer is discovered, and a missing effective approver raises a configuration error while preserving review and business facts | `VERIFIED` |
 | 前端审批办理契约 | action availability combines business state, preconditions and current authorization; role hints are informational and never grant authority | `STATIC_ONLY` |
 | 审批结果回写 | payment has dedicated decision/complete methods; other models consume validated reviews through callbacks or _assert_submission_approved | `STATIC_ONLY` |
-| 下一审批步骤 | sequential order is enforced; duplicate reviewers or same person are not de-duplicated | `GAP` |
+| 下一审批步骤 | sequential order is enforced; reviewers assigned to the immediately preceding step are excluded, and later membership changes cannot substitute an ineligible original reviewer | `VERIFIED` |
 | 驳回后重新提交 | a live review cannot be silently restarted | `STATIC_ONLY` |
-| 继续专业业务办理 | implemented per model; two enterprise business approvals still bypass the unified policy | `GAP` |
+| 继续专业业务办理 | all unified models use the common policy path; models without a configured policy retain their declared direct-handling path | `VERIFIED` |
 | 专业控制与会计过账（审批闭环之外） | these methods execute professional controls and accounting facts without a tier.review; they are not classified as default business approval | `STATIC_ONLY` |
 
-工作台待办并不是直接相信 `reviewer_group_id`：`CurrentWorkItemService` 和 `authorize_review_origin` 还会检查当前记录读取 ACL、记录规则、当前公司、业务范围和 `can_review`。但是审批实例的候选人集合本身仍是组级候选，不存在项目负责人动态绑定、空岗位阻断或审批中配置快照。
+工作台待办不是直接相信 `reviewer_group_id`：`CurrentWorkItemService` 查询原始分配快照，`authorize_review_origin` 还会检查当前记录读取 ACL、记录规则、当前公司、业务范围，并通过 `can_review` 重新裁决当前资格。失效审批人不会继续获得办理权，也不会自动出现替代人员。
 
 ## 8. A01-A16 运行行为
 
@@ -218,13 +218,13 @@ Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_i
 | A09 | 其他项目负责人 | other project managers in the capability group and unowned projects do not receive reviewer assignment | `VERIFIED` |
 | A10 | 跨公司人员 | tier.review stores only enabled users allowed in the record company; the same filter gates submission | `VERIFIED` |
 | A11 | 审批中修改审批规则 | sync creates a new definition revision for future submissions while leaving the old definition's reviewer, domain and callback semantics unchanged | `VERIFIED` |
-| A12 | 审批中撤销人员角色 | reviewer_ids is computed from reviewer_group_id.users and decision methods require current can_review membership | `STATIC_ONLY` |
+| A12 | 审批中撤销人员角色 | reviewer_ids is the original assignment snapshot; every approve/reject re-adjudicates enabled state, role membership, company, current project owner and adjacent-step exclusion for those original reviewers, with no automatic substitute | `VERIFIED` |
 | A13 | 驳回后重新提交 | live pending/waiting review blocks resubmission; rejected or validated instances are reset and rebuilt from current policy | `STATIC_ONLY` |
 | A14 | 审批完成后执行业务 | business methods call _assert_submission_approved or consume the validated review before terminal transitions | `STATIC_ONLY` |
 | A15 | 重复提交及重复审批 | live review refuses duplicate start; validated instance returns None on a repeated approval helper call; terminal business idempotency remains model-owned | `NOT_VERIFIED` |
 | A16 | 金额条件未匹配 | Tier Definitions use declared amount domains; zero matched definitions causes _start_submission_review to raise instead of silently approving | `STATIC_ONLY` |
 
-A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行为矩阵。凡无法由当前静态路径和无业务写入的安装回读确定的终态幂等性，均保留为 `NOT_VERIFIED`，而不是写成通过。
+A01-A16 的每行状态独立取自当前源码和对应隔离回读：有完整运行探针的显示 `VERIFIED`，只有源码路径的显示 `STATIC_ONLY`，仍缺证明的保留 `NOT_VERIFIED`。终态幂等性等未充分覆盖的行为不会被写成通过。
 
 ## 9. 问题登记
 
@@ -243,7 +243,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | G-011 | `CLOSED` | P2 | 业务配置审批岗位的配置页显示名称与岗位真实名称不一致 | business_admin approval position |
 | G-012 | `CLOSED` | P2 | 升级时嵌套 XML function 会再次覆盖一般合同审批规则名称 | sc.general.contract approval policy |
 
-本轮 R1 补强的是审计证据提取：生命周期分列、成本/会计覆盖和 Tier Definition 全字段对账。这些问题属于审计口径修正，不回写为产品缺陷；产品缺口仍以上表为准，本批不改审批策略或角色。
+上表是唯一缺口状态来源；报告正文、执行闭环和岗位矩阵都从同一登记及当前运行证据派生。未取得完整运行证明的项保持开放，不以源码存在、旧回执或生成文件相互一致代替行为证明。
 
 ## 10. 覆盖边界与下一步
 
@@ -271,7 +271,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | 平台治理 | 4 | 已纳入业务清单。 |
 
 - 本批覆盖全部自研模块中的审批政策模型、显式 Tier Validation 模型、直接审批/确认信号模型，以及标准角色矩阵、配置处理器、工作台和 OCA 审批路径。
-- 04C-02B 仅新增采购主管标准角色并同步审计证据；未修改审批策略、审批引擎、审批岗位授权关系、其他 18 个标准角色、前端运行时或 Practice。
+- 03R 只整改审批定义同步、动态资格裁决和审计事实一致性；不修改标准角色、ACL、默认审批策略、OCA/原生 Odoo 源码、前端运行时或 Practice。
 - 默认审批链是否应启用、精简或改为可选模板，属于下一阶段产品裁定；本报告只给出事实、风险和决策入口。
 - 所有审计结果应在 `INIT-DATA-04C-02` 中逐项裁定，未裁定的模型不得由执行器自行设定默认审批。
 

@@ -186,9 +186,9 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_fae5e36baa9a",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_fae5e36baa9a/capture.log",
-  "capture_log_sha256": "089e9d24be592a1470fb5ab3a9d75432c49dd256cb96f9bd07a690800792e6d6",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_07676d618caf",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_07676d618caf/capture.log",
+  "capture_log_sha256": "b4255f0d4bc92d6c8db2c421817474dc770a96a7d760808d08bb858cf8749cfc",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "company_scoped_reviewers": {
@@ -208,17 +208,38 @@
   },
   "consecutive_same_group": {
     "different_group_splits": true,
+    "inflight_definition_preserved": true,
+    "no_inflight_delete_preserves_remaining": true,
+    "no_inflight_disable_preserves_remaining": true,
+    "no_inflight_domain_split": true,
+    "no_inflight_group_split": true,
+    "no_inflight_sequence_preserves_order": true,
+    "repeat_sync_stable": true,
     "rollback_verified": true,
     "single_review_created": true,
     "steps_share_definition": true
   },
-  "database": "sc_init_std_fae5e36baa9a",
+  "database": "sc_init_std_07676d618caf",
   "database_identity": {
-    "expected_database": "sc_init_std_fae5e36baa9a",
+    "expected_database": "sc_init_std_07676d618caf",
     "matched": true,
-    "observed_database": "sc_init_std_fae5e36baa9a"
+    "observed_database": "sc_init_std_07676d618caf"
   },
   "database_role": "disposable_standard",
+  "dynamic_reviewer_eligibility": {
+    "adjacent_change_blocked": true,
+    "adjacent_change_no_substitution": true,
+    "company_lost_blocked": true,
+    "company_lost_no_substitution": true,
+    "facts_preserved": true,
+    "inactive_no_substitution": true,
+    "inactive_user_blocked": true,
+    "project_owner_changed_blocked": true,
+    "project_owner_no_substitution": true,
+    "role_revoked_blocked": true,
+    "role_revoked_no_substitution": true,
+    "rollback_verified": true
+  },
   "environment_company_id": 1,
   "in_flight_definition": {
     "new_definition_active": true,
@@ -233,7 +254,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "026879b5eb83a57466a21cebd69b89383ff27feb9cd87b5bb3f232906520cac2",
+  "install_log_sha256": "dfe01af44a56ac4507778fbad05bd07f1be5d361e8e0e8ad8e4180564a84f644",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1332,7 +1353,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "6c237fc090eaed02c78110772c9502ac8f4679b782261b710e1512e33ff04467",
+  "installed_source_digest": "ffef57865f73b227eeae9f2aeb5b0958003f0da841362783a1adce07387fb872",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -1844,7 +1865,7 @@
     "empty_group_review_count": 0,
     "rollback_verified": true
   },
-  "schema": "sce.init_data_04c.approval_runtime_evidence.v3",
+  "schema": "sce.init_data_04c.approval_runtime_evidence.v4",
   "self_approval": {
     "approve_blocked": true,
     "independent_can_review": true,

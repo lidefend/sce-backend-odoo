@@ -129,7 +129,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and push G-007 to PR #1277, update the PR description to cover the complete approval safety batch, and keep it unmerged until mainline performance recovery is confirmed.",
+  "next_exact_step": "Commit and push the 03R approval remediation to PR #1277, then perform read-only 04C-04A and 04D-01 audits on the same branch; do not synchronize main or merge.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

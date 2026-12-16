@@ -65,6 +65,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_company_scoped_approval_reviewers()
         self._assert_self_approval_is_blocked()
         self._assert_project_owner_approval_binding()
+        self._assert_consecutive_definitions_split_without_live_reviews()
+        self._assert_dynamic_reviewer_eligibility()
         self._assert_consecutive_same_group_steps_coalesce()
         self._assert_consecutive_reviewers_are_distinct()
         self._assert_unified_variation_approval_coverage()
@@ -2186,6 +2188,914 @@ class TestScenarioDirectInitialization(TransactionCase):
             ).sudo().users.ids),
             original_users[finance_group.id],
         )
+
+    def _policy_tier_definitions(self, policy, active_only=False):
+        domain = [
+            ('model', '=', policy.target_model),
+            ('company_id', 'in', [False, policy.company_id.id]),
+            ('name', '=like', policy.name + ' - %'),
+        ]
+        if active_only:
+            domain.append(('active', '=', True))
+        return self.env['tier.definition'].sudo().with_context(
+            active_test=False,
+        ).search(domain, order='sequence desc, id')
+
+    def _assert_policy_sync_stable(self, policy, active_definition_ids):
+        Step = self.env['sc.approval.step'].sudo().with_context(
+            active_test=False,
+        )
+        steps = Step.search([('policy_id', '=', policy.id)])
+        mapping = {step.id: step.tier_definition_id.id for step in steps}
+        policy.sync_tier_definitions()
+        policy.sync_tier_definitions()
+        steps = Step.search([('policy_id', '=', policy.id)])
+        self.assertEqual(
+            {step.id: step.tier_definition_id.id for step in steps},
+            mapping,
+        )
+        self.assertEqual(
+            self._policy_tier_definitions(policy, active_only=True).ids,
+            active_definition_ids,
+        )
+
+    def _assert_policy_review_chain(
+        self,
+        record,
+        expected_group_ids,
+        expected_reviewer_ids,
+    ):
+        with self.env.cr.savepoint() as review_fixture:
+            record.invalidate_recordset()
+            reviews = record.with_context(
+                skip_check_state_condition=True,
+            ).request_validation().sorted('sequence')
+            self.assertEqual(len(reviews), len(expected_group_ids))
+            self.assertEqual(
+                reviews.mapped('sequence'),
+                list(range(1, len(expected_group_ids) + 1)),
+            )
+            self.assertEqual(
+                reviews.mapped('reviewer_group_id').ids,
+                expected_group_ids,
+            )
+            self.assertEqual(
+                [review.reviewer_ids.ids for review in reviews],
+                [[reviewer_id] for reviewer_id in expected_reviewer_ids],
+            )
+            review_fixture.rollback()
+
+    def _assert_consecutive_definitions_split_without_live_reviews(self):
+        Policy = self.env['sc.approval.policy'].sudo()
+        Step = self.env['sc.approval.step'].sudo().with_context(
+            active_test=False,
+        )
+        Users = self.env['res.users'].sudo().with_context(
+            no_reset_password=True,
+        )
+        executive_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        finance_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_manager'
+        ).sudo()
+        original_users = {
+            executive_group.id: set(executive_group.users.ids),
+            finance_group.id: set(finance_group.users.ids),
+        }
+        company = self.env.company
+        base_group = self.env.ref('base.group_user')
+        project_group = self.env.ref('project.group_project_user')
+
+        with self.env.cr.savepoint() as definition_fixture:
+            executive_reviewer = Users.create({
+                'name': '连续定义执行组审批人',
+                'login': 'init_data_04c_definition_executive_reviewer',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    executive_group.id,
+                ])],
+            })
+            finance_reviewer = Users.create({
+                'name': '连续定义财务组审批人',
+                'login': 'init_data_04c_definition_finance_reviewer',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    finance_group.id,
+                ])],
+            })
+            executive_group.write({
+                'users': [(6, 0, [executive_reviewer.id])],
+            })
+            finance_group.write({
+                'users': [(6, 0, [finance_reviewer.id])],
+            })
+
+            with self.subTest(definition_change='reviewer_group'):
+                with self.env.cr.savepoint() as group_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '无在途审批改组拆分',
+                            'code': 'init_data_04c_definition_group_split',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'step_ids': [
+                                (0, 0, {
+                                    'name': '执行组步骤一',
+                                    'sequence': 10,
+                                    'approval_scope_key': 'executive',
+                                }),
+                                (0, 0, {
+                                    'name': '执行组步骤二',
+                                    'sequence': 20,
+                                    'approval_scope_key': 'executive',
+                                }),
+                            ],
+                        })
+                        steps = policy.step_ids.sorted('sequence')
+                        self.assertEqual(
+                            steps[0].tier_definition_id,
+                            steps[1].tier_definition_id,
+                        )
+                        coalesced_definition = steps[0].tier_definition_id
+                        self.assertTrue(coalesced_definition.active)
+                        self.assertEqual(
+                            coalesced_definition.reviewer_group_id,
+                            executive_group,
+                        )
+                        self.assertEqual(
+                            coalesced_definition.definition_domain,
+                            '[]',
+                        )
+                        self.assertEqual(
+                            coalesced_definition.sequence,
+                            -1,
+                        )
+                        project = self.env['project.project'].sudo().create({
+                            'name': '无在途审批改组前项目',
+                            'company_id': company.id,
+                        })
+                        self._assert_policy_review_chain(
+                            project,
+                            [executive_group.id],
+                            [executive_reviewer.id],
+                        )
+
+                        steps[1].write({
+                            'approval_scope_key': 'finance_manager',
+                        })
+                        steps = Step.search(
+                            [('policy_id', '=', policy.id)],
+                        ).sorted('sequence')
+                        self.assertNotEqual(
+                            steps[0].tier_definition_id,
+                            steps[1].tier_definition_id,
+                        )
+                        self.assertEqual(
+                            steps[0].tier_definition_id,
+                            coalesced_definition,
+                        )
+                        self.assertTrue(steps[0].tier_definition_id.active)
+                        self.assertTrue(steps[1].tier_definition_id.active)
+                        self.assertEqual(
+                            steps[0].tier_definition_id.reviewer_group_id,
+                            executive_group,
+                        )
+                        self.assertEqual(
+                            steps[0].tier_definition_id.definition_domain,
+                            '[]',
+                        )
+                        self.assertEqual(
+                            steps[1].tier_definition_id.reviewer_group_id,
+                            finance_group,
+                        )
+                        self.assertEqual(
+                            steps[1].tier_definition_id.definition_domain,
+                            '[]',
+                        )
+                        self.assertEqual(
+                            [steps[0].tier_definition_id.sequence,
+                             steps[1].tier_definition_id.sequence],
+                            [-1, -2],
+                        )
+                        split_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '无在途审批改组后项目',
+                            'company_id': company.id,
+                        })
+                        self._assert_policy_review_chain(
+                            split_project,
+                            [
+                                executive_group.id,
+                                finance_group.id,
+                            ],
+                            [
+                                executive_reviewer.id,
+                                finance_reviewer.id,
+                            ],
+                        )
+                        self._assert_policy_sync_stable(
+                            policy,
+                            steps.mapped('tier_definition_id').ids,
+                        )
+                    finally:
+                        group_fixture.rollback()
+
+            with self.subTest(definition_change='amount_condition'):
+                with self.env.cr.savepoint() as amount_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '无在途审批金额拆分',
+                            'code': 'init_data_04c_definition_amount_split',
+                            'target_model': 'sc.contract.event',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'step_ids': [
+                                (0, 0, {
+                                    'name': '金额步骤一',
+                                    'sequence': 10,
+                                    'approval_scope_key': 'executive',
+                                }),
+                                (0, 0, {
+                                    'name': '金额步骤二',
+                                    'sequence': 20,
+                                    'approval_scope_key': 'executive',
+                                }),
+                            ],
+                        })
+                        steps = policy.step_ids.sorted('sequence')
+                        self.assertEqual(
+                            steps[0].tier_definition_id,
+                            steps[1].tier_definition_id,
+                        )
+                        steps[0].write({'amount_max': 99.0})
+                        steps = Step.search(
+                            [('policy_id', '=', policy.id)],
+                        ).sorted('sequence')
+                        steps[1].write({'amount_min': 100.0})
+                        steps = Step.search(
+                            [('policy_id', '=', policy.id)],
+                        ).sorted('sequence')
+                        self.assertNotEqual(
+                            steps[0].tier_definition_id,
+                            steps[1].tier_definition_id,
+                        )
+                        self.assertTrue(steps[0].tier_definition_id.active)
+                        self.assertTrue(steps[1].tier_definition_id.active)
+                        self.assertEqual(
+                            steps[0].tier_definition_id.definition_domain,
+                            "[('amount_impact', '<=', 99.0)]",
+                        )
+                        self.assertEqual(
+                            steps[1].tier_definition_id.definition_domain,
+                            "[('amount_impact', '>=', 100.0)]",
+                        )
+                        project = self.env['project.project'].sudo().create({
+                            'name': '金额拆分费用项目',
+                            'company_id': company.id,
+                        })
+                        low_event = self.env[
+                            'sc.contract.event'
+                        ].sudo().create({
+                            'name': '低金额合同履约事件',
+                            'event_type': 'design_change',
+                            'project_id': project.id,
+                            'amount_impact': 50.0,
+                        })
+                        high_event = self.env[
+                            'sc.contract.event'
+                        ].sudo().create({
+                            'name': '高金额合同履约事件',
+                            'event_type': 'design_change',
+                            'project_id': project.id,
+                            'amount_impact': 150.0,
+                        })
+                        self._assert_policy_review_chain(
+                            low_event,
+                            [executive_group.id],
+                            [executive_reviewer.id],
+                        )
+                        self._assert_policy_review_chain(
+                            high_event,
+                            [executive_group.id],
+                            [executive_reviewer.id],
+                        )
+                        self._assert_policy_sync_stable(
+                            policy,
+                            steps.mapped('tier_definition_id').ids,
+                        )
+                    finally:
+                        amount_fixture.rollback()
+
+            with self.subTest(definition_change='disable_reenable_delete'):
+                with self.env.cr.savepoint() as active_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '无在途审批启停删除',
+                            'code': 'init_data_04c_definition_active',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'step_ids': [
+                                (0, 0, {
+                                    'name': '启停步骤一',
+                                    'sequence': 10,
+                                    'approval_scope_key': 'executive',
+                                }),
+                                (0, 0, {
+                                    'name': '启停步骤二',
+                                    'sequence': 20,
+                                    'approval_scope_key': 'executive',
+                                }),
+                            ],
+                        })
+                        steps = policy.step_ids.sorted('sequence')
+                        retained_definition = steps[0].tier_definition_id
+                        self.assertEqual(
+                            retained_definition,
+                            steps[1].tier_definition_id,
+                        )
+
+                        steps[1].write({'active': False})
+                        steps = Step.search(
+                            [('policy_id', '=', policy.id)],
+                        ).sorted('sequence')
+                        self.assertEqual(
+                            steps[0].tier_definition_id,
+                            retained_definition,
+                        )
+                        self.assertTrue(retained_definition.active)
+                        self.assertEqual(
+                            self._policy_tier_definitions(
+                                policy,
+                                active_only=True,
+                            ).ids,
+                            [retained_definition.id],
+                        )
+                        disabled_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '停用步骤后审批项目',
+                            'company_id': company.id,
+                        })
+                        self._assert_policy_review_chain(
+                            disabled_project,
+                            [executive_group.id],
+                            [executive_reviewer.id],
+                        )
+                        self._assert_policy_sync_stable(
+                            policy,
+                            [retained_definition.id],
+                        )
+
+                        steps[1].write({'active': True})
+                        steps = Step.search(
+                            [('policy_id', '=', policy.id)],
+                        ).sorted('sequence')
+                        self.assertEqual(
+                            steps[0].tier_definition_id,
+                            steps[1].tier_definition_id,
+                        )
+                        self.assertEqual(
+                            self._policy_tier_definitions(
+                                policy,
+                                active_only=True,
+                            ).ids,
+                            [retained_definition.id],
+                        )
+
+                        steps[1].write({'active': False})
+                        steps = Step.search(
+                            [('policy_id', '=', policy.id)],
+                        ).sorted('sequence')
+                        steps[1].unlink()
+                        remaining = Step.search([
+                            ('policy_id', '=', policy.id),
+                        ])
+                        self.assertEqual(len(remaining), 1)
+                        self.assertEqual(
+                            remaining.tier_definition_id,
+                            retained_definition,
+                        )
+                        self.assertTrue(retained_definition.active)
+                        self.assertEqual(
+                            self._policy_tier_definitions(
+                                policy,
+                                active_only=True,
+                            ).ids,
+                            [retained_definition.id],
+                        )
+                        deleted_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '删除步骤后审批项目',
+                            'company_id': company.id,
+                        })
+                        self._assert_policy_review_chain(
+                            deleted_project,
+                            [executive_group.id],
+                            [executive_reviewer.id],
+                        )
+                        self._assert_policy_sync_stable(
+                            policy,
+                            [retained_definition.id],
+                        )
+                    finally:
+                        active_fixture.rollback()
+
+            with self.subTest(definition_change='sequence'):
+                with self.env.cr.savepoint() as sequence_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '无在途审批重排',
+                            'code': 'init_data_04c_definition_sequence',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'step_ids': [
+                                (0, 0, {
+                                    'name': '重排执行组先',
+                                    'sequence': 10,
+                                    'approval_scope_key': 'executive',
+                                }),
+                                (0, 0, {
+                                    'name': '重排财务组中',
+                                    'sequence': 20,
+                                    'approval_scope_key': 'finance_manager',
+                                }),
+                                (0, 0, {
+                                    'name': '重排执行组后',
+                                    'sequence': 30,
+                                    'approval_scope_key': 'executive',
+                                }),
+                            ],
+                        })
+                        steps = policy.step_ids.sorted(
+                            lambda step: (step.sequence, step.id),
+                        )
+                        self.assertEqual(
+                            len(self._policy_tier_definitions(
+                                policy,
+                                active_only=True,
+                            )),
+                            3,
+                        )
+                        steps[1].write({'sequence': 5})
+                        steps = Step.search(
+                            [('policy_id', '=', policy.id)],
+                        ).sorted(lambda step: (step.sequence, step.id))
+                        definitions = self._policy_tier_definitions(
+                            policy,
+                            active_only=True,
+                        )
+                        self.assertEqual(len(definitions), 2)
+                        self.assertEqual(
+                            steps[0].tier_definition_id.reviewer_group_id,
+                            finance_group,
+                        )
+                        self.assertEqual(
+                            steps[1].tier_definition_id,
+                            steps[2].tier_definition_id,
+                        )
+                        self.assertEqual(
+                            steps[1].tier_definition_id.reviewer_group_id,
+                            executive_group,
+                        )
+                        self.assertEqual(
+                            [steps[0].tier_definition_id.sequence,
+                             steps[1].tier_definition_id.sequence],
+                            [-1, -2],
+                        )
+                        reordered_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '重排后审批项目',
+                            'company_id': company.id,
+                        })
+                        self._assert_policy_review_chain(
+                            reordered_project,
+                            [
+                                finance_group.id,
+                                executive_group.id,
+                            ],
+                            [
+                                finance_reviewer.id,
+                                executive_reviewer.id,
+                            ],
+                        )
+                        self._assert_policy_sync_stable(
+                            policy,
+                            definitions.ids,
+                        )
+                    finally:
+                        sequence_fixture.rollback()
+
+            definition_fixture.rollback()
+
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_users[executive_group.id],
+        )
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_finance_manager'
+            ).sudo().users.ids),
+            original_users[finance_group.id],
+        )
+
+    def _assert_review_actions_preserve_facts(
+        self,
+        record,
+        review,
+        actor,
+    ):
+        review.invalidate_recordset()
+        record.invalidate_recordset()
+        review_before = review.read([
+            'status',
+            'done_by',
+            'reviewed_date',
+        ])
+        record_before = record.read([
+            'validation_status',
+        ])
+        actor_record = record.with_env(self.env(user=actor, su=True))
+        for method_name in ('validate_tier', 'reject_tier'):
+            with self.assertRaisesRegex(
+                UserError,
+                '没有仍具备审批资格',
+            ):
+                getattr(actor_record, method_name)()
+            review.invalidate_recordset()
+            record.invalidate_recordset()
+            self.assertEqual(
+                review.read([
+                    'status',
+                    'done_by',
+                    'reviewed_date',
+                ]),
+                review_before,
+            )
+            self.assertEqual(
+                record.read([
+                    'validation_status',
+                ]),
+                record_before,
+            )
+
+    def _assert_dynamic_reviewer_eligibility(self):
+        Company = self.env['res.company'].sudo()
+        Policy = self.env['sc.approval.policy'].sudo()
+        Users = self.env['res.users'].sudo().with_context(
+            no_reset_password=True,
+        )
+        first_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        second_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_manager'
+        ).sudo()
+        project_manager_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_project_manager'
+        ).sudo()
+        original_users = {
+            group.id: set(group.users.ids)
+            for group in (
+                first_group,
+                second_group,
+                project_manager_group,
+            )
+        }
+        company = self.env.company
+        base_group = self.env.ref('base.group_user')
+        project_group = self.env.ref('project.group_project_user')
+
+        with self.env.cr.savepoint() as eligibility_fixture:
+            def reviewer(label, login):
+                return Users.create({
+                    'name': label,
+                    'login': login,
+                    'company_id': company.id,
+                    'company_ids': [(6, 0, [company.id])],
+                    'groups_id': [(6, 0, [
+                        base_group.id,
+                        project_group.id,
+                    ])],
+                })
+
+            first_reviewer = reviewer(
+                '动态资格第一审批人',
+                'init_data_04c_dynamic_first_reviewer',
+            )
+            second_reviewer = reviewer(
+                '动态资格第二审批人',
+                'init_data_04c_dynamic_second_reviewer',
+            )
+            third_reviewer = reviewer(
+                '动态资格第三审批人',
+                'init_data_04c_dynamic_third_reviewer',
+            )
+            observer = reviewer(
+                '动态资格观察人',
+                'init_data_04c_dynamic_observer',
+            )
+            owner_one = reviewer(
+                '动态资格原项目负责人',
+                'init_data_04c_dynamic_owner_one',
+            )
+            owner_two = reviewer(
+                '动态资格新项目负责人',
+                'init_data_04c_dynamic_owner_two',
+            )
+
+            with self.subTest(eligibility_change='project_owner'):
+                with self.env.cr.savepoint() as owner_fixture:
+                    try:
+                        project_manager_group.write({
+                            'users': [(6, 0, [
+                                owner_one.id,
+                                owner_two.id,
+                            ])],
+                        })
+                        Policy.create({
+                            'name': '在途项目负责人变化',
+                            'code': 'init_data_04c_dynamic_project_owner',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'single',
+                            'step_ids': [(0, 0, {
+                                'name': '项目负责人审批',
+                                'approval_scope_key': 'project_manager',
+                            })],
+                        })
+                        owner_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '在途项目负责人变化项目',
+                            'company_id': company.id,
+                            'user_id': owner_one.id,
+                        })
+                        owner_review = owner_project.with_context(
+                            skip_check_state_condition=True,
+                        ).request_validation()
+                        self.assertEqual(
+                            owner_review.reviewer_ids,
+                            owner_one,
+                        )
+                        owner_project.with_context(
+                            skip_validation_check=True,
+                        ).write({'user_id': owner_two.id})
+                        self._assert_review_actions_preserve_facts(
+                            owner_project,
+                            owner_review,
+                            owner_one,
+                        )
+                        owner_review.invalidate_recordset()
+                        self.assertEqual(
+                            owner_review.reviewer_ids,
+                            owner_one,
+                        )
+                    finally:
+                        owner_fixture.rollback()
+
+            with self.subTest(eligibility_change='user_inactive'):
+                with self.env.cr.savepoint() as inactive_fixture:
+                    try:
+                        first_group.write({
+                            'users': [(6, 0, [first_reviewer.id])],
+                        })
+                        Policy.create({
+                            'name': '在途审批人停用',
+                            'code': 'init_data_04c_dynamic_inactive',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'single',
+                            'step_ids': [(0, 0, {
+                                'name': '审批人停用步骤',
+                                'approval_scope_key': 'executive',
+                            })],
+                        })
+                        inactive_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '在途审批人停用项目',
+                            'company_id': company.id,
+                        })
+                        inactive_review = inactive_project.with_context(
+                            skip_check_state_condition=True,
+                        ).request_validation()
+                        self.assertEqual(
+                            inactive_review.reviewer_ids,
+                            first_reviewer,
+                        )
+                        first_reviewer.write({'active': False})
+                        self._assert_review_actions_preserve_facts(
+                            inactive_project,
+                            inactive_review,
+                            observer,
+                        )
+                        inactive_review.with_context(
+                            active_test=False,
+                        ).invalidate_recordset()
+                        self.assertEqual(
+                            inactive_review.with_context(
+                                active_test=False,
+                            ).reviewer_ids,
+                            first_reviewer,
+                        )
+                    finally:
+                        inactive_fixture.rollback()
+
+            with self.subTest(eligibility_change='role_revoked'):
+                with self.env.cr.savepoint() as role_fixture:
+                    try:
+                        first_group.write({
+                            'users': [(6, 0, [first_reviewer.id])],
+                        })
+                        Policy.create({
+                            'name': '在途审批角色撤销',
+                            'code': 'init_data_04c_dynamic_role',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'single',
+                            'step_ids': [(0, 0, {
+                                'name': '审批角色撤销步骤',
+                                'approval_scope_key': 'executive',
+                            })],
+                        })
+                        role_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '在途审批角色撤销项目',
+                            'company_id': company.id,
+                        })
+                        role_review = role_project.with_context(
+                            skip_check_state_condition=True,
+                        ).request_validation()
+                        first_group.write({'users': [(3, first_reviewer.id)]})
+                        self._assert_review_actions_preserve_facts(
+                            role_project,
+                            role_review,
+                            first_reviewer,
+                        )
+                        role_review.invalidate_recordset()
+                        self.assertEqual(
+                            role_review.reviewer_ids,
+                            first_reviewer,
+                        )
+                    finally:
+                        role_fixture.rollback()
+
+            with self.subTest(eligibility_change='company_eligibility'):
+                with self.env.cr.savepoint() as company_fixture:
+                    try:
+                        other_company = Company.create({
+                            'name': '动态资格其他公司',
+                        })
+                        first_group.write({
+                            'users': [(6, 0, [first_reviewer.id])],
+                        })
+                        Policy.create({
+                            'name': '在途公司资格变化',
+                            'code': 'init_data_04c_dynamic_company',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'single',
+                            'step_ids': [(0, 0, {
+                                'name': '公司资格变化步骤',
+                                'approval_scope_key': 'executive',
+                            })],
+                        })
+                        company_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '在途公司资格变化项目',
+                            'company_id': company.id,
+                        })
+                        company_review = company_project.with_context(
+                            skip_check_state_condition=True,
+                        ).request_validation()
+                        first_reviewer.write({
+                            'company_id': other_company.id,
+                            'company_ids': [(6, 0, [other_company.id])],
+                        })
+                        self._assert_review_actions_preserve_facts(
+                            company_project,
+                            company_review,
+                            first_reviewer,
+                        )
+                        company_review.invalidate_recordset()
+                        self.assertEqual(
+                            company_review.reviewer_ids,
+                            first_reviewer,
+                        )
+                    finally:
+                        company_fixture.rollback()
+
+            with self.subTest(eligibility_change='adjacent_step_membership'):
+                with self.env.cr.savepoint() as adjacent_fixture:
+                    try:
+                        first_group.write({
+                            'users': [(6, 0, [
+                                first_reviewer.id,
+                                second_reviewer.id,
+                            ])],
+                        })
+                        second_group.write({
+                            'users': [(6, 0, [
+                                second_reviewer.id,
+                                third_reviewer.id,
+                            ])],
+                        })
+                        Policy.create({
+                            'name': '在途相邻步骤人员变化',
+                            'code': 'init_data_04c_dynamic_adjacent',
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'step_ids': [
+                                (0, 0, {
+                                    'name': '相邻第一步骤',
+                                    'sequence': 10,
+                                    'approval_scope_key': 'executive',
+                                }),
+                                (0, 0, {
+                                    'name': '相邻第二步骤',
+                                    'sequence': 20,
+                                    'approval_scope_key': 'finance_manager',
+                                }),
+                            ],
+                        })
+                        adjacent_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '在途相邻步骤人员变化项目',
+                            'company_id': company.id,
+                        })
+                        adjacent_reviews = adjacent_project.with_context(
+                            skip_check_state_condition=True,
+                        ).request_validation().sorted('sequence')
+                        self.assertEqual(len(adjacent_reviews), 2)
+                        self.assertEqual(
+                            set(adjacent_reviews[0].reviewer_ids.ids),
+                            {first_reviewer.id, second_reviewer.id},
+                        )
+                        self.assertEqual(
+                            adjacent_reviews[1].reviewer_ids,
+                            third_reviewer,
+                        )
+                        first_group.write({
+                            'users': [(6, 0, [third_reviewer.id])],
+                        })
+                        self._assert_review_actions_preserve_facts(
+                            adjacent_project,
+                            adjacent_reviews[0],
+                            third_reviewer,
+                        )
+                        adjacent_reviews.invalidate_recordset()
+                        self.assertEqual(
+                            set(adjacent_reviews[0].reviewer_ids.ids),
+                            {first_reviewer.id, second_reviewer.id},
+                        )
+                        self.assertEqual(
+                            adjacent_reviews[1].reviewer_ids,
+                            third_reviewer,
+                        )
+                    finally:
+                        adjacent_fixture.rollback()
+
+            eligibility_fixture.rollback()
+
+        for group in (
+            first_group,
+            second_group,
+            project_manager_group,
+        ):
+            self.assertEqual(
+                set(self.env['res.groups'].sudo().browse(
+                    group.id,
+                ).users.ids),
+                original_users[group.id],
+            )
 
     def _assert_consecutive_reviewers_are_distinct(self):
         Users = self.env['res.users'].sudo().with_context(no_reset_password=True)

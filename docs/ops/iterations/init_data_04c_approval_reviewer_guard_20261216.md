@@ -158,8 +158,14 @@ frontend, persistent migration, deployment or user acceptance is changed.
 | Reviewer exhaustion after de-duplication | rejected before creation |
 | Contract change through unified policy | submitted -> review -> effective |
 | Site variation through unified policy | submitted -> review -> confirmed |
+| No-in-flight shared definition group/domain split | distinct active definitions |
+| No-in-flight disable/reorder/delete | remaining active definitions preserved |
+| Repeated Tier Definition synchronization | stable mapping and active definitions |
+| Project owner changed during review | old assignee blocked; no substitution |
+| Reviewer inactive, role revoked or company eligibility lost | blocked; no substitution |
+| Adjacent-step membership changed during review | blocked; no substitution |
 | Synthetic fixture rollback | restored |
-| Disposable approval-audit database | `sc_init_std_fae5e36baa9a`, identity matched, cleanup `removed` |
+| Disposable approval-audit database | `sc_init_std_07676d618caf`, identity matched, cleanup `removed` |
 | Approval gaps closed | 12 |
 | Approval gaps still open | 0 |
 
@@ -168,9 +174,9 @@ frontend, persistent migration, deployment or user acceptance is changed.
 | Result | Tool / evidence | Status |
 | --- | --- | --- |
 | Product fact closure | `make verify.product.fact_closure.orm`; exactly one selector, `database_installation` and `installed_facts_to_generated_contract`; all configured and no-policy paths verified | PASS, 1 |
-| Approval audit unit | `make verify.init_data.approval_audit.unit` | PASS, 24 |
-| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; all registered approval safety and coverage facts verified; disposable database removed | PASS, 8 probes |
-| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 24 |
+| Approval audit unit | `make verify.init_data.approval_audit.unit` | PASS, 26 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; all registered approval safety, 03R-A definition reconciliation and 03R-B dynamic eligibility facts verified; disposable database removed | PASS |
+| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 26 |
 | Generated reports | `make ci.generated_evidence.preflight` | PASS, 18 |
 | Incremental iteration | `make ci.local.iteration` | PASS |
 
@@ -179,11 +185,37 @@ highest-priority product rule forbids ORM selectors beyond the sole product fact
 selector. No browser, persistent migration, deployment or release qualification was
 selected.
 
+## 03R independent-review remediation
+
+- Reopened G-002 after reproducing the reviewed no-in-flight failure through
+  the sole real ORM selector: changing the second step's group left both steps
+  on one definition, and disabling the second step also disabled the first
+  step's definition.
+- Replaced per-step mutation with desired-run reconciliation. Adjacent active
+  steps with the same group and amount domain share one definition; group or
+  amount changes split them; disabling, reordering or deleting a step preserves
+  all remaining definitions; repeated sync is stable. Definitions referenced by
+  live reviews keep their original semantics.
+- Added decision-time eligibility re-adjudication for the original reviewer
+  assignment: enabled state, current role membership, record company, current
+  project owner and adjacent-step eligibility are checked before approve or
+  reject. No replacement reviewer is assigned; no effective original reviewer
+  raises a configuration error before review or business facts change.
+- Removed contradictory audit text and hard-coded counts from the generator.
+  Approval model and scope counts now come from parsed declarations; role
+  matrix, configuration surface, execution closure, report, gap register and
+  machine matrix consume the same current fact and verified runtime evidence
+  set. Execution closure no longer carries stale hard-coded `GAP` rows.
+- Extended the disposable runtime audit with no-in-flight group/domain split,
+  disable, reorder, delete, repeated-sync and in-flight preservation probes plus
+  the five dynamic reviewer-eligibility changes and no-substitution checks.
+- Regenerated all approval audit outputs and complexity/split-plan evidence.
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
-| Batch acceptance | Implemented; scoped local verification passed; independent review pending |
+| Batch acceptance | 03R implemented; scoped local verification passed; independent re-review pending |
 | Mainline integration | Not started |
 | Deployment | Not run |
 | User acceptance | Not started |
