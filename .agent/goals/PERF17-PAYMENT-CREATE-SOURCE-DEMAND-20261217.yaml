@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF17-PAYMENT-CREATE-SOURCE-DEMAND-20261217
+  title: Isolate source production obligations for payment create
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Disposable contract source demand comparison
+  module: [smart_core]
+  standard_vs_user_specific: isolated_fixture
+  baseline:
+    branch: audit/perf15-create-relation-pair-20261216
+    full_sha: 5b302bb1741bac296a313b8b12424128a4f73fad
+  objective: Discover which generated source families the full create delivery actually consumes.
+  exclusions: [product rollout, formal timing changes, full release, merge, deployment]

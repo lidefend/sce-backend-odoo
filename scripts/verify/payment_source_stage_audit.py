@@ -1,9 +1,11 @@
-"""Paired payment create measurements with existing governing fixture and native calls."""
+"""Read-only source demand ablation for an initialized payment form."""
 
+from contextlib import ExitStack
 from hashlib import sha256
 import json
 import os
 from time import perf_counter_ns
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from odoo import api
@@ -51,46 +53,83 @@ def different_paths(before, after, parent="", limit=24):
     return [parent]
 
 
-def run_sample(registry, uid, context, defaults, *, candidate, reject=False):
+def run_sample(registry, uid, context, defaults, *, mode):
     with registry.cursor() as cursor:
         cursor.execute("SET TRANSACTION READ ONLY")
         actor = api.Environment(cursor, uid, context, su=False)
         original_dispatch = UiContractV2Handler._dispatch_native_surface_source
-        original_relation = PageAssembler._inject_relation_entry_contract
-        relation_ms = []
+        original_view_scope = PageAssembler._include_configured_orchestrated_view_types
+        original_defaults = PageAssembler._inject_create_defaults
+        search_model = type(actor["app.search.config"])
+        report_model = type(actor["app.report.config"])
+        original_search = search_model._generate_from_search
+        original_report = report_model._generate_from_reports
+        exclusions = []
+        source_stages = []
+
+        def view_scope(assembler, view_types, *, model_name="", action_id=None):
+            if model_name == MODEL and assembler.normalize_view_types(view_types) == ["form"]:
+                exclusions.append("inactive_view_projection")
+                return ["form"]
+            return original_view_scope(assembler, view_types, model_name=model_name, action_id=action_id)
+
+        def without_source_defaults(assembler, data, model_name="", render_profile=""):
+            if model_name == MODEL and render_profile == "create":
+                exclusions.append("source_defaults")
+                return None
+            return original_defaults(assembler, data, model_name=model_name, render_profile=render_profile)
+
+        def search_identity_only(config, model_name, *args, **kwargs):
+            if model_name == MODEL:
+                exclusions.append("collection_search")
+                return SimpleNamespace(
+                    version=0, get_search_contract=lambda **opts: {
+                        "nativeIdentity": opts["native_identity"],
+                    },
+                )
+            return original_search(config, model_name, *args, **kwargs)
+
+        def without_reports(config, model_name, *args, **kwargs):
+            if model_name == MODEL:
+                exclusions.append("report_catalogue")
+                return SimpleNamespace(version=0, get_report_contract=lambda **opts: [])
+            return original_report(config, model_name, *args, **kwargs)
 
         def dispatch(actor_env, elevated, params, **options):
-            if not candidate:
-                options["defer_create_relations"] = False
-            return original_dispatch(actor_env, elevated, params, **options)
-
-        def relation(assembler, source, model_name="", *args, **options):
-            started = perf_counter_ns()
-            result = original_relation(assembler, source, model_name, *args, **options)
-            if model_name == MODEL:
-                relation_ms.append(round((perf_counter_ns() - started) / 1_000_000, 3))
-            return result
-
-        params = {**PARAMS, "context": defaults}
-        if reject:
-            params["record_id"] = 1
-        with (
-            patch.object(UiContractV2Handler, "_dispatch_native_surface_source", staticmethod(dispatch)),
-            patch.object(PageAssembler, "_inject_relation_entry_contract", relation),
-        ):
             sql_before, started = cursor.sql_log_count, perf_counter_ns()
-            reply = UiContractV2Handler(actor).run({"params": params})
+            data, meta = original_dispatch(actor_env, elevated, params, **options)
+            source_stages.append({
+                "ms": round((perf_counter_ns() - started) / 1_000_000, 3),
+                "sql": cursor.sql_log_count - sql_before,
+                "view_types": sorted(data.get("views") or {}),
+            })
+            return data, meta
+
+        cuts = {
+            "active_form": [(PageAssembler, "_include_configured_orchestrated_view_types", view_scope)],
+            "source_defaults": [(PageAssembler, "_inject_create_defaults", without_source_defaults)],
+            "collection_search": [(search_model, "_generate_from_search", search_identity_only)],
+            "report_catalogue": [(report_model, "_generate_from_reports", without_reports)],
+        }
+        selected = [step for cut in cuts.values() for step in cut] if mode == "combined" else cuts.get(mode, [])
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(UiContractV2Handler, "_dispatch_native_surface_source", staticmethod(dispatch)))
+            for owner, method, replacement in selected:
+                stack.enter_context(patch.object(owner, method, replacement))
+            sql_before, started = cursor.sql_log_count, perf_counter_ns()
+            reply = UiContractV2Handler(actor).run({"params": {**PARAMS, "context": defaults}})
             elapsed = round((perf_counter_ns() - started) / 1_000_000, 3)
             sql = cursor.sql_log_count - sql_before
         data = reply.data or {}
-        if not reject and (not reply.ok or (data.get("createInitialization") or {}).get("status") != "complete"):
-            raise RuntimeError(f"valid create request failed candidate={candidate}, code={reply.code}")
+        initialized = (data.get("createInitialization") or {}).get("status") == "complete"
+        if mode == "control" and (not reply.ok or not initialized):
+            raise RuntimeError(f"baseline create failed: code={reply.code}")
         payload = contract_semantic_payload(data)
         result = {
-            "ok": reply.ok, "code": reply.code, "handler_ms": elapsed, "sql": sql,
-            "relation_pass_ms": relation_ms, "semantic_sha256": digest(payload),
-            "etag": (data.get("meta") or {}).get("etag"),
-            "status": (data.get("statusContract") or {}).get("globalStatus", {}).get("pageAuth"),
+            "ok": reply.ok, "code": reply.code, "initialized": initialized,
+            "handler_ms": elapsed, "sql": sql, "source": source_stages, "exclusions": exclusions,
+            "semantic_sha256": digest(payload), "etag": (data.get("meta") or {}).get("etag"),
+            "page_auth": (data.get("statusContract") or {}).get("globalStatus", {}).get("pageAuth"),
         }
         cursor.rollback()
         return result, payload
@@ -120,27 +159,29 @@ for name in ("project_id", "contract_id", "settlement_id"):
         raise ValueError(f"missing fixture default {name}")
     cases[name] = {f"default_{name}": target.id}
 env.cr.rollback()
-for candidate in (False, True):
-    run_sample(registry, uid, context, {}, candidate=candidate)
+modes = ("active_form", "source_defaults", "collection_search", "report_catalogue", "combined")
+for mode in ("control", *modes):
+    run_sample(registry, uid, context, {}, mode=mode)
 observations = {}
 for name, defaults in cases.items():
     print(f"PERF10_PROGRESS={name}", flush=True)
     observations[name] = []
     for index in range(5 if name == "list_entry" else 1):
-        pair = {}
-        payloads = {}
-        for candidate in ((False, True) if index % 2 == 0 else (True, False)):
-            key = "candidate" if candidate else "control"
-            pair[key], payloads[key] = run_sample(registry, uid, context, defaults, candidate=candidate)
-        observations[name].append({
-            **pair,
-            "parity": different_paths(payloads["control"], payloads["candidate"]),
-        })
-negative = {
-    key: run_sample(registry, uid, context, {}, candidate=candidate, reject=True)[0]
-    for key, candidate in (("control", False), ("candidate", True))
-}
+        order = ("control", *modes)
+        if index % 2:
+            order = tuple(reversed(order))
+        rows, payloads = {}, {}
+        for mode in order:
+            rows[mode], payloads[mode] = run_sample(registry, uid, context, defaults, mode=mode)
+        control = payloads["control"]
+        for mode in modes:
+            candidate = payloads[mode]
+            rows[mode]["different_sections"] = sorted(
+                key for key in control.keys() | candidate.keys()
+                if key not in control or key not in candidate or digest(control[key]) != digest(candidate[key])
+            )
+            rows[mode]["sample_paths"] = different_paths(control, candidate)
+        observations[name].append(rows)
 print("PERF10_RESULT=" + json.dumps({
-    "protocol": "perf15-create-relations-pair/v1", "observations": observations,
-    "new_request_with_record": negative,
+    "protocol": "perf17-payment-create-source-demand/v1", "observations": observations,
 }), flush=True)
