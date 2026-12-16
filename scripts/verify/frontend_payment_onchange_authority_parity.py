@@ -12,6 +12,9 @@ from odoo.addons.smart_core.delivery.runtime_route_authority import (
 )
 from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from odoo.addons.smart_construction_scene.handlers.scenario_activation import _catalog
+from odoo.addons.smart_construction_scene.services.business_scene_enablement import menu_key
+from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
 
 FIXTURE = "smart_construction_acceptance_fixture."
 CORE = "smart_construction_core."
@@ -107,6 +110,8 @@ def compare(actor, params, *, expect_allowed, expected_identity):
     ]
     if reference["ok"] != expect_allowed:
         observation = "UNEXPECTED_REFERENCE_STATUS"
+    elif not expect_allowed and reference.get("code") != 403:
+        observation = "REFERENCE_DID_NOT_REJECT_WITH_403"
     elif expect_allowed and not before:
         observation = "REFERENCE_AUTHORITY_NOT_EXERCISED"
     elif expect_allowed and not before[0].get("write_fields"):
@@ -128,6 +133,42 @@ def compare(actor, params, *, expect_allowed, expected_identity):
         "different_result_keys": different,
         "different_fields": field_diffs,
     }
+
+
+class _RollbackRevocation(Exception):
+    """Roll back the temporary tenant decision before proceeding."""
+
+
+def compare_revoked_scene(shell, actor, params, identity, menu_xmlid):
+    company_id = identity["company_id"]
+    pair = identity["menu_id"], identity["action_id"]
+    keys = sorted({
+        menu_key(row["scene_key"], menu_xmlid)
+        for row in _catalog(actor, company_id)["business_scenarios"]
+        if any(menu["menu_xmlid"] == menu_xmlid for menu in row["menus"])
+    })
+    if not keys:
+        return {"result": "FAIL", "observation": "PAYMENT_SCENE_PLACEMENT_NOT_FOUND"}
+
+    def scene_is_published():
+        authority = published_route_authority(actor)
+        return pair in published_native_scene_rows(authority, identity["scene"])
+
+    try:
+        with shell.cr.savepoint():
+            for key in keys:
+                write_tenant_enablement(shell, company_id, key, False)
+            revoked = not scene_is_published()
+            comparison = compare(actor, params, expect_allowed=False, expected_identity=identity)
+            raise _RollbackRevocation
+    except _RollbackRevocation:
+        shell.registry.clear_cache()
+    restored = scene_is_published()
+    comparison.update(revocation_observed=revoked, rollback_verified=restored,
+                      placement_count=len(keys))
+    if not revoked or not restored:
+        comparison["result"] = "FAIL"
+    return comparison
 
 
 def main(shell):
@@ -181,6 +222,20 @@ def main(shell):
             finance_env, {**params, "res_id": other.id}, expect_allowed=False, expected_identity=identity,
         ),
     }
+    wrong_view = shell.ref(CORE + "view_payment_request_form").id
+    wrong_menu_xmlid = CORE + "menu_sc_user_payment_apply_acceptance"
+    wrong_menu = shell.ref(wrong_menu_xmlid).id
+    if wrong_view == form_id or wrong_menu == menu.id:
+        raise ValueError("the wrong-view and wrong-menu fixtures must differ")
+    results["wrong_view"] = compare(
+        finance_env, {**params, "view_id": wrong_view}, expect_allowed=False, expected_identity=identity,
+    )
+    results["wrong_menu"] = compare(
+        finance_env, {**params, "scene_key": "entry." + wrong_menu_xmlid,
+                      "context": {**params["context"], "active_menu_id": wrong_menu}},
+        expect_allowed=False, expected_identity=identity,
+    )
+    results["revoked_payment_scene"] = compare_revoked_scene(shell, finance_env, params, identity, menu_xmlid)
     return {
         "schema_version": 1,
         "result": "PASS" if all(row["result"] == "PASS" for row in results.values()) else "FAIL",
