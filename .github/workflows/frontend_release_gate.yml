@@ -62,7 +62,7 @@ jobs:
       PERF08_OPT_IN_CONTROL: 945e42772b005d315aa78deb538864d9f421b747
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
       PERF09_REPEAT_BROWSER_REPLAY: '0'
-      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf10-native-source-stages' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf10-list-form-structure-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -366,12 +366,12 @@ jobs:
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
 
-      - name: Attribute native source production in the disposable fixture
+      - name: Replay list-produced Form structure before current runtime filtering
         id: perf09_handler
         if: env.PERF09_RELATION_AUDIT == '1'
         run: make --no-print-directory verify.frontend.payment_source_stage.audit
 
-      - name: Upload native source attribution
+      - name: Upload list-produced structure replay
         if: env.PERF09_RELATION_AUDIT == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
