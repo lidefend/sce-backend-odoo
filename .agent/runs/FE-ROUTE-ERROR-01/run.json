@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "id": "FE-ROUTE-ERROR-01",
+  "branch": "fix/fe-route-error-20261216",
+  "baseline_sha": "4ed02411ca8d52acb9815d4d527372f8ee625b0b",
+  "status": "active",
+  "scope": [
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    ".agent/active-runs.json",
+    ".agent/goals/FE-ROUTE-ERROR-01.yaml",
+    "docs/ops/iterations/FE-ROUTE-ERROR-01.md",
+    ".agent/runs/FE-ROUTE-ERROR-01/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "governed disposable frontend acceptance"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.scene_entry_contract.unit verify.frontend.navigation_initialization_race.unit",
+      "reason": "Verify route error consumption and target identity."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "reason": "This task is under independent review and no full workflow is authorized."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "The mainline release is held pending the three focused outcomes."
+    }
+  },
+  "checks": {
+    "navigation": {
+      "target": "verify.frontend.navigation_initialization_race.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/api/client.ts"
+      ],
+      "kind": "offline"
+    },
+    "recovery": {
+      "target": "verify.frontend.payment_request.diagnostic",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "addons/smart_core/core/error_state_contract.py",
+        ".github/workflows/frontend_release_gate.yml"
+      ],
+      "kind": "runtime"
+    },
+    "scene_entry": {
+      "target": "verify.frontend.scene_entry_contract.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/composables/useStatus.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "next_exact_step": "Reuse StatusPanel on the Scene route and validate J09 recovery against the exact payment record.",
+  "goal": ".agent/goals/FE-ROUTE-ERROR-01.yaml",
+  "record": "docs/ops/iterations/FE-ROUTE-ERROR-01.md"
+}
