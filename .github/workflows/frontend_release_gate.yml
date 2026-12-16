@@ -415,7 +415,7 @@ jobs:
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
           make --no-print-directory verify.frontend.payment_source_scope.parity
-          jq -e '.differences == [] and (.cases | length == 5)' artifacts/frontend-delivery-hardening/payment-source-scope-parity.json >/dev/null
+          jq -e '.delivery_equivalent == true and (.cases | length == 5)' artifacts/frontend-delivery-hardening/payment-source-scope-parity.json >/dev/null
 
       - name: Upload source scope parity
         if: ${{ always() && steps.perf10_scope.outcome != 'skipped' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == env.PERF10_CONTROL }}

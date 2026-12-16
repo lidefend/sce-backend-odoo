@@ -1,5 +1,6 @@
 """Compare scoped source production with the old demand on the same fixture."""
 from contextlib import ExitStack
+from copy import deepcopy
 import json
 import os
 from unittest.mock import patch
@@ -8,6 +9,8 @@ from odoo import api
 from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import (
     _RELATION_SEARCH_DIALOG_HOT_CACHE,
 )
+from odoo.addons.smart_core.core import unified_page_contract_v2_assembler as assembler
+from odoo.addons.smart_core.core.contract_lifecycle import payload_sha256, strip_request_transport_identity
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
@@ -72,6 +75,15 @@ def exercise(registry, uid, context, record_id, baseline):
         stack.enter_context(patch.dict(_RELATION_SEARCH_DIALOG_HOT_CACHE, clear=True))
         cases = {}
         queries = {}
+        assembly_source = []
+        original_seal = assembler.seal_unified_page_contract
+
+        def capture_source(contract, **kwargs):
+            if kwargs.get("source_type") == "native_form_projection":
+                assembly_source.append(deepcopy(kwargs["source_payload"]))
+            return original_seal(contract, **kwargs)
+
+        stack.enter_context(patch.object(assembler, "seal_unified_page_contract", capture_source))
 
         def form(name, **params):
             before = cursor.sql_log_count
@@ -84,6 +96,9 @@ def exercise(registry, uid, context, record_id, baseline):
         created = form("initialized_create", render_profile="create", create_initialization=True)
         if created.get("createInitialization", {}).get("status") != "complete":
             raise ValueError("create initialization did not complete")
+        if len(assembly_source) != 2:
+            raise ValueError("could not identify the initialized source")
+        source = assembly_source[-1]
         active = created["sceneEnvelope"]["nativeTarget"]
         view_id = created["dataContract"]["dataMeta"]["sourceContext"]["formViewId"]
         form("existing_readonly", render_profile="readonly", record_id=record_id)
@@ -106,7 +121,7 @@ def exercise(registry, uid, context, record_id, baseline):
         }})
         cases["amount_onchange"] = result_facts(result)
         cursor.rollback()
-    return cases, queries
+    return cases, queries, source
 
 
 if env.cr.dbname != "sc_frontend_acceptance":
@@ -128,11 +143,30 @@ context = {
 }
 env.cr.rollback()
 exercise(env.registry, uid, context, record_id, True)
-baseline, original_sql = exercise(env.registry, uid, context, record_id, True)
-candidate, candidate_sql = exercise(env.registry, uid, context, record_id, False)
+baseline, original_sql, baseline_source = exercise(env.registry, uid, context, record_id, True)
+candidate, candidate_sql, candidate_source = exercise(env.registry, uid, context, record_id, False)
+wire_paths = [".".join(path) for path in differences(baseline, candidate)]
+source_paths = list(differences(baseline_source, candidate_source))
+
+def source_digest_matches(cases, source):
+    meta = cases["initialized_create"]["data"]["meta"]["lifecycle"]["generation"]
+    return meta["sourceSha256"] == payload_sha256(strip_request_transport_identity(source))
+
+provenance_verified = bool(
+    source_paths and all(path[:2] == ("validator", "defaults_sample") for path in source_paths)
+    and baseline_source["validator"]["defaults_sample"]
+    and candidate_source["validator"]["defaults_sample"] == {}
+    and source_digest_matches(baseline, baseline_source)
+    and source_digest_matches(candidate, candidate_source)
+)
 proof = {
-    "differences": [".".join(path) for path in differences(baseline, candidate)],
+    "differences": wire_paths,
     "cases": list(baseline),
     "baseline_sql": original_sql, "candidate_sql": candidate_sql,
+    "source_diff_paths": [".".join(path) for path in source_paths],
+    "source_provenance_verified": provenance_verified,
+    "delivery_equivalent": wire_paths == [] or (
+        provenance_verified and wire_paths == ["initialized_create.data.meta.lifecycle.generation.sourceSha256"]
+    ),
 }
 print("PERF10_SCOPE_RESULT=" + json.dumps(proof), flush=True)
