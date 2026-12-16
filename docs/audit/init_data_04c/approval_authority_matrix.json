@@ -1947,7 +1947,7 @@
     {
       "behavior": "保存后会调用 sync_tier_definitions，但该同步原地修改 Tier Definition，可能影响已存在的审批实例。",
       "capability": "保存后同步运行规则",
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:793",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:813",
       "status": "PARTIAL",
       "verification_status": "STATIC_ONLY"
     },
@@ -2514,11 +2514,11 @@
     {
       "gap_id": "G-005",
       "impacted_business": "all pending tier.review records after configuration change",
-      "observed_behavior": "sync_tier_definitions writes existing step.tier_definition_id; tier.review reviewer_group_id is related to that mutable definition and reviewer_ids is computed from it",
+      "observed_behavior": "sync creates and links a new definition revision when a live review exists; the old definition is removed from future matching without changing its reviewer, domain or callback semantics",
       "priority": "P1",
-      "recommendation_owner": "INIT-DATA-04C-02 runtime snapshot design",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:813|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
-      "status": "GAP",
+      "recommendation_owner": "CLOSED by INIT-DATA-04C approval in-flight definition revision",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:793|addons/smart_construction_core/models/support/approval_policy.py:842|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
+      "status": "CLOSED",
       "title": "审批规则同步会原地修改进行中审批所用的 Tier Definition"
     },
     {
@@ -2547,7 +2547,7 @@
       "observed_behavior": "every configured step creates an independent sequential Tier Definition; the same user may approve multiple consecutive steps",
       "priority": "P2",
       "recommendation_owner": "INIT-DATA-04C-02 chain simplicity design",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:793",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:813",
       "status": "GAP",
       "title": "连续步骤未去重同一审批人"
     },
@@ -6271,7 +6271,7 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:793",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:813",
       "gap_id": "G-008",
       "observed_behavior": "sync creates one sequential Tier Definition per step without reviewer de-duplication",
       "outcome": "same person can be asked to approve consecutive steps",
@@ -6316,13 +6316,13 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:813|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
-      "gap_id": "G-005",
-      "observed_behavior": "sync_tier_definitions updates the existing tier.definition referenced by tier.review; reviewer_group_id is related to that mutable definition",
-      "outcome": "in-flight reviewer assignment can change",
+      "evidence": "addons/smart_construction_core/models/support/approval_policy.py:793|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:41",
+      "gap_id": "",
+      "observed_behavior": "sync creates a new definition revision for future submissions while leaving the old definition's reviewer, domain and callback semantics unchanged",
+      "outcome": "in-flight reviews retain their original authority; new submissions use the current configuration",
       "scenario": "审批中修改审批规则",
       "scenario_id": "A11",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:137|addons/smart_construction_core/models/support/approval_policy.py:313",
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "64d94e5df881cef3229543f58f822f37637b0eb56a9eae5f84a301dcadff0f5a",
+    "installed_source_digest": "aed672a34e33434d3b83c65557b5da48d8ec5f5086568dd1cd1e3da26eb1dff7",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6422,7 +6422,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "64d94e5df881cef3229543f58f822f37637b0eb56a9eae5f84a301dcadff0f5a",
+  "source_digest": "aed672a34e33434d3b83c65557b5da48d8ec5f5086568dd1cd1e3da26eb1dff7",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6468,8 +6468,8 @@
     "fresh_install_empty_approval_scopes": 17,
     "fresh_install_populated_approval_scopes": 0,
     "gaps": 12,
-    "gaps_closed": 5,
-    "gaps_open": 7,
+    "gaps_closed": 6,
+    "gaps_open": 6,
     "inactive_orphan_tier_definitions": 0,
     "installed_active_tier_definitions": 0,
     "installed_policies": 15,

@@ -790,6 +790,26 @@ class ScApprovalPolicy(models.Model):
             "rejected_server_action_id": reject_action.id if reject_action else False,
         }
 
+    def _tier_definition_semantics_changed(self, definition, vals):
+        """Return whether a sync would alter semantics of an existing definition."""
+        definition = definition.sudo()
+        for field_name, expected in vals.items():
+            if field_name == "active":
+                continue
+            actual = definition[field_name]
+            if hasattr(actual, "_name"):
+                actual = actual.id
+            if actual != expected:
+                return True
+        return False
+
+    @api.model
+    def _tier_definition_has_live_reviews(self, definition):
+        return bool(self.env["tier.review"].sudo().search([
+            ("definition_id", "=", definition.id),
+            ("status", "in", ["waiting", "pending"]),
+        ], limit=1))
+
     def sync_tier_definitions(self):
         if not self.env.su:
             self.check_access_rights("write")
@@ -809,9 +829,24 @@ class ScApprovalPolicy(models.Model):
                 if not step.approve_group_id:
                     continue
                 vals = policy._tier_definition_vals(step)
-                if step.tier_definition_id:
-                    step.tier_definition_id.sudo().write(vals)
-                    tier_def = step.tier_definition_id
+                definition = step.tier_definition_id.sudo()
+                if (
+                    definition
+                    and policy._tier_definition_has_live_reviews(definition)
+                    and policy._tier_definition_semantics_changed(definition, vals)
+                ):
+                    # An in-flight review owns the definition identity it was
+                    # created with. Publish a new revision for future
+                    # submissions and retire the old definition from matching
+                    # without mutating its reviewer or callback semantics.
+                    tier_def = TierDefinition.create(vals)
+                    step.sudo().with_context(skip_tier_sync=True).write({
+                        "tier_definition_id": tier_def.id,
+                    })
+                    definition.write({"active": False})
+                elif definition:
+                    definition.write(vals)
+                    tier_def = definition
                 else:
                     tier_def = TierDefinition.create(vals)
                     step.sudo().with_context(skip_tier_sync=True).write({"tier_definition_id": tier_def.id})

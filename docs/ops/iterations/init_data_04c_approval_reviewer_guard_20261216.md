@@ -1,18 +1,23 @@
-# INIT-DATA-04C approval reviewer guard
+# INIT-DATA-04C approval review safety
 
 Baseline: `4ed02411ca8d52acb9815d4d527372f8ee625b0b`.
 Candidate: `feature/init-data-approval-review-safety-20261216`.
 
 ## Product responsibility
 
-This is the first slice on one continuing initialization-data approval-safety
-branch. It closes G-004 only: a matching enabled approval step without an active
-reviewer must fail before any `tier.review` is created.
+This batch continues on one initialization-data approval-safety branch and
+locally closes two related P1 gaps:
+
+- G-004: a matching enabled approval step without an active reviewer fails
+  before any `tier.review` is created.
+- G-005: changing approval configuration while a review is waiting or pending
+  creates a new Tier Definition revision without mutating the definition used
+  by the in-flight review.
 
 ## Formal layer declaration
 
 - Formal Product Layer: P1 construction industry standard product, with P4 evidence generation.
-- Layer Target: shared approval submission guard in `tier.validation`; derived approval audit.
+- Layer Target: shared approval submission guard in `tier.validation`, Tier Definition revision on in-flight sync, and derived approval audit.
 - Module: `smart_construction_core`; existing `init_data_04c` audit tooling.
 - Standard vs User-Specific: enterprise standard product fact.
 - Why Here: all construction business models using tier validation share this submission path, and the gap affects every enabled approval policy.
@@ -23,14 +28,21 @@ reviewer must fail before any `tier.review` is created.
 
 - Empty active reviewer group raises a user-facing error before review creation.
 - An active reviewer preserves the positive submission path.
-- The sole product fact selector proves both paths on a freshly installed database.
+- A policy change with waiting/pending reviews creates a new active definition,
+  links the step to it, and leaves the old definition's name, reviewer group,
+  domain and callback semantics unchanged while stopping it from future matching.
+- Existing reviews retain the old reviewer group and new submissions use the new
+  revision.
+- The sole product fact selector proves these paths on a freshly installed database.
 - The isolated approval runtime audit records empty rejection, zero persisted
-  reviews, active acceptance, rollback and disposable-database cleanup.
-- G-004 closes only when every runtime fact is verified; all other gaps stay open.
+  reviews, active acceptance, immutable old semantics, new-revision use, rollback
+  and disposable-database cleanup.
+- G-004 and G-005 close only when every corresponding runtime fact is verified;
+  all other gaps stay open.
 
 ## Excluded scope
 
-No default approval policy is enabled. G-002, G-003, G-005 and G-007 through G-010
+No default approval policy is enabled. G-002, G-003 and G-007 through G-010
 remain open. No role, ACL, company-scope reviewer rule, self-approval rule,
 OCA/native source, frontend, persistent migration, deployment or user acceptance is
 changed.
@@ -63,6 +75,13 @@ changed.
 - Extended the disposable standard-install audit with the same negative, positive,
   no-review and rollback facts. G-004 closes only when all facts are verified and
   the disposable database has been removed.
+- Extended `sync_tier_definitions` so a live review prevents semantic mutation of
+  its definition. The step receives a new definition revision and the old
+  definition is deactivated; its reviewer group, domain and callbacks remain
+  byte-for-byte stable.
+- Extended the sole selector and runtime audit with a live-review configuration
+  change, an old review identity check, a new submission check and rollback of
+  both role-group changes and definition revisions.
 - Regenerated the approval audit and complexity reports after the source change.
 
 ## Installed and runtime facts
@@ -73,19 +92,24 @@ changed.
 | Reviews persisted after rejection | 0 |
 | Active reviewer assigned | positive review created |
 | Active reviewers on positive review | 1 |
+| In-flight review definition revision created | true |
+| Old definition deactivated for future matching | true |
+| Old reviewer group, domain and callbacks preserved | true |
+| Pending review retains old definition and reviewer | true |
+| New submission uses new definition and reviewer group | true |
 | Synthetic fixture rollback | restored |
-| Disposable approval-audit database | `sc_init_std_0d11f7317c38`, identity matched, cleanup `removed` |
-| Approval gaps closed | 5 |
-| Approval gaps still open | 7 |
+| Disposable approval-audit database | `sc_init_std_cc9274c9359f`, identity matched, cleanup `removed` |
+| Approval gaps closed | 6 |
+| Approval gaps still open | 6 |
 
 ## Validation evidence
 
 | Result | Tool / evidence | Status |
 | --- | --- | --- |
-| Product fact closure | `make verify.product.fact_closure.orm`; exactly one selector, `database_installation` and `installed_facts_to_generated_contract`; empty-group rejection, active-reviewer positive path and rollback verified | PASS, 1 |
-| Approval audit unit | `make verify.init_data.approval_audit.unit`; includes missing, persisted-review, inactive-reviewer, failed-rollback and uncleaned-runtime counterexamples for G-004 | PASS, 17 |
-| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; empty rejection, active acceptance, zero rejected reviews and rollback verified; disposable database removed | PASS, 1 probe |
-| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 17 |
+| Product fact closure | `make verify.product.fact_closure.orm`; exactly one selector, `database_installation` and `installed_facts_to_generated_contract`; G-004 and G-005 positive, negative and rollback paths verified | PASS, 1 |
+| Approval audit unit | `make verify.init_data.approval_audit.unit`; includes incomplete and failed-rollback counterexamples for G-004 and G-005 | PASS, 18 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; G-004 rejection/acceptance and G-005 revision/immutability/new-submission facts verified; disposable database removed | PASS, 2 probes |
+| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 18 |
 | Generated reports | `make ci.generated_evidence.preflight` | PASS, 18 |
 | Incremental iteration | `make ci.local.iteration` | PASS |
 

@@ -8,11 +8,13 @@
     "docs/ops/iterations/init_data_04c_approval_reviewer_guard_20261216.md",
     "addons/smart_construction_core/models/support/__init__.py",
     "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+    "addons/smart_construction_core/models/support/approval_policy.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "scripts/audit/approval_authority_audit.py",
     "scripts/audit/test_approval_authority_audit.py",
     "docs/audit/init_data_04c/approval_authority_audit.md",
     "docs/audit/init_data_04c/approval_authority_matrix.json",
+    "docs/audit/init_data_04c/approval_configuration_surface.csv",
     "docs/audit/init_data_04c/approval_execution_closure.csv",
     "docs/audit/init_data_04c/approval_gap_register.csv",
     "docs/audit/init_data_04c/approval_runtime_behavior.csv",
@@ -58,6 +60,7 @@
       "kind": "runtime",
       "inputs": [
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
       ],
       "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
@@ -83,6 +86,7 @@
       "kind": "offline",
       "inputs": [
         "scripts/audit/approval_authority_audit.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
         "docs/audit/init_data_04c",
         "docs/audit/init_data_04b/role_authority_matrix.json",
@@ -94,6 +98,7 @@
       "kind": "runtime",
       "inputs": [
         "scripts/audit/approval_authority_audit.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
         "addons/smart_construction_core/data",
         "addons/smart_construction_core/security/sc_role_groups.xml",
@@ -105,7 +110,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Review the clean topic diff, commit the P1/P4 batch, push through make pr.push, create the PR, then read the exact-head four required CI results; do not merge without current checks and independent review.",
+  "next_exact_step": "Hold the local G-005 commit while mainline performance remediation is pending; when main is stable, sync it into this branch, push both approval-safety commits together, update PR #1277 and rerun exact-head checks before integration.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

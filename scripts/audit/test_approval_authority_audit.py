@@ -402,6 +402,78 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unremoved_runtime["cleanup"] = "failed"
         self.assertEqual(guard_gap(unremoved_runtime)["status"], "GAP")
 
+    def test_in_flight_definition_gap_requires_revision_runtime_evidence(self):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_probe = {
+            "revision_created": True,
+            "old_definition_deactivated": True,
+            "new_definition_active": True,
+            "old_semantics_preserved": True,
+            "step_points_to_revision": True,
+            "pending_review_definition_preserved": True,
+            "pending_review_group_preserved": True,
+            "pending_reviewer_preserved": True,
+            "new_reviewer_group_changed": True,
+            "new_submission_uses_revision": True,
+            "rollback_verified": True,
+        }
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "in_flight_definition": base_probe,
+        }
+
+        def snapshot_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {row["gap_id"]: row for row in gaps}["G-005"]
+
+        self.assertEqual(snapshot_gap(base_runtime)["status"], "CLOSED")
+        self.assertEqual(
+            audit.build_runtime_behavior(base_runtime)[10][
+                "verification_status"
+            ],
+            "VERIFIED",
+        )
+        missing_probe = deepcopy(base_runtime)
+        missing_probe.pop("in_flight_definition")
+        self.assertEqual(snapshot_gap(missing_probe)["status"], "GAP")
+        reused_definition = deepcopy(base_runtime)
+        reused_definition["in_flight_definition"]["revision_created"] = False
+        self.assertEqual(snapshot_gap(reused_definition)["status"], "GAP")
+        mutated_old = deepcopy(base_runtime)
+        mutated_old["in_flight_definition"]["old_semantics_preserved"] = False
+        self.assertEqual(snapshot_gap(mutated_old)["status"], "GAP")
+        old_selected_for_new = deepcopy(base_runtime)
+        old_selected_for_new["in_flight_definition"][
+            "new_submission_uses_revision"
+        ] = False
+        self.assertEqual(snapshot_gap(old_selected_for_new)["status"], "GAP")
+        unrolled_back = deepcopy(base_runtime)
+        unrolled_back["in_flight_definition"]["rollback_verified"] = False
+        self.assertEqual(snapshot_gap(unrolled_back)["status"], "GAP")
+
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             old_output = audit.OUTPUT_DIR

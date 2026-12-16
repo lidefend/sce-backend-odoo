@@ -186,20 +186,33 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_0d11f7317c38",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_0d11f7317c38/capture.log",
-  "capture_log_sha256": "2db917eac982af5b4079247bc8d9bc88f0489e0db511afff88ae2c110d707091",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_cc9274c9359f",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_cc9274c9359f/capture.log",
+  "capture_log_sha256": "1024f0a2c20c82cc3d93b924f61798df453989f4e50e1446da9085f60a29cce4",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "database": "sc_init_std_0d11f7317c38",
+  "database": "sc_init_std_cc9274c9359f",
   "database_identity": {
-    "expected_database": "sc_init_std_0d11f7317c38",
+    "expected_database": "sc_init_std_cc9274c9359f",
     "matched": true,
-    "observed_database": "sc_init_std_0d11f7317c38"
+    "observed_database": "sc_init_std_cc9274c9359f"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
-  "install_log_sha256": "10b97aec6f67ae3ea16f437ca6dfcca3c4e7f6905fa09bedf9f4000d7c6054d7",
+  "in_flight_definition": {
+    "new_definition_active": true,
+    "new_reviewer_group_changed": true,
+    "new_submission_uses_revision": true,
+    "old_definition_deactivated": true,
+    "old_semantics_preserved": true,
+    "pending_review_definition_preserved": true,
+    "pending_review_group_preserved": true,
+    "pending_reviewer_preserved": true,
+    "revision_created": true,
+    "rollback_verified": true,
+    "step_points_to_revision": true
+  },
+  "install_log_sha256": "f09d182598115d609a06827a331cc6974942e7b8a290745d74d6d975a9349362",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1298,7 +1311,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "64d94e5df881cef3229543f58f822f37637b0eb56a9eae5f84a301dcadff0f5a",
+  "installed_source_digest": "aed672a34e33434d3b83c65557b5da48d8ec5f5086568dd1cd1e3da26eb1dff7",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",

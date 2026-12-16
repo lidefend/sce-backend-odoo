@@ -61,6 +61,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), scope['source_sha256'][path])
         self._assert_standard_approval_initialization_facts()
         self._assert_approval_reviewer_guard()
+        self._assert_in_flight_approval_definition_stability()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -1711,6 +1712,111 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'smart_construction_core.group_sc_cap_executive_approver'
             ).sudo().users.ids),
             original_group_users,
+        )
+
+    def _assert_in_flight_approval_definition_stability(self):
+        Policy = self.env['sc.approval.policy'].sudo()
+        old_scope = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        new_scope = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_manager'
+        ).sudo()
+        original_users = {
+            old_scope.id: set(old_scope.users.ids),
+            new_scope.id: set(new_scope.users.ids),
+        }
+        probe_code = 'init_data_04c_in_flight_definition_probe'
+        with self.env.cr.savepoint() as revision_fixture:
+            old_scope.write({'users': [(6, 0, [])]})
+            new_scope.write({'users': [(6, 0, [])]})
+            admin = self.env.ref('base.user_admin').sudo()
+            old_scope.write({'users': [(4, admin.id)]})
+            policy = Policy.create({
+                'name': '审批中规则修订检查',
+                'code': probe_code,
+                'target_model': 'project.project',
+                'company_id': self.env.company.id,
+                'approval_required': True,
+                'mode': 'single',
+                'step_ids': [(0, 0, {
+                    'name': '原审批步骤',
+                    'approval_scope_key': 'executive',
+                })],
+            })
+            step = policy.step_ids
+            old_definition = step.tier_definition_id
+            first_project = self.env['project.project'].sudo().create({
+                'name': '审批中修订前项目',
+                'company_id': self.env.company.id,
+            })
+            first_review = first_project.request_validation()
+            self.assertEqual(first_review.definition_id, old_definition)
+            old_snapshot = old_definition.read([
+                'name',
+                'reviewer_group_id',
+                'definition_domain',
+                'approve_sequence',
+                'server_action_id',
+                'rejected_server_action_id',
+            ])[0]
+
+            new_scope.write({'users': [(4, admin.id)]})
+            step.write({
+                'name': '修订后审批步骤',
+                'approval_scope_key': 'finance_manager',
+            })
+            new_definition = step.tier_definition_id
+            self.assertNotEqual(new_definition, old_definition)
+            self.assertFalse(old_definition.active)
+            self.assertTrue(new_definition.active)
+            self.assertEqual(
+                old_definition.read([
+                    'name',
+                    'reviewer_group_id',
+                    'definition_domain',
+                    'approve_sequence',
+                    'server_action_id',
+                    'rejected_server_action_id',
+                ])[0],
+                old_snapshot,
+            )
+            self.assertEqual(
+                first_review.definition_id,
+                old_definition,
+            )
+            self.assertEqual(
+                first_review.reviewer_group_id,
+                old_scope,
+            )
+            self.assertIn(admin, first_review.reviewer_ids)
+            self.assertEqual(
+                new_definition.reviewer_group_id,
+                new_scope,
+            )
+
+            second_project = self.env['project.project'].sudo().create({
+                'name': '审批中修订后项目',
+                'company_id': self.env.company.id,
+            })
+            second_review = second_project.request_validation()
+            self.assertEqual(second_review.definition_id, new_definition)
+            self.assertEqual(second_review.reviewer_group_id, new_scope)
+            self.assertIn(admin, second_review.reviewer_ids)
+            revision_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', '=', probe_code)]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_users[old_scope.id],
+        )
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_finance_manager'
+            ).sudo().users.ids),
+            original_users[new_scope.id],
         )
 
     def _assert_default_disabled_submission_flows(self):

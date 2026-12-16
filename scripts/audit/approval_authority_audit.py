@@ -2656,6 +2656,7 @@ def build_runtime_behavior(
     policy = _relative(POLICY_MODEL)
     reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
     reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
+    in_flight_definition_closed = _in_flight_definition_runtime_verified(runtime)
     reviewer_guard_row = (
         "tier.validation rejects a group step with no active reviewer before creating tier.review",
         "blocked before an unreviewable task can be created",
@@ -2668,6 +2669,19 @@ def build_runtime_behavior(
         "GAP",
         f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
         "G-004",
+    )
+    in_flight_definition_row = (
+        "sync creates a new definition revision for future submissions while leaving the old definition's reviewer, domain and callback semantics unchanged",
+        "in-flight reviews retain their original authority; new submissions use the current configuration",
+        "VERIFIED",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def _tier_definition_semantics_changed')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}",
+        "",
+    ) if in_flight_definition_closed else (
+        "sync_tier_definitions updates the existing tier.definition referenced by tier.review; reviewer_group_id is related to that mutable definition",
+        "in-flight reviewer assignment can change",
+        "GAP",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}",
+        "G-005",
     )
     rows = [
         (
@@ -2759,11 +2773,7 @@ def build_runtime_behavior(
         (
             "A11",
             "审批中修改审批规则",
-            "sync_tier_definitions updates the existing tier.definition referenced by tier.review; reviewer_group_id is related to that mutable definition",
-            "in-flight reviewer assignment can change",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'step.tier_definition_id.sudo().write(vals)')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}",
-            "G-005",
+            *in_flight_definition_row,
         ),
         (
             "A12",
@@ -3023,6 +3033,38 @@ def _reviewer_guard_runtime_verified(
     )
 
 
+def _in_flight_definition_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require immutable in-flight semantics and a fresh submission revision."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("in_flight_definition")
+    if not isinstance(probe, dict):
+        return False
+    return all(
+        probe.get(key) is True
+        for key in (
+            "revision_created",
+            "old_definition_deactivated",
+            "new_definition_active",
+            "old_semantics_preserved",
+            "step_points_to_revision",
+            "pending_review_definition_preserved",
+            "pending_review_group_preserved",
+            "pending_reviewer_preserved",
+            "new_reviewer_group_changed",
+            "new_submission_uses_revision",
+            "rollback_verified",
+        )
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3137,6 +3179,7 @@ def build_gap_register(
         purchase_role_has_source and purchase_role_runtime_verified
     )
     reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
+    in_flight_definition_closed = _in_flight_definition_runtime_verified(runtime)
     gaps = [
         {
             "gap_id": "G-001",
@@ -3221,18 +3264,27 @@ def build_gap_register(
         {
             "gap_id": "G-005",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if in_flight_definition_closed else "GAP",
             "title": "审批规则同步会原地修改进行中审批所用的 Tier Definition",
             "impacted_business": "all pending tier.review records after configuration change",
             "observed_behavior": (
-                "sync_tier_definitions writes existing step.tier_definition_id; tier.review "
+                "sync creates and links a new definition revision when a live review exists; "
+                "the old definition is removed from future matching without changing its "
+                "reviewer, domain or callback semantics"
+                if in_flight_definition_closed
+                else "sync_tier_definitions writes existing step.tier_definition_id; tier.review "
                 "reviewer_group_id is related to that mutable definition and reviewer_ids is computed from it"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'step.tier_definition_id.sudo().write(vals)')}|"
+                f"{policy}:{_line_at(POLICY_MODEL, 'def _tier_definition_semantics_changed')}|"
+                f"{policy}:{_line_at(POLICY_MODEL, 'TierDefinition.create(vals)')}|"
                 f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 runtime snapshot design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C approval in-flight definition revision"
+                if in_flight_definition_closed
+                else "INIT-DATA-04C-02 runtime snapshot design"
+            ),
         },
         {
             "gap_id": "G-006",
@@ -4923,7 +4975,14 @@ probe_group = env.ref(
     "smart_construction_core.group_sc_cap_executive_approver"
 ).sudo()
 probe_group_users_before = set(probe_group.users.ids)
+probe_finance_group = env.ref(
+    "smart_construction_core.group_sc_cap_finance_manager"
+).sudo()
+probe_finance_group_users_before = set(probe_finance_group.users.ids)
 review_count_before = env["tier.review"].sudo().search_count([])
+tier_definition_count_before = env["tier.definition"].sudo().with_context(
+    active_test=False
+).search_count([])
 reviewer_guard = {
     "empty_group_rejected": False,
     "empty_group_error": "",
@@ -4933,10 +4992,23 @@ reviewer_guard = {
     "active_reviewer_active_count": 0,
     "rollback_verified": False,
 }
+in_flight_definition = {
+    "revision_created": False,
+    "old_definition_deactivated": False,
+    "new_definition_active": False,
+    "old_semantics_preserved": False,
+    "step_points_to_revision": False,
+    "pending_review_definition_preserved": False,
+    "pending_review_group_preserved": False,
+    "pending_reviewer_preserved": False,
+    "new_reviewer_group_changed": False,
+    "new_submission_uses_revision": False,
+    "rollback_verified": False,
+}
 probe_savepoint = env.cr.savepoint()
 try:
     probe_group.write({"users": [(6, 0, [])]})
-    env["sc.approval.policy"].sudo().create({
+    probe_policy = env["sc.approval.policy"].sudo().create({
         "name": "Approval reviewer guard runtime probe",
         "code": probe_code,
         "target_model": "project.project",
@@ -4975,6 +5047,72 @@ try:
     reviewer_guard["active_reviewer_active_count"] = len(
         reviewer_ids.filtered("active")
     )
+
+    probe_step = probe_policy.step_ids
+    old_definition = probe_step.tier_definition_id.sudo()
+    old_semantics_before = {
+        "name": str(old_definition.name or ""),
+        "reviewer_group_id": old_definition.reviewer_group_id.id or 0,
+        "definition_domain": str(old_definition.definition_domain or ""),
+        "approve_sequence": bool(old_definition.approve_sequence),
+        "server_action_id": old_definition.server_action_id.id or 0,
+        "rejected_server_action_id": (
+            old_definition.rejected_server_action_id.id or 0
+        ),
+    }
+    probe_finance_group.write({"users": [(4, admin.id)]})
+    probe_step.write({
+        "name": "Approval reviewer guard revised step",
+        "approval_scope_key": "finance_manager",
+    })
+    new_definition = probe_step.tier_definition_id.sudo()
+    old_semantics_after = {
+        "name": str(old_definition.name or ""),
+        "reviewer_group_id": old_definition.reviewer_group_id.id or 0,
+        "definition_domain": str(old_definition.definition_domain or ""),
+        "approve_sequence": bool(old_definition.approve_sequence),
+        "server_action_id": old_definition.server_action_id.id or 0,
+        "rejected_server_action_id": (
+            old_definition.rejected_server_action_id.id or 0
+        ),
+    }
+    pending_review = created_reviews[:1]
+    revised_project = env["project.project"].sudo().create({
+        "name": "Revised definition probe",
+        "company_id": env.company.id,
+    })
+    revised_reviews = revised_project.request_validation()
+    in_flight_definition.update({
+        "revision_created": new_definition.id != old_definition.id,
+        "old_definition_deactivated": not bool(old_definition.active),
+        "new_definition_active": bool(new_definition.active),
+        "old_semantics_preserved": old_semantics_before == old_semantics_after,
+        "step_points_to_revision": probe_step.tier_definition_id == new_definition,
+        "pending_review_definition_preserved": (
+            bool(pending_review)
+            and pending_review.definition_id == old_definition
+        ),
+        "pending_review_group_preserved": (
+            bool(pending_review)
+            and pending_review.reviewer_group_id == probe_group
+        ),
+        "pending_reviewer_preserved": (
+            bool(pending_review)
+            and admin in pending_review.reviewer_ids
+        ),
+        "new_reviewer_group_changed": (
+            new_definition.reviewer_group_id == probe_finance_group
+        ),
+        "new_submission_uses_revision": (
+            bool(revised_reviews)
+            and all(
+                review.definition_id == new_definition
+                and review.reviewer_group_id == probe_finance_group
+                and admin in review.reviewer_ids
+                for review in revised_reviews
+            )
+        ),
+    })
 finally:
     probe_savepoint.rollback()
     env.invalidate_all()
@@ -4988,6 +5126,15 @@ reviewer_guard["rollback_verified"] = (
     ]) == 0
     and set(post_group.users.ids) == probe_group_users_before
     and env["tier.review"].sudo().search_count([]) == review_count_before
+)
+post_finance_group = env.ref(
+    "smart_construction_core.group_sc_cap_finance_manager"
+).sudo()
+in_flight_definition["rollback_verified"] = (
+    set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
 )
 
 summary = {
@@ -5024,6 +5171,7 @@ payload = {
     "installed_business_roles": installed_business_roles,
     "tier_definitions": tier_definitions,
     "reviewer_guard": reviewer_guard,
+    "in_flight_definition": in_flight_definition,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(
