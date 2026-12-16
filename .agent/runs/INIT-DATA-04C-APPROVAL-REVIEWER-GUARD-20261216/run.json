@@ -86,7 +86,14 @@
         "task": "只消费后端诊断与资格事实，支持未启用草稿编辑并原子保存"
       },
       "same_run": true,
-      "candidate_binding": "pending exact committed source identity"
+      "candidate_binding": {
+        "source_commit": "c3a83caa2307e5bee552c7bea203f70fdc0cc9be",
+        "backend_receipt": ".runtime/agent-runs/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216/approval_configuration_targets.json",
+        "backend_log": ".runtime/init-data-04b-paired-config-c3a83caa2.log",
+        "frontend_consumption_check": "verify.business_config.approval_targets.unit",
+        "frontend_cases": 20,
+        "backend_cases": 36
+      }
     }
   ],
   "validation_baseline": {
@@ -205,7 +212,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run affected local iteration and generated-evidence checks, then commit the 04B implementation and register exact backend/frontend pairing identity before pushing PR #1277; keep main synchronization and merge blocked.",
+  "next_exact_step": "Push the committed 04B candidate through the governed PR entry and read the exact-head checks for PR #1277; keep main synchronization and merge blocked.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

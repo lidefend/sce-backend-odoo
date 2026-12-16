@@ -318,7 +318,10 @@ selected.
 
 The backend diagnostic contract and frontend `businessConfigSurface`
 consumption are registered as one paired task in the same active run. The
-candidate pairing identity is recorded after the source commit is created.
+candidate pairing identity is source commit
+`c3a83caa2307e5bee552c7bea203f70fdc0cc9be`; both sides are bound to the
+same-candidate `verify.business_config.approval_targets.unit` receipt with 36
+backend cases and 20 frontend-consumption cases.
 
 ## 04D-02 read-only fact and contract design
 
