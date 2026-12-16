@@ -1,6 +1,7 @@
 """Read-only PERF-09 experiments in the disposable acceptance fixture."""
 from collections import Counter
 from contextlib import ExitStack
+from copy import deepcopy
 from functools import wraps
 import json
 import os
@@ -9,6 +10,7 @@ from unittest.mock import patch
 
 from odoo import api
 from odoo.addons.smart_core.app_config_engine.services.assemblers import page_assembler
+from odoo.addons.smart_core.app_config_engine.services.native_parse_service import NativeParseService
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.relation_action_authority import _relation_fields
 from odoo.addons.smart_core.core.view_orchestrator import ViewOrchestrator
@@ -78,7 +80,19 @@ def payment_scope(shell):
     }
 
 
-def read_dialogs(actor, mode):
+def identity(env, *parts):
+    return json.dumps(
+        [env.cr.dbname, env.uid, env.su, dict(env.context), parts],
+        sort_keys=True, separators=(",", ":"),
+    )
+
+
+def read_dialogs(actor, mode, substitutions=None):
+    saved = substitutions or {"e1": {}, "e2": {}, "e3": {}}
+    hits = Counter()
+    misses = Counter()
+    collect = mode == "seed"
+
     cursor = actor.cr
     dialogs = []
     phase_stack = []
@@ -92,6 +106,38 @@ def read_dialogs(actor, mode):
     assembler_dialog = ASSEMBLER._build_relation_search_dialog_contract
     assembler_field = ASSEMBLER._build_relation_entry_for_field
     parse = parser_type._get_and_parse_view
+    parse_structure = NativeParseService.parse_with_primary_parser
+    dispatch_source = UiContractV2Handler._dispatch_native_surface_source
+
+    def use_fixture(stage, key, compute):
+        if mode == stage:
+            if key in saved[stage]:
+                hits[stage] += 1
+                return deepcopy(saved[stage][key])
+            misses[stage] += 1
+        output = compute()
+        if collect:
+            saved[stage][key] = deepcopy(output)
+        return output
+
+    def tree_or_form(service, model, view_type, *, view_data=None, force_fallback=False):
+        owner_env = service.owner.env
+        # Native arch/fields and toolbar remain live. Skip only parsing an
+        # already verified form with the same source inputs and subject.
+        compute = lambda: parse_structure(
+            service, model, view_type, view_data=view_data, force_fallback=force_fallback,
+        )
+        if model != "payment.request" or view_type != "form" or not (collect or mode == "e2"):
+            return compute()
+        data = {key: value for key, value in (view_data or {}).items() if key != "_arch_root"}
+        return use_fixture("e2", identity(owner_env, model, view_type, force_fallback, data), compute)
+
+    def dispatch(source_env, super_env, ui_params, *, carrier=None):
+        compute = lambda: dispatch_source(source_env, super_env, ui_params, carrier=carrier)
+        if not (collect or mode == "e3"):
+            return compute()
+        key = identity(source_env, super_env.uid, super_env.su, dict(super_env.context), ui_params)
+        return use_fixture("e3", key, compute)
 
     def field(assembler, name, *args, **kwargs):
         nonlocal current_field
@@ -113,7 +159,11 @@ def read_dialogs(actor, mode):
         current_dialog = row
         measured = start(cursor)
         try:
-            result = assembler_dialog(assembler, relation, model_name)
+            if collect or mode == "e1":
+                result = use_fixture("e1", identity(assembler.env, relation, model_name),
+                                     lambda: assembler_dialog(assembler, relation, model_name))
+            else:
+                result = assembler_dialog(assembler, relation, model_name)
             row.update(delta(cursor, measured))
             row["columns"] = len(result.get("columns") or [])
             row["read_fields"] = len(result.get("read_fields") or [])
@@ -165,6 +215,7 @@ def read_dialogs(actor, mode):
         "scene_key": SCENE,
         "create_initialization": True,
         "view_type": "form",
+        "render_profile": "create",
         "client_type": "web_pc",
         "delivery_profile": "full",
         "accepted_contract_versions": ["2.7.x"],
@@ -184,6 +235,10 @@ def read_dialogs(actor, mode):
             (parser_type, "_serialize_odoo_view", "original_view_serialize"),
         ):
             stack.enter_context(observe(owner, name, label))
+        if collect or mode == "e2":
+            stack.enter_context(patch.object(NativeParseService, "parse_with_primary_parser", tree_or_form))
+        if collect or mode == "e3":
+            stack.enter_context(patch.object(UiContractV2Handler, "_dispatch_native_surface_source", staticmethod(dispatch)))
         if mode == "compact_tree":
             stack.enter_context(patch.object(parser_type, "_get_and_parse_view", without_tree_wrappers))
         stack.enter_context(patch.object(ASSEMBLER, "_build_relation_entry_for_field", field))
@@ -196,12 +251,27 @@ def read_dialogs(actor, mode):
         raise ValueError(f"Create initialization failed in {mode}")
     for row in dialogs:
         row["full_columns"] = projections.get(row["model"])
-    return payload, {"handler": elapsed, "dialogs": dialogs, "suppressed_calls": dict(Counter(suppressed))}, originals
+    return payload, {
+        "handler": elapsed, "dialogs": dialogs, "suppressed_calls": dict(Counter(suppressed)),
+        "replay_hits": dict(hits), "replay_misses": dict(misses),
+    }, originals
 
 
 def survey_contract(payload):
     snapshots = []
-    for node in _relation_fields(payload):
+    visible = {id(node) for node in _relation_fields(payload)}
+    statuses = {
+        row.get("widgetId"): row for row in (payload.get("statusContract") or {}).get("widgetStatus") or []
+    }
+
+    def fields(nodes):
+        for node in nodes or []:
+            if node.get("type") == "field":
+                yield node
+            else:
+                yield from fields(node.get("children"))
+
+    for node in fields((payload.get("layoutContract") or {}).get("containerTree")):
         info = node.get("fieldInfo") or {}
         descriptor = info.get("relation_entry") or info.get("relationEntry") or {}
         context = info.get("relationContext") or {}
@@ -213,6 +283,9 @@ def survey_contract(payload):
         snapshots.append({
             "field": field, "type": info.get("type"), "model": descriptor.get("relation_model"),
             "read": descriptor.get("can_read"), "dialog": bool(presentation),
+            "visible_branch": id(node) in visible, "static_invisible": node.get("invisible") is True,
+            "readonly": statuses.get(node.get("widgetId"), {}).get("readonly"),
+            "status": statuses.get(node.get("widgetId"), {}).get("mode"),
             "execution": execution.get("available"), "reason": execution.get("reason_code"),
         })
     return snapshots
@@ -261,7 +334,32 @@ def audit(registry, uid, context):
             "before": survey_contract(reference),
             "after": survey_contract(omitted),
         }
-    return {"runs": results, "parity": parity, "lazy_presentation": lazy}
+    substitutions = {"e1": {}, "e2": {}, "e3": {}}
+    with registry.cursor() as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        actor = api.Environment(cursor, uid, dict(context), su=False)
+        read_dialogs(actor, "seed", substitutions)
+        cursor.rollback()
+    paired = []
+    for index in range(5):
+        pair = {}
+        mode_order = ("baseline", "e1", "e2", "e3") if index % 2 == 0 else ("e3", "e2", "e1", "baseline")
+        for mode in mode_order:
+            with registry.cursor() as cursor:
+                cursor.execute("SET TRANSACTION READ ONLY")
+                actor = api.Environment(cursor, uid, dict(context), su=False)
+                payload, cost, _ = read_dialogs(actor, mode, substitutions)
+                pair[mode] = payload, cost
+                cursor.rollback()
+        paired.append({
+            mode: {**cost, "diff_paths": [".".join(path) for path in changed(pair["baseline"][0], payload)]}
+            for mode, (payload, cost) in pair.items()
+        })
+    return {
+        "runs": results, "parity": parity, "lazy_presentation": lazy,
+        "replay_key_counts": {stage: len(values) for stage, values in substitutions.items()},
+        "paired_handler_replay": paired,
+    }
 
 
 if env.cr.dbname != "sc_frontend_acceptance":
