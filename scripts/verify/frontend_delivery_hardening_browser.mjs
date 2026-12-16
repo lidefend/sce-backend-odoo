@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
 import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
-import { measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
+import { dispatcherTiming, measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
 import {
   evaluatePerformanceAttempt,
@@ -61,6 +61,7 @@ const TARGETS = JSON.parse(process.env.FRONTEND_DELIVERY_HARDENING_TARGETS_JSON 
 const SCREENSHOTS = path.join(OUT, 'screenshots');
 const TRACES = path.join(OUT, 'traces');
 const PERF_ONLY = process.env.DELIVERY_HARDENING_PERF_ONLY === '1';
+const READINESS_DIAGNOSTICS = process.env.DELIVERY_HARDENING_READINESS_DIAGNOSTICS === '1';
 const SKIP_PERF = process.env.DELIVERY_HARDENING_SKIP_PERF === '1';
 const PAYMENT_REQUEST_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC === '1';
 const PERF_BASELINE_CAPTURE = process.env.DELIVERY_HARDENING_BASELINE_CAPTURE === '1';
@@ -838,13 +839,15 @@ async function measureProjectIntake(browser, role, samples) {
         await menu.waitFor({ state: 'visible', timeout: 45000 });
         const clickMark = `${scenario}-menu-click`;
         const frameReadyMark = `${scenario}-frame-ready`;
-        await menu.evaluate((element, { clickMark, frameReadyMark }) => {
+        await menu.evaluate((element, { clickMark, frameReadyMark, readinessDiagnostics }) => {
           const visible = (node) => {
             const bounds = node.getBoundingClientRect();
             return bounds.width > 0 && bounds.height > 0 && getComputedStyle(node).visibility === 'visible';
           };
           element.addEventListener('click', () => {
             performance.mark(clickMark);
+            const observed = readinessDiagnostics ? { name: null, submit: null } : null;
+            if (observed) window.__sceIntakeReadyProbe = observed;
             const deadline = performance.now() + 45000;
             const recordReadyFrame = (frameTime) => {
               const forms = document.querySelectorAll('[data-semantic-component="ContractFormPage"][data-state="ok"]');
@@ -852,9 +855,17 @@ async function measureProjectIntake(browser, role, samples) {
                 if (!visible(form)) continue;
                 const editableName = Array.from(form.querySelectorAll(
                   '[data-field-name="name"] input:not([readonly]):not([disabled])',
-                )).some(visible);
-                const create = Array.from(form.querySelectorAll('button')).some((button) =>
+                )).find(visible);
+                const create = Array.from(form.querySelectorAll('button')).find((button) =>
                   (button.getAttribute('aria-label') || button.textContent).trim() === '创建项目' && visible(button));
+                if (observed) {
+                  for (const [key, control] of [['name', editableName], ['submit', create]]) {
+                    if (control && !observed[key]) {
+                      observed[key] = control;
+                      performance.mark(`${clickMark}-${key}-visible`);
+                    }
+                  }
+                }
                 if (editableName && create) {
                   performance.mark(frameReadyMark);
                   return;
@@ -864,13 +875,17 @@ async function measureProjectIntake(browser, role, samples) {
             };
             requestAnimationFrame(recordReadyFrame);
           }, { capture: true, once: true });
-        }, { clickMark, frameReadyMark });
+        }, { clickMark, frameReadyMark, readinessDiagnostics: READINESS_DIAGNOSTICS });
         let readyTiming;
+        const driverWaits = {};
         const sample = await measureRuntimeSample(page, async () => {
           await menu.click();
-          await Promise.all([
-            name.waitFor({ state: 'visible', timeout: 45000 }),
-            submit.waitFor({ state: 'visible', timeout: 45000 }),
+          const waitStartedAt = READINESS_DIAGNOSTICS ? performance.now() : null;
+          const nameVisible = name.waitFor({ state: 'visible', timeout: 45000 });
+          const submitVisible = submit.waitFor({ state: 'visible', timeout: 45000 });
+          await Promise.all(waitStartedAt === null ? [nameVisible, submitVisible] : [
+            nameVisible.then(() => { driverWaits.name_wait_ms = Math.round(performance.now() - waitStartedAt); }),
+            submitVisible.then(() => { driverWaits.submit_wait_ms = Math.round(performance.now() - waitStartedAt); }),
           ]);
           readyTiming = await page.evaluate((mark) => {
             const click = performance.getEntriesByName(mark, 'mark').at(-1);
@@ -887,6 +902,50 @@ async function measureProjectIntake(browser, role, samples) {
           const frame = performance.getEntriesByName(mark, 'mark').at(-1);
           return frame ? Math.round(frame.startTime - start) : null;
         }, { mark: frameReadyMark, start: readyTiming.click });
+        if (READINESS_DIAGNOSTICS) {
+          let nameInput;
+          let createButton;
+          try {
+            [[nameInput], [createButton]] = await Promise.all([name.elementHandles(), submit.elementHandles()]);
+            sample.readiness_diagnostics = {
+              ...driverWaits,
+              ...(await page.evaluate(({ mark, start, duration, nameInput, createButton }) => {
+                const observed = window.__sceIntakeReadyProbe;
+                delete window.__sceIntakeReadyProbe;
+                const firstVisible = (key) => {
+                  const event = performance.getEntriesByName(`${mark}-${key}-visible`, 'mark').at(-1);
+                  return event ? Math.round(event.startTime - start) : null;
+                };
+                let longTasks = null;
+                if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+                  const observer = new PerformanceObserver(() => {});
+                  observer.observe({ type: 'longtask', buffered: true });
+                  longTasks = observer.takeRecords()
+                    .filter(entry => entry.startTime < start + duration && entry.startTime + entry.duration > start)
+                    .map(entry => ({
+                      start_ms: Math.round(entry.startTime - start),
+                      duration_ms: Math.round(entry.duration),
+                    }));
+                  observer.disconnect();
+                }
+                return {
+                  name_first_visible_ms: firstVisible('name'),
+                  submit_first_visible_ms: firstVisible('submit'),
+                  name_first_node_detached: observed?.name ? !observed.name.isConnected : null,
+                  submit_first_node_detached: observed?.submit ? !observed.submit.isConnected : null,
+                  submit_browser_and_driver_match: observed?.submit && createButton ? observed.submit === createButton : null,
+                  submit_disabled: createButton?.matches(':disabled, [aria-disabled="true"]') ?? null,
+                  long_tasks: longTasks,
+                };
+              }, { mark: clickMark, start: readyTiming.click, duration: readyTiming.duration, nameInput, createButton })),
+              name_editable: nameInput ? await nameInput.isEditable().catch(() => null) : null,
+            };
+          } catch {
+            sample.readiness_diagnostics = { ...driverWaits, status: 'unavailable' };
+          } finally {
+            await Promise.allSettled([nameInput?.dispose(), createButton?.dispose()]);
+          }
+        }
         for (const request of sample.requests) {
           if (request.browser_started_epoch_ms === null || request.browser_started_epoch_ms === undefined) continue;
           const requestStart = Math.round(request.browser_started_epoch_ms - readyTiming.epoch);
@@ -1560,6 +1619,7 @@ async function main() {
         if (!row || !captureFormOpenRequests) return;
         row.status = response.status();
         row.duration_ms = Date.now() - row.started_at;
+        row.server_stages_ms = dispatcherTiming(response.headers()['server-timing']);
       };
       page.on('request', onFormOpenRequest);
       page.on('response', onFormOpenResponse);

@@ -15,6 +15,11 @@ on:
         required: false
         type: boolean
         default: false
+      performance_readiness_diagnostics:
+        description: "Collect project intake readiness attribution on a diagnostic branch"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +54,7 @@ jobs:
       CI_PROJECT_NAME: sc-fe-release-${{ github.run_id }}-${{ github.run_attempt }}
       CANDIDATE_REQUESTED: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
       PAYMENT_REQUEST_DIAGNOSTIC: ${{ inputs.payment_request_diagnostic && '1' || '0' }}
+      DELIVERY_HARDENING_READINESS_DIAGNOSTICS: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && inputs.performance_readiness_diagnostics && '1' || '0' }}
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}

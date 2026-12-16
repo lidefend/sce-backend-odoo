@@ -456,10 +456,34 @@ class IntentDispatcher(http.Controller):
                     if status < 400:
                         status = status if status and status >= 400 else 500
 
+            # Export numeric durations for successful reads without exposing
+            # cache identity, record data or request parameters.
+            handler_times = []
+            if status < 400 and isinstance(result, dict):
+                meta = result.get("meta") or {}
+                if intent_name == "ui.contract.v2":
+                    stages = (meta.get("projection_cache") or {}).get("stages_ms") or {}
+                    fields = (
+                        "authority_and_cache_lookup", "source_projection",
+                        "v2_projection_and_seal", "scene_delivery_binding",
+                    )
+                    handler_times = [("contract_" + key, stages.get(key)) for key in fields]
+                    scene_times = meta.get("scene_entry_timing_ms") or {}
+                    handler_times.extend(("scene_" + key, scene_times.get(key)) for key in (
+                        "declaration_registry", "published_route_authority",
+                        "native_delegate_resolution", "native_target_binding",
+                    ))
+            handler_times = [(key, duration) for key, duration in handler_times
+                             if type(duration) in (int, float) and 0 <= duration < float("inf")]
+
             if status == 304:
                 # 304 必须空体，但要带 ETag/CORS 头
                 resp = request.make_response("", status=304)
                 resp.headers.update(headers)
+                mark_phase("conditional_response")
+                resp.headers["Server-Timing"] = ", ".join(
+                    f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times + handler_times
+                )
                 return resp
 
             # Successful requests commit once in Odoo service.model.retrying,
@@ -470,10 +494,9 @@ class IntentDispatcher(http.Controller):
             mark_phase("response_policy_transaction")
             response = request.make_json_response(result, status=status, headers=headers)
             mark_phase("json_response")
-            # Normal JSON path only: numeric execution timings, no payload or identity.
             # This excludes Odoo ingress/worker waiting and socket transmission.
             response.headers["Server-Timing"] = ", ".join(
-                f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times
+                f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times + handler_times
             )
             return response
         except NamespaceError as e:

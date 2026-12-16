@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-RELEASE-PERFORMANCE-PROBES-20261216",
+    "title": "Mainline release performance diagnosis",
+    "status": "active",
+    "formal_product_layer": "P4 verification and P0 request timing",
+    "layer_target": "Project intake readiness and payment create request attribution",
+    "module": [
+      "frontend release probe",
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "Mainline release diagnostics",
+    "objective": "Capture numeric timing evidence without changing release thresholds or product behavior.",
+    "why_here": "Existing browser evidence separates frame readiness from driver confirmation but does not attribute individual controls or the payment onchange authority and ORM stages.",
+    "why_not_elsewhere": [
+      "Do not alter business fields, authorization, readiness assertions or acceptance measurement."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/core/intent_router.py",
+        "scripts/verify/test_local_dev_runtime_performance.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "make/ci.mk"
+      ],
+      "product_behavior": "Unchanged"
+    },
+    "acceptance": [
+      "Capture individual readiness and driver timestamps and distinguish authorization from native onchange."
+    ],
+    "exclusions": [
+      "Production deployment and performance qualification policy"
+    ],
+    "rollback": "Revert the probe commits.",
+    "run": ".agent/runs/MAIN-RELEASE-PERFORMANCE-PROBES-20261216/run.json"
+  }
+}

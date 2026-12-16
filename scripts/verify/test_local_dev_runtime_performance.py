@@ -422,11 +422,15 @@ class IntentControllerTimingTests(unittest.TestCase):
             clock[0] += duration
             return result
         ctx = SimpleNamespace()
+        payload = {'intent':'user.view.preference.get', 'params':{}}
+        result = {'ok': True, 'data': {}}
         request = SimpleNamespace(
-            httprequest=SimpleNamespace(headers={}, method='POST', get_json=lambda **kw: {'intent':'user.view.preference.get', 'params':{}}),
+            httprequest=SimpleNamespace(headers={}, method='POST', get_json=lambda **kw: payload),
             session=SimpleNamespace(db='sc_dev_demo'),
             env=SimpleNamespace(cr=SimpleNamespace(dbname='sc_dev_demo')),
-            make_json_response=lambda *a, **kw: step('serialize', .04, response))
+            make_json_response=lambda *a, **kw: step('serialize', .04, response),
+            make_response=lambda body, status: step('empty_response', .001,
+                                                     SimpleNamespace(headers={}, body=body, status=status)))
         from unittest.mock import Mock
         ns = dict(request=request, time=SimpleNamespace(time=lambda:clock[0], perf_counter=lambda:clock[0]),
             get_trace_id=lambda h:'test-trace', _logger=Mock(), _canon_intent=lambda x:x,
@@ -434,9 +438,9 @@ class IntentControllerTimingTests(unittest.TestCase):
             _is_anon_req=lambda h:False,
             RequestContext=SimpleNamespace(from_payload=lambda p:step('auth', .01, ctx)),
             check_intent_permission=lambda c:step('permission', .02, None),
-            route_intent_payload=lambda *a, **kw:step('dispatch', .03, {'ok':True, 'data':{}}),
+            route_intent_payload=lambda *a, **kw:step('dispatch', .03, result),
             _is_response=lambda r:False, _normalize_result_shape=lambda r:r, normalize_result_ok=lambda r:None,
-            _cors_headers=lambda:{}, result_http_status=lambda r:200,
+            _cors_headers=lambda:{}, result_http_status=lambda r:r.get('code', 200),
             _contract_version_for_intent=lambda i:'1', _schema_version_for_intent=lambda i:'1',
             result_is_success=lambda r:True, response_requires_rollback=lambda *a:False, API_VERSION='v1')
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(source), 'exec'), ns)
@@ -448,6 +452,20 @@ class IntentControllerTimingTests(unittest.TestCase):
         self.assertEqual(durations['dispatch'], 30)
         self.assertEqual(durations['json_response'], 40)
         self.assertEqual(sum(durations.values()), 100)
+
+        calls.clear()
+        payload["intent"] = "ui.contract.v2"
+        result.update(code=304, data=None, meta={
+            "etag": "cached",
+            "projection_cache": {"stages_ms": {"authority_and_cache_lookup": 5, "private": 7}},
+        })
+        conditional = ns['handle_intent'](SimpleNamespace())
+        self.assertEqual(calls, ['auth', 'permission', 'dispatch', 'empty_response'])
+        self.assertEqual((conditional.status, conditional.body), (304, ''))
+        self.assertEqual(conditional.headers['ETag'], '"cached"')
+        self.assertIn('conditional_response;dur=1.000', conditional.headers['Server-Timing'])
+        self.assertIn('contract_authority_and_cache_lookup;dur=5.000', conditional.headers['Server-Timing'])
+        self.assertNotIn('private', conditional.headers['Server-Timing'])
 
 
 

@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from time import perf_counter
+
 from typing import Any, Dict, List
 
 from odoo.exceptions import AccessError, MissingError, UserError
@@ -526,6 +528,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
         return [4, 6]
 
     def handle(self, payload=None, ctx=None):
+        self._onchange_timing_ms = {}
         payload = payload or {}
         params = self._collect_params(payload)
 
@@ -595,6 +598,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 raise NativeOnchangeSpecError("changed field absent from view or values")
             env_model.check_field_access_rights("read", list(values))
             authority = None
+            timing_ms = {}
             applied_fields = changed_fields
             fields_with_modifiers = set()
             if report_authorization:
@@ -610,9 +614,13 @@ class ApiOnchangeHandler(BaseIntentHandler):
                     )
                 } & fields_spec.keys()
                 if fields_with_modifiers:
+                    started_at = perf_counter()
                     authority = self._read_onchange_authorization(env_model, params, view_id)
+                    timing_ms["onchange_form_authorization"] = (perf_counter() - started_at) * 1000
                     form, source, write_fields = authority
+                    started_at = perf_counter()
                     _, editable = project_onchange_widget_status(form, source, (), values, write_fields)
+                    timing_ms["onchange_authorized_projection"] = (perf_counter() - started_at) * 1000
                     native_input = {name: value for name, value in values.items() if name in editable}
                     applied_fields = [name for name in changed_fields if name in editable]
                     if not record_id and applied_fields:
@@ -621,6 +629,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
                         # origin, and a non-first call does not fetch defaults.
                         untouched = fields_spec.keys() - native_input.keys()
                         native_input.update(env_model.default_get(sorted(untouched)))
+            native_started_at = None
             if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")
@@ -628,13 +637,17 @@ class ApiOnchangeHandler(BaseIntentHandler):
                     raise NativeOnchangeSpecError("invalid parent initialization values")
                 operation = initialize_native_child if "child_initialization" in params else onchange_native_child
                 block = params["child_initialization"] if "child_initialization" in params else params["child_onchange"]
+                native_started_at = perf_counter()
                 env_model, onchange_result = operation(env_model, values, fields_spec, block, record_id, view=native_view)
             elif authority and changed_fields and not applied_fields:
                 onchange_result = {}
             else:
+                native_started_at = perf_counter()
                 onchange_result = env_model.onchange(
                     native_input if authority else values, applied_fields, fields_spec,
                 )
+            if native_started_at is not None:
+                timing_ms["onchange_native_orm"] = (perf_counter() - native_started_at) * 1000
         except NativeOnchangeSpecError:
             return self._onchange_error(422, "ONCHANGE_SPEC_INVALID", "字段联动声明不完整或无效")
         except (AccessError, MissingError):
@@ -676,14 +689,21 @@ class ApiOnchangeHandler(BaseIntentHandler):
             )
             if fields_with_modifiers:
                 try:
-                    form, source, write_fields = authority or self._read_onchange_authorization(
-                        env_model, params, view_id,
-                    )
+                    if authority:
+                        form, source, write_fields = authority
+                    else:
+                        started_at = perf_counter()
+                        form, source, write_fields = self._read_onchange_authorization(env_model, params, view_id)
+                        timing_ms["onchange_form_authorization"] = (perf_counter() - started_at) * 1000
                     verified_facts = {
                         name: value for name, value in patch.items() if name in fields_spec and name != "id"
                     } if authority else None
+                    started_at = perf_counter()
                     authorized_status, _ = project_onchange_widget_status(
                         form, source, fields_with_modifiers, values, write_fields, verified_facts,
+                    )
+                    timing_ms["onchange_authorized_projection"] = (
+                        timing_ms.get("onchange_authorized_projection", 0) + (perf_counter() - started_at) * 1000
                     )
                 except (AccessError, MissingError):
                     return self._onchange_error(403, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE", "当前表单授权已不可用，请重新加载")
@@ -700,5 +720,6 @@ class ApiOnchangeHandler(BaseIntentHandler):
             },
             "meta": {"model": model, "intent": self.INTENT_TYPE, "version": self.VERSION, "source_authority": self._source_authority_contract(model)},
         }
+        self._onchange_timing_ms = timing_ms
         response = self._with_v2_patch_if_requested(response, params, authorized_status)
         return with_lite_preview_if_requested(response, params, "api_onchange")

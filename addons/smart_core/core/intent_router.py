@@ -182,6 +182,9 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
         mark("handler_run")
         dispatch_result = result
         dispatch_succeeded = execution_result_succeeded(result)
+        if observe is not None and intent == "api.onchange" and dispatch_succeeded:
+            for name, duration in getattr(handler, "_onchange_timing_ms", {}).items():
+                observe(name, duration)
         return result
     finally:
         # 若新开了 cursor：成功请求要提交，否则关闭时会隐式回滚。
