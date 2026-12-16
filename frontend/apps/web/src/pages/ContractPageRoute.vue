@@ -143,9 +143,9 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     return resolved;
   }).catch((error: unknown) => {
     if (!requestOwnsPage()) return null;
+    reusable = false;
     const facts = buildStatusError(error, '业务页面加载失败');
     if (facts.reasonCode === 'REQUEST_CANCELLED' || facts.reasonCode === 'REQUEST_CONTEXT_CHANGED') return null;
-    reusable = false;
     // After bootstrap, the owning renderer presents failures from its own refresh.
     if (!bootstrap.value) routeError.value = facts;
     throw error;

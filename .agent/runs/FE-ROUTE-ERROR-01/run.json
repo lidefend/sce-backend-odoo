@@ -11,7 +11,8 @@
     ".agent/goals/FE-ROUTE-ERROR-01.yaml",
     "docs/ops/iterations/FE-ROUTE-ERROR-01.md",
     ".agent/runs/FE-ROUTE-ERROR-01/run.json",
-    ".github/workflows/frontend_release_gate.yml"
+    ".github/workflows/frontend_release_gate.yml",
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs"
   ],
   "environment": {
     "kind": "runtime",
@@ -20,7 +21,7 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.frontend.navigation_initialization_race.unit and focused payment diagnostic",
+      "entrypoint": "make verify.frontend.scene_entry_contract.unit verify.frontend.navigation_initialization_race.unit",
       "reason": "Verify route error consumption and target identity."
     },
     "remote_integration": {
@@ -50,6 +51,16 @@
         ".github/workflows/frontend_release_gate.yml"
       ],
       "kind": "runtime"
+    },
+    "scene_entry": {
+      "target": "verify.frontend.scene_entry_contract.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/composables/useStatus.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts"
+      ],
+      "kind": "offline"
     }
   },
   "next_exact_step": "Reuse StatusPanel on the Scene route and validate J09 recovery against the exact payment record.",
