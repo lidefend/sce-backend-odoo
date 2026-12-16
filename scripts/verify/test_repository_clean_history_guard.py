@@ -112,9 +112,15 @@ class RepositoryCleanHistoryGuardTests(unittest.TestCase):
     def test_candidate_accepts_exception_live_in_another_public_ref(self):
         path = "contracts/generated/retained-report.json"
         self.git("checkout", "-b", "retained-oversized")
-        self.write(path, "x" * (1024 * 1024 + 1))
+        content = "x" * (1024 * 1024 + 1)
+        self.write("contracts/generated/earlier-report.json", content)
+        self.write(path, content)
         blob_id = self.git("hash-object", path).stdout.strip()
-        retained = self.commit("retained oversized generated evidence")
+        retained = self.commit("retain oversized evidence at two paths")
+        self.assertNotIn(
+            f"{blob_id} {path}",
+            self.git("rev-list", "--objects", retained).stdout.splitlines(),
+        )
         self.git("update-ref", "refs/remotes/origin/retained-oversized", retained)
         self.git("checkout", "main")
         self.register_oversized_blob_exception(path=path, blob_id=blob_id)

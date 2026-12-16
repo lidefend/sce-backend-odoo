@@ -1172,3 +1172,11 @@
 - 必须：Provide authoritative public branches and tags when the professional runner invokes the repository-wide history guard. Recheck exact checkout identity after fetching refs.
 - 验证：Use the workflow contract to verify fetch scope and ordering. Require the exact PR quality gate to pass with the existing exception registry.
 - 来源：GitHub Actions run 49632104135, job 152856017014
+
+### PIT-145 — Git object enumeration drops reused blob paths
+
+- 现象：A live oversized evidence exception was rejected with RH021 when the same blob also existed at an earlier path.
+- 根因：git rev-list --objects provides a single path hint per blob. Exact exception liveness requires every committed path occurrence.
+- 必须：Use the same committed path occurrence metadata as the full history guard when checking a candidate exception against public refs. Keep exception matches bound to the exact path, object and size.
+- 验证：Run the history guard regression with one oversized blob at two retained paths and require the candidate guard to find the registered second path.
+- 来源：Independent review of GitHub PR #1275 at 62efe5eda and test_candidate_accepts_exception_live_in_another_public_ref

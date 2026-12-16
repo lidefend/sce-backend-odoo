@@ -35,6 +35,12 @@ professional lane or an explicit repository history tool check, then re-proves
 candidate identity. The exception registry and its stale-entry checks retain
 their existing scope and policy.
 
+Independent review of `62efe5eda` reproduced a false `RH021` when a retained
+oversized blob appeared at two paths. Candidate exception liveness now uses
+complete committed path occurrences, as the incremental scan already did.
+The regression models the registered path being omitted from the one-path
+`rev-list` result. Unreachable exact path/blob pairs still fail.
+
 ## Boundary
 
 This batch does not modify scheduled cron expressions, performance budgets, public
