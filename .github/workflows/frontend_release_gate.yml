@@ -551,6 +551,7 @@ jobs:
             artifacts/frontend-delivery-hardening/control/attempts/**/performance.json
             artifacts/frontend-delivery-hardening/control/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/attempts/**/performance.json
+            artifacts/frontend-delivery-hardening/attempts/**/payment-chain-timing.json
             artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/responsive.json
             artifacts/frontend-delivery-hardening/error-recovery.json
