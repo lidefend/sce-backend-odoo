@@ -3659,6 +3659,64 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(states["final"][0]["auth"], "edit")
         self.assertEqual(contract["dataContract"]["mainData"]["computed"], "no")
 
+    def test_delivery_metadata_does_not_feed_draft_authorization(self):
+        handlers = types.ModuleType("odoo.addons.smart_core.handlers")
+        handlers.__path__ = [str(CORE_DIR.parent / "handlers")]
+        sys.modules.setdefault("odoo.addons.smart_core.handlers", handlers)
+        projection = _load_module(
+            "odoo.addons.smart_core.handlers.ui_contract_v2_projection",
+            CORE_DIR.parent / "handlers/ui_contract_v2_projection.py",
+        )
+
+        def field(name, occurrence, dependency=None):
+            readonly = False if dependency is None else {
+                "kind": "field_compare", "field": dependency, "operator": "!=", "value": "yes",
+            }
+            return {"type": "field", "name": name, "widgetId": f"field.{name}.occ.{occurrence}",
+                    "modifiers": {"readonly": readonly}}
+
+        visible = [field("driver", "visible"), field("dependent", "visible", "driver"),
+                   field("locked", "visible", "locked"), field("after_native", "visible", "computed")]
+        hidden = [field("dependent", "hidden"), field("hidden_only", "hidden")]
+        authority = {
+            "layoutContract": {"layoutType": "form", "containerTree": [
+                *visible,
+                {"containerId": "hidden", "type": "group", "modifiers": {"invisible": True}, "children": hidden},
+            ]},
+            "statusContract": {
+                "widgetStatus": [{"widgetId": row["widgetId"]} for row in visible + hidden],
+                "containerStatus": [{"containerId": "hidden"}],
+            },
+            "dataContract": {"mainData": {"driver": "no", "locked": "no", "computed": "no"}},
+        }
+        reference = deepcopy(authority)
+        reference["layoutContract"]["containerTree"][1]["fieldInfo"] = {
+            "relation_entry": {"search_dialog": {"execution": {"available": False}}},
+        }
+        reference["actionContract"] = {"surfacePolicies": {"attachment_timeline_paging": {}}}
+        draft = {"driver": "yes", "dependent": "draft", "locked": "yes", "hidden_only": "draft"}
+        fields = set(draft) | {"after_native"}
+        for form in (reference, authority):
+            projection.hydrate_final_layout_modifier_status(form)
+        for writable in (fields, fields - {"driver"}, fields - {"dependent"}):
+            with self.subTest(revoked=sorted(fields - writable)):
+                baseline_status, baseline_fields = projection.project_onchange_widget_status(
+                    reference, {}, fields, draft, writable, {"computed": "yes"},
+                )
+                candidate_status, candidate_fields = projection.project_onchange_widget_status(
+                    authority, {}, fields, draft, writable, {"computed": "yes"},
+                )
+                self.assertDictEqual(candidate_status, baseline_status)
+                self.assertSetEqual(candidate_fields, baseline_fields)
+                self.assertNotIn("locked", candidate_fields)
+                self.assertNotIn("hidden_only", candidate_fields)
+                self.assertEqual(len(candidate_status["dependent"]), 2)
+                self.assertEqual(candidate_status["after_native"][0]["auth"], "edit")
+                expected = {"driver"} & writable
+                if "driver" in expected and "dependent" in writable:
+                    expected.add("dependent")
+                self.assertSetEqual(candidate_fields, expected)
+
     def test_onchange_patch_uses_authorized_occurrences_and_preserves_revocation(self):
         unlocked = {"widgetId": "field.description.occ.first", "visible": True, "readonly": False, "auth": "edit"}
         read_only = {"widgetId": "field.description.occ.second", "visible": True, "readonly": True, "auth": "read"}

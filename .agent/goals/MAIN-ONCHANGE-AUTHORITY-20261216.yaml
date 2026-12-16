@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-ONCHANGE-AUTHORITY-20261216",
+    "title": "Isolate onchange authorization projection",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Live form authorization",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "Standard platform form and onchange",
+    "objective": "Compare an authority-only projection against the existing full path before activating it",
+    "why_here": "Contract and onchange both consume authority derived from the same form facts",
+    "why_not_elsewhere": [
+      "No frontend permissions or business-model exceptions"
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "docs/ops/iterations/main_onchange_authority_20261216.md",
+        ".agent/active-runs.json",
+        ".agent/goals/MAIN-ONCHANGE-AUTHORITY-20261216.yaml",
+        ".agent/runs/MAIN-ONCHANGE-AUTHORITY-20261216/run.json",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ]
+    },
+    "acceptance": [
+      "Successful and denied authorization remain equivalent with candidate disabled in production"
+    ],
+    "exclusions": [
+      "Frontend work",
+      "release audit",
+      "deployment"
+    ],
+    "rollback": "Revert the isolated candidate projection",
+    "run": ".agent/runs/MAIN-ONCHANGE-AUTHORITY-20261216/run.json"
+  }
+}

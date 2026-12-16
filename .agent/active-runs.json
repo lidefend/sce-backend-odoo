@@ -210,6 +210,7 @@
     "fix/local-development-environment-closeout-20261016": ".agent/runs/LOCAL-DEVELOPMENT-ENVIRONMENT-CLOSEOUT-20261016/run.json",
     "fix/main-full-release-dispatch-20261124": ".agent/runs/MAIN-FULL-RELEASE-DISPATCH-20261124/run.json",
     "fix/main-navigation-batch-projection-20261127": ".agent/runs/MAIN-CI-CLOSEOUT-20261126/run.json",
+    "fix/main-onchange-authority-20261216": ".agent/runs/MAIN-ONCHANGE-AUTHORITY-20261216/run.json",
     "fix/main-push-history-scope-20261127": ".agent/runs/MAIN-PUSH-HISTORY-SCOPE-20261127/run.json",
     "fix/main-release-button-contrast-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/run.json",
     "fix/main-scheduled-ci-20261118": ".agent/runs/MAINLINE-SCHEDULED-CI-CLOSEOUT-20261118/run.json",

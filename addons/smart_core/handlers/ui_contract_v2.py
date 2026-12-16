@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v271"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -791,12 +791,14 @@ class UiContractV2Handler(BaseIntentHandler):
                 self._request_carrier = None
             self._native_form_view_projection = None
 
-    def project_onchange_authorization(self, params, record):
+    def project_onchange_authorization(self, params, record, *, authority_only=False):
         """Re-enter ordinary contract authorization and capture its status for onchange."""
         from odoo.exceptions import AccessError
 
         self._onchange_authorization_result = None
         self._onchange_authorization_request = (record, params["view_id"])
+        # Only an internal comparison caller can select the candidate path.
+        self._onchange_authority_only = authority_only
         # Resolve an action-bound form by its native view set. The supplied
         # view identifies the expected result and cannot override the action.
         projection_params = dict(params)
@@ -810,41 +812,13 @@ class UiContractV2Handler(BaseIntentHandler):
         finally:
             self._onchange_authorization_request = None
             self._onchange_authorization_result = None
+            self._onchange_authority_only = False
 
     def _capture_onchange_authorization(self, contract, source_contract):
-        from odoo.exceptions import AccessError
-
         record, view_id = self._onchange_authorization_request
-        self._onchange_authorization_result = None
-        data = contract.get("dataContract") or {}
-        context = (data.get("dataMeta") or {}).get("sourceContext") or {}
-        page = contract.get("pageInfo") or {}
-        status = (contract.get("statusContract") or {}).get("globalStatus") or {}
-        if (
-            page.get("model") != record._name or page.get("viewType") != "form"
-            or context.get("formViewId") != view_id or status.get("pageVisible") is not True
-        ):
-            return
-        operation = "write" if record else "create"
-        write_fields = set()
-        can_save = any(
-            rule.get("actionId") == "form.save"
-            and (rule.get("actionSemantics") or {}).get("operation") == operation
-            and rule.get("allowed") is True and rule.get("disabled") is not True
-            for rule in (contract.get("actionContract") or {}).get("actionRuleList") or []
+        self._onchange_authorization_result = _projection.capture_onchange_authorization(
+            contract, source_contract, record, view_id,
         )
-        if can_save and status.get("pageAuth") in {"edit", "admin"}:
-            try:
-                record.check_access_rights(operation)
-                if record:
-                    record.check_access_rule("write")
-                write_fields = {
-                    name for name in record.check_field_access_rights("write", None)
-                    if name != "id" and not record._fields[name].readonly
-                }
-            except AccessError:
-                pass
-        self._onchange_authorization_result = contract, source_contract, write_fields
 
     def _validate_form_record(self, model, params):
         view_type = str(params.get("view_type") or params.get("viewType") or "form").lower()
@@ -1748,11 +1722,13 @@ class UiContractV2Handler(BaseIntentHandler):
             model_fields=model_fields,
             relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
-        relation_search_projected = self._project_form_relation_actions(
-            contract_v2, model=model, action_id=action_id, menu_id=menu_id,
-            record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
-        )
-        _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
+        relation_search_projected = False
+        if not (onchange_authorization and getattr(self, "_onchange_authority_only", False)):
+            relation_search_projected = self._project_form_relation_actions(
+                contract_v2, model=model, action_id=action_id, menu_id=menu_id,
+                record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
+            )
+            _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
         node_validation_contract = (
