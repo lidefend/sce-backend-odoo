@@ -13,6 +13,7 @@ from odoo.addons.smart_core.delivery.runtime_route_authority import (
 from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from odoo.addons.smart_core.handlers.ui_contract_v2_projection import project_onchange_widget_status
+from odoo.addons.smart_core.utils.load_contract_response_cache import CONTRACT_PROJECTION_HOT_CACHE
 from odoo.addons.smart_construction_scene.handlers.scenario_activation import _catalog
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import menu_key
 from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
@@ -81,7 +82,7 @@ def execute(actor, params, *, authority_only):
         raw_values = params.get("values") or {}
         values = ApiOnchangeHandler(actor)._normalize_values(record, raw_values)
         draft_widgets, admitted = project_onchange_widget_status(
-            form, source, ("project_id", "partner_id", "amount", "state"), values, writable,
+            form, source, ("project_id", "partner_id", "amount", "state", "company_id"), values, writable,
         )
         page = form.get("pageInfo") or {}
         status = (form.get("statusContract") or {}).get("globalStatus") or {}
@@ -257,8 +258,15 @@ def compare_duplicate_amount(shell, actor, params, identity):
             raise _RollbackRevocation
     except _RollbackRevocation:
         shell.registry.clear_cache()
+    # These reads intentionally observed an uncommitted module view in the same
+    # isolated shell process. Roll back the database and discard the derived
+    # process-local projection before the fixture's restoration check.
+    CONTRACT_PROJECTION_HOT_CACHE.clear()
     restored = compare(actor, params, expect_allowed=True, expected_identity=identity)
     rows = amount_widgets(duplicate)
+    duplicate["baseline_amount_occurrences"] = len(amount_widgets(baseline))
+    duplicate["restored_amount_occurrences"] = len(amount_widgets(restored))
+    duplicate["rollback_cleared_isolated_projection_cache"] = True
     duplicate["distinct_amount_occurrences"] = len({row["widgetId"] for row in rows})
     duplicate["mixed_occurrence_readonly"] = {row.get("readonly") for row in rows} >= {False, True}
     duplicate["rollback_verified"] = (
@@ -275,7 +283,7 @@ def compare_duplicate_amount(shell, actor, params, identity):
     return duplicate
 
 
-def compare_payment_draft(actor, params, identity, record):
+def compare_payment_draft(actor, params, identity, record, other_company):
     values = {
         **params["values"], "amount": float(record.amount or 1),
         "project_id": record.project_id.id,
@@ -289,13 +297,17 @@ def compare_payment_draft(actor, params, identity, record):
     values = {**values, "partner_id": record.partner_id.id, "amount": values["amount"] + 1}
     followup = {**params, "values": values, "changed_fields": ["partner_id", "amount"]}
     followup_result = compare(actor, followup, expect_allowed=True, expected_identity=identity)
-    forged = {**followup, "values": {**values, "state": "approved"}}
+    forged = {**followup, "values": {**values, "company_id": other_company.id}}
     forged_result = compare(actor, forged, expect_allowed=True, expected_identity=identity)
     _, baseline_facts = execute(actor, followup, authority_only=False)
     _, forged_facts = execute(actor, forged, authority_only=False)
     differences = compare_maps(baseline_facts, forged_facts)
-    forged_result["different_keys_after_readonly_state"] = differences
-    if differences:
+    forged_result["different_keys_after_readonly_company"] = differences
+    forged_result["forged_company_excluded"] = all(
+        obs and "company_id" not in obs[0].get("draft_admitted_fields", ())
+        for obs in (forged_result["reference_authority"], forged_result["candidate_authority"])
+    )
+    if differences or not forged_result["forged_company_excluded"]:
         forged_result["result"] = "FAIL"
     return initial_result, followup_result, forged_result
 
@@ -354,12 +366,12 @@ def main(shell, browser_params):
         or not isinstance(browser_params.get("values"), dict)
     ):
         return {"schema_version": 1, "result": "ERROR", "error_type": "InvalidFirstPaymentOnchangeCapture"}
-    draft_initial, draft_followup, forged_draft = compare_payment_draft(finance_env, browser_params, identity, first)
+    draft_initial, draft_followup, forged_draft = compare_payment_draft(finance_env, browser_params, identity, first, other.company_id)
     results = {
         "browser_first_create": compare(finance_env, browser_params, expect_allowed=True, expected_identity=identity),
         "draft_initial": draft_initial,
         "draft_followup": draft_followup,
-        "unauthorized_draft_state": forged_draft,
+        "unauthorized_draft_company": forged_draft,
         "revoked_amount_policy": compare_revoked_amount(shell, finance_env, params, identity),
         "duplicate_amount_occurrence": compare_duplicate_amount(shell, finance_env, params, identity),
         "create": compare(finance_env, params, expect_allowed=True, expected_identity=identity),
