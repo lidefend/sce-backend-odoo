@@ -29,7 +29,10 @@
         "scripts/verify/test_frontend_delivery_hardening_guard.py",
         "scripts/verify/frontend_delivery_hardening_guard.py",
         "scripts/verify/frontend_dev_incremental.py",
-        "scripts/verify/test_frontend_dev_incremental.py"
+        "scripts/verify/test_frontend_dev_incremental.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "make/ci.mk",
+        "scripts/ci/test_ci_risk_workflow_contract.py"
       ]
     },
     "acceptance": [

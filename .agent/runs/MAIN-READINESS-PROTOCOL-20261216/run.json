@@ -20,7 +20,10 @@
     "docs/ops/iterations/main_readiness_protocol_20261216.md",
     ".agent/active-runs.json",
     "scripts/verify/frontend_dev_incremental.py",
-    "scripts/verify/test_frontend_dev_incremental.py"
+    "scripts/verify/test_frontend_dev_incremental.py",
+    ".github/workflows/frontend_release_gate.yml",
+    "make/ci.mk",
+    "scripts/ci/test_ci_risk_workflow_contract.py"
   ],
   "environment": {
     "kind": "offline",
