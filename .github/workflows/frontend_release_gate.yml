@@ -366,17 +366,17 @@ jobs:
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
 
-      - name: Audit relation dialog cost in the disposable fixture
+      - name: Attribute native source production in the disposable fixture
         id: perf09_handler
         if: env.PERF09_RELATION_AUDIT == '1'
-        run: make --no-print-directory verify.frontend.payment_relation_dialog_cost.audit
+        run: make --no-print-directory verify.frontend.payment_source_stage.audit
 
-      - name: Upload relation dialog cost audit
+      - name: Upload native source attribution
         if: env.PERF09_RELATION_AUDIT == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: payment-relation-dialog-cost-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
-          path: artifacts/frontend-delivery-hardening/payment-relation-dialog-cost.json
+          name: payment-native-source-cost-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
+          path: artifacts/frontend-delivery-hardening/payment-native-source-cost.json
           if-no-files-found: error
           retention-days: 30
 
