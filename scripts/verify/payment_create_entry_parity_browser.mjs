@@ -80,7 +80,8 @@ async function capturePayment(page, target, navigate) {
   const pending = [];
   const observe = (response) => {
     if (!response.url().includes('/api/v1/intent')) return;
-    const request = response.request().postDataJSON();
+    let request;
+    try { request = response.request().postDataJSON(); } catch { return; }
     const kind = formResponseKind(request, target.scene_key);
     if (kind) pending.push(response.json().catch(() => ({})).then((body) => ({
       kind, request, status: response.status(), body,
@@ -129,6 +130,7 @@ function reportPair(name, expectedDefaults, legacy, optimized) {
   }]));
   const semantic = {
     initial_native_patch: differences(patchSemantics(baselineOnchange), patchSemantics(init?.onchange)),
+    source_context: differences(left?.dataContract?.dataMeta?.sourceContext, right?.dataContract?.dataMeta?.sourceContext),
     form_controls: differences(legacy.browser, optimized.browser),
     field_authority: differences(fieldSemantics(left), fieldSemantics(right)),
     save_authority: differences(saveSemantics(left), saveSemantics(right)),
@@ -157,9 +159,10 @@ async function selectProjectScope(page, project) {
   const panel = page.locator('[aria-labelledby="record-context-space-title"]');
   await panel.waitFor({ state: 'visible', timeout: TIMEOUT });
   const search = panel.getByRole('searchbox');
-  await search.fill(project.record_identity);
+  const identity = project.project_code || project.display_name;
+  await search.fill(identity);
   const option = panel.getByRole('button').filter({
-    has: page.getByText(project.display_name, { exact: true }),
+    has: page.getByText(identity, { exact: true }),
   });
   if (!(await option.isVisible())) {
     await option.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});

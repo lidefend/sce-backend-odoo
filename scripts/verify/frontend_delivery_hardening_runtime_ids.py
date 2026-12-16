@@ -145,6 +145,7 @@ def resolve_targets(authority):
             PROJECT_MENU_XMLID,
             "smart_construction_acceptance_fixture.fe_project_a",
             declared_action_xmlid=PROJECT_ACTION_XMLID,
+            expect={"project_code": lambda record: record.project_code},
         ),
         "contract": target(
             CONTRACT_MENU_XMLID,
