@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "id": "MAIN-RELEASE-PERFORMANCE-PROBES-20261216",
+  "branch": "fix/main-release-performance-probes-20261216",
+  "baseline_sha": "4ed02411ca8d52acb9815d4d527372f8ee625b0b",
+  "scope": [
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_runtime_performance_sample.mjs",
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    ".agent/goals/MAIN-RELEASE-PERFORMANCE-PROBES-20261216.yaml",
+    ".agent/runs/MAIN-RELEASE-PERFORMANCE-PROBES-20261216/run.json",
+    "docs/ops/iterations/main_release_performance_probes_20261216.md",
+    ".agent/active-runs.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/core/intent_router.py",
+    "scripts/verify/test_local_dev_runtime_performance.py",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/verify/test_frontend_release_disposable.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Isolated acceptance diagnostics only after targeted checks"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.performance.decision.unit",
+      "reason": "Check the existing report and acceptance contract and syntax of altered probes."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "four protected PR checks",
+      "reason": "Required before independent review and merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "End of performance remediation only."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {},
+  "next_exact_step": "Run P4 and P0 diagnostic probes on the scoped acceptance carrier.",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-RELEASE-PERFORMANCE-PROBES-20261216.yaml",
+  "record": "docs/ops/iterations/main_release_performance_probes_20261216.md"
+}

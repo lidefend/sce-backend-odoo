@@ -1148,6 +1148,9 @@ class UiContractV2Handler(BaseIntentHandler):
                         "contract_negotiation": negotiation,
                         "source_type": runtime_source_type,
                         "etag": cached_runtime_etag,
+                        "projection_cache": {"stages_ms": {
+                            "authority_and_cache_lookup": int((time.monotonic() - started_at) * 1000),
+                        }},
                     },
                 )
             if cache_key and source_token:

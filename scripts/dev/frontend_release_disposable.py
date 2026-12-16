@@ -92,6 +92,8 @@ def offline_stage(stage, args):
 def isolated_environment(probe=False):
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'DOCKER_CONFIG', 'XDG_RUNTIME_DIR')
            if key in os.environ}
+    if probe:
+        env['DELIVERY_HARDENING_READINESS_DIAGNOSTICS'] = '1'
     cpu_profile = os.environ.get('DELIVERY_HARDENING_CPU_PROFILE', '')
     if cpu_profile:
         if not probe or cpu_profile not in ('payment_detail', 'settlement_detail', 'execution_detail'):
