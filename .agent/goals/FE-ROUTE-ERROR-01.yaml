@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: FE-ROUTE-ERROR-01
+  title: Consume declared product errors at the contract route
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Shared Scene route contract consumption and focused recovery proof
+  module: [frontend]
+  standard_vs_user_specific: shared_platform
+  baseline:
+    branch: main
+    full_sha: 4ed02411ca8d52acb9815d4d527372f8ee625b0b
+  objective: Reuse the published error contract and recover the exact requested record.
+  exclusions: [mainline merge, deployment, performance budgets, full release workflow]

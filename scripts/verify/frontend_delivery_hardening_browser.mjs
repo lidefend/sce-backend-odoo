@@ -62,6 +62,7 @@ const SCREENSHOTS = path.join(OUT, 'screenshots');
 const TRACES = path.join(OUT, 'traces');
 const PERF_ONLY = process.env.DELIVERY_HARDENING_PERF_ONLY === '1';
 const SKIP_PERF = process.env.DELIVERY_HARDENING_SKIP_PERF === '1';
+const ROUTE_ERROR_DIAGNOSTIC = process.env.DELIVERY_HARDENING_ROUTE_ERROR_DIAGNOSTIC === '1';
 const PAYMENT_REQUEST_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC === '1';
 const PERF_BASELINE_CAPTURE = process.env.DELIVERY_HARDENING_BASELINE_CAPTURE === '1';
 const PERF_BUDGET_PATH = process.env.DELIVERY_HARDENING_BUDGET_JSON
@@ -997,6 +998,94 @@ async function interceptNextBusiness(page, handler, expectedTarget) {
   return async () => page.unroute('**/api/v1/intent**', callback);
 }
 
+async function verifyPaymentRouteRecovery(page, runtime, errorRecovery) {
+  // J09: network, conflict and expired-session recovery use the real current request.
+  let remove = await interceptNextBusiness(page, (route) => route.abort('failed'), TARGETS.payment_request);
+  const payment = TARGETS.payment_request;
+  const reopen = () => page.goto(`${BASE_URL}${recordRoute(payment)}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  const readyPayment = () => page.locator(readyRecordSelector(payment)).waitFor({ timeout: 45000 });
+  await reopen();
+  const network = await declaredErrorSurface(page, 0);
+  check(!(await network.surface.getByText('Failed to fetch', { exact: true }).count()), 'J09 exposed raw network error');
+  await remove();
+  await network.action.click();
+  await readyPayment();
+  errorRecovery.network_retry = 'PASS';
+
+  remove = await interceptNextBusiness(page, (route) => fulfillError(route, 409, 'CONFLICT', 'stale write conflict'), TARGETS.payment_request);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const conflict = await declaredErrorSurface(page, 409);
+  await remove();
+  await conflict.action.click();
+  await readyPayment();
+  errorRecovery.conflict_refresh = 'PASS';
+
+  const expiredReturnUrl = page.url();
+  const expiredReturnPath = `${entryRelativePath(new URL(expiredReturnUrl).pathname)}${new URL(expiredReturnUrl).search}${new URL(expiredReturnUrl).hash}`;
+  const publicLoginResponse = page.waitForResponse(response => response.url().includes('/api/v1/auth/page-contracts') && response.status() === 200, { timeout: 45000 });
+  remove = await interceptNextBusiness(page, (route) => fulfillError(route, 401, 'SESSION_EXPIRED', 'expired'), TARGETS.payment_request);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForURL(/\/login\?reason=session_expired/, { timeout: 30000 });
+  check(
+    !page.url().includes('redirect=') && new URL(page.url()).pathname === entryScopedPath('/login'),
+    `expired session retained sensitive route or left entry namespace actual=${page.url()} expected=${entryScopedPath('/login')}`,
+  );
+  const publicLoginDeclaration = await (await publicLoginResponse).json();
+  const expiredNotice = publicLoginDeclaration?.data?.pages?.login?.texts?.session_expired_notice;
+  check(typeof expiredNotice === 'string' && expiredNotice.trim(), 'CONTRACT_GAP: public login session_expired_notice');
+  await page.locator('[data-session-expired-notice]').waitFor({ state: 'visible', timeout: 30000 });
+  check(
+    await page.locator('[data-session-expired-notice]').textContent() === expiredNotice,
+    'expired session explanation must be visible exactly once',
+  );
+  const retainedReturnPath = await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1'));
+  check(retainedReturnPath === expiredReturnPath, `expired session return path mismatch actual=${retainedReturnPath} expected=${expiredReturnPath}`);
+  await remove();
+  await login(page, FINANCE_LOGIN, false, true);
+  check(page.url() === expiredReturnUrl, `expired session did not restore the authorized page actual=${page.url()} expected=${expiredReturnUrl}`);
+  check(
+    await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1')) === null,
+    'expired session return path was not cleared after successful login',
+  );
+  await readyPayment();
+  errorRecovery.session_expired = 'PASS';
+  await page.waitForTimeout(300);
+  check(!runtime.pageerror.length, `J09 pageerror=${runtime.pageerror.join(' | ')}`);
+  check(runtime.console.every((line) => /Failed to load resource/i.test(line)), `J09 unexpected console=${runtime.console.join(' | ')}`);
+  check(runtime.http.every((row) => [401, 409].includes(row.status)), `J09 unexpected HTTP=${JSON.stringify(runtime.http)}`);
+  errorRecovery.expected_injected_browser_errors = { console: runtime.console.length, http: runtime.http.length };
+}
+
+async function verifyPaymentRouteErrorBoundaries(page, errorRecovery) {
+  const payment = TARGETS.payment_request;
+  const reopen = () => page.goto(`${BASE_URL}${recordRoute(payment)}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  for (const [status, reason, outcome] of [
+    [403, 'ACCESS_DENIED', 'permission_recovery'],
+    [404, 'RECORD_NOT_FOUND', 'missing_record_recovery'],
+  ]) {
+    const remove = await interceptNextBusiness(page, (route) => fulfillError(route, status, reason, reason), payment);
+    await reopen();
+    const { action, expected } = await declaredErrorSurface(page, status);
+    check(expected.action.kind === 'route' && expected.action.path, `missing safe route for HTTP ${status}`);
+    await remove();
+    await action.click();
+    await page.waitForURL((url) => url.pathname.replace(/\/$/, '') === entryScopedPath(expected.action.path).replace(/\/$/, ''), { timeout: 45000 });
+    errorRecovery[outcome] = 'PASS';
+  }
+
+  const remove = await interceptNextBusiness(page, (route) => route.fulfill({
+    status: 200,
+    json: { ok: true, data: {} },
+  }), payment);
+  await reopen();
+  const gap = page.locator('main [data-semantic-state-surface="page"][role="alert"][data-contract-gap][data-contract-gap-kind="contract_defect"]');
+  await gap.waitFor({ state: 'visible', timeout: 45000 });
+  check(await gap.getByRole('heading', { name: '生产契约与平台解码规则不一致', exact: true }).isVisible(), 'missing contract decoder diagnostic');
+  check(await gap.locator('[data-recovery-action]').count() === 0, 'contract defect must stop business recovery');
+  await remove();
+  errorRecovery.contract_defect = 'PASS';
+}
+
 async function main() {
   for (const key of ['project', 'contract', 'settlement', 'payment_request', 'payment_execution', 'journey_request', 'work_settlement']) check(TARGETS[key]?.record_id > 0, `missing ${key}`);
   check(PERF_RUNS >= 5, `performance sample count must be >=5, got ${PERF_RUNS}`);
@@ -1107,6 +1196,14 @@ async function main() {
       ['payment_request', 'journey_request'],
       await releasedNavigation.targetByMenuXmlid(TARGETS.payment_request.menu_xmlid),
     );
+    if (ROUTE_ERROR_DIAGNOSTIC) {
+      await verifyPaymentRouteRecovery(page, runtime, errorRecovery);
+      await verifyPaymentRouteErrorBoundaries(page, errorRecovery);
+      fs.writeFileSync(path.join(OUT, 'error-recovery.json'), `${JSON.stringify(errorRecovery, null, 2)}\n`);
+      console.log('[verify.frontend.route_error.diagnostic] PASS');
+      return;
+    }
+
     if (PAYMENT_REQUEST_DIAGNOSTIC) {
       await openMyWorkFromRoleHome(page);
       await navigateSpa(
@@ -1154,57 +1251,8 @@ async function main() {
     }
 
     if (!PERF_ONLY) {
-    // J09: network, conflict and expired-session recovery use the real current request.
-    let remove = await interceptNextBusiness(page, (route) => route.abort('failed'), TARGETS.payment_request);
-    await open(page, recordRoute(TARGETS.payment_request));
-    await declaredErrorSurface(page, 0);
-    await remove();
-    await (await declaredErrorSurface(page, 0)).action.click();
-    await page.locator(FORM_SURFACE_SELECTOR).waitFor({ timeout: 45000 });
-    errorRecovery.network_retry = 'PASS';
-
-    remove = await interceptNextBusiness(page, (route) => fulfillError(route, 409, 'CONFLICT', 'stale write conflict'), TARGETS.payment_request);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await declaredErrorSurface(page, 409);
-    await remove();
-    await (await declaredErrorSurface(page, 409)).action.click();
-    await page.locator(FORM_SURFACE_SELECTOR).waitFor({ timeout: 45000 });
-    errorRecovery.conflict_refresh = 'PASS';
-
-    const expiredReturnUrl = page.url();
-    const expiredReturnPath = `${entryRelativePath(new URL(expiredReturnUrl).pathname)}${new URL(expiredReturnUrl).search}${new URL(expiredReturnUrl).hash}`;
-    const publicLoginResponse = page.waitForResponse(response => response.url().includes('/api/v1/auth/page-contracts') && response.status() === 200, { timeout: 45000 });
-    remove = await interceptNextBusiness(page, (route) => fulfillError(route, 401, 'SESSION_EXPIRED', 'expired'), TARGETS.payment_request);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForURL(/\/login\?reason=session_expired/, { timeout: 30000 });
-    check(
-      !page.url().includes('redirect=') && new URL(page.url()).pathname === entryScopedPath('/login'),
-      `expired session retained sensitive route or left entry namespace actual=${page.url()} expected=${entryScopedPath('/login')}`,
-    );
-    const publicLoginDeclaration = await (await publicLoginResponse).json();
-    const expiredNotice = publicLoginDeclaration?.data?.pages?.login?.texts?.session_expired_notice;
-    check(typeof expiredNotice === 'string' && expiredNotice.trim(), 'CONTRACT_GAP: public login session_expired_notice');
-    await page.locator('[data-session-expired-notice]').waitFor({ state: 'visible', timeout: 30000 });
-    check(
-      await page.locator('[data-session-expired-notice]').textContent() === expiredNotice,
-      'expired session explanation must be visible exactly once',
-    );
-    const retainedReturnPath = await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1'));
-    check(retainedReturnPath === expiredReturnPath, `expired session return path mismatch actual=${retainedReturnPath} expected=${expiredReturnPath}`);
-    await remove();
-    await login(page, FINANCE_LOGIN, false, true);
-    check(page.url() === expiredReturnUrl, `expired session did not restore the authorized page actual=${page.url()} expected=${expiredReturnUrl}`);
-    check(
-      await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1')) === null,
-      'expired session return path was not cleared after successful login',
-    );
-    errorRecovery.session_expired = 'PASS';
+    await verifyPaymentRouteRecovery(page, runtime, errorRecovery);
     report.journeys.J09 = 'PASS';
-    await page.waitForTimeout(300);
-    check(!runtime.pageerror.length, `J09 pageerror=${runtime.pageerror.join(' | ')}`);
-    check(runtime.console.every((line) => /Failed to load resource/i.test(line)), `J09 unexpected console=${runtime.console.join(' | ')}`);
-    check(runtime.http.every((row) => [401, 409].includes(row.status)), `J09 unexpected HTTP=${JSON.stringify(runtime.http)}`);
-    errorRecovery.expected_injected_browser_errors = { console: runtime.console.length, http: runtime.http.length };
     await page.close();
     page = await context.newPage();
     runtime = capture(page);

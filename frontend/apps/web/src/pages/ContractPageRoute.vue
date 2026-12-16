@@ -7,13 +7,20 @@
   >
     <ProductFormLoadingSkeleton loading-label="正在载入业务页面" />
   </section>
-  <section v-else-if="errorMessage" data-state="error">
-    <ScErrorState title="业务页面加载失败" :description="errorMessage">
-      <template #actions>
-        <ScButton @click="reload">重新加载页面</ScButton>
-      </template>
-    </ScErrorState>
-  </section>
+  <StatusPanel
+    v-else-if="routeError"
+    variant="error"
+    title="业务页面加载失败"
+    :message="routeError.contractDefect ? routeError.message : undefined"
+    :error-code="routeError.code"
+    :trace-id="routeError.traceId"
+    :reason-code="routeError.reasonCode"
+    :error-category="routeError.errorCategory"
+    :error-details="routeError.details"
+    :retryable="routeError.retryable"
+    :contract-defect="routeError.contractDefect"
+    :on-retry="reload"
+  />
   <ActionView v-else-if="bootstrap?.renderKind === 'collection'" :key="rendererIdentity" />
   <ContractFormPage v-else-if="bootstrap?.renderKind === 'form'" :key="rendererIdentity" />
 </template>
@@ -26,8 +33,8 @@ import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
-import ScButton from '../components/design-system/ScButton.vue';
-import ScErrorState from '../components/design-system/ScErrorState.vue';
+import StatusPanel from '../components/StatusPanel.vue';
+import { buildStatusError, type StatusError } from '../composables/useStatus';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
 import { sceneNavigationOptions, takeSceneNavigationRead } from '../app/contracts/v2/pageNavigationRead';
 import { pageRendererLoaders } from '../app/contracts/v2/pageRenderers';
@@ -56,7 +63,7 @@ const contextEpoch = ref(currentContextEpoch());
 const releaseEpochListener = onContextEpochChange(() => { contextEpoch.value = currentContextEpoch(); });
 const bootstrap = shallowRef<PageContractBootstrap | null>(null);
 const loading = ref(false);
-const errorMessage = ref('');
+const routeError = shallowRef<StatusError | null>(null);
 const ownSceneKey = resolveScenePageKey(route.params.sceneKey);
 const loadedIdentity = ref('');
 let reusable = false;
@@ -81,11 +88,6 @@ const pageIdentity = computed(() => {
   };
 });
 
-function errorText(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  return String(error || '业务页面加载失败');
-}
-
 function loadPageContract(revalidate = true): Promise<PageContractBootstrap | null> {
   const identity = pageIdentity.value;
   if (!identity) return Promise.resolve(null);
@@ -100,7 +102,7 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     && pageIdentity.value?.key === identity.key
     && isCurrentContextEpoch(requestEpoch);
 
-  errorMessage.value = '';
+  routeError.value = null;
   if (identity.key !== loadedIdentity.value) {
     loadedIdentity.value = '';
     reusable = false;
@@ -141,7 +143,11 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     return resolved;
   }).catch((error: unknown) => {
     if (!requestOwnsPage()) return null;
+    const facts = buildStatusError(error, '业务页面加载失败');
+    if (facts.reasonCode === 'REQUEST_CANCELLED' || facts.reasonCode === 'REQUEST_CONTEXT_CHANGED') return null;
     reusable = false;
+    // After bootstrap, the owning renderer presents failures from its own refresh.
+    if (!bootstrap.value) routeError.value = facts;
     throw error;
   }).finally(() => {
     if (currentGeneration === generation) {
@@ -163,11 +169,9 @@ function releasePendingRead() {
   loading.value = false;
 }
 
-function reload(): void {
-  const key = pageIdentity.value?.key;
-  void loadPageContract().catch((error: unknown) => {
-    if (pageIdentity.value?.key === key) errorMessage.value = errorText(error);
-  });
+async function reload(): Promise<void> {
+  // The owning request has already supplied the route's error facts.
+  await loadPageContract().catch(() => null);
 }
 
 watch(
