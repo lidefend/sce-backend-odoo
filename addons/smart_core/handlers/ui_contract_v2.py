@@ -1088,11 +1088,8 @@ class UiContractV2Handler(BaseIntentHandler):
                 return self._err(400, "该请求与创建表单身份不一致")
         from ..core.native_relation_search_scope import is_relation_search_replay
         base_ui_params = projection_base_params(ui_params)
-        if is_relation_search_replay(self.env):
-            # The partial search replay never reads or publishes the general
-            # page source, whose relation descriptors have different coverage.
-            base_params = None
-        elif initialize_create:
+        relation_search_replay = is_relation_search_replay(self.env)
+        if initialize_create:
             # Existing create source snapshots carry defaults and authority.
             # Compute the pilot's projection and initialization together.
             base_params = None
@@ -1172,6 +1169,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 and not scene_native_request
                 and not runtime_record_id
                 and not onchange_authorization
+                and not relation_search_replay
                 and cache_key
                 and source_token
                 and client_contract_etag
@@ -1194,7 +1192,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 )
             if cache_key and source_token:
                 cached_source = None
-                if not runtime_record_id and not onchange_authorization and (
+                if not runtime_record_id and not onchange_authorization and not relation_search_replay and (
                     not is_create_request
                     or bool(str((base_params or {}).get("_create_defaults_fingerprint") or "").strip())
                 ):
@@ -1297,7 +1295,9 @@ class UiContractV2Handler(BaseIntentHandler):
                 _logger.exception("native projection failed")
                 return self._err(500, "native projection failed")
             ui_meta = source_meta_for_identity(ui_meta)
-            if cache_key and source_token and not onchange_authorization:
+            # A targeted replay may read a complete source snapshot. Its
+            # partial source must never replace the general page snapshot.
+            if cache_key and source_token and not onchange_authorization and not relation_search_replay:
                 if source_asset_role is None:
                     source_asset_role = projection_role_code(self.env)
                 # The hot cache copies on put and the repository serializes
@@ -1869,7 +1869,10 @@ class UiContractV2Handler(BaseIntentHandler):
         assembled_digest_slot: dict[str, str] = {}
         runtime_etag_slot: dict[str, str] = {}
         # Target Search Views can change independently of the parent source token.
-        if not runtime_record_id and cache_key and source_token and not relation_search_projected:
+        if (
+            not runtime_record_id and cache_key and source_token
+            and not relation_search_projected and not relation_search_replay
+        ):
             # ``source_contract`` is the assembly-time shallow copy of ``ui_data``,
             # so the two object graphs still share every subtree the normalizers
             # did not replace. Deep-copying them under one shared memo stores each

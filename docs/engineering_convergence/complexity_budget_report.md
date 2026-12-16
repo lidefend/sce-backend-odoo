@@ -23,7 +23,7 @@ Generated from repository source files. This report is informational during the 
 | 5239 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4895 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4892 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4895 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4602 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4579 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
@@ -313,7 +313,7 @@ Generated from repository source files. This report is informational during the 
 | 5239 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4895 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4892 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4895 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4602 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4579 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
