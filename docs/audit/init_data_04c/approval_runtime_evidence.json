@@ -186,9 +186,9 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_a0e550eb6180",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_a0e550eb6180/capture.log",
-  "capture_log_sha256": "0f5ef1c7a3cb2a665745cd70eb28b713f3b9cfb30336dda5c7ab4edc7b02c515",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_fae5e36baa9a",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_fae5e36baa9a/capture.log",
+  "capture_log_sha256": "089e9d24be592a1470fb5ab3a9d75432c49dd256cb96f9bd07a690800792e6d6",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "company_scoped_reviewers": {
@@ -212,11 +212,11 @@
     "single_review_created": true,
     "steps_share_definition": true
   },
-  "database": "sc_init_std_a0e550eb6180",
+  "database": "sc_init_std_fae5e36baa9a",
   "database_identity": {
-    "expected_database": "sc_init_std_a0e550eb6180",
+    "expected_database": "sc_init_std_fae5e36baa9a",
     "matched": true,
-    "observed_database": "sc_init_std_a0e550eb6180"
+    "observed_database": "sc_init_std_fae5e36baa9a"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
@@ -233,7 +233,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "077734f9ae1888723e1c8fac7d8cefb58e0de439739d86aa359b4f6f0fd7a407",
+  "install_log_sha256": "026879b5eb83a57466a21cebd69b89383ff27feb9cd87b5bb3f232906520cac2",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1332,7 +1332,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "b4bcb22c959c6e9b28d7ba737906fed3289cdcd2c8980d33df75b27bfa41a120",
+  "installed_source_digest": "6c237fc090eaed02c78110772c9502ac8f4679b782261b710e1512e33ff04467",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -2147,5 +2147,14 @@
       "server_action_xmlid": "smart_construction_core.server_action_treasury_reconciliation_on_approved"
     }
   ],
+  "unified_variation_approval": {
+    "contract_change_effective": true,
+    "contract_change_review": true,
+    "contract_change_submitted": true,
+    "rollback_verified": true,
+    "site_variation_confirmed": true,
+    "site_variation_review": true,
+    "site_variation_submitted": true
+  },
   "verification_status": "VERIFIED"
 }

@@ -16,7 +16,7 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
     def test_policy_constants_cover_all_selection_models_and_scopes(self):
         constants = audit.parse_policy_constants()
         selection = dict(constants["BUSINESS_MODEL_SELECTION"])
-        self.assertEqual(len(selection), 50)
+        self.assertEqual(len(selection), 52)
         self.assertEqual(len(constants["APPROVAL_SCOPE_GROUP_XMLIDS"]), 17)
         self.assertEqual(len(constants["USER_VISIBLE_APPROVAL_TEMPLATES"]), 0)
         self.assertFalse(constants["USER_VISIBLE_TEMPLATE_CONSTANTS_PRESENT"])
@@ -116,14 +116,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         rows = audit.build_business_inventory(constants, models, policies)
         by_model = {row["model"]: row for row in rows}
         self.assertEqual(by_model["purchase.order"]["tier_enabled"], "true")
-        self.assertEqual(by_model["sc.site.variation"]["tier_enabled"], "false")
-        self.assertEqual(by_model["sc.contract.change"]["tier_enabled"], "false")
-        self.assertIn(
+        self.assertEqual(by_model["sc.site.variation"]["tier_enabled"], "true")
+        self.assertEqual(by_model["sc.contract.change"]["tier_enabled"], "true")
+        self.assertNotIn(
             "业务单据直接审批（未接入统一规则）",
             {row["semantics"] for row in rows},
         )
         unified = [row for row in rows if row["tier_enabled"] == "true"]
-        self.assertEqual(len(unified), 50)
+        self.assertEqual(len(unified), 52)
         self.assertTrue(
             all(
                 row["lifecycle_verification_status"] == "STATIC_ONLY"
@@ -794,6 +794,66 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unrolled_back["consecutive_reviewer_dedupe"]["rollback_verified"] = False
         self.assertEqual(dedupe_gap(unrolled_back)["status"], "GAP")
 
+    def test_unified_variation_gap_requires_both_runtime_chains(self):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "unified_variation_approval": {
+                "site_variation_submitted": True,
+                "site_variation_review": True,
+                "site_variation_confirmed": True,
+                "contract_change_submitted": True,
+                "contract_change_review": True,
+                "contract_change_effective": True,
+                "rollback_verified": True,
+            },
+        }
+
+        def coverage_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {row["gap_id"]: row for row in gaps}["G-007"]
+
+        self.assertEqual(coverage_gap(base_runtime)["status"], "CLOSED")
+        missing_probe = deepcopy(base_runtime)
+        missing_probe.pop("unified_variation_approval")
+        self.assertEqual(coverage_gap(missing_probe)["status"], "GAP")
+        site_missing_review = deepcopy(base_runtime)
+        site_missing_review["unified_variation_approval"][
+            "site_variation_review"
+        ] = False
+        self.assertEqual(coverage_gap(site_missing_review)["status"], "GAP")
+        contract_not_effective = deepcopy(base_runtime)
+        contract_not_effective["unified_variation_approval"][
+            "contract_change_effective"
+        ] = False
+        self.assertEqual(coverage_gap(contract_not_effective)["status"], "GAP")
+        unrolled_back = deepcopy(base_runtime)
+        unrolled_back["unified_variation_approval"]["rollback_verified"] = False
+        self.assertEqual(coverage_gap(unrolled_back)["status"], "GAP")
+
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             old_output = audit.OUTPUT_DIR
@@ -826,7 +886,7 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 self.assertEqual(len(matrix["runtime_behavior"]), 16)
                 self.assertEqual(matrix["summary"]["business_models"], 72)
                 self.assertEqual(
-                    matrix["summary"]["unified_lifecycle_models"], 50
+                    matrix["summary"]["unified_lifecycle_models"], 52
                 )
                 self.assertEqual(
                     matrix["summary"]["unified_lifecycle_not_verified"], 0
@@ -1133,8 +1193,8 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
 
     def test_tier_server_action_mapping_is_complete(self):
         facts = audit.parse_approval_server_actions()
-        self.assertEqual(len(facts["mapping"]), 49)
-        self.assertEqual(len(facts["actions"]), 98)
+        self.assertEqual(len(facts["mapping"]), 51)
+        self.assertEqual(len(facts["actions"]), 102)
         self.assertEqual(facts["missing_mapped_xmlids"], [])
         self.assertEqual(facts["unclaimed_tier_actions"], [])
 

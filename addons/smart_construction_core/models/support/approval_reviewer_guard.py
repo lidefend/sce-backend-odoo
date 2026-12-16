@@ -106,6 +106,8 @@ class TierValidationReviewerGuard(models.AbstractModel):
 
     def request_validation(self):
         """Create a review chain without repeating presenters across tiers."""
+        if self.env.context.get("_sc_finalize_tier_review"):
+            return self.env["tier.review"].browse()
         TierDefinition = self.env["tier.definition"]
         TierReview = self.env["tier.review"]
         vals_list = []

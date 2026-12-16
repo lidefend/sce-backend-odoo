@@ -209,6 +209,50 @@ if target_records:
 ]]></field>
         </record>
 
+        <record id="server_action_contract_change_on_approved" model="ir.actions.server">
+            <field name="name">合同变更审批生效回调</field>
+            <field name="model_id" ref="model_sc_contract_change"/>
+            <field name="state">code</field>
+            <field name="code"><![CDATA[
+target_records = records or record
+if target_records:
+    target_records.action_on_tier_approved()
+]]></field>
+        </record>
+
+        <record id="server_action_contract_change_on_rejected" model="ir.actions.server">
+            <field name="name">合同变更审批驳回回调</field>
+            <field name="model_id" ref="model_sc_contract_change"/>
+            <field name="state">code</field>
+            <field name="code"><![CDATA[
+target_records = records or record
+if target_records:
+    target_records.action_on_tier_rejected()
+]]></field>
+        </record>
+
+        <record id="server_action_site_variation_on_approved" model="ir.actions.server">
+            <field name="name">工程签证审批确认回调</field>
+            <field name="model_id" ref="model_sc_site_variation"/>
+            <field name="state">code</field>
+            <field name="code"><![CDATA[
+target_records = records or record
+if target_records:
+    target_records.action_on_tier_approved()
+]]></field>
+        </record>
+
+        <record id="server_action_site_variation_on_rejected" model="ir.actions.server">
+            <field name="name">工程签证审批驳回回调</field>
+            <field name="model_id" ref="model_sc_site_variation"/>
+            <field name="state">code</field>
+            <field name="code"><![CDATA[
+target_records = records or record
+if target_records:
+    target_records.action_on_tier_rejected()
+]]></field>
+        </record>
+
         <record id="server_action_plan_version_on_approved" model="ir.actions.server">
             <field name="name">计划版本审批通过回调</field>
             <field name="model_id" ref="model_sc_plan_version"/>

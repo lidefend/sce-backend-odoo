@@ -67,6 +67,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_project_owner_approval_binding()
         self._assert_consecutive_same_group_steps_coalesce()
         self._assert_consecutive_reviewers_are_distinct()
+        self._assert_unified_variation_approval_coverage()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -2295,6 +2296,89 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'smart_construction_core.group_sc_cap_finance_manager'
             ).sudo().users.ids),
             original_users[second_group.id],
+        )
+
+    def _assert_unified_variation_approval_coverage(self):
+        Policy = self.env['sc.approval.policy'].sudo()
+        group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        original_group_users = set(group.users.ids)
+        admin = self.env.ref('base.user_admin').sudo()
+        company = self.env.company
+        codes = [
+            'init_data_04c_site_variation_coverage',
+            'init_data_04c_contract_change_coverage',
+        ]
+        self.assertFalse(Policy.search([
+            ('target_model', 'in', ['sc.site.variation', 'sc.contract.change']),
+        ]))
+        with self.env.cr.savepoint() as approval_coverage_fixture:
+            group.write({'users': [(6, 0, [admin.id])]})
+            for code, target_model, label in [
+                (codes[0], 'sc.site.variation', '工程签证审批'),
+                (codes[1], 'sc.contract.change', '合同变更审批'),
+            ]:
+                Policy.create({
+                    'name': label,
+                    'code': code,
+                    'target_model': target_model,
+                    'company_id': company.id,
+                    'approval_required': True,
+                    'mode': 'single',
+                    'step_ids': [(0, 0, {
+                        'name': label + '步骤',
+                        'approval_scope_key': 'executive',
+                    })],
+                })
+
+            project = self.env['project.project'].sudo().create({
+                'name': '统一审批覆盖项目',
+                'company_id': company.id,
+            })
+            partner = self.env['res.partner'].sudo().create({
+                'name': '统一审批覆盖相对方',
+            })
+            contract = self.env['construction.contract'].sudo().create({
+                'subject': '统一审批覆盖合同',
+                'type': 'in',
+                'project_id': project.id,
+                'partner_id': partner.id,
+                'amount_final': 1000,
+            })
+            variation = self.env['sc.site.variation'].sudo().create({
+                'project_id': project.id,
+                'contract_id': contract.id,
+                'subject': '统一审批现场签证',
+                'estimated_amount_delta': 120,
+            })
+            self.assertFalse(variation.review_ids)
+            variation.action_submit()
+            self.assertEqual(variation.state, 'submitted')
+            self.assertTrue(variation.review_ids)
+            variation.with_user(admin).action_confirm()
+            self.assertEqual(variation.state, 'confirmed')
+            self.assertEqual(variation.sc_change_revision, 1)
+
+            change = self.env['sc.contract.change'].sudo().create({
+                'contract_id': contract.id,
+                'subject': '统一审批合同变更',
+                'amount_delta': 120,
+            })
+            self.assertFalse(change.review_ids)
+            change.action_submit()
+            self.assertEqual(change.state, 'submitted')
+            self.assertTrue(change.review_ids)
+            change.with_user(admin).action_effective()
+            self.assertEqual(change.state, 'effective')
+            approval_coverage_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', 'in', codes)]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_group_users,
         )
 
     def _assert_default_disabled_submission_flows(self):

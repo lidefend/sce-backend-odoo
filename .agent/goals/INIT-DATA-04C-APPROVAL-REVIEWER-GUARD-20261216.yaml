@@ -9,7 +9,7 @@ goal:
     - smart_construction_core
     - init_data_04c_audit
   standard_vs_user_specific: enterprise_standard_product_fact
-  objective: Close G-002, G-003, G-004, G-005, G-008, G-009 and G-010 together by coalescing equivalent steps, removing prior-step reviewers from adjacent approval steps, binding project-manager approval to the current owner, rejecting invalid reviewers, preventing self-approval, preserving in-flight review semantics, and storing only company-eligible reviewers.
+  objective: Close all registered INIT-DATA-04C approval gaps by unifying contract-change and site-variation processing, coalescing equivalent steps, de-duplicating adjacent reviewers, binding the current project owner, rejecting invalid reviewers, preventing self-approval, preserving in-flight review semantics, and storing only company-eligible reviewers.
   why_here: The guard applies to every smart_construction_core business model that uses the shared tier.validation submission path. The approval audit belongs to the existing P4 init-data audit because it records and reconciles installed behavior rather than defining product policy.
   why_not_elsewhere:
     - Odoo and OCA external module source is read-only; the industry module extends the existing tier.validation hook.
@@ -28,9 +28,9 @@ goal:
     - A `project_manager` approval step assigns only the current project's owner when that user is an enabled member of the qualification group and company; other managers are excluded and an unowned project fails before review creation.
     - Consecutive active steps with the same approval group and amount domain share one Tier Definition and create one approval level; changing either group or domain splits them again.
     - Every adjacent approval review removes reviewers already assigned to the immediately preceding step; exhaustion fails before review creation.
+    - Contract changes and site variations support unified policies, submit into tier reviews and complete through approval callbacks; the existing direct path remains when no policy is configured.
     - No default approval policy is enabled and no other approval gap is closed.
   exclusions:
-    - G-007
     - Default approval enablement, role or ACL changes, company-scope reviewer filtering and self-approval policy
     - OCA or native Odoo source changes
     - Frontend runtime, persistent migration, Practice, deployment and automatic merge

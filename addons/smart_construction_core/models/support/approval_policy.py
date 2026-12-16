@@ -25,6 +25,8 @@ class ScApprovalPolicy(models.Model):
         ("project.task", "项目任务"),
         ("construction.contract", "项目合同"),
         ("sc.general.contract", "一般合同（公司）"),
+        ("sc.contract.change", "合同变更"),
+        ("sc.site.variation", "工程签证与现场变更"),
         ("sc.contract.event", "合同履约事件"),
         ("sc.plan", "计划"),
         ("sc.plan.report", "计划汇报"),
@@ -437,6 +439,8 @@ class ScApprovalPolicy(models.Model):
             "purchase.order",
             "construction.contract",
             "sc.general.contract",
+            "sc.contract.change",
+            "sc.site.variation",
             "sc.contract.event",
             "sc.plan",
             "sc.plan.report",
@@ -626,6 +630,14 @@ class ScApprovalPolicy(models.Model):
             "sc.general.contract": (
                 "smart_construction_core.server_action_general_contract_on_approved",
                 "smart_construction_core.server_action_general_contract_on_rejected",
+            ),
+            "sc.contract.change": (
+                "smart_construction_core.server_action_contract_change_on_approved",
+                "smart_construction_core.server_action_contract_change_on_rejected",
+            ),
+            "sc.site.variation": (
+                "smart_construction_core.server_action_site_variation_on_approved",
+                "smart_construction_core.server_action_site_variation_on_rejected",
             ),
             "sc.receipt.income": (
                 "smart_construction_core.server_action_receipt_income_on_approved",

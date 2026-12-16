@@ -25,8 +25,12 @@ class ScSiteVariation(models.Model):
     _inherit = [
         "mail.thread",
         "mail.activity.mixin",
+        "tier.validation",
         "sc.effective.document.change.mixin",
     ]
+    _state_field = "state"
+    _state_from = ["submitted"]
+    _state_to = ["confirmed"]
     _order = "event_date desc, id desc"
 
     name = fields.Char("签证单号", required=True, default="新建", copy=False, tracking=True)
@@ -206,28 +210,69 @@ class ScSiteVariation(models.Model):
         if self.filtered(lambda record: record.state != "draft"):
             raise UserError(_("只有草稿状态的工程签证可以提交。"))
         self.write({"state": "submitted"})
+        policy = self.env["sc.approval.policy"]
+        for record in self:
+            if not policy._start_submission_review(record):
+                record._sc_complete_confirmation()
         return _advisory_notification(
             "签证已提交，建议继续完善资料",
             self.mapped("processing_advisory"),
         )
 
     def action_confirm(self):
-        self._check_project_manager()
-        if self.filtered(lambda record: record.state != "submitted"):
-            raise UserError(_("只有待确认状态的工程签证可以确认。"))
-        self.write({"state": "confirmed"})
-        self._sc_mark_change_effective()
+        policy = self.env["sc.approval.policy"]
+        for record in self:
+            if record.state != "submitted":
+                raise UserError(_("只有待确认状态的工程签证可以确认。"))
+            if record.review_ids:
+                policy._approve_submission_review(record)
+            else:
+                record._check_project_manager()
+                record._sc_complete_confirmation()
         return _advisory_notification(
             "签证已确认，建议继续完善资料",
             self.mapped("processing_advisory"),
         )
 
     def action_reject(self):
-        self._check_project_manager()
-        if self.filtered(lambda record: record.state != "submitted"):
-            raise UserError(_("只有待确认状态的工程签证可以驳回。"))
-        self.write({"state": "rejected"})
+        policy = self.env["sc.approval.policy"]
+        for record in self:
+            if record.state != "submitted":
+                raise UserError(_("只有待确认状态的工程签证可以驳回。"))
+            if record.review_ids:
+                policy._reject_submission_review(record)
+            else:
+                record._check_project_manager()
+                record.with_context(skip_validation_check=True).write({
+                    "state": "rejected",
+                })
         return True
+
+    def _sc_complete_confirmation(self):
+        for record in self:
+            record.with_context(
+                skip_validation_check=True,
+                _sc_finalize_tier_review=bool(
+                    record.env.context.get("server_action_tier")
+                ),
+            ).write({
+                "state": "confirmed",
+            })
+            record._sc_mark_change_effective()
+
+    def action_on_tier_approved(self):
+        for record in self:
+            if (
+                record.state == "submitted"
+                and record.review_ids
+                and record.validation_status == "validated"
+            ):
+                record._sc_complete_confirmation()
+
+    def action_on_tier_rejected(self):
+        self.with_context(skip_validation_check=True).write({
+            "state": "rejected",
+        })
 
     def action_create_contract_change(self):
         self.ensure_one()
@@ -262,8 +307,12 @@ class ScContractChange(models.Model):
     _inherit = [
         "mail.thread",
         "mail.activity.mixin",
+        "tier.validation",
         "sc.effective.document.change.mixin",
     ]
+    _state_field = "state"
+    _state_from = ["submitted"]
+    _state_to = ["effective"]
     _order = "change_date desc, id desc"
 
     name = fields.Char("变更单号", required=True, default="新建", copy=False, tracking=True)
@@ -396,28 +445,69 @@ class ScContractChange(models.Model):
         if self.filtered(lambda record: record.state != "draft"):
             raise UserError(_("只有草稿状态的合同变更可以提交。"))
         self.write({"state": "submitted"})
+        policy = self.env["sc.approval.policy"]
+        for record in self:
+            if not policy._start_submission_review(record):
+                record._sc_complete_effectiveness()
         return _advisory_notification(
             "合同变更已提交，建议继续完善资料",
             self.mapped("processing_advisory"),
         )
 
     def action_effective(self):
-        self._check_contract_manager()
-        if self.filtered(lambda record: record.state != "submitted"):
-            raise UserError(_("只有待生效状态的合同变更可以生效。"))
-        self.write({"state": "effective"})
-        self._sc_mark_change_effective()
+        policy = self.env["sc.approval.policy"]
+        for record in self:
+            if record.state != "submitted":
+                raise UserError(_("只有待生效状态的合同变更可以生效。"))
+            if record.review_ids:
+                policy._approve_submission_review(record)
+            else:
+                record._check_contract_manager()
+                record._sc_complete_effectiveness()
         return _advisory_notification(
             "合同变更已生效，建议继续完善资料",
             self.mapped("processing_advisory"),
         )
 
     def action_reject(self):
-        self._check_contract_manager()
-        if self.filtered(lambda record: record.state != "submitted"):
-            raise UserError(_("只有待生效状态的合同变更可以驳回。"))
-        self.write({"state": "rejected"})
+        policy = self.env["sc.approval.policy"]
+        for record in self:
+            if record.state != "submitted":
+                raise UserError(_("只有待生效状态的合同变更可以驳回。"))
+            if record.review_ids:
+                policy._reject_submission_review(record)
+            else:
+                record._check_contract_manager()
+                record.with_context(skip_validation_check=True).write({
+                    "state": "rejected",
+                })
         return True
+
+    def _sc_complete_effectiveness(self):
+        for record in self:
+            record.with_context(
+                skip_validation_check=True,
+                _sc_finalize_tier_review=bool(
+                    record.env.context.get("server_action_tier")
+                ),
+            ).write({
+                "state": "effective",
+            })
+            record._sc_mark_change_effective()
+
+    def action_on_tier_approved(self):
+        for record in self:
+            if (
+                record.state == "submitted"
+                and record.review_ids
+                and record.validation_status == "validated"
+            ):
+                record._sc_complete_effectiveness()
+
+    def action_on_tier_rejected(self):
+        self.with_context(skip_validation_check=True).write({
+            "state": "rejected",
+        })
 
     def action_create_settlement_adjustment(self):
         self.ensure_one()

@@ -2,7 +2,7 @@
 
 ## 1. 结论摘要
 
-本批共盘点 **72** 个含审批、专业控制或办理信号的自研业务记录模型，其中 **50** 个显式接入 `tier.validation`，**22** 个存在审批/确认/状态办理方法但未通过统一审批策略执行。
+本批共盘点 **72** 个含审批、专业控制或办理信号的自研业务记录模型，其中 **52** 个显式接入 `tier.validation`，**20** 个存在审批/确认/状态办理方法但未通过统一审批策略执行。
 
 XML 声明 **15** 条审批策略，其中默认启用 **0** 条、关闭 **15** 条；`mode=none` 为 **15** 条，保留恰好一个建议步骤的策略为 **15** 条，当前有效源步骤共 **15** 条。
 
@@ -12,13 +12,13 @@ Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首�
 
 按当前 15 条有效步骤应映射 15 条 Tier Definition；运行态实际存在 15 条，其中 15 条与当前步骤全字段匹配、字段差异 0 项、步骤缺少真实定义链接 0 条、重复链接 0 条、异常启用定义 0 条、0 条为已停用孤儿定义，启用 0 条。
 
-50 个统一审批模型的生命周期字段已全部完成源码提取：**50** 个为 `STATIC_ONLY`，**0** 个为 `NOT_VERIFIED`。提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。
+50 个统一审批模型的生命周期字段已全部完成源码提取：**52** 个为 `STATIC_ONLY`，**0** 个为 `NOT_VERIFIED`。提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。
 
 成本管理和会计账务补充识别 **4** 个专业控制/执行路径：成本管理 3 个，会计账务 1 个。它们均不冒充业务审批；是否纳入统一审批留给后续产品裁定。
 
 隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；当前运行时不会因岗位为空而在提交前给出配置阻断。
 
-问题登记结果：当前关闭 **11** 项，仍开放 **1** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
+问题登记结果：当前关闭 **12** 项，仍开放 **0** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
 
 ### 四个优先问题的直接回答
 
@@ -49,7 +49,7 @@ Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首�
 - `会计过账`：自研 `account.move` 扩展调用原生 `action_post` 后写入项目成本事实，不等同于企业业务审批。
 - `平台发布/运维审批`：平台维护、发布快照，不进入企业 19 角色目录。
 
-当前检测到未接入统一规则且含直接业务审批动作的模型：`sc.contract.change`, `sc.site.variation`。
+当前检测到未接入统一规则且含直接业务审批动作的模型：无。
 
 另有 `sc.workflow.instance` 历史流程引擎实现，但运行入口要求 `allow_legacy_workflow_runtime`，默认关闭；本批不把它计作现行业务审批。
 
@@ -122,7 +122,7 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 初始化来源扫描覆盖 3 个非权限/非测试 CSV 文件，发现审批初始化生产者 0 个；覆盖 15 个 manifest hook，发现直接审批初始化 hook 0 个。
 
-本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 1 项缺口不随本批改变。
+本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 0 项缺口不随本批改变。
 
 ## 5. 19 个标准角色与 17 个审批岗位
 
@@ -178,11 +178,11 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 ## 7. 审批执行闭环
 
-审批回调来源对账：49 个 Tier 模型映射到 98 个源码声明的 Server Action，缺失映射 XMLID 0 个、未归属 Tier 回调 0 个。没有独立 Server Action 的 Tier 模型为 `sc.business.role.change`；其中模型自身覆写了 `validate_tier/_validate_tier`，采用模型回调路径。
+审批回调来源对账：51 个 Tier 模型映射到 102 个源码声明的 Server Action，缺失映射 XMLID 0 个、未归属 Tier 回调 0 个。没有独立 Server Action 的 Tier 模型为 `sc.business.role.change`；其中模型自身覆写了 `validate_tier/_validate_tier`，采用模型回调路径。
 
 Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
 
-本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_a0e550eb6180`，回读数据库 `sc_init_std_a0e550eb6180`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_fae5e36baa9a`，回读数据库 `sc_init_std_fae5e36baa9a`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
 
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
@@ -236,7 +236,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | G-004 | `CLOSED` | P1 | 有效审批组为空时仍可生成无法办理的审批实例 | all enabled approval policies |
 | G-005 | `CLOSED` | P1 | 审批规则同步会原地修改进行中审批所用的 Tier Definition | all pending tier.review records after configuration change |
 | G-006 | `CLOSED` | P2 | 审批策略步骤存在重复初始化来源 | approval policy initialization |
-| G-007 | `GAP` | P2 | 两项企业业务审批未接入统一审批规则 | sc.contract.change,sc.site.variation |
+| G-007 | `CLOSED` | P2 | 两项企业业务审批未接入统一审批规则 | sc.site.variation,sc.contract.change |
 | G-008 | `CLOSED` | P2 | 连续步骤未去重同一审批人 | multi-step policies |
 | G-009 | `CLOSED` | P2 | 未禁止申请人审批本人单据 | all unified policies |
 | G-010 | `CLOSED` | P2 | 审批人组本身不按公司过滤 | multi-company organizations |

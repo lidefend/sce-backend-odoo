@@ -3255,6 +3255,31 @@ def _consecutive_reviewer_dedupe_runtime_verified(
     )
 
 
+def _unified_variation_approval_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("unified_variation_approval")
+    return isinstance(probe, dict) and all(
+        probe.get(key) is True
+        for key in (
+            "site_variation_submitted",
+            "site_variation_review",
+            "site_variation_confirmed",
+            "contract_change_submitted",
+            "contract_change_review",
+            "contract_change_effective",
+            "rollback_verified",
+        )
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3382,6 +3407,9 @@ def build_gap_register(
     )
     consecutive_reviewer_dedupe_closed = (
         _consecutive_reviewer_dedupe_runtime_verified(runtime)
+    )
+    unified_variation_approval_closed = (
+        _unified_variation_approval_runtime_verified(runtime)
     )
     gaps = [
         {
@@ -3541,18 +3569,31 @@ def build_gap_register(
         {
             "gap_id": "G-007",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if unified_variation_approval_closed else "GAP",
             "title": "两项企业业务审批未接入统一审批规则",
-            "impacted_business": ",".join(direct_business_models) or "none detected",
+            "impacted_business": (
+                "sc.site.variation,sc.contract.change"
+                if unified_variation_approval_closed
+                else ",".join(direct_business_models) or "none detected"
+            ),
             "observed_behavior": (
-                "business methods decide submitted/effective/rejected directly through capability "
+                "both models inherit tier.validation, support unified policy configuration "
+                "and execute approval callbacks; no-policy direct handling remains available"
+                if unified_variation_approval_closed
+                else "business methods decide submitted/effective/rejected directly through capability "
                 "group checks instead of sc.approval.policy + tier.validation"
             ),
             "source_evidence": (
                 "addons/smart_construction_core/models/support/variation_change.py:"
-                f"{_line_at(ROOT / 'addons/smart_construction_core/models/support/variation_change.py', 'def action_effective')}"
+                f"{_line_at(ROOT / 'addons/smart_construction_core/models/support/variation_change.py', 'def action_on_tier_approved')}|"
+                "addons/smart_construction_core/models/support/approval_policy.py:"
+                f"{_line_at(POLICY_MODEL, 'sc.contract.change')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 approval coverage design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C unified variation approval coverage"
+                if unified_variation_approval_closed
+                else "INIT-DATA-04C-02 approval coverage design"
+            ),
         },
         {
             "gap_id": "G-008",
@@ -5318,6 +5359,15 @@ consecutive_reviewer_dedupe = {
     "exhausted_rejected": False,
     "rollback_verified": False,
 }
+unified_variation_approval = {
+    "site_variation_submitted": False,
+    "site_variation_review": False,
+    "site_variation_confirmed": False,
+    "contract_change_submitted": False,
+    "contract_change_review": False,
+    "contract_change_effective": False,
+    "rollback_verified": False,
+}
 probe_savepoint = env.cr.savepoint()
 probe_company_b_id = 0
 probe_other_user_id = 0
@@ -5665,6 +5715,87 @@ try:
         consecutive_reviewer_dedupe["exhausted_rejected"] = (
             "没有不同于上一步的审批人" in str(error)
         )
+
+    for code, target_model, label in [
+        (
+            "init_data_04c_site_variation_runtime_probe",
+            "sc.site.variation",
+            "Site variation runtime approval",
+        ),
+        (
+            "init_data_04c_contract_change_runtime_probe",
+            "sc.contract.change",
+            "Contract change runtime approval",
+        ),
+    ]:
+        env["sc.approval.policy"].sudo().create({
+            "name": label,
+            "code": code,
+            "target_model": target_model,
+            "company_id": env.company.id,
+            "approval_required": True,
+            "mode": "single",
+            "step_ids": [(0, 0, {
+                "name": label + " step",
+                "approval_scope_key": "executive",
+            })],
+        })
+    variation_project = env["project.project"].sudo().create({
+        "name": "Unified variation approval probe",
+        "company_id": env.company.id,
+    })
+    variation_partner = env["res.partner"].sudo().create({
+        "name": "Unified variation approval partner",
+    })
+    probe_tax_group = env["account.tax.group"].sudo().create({
+        "name": "Unified variation approval tax group",
+        "company_id": env.company.id,
+    })
+    env["account.tax"].sudo().create({
+        "name": "13%",
+        "amount": 13.0,
+        "amount_type": "percent",
+        "type_tax_use": "purchase",
+        "company_id": env.company.id,
+        "tax_group_id": probe_tax_group.id,
+    })
+    variation_contract = env["construction.contract"].sudo().create({
+        "subject": "Unified variation approval contract",
+        "type": "in",
+        "project_id": variation_project.id,
+        "partner_id": variation_partner.id,
+        "amount_final": 1000,
+    })
+    variation_record = env["sc.site.variation"].sudo().create({
+        "project_id": variation_project.id,
+        "contract_id": variation_contract.id,
+        "subject": "Unified approval variation",
+        "estimated_amount_delta": 120,
+    })
+    variation_record.action_submit()
+    unified_variation_approval.update({
+        "site_variation_submitted": variation_record.state == "submitted",
+        "site_variation_review": bool(variation_record.review_ids),
+    })
+    variation_record.with_user(admin_actor).action_confirm()
+    unified_variation_approval["site_variation_confirmed"] = (
+        variation_record.state == "confirmed"
+    )
+
+    contract_change = env["sc.contract.change"].sudo().create({
+        "contract_id": variation_contract.id,
+        "subject": "Unified approval contract change",
+        "amount_delta": 120,
+    })
+    contract_change.action_submit()
+    unified_variation_approval.update({
+        "contract_change_submitted": contract_change.state == "submitted",
+        "contract_change_review": bool(contract_change.review_ids),
+    })
+    contract_change.with_user(admin_actor).action_effective()
+    unified_variation_approval["contract_change_effective"] = (
+        contract_change.state == "effective"
+    )
 finally:
     probe_savepoint.rollback()
     env.invalidate_all()
@@ -5735,6 +5866,18 @@ consecutive_reviewer_dedupe["rollback_verified"] = (
         active_test=False
     ).search_count([]) == tier_definition_count_before
 )
+unified_variation_approval["rollback_verified"] = (
+    env["sc.approval.policy"].sudo().search_count([
+        ("code", "in", [
+            "init_data_04c_site_variation_runtime_probe",
+            "init_data_04c_contract_change_runtime_probe",
+        ]),
+    ]) == 0
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
 
 summary = {
     "policy_count": len(policies),
@@ -5776,6 +5919,7 @@ payload = {
     "project_owner_approval": project_owner_approval,
     "consecutive_same_group": consecutive_same_group,
     "consecutive_reviewer_dedupe": consecutive_reviewer_dedupe,
+    "unified_variation_approval": unified_variation_approval,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(

@@ -49,6 +49,8 @@ class TierDefinition(models.Model):
             "purchase.order",
             "construction.contract",
             "sc.general.contract",
+            "sc.contract.change",
+            "sc.site.variation",
             "sc.contract.event",
             "sc.plan",
             "sc.construction.diary",

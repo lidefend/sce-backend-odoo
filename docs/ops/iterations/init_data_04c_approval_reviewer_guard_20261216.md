@@ -6,7 +6,7 @@ Candidate: `feature/init-data-approval-review-safety-20261216`.
 ## Product responsibility
 
 This batch continues on one initialization-data approval-safety branch and
-locally closes seven related approval gaps:
+locally closes all eight remaining approval gaps:
 
 - G-004: a matching enabled approval step without an active reviewer fails
   before any `tier.review` is created.
@@ -24,6 +24,9 @@ locally closes seven related approval gaps:
   one Tier Definition and one approval level.
 - G-008: adjacent reviews exclude reviewers already assigned to the immediately
   preceding step; exhaustion fails before review creation.
+- G-007: contract changes and site variations now support unified approval
+  policies and Tier Validation callbacks while preserving direct handling when
+  no policy is configured.
 
 ## Formal layer declaration
 
@@ -61,13 +64,13 @@ locally closes seven related approval gaps:
 - The isolated approval runtime audit records empty rejection, zero persisted
   reviews, active acceptance, immutable old semantics, new-revision use, rollback
   and disposable-database cleanup.
-- G-002, G-003, G-004, G-005, G-009 and G-010 close only when every corresponding
-  runtime fact is verified; all other gaps stay open.
+- All eight registered gaps close only when every corresponding runtime fact is
+  verified; incomplete fixtures leave their gap open.
 
 ## Excluded scope
 
-No default approval policy is enabled. G-007
-remain open. No role, ACL, default approval policy, OCA/native source,
+No default approval policy is enabled and no registered approval gap remains
+open. No role, ACL, default approval policy, OCA/native source,
 frontend, persistent migration, deployment or user acceptance is changed.
 
 ## Validation responsibility
@@ -119,6 +122,9 @@ frontend, persistent migration, deployment or user acceptance is changed.
   one Tier Definition, while a group change split the chain again.
 - Added ordered adjacent-review reviewer computation and persistence so the
   stored reviewer set matches the pre-creation availability decision.
+- Registered contract changes and site variations in unified policy selection,
+  added review-version callbacks and model actions, and proved both configured
+  and no-policy flows while rolling back all synthetic records.
 - Regenerated the approval audit and complexity reports after the source change.
 
 ## Installed and runtime facts
@@ -150,19 +156,21 @@ frontend, persistent migration, deployment or user acceptance is changed.
 | Changed approval group | split into distinct definitions |
 | Adjacent reviewer overlap | excluded and persisted |
 | Reviewer exhaustion after de-duplication | rejected before creation |
+| Contract change through unified policy | submitted -> review -> effective |
+| Site variation through unified policy | submitted -> review -> confirmed |
 | Synthetic fixture rollback | restored |
-| Disposable approval-audit database | `sc_init_std_a0e550eb6180`, identity matched, cleanup `removed` |
-| Approval gaps closed | 11 |
-| Approval gaps still open | 1 |
+| Disposable approval-audit database | `sc_init_std_fae5e36baa9a`, identity matched, cleanup `removed` |
+| Approval gaps closed | 12 |
+| Approval gaps still open | 0 |
 
 ## Validation evidence
 
 | Result | Tool / evidence | Status |
 | --- | --- | --- |
-| Product fact closure | `make verify.product.fact_closure.orm`; exactly one selector, `database_installation` and `installed_facts_to_generated_contract`; G-002/G-003/G-004/G-005/G-008/G-009/G-010 positive, negative and rollback paths verified | PASS, 1 |
-| Approval audit unit | `make verify.init_data.approval_audit.unit`; includes incomplete, leaking, duplicate-step, duplicate-reviewer, self-approval and rollback counterexamples | PASS, 23 |
-| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; G-002/G-003/G-004/G-005/G-008/G-009/G-010 safety facts verified; disposable database removed | PASS, 7 probes |
-| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 23 |
+| Product fact closure | `make verify.product.fact_closure.orm`; exactly one selector, `database_installation` and `installed_facts_to_generated_contract`; all configured and no-policy paths verified | PASS, 1 |
+| Approval audit unit | `make verify.init_data.approval_audit.unit` | PASS, 24 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; all registered approval safety and coverage facts verified; disposable database removed | PASS, 8 probes |
+| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS, 24 |
 | Generated reports | `make ci.generated_evidence.preflight` | PASS, 18 |
 | Incremental iteration | `make ci.local.iteration` | PASS |
 
