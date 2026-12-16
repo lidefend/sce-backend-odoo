@@ -1,0 +1,223 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2828c240974f7c03dc338b0279dccdc994d51ef4",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SCHEDULED-CI-RECOVERY-20261216.yaml",
+    ".agent/runs/SCHEDULED-CI-RECOVERY-20261216/run.json",
+    "docs/ops/iterations/scheduled_ci_recovery_20261216.md",
+    "config/security/repository_oversized_blob_exceptions.v1.json",
+    "scripts/ci/personal_data_false_positives.json",
+    "config/ci/path_ownership_v1.json",
+    "scripts/verify/repository_clean_history_guard.py",
+    "scripts/verify/test_repository_clean_history_guard.py",
+    "addons/smart_core/tests/test_node_component_capabilities.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+    "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+    ".github/workflows/professional_quality_gate.yml",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    ".agent/EXECUTION_PITFALLS.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local static/unit checks plus governed disposable databases for affected ORM checks; no persistent database or deployment identity."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the exact checks that failed in the scheduled run plus generated-evidence and workflow-contract guards."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The focused fix must pass all four required protected checks at its exact PR head and current target base."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "next scheduled mainline run on exact merged main",
+      "reason": "The batch is complete only when the scheduled gate group runs successfully on the exact merged main; PR CI is not a substitute."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The settlement field visibility change affects frontend contract projection and is verified by the shared delivery-hardening guard."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "repository_history": {
+      "target": "verify.repository.clean_history",
+      "kind": "offline",
+      "inputs": [
+        "config/security/repository_clean_history_policy.v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json",
+        "scripts/ci/personal_data_false_positives.json",
+        "scripts/verify/repository_clean_history_guard.py",
+        "scripts/verify/test_repository_clean_history_guard.py"
+      ]
+    },
+    "repository_history_unit": {
+      "target": "verify.repository.clean_history.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/security/repository_clean_history_policy.v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json",
+        "scripts/ci/personal_data_false_positives.json",
+        "scripts/verify/repository_clean_history_guard.py",
+        "scripts/verify/test_repository_clean_history_guard.py"
+      ]
+    },
+    "trusted_scan_unit": {
+      "target": "verify.trusted_scan.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/trusted_scan_scope.py",
+        "scripts/ci/test_trusted_scan_scope.py",
+        "scripts/verify/repository_clean_history_guard.py"
+      ]
+    },
+    "ci_path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "make/ci.mk"
+      ]
+    },
+    "ci_workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "kind": "offline",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "make/ci.mk",
+        ".github/workflows/professional_quality_gate.yml"
+      ]
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json",
+        "scripts/ci/personal_data_false_positives.json",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    },
+    "node_component_capabilities": {
+      "target": "verify.node_component_capabilities.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ]
+    },
+    "release_business_completion": {
+      "target": "verify.release.business_completion.orm",
+      "kind": "runtime",
+      "inputs": [
+        "config/ci/release_business_completion_v1.json",
+        "scripts/ci/release_business_completion.py",
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "addons/smart_construction_core/tests/test_um_p3_payment_ledger_request_permission_orm.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/scheduled-ci-recovery-release-business-completion.log"
+      }
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "readback": {
+        "artifact": ".runtime/scheduled-ci-recovery-product-fact-closure.log"
+      }
+    },
+    "frontend_collection_currency": {
+      "target": "verify.frontend.collection_view_semantics.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+        "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts"
+      ]
+    },
+    "frontend_state_dashboard": {
+      "target": "verify.frontend.state_dashboard.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "make/frontend.mk"
+      ]
+    },
+    "frontend_delivery_hardening": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+      ]
+    },
+    "scheduled_workflow": {
+      "target": "verify.ci.scheduled_gates",
+      "kind": "offline",
+      "inputs": [
+        ".github/workflows/public_guard.yml",
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/merge_policy_gate.yml",
+        ".github/workflows/release_candidate_gate.yml",
+        "scripts/ci/scheduled_validation.py",
+        "make/ci.mk"
+      ]
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals",
+        ".agent/runs",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "make/codex.mk"
+      ]
+    }
+  },
+  "blockers": [
+    "PIT-134: local ci.local.iteration expands the product-config delta into verify.p0_contract_producer.p0a.descriptor_conformance and stops on the known pre-existing SCENE_NATIVE_TARGET_NOT_AUTHORIZED failure in the smart_construction_bundle template. The target is unchanged by this batch; all declared affected checks and the sole product fact closure gate pass. Remote exact-head PR CI remains the integration gate."
+  ],
+  "next_exact_step": "Publish the verified public-ref checkout repair to PR #1275 and confirm all four required checks against the current main.",
+  "id": "SCHEDULED-CI-RECOVERY-20261216",
+  "branch": "fix/scheduled-ci-recovery-20261216",
+  "status": "verification_pending",
+  "goal": ".agent/goals/SCHEDULED-CI-RECOVERY-20261216.yaml",
+  "record": "docs/ops/iterations/scheduled_ci_recovery_20261216.md"
+}

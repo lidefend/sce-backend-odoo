@@ -12,7 +12,7 @@ const facts = [
   { key: 'created_at', label: '创建时间', value: '2026-09-09T08:30:45', field_group: 'audit', display_role: 'datetime' },
 ] as const;
 
-assert.equal(formatProductMyWorkFact(facts[1], '', 'zh-CN'), '¥50.00');
+assert.match(formatProductMyWorkFact(facts[1], '', 'zh-CN'), /^(?:CN)?¥50\.00$/);
 assert.equal(formatProductMyWorkFact(facts[3]), '2026-09-09 08:30');
 const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
 Object.defineProperty(globalThis, 'document', {

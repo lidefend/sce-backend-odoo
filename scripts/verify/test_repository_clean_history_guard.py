@@ -109,6 +109,41 @@ class RepositoryCleanHistoryGuardTests(unittest.TestCase):
         self.assertNotEqual(global_result.returncode, 0)
         self.assertIn("RH018", global_result.stderr)
 
+    def test_candidate_accepts_exception_live_in_another_public_ref(self):
+        path = "contracts/generated/retained-report.json"
+        self.git("checkout", "-b", "retained-oversized")
+        content = "x" * (1024 * 1024 + 1)
+        self.write("contracts/generated/earlier-report.json", content)
+        self.write(path, content)
+        blob_id = self.git("hash-object", path).stdout.strip()
+        retained = self.commit("retain oversized evidence at two paths")
+        self.assertNotIn(
+            f"{blob_id} {path}",
+            self.git("rev-list", "--objects", retained).stdout.splitlines(),
+        )
+        self.git("update-ref", "refs/remotes/origin/retained-oversized", retained)
+        self.git("checkout", "main")
+        self.register_oversized_blob_exception(path=path, blob_id=blob_id)
+        candidate = self.commit("register retained public oversized evidence")
+
+        result = self.run_guard("--candidate-head", candidate)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("oversized_exceptions=1", result.stdout)
+
+    def test_candidate_rejects_exception_unreachable_from_public_refs(self):
+        self.register_oversized_blob_exception(
+            path="contracts/generated/missing.json",
+            blob_id="a" * 40,
+        )
+        candidate = self.commit("register unreachable oversized exception")
+
+        result = self.run_guard("--candidate-head", candidate)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("RH021", result.stderr)
+        self.assertIn("STALE_OVERSIZED_BLOB_EXCEPTION", result.stderr)
+
     def test_candidate_rejects_deleted_sensitive_ancestor(self):
         self.write("docs/technical-id.txt", "13800" + "138000")
         self.commit("bad ancestor")

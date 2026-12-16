@@ -43,6 +43,22 @@
       "local_targeted": true
     },
     {
+      "id": "repository_history_exception_registries",
+      "patterns": [
+        "config/security/repository_clean_history_policy.v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.repository.clean_history"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "init_data_role_authority_audit",
       "patterns": [
         "scripts/audit/build_role_authority_matrix.py",

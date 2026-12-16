@@ -705,15 +705,25 @@ def main(argv: list[str] | None = None) -> int:
     oversized_exceptions = rules.get("_oversized_blob_exceptions", set())
     used_oversized_exceptions = rules.get("_used_oversized_blob_exceptions", set())
     if isinstance(oversized_exceptions, set) and isinstance(used_oversized_exceptions, set):
-        if scan_mode == "trusted_base_incremental" and oversized_exceptions:
-            # Reachability/path/size is mutable even when content rules did not
-            # change. Revalidate all exceptions using metadata, not blob contents.
-            metadata = set(trusted_scan_scope.candidate_blobs(root, None, publication_revisions))
-            metadata.update((row.object_id, row.path, row.size) for row in object_rows(root, publication_revisions)
-                            if row.object_type == "blob")
+        unused = oversized_exceptions - used_oversized_exceptions
+        if unused and scan_mode in {"trusted_base_incremental", "candidate_full_ancestry"}:
+            # A candidate may omit history retained by another public ref.
+            # Recheck exact path/blob/size metadata across the public scope:
+            # rev-list alone only names one path for a reused blob.
+            revisions = (
+                public_revision_args(root)
+                if scan_mode == "candidate_full_ancestry"
+                else publication_revisions
+            )
+            metadata = set(trusted_scan_scope.candidate_blobs(root, None, revisions))
+            metadata.update(
+                (row.object_id, row.path, row.size)
+                for row in object_rows(root, revisions)
+                if row.object_type == "blob"
+            )
             maximum = int(rules.get("maximum_blob_bytes", 0))
             reachable = {(oid, path) for oid, path, size in metadata if maximum and size > maximum}
-            used_oversized_exceptions.update(row for row in oversized_exceptions if (row[2], row[1]) in reachable)
+            used_oversized_exceptions.update(row for row in unused if (row[2], row[1]) in reachable)
         for _rule_id, path, object_id, _classification in sorted(
             oversized_exceptions - used_oversized_exceptions
         ):

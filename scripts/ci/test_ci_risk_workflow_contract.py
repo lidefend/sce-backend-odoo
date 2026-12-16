@@ -562,6 +562,23 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                                     if event in ("pull_request", "push") else "make verify.repository.clean_history")
                         self.assertEqual(log.read_text().splitlines(), [expected])
 
+    def test_professional_history_scan_fetches_public_refs_before_checks(self) -> None:
+        workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))
+        steps = workflow["jobs"]["professional_quality_checks"]["steps"]
+        names = [step.get("name") for step in steps]
+        fetch_index = names.index("Fetch public refs for repository history verification")
+        fetch = steps[fetch_index]
+        self.assertIn("env.PROFESSIONAL_MODE == 'full'", fetch["if"])
+        self.assertIn("' verify.repository.clean_history '", fetch["if"])
+        self.assertIn("refs/heads/*:refs/remotes/origin/*", fetch["run"])
+        self.assertIn("refs/tags/*:refs/tags/*", fetch["run"])
+        for later in (
+            "Re-prove checkout identity after base fetch",
+            "Run owning tool checks for changed control plane",
+            "Run full professional quality gate (serialized artifact writers)",
+        ):
+            self.assertLess(fetch_index, names.index(later))
+
     def test_professional_lane_commands_are_explicit(self) -> None:
         text = self.text("professional_quality_gate.yml")
         self.assertIn("frontend_changed: ${{ steps.risk.outputs.frontend_changed }}", text)
