@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FULL-RELEASE-VERIFICATION-20261216",
+    "title": "Full release verification repair",
+    "status": "verification_pending",
+    "formal_product_layer": "P4 verification tooling",
+    "layer_target": "Release role-precedence guard and navigation initialization probe",
+    "module": [
+      "scripts/verify"
+    ],
+    "standard_vs_user_specific": "standard release tooling",
+    "objective": "Repair the two verification-tool failures found by the full release audit of main 441b68808.",
+    "why_here": "The full audit catches a stale expected role sequence and missing test harness dependencies.",
+    "why_not_elsewhere": [
+      "Product role precedence and the navigation runtime already provide the facts these checks verify."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs"
+      ],
+      "product_behavior": "Verification tooling only"
+    },
+    "acceptance": [
+      "The shared precedence guard preserves the declared purchase manager sequence.",
+      "The navigation probe exercises the real route policy and rejects stale authority.",
+      "Both registered focused targets pass on current main."
+    ],
+    "exclusions": [
+      "Runtime contracts, product facts, deployment and performance budgets"
+    ],
+    "rollback": "Revert the verification-only candidate.",
+    "run": ".agent/runs/FULL-RELEASE-VERIFICATION-20261216/run.json"
+  }
+}

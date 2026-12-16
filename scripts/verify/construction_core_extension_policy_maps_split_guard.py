@@ -109,6 +109,34 @@ def finance_payment_entry_errors(role_surface_overrides: dict) -> list[str]:
     return errors
 
 
+def role_precedence_errors(role_precedence: tuple[str, ...]) -> list[str]:
+    expected = (
+        "system_admin",
+        "experience",
+        "business_config_admin",
+        "business_full",
+        "executive",
+        "owner",
+        "pm",
+        "operation_user",
+        "operation_manager",
+        "finance",
+        "finance_user",
+        "contract_manager",
+        "purchase_user",
+        "purchase_manager",
+        "material_user",
+        "material_manager",
+        "settlement_user",
+        "cost",
+        "settlement_manager",
+        "accounting",
+        "project_member",
+        "partner_manager",
+    )
+    return [] if role_precedence == expected else ["policy maps must preserve role precedence"]
+
+
 def main() -> int:
     errors: list[str] = []
     core_text = _read(CORE_EXTENSION)
@@ -161,30 +189,7 @@ def main() -> int:
 
     if not errors:
         policy_maps = _load(POLICY_MAPS, "construction_core_extension_policy_maps_under_guard")
-        if policy_maps.ROLE_PRECEDENCE != (
-            "system_admin",
-            "experience",
-            "business_config_admin",
-            "business_full",
-            "executive",
-            "owner",
-            "pm",
-            "operation_user",
-            "operation_manager",
-            "finance",
-            "finance_user",
-            "contract_manager",
-            "purchase_user",
-            "material_user",
-            "material_manager",
-            "settlement_user",
-            "cost",
-            "settlement_manager",
-            "accounting",
-            "project_member",
-            "partner_manager",
-        ):
-            errors.append("policy maps must preserve role precedence")
+        errors.extend(role_precedence_errors(policy_maps.ROLE_PRECEDENCE))
         if not policy_maps.ROLE_SURFACE_OVERRIDES.get("business_config_admin", {}).get("discover_installed_capabilities"):
             errors.append("business config admin must compose ACL-visible formal product capabilities")
         if policy_maps.NAV_MENU_SCENE_MAP:

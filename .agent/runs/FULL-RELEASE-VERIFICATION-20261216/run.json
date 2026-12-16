@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "441b6880813d290ed9a8ca777effdd9e9b1322d3",
+  "scope": [
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+    ".agent/goals/FULL-RELEASE-VERIFICATION-20261216.yaml",
+    ".agent/runs/FULL-RELEASE-VERIFICATION-20261216/run.json",
+    "docs/ops/iterations/full_release_verification_20261216.md",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the two failed verification owners and the incremental preflight."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Bind all four PR checks to the new candidate and current main before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "role_precedence": {
+      "target": "verify.construction.policy_maps.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "make/guards.mk"
+      ]
+    },
+    "navigation_initialization": {
+      "target": "verify.frontend.navigation_initialization_race.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/pnpm-lock.yaml",
+        "make/runtime_ops.mk"
+      ]
+    }
+  },
+  "blockers": [
+    "PIT-134: ci.local.iteration selected descriptor conformance and ORM revalidation unrelated to the verification-only delta; stopped before those targets. Both affected offline verification targets passed."
+  ],
+  "next_exact_step": "Verify the committed tests-only candidate on the protected PR lane against current main, then repeat the full release audit after integration.",
+  "id": "FULL-RELEASE-VERIFICATION-20261216",
+  "branch": "fix/full-release-verification-20261216",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FULL-RELEASE-VERIFICATION-20261216.yaml",
+  "record": "docs/ops/iterations/full_release_verification_20261216.md"
+}

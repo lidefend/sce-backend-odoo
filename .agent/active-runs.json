@@ -370,6 +370,7 @@
     "feature/init-data-02-project-contract-supplier-20261213": ".agent/runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/run.json",
     "feature/init-data-03-cost-material-baseline-20261213": ".agent/runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/run.json",
     "feature/init-data-04b-04b-standard-roles-20261215": ".agent/runs/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215/run.json",
+    "fix/full-release-verification-20261216": ".agent/runs/FULL-RELEASE-VERIFICATION-20261216/run.json",
     "fix/scheduled-ci-recovery-20261216": ".agent/runs/SCHEDULED-CI-RECOVERY-20261216/run.json"
   }
 }
