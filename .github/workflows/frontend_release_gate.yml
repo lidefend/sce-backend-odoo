@@ -445,7 +445,15 @@ jobs:
         if: >-
           env.PAYMENT_REQUEST_DIAGNOSTIC == '1' ||
           steps.effective_lane.outputs.run_contract_diagnostic == 'true'
-        run: make --no-print-directory verify.frontend.payment_request.diagnostic
+        run: |
+          set -euo pipefail
+          if [ "${PAYMENT_REQUEST_DIAGNOSTIC}" = 1 ]; then
+            export PAYMENT_ENTRY_PARITY=1
+            export VITE_CREATE_INITIALIZATION_SCENE='entry.smart_construction_core.menu_sc_user_payment_apply'
+            export SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}"
+            docker compose up -d --no-deps --force-recreate --wait odoo
+          fi
+          make --no-print-directory verify.frontend.payment_request.diagnostic
 
       - name: Execute governed managed ORM regressions
         if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''

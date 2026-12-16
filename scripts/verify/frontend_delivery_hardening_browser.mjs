@@ -1185,6 +1185,18 @@ async function main() {
           record_id: TARGETS.payment_request.record_id,
         }, null, 2)}\n`,
       );
+      if (process.env.PAYMENT_ENTRY_PARITY === '1') {
+        const { runPaymentEntryParity } = await import('./payment_create_entry_parity_browser.mjs');
+        const audit = path.join(OUT, '..', 'frontend-release-audit');
+        fs.mkdirSync(audit, { recursive: true });
+        const result = await runPaymentEntryParity({
+          browser, baseUrl: BASE_URL, legacyIndex: process.env.PAYMENT_ENTRY_LEGACY_INDEX, targets: TARGETS,
+          finance: FINANCE_LOGIN, manager: PROJECT_MANAGER_LOGIN, contractOperator: CONTRACT_OPERATOR_LOGIN,
+          login, open, pageRoute, recordRoute, readyRecordSelector, waitForRecordContractResponse,
+          releasedNavigationTargetFor, openPaymentCreateFromList, output: path.join(audit, 'payment-create-entry-parity.json'),
+        });
+        check(result === 'PASS', 'payment create entry parity differs from the legacy path');
+      }
       console.log('[verify.frontend.payment_request.diagnostic] PASS');
       return;
     }

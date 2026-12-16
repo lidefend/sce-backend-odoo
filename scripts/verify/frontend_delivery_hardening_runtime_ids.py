@@ -88,6 +88,7 @@ def wrapper_target(menu_xmlid, contract_xmlid, model, *, declared_action_xmlid="
         "action_xmlid": action_xmlid,
         "model": action.res_model,
         "record_id": int(wrapper.id),
+        "base_record_id": int(base.id),
         "record_xmlid": contract_xmlid,
         "record_identity": str(base.name or "").strip(),
         "display_name": str(base.display_name),

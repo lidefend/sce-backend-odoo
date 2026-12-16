@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: PAYMENT-ENTRY-PARITY-945E
+  title: Payment create entry parity
+  status: active
+  formal_product_layer: P4
+  layer_target: Published payment navigation parity
+  module: [smart_core, frontend]
+  standard_vs_user_specific: shared_platform
+  baseline:
+    branch: fix/create-init-product-20261216
+    full_sha: 945e42772b005d315aa78deb538864d9f421b747
+  objective: Compare enabled and disabled one-request creation on identical published fixture routes.
+  exclusions: [new product routes, product changes, merging, deployment, full release, performance qualification]

@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "id": "PAYMENT-ENTRY-PARITY-945E",
+  "branch": "fix/payment-entry-parity-945e",
+  "baseline_sha": "945e42772b005d315aa78deb538864d9f421b747",
+  "status": "active",
+  "scope": [
+    ".agent/goals/PAYMENT-ENTRY-PARITY-945E.yaml",
+    "docs/ops/iterations/PAYMENT-ENTRY-PARITY-945E.md",
+    ".agent/runs/PAYMENT-ENTRY-PARITY-945E/run.json",
+    ".agent/active-runs.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "make/runtime_ops.mk",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/payment_create_entry_parity_browser.mjs",
+    "scripts/verify/frontend_delivery_hardening_runtime_ids.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "disposable isolated hosted frontend fixture"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.release_tools.unit",
+      "reason": "Validate diagnostic binding."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "reason": "Diagnostic-only exact fixture receipt."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "No release qualification."
+    }
+  },
+  "checks": {},
+  "next_exact_step": "Compare legacy and negotiated creation in browser.",
+  "goal": ".agent/goals/PAYMENT-ENTRY-PARITY-945E.yaml",
+  "record": "docs/ops/iterations/PAYMENT-ENTRY-PARITY-945E.md"
+}

@@ -1496,16 +1496,26 @@ verify.frontend.delivery_hardening.release.browser: guard.prod.forbid check-comp
 verify.frontend.payment_request.diagnostic: guard.prod.forbid check-compose-project check-compose-env
 	@set -e; \
 	SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-$(SC_ACCEPTANCE_FIXTURE_PASSWORD)}"; export SC_ACCEPTANCE_FIXTURE_PASSWORD; \
+	legacy_dist=""; \
+	trap 'test -z "$$legacy_dist" || rm -rf -- "$$legacy_dist"; $(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
 	$(MAKE) --no-print-directory db.frontend.acceptance.ensure; \
 	$(MAKE) --no-print-directory acceptance.frontend.fixture DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
 	$(MAKE) --no-print-directory acceptance.frontend.release_snapshot DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
-	$(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
+	if [ "$${PAYMENT_ENTRY_PARITY:-0}" = 1 ]; then \
+	  VITE_ENABLE_CREATE_INITIALIZATION=0 $(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
+	  legacy_dist="$$(mktemp -d "$${RUNNER_TEMP:?}/payment-entry-legacy.XXXXXX")"; \
+	  mv frontend/apps/web/dist-release "$$legacy_dist/dist"; \
+	  VITE_ENABLE_CREATE_INITIALIZATION=1 $(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
+	  cp -an "$$legacy_dist/dist/assets/." frontend/apps/web/dist-release/assets/; \
+	  PAYMENT_ENTRY_LEGACY_INDEX="$$legacy_dist/dist/index.html"; export PAYMENT_ENTRY_LEGACY_INDEX; \
+	else \
+	  $(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
+	fi; \
 	target_output="$$( SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_PROFILE="$${SC_ACCEPTANCE_RUNTIME_PROFILE:-local}" bash scripts/dev/frontend_acceptance_operation_entry.sh delivery-hardening-runtime-ids 2>&1 )"; \
 	targets_line="$$(echo "$$target_output" | grep '^FRONTEND_DELIVERY_HARDENING_TARGETS_JSON=' | tail -1)"; \
 	test -n "$$targets_line" || { printf '%s\n' "$$target_output"; exit 2; }; \
 	export "$$targets_line"; \
 	test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}"; \
-	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up; \
 	$(MAKE) --no-print-directory acceptance.runtime.login_probe SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}"; \
 	FRONTEND_ACCEPTANCE_MODE=production FRONTEND_ACCEPTANCE_STATIC_DIST="$$(pwd)/frontend/apps/web/dist-release" $(MAKE) --no-print-directory frontend.acceptance.up; \
