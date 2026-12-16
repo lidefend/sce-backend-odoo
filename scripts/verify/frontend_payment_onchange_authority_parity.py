@@ -380,6 +380,10 @@ def compare_payment_draft(actor, params, identity, record, other_company):
 
 
 def compare_forged_state(actor, params, identity):
+    model = actor[identity["model"]].with_context(ApiOnchangeHandler(actor)._request_context(params))
+    record = model.browse(params.get("res_id") or [])
+    persisted_before = record.state if record else None
+    default_is_draft = model.default_get(["state"]).get("state") == "draft" if not record else None
     # Use legitimate draft amount input and append the forged state as both
     # a value and an explicitly changed field, as an outdated client might.
     business_fields = [field for field in params["changed_fields"] if field != "state"]
@@ -409,7 +413,17 @@ def compare_forged_state(actor, params, identity):
         "state" not in (result[key].get("applied_fields") or ())
         for key in ("reference_status", "candidate_status")
     )
-    if result["different_keys_after_forged_state"] or not result["state_occurrence_readonly"] or not result["state_excluded"]:
+    if record:
+        record.invalidate_recordset(["state"])
+        result["persisted_state_unchanged"] = bool(persisted_before) and semantic_equal(persisted_before, record.state)
+        product_state_verified = result["persisted_state_unchanged"]
+    else:
+        result["authoritative_create_default_is_draft"] = default_is_draft
+        product_state_verified = default_is_draft
+    if (
+        not product_state_verified or result["different_keys_after_forged_state"]
+        or not result["state_occurrence_readonly"] or not result["state_excluded"]
+    ):
         result["result"] = "FAIL"
     return result
 
@@ -474,7 +488,9 @@ def main(shell, browser_params):
         "draft_initial": draft_initial,
         "draft_followup": draft_followup,
         "unauthorized_draft_company": forged_draft,
-        "unauthorized_draft_state_create": compare_forged_state(finance_env, params, identity),
+        "unauthorized_draft_state_create": compare_forged_state(
+            finance_env, {**params, "context": browser_params["context"]}, identity,
+        ),
         "unauthorized_draft_state_edit": compare_forged_state(
             finance_env, {**params, "res_id": first.id}, identity,
         ),
