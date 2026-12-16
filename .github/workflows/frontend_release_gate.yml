@@ -60,6 +60,9 @@ jobs:
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
 
+      PERF10_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
+      PERF10_CONTROL: c57b34c00d1c58a08ad9ef08d715e4a149f69c8c
+
     steps:
       - name: Checkout the authoritative code object
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -349,6 +352,25 @@ jobs:
           docker compose build odoo
           make db.frontend.acceptance.ensure
 
+      - name: Compare native Form create scope before performance sampling
+        id: perf10_scope
+        if: env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == env.PERF10_CONTROL
+        run: |
+          set -euo pipefail
+          make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
+          make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
+          make --no-print-directory verify.frontend.payment_source_scope.parity
+          jq -e '.delivery_equivalent == true and (.cases | length == 5)' artifacts/frontend-delivery-hardening/payment-source-scope-parity.json >/dev/null
+
+      - name: Upload source scope parity
+        if: ${{ always() && steps.perf10_scope.outcome != 'skipped' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == env.PERF10_CONTROL }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payment-source-scope-parity-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
+          path: artifacts/frontend-delivery-hardening/payment-source-scope-parity.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Measure same-environment performance control
         id: performance_control
         if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
@@ -384,8 +406,11 @@ jobs:
           SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
           if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
-            # Reload Python after switching the source-mounted checkout.
-            docker compose up -d --no-deps --force-recreate --wait odoo
+            # Both product versions use the same admitted create mode.
+            SC_CREATE_INITIALIZATION_SCENE="${PERF10_PAYMENT_SCENE}" \
+              docker compose up -d --no-deps --force-recreate --wait odoo
+            export VITE_ENABLE_CREATE_INITIALIZATION=1
+            export VITE_CREATE_INITIALIZATION_SCENE="${PERF10_PAYMENT_SCENE}"
           fi
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
