@@ -4125,6 +4125,15 @@ def _compile_native_subview_domain_expressions(value: dict[str, Any]) -> dict[st
     return out
 
 
+def _native_layout_node_identity(row: dict[str, Any]) -> tuple[str, str]:
+    """Resolve structural kind and name without projecting node behavior."""
+    native_attributes = _dict(row.get("attributes") or row.get("attrs"))
+    return (
+        _text(row.get("type") or row.get("kind"), "group").lower(),
+        _text(row.get("name") or row.get("field") or native_attributes.get("name")),
+    )
+
+
 def _normalize_native_layout_nodes(
     rows: list[dict[str, Any]],
     fields_by_name: dict[str, dict[str, Any]],
@@ -4169,10 +4178,8 @@ def _normalize_native_layout_nodes(
         ):
             if alias in node and canonical not in node:
                 node[canonical] = deepcopy(node.get(alias))
-        node_type = _text(node.get("type") or node.get("kind"), "group").lower()
+        node_type, node_name = _native_layout_node_identity(row)
         node["type"] = node_type
-        native_attributes = _dict(node.get("attributes") or node.get("attrs"))
-        node_name = _text(node.get("name") or node.get("field") or native_attributes.get("name"))
         if node_name:
             node["name"] = node_name
         for alias in (

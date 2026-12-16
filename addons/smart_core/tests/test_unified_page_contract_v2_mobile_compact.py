@@ -566,6 +566,20 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(assembler._ui_source_context({"view_ids_by_type": {"form": 732, "list": 42}}, {})["formViewId"], 732)
         self.assertEqual(assembler._ui_source_context({"view_ids_by_type": {"form": 732}}, ui)["formViewId"], 732)
 
+    def test_native_layout_node_identity_has_no_runtime_facts(self):
+        row = {"kind": " FIELD ", "attrs": {"name": "amount", "invisible": "context.get('hidden')"}}
+        self.assertEqual(assembler._native_layout_node_identity(row), ("field", "amount"))
+        changed = {
+            **row,
+            "attrs": {"name": "amount", "invisible": "True"},
+            "modifiers": {"readonly": True},
+            "fieldInfo": {"relationEntry": {"can_read": False}},
+            "componentConfig": {"payload": {"recordId": 42}},
+        }
+        self.assertEqual(assembler._native_layout_node_identity(changed), ("field", "amount"))
+        self.assertEqual(assembler._native_layout_node_identity({"name": "first", "field": "second"}), ("group", "first"))
+        self.assertEqual(assembler._native_layout_node_identity({"type": "button", "attrs": {"name": "confirm"}}), ("button", "confirm"))
+
     def test_context_operand_is_bound_for_final_layout_status_without_ast_folding(self):
         modifier = {"kind": "value_truthy", "semantics": "python",
                     "value_expr": {"kind": "context_get", "key": "lock", "default": True}}
