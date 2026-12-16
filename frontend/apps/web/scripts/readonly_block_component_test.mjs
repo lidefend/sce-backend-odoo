@@ -33,7 +33,7 @@ const temporary = fs.mkdtempSync(path.join(os.tmpdir(), `readonly-block-${kind}-
 const output = path.join(temporary, 'mounted.mjs');
 const compiledSfcPaths = new Set();
 
-async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFormAttachmentUpload, createNativeAttachmentUpload, Component, kind, createRenderer, h, ref, nextTick, calls, route, assert }) {
+async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFormAttachmentUpload, createNativeAttachmentUpload, Component, kind, createRenderer, h, ref, nextTick, calls, route, assert, sceneErrors }) {
   let checks = 0;
   const equal = (actual, expected, label) => { assert.deepEqual(actual, expected, label); checks += 1; };
   const node = type => ({ type, children: [], parent: null, props: {}, text: '' });
@@ -537,11 +537,48 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
     route.query.view_mode = 'form'; await tick(); await waitCalls(8);
     calls[7].resolve(response('tree', 'mismatch')); await tick();
     equal(Boolean(find('test-collection') || find('test-form')), false, 'a mismatched view cannot mount a renderer');
-    assert.match(find('test-status')?.props.description || '', /视图与当前入口请求不一致/); checks += 1;
+    equal(find('test-status')?.props.contractDefect?.missing, 'pageInfo.viewType');
+    equal(find('test-status')?.props.contractDefect?.failureClass, 'contract_mismatch');
+    assert.match(find('test-status')?.props.message || '', /视图与当前入口请求不一致/); checks += 1;
 
+    const { ApiError, beginContextTransition } = sceneErrors;
+    const networkError = () => new ApiError('Failed to fetch', 0, 'network-trace', { reasonCode: 'NETWORK_ERROR', kind: 'network' });
+    const failedRetry = find('test-status').props.onRetry();
+    await waitCalls(9);
+    equal(calls[8].request, calls[7].request, 'error retry reloads the currently requested Scene');
+    calls[8].reject(networkError());
+    await failedRetry; await tick();
+    const networkStatus = find('test-status')?.props;
+    equal([networkStatus?.errorCode, networkStatus?.reasonCode, networkStatus?.traceId, networkStatus?.message],
+      [0, 'NETWORK_ERROR', 'network-trace', undefined], 'route passes network facts and withholds raw fetch text');
+    const retry = networkStatus.onRetry();
+    await waitCalls(10);
+    equal(calls[9].request, calls[8].request, 'network retry retains record and view identity');
+    calls[9].resolve(response('form', 'recovered'));
+    await retry;
+    equal((await waitRenderer('test-form')).props.traceId, 'recovered');
+
+    for (const reason of ['REQUEST_CANCELLED', 'REQUEST_CONTEXT_CHANGED']) {
+      const current = calls.length;
+      beginContextTransition(); await tick(); await waitCalls(current + 1);
+      calls[current].reject(new ApiError('obsolete request', 0, 'stale', { reasonCode: reason, kind: 'cancelled' }));
+      await tick();
+      equal(Boolean(find('test-status')), false, 'status zero on invalidated requests is silent');
+    }
+
+    const beforeContextChange = calls.length;
+    beginContextTransition(); await tick(); await waitCalls(beforeContextChange + 1);
+    beginContextTransition(); await tick(); await waitCalls(beforeContextChange + 2);
+    calls[beforeContextChange].reject(networkError());
+    await tick();
+    equal(Boolean(find('test-status')), false, 'late network error cannot cross a context epoch');
+    calls[beforeContextChange + 1].resolve(response('form', 'new-context'));
+    equal((await waitRenderer('test-form')).props.traceId, 'new-context');
+
+    const finalCount = calls.length;
     route.name = 'menu'; await tick();
     route.params.sceneKey = 'scene.b'; await tick();
-    equal(calls.length, 8, 'a retained Scene route cannot load a foreign activity');
+    equal(calls.length, finalCount, 'a retained Scene route cannot load a foreign activity');
     app.unmount(); await tick();
 
   }
@@ -562,9 +599,10 @@ import {createRenderer,h,ref,nextTick} from 'vue';
 import Component from ${JSON.stringify(entry)};
 ${kind === 'form-header' ? `import {useRecordFormLayout} from './src/pages/contractForm/useRecordFormLayout.ts'; import {createContractV2Store} from './src/app/contracts/v2/store.ts';` : 'const useRecordFormLayout = null, createContractV2Store = null;'}
 ${kind === 'attachment' ? `import {nativeFormAttachmentUpload,createNativeAttachmentUpload} from './src/pages/contractForm/nativeAttachmentUpload.ts';` : 'const nativeFormAttachmentUpload = null, createNativeAttachmentUpload = null;'}
+${kind === 'scene-entry' ? `import {ApiError} from './src/api/client.ts'; import {beginContextTransition} from './src/app/contextEpoch.ts'; const sceneErrors = {ApiError, beginContextTransition};` : 'const sceneErrors = null;'}
 import {calls,route} from 'test-boundary';
 ${runMounted.toString()}
-export default () => runMounted({useRecordFormLayout,createContractV2Store,nativeFormAttachmentUpload,createNativeAttachmentUpload,Component,kind:${JSON.stringify(kind)},createRenderer,h,ref,nextTick,calls,route,assert});`;
+export default () => runMounted({useRecordFormLayout,createContractV2Store,nativeFormAttachmentUpload,createNativeAttachmentUpload,Component,kind:${JSON.stringify(kind)},createRenderer,h,ref,nextTick,calls,route,assert,sceneErrors});`;
 try {
   await build({ stdin: { contents: harness, resolveDir: `${root}/frontend/apps/web`, loader: 'js' }, bundle: true,
     platform: 'node', format: 'esm', outfile: output, logLevel: 'error',
@@ -616,8 +654,9 @@ try {
                 export default defineComponent({setup:()=>{const bootstrap=usePageContractBootstrap(); const read=useScenePageContractReader(); return ()=>h('${child === 'ActionView' ? 'test-collection' : 'test-form'}', {...bootstrap?.value,read});}});`,
               loader: 'js', resolveDir: path.dirname(args.path),
             };
-            assert.ok(/\/(ProductFormLoadingSkeleton|ScButton|ScErrorState)\.vue$/.test(args.path), `unexpected scene entry stub ${args.path}`);
-            return { contents: `import {h} from 'vue';export default (_, {attrs})=>h('test-status',attrs);`, loader: 'js', resolveDir: path.dirname(args.path) };
+            assert.ok(/\/(ProductFormLoadingSkeleton|StatusPanel)\.vue$/.test(args.path), `unexpected scene entry stub ${args.path}`);
+            const tag = args.path.endsWith('/StatusPanel.vue') ? 'test-status' : 'test-loading';
+            return { contents: `import {h,defineComponent} from 'vue'; export default defineComponent({props:['errorCode','reasonCode','traceId','message','contractDefect','onRetry'],setup:(props)=>()=>h('${tag}',{...props})});`, loader: 'js', resolveDir: path.dirname(args.path) };
           }
           if (args.path.endsWith('/ScCard.vue')) return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({setup:(_, {slots})=>()=>h('test-card',{},[slots.actions?.(),slots.default?.()])});`, loader: 'js', resolveDir: path.dirname(args.path) };
           assert.ok(/\/(ChartDatasetPanel|BoqImportPreviewPanel|PageRenderer|StatusPanel)\.vue$/.test(args.path), `unexpected stub ${args.path}`);
