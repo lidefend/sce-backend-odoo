@@ -281,11 +281,12 @@ class PageAssembler:
         "res.groups",
     }
 
-    def __init__(self, env, su_env=None, *, include_relation_search_dialogs=True):
+    def __init__(self, env, su_env=None, *, include_relation_search_dialogs=True, create_form_only=False):
         """
         env:  运行态环境（必须带当前用户，用于 ORM 自动应用记录规则、用户筛选等）
         su_env: 提权环境（默认 env.sudo()），用于收集模型/视图/权限等“元数据”，避免被权限阻塞
         """
+        self.create_form_only = create_form_only
         self.include_relation_search_dialogs = include_relation_search_dialogs
         self.env = env
         # 旧：self.su_env = su_env or env.sudo()  # 会报错：Environment 没有 sudo()
@@ -749,6 +750,16 @@ class PageAssembler:
         if requested_view_explicit and canonical_view_types.count(requested_view_type) != 1:
             raise ValueError("explicit view id requires exactly one matching requested view type")
         view_context["contract_projection_readonly"] = True
+        defer_collection_projection = (
+            self.create_form_only
+            and requested_render_profile == "create"
+            and requested_view_type == "form"
+            and not requested_record_id
+            and not p.get("with_data")
+            and isinstance(action, dict)
+            and isinstance(action.get("view_set"), dict)
+        )
+        deferred_view_types = set()
         for vt in view_types:
             canonical_vt = "tree" if str(vt or "").strip().lower() == "list" else str(vt or "").strip().lower()
             explicit_target_view = requested_view_explicit and canonical_vt == requested_view_type
@@ -774,6 +785,18 @@ class PageAssembler:
                         resolved_view_id = 0
                     if resolved_view_id > 0:
                         resolved_view_ids_by_type[canonical_vt] = resolved_view_id
+                if defer_collection_projection and canonical_vt == "tree" and isinstance(view_data, dict):
+                    root = view_data.get("_arch_root")
+                    if (
+                        resolved_view_ids_by_type.get(canonical_vt)
+                        and root is not None and root.tag in {"tree", "list"}
+                        and not root.get("js_class")
+                    ):
+                        # Preserve native catalogue identity. Standard lists
+                        # can materialize on their own authorized navigation;
+                        # specialized collections may feed the current surface.
+                        deferred_view_types.add(canonical_vt)
+                        continue
                 vcfg = view_config_model._generate_from_fields_view_get(model, vt, view_data=view_data)
                 try:
                     resolved_view_id = int(vcfg.source_view_id.id or 0)
@@ -1096,7 +1119,9 @@ class PageAssembler:
                     if row["rendererStatus"] == "unsupported":
                         row["selectable"] = False
                 row["reasonCode"] = (
-                    "ACTION_VIEW_PROJECTION_UNRESOLVED"
+                    "ACTION_VIEW_PROJECTION_DEFERRED"
+                    if row_view_type in deferred_view_types and row_view_id
+                    else "ACTION_VIEW_PROJECTION_UNRESOLVED"
                     if row["projectionStatus"] != "ready"
                     else "CLIENT_VIEW_CAPABILITY_MISSING"
                     if row["rendererStatus"] == "unsupported"

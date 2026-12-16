@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v273"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v274"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1274,6 +1274,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     projection_su_env,
                     base_ui_params or ui_params,
                     carrier=self._request_carrier,
+                    **({"initialize_create": True} if initialize_create else {}),
                 )
                 dispatch_ready_at = time.monotonic()
                 assembler_stages["source_native_dispatch"] = int((dispatch_ready_at - dispatch_started_at) * 1000)
@@ -4476,6 +4477,7 @@ class UiContractV2Handler(BaseIntentHandler):
         ui_params: dict[str, Any],
         *,
         carrier: Any | None = None,
+        initialize_create: bool = False,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         direct_params = dict(ui_params)
         op = str(direct_params.pop("op", "") or direct_params.get("subject") or "").strip().lower()
@@ -4497,7 +4499,8 @@ class UiContractV2Handler(BaseIntentHandler):
             direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
-        result = ActionDispatcher(env, su_env).dispatch(direct_params)
+        source_options = {"create_form_only": True} if initialize_create and requested_view_type == "form" else {}
+        result = ActionDispatcher(env, su_env, **source_options).dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
             raise ValueError("native surface projection returned an invalid source payload")
         data, versions = result

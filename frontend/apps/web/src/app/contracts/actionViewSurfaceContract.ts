@@ -199,8 +199,10 @@ export function resolveNativeCollectionViewOptions(
     const mode = normalizeActionViewMode(view.viewType);
     if (!mode || view.surfaceRole !== 'collection' || mode === 'form' || seen.has(mode)) continue;
     seen.add(mode);
-    const available = view.selectable && view.projectionStatus === 'ready'
-      && ['ready', 'fallback'].includes(view.rendererStatus);
+    const navigable = view.projectionStatus === 'ready'
+      || (view.projectionStatus === 'unresolved' && view.viewId > 0
+        && view.reasonCode === 'ACTION_VIEW_PROJECTION_DEFERRED');
+    const available = view.selectable && navigable && ['ready', 'fallback'].includes(view.rendererStatus);
     options.push({
       mode,
       available,

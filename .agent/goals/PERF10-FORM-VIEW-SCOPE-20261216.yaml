@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF10-FORM-VIEW-SCOPE-20261216
+  title: Scope native Form create view materialization
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Contract V2 producer and frontend consumer
+  module: [smart_core, frontend]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/create-init-product-20261216
+    full_sha: c57b34c00d1c58a08ad9ef08d715e4a149f69c8c
+  objective: Preserve authorized Action view identities while deferring unused standard list production.
+  exclusions: [full release, merge, deployment, performance budget changes]

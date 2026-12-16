@@ -226,6 +226,17 @@ check(() => {
     nativeActionView('tree'),
     nativeActionView('gantt', { viewId: 13, rendererStatus: 'fallback', reasonCode: 'RENDERER_GANTT_PLANNED' }),
     nativeActionView('kanban', { viewId: 14, projectionStatus: 'unresolved', reasonCode: 'MISSING_PROFILE' }),
+    nativeActionView('calendar', {
+      viewId: 21,
+      projectionStatus: 'unresolved',
+      reasonCode: 'ACTION_VIEW_PROJECTION_DEFERRED',
+    }),
+    nativeActionView('pivot', {
+      viewId: 22,
+      projectionStatus: 'unresolved',
+      rendererStatus: 'unsupported',
+      reasonCode: 'ACTION_VIEW_PROJECTION_DEFERRED',
+    }),
     nativeActionView('form'),
   ];
   const store = createContractV2Store(decodeContractV2Snapshot(payload));
@@ -233,12 +244,14 @@ check(() => {
     { mode: 'tree', available: true, fallback: false, reasonCode: '' },
     { mode: 'gantt', available: true, fallback: true, reasonCode: 'RENDERER_GANTT_PLANNED' },
     { mode: 'kanban', available: false, fallback: false, reasonCode: 'MISSING_PROFILE' },
+    { mode: 'calendar', available: true, fallback: false, reasonCode: 'ACTION_VIEW_PROJECTION_DEFERRED' },
+    { mode: 'pivot', available: false, fallback: false, reasonCode: 'ACTION_VIEW_PROJECTION_DEFERRED' },
   ]);
   assert.deepEqual(resolveActionViewAvailableModes({
     contractViewTypeRaw: 'tree',
     metaViewModesRaw: 'tree,kanban,graph',
     contract: store,
-  }), ['tree', 'gantt'], 'the displayed View Set preserves disabled entries without allowing a switch');
+  }), ['tree', 'gantt', 'calendar'], 'the displayed View Set preserves disabled entries without allowing a switch');
 });
 
 for (const [label, mutate] of [
