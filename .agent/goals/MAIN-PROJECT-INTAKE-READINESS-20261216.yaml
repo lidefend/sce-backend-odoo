@@ -19,7 +19,9 @@
       "paths": [
         "scripts/verify/frontend_delivery_hardening_browser.mjs",
         "scripts/verify/frontend_runtime_performance_sample.mjs",
-        "scripts/verify/frontend_performance_budget.test.mjs"
+        "scripts/verify/frontend_performance_budget.test.mjs",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_decision.test.mjs"
       ]
     },
     "acceptance": [

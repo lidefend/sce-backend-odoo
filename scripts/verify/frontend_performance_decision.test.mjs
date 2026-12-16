@@ -373,6 +373,23 @@ test('valid same-environment control distinguishes pass from regression', () => 
   );
 });
 
+test('same-environment comparison requires the same driver readiness protocol', () => {
+  const samples = {
+    login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+    company_switch: [1000, 1000, 1000, 1000, 1000],
+    form_open: [1000, 1000, 1000, 1000, 1000],
+  };
+  const control = report({ scenarios: samples, gitSha: 'b'.repeat(40) });
+  const candidate = report({ scenarios: samples });
+  candidate.measurement.readiness_protocol = 'playwright-bounded-visibility-v1';
+  const compare = () => compareSameEnvironmentPerformance({
+    control, candidate, maximumRegressionPercent: 10,
+  });
+  assert.equal(compare().reason, 'READINESS_PROTOCOL_MISMATCH');
+  control.measurement.readiness_protocol = candidate.measurement.readiness_protocol;
+  assert.equal(compare().status, PERFORMANCE_RESULT.PASS);
+});
+
 test('same-environment control qualifies hosted hardware without hiding a regression', () => {
   const samples = {
     login_to_interactive: [4000, 4000, 4000, 4000, 4000],

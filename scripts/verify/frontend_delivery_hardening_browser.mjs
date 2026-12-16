@@ -877,27 +877,21 @@ async function measureProjectIntake(browser, role, samples) {
           }, { capture: true, once: true });
         }, { clickMark, frameReadyMark, readinessDiagnostics: READINESS_DIAGNOSTICS });
         let readyTiming;
-        let shortWait;
+        let originalWaits;
         const driverWaits = {};
         const sample = await measureRuntimeSample(page, async () => {
           await menu.click();
-          const waitStartedAt = READINESS_DIAGNOSTICS ? performance.now() : null;
-          const nameVisible = name.waitFor({ state: 'visible', timeout: 45000 });
-          const submitVisible = submit.waitFor({ state: 'visible', timeout: 45000 });
-          if (waitStartedAt !== null) {
-            shortWait = measureShortVisibilityWait([name, submit], waitStartedAt, 45000).then(async result => {
-              if (result.status !== 'visible') return result;
-              const elapsed = await page.evaluate(mark => {
-                const click = performance.getEntriesByName(mark, 'mark').at(-1);
-                return click ? Math.round(performance.now() - click.startTime) : null;
-              }, clickMark).catch(() => null);
-              return { ...result, click_to_confirmation_ms: elapsed };
-            });
+          const waitStartedAt = performance.now();
+          if (READINESS_DIAGNOSTICS) {
+            originalWaits = Promise.allSettled([
+              name.waitFor({ state: 'visible', timeout: 45000 })
+                .then(() => { driverWaits.name_wait_ms = Math.round(performance.now() - waitStartedAt); }),
+              submit.waitFor({ state: 'visible', timeout: 45000 })
+                .then(() => { driverWaits.submit_wait_ms = Math.round(performance.now() - waitStartedAt); }),
+            ]);
           }
-          await Promise.all(waitStartedAt === null ? [nameVisible, submitVisible] : [
-            nameVisible.then(() => { driverWaits.name_wait_ms = Math.round(performance.now() - waitStartedAt); }),
-            submitVisible.then(() => { driverWaits.submit_wait_ms = Math.round(performance.now() - waitStartedAt); }),
-          ]);
+          const confirmed = await measureShortVisibilityWait([name, submit], waitStartedAt, 45000);
+          check(confirmed.status === 'visible', `project intake controls unavailable: ${confirmed.status}`);
           readyTiming = await page.evaluate((mark) => {
             const click = performance.getEntriesByName(mark, 'mark').at(-1);
             if (click) return {
@@ -914,6 +908,7 @@ async function measureProjectIntake(browser, role, samples) {
           return frame ? Math.round(frame.startTime - start) : null;
         }, { mark: frameReadyMark, start: readyTiming.click });
         if (READINESS_DIAGNOSTICS) {
+          await originalWaits;
           let nameInput;
           let createButton;
           try {
@@ -956,7 +951,6 @@ async function measureProjectIntake(browser, role, samples) {
           } finally {
             await Promise.allSettled([nameInput?.dispose(), createButton?.dispose()]);
           }
-          sample.readiness_diagnostics.short_visibility_wait = await shortWait;
         }
         for (const request of sample.requests) {
           if (request.browser_started_epoch_ms === null || request.browser_started_epoch_ms === undefined) continue;
@@ -1142,6 +1136,7 @@ async function main() {
       maximum_attempts: PERF_MAX_ATTEMPTS,
       session_id: MEASUREMENT_SESSION_ID,
       protocol: 'frontend-performance-protocol/v1',
+      readiness_protocol: 'playwright-bounded-visibility-v1',
     },
     operation_phases: {
       login_to_interactive: [],
@@ -1638,7 +1633,9 @@ async function main() {
       captureFormOpenRequests = true;
       await navigateSpa(page, listRoute(TARGETS.payment_request), READY_ACTION_LIST_SELECTOR);
       const formWarmupOffset = formOpenRequests.length;
-      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup');
+      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup', {
+        boundedAmountWait: true,
+      });
       performanceReport.form_open_requests = {
         warmup: formOpenRequests.slice(formWarmupOffset),
         samples: [],
@@ -1655,8 +1652,10 @@ async function main() {
           const requestOffset = formOpenRequests.length;
           let amountWait;
           formSamples.push(await time(async () => {
-            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`,
-              READINESS_DIAGNOSTICS ? (pair) => { amountWait = pair; } : undefined);
+            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`, {
+              boundedAmountWait: true,
+              captureAmountWait: READINESS_DIAGNOSTICS ? (pair) => { amountWait = pair; } : undefined,
+            });
           }));
           performanceReport.form_open_requests.samples.push(formOpenRequests.slice(requestOffset));
           if (amountWait) {
@@ -1858,7 +1857,10 @@ function paymentCreateControlDiagnostic(surface) {
   };
 }
 
-async function openPaymentCreateFromList(page, target, label, captureAmountWait) {
+async function openPaymentCreateFromList(page, target, label, {
+  boundedAmountWait = false,
+  captureAmountWait,
+} = {}) {
   const listSurface = page.locator('[data-product-page-mode="list"] [data-list-status]:visible');
   await listSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await listSurface.count() === 1, `${label}: active payment list identity is not unique`);
@@ -1901,13 +1903,19 @@ async function openPaymentCreateFromList(page, target, label, captureAmountWait)
   check(await paymentCreateSurface.count() === 1, `${label}: payment create form identity is not unique`);
   try {
     const amount = paymentCreateSurface.locator('[data-field-name="amount"] input');
-    const startedAt = captureAmountWait ? performance.now() : null;
-    const originalWait = amount.waitFor({ state: 'visible', timeout: 45000 });
-    const shortWait = startedAt === null ? null : measureShortVisibilityWait([amount], startedAt, 45000);
-    await originalWait;
-    if (shortWait) {
-      const originalWaitMs = Math.round(performance.now() - startedAt);
-      captureAmountWait(shortWait.then(short => ({ original_wait_ms: originalWaitMs, short_visibility_wait: short })));
+    if (boundedAmountWait) {
+      const startedAt = performance.now();
+      const originalWait = captureAmountWait
+        ? amount.waitFor({ state: 'visible', timeout: 45000 })
+          .then(() => Math.round(performance.now() - startedAt), () => null)
+        : null;
+      const confirmed = await measureShortVisibilityWait([amount], startedAt, 45000);
+      check(confirmed.status === 'visible', `payment create amount field unavailable: ${confirmed.status}`);
+      if (originalWait) {
+        captureAmountWait(originalWait.then(wait => ({ original_wait_ms: wait, short_visibility_wait: confirmed })));
+      }
+    } else {
+      await amount.waitFor({ state: 'visible', timeout: 45000 });
     }
   } catch (error) {
     const controlDiagnostic = await paymentCreateSurface.evaluate(paymentCreateControlDiagnostic);

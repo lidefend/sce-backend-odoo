@@ -516,6 +516,16 @@ export function compareSameEnvironmentPerformance({
       candidate_environment: candidateEnvironment,
     };
   }
+  const controlReadiness = control?.measurement?.readiness_protocol ?? 'playwright-locator-wait-v1';
+  const candidateReadiness = candidate?.measurement?.readiness_protocol ?? 'playwright-locator-wait-v1';
+  if (controlReadiness !== candidateReadiness) {
+    return {
+      status: PERFORMANCE_RESULT.INCONCLUSIVE,
+      reason: 'READINESS_PROTOCOL_MISMATCH',
+      control_readiness_protocol: controlReadiness,
+      candidate_readiness_protocol: candidateReadiness,
+    };
+  }
   const regressionLimit = Number(maximumRegressionPercent);
   if (!Number.isFinite(regressionLimit) || regressionLimit < 0) {
     return {
