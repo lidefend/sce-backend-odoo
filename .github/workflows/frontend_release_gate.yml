@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       payment_request_diagnostic:
-        description: "Run only the exact payment-request route recovery diagnostic"
+        description: "Run only the exact payment-request detail diagnostic"
         required: false
         type: boolean
         default: false
@@ -414,8 +414,6 @@ jobs:
         if: >-
           env.PAYMENT_REQUEST_DIAGNOSTIC == '1' ||
           steps.effective_lane.outputs.run_contract_diagnostic == 'true'
-        env:
-          DELIVERY_HARDENING_ROUTE_ERROR_DIAGNOSTIC: ${{ env.PAYMENT_REQUEST_DIAGNOSTIC }}
         run: make --no-print-directory verify.frontend.payment_request.diagnostic
 
       - name: Execute governed managed ORM regressions

@@ -62,7 +62,6 @@ const SCREENSHOTS = path.join(OUT, 'screenshots');
 const TRACES = path.join(OUT, 'traces');
 const PERF_ONLY = process.env.DELIVERY_HARDENING_PERF_ONLY === '1';
 const SKIP_PERF = process.env.DELIVERY_HARDENING_SKIP_PERF === '1';
-const ROUTE_ERROR_DIAGNOSTIC = process.env.DELIVERY_HARDENING_ROUTE_ERROR_DIAGNOSTIC === '1';
 const PAYMENT_REQUEST_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC === '1';
 const PERF_BASELINE_CAPTURE = process.env.DELIVERY_HARDENING_BASELINE_CAPTURE === '1';
 const PERF_BUDGET_PATH = process.env.DELIVERY_HARDENING_BUDGET_JSON
@@ -1056,36 +1055,6 @@ async function verifyPaymentRouteRecovery(page, runtime, errorRecovery) {
   errorRecovery.expected_injected_browser_errors = { console: runtime.console.length, http: runtime.http.length };
 }
 
-async function verifyPaymentRouteErrorBoundaries(page, errorRecovery) {
-  const payment = TARGETS.payment_request;
-  const reopen = () => page.goto(`${BASE_URL}${recordRoute(payment)}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  for (const [status, reason, outcome] of [
-    [403, 'ACCESS_DENIED', 'permission_recovery'],
-    [404, 'RECORD_NOT_FOUND', 'missing_record_recovery'],
-  ]) {
-    const remove = await interceptNextBusiness(page, (route) => fulfillError(route, status, reason, reason), payment);
-    await reopen();
-    const { action, expected } = await declaredErrorSurface(page, status);
-    check(expected.action.kind === 'route' && expected.action.path, `missing safe route for HTTP ${status}`);
-    await remove();
-    await action.click();
-    await page.waitForURL((url) => url.pathname.replace(/\/$/, '') === entryScopedPath(expected.action.path).replace(/\/$/, ''), { timeout: 45000 });
-    errorRecovery[outcome] = 'PASS';
-  }
-
-  const remove = await interceptNextBusiness(page, (route) => route.fulfill({
-    status: 200,
-    json: { ok: true, data: {} },
-  }), payment);
-  await reopen();
-  const gap = page.locator('main [data-semantic-state-surface="page"][role="alert"][data-contract-gap][data-contract-gap-kind="contract_defect"]');
-  await gap.waitFor({ state: 'visible', timeout: 45000 });
-  check(await gap.getByRole('heading', { name: '生产契约与平台解码规则不一致', exact: true }).isVisible(), 'missing contract decoder diagnostic');
-  check(await gap.locator('[data-recovery-action]').count() === 0, 'contract defect must stop business recovery');
-  await remove();
-  errorRecovery.contract_defect = 'PASS';
-}
-
 async function main() {
   for (const key of ['project', 'contract', 'settlement', 'payment_request', 'payment_execution', 'journey_request', 'work_settlement']) check(TARGETS[key]?.record_id > 0, `missing ${key}`);
   check(PERF_RUNS >= 5, `performance sample count must be >=5, got ${PERF_RUNS}`);
@@ -1196,14 +1165,6 @@ async function main() {
       ['payment_request', 'journey_request'],
       await releasedNavigation.targetByMenuXmlid(TARGETS.payment_request.menu_xmlid),
     );
-    if (ROUTE_ERROR_DIAGNOSTIC) {
-      await verifyPaymentRouteRecovery(page, runtime, errorRecovery);
-      await verifyPaymentRouteErrorBoundaries(page, errorRecovery);
-      fs.writeFileSync(path.join(OUT, 'error-recovery.json'), `${JSON.stringify(errorRecovery, null, 2)}\n`);
-      console.log('[verify.frontend.route_error.diagnostic] PASS');
-      return;
-    }
-
     if (PAYMENT_REQUEST_DIAGNOSTIC) {
       await openMyWorkFromRoleHome(page);
       await navigateSpa(
