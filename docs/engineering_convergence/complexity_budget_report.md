@@ -235,7 +235,7 @@ Generated from repository source files. This report is informational during the 
 | 908 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 905 | Python source | `scripts/ci/backend_iteration_lanes.py` |
-| 901 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
+| 902 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |

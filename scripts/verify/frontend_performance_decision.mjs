@@ -540,10 +540,11 @@ export function compareSameEnvironmentPerformance({
   }
   const controlHarness = control?.measurement?.harness_sha256;
   const candidateHarness = candidate?.measurement?.harness_sha256;
-  // Historical artifact replay can omit both digests. A current candidate always
-  // records one, so mixed evidence must prove the exact measurement code match.
-  if ((controlHarness !== undefined || candidateHarness !== undefined)
-      && (!/^[a-f0-9]{64}$/.test(candidateHarness) || controlHarness !== candidateHarness)) {
+  const historicalLocatorReplay = candidateReadiness === 'playwright-locator-wait-v1'
+    && controlHarness === undefined && candidateHarness === undefined;
+  if (!historicalLocatorReplay
+      && (typeof candidateHarness !== 'string' || !/^[a-f0-9]{64}$/.test(candidateHarness)
+        || controlHarness !== candidateHarness)) {
     return {
       status: PERFORMANCE_RESULT.INCONCLUSIVE,
       reason: 'MEASUREMENT_HARNESS_MISMATCH',

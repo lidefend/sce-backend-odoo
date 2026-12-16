@@ -386,13 +386,14 @@ test('same-environment comparison requires the same driver readiness protocol', 
   };
   const control = report({ scenarios: samples, gitSha: 'b'.repeat(40) });
   const candidate = report({ scenarios: samples });
-  candidate.measurement.readiness_protocol = 'playwright-bounded-visibility-v1';
   const compare = () => compareSameEnvironmentPerformance({
     control, candidate, maximumRegressionPercent: 10,
   });
+  assert.equal(compare().status, PERFORMANCE_RESULT.PASS, 'historical locator replay');
+  candidate.measurement.readiness_protocol = 'playwright-bounded-visibility-v1';
   assert.equal(compare().reason, 'READINESS_PROTOCOL_MISMATCH');
   control.measurement.readiness_protocol = candidate.measurement.readiness_protocol;
-  assert.equal(compare().status, PERFORMANCE_RESULT.PASS);
+  assert.equal(compare().reason, 'MEASUREMENT_HARNESS_MISMATCH', 'both current digests absent');
   candidate.measurement.harness_sha256 = 'a'.repeat(64);
   assert.equal(compare().reason, 'MEASUREMENT_HARNESS_MISMATCH');
   control.measurement.harness_sha256 = 'b'.repeat(64);
