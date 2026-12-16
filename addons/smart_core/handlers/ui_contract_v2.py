@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v274"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v275"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1274,6 +1274,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     projection_su_env,
                     base_ui_params or ui_params,
                     carrier=self._request_carrier,
+                    **({"defer_create_relations": True} if initialize_create else {}),
                 )
                 dispatch_ready_at = time.monotonic()
                 assembler_stages["source_native_dispatch"] = int((dispatch_ready_at - dispatch_started_at) * 1000)
@@ -2479,6 +2480,7 @@ class UiContractV2Handler(BaseIntentHandler):
     ) -> None:
         if view_type != "form" or not model:
             return
+        deferred_relations = source_contract.pop("_create_relations_deferred", False)
         started_at = time.monotonic()
         try:
             from ..app_config_engine.services.assemblers.page_assembler import PageAssembler
@@ -2568,6 +2570,8 @@ class UiContractV2Handler(BaseIntentHandler):
                 relation_cache_key=relation_cache_key,
                 carrier=getattr(self, "_request_carrier", None),
             )
+            if deferred_relations:
+                assembler.finalize_page_access_policy(source_contract, model_name=model)
             relation_contract_at = time.monotonic()
             _apply_form_view_capabilities(source_contract)
             normalized_render_profile = str(
@@ -2640,6 +2644,8 @@ class UiContractV2Handler(BaseIntentHandler):
                     "form_node_sync": int((nodes_synced_at - relation_policies_at) * 1000),
                 })
         except Exception:
+            if deferred_relations:
+                raise
             _logger.debug("ui.contract.v2 form contract context injection skipped", exc_info=True)
 
     def _inject_relation_entry_policies(self, source_contract: dict[str, Any], *, model: str) -> None:
@@ -4478,6 +4484,7 @@ class UiContractV2Handler(BaseIntentHandler):
         ui_params: dict[str, Any],
         *,
         carrier: Any | None = None,
+        defer_create_relations: bool = False,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         direct_params = dict(ui_params)
         op = str(direct_params.pop("op", "") or direct_params.get("subject") or "").strip().lower()
@@ -4499,7 +4506,8 @@ class UiContractV2Handler(BaseIntentHandler):
             direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
-        result = ActionDispatcher(env, su_env).dispatch(direct_params)
+        dispatch_options = {"defer_create_relations": True} if defer_create_relations else {}
+        result = ActionDispatcher(env, su_env, **dispatch_options).dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
             raise ValueError("native surface projection returned an invalid source payload")
         data, versions = result

@@ -86,6 +86,25 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assembler = assembler_cls.__new__(assembler_cls)
         self.assembler.env = {}
 
+    def test_page_access_uses_current_relation_read_denial(self):
+        source = {
+            "head": {},
+            "fields": {
+                "target_id": {
+                    "relation": "x.target",
+                    "relation_entry": {"can_read": False, "reason_code": "RELATION_READ_FORBIDDEN"},
+                },
+            },
+        }
+        with (
+            patch.object(self.assembler, "_safe_model_can_read", return_value=True),
+            patch.object(self.assembler, "_extract_core_field_names", return_value={"target_id"}),
+        ):
+            self.assembler.finalize_page_access_policy(source, model_name="x.source")
+        self.assertEqual(source["access_policy"]["mode"], "block")
+        self.assertEqual(source["head"]["access_policy"], source["access_policy"])
+        self.assertEqual(source["access_policy"]["blocked_fields"][0]["field"], "target_id")
+
     def test_pilot_relation_facts_remain_bound_to_the_original_actor_environment(self):
         from odoo.addons.smart_core.core.native_view_parsed_cache import RequestScopedCarrier
 

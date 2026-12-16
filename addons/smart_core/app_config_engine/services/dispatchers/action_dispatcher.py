@@ -34,8 +34,9 @@ class ActionDispatcher:
             "runtime_carrier": "app_config_engine.action_dispatcher",
         }
 
-    def __init__(self, env, su_env, *, include_relation_search_dialogs=True):
+    def __init__(self, env, su_env, *, include_relation_search_dialogs=True, defer_create_relations=False):
         self.include_relation_search_dialogs = include_relation_search_dialogs
+        self.defer_create_relations = defer_create_relations
         self.env = env
         self.su_env = su_env
         self.resolver = ActionResolver(env)
@@ -43,6 +44,8 @@ class ActionDispatcher:
     def _page_assembler(self):
         if not self.include_relation_search_dialogs:
             return PageAssembler(self.env, self.su_env, include_relation_search_dialogs=False)
+        if self.defer_create_relations:
+            return PageAssembler(self.env, self.su_env, defer_create_relations=True)
         return PageAssembler(self.env, self.su_env)
 
     def _resolve_action_gateway(self):

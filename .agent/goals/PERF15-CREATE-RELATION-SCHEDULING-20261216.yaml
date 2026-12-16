@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF15-CREATE-RELATION-SCHEDULING-20261216
+  title: Schedule create relation projection after resolving the create context
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Native create contract projection
+  module: [smart_core]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/perf12-seal-create-on-delivery-20261216
+    full_sha: 3c39bc42f4bdecf92254d86a78d0ad068e3aca13
+  objective: Project relation capabilities once in eligible native create requests and keep authoritative view identity and access rules.
+  exclusions: [full release, merge, deployment, performance budget changes]
