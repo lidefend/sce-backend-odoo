@@ -100,12 +100,25 @@ class LoadContractResponseCache:
         self._entries = OrderedDict()
         self._lock = RLock()
 
-    def get(self, cache_key, source_token):
+    def _record_assembled_lookup(self, facts, entry, source_token, now):
+        if facts is None or entry is None:
+            return
+        created_at, stored_token, response = entry
+        assembled = response.get("_assembled_v2")
+        facts.update(
+            identity_matched=True,
+            source_version_matched=stored_token == source_token,
+            entry_live=now - created_at <= self.ttl_seconds,
+            assembled_present=isinstance(assembled, dict),
+        )
+
+    def get(self, cache_key, source_token, *, lookup_facts=None):
         if not cache_key or not source_token or self.ttl_seconds <= 0:
             return None
         now = self._clock()
         with self._lock:
             entry = self._entries.get(cache_key)
+            self._record_assembled_lookup(lookup_facts, entry, source_token, now)
             if entry is None:
                 return None
             created_at, stored_token, response = entry
@@ -128,6 +141,7 @@ class LoadContractResponseCache:
         delivery_profile,
         limit_params,
         digests_key,
+        lookup_facts=None,
     ):
         """Hot read of one assembled slice without re-copying the source graph.
 
@@ -149,6 +163,7 @@ class LoadContractResponseCache:
         now = self._clock()
         with self._lock:
             entry = self._entries.get(cache_key)
+            self._record_assembled_lookup(lookup_facts, entry, source_token, now)
             if entry is None:
                 return None
             created_at, stored_token, response = entry

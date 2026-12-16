@@ -22,8 +22,8 @@ Generated from repository source files. This report is informational during the 
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5239 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
+| 4923 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4856 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4841 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
@@ -67,8 +67,8 @@ Generated from repository source files. This report is informational during the 
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1953 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
-| 1926 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
@@ -104,7 +104,7 @@ Generated from repository source files. This report is informational during the 
 | 1542 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
-| 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
+| 1523 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 1014 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
@@ -312,8 +312,8 @@ Generated from repository source files. This report is informational during the 
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5239 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
+| 4923 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4856 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4841 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
@@ -357,8 +357,8 @@ Generated from repository source files. This report is informational during the 
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1953 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
-| 1926 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |

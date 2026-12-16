@@ -21,7 +21,11 @@
         "addons/smart_core/controllers/intent_dispatcher.py",
         "scripts/verify/frontend_runtime_performance_sample.mjs",
         "scripts/verify/test_local_dev_runtime_performance.py",
-        "scripts/verify/frontend_delivery_hardening_browser.mjs"
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ]
     },
     "acceptance": [

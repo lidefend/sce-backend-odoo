@@ -460,6 +460,7 @@ class IntentDispatcher(http.Controller):
             # cache identity, record data or request parameters.
             handler_times = []
             assembly_path = ""
+            assembly_metrics = []
             if status < 400 and isinstance(result, dict):
                 meta = result.get("meta") or {}
                 if intent_name == "ui.contract.v2":
@@ -477,6 +478,32 @@ class IntentDispatcher(http.Controller):
                         assembly_path = "assembled_hit"
                     elif "post_runtime_seal" in stages:
                         assembly_path = "fresh_assembly"
+                    facts = projection.get("assembled_diagnostics") or {}
+                    boolean_fields = (
+                        "is_create_request", "relation_search_projected", "assembled_cache_written",
+                        "node_validation_snapshot_ready", "identity_matched", "source_version_matched",
+                        "entry_live", "assembled_present", "read_snapshot_ready", "gate_matched",
+                    )
+                    for key in boolean_fields:
+                        if type(facts.get(key)) is bool:
+                            value = "true" if facts[key] else "false"
+                            assembly_metrics.append(f'contract_cache_{key};desc="{value}"')
+                    reasons = {
+                        "read_reason": {
+                            "cache_identity_unavailable", "source_token_unavailable", "record_bound",
+                            "entry_missing", "source_version_mismatch", "entry_expired", "source_type_mismatch",
+                            "assembled_missing", "validation_snapshot_missing", "gate_mismatch",
+                            "scene_mismatch", "reused",
+                        },
+                        "write_reason": {
+                            "record_bound", "cache_identity_unavailable", "source_token_unavailable",
+                            "relation_search_projected", "written", "reused",
+                        },
+                    }
+                    for key, allowed in reasons.items():
+                        value = facts.get(key)
+                        if isinstance(value, str) and value in allowed:
+                            assembly_metrics.append(f'contract_cache_{key};desc="{value}"')
                     scene_times = meta.get("scene_entry_timing_ms") or {}
                     handler_times.extend(("scene_" + key, scene_times.get(key)) for key in (
                         "declaration_registry", "published_route_authority",
@@ -490,7 +517,7 @@ class IntentDispatcher(http.Controller):
                            for name, duration in phase_times + dispatch_times + handler_times]
                 if assembly_path:
                     metrics.append(f'contract_assembly;desc="{assembly_path}"')
-                return ", ".join(metrics)
+                return ", ".join(metrics + assembly_metrics)
 
             if status == 304:
                 # 304 必须空体，但要带 ETag/CORS 头

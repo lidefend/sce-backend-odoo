@@ -11,7 +11,11 @@
     ".agent/runs/MAIN-CREATE-CACHE-EVIDENCE-20261216/run.json",
     "docs/ops/iterations/main_create_cache_evidence_20261216.md",
     ".agent/active-runs.json",
-    "scripts/verify/frontend_delivery_hardening_browser.mjs"
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/utils/load_contract_response_cache.py",
+    "addons/smart_core/tests/test_load_contract_response_cache.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -39,7 +43,7 @@
     "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
   "checks": {},
-  "next_exact_step": "Collect assembled cache markers and V2 phase timing on the real payment create path.",
+  "next_exact_step": "Collect cache read and write facts for three payment create opens on the focused diagnostic lane.",
   "status": "active",
   "goal": ".agent/goals/MAIN-CREATE-CACHE-EVIDENCE-20261216.yaml",
   "record": "docs/ops/iterations/main_create_cache_evidence_20261216.md"

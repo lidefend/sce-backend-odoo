@@ -37,6 +37,24 @@ def _payload_digest(value):
 
 
 class TestLoadContractResponseCache(unittest.TestCase):
+    def test_assembled_lookup_keeps_facts_through_stale_entry_eviction(self):
+        cache = LoadContractResponseCache()
+        cache.put("identity", "old-version", {"_assembled_v2": {}})
+        facts = {}
+        result = cache.get_assembled(
+            "identity", "new-version", cache_version="v", client_type="web",
+            delivery_profile="form", limit_params={}, digests_key="digests",
+            lookup_facts=facts,
+        )
+        self.assertIsNone(result)
+        self.assertIsNone(cache.get("identity", "new-version", lookup_facts=facts))
+        self.assertEqual(facts, {
+            "identity_matched": True,
+            "source_version_matched": False,
+            "entry_live": True,
+            "assembled_present": True,
+        })
+
     def test_create_defaults_are_not_a_reusable_projection_source(self):
         for key, value in (("render_profile", "create"), ("renderProfile", "create"),
                            ("record_id", "new"), ("recordId", "new"), ("res_id", "new"), ("resId", "new")):

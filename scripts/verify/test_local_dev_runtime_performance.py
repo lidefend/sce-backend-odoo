@@ -470,9 +470,21 @@ class IntentControllerTimingTests(unittest.TestCase):
 
         stages = result['meta']['projection_cache']['stages_ms']
         stages['post_runtime_seal'] = 35
+        result['meta']['projection_cache']['assembled_diagnostics'] = {
+            'is_create_request': True,
+            'assembled_cache_written': False,
+            'write_reason': 'relation_search_projected',
+            'read_reason': 'invalid"raw',
+            'private_identifier': 'raw-cache-key',
+        }
         fresh = ns['handle_intent'](SimpleNamespace())
         self.assertIn('contract_assembly;desc="fresh_assembly"', fresh.headers['Server-Timing'])
         self.assertIn('contract_post_runtime_seal;dur=35.000', fresh.headers['Server-Timing'])
+        self.assertIn('contract_cache_is_create_request;desc="true"', fresh.headers['Server-Timing'])
+        self.assertIn('contract_cache_assembled_cache_written;desc="false"', fresh.headers['Server-Timing'])
+        self.assertIn('contract_cache_write_reason;desc="relation_search_projected"', fresh.headers['Server-Timing'])
+        self.assertNotIn('contract_cache_read_reason', fresh.headers['Server-Timing'])
+        self.assertNotIn('raw-cache-key', fresh.headers['Server-Timing'])
 
         result['meta']['projection_cache'] = {
             'reason': 'assembled_v2_hot_cache_hit',

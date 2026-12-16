@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
 import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
-import { contractAssemblyPath, dispatcherTiming, measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
+import { contractAssemblyPath, contractCacheFacts, dispatcherTiming, measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
 import {
   evaluatePerformanceAttempt,
@@ -1173,6 +1173,32 @@ async function main() {
         recordRoute(TARGETS.payment_request),
         readyRecordSelector(TARGETS.payment_request),
       );
+      await navigateSpa(page, listRoute(TARGETS.payment_request), READY_ACTION_LIST_SELECTOR);
+      const createCacheSamples = [];
+      for (let i = 0; i < 3; i += 1) {
+        const [response, opened] = await Promise.all([
+          page.waitForResponse((candidate) => {
+            if (!candidate.url().includes('/api/v1/intent')) return false;
+            const payload = candidate.request().postDataJSON();
+            return payload?.intent === 'ui.contract.v2'
+              && (payload.params?.render_profile || payload.params?.renderProfile) === 'create';
+          }, { timeout: 45000 }),
+          openPaymentCreateFromList(page, TARGETS.payment_request, `create_cache_${i + 1}`),
+        ]);
+        check(opened.status === 'created', 'payment create did not open during cache evidence');
+        const serverTiming = response.headers()['server-timing'];
+        const facts = contractCacheFacts(serverTiming);
+        check(facts?.is_create_request === true, 'payment create cache facts missing');
+        createCacheSamples.push({
+          status: response.status(),
+          conditional: Boolean(response.request().headers()['if-none-match']),
+          contract_assembly_path: contractAssemblyPath(serverTiming),
+          facts,
+        });
+        await returnPaymentCreateToList(page, TARGETS.payment_request, `create_cache_reset_${i + 1}`);
+      }
+      check(createCacheSamples.some(row => row.conditional && row.status === 304),
+        'no conditional payment create response observed');
       fs.writeFileSync(
         path.join(OUT, 'payment-request-diagnostic.json'),
         `${JSON.stringify({
@@ -1183,6 +1209,7 @@ async function main() {
           action_id: TARGETS.payment_request.action_id,
           menu_id: TARGETS.payment_request.menu_id,
           record_id: TARGETS.payment_request.record_id,
+          create_cache_samples: createCacheSamples,
         }, null, 2)}\n`,
       );
       console.log('[verify.frontend.payment_request.diagnostic] PASS');

@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v271"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1079,6 +1079,12 @@ class UiContractV2Handler(BaseIntentHandler):
         projection_cache_status = "bypass"
         projection_cache_reason = "dynamic_request"
         projection_cache_persisted = False
+        assembled_lookup_facts = {
+            "identity_matched": False,
+            "source_version_matched": False,
+            "entry_live": False,
+            "assembled_present": False,
+        } if is_create_request and scene_native_request and not onchange_authorization else None
         if (
             cache_model
             and base_params is not None
@@ -1169,10 +1175,13 @@ class UiContractV2Handler(BaseIntentHandler):
                         delivery_profile=delivery_profile,
                         limit_params=limit_params,
                         digests_key=ASSEMBLED_SEMANTIC_DIGESTS_KEY,
+                        lookup_facts=assembled_lookup_facts,
                     )
                     shared_source = cached_source is not None
                 if cached_source is None:
-                    cached_source = CONTRACT_PROJECTION_HOT_CACHE.get(cache_key, source_token)
+                    cached_source = CONTRACT_PROJECTION_HOT_CACHE.get(
+                        cache_key, source_token, lookup_facts=assembled_lookup_facts,
+                    )
                 if cached_source is not None:
                     projection_cache_status = "hot"
                     projection_cache_reason = "hot_cache_hit"
@@ -1329,6 +1338,49 @@ class UiContractV2Handler(BaseIntentHandler):
             if not runtime_record_id and isinstance(cached_source, dict) and not onchange_authorization
             else None
         )
+        if assembled_lookup_facts is not None:
+            snapshot_ready = _node_validation_snapshot_ready(cached_source)
+            gate_matched = assembled_snapshot_gate_matches(
+                cached_source,
+                cache_version=ASSEMBLED_CONTRACT_CACHE_VERSION,
+                client_type=client_type,
+                delivery_profile=delivery_profile,
+                limit_params=limit_params,
+            )
+            scene_matched = (
+                isinstance(assembled_cached, dict)
+                and isinstance(assembled_cached.get("contract"), dict)
+                and assembled_cached["contract"].get("sceneEnvelope") == scene_envelope
+            )
+            if not cache_key:
+                read_reason = "cache_identity_unavailable"
+            elif not source_token:
+                read_reason = "source_token_unavailable"
+            elif runtime_record_id:
+                read_reason = "record_bound"
+            elif not assembled_lookup_facts["identity_matched"]:
+                read_reason = "entry_missing"
+            elif not assembled_lookup_facts["source_version_matched"]:
+                read_reason = "source_version_mismatch"
+            elif not assembled_lookup_facts["entry_live"]:
+                read_reason = "entry_expired"
+            elif projection_cache_reason == "native_source_type_mismatch":
+                read_reason = "source_type_mismatch"
+            elif not isinstance(assembled_cached, dict):
+                read_reason = "assembled_missing"
+            elif not snapshot_ready:
+                read_reason = "validation_snapshot_missing"
+            elif not gate_matched:
+                read_reason = "gate_mismatch"
+            elif not scene_matched:
+                read_reason = "scene_mismatch"
+            else:
+                read_reason = "reused"
+            assembled_lookup_facts.update(
+                read_snapshot_ready=snapshot_ready,
+                gate_matched=gate_matched,
+                read_reason=read_reason,
+            )
         if isinstance(assembled_cached, dict) and _node_validation_snapshot_ready(cached_source):
             from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes
             cached_ui_data = cached_source.get("ui_data") if isinstance(cached_source, dict) else None
@@ -1424,6 +1476,12 @@ class UiContractV2Handler(BaseIntentHandler):
                         "reason": projection_cache_reason,
                         "contract_kind": "runtime_source",
                         "record_overlay": False,
+                        "assembled_diagnostics": ({
+                            **assembled_lookup_facts,
+                            "is_create_request": is_create_request,
+                            "assembled_cache_written": False,
+                            "write_reason": "reused",
+                        } if assembled_lookup_facts is not None else None),
                         "identity_ready": bool(cache_key),
                         "source_token_ready": bool(source_token),
                         "identity_ref": cache_key[:12] if cache_key else "",
@@ -1817,6 +1875,7 @@ class UiContractV2Handler(BaseIntentHandler):
         # without a second walk over the payload.
         assembled_digest_slot: dict[str, str] = {}
         runtime_etag_slot: dict[str, str] = {}
+        assembled_cache_written = False
         # Target Search Views can change independently of the parent source token.
         if not runtime_record_id and cache_key and source_token and not relation_search_projected:
             # ``source_contract`` is the assembly-time shallow copy of ``ui_data``,
@@ -1849,6 +1908,28 @@ class UiContractV2Handler(BaseIntentHandler):
                         "runtime_etag": runtime_etag_slot,
                     },
                 },
+            )
+            assembled_cache_written = True
+        if assembled_lookup_facts is not None:
+            if runtime_record_id:
+                write_reason = "record_bound"
+            elif not cache_key:
+                write_reason = "cache_identity_unavailable"
+            elif not source_token:
+                write_reason = "source_token_unavailable"
+            elif relation_search_projected:
+                write_reason = "relation_search_projected"
+            else:
+                write_reason = "written"
+            assembled_lookup_facts.update(
+                is_create_request=is_create_request,
+                relation_search_projected=bool(relation_search_projected),
+                assembled_cache_written=assembled_cache_written,
+                node_validation_snapshot_ready=(
+                    isinstance(node_validation_contract, dict)
+                    and isinstance(node_validation_native_tree, list)
+                ),
+                write_reason=write_reason,
             )
         assembled_cache_stored_at = time.monotonic()
         # The assembly-stage seal already hashed this exact source graph.  The
@@ -1929,6 +2010,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     "reason": projection_cache_reason,
                     "contract_kind": "runtime_source",
                     "record_overlay": bool(runtime_record_id),
+                    "assembled_diagnostics": assembled_lookup_facts,
                     "identity_ready": bool(cache_key),
                     "source_token_ready": bool(source_token),
                     "identity_ref": cache_key[:12] if cache_key else "",

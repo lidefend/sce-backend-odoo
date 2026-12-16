@@ -46,6 +46,36 @@ export function contractAssemblyPath(header) {
     .find(value => /^contract_assembly;desc="(assembled_hit|fresh_assembly)"$/.test(value));
   return metric ? metric.split('"')[1] : null;
 }
+const contractCacheBooleanFields = new Set([
+  'is_create_request', 'relation_search_projected', 'assembled_cache_written',
+  'node_validation_snapshot_ready', 'identity_matched', 'source_version_matched',
+  'entry_live', 'assembled_present', 'read_snapshot_ready', 'gate_matched',
+]);
+const contractCacheReasons = {
+  read_reason: new Set([
+    'cache_identity_unavailable', 'source_token_unavailable', 'record_bound',
+    'entry_missing', 'source_version_mismatch', 'entry_expired', 'source_type_mismatch',
+    'assembled_missing', 'validation_snapshot_missing', 'gate_mismatch', 'scene_mismatch', 'reused',
+  ]),
+  write_reason: new Set([
+    'record_bound', 'cache_identity_unavailable', 'source_token_unavailable',
+    'relation_search_projected', 'written', 'reused',
+  ]),
+};
+export function contractCacheFacts(header) {
+  const facts = {};
+  for (const metric of (header || '').split(',')) {
+    const entry = /^contract_cache_([a-z_]+);desc="([a-z_]+)"$/.exec(metric.trim());
+    if (!entry) continue;
+    const [, key, value] = entry;
+    if (contractCacheBooleanFields.has(key) && (value === 'true' || value === 'false')) {
+      facts[key] = value === 'true';
+    } else if (Object.hasOwn(contractCacheReasons, key) && contractCacheReasons[key].has(value)) {
+      facts[key] = value;
+    }
+  }
+  return Object.keys(facts).length ? facts : null;
+}
 export function dispatcherTiming(header) {
   const phases = {};
   for (const row of (header || '').split(',')) {
