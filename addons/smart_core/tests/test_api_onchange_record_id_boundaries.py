@@ -205,6 +205,100 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
                 parent = types.SimpleNamespace(execute_intent=Mock(return_value=result))
                 initialization.initialize_created_form(parent, actor, form, {}, {}, derive)
 
+    def test_create_initialization_captures_normalized_onchange_context(self):
+        from contextlib import nullcontext
+
+        from odoo.addons.smart_core.handlers.create_initialization import complete_create_initialization
+
+        scope = {
+            "scene_key": "entry.example", "action_id": 22, "menu_id": 15,
+            "model": "example.model", "view_id": 31,
+        }
+        form = {
+            "pageInfo": {"viewType": "form", "model": "example.model"},
+            "dataContract": {"dataMeta": {"sourceContext": {"formViewId": 31}}},
+            "sceneEnvelope": {
+                "admission": {"mode": "scene"}, "identity": {"key": "entry.example"},
+                "nativeTarget": {"actionId": 22, "menuId": 15},
+            },
+        }
+        raw_context = {"active_action_id": 22, "active_menu_id": 15, "default_amount": 0}
+        cursor = types.SimpleNamespace(savepoint=nullcontext)
+
+        class Record:
+            _name = "example.model"
+
+            def __init__(self, env):
+                self.env = env
+
+            def __bool__(self):
+                return False
+
+            def with_context(self, context):
+                return Record(Actor(dict(context)))
+
+        class Actor:
+            cr = cursor
+            uid = 11
+            su = False
+            company = types.SimpleNamespace(id=2)
+            companies = types.SimpleNamespace(ids=[2])
+
+            def __init__(self, context):
+                self.context = context
+
+            def __getitem__(self, model):
+                return Record(self)
+
+        class Contract:
+            def __init__(self, env):
+                self.env = env
+
+            def _capture_onchange_authorization(self, page, source):
+                self._onchange_authorization_result = (page, source, {"amount"})
+
+        test = self
+
+        class Onchange:
+            INTENT_TYPE = "api.onchange"
+            _collect_params = test.module.ApiOnchangeHandler._collect_params
+            _request_context = test.module.ApiOnchangeHandler._request_context
+
+            def __init__(self, env, request):
+                self.env = env
+                self.context = dict(env.context)
+                self.params = {}
+
+            def run(self, payload):
+                self.params = payload["params"]
+                context = self._request_context(self._collect_params(payload))
+                test.assertEqual(context["lang"], "zh_CN")
+                test.assertEqual(context["default_amount"], 0)
+                granted = self._create_initialization_authority.take(
+                    self.env["example.model"].with_context(context), {**scope, "context": context},
+                )
+                test.assertIs(granted[0], form)
+                return {"ok": True, "unified_page_patch_v2": {"statusPatch": {"widgetStatus": []}}}
+
+        permission = types.SimpleNamespace(check_intent_target_permission=Mock())
+        credentials = types.SimpleNamespace(assert_principal_scope=Mock())
+        replacements = {
+            "odoo.addons.smart_core.security.intent_permission": permission,
+            "odoo.addons.smart_core.security.credential_service": credentials,
+            "odoo.addons.smart_core.handlers.ui_contract_v2": types.SimpleNamespace(UiContractV2Handler=Contract),
+        }
+        actor = Actor({"allowed_company_ids": [2], "lang": "zh_CN"})
+        onchange_params = {
+            "model": "example.model", "view_id": 31, "context": raw_context,
+            "values": {"amount": 0}, "changed_fields": ["amount"],
+        }
+        with patch.dict(sys.modules, replacements), patch.object(self.module, "ApiOnchangeHandler", Onchange):
+            outcome = complete_create_initialization(
+                types.SimpleNamespace(request=None), actor, form, {}, {"amount": 0}, onchange_params,
+            )
+        self.assertEqual(outcome["status"], "complete")
+        self.assertEqual(outcome["changedFields"], ["amount"])
+
     def test_create_initialization_authority_is_exact_and_single_use(self):
         _load_handler()
         from odoo.addons.smart_core.handlers.create_initialization import AccessError, _CreateFormAuthority

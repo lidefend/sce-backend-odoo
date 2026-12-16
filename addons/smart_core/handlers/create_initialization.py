@@ -110,7 +110,8 @@ def complete_create_initialization(parent, actor, form, source, values, onchange
         check_intent_target_permission(actor, ApiOnchangeHandler.INTENT_TYPE, params)
         handler = ApiOnchangeHandler(actor, request=parent.request)
         handler._execution_principal = principal
-        request_context = handler._request_context(params)
+        payload = {"params": params}
+        request_context = handler._request_context(handler._collect_params(payload))
         record = actor[admitted_model].with_context(request_context)
         if not _same_tenant(actor, record.env):
             raise AccessError("CREATE_INITIALIZATION_COMPANY_SCOPE_MISMATCH")
@@ -124,7 +125,7 @@ def complete_create_initialization(parent, actor, form, source, values, onchange
         handler._create_initialization_authority = _CreateFormAuthority(
             record.env, form, authority, request_context,
         )
-        result = handler.run(payload={"params": params})
+        result = handler.run(payload=payload)
         if not isinstance(result, dict) or result.get("ok") is not True:
             raise AccessError("CREATE_INITIALIZATION_ONCHANGE_REJECTED")
         patch = result.get("unified_page_patch_v2")
