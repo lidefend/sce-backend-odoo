@@ -22,7 +22,6 @@
         "scripts/verify/frontend_runtime_performance_sample.mjs",
         "addons/smart_core/controllers/intent_dispatcher.py",
         "addons/smart_core/handlers/api_onchange.py",
-        "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/core/intent_router.py",
         "scripts/verify/test_local_dev_runtime_performance.py",
         ".github/workflows/frontend_release_gate.yml",

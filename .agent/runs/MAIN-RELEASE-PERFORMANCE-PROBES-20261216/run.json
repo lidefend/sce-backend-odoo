@@ -12,7 +12,6 @@
     ".agent/runs/MAIN-RELEASE-PERFORMANCE-PROBES-20261216/run.json",
     "docs/ops/iterations/main_release_performance_probes_20261216.md",
     ".agent/active-runs.json",
-    "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/core/intent_router.py",
     "scripts/verify/test_local_dev_runtime_performance.py",
     ".github/workflows/frontend_release_gate.yml",
