@@ -10,7 +10,9 @@ from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler
     _RELATION_SEARCH_DIALOG_HOT_CACHE, PageAssembler,
 )
 from odoo.addons.smart_core.core import unified_page_contract_v2_assembler as assembler
-from odoo.addons.smart_core.core.contract_lifecycle import payload_sha256, strip_request_transport_identity
+from odoo.addons.smart_core.core.contract_lifecycle import (
+    payload_sha256, strip_request_transport_identity, verify_unified_page_contract_integrity,
+)
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
@@ -165,7 +167,7 @@ provenance_verified = source_digest_matches(baseline, baseline_source) and sourc
 prefix = "initialized_create.data."
 allowed = {
     prefix + "meta.lifecycle.generation.sourceSha256",
-    prefix + "meta.lifecycle.generation.contractSha256",
+    prefix + "meta.lifecycle.integrity.contractSha256",
     prefix + "meta.etag",
     prefix + "meta.contractSha256",
     prefix + "meta.snapshotId",
@@ -173,6 +175,12 @@ allowed = {
 tree_index = active_create(baseline)["nativeActionContract"]["viewSet"]["orderedViews"].index(before)
 for field in ("projectionStatus", "reasonCode"):
     allowed.add(prefix + f"nativeActionContract.viewSet.orderedViews.{tree_index}.{field}")
+integrity_verified = all(
+    verify_unified_page_contract_integrity(active_create(cases))[0]
+    and active_create(cases)["meta"]["etag"]
+    == "upc-v2-sha256-" + active_create(cases)["meta"]["lifecycle"]["integrity"]["contractSha256"]
+    for cases in (baseline, candidate)
+)
 proof = {
     "differences": wire_paths,
     "unexpected_differences": sorted(set(wire_paths) - allowed),
@@ -181,6 +189,7 @@ proof = {
     "source_diff_paths": [".".join(path) for path in source_paths],
     "source_provenance_verified": provenance_verified,
     "list_identity_verified": identity_verified,
-    "delivery_equivalent": identity_verified and provenance_verified and set(wire_paths) <= allowed,
+    "integrity_verified": integrity_verified,
+    "delivery_equivalent": identity_verified and provenance_verified and integrity_verified and set(wire_paths) <= allowed,
 }
 print("PERF10_SCOPE_RESULT=" + json.dumps(proof), flush=True)
