@@ -20,7 +20,8 @@
       "paths": [
         "addons/smart_core/controllers/intent_dispatcher.py",
         "scripts/verify/frontend_runtime_performance_sample.mjs",
-        "scripts/verify/test_local_dev_runtime_performance.py"
+        "scripts/verify/test_local_dev_runtime_performance.py",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs"
       ]
     },
     "acceptance": [

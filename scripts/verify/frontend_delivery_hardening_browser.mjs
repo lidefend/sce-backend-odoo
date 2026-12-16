@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
 import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
-import { dispatcherTiming, measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
+import { contractAssemblyPath, dispatcherTiming, measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
 import {
   evaluatePerformanceAttempt,
@@ -1619,7 +1619,9 @@ async function main() {
         if (!row || !captureFormOpenRequests) return;
         row.status = response.status();
         row.duration_ms = Date.now() - row.started_at;
-        row.server_stages_ms = dispatcherTiming(response.headers()['server-timing']);
+        const serverTiming = response.headers()['server-timing'];
+        row.server_stages_ms = dispatcherTiming(serverTiming);
+        row.contract_assembly_path = contractAssemblyPath(serverTiming);
       };
       page.on('request', onFormOpenRequest);
       page.on('response', onFormOpenResponse);

@@ -33,7 +33,7 @@ const dispatcherPhases = new Set([
   'dispatch_extension_and_envelope', 'dispatch_environment', 'dispatch_resolve', 'dispatch_prepare_handler', 'dispatch_handler_run',
   'conditional_response', 'contract_authority_and_cache_lookup', 'contract_source_projection',
   'contract_v2_projection_and_seal', 'contract_scene_delivery_binding',
-  'contract_assembled_cache_hit', 'contract_v2_source_assembly', 'contract_v2_action_merge',
+  'contract_v2_source_assembly', 'contract_v2_action_merge',
   'contract_v2_action_binding', 'contract_v2_seal', 'contract_post_runtime_actions',
   'contract_post_modifier_dependencies', 'contract_post_modifier_status', 'contract_post_trim',
   'contract_post_cache_store', 'contract_post_runtime_seal',
@@ -41,6 +41,11 @@ const dispatcherPhases = new Set([
   'scene_native_target_binding',
   'dispatch_onchange_form_authorization', 'dispatch_onchange_native_orm', 'dispatch_onchange_authorized_projection',
 ]);
+export function contractAssemblyPath(header) {
+  const metric = (header || '').split(',').map(value => value.trim())
+    .find(value => /^contract_assembly;desc="(assembled_hit|fresh_assembly)"$/.test(value));
+  return metric ? metric.split('"')[1] : null;
+}
 export function dispatcherTiming(header) {
   const phases = {};
   for (const row of (header || '').split(',')) {

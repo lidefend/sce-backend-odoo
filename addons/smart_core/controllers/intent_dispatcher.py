@@ -459,6 +459,7 @@ class IntentDispatcher(http.Controller):
             # Export numeric durations for successful reads without exposing
             # cache identity, record data or request parameters.
             handler_times = []
+            assembly_path = ""
             if status < 400 and isinstance(result, dict):
                 meta = result.get("meta") or {}
                 if intent_name == "ui.contract.v2":
@@ -473,9 +474,9 @@ class IntentDispatcher(http.Controller):
                     )
                     handler_times = [("contract_" + key, stages.get(key)) for key in fields]
                     if projection.get("reason") == "assembled_v2_hot_cache_hit":
-                        handler_times.append(("contract_assembled_cache_hit", 1))
+                        assembly_path = "assembled_hit"
                     elif "post_runtime_seal" in stages:
-                        handler_times.append(("contract_assembled_cache_hit", 0))
+                        assembly_path = "fresh_assembly"
                     scene_times = meta.get("scene_entry_timing_ms") or {}
                     handler_times.extend(("scene_" + key, scene_times.get(key)) for key in (
                         "declaration_registry", "published_route_authority",
@@ -484,14 +485,19 @@ class IntentDispatcher(http.Controller):
             handler_times = [(key, duration) for key, duration in handler_times
                              if type(duration) in (int, float) and 0 <= duration < float("inf")]
 
+            def server_timing_header():
+                metrics = [f"{name};dur={duration:.3f}"
+                           for name, duration in phase_times + dispatch_times + handler_times]
+                if assembly_path:
+                    metrics.append(f'contract_assembly;desc="{assembly_path}"')
+                return ", ".join(metrics)
+
             if status == 304:
                 # 304 必须空体，但要带 ETag/CORS 头
                 resp = request.make_response("", status=304)
                 resp.headers.update(headers)
                 mark_phase("conditional_response")
-                resp.headers["Server-Timing"] = ", ".join(
-                    f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times + handler_times
-                )
+                resp.headers["Server-Timing"] = server_timing_header()
                 return resp
 
             # Successful requests commit once in Odoo service.model.retrying,
@@ -503,9 +509,7 @@ class IntentDispatcher(http.Controller):
             response = request.make_json_response(result, status=status, headers=headers)
             mark_phase("json_response")
             # This excludes Odoo ingress/worker waiting and socket transmission.
-            response.headers["Server-Timing"] = ", ".join(
-                f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times + handler_times
-            )
+            response.headers["Server-Timing"] = server_timing_header()
             return response
         except NamespaceError as e:
             # Batch C: the entry guard raises a typed rejection.  Dispatch it by

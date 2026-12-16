@@ -10,7 +10,8 @@
     ".agent/goals/MAIN-CREATE-CACHE-EVIDENCE-20261216.yaml",
     ".agent/runs/MAIN-CREATE-CACHE-EVIDENCE-20261216/run.json",
     "docs/ops/iterations/main_create_cache_evidence_20261216.md",
-    ".agent/active-runs.json"
+    ".agent/active-runs.json",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs"
   ],
   "environment": {
     "kind": "offline",
