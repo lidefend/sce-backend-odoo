@@ -10,13 +10,16 @@ from hashlib import sha256
 import json
 import os
 from time import perf_counter_ns
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from odoo import api
 from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+from odoo.addons.smart_core.core.native_operation_proxy import NativeOperationProxy
 from odoo.addons.smart_core.core.native_relation_search import _relation_fields
 from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
 MODEL = "payment.request"
@@ -45,7 +48,15 @@ def relation_summary(data):
     }
 
 
-def runtime_create(registry, uid, context, defaults, *, try_search=False):
+def intent_facts(result):
+    envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+    if not isinstance(envelope, dict):
+        return {"ok": False}
+    error = envelope.get("error") or {}
+    return {"ok": envelope.get("ok") is True, "code": envelope.get("code"), "reason_code": error.get("reason_code")}
+
+
+def runtime_create(registry, uid, context, defaults, *, followup=None):
     with registry.cursor() as cursor, ExitStack() as scope:
         cursor.execute("SET TRANSACTION READ ONLY")
         actor = api.Environment(cursor, uid, context, su=False)
@@ -53,6 +64,8 @@ def runtime_create(registry, uid, context, defaults, *, try_search=False):
         stack = []
         events = []
         native_calls = []
+        initialization_input = {}
+        dry_write = {}
 
         @contextmanager
         def phase(name, facts=None):
@@ -76,6 +89,27 @@ def runtime_create(registry, uid, context, defaults, *, try_search=False):
         original_default_api = ApiDataHandler._op_default_get
         original_relation = PageAssembler._inject_relation_entry_contract
         original_access = PageAssembler._apply_access_policy
+        original_api_onchange = ApiOnchangeHandler.handle
+        original_authority = UiContractV2Handler.project_onchange_authorization
+        original_create = NativeOperationProxy.create
+
+        def api_onchange(handler, payload=None, ctx=None):
+            if getattr(handler, "_create_initialization_authority", None) is not None:
+                initialization_input.update(deepcopy(handler._collect_params(payload or {})))
+            with phase("api.onchange"):
+                return original_api_onchange(handler, payload, ctx)
+
+        def authorize(owner, params, record):
+            with phase("ui.contract.v2/onchange_authority"):
+                return original_authority(owner, params, record)
+
+        def dry_create(proxy, recordset, values, *, dry_run=False, check_model=True):
+            if recordset._name != MODEL:
+                raise ValueError("audit does not perform ORM writes")
+            original_create(proxy, recordset, values, dry_run=True, check_model=check_model)
+            dry_write.update({"fields": sorted(values), "orm_create_executed": False})
+            return SimpleNamespace(id=followup["fixture_id"])
+
 
         def native_default(record, fields_list):
             # Ignore diagnostic trace identity but bind values and scope.
@@ -123,6 +157,8 @@ def runtime_create(registry, uid, context, defaults, *, try_search=False):
             (model, "default_get", native_default),
             (model, "onchange", native_onchange),
             (ApiDataHandler, "_op_default_get", api_default),
+            (ApiOnchangeHandler, "handle", api_onchange),
+            (UiContractV2Handler, "project_onchange_authorization", authorize),
             (PageAssembler, "_inject_relation_entry_contract", relations),
             (PageAssembler, "_apply_access_policy", access),
         ):
@@ -156,7 +192,21 @@ def runtime_create(registry, uid, context, defaults, *, try_search=False):
                     ),
                     "warnings_equal": digest(explicit.get("warning")) == digest(native_first.get("warning")),
                 }
-            if try_search and row["initialized"]:
+            if followup and row["initialized"]:
+                if initialization_input:
+                    followup_params = deepcopy(initialization_input)
+                    followup_params["values"]["amount"] = 17.5
+                    followup_params["changed_fields"] = ["amount"]
+                    with phase("api.onchange:after_create_form_initialized"):
+                        reply = handler.execute_intent("api.onchange", payload={"params": followup_params}, context=context)
+                    row["subsequent_onchange"] = intent_facts(reply)
+                with phase("api.data/create:preflight"), patch.object(NativeOperationProxy, "create", dry_create):
+                    save = handler.execute_intent(
+                        "api.data", payload={"params": {"op": "create", "model": MODEL, "vals": followup["vals"]}},
+                        context=context,
+                    )
+                row["save_preflight"] = {**intent_facts(save), "proxy": dry_write}
+
                 entry = next(
                     (
                         info.get("relation_entry") or info.get("relationEntry") or {}
@@ -177,11 +227,9 @@ def runtime_create(registry, uid, context, defaults, *, try_search=False):
                     }
                     with phase("api.data/list:first_relation_search"):
                         reply = handler.execute_intent("api.data", payload={"params": query}, context=context)
-                    envelope = reply.to_legacy_dict() if hasattr(reply, "to_legacy_dict") else reply
                     row["first_relation_search"] = {
                         "field": execution["source"].get("field"),
-                        "ok": isinstance(envelope, dict) and envelope.get("ok") is True,
-                        "code": envelope.get("code") if isinstance(envelope, dict) else None,
+                        **intent_facts(reply),
                     }
         cursor.rollback()
         return row
@@ -209,11 +257,15 @@ for name in ("project_id", "contract_id", "settlement_id"):
     record = fixture[name]
     if record:
         cases[name] = {f"default_{name}": record.id}
+followup = {"fixture_id": fixture.id, "vals": {"type": "pay", "amount": 17.5}}
+for name in ("project_id", "contract_id", "settlement_id", "partner_id"):
+    if fixture[name]:
+        followup["vals"][name] = fixture[name].id
 env.cr.rollback()
 observations = {}
 for name, defaults in cases.items():
     print(f"PERF10_PROGRESS={name}", flush=True)
-    observations[name] = runtime_create(registry, uid, context, defaults, try_search=name == "list_entry")
+    observations[name] = runtime_create(registry, uid, context, defaults, followup=followup if name == "list_entry" else None)
 print("PERF10_RESULT=" + json.dumps({
     "protocol": "perf13-payment-api-boundaries/v1", "observations": observations,
 }), flush=True)
