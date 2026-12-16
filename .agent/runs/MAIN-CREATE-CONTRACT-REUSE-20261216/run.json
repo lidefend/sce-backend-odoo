@@ -9,7 +9,9 @@
     ".agent/goals/MAIN-CREATE-CONTRACT-REUSE-20261216.yaml",
     ".agent/runs/MAIN-CREATE-CONTRACT-REUSE-20261216/run.json",
     "docs/ops/iterations/main_create_contract_reuse_20261216.md",
-    ".agent/active-runs.json"
+    ".agent/active-runs.json",
+    "addons/smart_core/utils/load_contract_response_cache.py",
+    "addons/smart_core/tests/test_load_contract_response_cache.py"
   ],
   "environment": {
     "kind": "offline",
@@ -38,7 +40,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Run the native V2 layout structural and assembler regression tests.",
+  "next_exact_step": "Verify warm structural reuse and live fallback in a disposable payment acceptance environment.",
   "id": "MAIN-CREATE-CONTRACT-REUSE-20261216",
   "branch": "fix/main-create-contract-reuse-20261216",
   "status": "active",

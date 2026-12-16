@@ -231,6 +231,19 @@ class LoadContractResponseCache:
             slot = response["_assembled_v2"].get("runtime_etag")
             return str(slot.get("value") or "") if isinstance(slot, dict) else ""
 
+    def remember_native_layout(self, cache_key, source_token, gate, nodes):
+        """Attach a structural plan to an existing source entry without refreshing it."""
+        if not nodes or self.ttl_seconds <= 0:
+            return
+        with self._lock:
+            entry = self._entries.get(cache_key)
+            if entry is None:
+                return
+            created_at, stored_token, response = entry
+            if stored_token != source_token or self._clock() - created_at > self.ttl_seconds:
+                return
+            response["_native_layout_structure"] = {"gate": _DEEPCOPY(gate), "nodes": dict(nodes)}
+
     def put(self, cache_key, source_token, response):
         if not cache_key or not source_token or not isinstance(response, dict):
             return

@@ -1741,6 +1741,7 @@ def _assemble_unified_page_contract_v2(
     node_actor_env=None,
     contract_version: str = CONTRACT_VERSION,
     scene_envelope: dict[str, Any] | None = None,
+    native_layout_structure: dict | None = None,
 ) -> dict[str, Any]:
     started_at = time.monotonic()
     source = _dict(source_contract)
@@ -1764,6 +1765,7 @@ def _assemble_unified_page_contract_v2(
             client_type=client_type,
             request_id=request_id,
             fact_env=node_actor_env,
+            native_layout_structure=native_layout_structure,
         )
     elif resolved == "native_surface_projection":
         contract = _assemble_ui_contract(
@@ -2243,6 +2245,7 @@ def _assemble_ui_contract(
     request_id: str,
     source_type: str = "ui.contract",
     fact_env=None,
+    native_layout_structure: dict | None = None,
 ) -> dict[str, Any]:
     ui = _dict(source)
     head = _dict(source.get("head") or ui.get("head"))
@@ -2397,6 +2400,7 @@ def _assemble_ui_contract(
             container_status=contract["statusContract"]["containerStatus"],
             widget_status=native_widget_status,
             context=form_modifier_record,
+            structure=native_layout_structure,
         )
         # A native Form is occurrence-authoritative.  Name-level status rows
         # built from the compatibility field map have no layout owner and
@@ -2827,6 +2831,7 @@ def _assemble_native_form_projection(
     client_type: str,
     request_id: str,
     fact_env=None,
+    native_layout_structure: dict | None = None,
 ) -> dict[str, Any]:
     marker = _dict(source.get("nativeFormProjection"))
     authority = _dict(marker.get("sourceAuthority"))
@@ -2959,6 +2964,7 @@ def _assemble_native_form_projection(
         request_id=request_id,
         source_type="native_form_projection",
         fact_env=fact_env,
+        native_layout_structure=native_layout_structure,
     )
     runtime_extensions = {
         "intakeAutosave": _normalize_intake_autosave_policy(
@@ -4134,6 +4140,17 @@ def _native_layout_node_identity(row: dict[str, Any]) -> tuple[str, str]:
     )
 
 
+def _native_container_identity(node_type: str, path: str, name: str) -> tuple[str, str]:
+    structural_id = f"{node_type}.{path}"
+    formal_id = _stable_id(name, structural_id) if name else structural_id
+    if not _FORMAL_CONTAINER_ID.match(formal_id):
+        formal_id = structural_id
+    return formal_id, _formal_container_type(node_type)
+
+
+_NATIVE_CHILD_CARRIERS = ("children", "pages", "tabs", "nodes", "items")
+
+
 def _normalize_native_layout_nodes(
     rows: list[dict[str, Any]],
     fields_by_name: dict[str, dict[str, Any]],
@@ -4147,6 +4164,7 @@ def _normalize_native_layout_nodes(
     path: str = "native",
     container_ids: set[str] | None = None,
     root_level: bool = True,
+    structure: dict | None = None,
 ) -> list[dict[str, Any]]:
     used_container_ids = container_ids if container_ids is not None else set()
     out: list[dict[str, Any]] = []
@@ -4154,7 +4172,34 @@ def _normalize_native_layout_nodes(
         if not isinstance(row, dict):
             continue
         node_path = f"{path}.{index}"
-        node = deepcopy(row)
+        if structure is None:
+            node_type, node_name = _native_layout_node_identity(row)
+        else:
+            attrs = _dict(row.get("attributes") or row.get("attrs"))
+            # The plan contains only addressing, never a descriptor or policy.
+            identity = (
+                _text(row.get("type") or row.get("kind")),
+                _text(row.get("name") or row.get("field") or attrs.get("name")),
+            )
+            raw_container_id = row.get("containerId", row.get("container_id"))
+            identity = (*identity, _text(raw_container_id or identity[1]))
+            cached = structure["previous"].get(node_path)
+            if cached is not None and cached[0] == identity:
+                node_type, node_name, formal_id, formal_type = cached[1]
+            else:
+                node_type = (identity[0] or "group").lower()
+                node_name = identity[1]
+                formal_id, formal_type = _native_container_identity(
+                    node_type, node_path, identity[2],
+                )
+            structure["current"][node_path] = (
+                identity, (node_type, node_name, formal_id, formal_type),
+            )
+        # Containers materialize child rows below. Copy only their own values
+        # so a deep hierarchy does not clone every descendant once per ancestor.
+        node = deepcopy(row if node_type in {"field", "widget"} else {
+            key: value for key, value in row.items() if key not in _NATIVE_CHILD_CARRIERS
+        })
         alias_pairs = (
             ("field_info", "fieldInfo"),
             ("attrs", "attributes"),
@@ -4178,7 +4223,6 @@ def _normalize_native_layout_nodes(
         ):
             if alias in node and canonical not in node:
                 node[canonical] = deepcopy(node.get(alias))
-        node_type, node_name = _native_layout_node_identity(row)
         node["type"] = node_type
         if node_name:
             node["name"] = node_name
@@ -4338,25 +4382,25 @@ def _normalize_native_layout_nodes(
         # Stable container identity is structural metadata, never display copy.
         # A label-only native group keeps its caption in string/label/title and
         # takes its identity from its structural position instead.
-        container_id = _text(node.get("containerId") or node.get("container_id") or node_name)
-        structural_id = f"{node_type}.{node_path}"
-        container_id = _stable_id(container_id, structural_id) if container_id else structural_id
-        if not _FORMAL_CONTAINER_ID.match(container_id):
-            container_id = structural_id
+        if structure is None:
+            formal_id, formal_type = _native_container_identity(
+                node_type, node_path, _text(node.get("containerId") or node_name),
+            )
+        container_id = formal_id
         if container_id in used_container_ids:
             container_id = f"{container_id}.{node_path}"
         used_container_ids.add(container_id)
         node["containerId"] = container_id
-        node["containerType"] = _formal_container_type(node_type)
+        node["containerType"] = formal_type
         # Anonymous native containers intentionally keep an empty title.
         node.setdefault("title", label)
         node.setdefault("label", label)
         container_status.append({"containerId": container_id, "visible": not bool(invisible), "disabled": False})
         child_carriers: list[tuple[str, list[Any]]] = []
-        for key in ("children", "pages", "tabs", "nodes", "items"):
-            if key in node and not isinstance(node.get(key), list):
+        for key in _NATIVE_CHILD_CARRIERS:
+            if key in row and not isinstance(row.get(key), list):
                 raise ValueError(f"native layout node {node_path}.{key} must be an array")
-            child_rows = node.get(key) if isinstance(node.get(key), list) else []
+            child_rows = row.get(key, [])
             if child_rows:
                 child_carriers.append((key, child_rows))
         if len(child_carriers) > 1:
@@ -4379,6 +4423,7 @@ def _normalize_native_layout_nodes(
             path=f"{node_path}.{source_key}",
             container_ids=used_container_ids,
             root_level=False,
+            structure=structure,
         )
         _project_legacy_native_alert(node)
         for legacy_key in ("pages", "tabs", "nodes", "items"):
