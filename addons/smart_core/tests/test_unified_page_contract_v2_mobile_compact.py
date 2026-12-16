@@ -3659,6 +3659,49 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(states["final"][0]["auth"], "edit")
         self.assertEqual(contract["dataContract"]["mainData"]["computed"], "no")
 
+    def test_payment_state_occurrences_cannot_govern_forged_create_or_edit_drafts(self):
+        view_file = REPO_ROOT / "addons/smart_construction_core/views/core/payment_request_views.xml"
+        form = ET.parse(view_file).find(".//record[@id='view_payment_request_form']/field[@name='arch']/form")
+        self.assertIsNotNone(form)
+        header_state = form.find("header/field[@name='state'][@widget='statusbar']")
+        body_state = form.find("sheet/group/group/field[@name='state']")
+        handlers = types.ModuleType("odoo.addons.smart_core.handlers")
+        handlers.__path__ = [str(CORE_DIR.parent / "handlers")]
+        sys.modules.setdefault("odoo.addons.smart_core.handlers", handlers)
+        projection = _load_module(
+            "odoo.addons.smart_core.handlers.ui_contract_v2_projection",
+            CORE_DIR.parent / "handlers/ui_contract_v2_projection.py",
+        )
+        nodes = [
+            {"type": "field", "name": "state", "widgetId": f"field.state.occ.{location}",
+             "modifiers": {"readonly": field.get("readonly") == "1", "invisible": location == "body"}}
+            for location, field in (("header", header_state), ("body", body_state))
+        ]
+        nodes.append({
+            "type": "field", "name": "amount", "widgetId": "field.amount.occ.body",
+            "modifiers": {"readonly": {
+                "kind": "field_compare", "field": "state", "operator": "not in", "value": ["draft", "rejected"],
+            }},
+        })
+        for profile, state in (("create", "draft"), ("edit", "rejected")):
+            with self.subTest(profile=profile):
+                contract = {
+                    "layoutContract": {"layoutType": "form", "containerTree": nodes},
+                    "statusContract": {"widgetStatus": [{"widgetId": node["widgetId"]} for node in nodes]},
+                    "dataContract": {"mainData": {"state": state, "amount": 1}},
+                }
+                assembler.hydrate_final_layout_modifier_status(contract)
+                fields = {"state", "amount"}
+                baseline = projection.project_onchange_widget_status(contract, {}, fields, {"amount": 2}, fields)
+                result = projection.project_onchange_widget_status(
+                    contract, {}, fields, {"state": "approved", "amount": 2}, fields,
+                )
+                self.assertEqual(result, baseline)
+                self.assertEqual(result[1], {"amount"})
+                self.assertEqual(len(result[0]["state"]), 2)
+                self.assertTrue(all(row["readonly"] for row in result[0]["state"]))
+                self.assertFalse(result[0]["amount"][0]["readonly"])
+
     def test_onchange_patch_uses_authorized_occurrences_and_preserves_revocation(self):
         unlocked = {"widgetId": "field.description.occ.first", "visible": True, "readonly": False, "auth": "edit"}
         read_only = {"widgetId": "field.description.occ.second", "visible": True, "readonly": True, "auth": "read"}

@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "id": "PAYMENT-STATE-AUTHORITY-20261216",
+  "branch": "fix/payment-state-authority-20261216",
+  "baseline_sha": "9d6dd23da24caacbf6ffddfbbe63e273dc19f6bb",
+  "status": "active",
+  "scope": [
+    "addons/smart_construction_core/views/core/payment_request_views.xml",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    ".agent/active-runs.json",
+    ".agent/goals/PAYMENT-STATE-AUTHORITY-20261216.yaml",
+    "docs/ops/iterations/PAYMENT-STATE-AUTHORITY-20261216.md",
+    ".agent/runs/PAYMENT-STATE-AUTHORITY-20261216/run.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "contract and workflow unit runners; only governed product fact-closure may use installed data"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.payment.approval_state_machine.unit verify.unified_page_contract.v2.runtime",
+      "reason": "Cover declaration, draft admission and formal lifecycle handlers."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "required checks for exact PR head",
+      "reason": "Validate the standalone view change against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "Current task is correctness PR review and payment-wide performance remains blocked."
+    }
+  },
+  "checks": {
+    "workflow": {
+      "target": "verify.payment.approval_state_machine.unit",
+      "inputs": [
+        "scripts/verify/test_payment_approval_state_machine.py",
+        "addons/smart_construction_core/views/core/payment_request_views.xml",
+        "addons/smart_construction_core/models/core/payment_request.py"
+      ],
+      "kind": "offline"
+    },
+    "draft": {
+      "target": "verify.unified_page_contract.v2.runtime",
+      "inputs": [
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "addons/smart_construction_core/views/core/payment_request_views.xml",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "next_exact_step": "Prove ordinary draft input cannot supply state and open the standalone PR for review.",
+  "goal": ".agent/goals/PAYMENT-STATE-AUTHORITY-20261216.yaml",
+  "record": "docs/ops/iterations/PAYMENT-STATE-AUTHORITY-20261216.md"
+}

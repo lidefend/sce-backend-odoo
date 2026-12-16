@@ -51,7 +51,7 @@ def load_methods():
     helper = types.ModuleType('payment_approval_probe.state_guard')
     helper.raise_guard = guard
     sys.modules[helper.__name__] = helper
-    namespace = {'_': lambda x: x, 'UserError': ValueError, 'AccessError': PermissionError,
+    namespace = {'_': lambda x: x, 'UserError': ValueError, 'AccessError': PermissionError, 'ValidationError': ValueError,
                  'raise_guard': guard, '_AUTOMATIC_APPROVAL_TOKEN': object(),
                  '__package__': package.__name__}
     state_class = next(n for n in ast.parse(STATE.read_text()).body if isinstance(n, ast.ClassDef))
@@ -59,7 +59,7 @@ def load_methods():
     names = {'_route_submitted_approval', '_complete_payment_approval',
              '_check_approval_state_transition', 'action_approval_decision',
              'action_approve', 'action_set_approved', 'action_on_tier_approved',
-             'action_approval_reject', 'action_on_tier_rejected'}
+             'action_approval_reject', 'action_on_tier_rejected', 'action_cancel'}
     tree = ast.parse(MODEL.read_text())
     methods = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in names]
     assert len(methods) == len(names)
@@ -3948,6 +3948,28 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         spec = next(row for row in ast.literal_eval(value) if row['key'] == 'approve')
         self.assertEqual(spec['method'], 'action_approval_decision')
         self.assertEqual(spec['allowed_states'], {'submit', 'approve'})
+
+    def test_native_cancellation_remains_a_form_action(self):
+        view = ROOT / 'addons/smart_construction_core/views/core/payment_request_views.xml'
+        button = ET.parse(view).find(".//record[@id='view_payment_request_form']//header/button[@name='action_cancel']")
+        self.assertEqual(button.get('type'), 'object')
+        rec = self.record(state='draft')
+        rec.id = 9
+        ledger = types.SimpleNamespace(search_count=lambda _: 0)
+
+        class CancellationEnv(Env):
+            def __getitem__(self, name):
+                if name in {'payment.ledger', 'sc.treasury.ledger'}:
+                    return types.SimpleNamespace(sudo=lambda: ledger)
+                return super().__getitem__(name)
+
+        rec.env = CancellationEnv(
+            context={}, company=rec.company_id, policy=rec.policy,
+            user=types.SimpleNamespace(has_group=lambda group: group == button.get('groups')),
+        )
+        rec.action_cancel()
+        self.assertEqual(rec.state, 'cancel')
+        self.assertEqual(rec.audits[-1][0], 'payment_cancelled')
 
     def test_completion_preserves_business_amount_guards(self):
         rec = self.record(reviews=['tier'], status='validated')
