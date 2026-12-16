@@ -91,7 +91,8 @@ async function capturePayment(page, target, navigate) {
     + `[data-form-record="new"][data-form-action-id="${target.action_id}"][data-state="ok"]:visible`);
   page.on('response', observe);
   try {
-    await navigate();
+    const navigation = await navigate();
+    if (navigation?.status === 'skipped_create_disabled') return { failure: 'CREATE_DISABLED', responses: [] };
     await form.waitFor({ state: 'visible', timeout: TIMEOUT });
     const browser = await formControls(form);
     const results = await Promise.all(pending);
@@ -173,6 +174,34 @@ async function selectProjectScope(page, project) {
   return true;
 }
 
+async function projectFinanceJourney(page, project, openPaymentCreateFromList) {
+  const projectForm = page.locator('[data-product-page-mode="form"][data-form-model="project.project"]'
+    + `[data-form-record="${project.record_id}"][data-form-action-id="${project.action_id}"][data-state="ok"]:visible`);
+  const button = projectForm.getByRole('button', { name: '结算/财务', exact: true });
+  if (await button.count() !== 1 || !await button.isEnabled()) return { result: 'NOT_RENDERED_OR_DISABLED' };
+  const [response] = await Promise.all([
+    page.waitForResponse(async (candidate) => {
+      if (!candidate.url().includes('/api/v1/intent') || !candidate.ok()) return false;
+      const body = candidate.request().postDataJSON();
+      if (body?.intent !== 'ui.contract.v2' || body?.params?.render_profile === 'create') return false;
+      const data = (await candidate.json().catch(() => ({}))).data;
+      return data?.pageInfo?.model === 'payment.request' && ['list', 'tree'].includes(data.pageInfo.viewType);
+    }, { timeout: 15000 }),
+    button.click(),
+  ]);
+  const contract = (await response.json()).data;
+  const target = contract.sceneEnvelope?.nativeTarget;
+  const scene = contract.sceneEnvelope?.identity?.key;
+  if (!target?.actionId || !scene) return { result: 'PAYMENT_LIST_WITHOUT_SCENE_BINDING' };
+  const result = await capturePayment(page, { scene_key: scene, action_id: target.actionId },
+    () => openPaymentCreateFromList(page, { action_id: target.actionId }, 'project_finance_entry'));
+  if (result.failure) return { result: 'CREATE_UNEXERCISED', failure: result.failure, responses: result.responses };
+  const init = result.contract?.body.data?.createInitialization;
+  const initialProject = init?.values?.project_id ?? result.onchange?.request.params?.values?.project_id;
+  return { result: 'PAYMENT_CREATE_REACHED', scene, initialization_requested: result.contract?.request.params?.create_initialization === true,
+    request_counts: result.counts, project_default_preserved: normalizedRelation(initialProject) === project.record_id };
+}
+
 export async function runPaymentEntryParity(runtime) {
   const { browser, baseUrl, legacyIndex, targets, finance, manager, contractOperator, login, open,
     pageRoute, recordRoute, readyRecordSelector, waitForRecordContractResponse, releasedNavigationTargetFor,
@@ -194,7 +223,8 @@ export async function runPaymentEntryParity(runtime) {
     return { context, page };
   };
   for (const [name, entry, role] of [
-    ['project', targets.project, manager], ['general_contract', targets.contract, contractOperator],
+    ['project_manager', targets.project, manager], ['project_finance', targets.project, finance],
+    ['general_contract', targets.contract, contractOperator],
     ['expense_contract', targets.construction_contract_expense, contractOperator], ['settlement', targets.settlement, manager],
   ]) {
     const { context, page } = await createPage(true, role);
@@ -217,10 +247,15 @@ export async function runPaymentEntryParity(runtime) {
       const declarations = (snapshot.actionContract?.actionRuleList ?? []).filter((rule) => (
         /action_open_payment_requests|action_payment_request|payment\.request|付款|查看财务|结算\/财务/.test(JSON.stringify(rule))
       ));
-      observed.push({ entry: name, result: 'OBSERVED', actions: declarations.map((rule) => ({
+      const row = { entry: name, result: 'OBSERVED', actions: declarations.map((rule) => ({
         actionId: rule.actionId, name: rule.button?.name, label: rule.label ?? rule.button?.label,
         visible: rule.visible, allowed: rule.allowed,
-      })) });
+      })) };
+      if (entry === targets.project) {
+        row.payment_journey = await projectFinanceJourney(page, publishedEntry, openPaymentCreateFromList)
+          .catch((error) => ({ result: 'PAYMENT_LIST_NOT_OBSERVED', error_type: error.name }));
+      }
+      observed.push(row);
     } catch (error) {
       observed.push({ entry: name, result: 'UNEXERCISED', error_type: error.name });
     } finally {
