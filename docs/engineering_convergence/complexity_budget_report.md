@@ -169,7 +169,7 @@ Generated from repository source files. This report is informational during the 
 | 1192 | JavaScript source | `scripts/verify/frontend_material_domain_browser.mjs` |
 | 1188 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
 | 1181 | JavaScript source | `scripts/verify/local_dev_workspace_feedback.mjs` |
-| 1176 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
+| 1178 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
 | 1171 | Python source | `scripts/verify/lowcode_config_boundary_guard.py` |
 | 1166 | Vue source | `frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue` |
 | 1163 | Python source | `addons/smart_core/tests/test_release_operator_surface_copy_backend.py` |

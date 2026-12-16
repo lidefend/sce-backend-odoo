@@ -670,7 +670,9 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
         loop = source.split("performanceReport.form_open_resets = [];", 1)[1].split(
             "const switchSamples = [];", 1
         )[0]
-        self.assertLess(loop.index("returnPaymentCreateToList("), loop.index("formSamples.push(await time("))
+        measurement = loop.index("const elapsed = await time(")
+        self.assertLess(loop.index("returnPaymentCreateToList("), measurement)
+        self.assertLess(measurement, loop.index("formSamples.push(elapsed)"))
         self.assertNotIn("navigateSpa(", loop)
 
     def test_delivery_hardening_payment_create_uses_product_list_path(self) -> None:

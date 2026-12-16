@@ -14,7 +14,8 @@
     "docs/ops/iterations/PAYMENT-CHAIN-EVIDENCE-20261216.md",
     ".agent/runs/PAYMENT-CHAIN-EVIDENCE-20261216/run.json",
     "scripts/verify/test_payment_chain_diagnostic.py",
-    "scripts/verify/payment_chain_timing_summary.py"
+    "scripts/verify/payment_chain_timing_summary.py",
+    "scripts/verify/test_frontend_release_local_entry.py"
   ],
   "status": "active",
   "environment": {
@@ -47,7 +48,8 @@
         "scripts/verify/frontend_delivery_hardening_browser.mjs",
         "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
         "scripts/verify/test_payment_chain_diagnostic.py",
-        "scripts/verify/payment_chain_timing_summary.py"
+        "scripts/verify/payment_chain_timing_summary.py",
+        "scripts/verify/test_frontend_release_local_entry.py"
       ]
     }
   },
