@@ -1,0 +1,3 @@
+# Payment create chain evidence
+
+The branch is a disposable verification carrier built from main 9d6dd23d. Timing correlation uses the existing intent trace ID. Inclusive durations and counts can nest; self time and SQL are exclusive of the immediate recorded child spans. Native counts come from the current request cursor and exclude socket, queue and post-controller commit. The trace adds measurement overhead, so its timing is a diagnostic baseline and has no release qualification. Payment defaults contain field names only. The workflow's standard performance budget and timing boundaries have not been edited.

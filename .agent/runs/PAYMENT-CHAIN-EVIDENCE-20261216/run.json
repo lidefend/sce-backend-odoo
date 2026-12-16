@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "id": "PAYMENT-CHAIN-EVIDENCE-20261216",
+  "branch": "fix/payment-chain-evidence-20261216",
+  "baseline_sha": "9d6dd23da24caacbf6ffddfbbe63e273dc19f6bb",
+  "scope": [
+    "addons/smart_core/controllers/payment_chain_diagnostic.py",
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    ".github/workflows/frontend_release_gate.yml",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    ".agent/active-runs.json",
+    ".agent/goals/PAYMENT-CHAIN-EVIDENCE-20261216.yaml",
+    "docs/ops/iterations/PAYMENT-CHAIN-EVIDENCE-20261216.md",
+    ".agent/runs/PAYMENT-CHAIN-EVIDENCE-20261216/run.json",
+    "scripts/verify/test_payment_chain_diagnostic.py",
+    "scripts/verify/payment_chain_timing_summary.py"
+  ],
+  "status": "active",
+  "environment": {
+    "kind": "runtime",
+    "authority": "exact hosted diagnostic"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.release_tools.unit",
+      "reason": "Affected measurement and workflow guards."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "reason": "Verification branch is not intended to integrate into main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "This evidence carries no release qualification."
+    }
+  },
+  "checks": {
+    "release_tools": {
+      "target": "verify.frontend.release_tools.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/controllers/payment_chain_diagnostic.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "scripts/verify/test_payment_chain_diagnostic.py",
+        "scripts/verify/payment_chain_timing_summary.py"
+      ]
+    }
+  },
+  "next_exact_step": "Capture the jointly timed browser, server and request cursor evidence on the focused diagnostic runner.",
+  "goal": ".agent/goals/PAYMENT-CHAIN-EVIDENCE-20261216.yaml",
+  "record": "docs/ops/iterations/PAYMENT-CHAIN-EVIDENCE-20261216.md"
+}

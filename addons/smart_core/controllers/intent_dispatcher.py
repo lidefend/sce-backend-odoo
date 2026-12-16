@@ -6,10 +6,12 @@ from odoo.http import request
 import logging, time
 import os
 from typing import Dict, Any
+from contextlib import nullcontext
 
 from werkzeug.exceptions import Unauthorized, Forbidden, BadRequest, NotFound
 from odoo.exceptions import AccessError, MissingError, AccessDenied
 
+from .payment_chain_diagnostic import PaymentChainTrace, is_payment_chain_request, query_count
 from ..core.intent_router import canonical_intent_name, route_intent_payload
 from ..core.context import RequestContext
 from ..core.http_result_policy import (
@@ -233,14 +235,22 @@ class IntentDispatcher(http.Controller):
         phase_start = time.perf_counter()
         phase_times = []
         dispatch_times = []
+        phase_queries = []
+        headers = request.httprequest.headers
+        diagnostic = headers.get("X-SCE-Payment-Chain-Trace") == "1"
+        query_start = query_count(request.env.cr) if diagnostic else None
+        chain_trace = None
 
         def mark_phase(name):
-            nonlocal phase_start
+            nonlocal phase_start, query_start
             now = time.perf_counter()
             phase_times.append((name, (now - phase_start) * 1000))
             phase_start = now
+            if diagnostic:
+                query_end = query_count(request.env.cr)
+                phase_queries.append(query_end - query_start if query_end is not None and query_start is not None else None)
+                query_start = query_end
 
-        headers = request.httprequest.headers
         trace_id = get_trace_id(headers)
         intent_name = None  # 便于异常日志打印
         params: Dict[str, Any] = {}
@@ -394,10 +404,17 @@ class IntentDispatcher(http.Controller):
 
             mark_phase("permission")
             # ---------- 分发（关键：传递正确的 ctx） ----------
-            raw_result = route_intent_payload(
-                payload, ctx=ctx,
-                observe=lambda name, duration: dispatch_times.append(("dispatch_" + name, duration)),
-            )
+            if (
+                diagnostic and not is_anon and ctx.env.cr.dbname == "sc_frontend_acceptance"
+                and is_payment_chain_request(intent_name, params)
+                and ctx.env.user.login == "fixture_role_finance"
+            ):
+                chain_trace = PaymentChainTrace(ctx.env.cr)
+            with chain_trace.observe() if chain_trace else nullcontext():
+                raw_result = route_intent_payload(
+                    payload, ctx=ctx,
+                    observe=lambda name, duration: dispatch_times.append(("dispatch_" + name, duration)),
+                )
             mark_phase("dispatch")
 
             # Handler 若直接返回 Response：补 CORS 后原样返回
@@ -460,6 +477,9 @@ class IntentDispatcher(http.Controller):
                 # 304 必须空体，但要带 ETag/CORS 头
                 resp = request.make_response("", status=304)
                 resp.headers.update(headers)
+                mark_phase("empty_response")
+                if chain_trace:
+                    resp.headers["X-SCE-Payment-Chain-Timing"] = chain_trace.encode(phase_times, phase_queries, dispatch_times)
                 return resp
 
             # Successful requests commit once in Odoo service.model.retrying,
@@ -475,6 +495,8 @@ class IntentDispatcher(http.Controller):
             response.headers["Server-Timing"] = ", ".join(
                 f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times
             )
+            if chain_trace:
+                response.headers["X-SCE-Payment-Chain-Timing"] = chain_trace.encode(phase_times, phase_queries, dispatch_times)
             return response
         except NamespaceError as e:
             # Batch C: the entry guard raises a typed rejection.  Dispatch it by

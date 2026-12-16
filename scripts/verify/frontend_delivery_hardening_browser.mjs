@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { inflateSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
@@ -58,6 +59,7 @@ const PROJECT_MEMBER_LOGIN = acceptance.roleBindings.project_member || 'fixture_
 const PROJECT_MANAGER_LOGIN = acceptance.roleBindings.project_manager || 'fixture_role_pm';
 const CONTRACT_OPERATOR_LOGIN = acceptance.roleBindings.contract_operator || 'fixture_role_contract_operator';
 const OUT = process.env.ARTIFACTS_DIR || 'artifacts/frontend-delivery-hardening';
+const PAYMENT_CHAIN_TRACE = process.env.DELIVERY_HARDENING_PAYMENT_CHAIN_TRACE === '1';
 const TARGETS = JSON.parse(process.env.FRONTEND_DELIVERY_HARDENING_TARGETS_JSON || '{}');
 const SCREENSHOTS = path.join(OUT, 'screenshots');
 const TRACES = path.join(OUT, 'traces');
@@ -1547,6 +1549,8 @@ async function main() {
       const formSamples = [];
       const formOpenRequests = [];
       const formOpenRequestRows = new WeakMap();
+      const paymentChainHeaders = new WeakMap();
+      const paymentChainSamples = [];
       let captureFormOpenRequests = false;
       const onFormOpenRequest = (request) => {
         if (!captureFormOpenRequests || !request.url().includes('/api/v1/intent')) return;
@@ -1570,9 +1574,27 @@ async function main() {
         if (!row || !captureFormOpenRequests) return;
         row.status = response.status();
         row.duration_ms = Date.now() - row.started_at;
+        if (PAYMENT_CHAIN_TRACE) paymentChainHeaders.set(row, {
+          trace_id: response.headers()['x-trace-id'] || '',
+          compressed: response.headers()['x-sce-payment-chain-timing'] || '',
+        });
+      };
+      const onFormRequestFinished = (request) => {
+        const row = formOpenRequestRows.get(request);
+        if (row) {
+          const timing = request.timing();
+          if (timing.startTime > 0 && timing.responseEnd >= 0) {
+            row.network_started_at_ms = timing.startTime;
+            row.network_finished_at_ms = timing.startTime + timing.responseEnd;
+          }
+        }
       };
       page.on('request', onFormOpenRequest);
       page.on('response', onFormOpenResponse);
+      if (PAYMENT_CHAIN_TRACE) {
+        await page.setExtraHTTPHeaders({ 'X-SCE-Payment-Chain-Trace': '1' });
+        page.on('requestfinished', onFormRequestFinished);
+      }
       captureFormOpenRequests = true;
       await navigateSpa(page, listRoute(TARGETS.payment_request), READY_ACTION_LIST_SELECTOR);
       const formWarmupOffset = formOpenRequests.length;
@@ -1591,10 +1613,45 @@ async function main() {
             page, TARGETS.payment_request, `form_open_reset_${i + 1}`,
           ));
           const requestOffset = formOpenRequests.length;
-          formSamples.push(await time(async () => {
-            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`, { boundedAmountWait: true });
-          }));
-          performanceReport.form_open_requests.samples.push(formOpenRequests.slice(requestOffset));
+          const driver = PAYMENT_CHAIN_TRACE ? {} : null;
+          if (driver) await armPaymentChainBrowserTrace(page, TARGETS.payment_request);
+          const elapsed = await time(async () => {
+            if (driver) driver.sample_start_ms = paymentChainClock();
+            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`, {
+              boundedAmountWait: true, paymentChainDriver: driver,
+            });
+            if (driver) driver.sample_end_ms = paymentChainClock();
+          });
+          formSamples.push(elapsed);
+          const requests = formOpenRequests.slice(requestOffset);
+          performanceReport.form_open_requests.samples.push(requests);
+          if (driver) {
+            const browser = await page.evaluate(async () => {
+              await new Promise((resolve) => {
+                const timeout = setTimeout(resolve, 100);
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                  clearTimeout(timeout);
+                  resolve();
+                }));
+              });
+              return window.__SCE_PAYMENT_CHAIN_FINISH__?.();
+            });
+            const rows = requests.filter((row) => (
+              (row.intent === 'ui.contract.v2' && row.render_profile === 'create')
+              || (row.model === 'payment.request' && (
+                (row.intent === 'api.data' && row.op === 'default_get') || row.intent === 'api.onchange'
+              ))
+            )).map((row) => ({
+              ...row, ...decodePaymentChainTiming(paymentChainHeaders.get(row)),
+            }));
+            paymentChainSamples.push({ sample: i + 1, elapsed_ms: elapsed, driver, browser, requests: rows });
+            fs.writeFileSync(path.join(OUT, 'payment-chain-timing.json'), `${JSON.stringify({
+              schema_version: 'payment-create-chain/v1',
+              git_sha: process.env.GIT_SHA || '',
+              measurement: performanceReport.measurement,
+              samples: paymentChainSamples,
+            }, null, 2)}\n`);
+          }
         }
         performanceReport.scenarios.form_open = stats(formSamples);
       }
@@ -1606,6 +1663,10 @@ async function main() {
       captureFormOpenRequests = false;
       page.off('request', onFormOpenRequest);
       page.off('response', onFormOpenResponse);
+      if (PAYMENT_CHAIN_TRACE) {
+        page.off('requestfinished', onFormRequestFinished);
+        await page.setExtraHTTPHeaders({});
+      }
       const switchSamples = [];
       const companySwitchWarmupRuns = Number(performanceBudgets.company_switch_warmup_runs);
       check(
@@ -1790,7 +1851,67 @@ function paymentCreateControlDiagnostic(surface) {
   };
 }
 
-async function openPaymentCreateFromList(page, target, label, { boundedAmountWait = false } = {}) {
+function paymentChainClock() {
+  return performance.timeOrigin + performance.now();
+}
+
+function decodePaymentChainTiming(header) {
+  const trace_id = header?.trace_id || '';
+  if (!header?.compressed) return { trace_id, server_timing_error: 'MISSING_TIMING_HEADER' };
+  try {
+    const server = JSON.parse(inflateSync(Buffer.from(header.compressed, 'base64url'), {
+      maxOutputLength: 128 * 1024,
+    }).toString('utf8'));
+    return { trace_id, server };
+  } catch {
+    return { trace_id, server_timing_error: 'INVALID_TIMING_HEADER' };
+  }
+}
+
+async function armPaymentChainBrowserTrace(page, target) {
+  await page.evaluate((actionId) => {
+    const phases = {};
+    let frame;
+    const stamp = () => performance.timeOrigin + performance.now();
+    const formSelector = '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
+      + `[data-form-action-id="${actionId}"]`;
+    const visible = (node) => {
+      if (!node || getComputedStyle(node).visibility !== 'visible') return false;
+      const { width, height } = node.getBoundingClientRect();
+      return width > 0 && height > 0;
+    };
+    const mark = (name) => { if (phases.click_ms !== undefined) phases[name] ??= stamp(); };
+    const scan = () => {
+      if (phases.click_ms !== undefined) {
+        const form = document.querySelector(formSelector);
+        if (visible(form)) {
+          mark('form_first_visible_frame_ms');
+          if (visible(form.querySelector('[data-field-name="amount"] input'))) mark('amount_first_visible_frame_ms');
+        }
+      }
+      if (phases.amount_first_visible_frame_ms === undefined) frame = requestAnimationFrame(scan);
+    };
+    const onClick = (event) => {
+      const button = event.target instanceof Element ? event.target.closest('button') : null;
+      if (button?.closest('[data-product-page-mode="list"][data-semantic-component="ActionView"]')
+          && (button.getAttribute('aria-label') || button.textContent || '').trim() === '新建') {
+        phases.click_ms ??= stamp();
+      }
+    };
+    window.__SCE_PAYMENT_CHAIN_MARK__ = (name) => mark(`${name}_ms`);
+    window.__SCE_PAYMENT_CHAIN_FINISH__ = () => {
+      document.removeEventListener('click', onClick, true);
+      cancelAnimationFrame(frame);
+      delete window.__SCE_PAYMENT_CHAIN_MARK__;
+      delete window.__SCE_PAYMENT_CHAIN_FINISH__;
+      return phases;
+    };
+    document.addEventListener('click', onClick, true);
+    frame = requestAnimationFrame(scan);
+  }, target.action_id);
+}
+
+async function openPaymentCreateFromList(page, target, label, { boundedAmountWait = false, paymentChainDriver = null } = {}) {
   const listSurface = page.locator('[data-product-page-mode="list"] [data-list-status]:visible');
   await listSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await listSurface.count() === 1, `${label}: active payment list identity is not unique`);
@@ -1824,12 +1945,14 @@ async function openPaymentCreateFromList(page, target, label, { boundedAmountWai
   await create.waitFor({ state: 'visible', timeout: 45000 });
   check(await create.count() === 1, `${label}: create payment action identity is not unique`);
   check(await create.isEnabled(), `${label}: create payment action is disabled`);
+  if (paymentChainDriver) paymentChainDriver.click_call_ms = paymentChainClock();
   await create.click();
   const paymentCreateSurface = page.locator(
     '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
     + `[data-form-action-id="${target.action_id}"]:visible`,
   );
   await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
+  if (paymentChainDriver) paymentChainDriver.form_confirmed_ms = paymentChainClock();
   check(await paymentCreateSurface.count() === 1, `${label}: payment create form identity is not unique`);
   try {
     const amount = paymentCreateSurface.locator('[data-field-name="amount"] input');
@@ -1839,6 +1962,7 @@ async function openPaymentCreateFromList(page, target, label, { boundedAmountWai
     } else {
       await amount.waitFor({ state: 'visible', timeout: 45000 });
     }
+    if (paymentChainDriver) paymentChainDriver.amount_confirmed_ms = paymentChainClock();
   } catch (error) {
     const controlDiagnostic = await paymentCreateSurface.evaluate(paymentCreateControlDiagnostic);
     fs.writeFileSync(path.join(OUT, 'payment-create-failure.json'), `${JSON.stringify({

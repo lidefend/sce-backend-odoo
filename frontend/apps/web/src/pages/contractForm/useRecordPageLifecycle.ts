@@ -25,6 +25,11 @@ type LifecycleDependencies = Record<string, any> & {
   referenceDisplays?: ShallowRef<ReturnType<typeof projectFormReferenceDisplays> | undefined>;
 };
 
+function recordPaymentChainPhase(phase: string) {
+  (globalThis as typeof globalThis & { __SCE_PAYMENT_CHAIN_MARK__?: (name: string) => void })
+    .__SCE_PAYMENT_CHAIN_MARK__?.(phase);
+}
+
 /** Owns authoritative contract loading, record hydration, and stale-response isolation. */
 export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
   const {
@@ -406,6 +411,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         takePreparedRead,
       });
       if (!isCurrent()) return;
+      if (model.value === 'payment.request') recordPaymentChainPhase('defaults_received_by_vue');
       const presentFields = new Set<string>();
       fieldNames.forEach((name) => {
         const descriptor = fields[name];
@@ -431,8 +437,10 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         upsertRelationOption(name, { id, label });
         relationKeywords[name] = label;
       });
+      if (model.value === 'payment.request') recordPaymentChainPhase('defaults_applied');
       await initializeOnchangeFromDefaults(presentFields);
       if (!isCurrent()) return;
+      if (model.value === 'payment.request') recordPaymentChainPhase('initial_onchange_applied');
       prepareVisibleOne2manyHydration();
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
       nativeLayoutVisibilityRevision.value += 1;
@@ -524,6 +532,9 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
           hasContract: Boolean(contract.value),
           status: status.value,
         })) return;
+        if (model.value === 'payment.request' && !recordId.value && renderProfile.value === 'create') {
+          recordPaymentChainPhase('vue_ready_next_tick');
+        }
         markStartupPhase('record_ready', 'record.formReload');
         void preloadFormAuxiliaryData(reloadToken);
       } catch (err) {

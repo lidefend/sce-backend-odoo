@@ -165,6 +165,7 @@
     "fix/enterprise-initialization-scene-alias-20261210": ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210/run.json",
     "fix/enterprise-role-related-write-20261208": ".agent/runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/run.json",
     "fix/enterprise-role-user-workflow-20261208": ".agent/runs/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208/run.json",
+    "fix/payment-chain-evidence-20261216": ".agent/runs/PAYMENT-CHAIN-EVIDENCE-20261216/run.json",
     "fix/fe-action-semantics-01-20261109": ".agent/runs/FE-ACTION-SEMANTICS-01/run.json",
     "fix/fe-chatter-tracking-values-20261129": ".agent/runs/FE-CHATTER-TRACKING-VALUES-20261129/run.json",
     "fix/fe-consumption-closeout-20261126": ".agent/runs/FE-CONSUMPTION-CLOSEOUT-20261126/run.json",

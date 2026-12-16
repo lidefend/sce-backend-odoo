@@ -410,6 +410,7 @@ jobs:
         id: performance
         if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
         env:
+          DELIVERY_HARDENING_PAYMENT_CHAIN_TRACE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && '1' || '0' }}
           DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON: ${{ env.PERFORMANCE_CONTROL_REPORT }}
           DELIVERY_HARDENING_CONTROL_SHA: ${{ steps.performance_control.outputs.sha }}
           DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
@@ -544,6 +545,7 @@ jobs:
             artifacts/frontend-delivery-hardening/accessibility.json
             artifacts/frontend-delivery-hardening/performance.json
             artifacts/frontend-delivery-hardening/performance-probe.json
+            artifacts/frontend-delivery-hardening/payment-chain-timing.json
             artifacts/frontend-delivery-hardening/control/performance.json
             artifacts/frontend-delivery-hardening/control/control-execution.json
             artifacts/frontend-delivery-hardening/control/attempts/**/performance.json
