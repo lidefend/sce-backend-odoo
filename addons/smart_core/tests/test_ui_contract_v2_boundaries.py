@@ -1050,6 +1050,32 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 widget_status=[],
             )
 
+    def test_native_layout_copies_node_payloads_without_borrowing_child_carriers(self):
+        assembler = sys.modules["odoo.addons.smart_core.core._real_unified_page_contract_v2_assembler"]
+        source = [{
+            "type": "sheet",
+            "attrs": {"class": "original-sheet"},
+            "items": [{
+                "kind": "group",
+                "attrs": {"class": "original-group"},
+                "children": [{"type": "field", "name": "name"}],
+            }],
+        }]
+        nodes = assembler._normalize_native_layout_nodes(
+            source, {"name": {"name": "name", "type": "char"}},
+            layout_type="form", container_status=[], widget_status=[],
+        )
+        root = nodes[0]
+        group = root["children"][0]
+        self.assertEqual(group["widgetList"][0]["fieldCode"], "name")
+        self.assertNotIn("items", root)
+        root["attributes"]["class"] = "changed"
+        group["attributes"]["class"] = "changed"
+        group["children"][0]["name"] = "changed"
+        self.assertEqual(source[0]["attrs"]["class"], "original-sheet")
+        self.assertEqual(source[0]["items"][0]["attrs"]["class"], "original-group")
+        self.assertEqual(source[0]["items"][0]["children"][0]["name"], "name")
+
     def test_change_set_target_role_is_distinct_from_owner(self):
         from odoo.addons.smart_core.core.form_structure_authority import assert_role_form_permissions_only
         path = Path(__file__).resolve().parents[1] / "handlers/business_config_change_set.py"

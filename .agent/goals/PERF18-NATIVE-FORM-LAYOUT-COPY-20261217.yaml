@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF18-NATIVE-FORM-LAYOUT-COPY-20261217
+  title: Materialize the native form tree once during V2 assembly
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Native Form V2 layout assembly
+  module: [smart_core]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/perf15-create-relation-scheduling-20261216
+    full_sha: de3e2505dfa091c9bcb8d7d06f95cd563072ea78
+  objective: Copy each layout node once while preserving its detached data, occurrence identity and live status.
+  exclusions: [full release, merge, deployment, performance budget changes]

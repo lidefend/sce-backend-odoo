@@ -4132,6 +4132,17 @@ def _compile_native_subview_domain_expressions(value: dict[str, Any]) -> dict[st
     return out
 
 
+_NATIVE_LAYOUT_CHILD_CARRIERS = ("children", "pages", "tabs", "nodes", "items")
+
+
+def _copy_native_layout_node(row: dict[str, Any], node_type: str) -> dict[str, Any]:
+    if node_type in {"field", "widget"}:
+        return deepcopy(row)
+    # The recursive projection owns its child copies. Copying the full
+    # subtree here would copy every descendant once for each ancestor.
+    return deepcopy({key: value for key, value in row.items() if key not in _NATIVE_LAYOUT_CHILD_CARRIERS})
+
+
 def _normalize_native_layout_nodes(
     rows: list[dict[str, Any]],
     fields_by_name: dict[str, dict[str, Any]],
@@ -4152,7 +4163,8 @@ def _normalize_native_layout_nodes(
         if not isinstance(row, dict):
             continue
         node_path = f"{path}.{index}"
-        node = deepcopy(row)
+        node_type = _text(row.get("type") or row.get("kind"), "group").lower()
+        node = _copy_native_layout_node(row, node_type)
         alias_pairs = (
             ("field_info", "fieldInfo"),
             ("attrs", "attributes"),
@@ -4176,7 +4188,6 @@ def _normalize_native_layout_nodes(
         ):
             if alias in node and canonical not in node:
                 node[canonical] = deepcopy(node.get(alias))
-        node_type = _text(node.get("type") or node.get("kind"), "group").lower()
         node["type"] = node_type
         native_attributes = _dict(node.get("attributes") or node.get("attrs"))
         node_name = _text(node.get("name") or node.get("field") or native_attributes.get("name"))
@@ -4353,10 +4364,10 @@ def _normalize_native_layout_nodes(
         node.setdefault("label", label)
         container_status.append({"containerId": container_id, "visible": not bool(invisible), "disabled": False})
         child_carriers: list[tuple[str, list[Any]]] = []
-        for key in ("children", "pages", "tabs", "nodes", "items"):
-            if key in node and not isinstance(node.get(key), list):
+        for key in _NATIVE_LAYOUT_CHILD_CARRIERS:
+            if key in row and not isinstance(row.get(key), list):
                 raise ValueError(f"native layout node {node_path}.{key} must be an array")
-            child_rows = node.get(key) if isinstance(node.get(key), list) else []
+            child_rows = row.get(key) or []
             if child_rows:
                 child_carriers.append((key, child_rows))
         if len(child_carriers) > 1:
