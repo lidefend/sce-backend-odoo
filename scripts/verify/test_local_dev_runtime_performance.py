@@ -466,6 +466,21 @@ class IntentControllerTimingTests(unittest.TestCase):
         self.assertIn('conditional_response;dur=1.000', conditional.headers['Server-Timing'])
         self.assertIn('contract_authority_and_cache_lookup;dur=5.000', conditional.headers['Server-Timing'])
         self.assertNotIn('private', conditional.headers['Server-Timing'])
+        self.assertNotIn('contract_assembled_cache_hit', conditional.headers['Server-Timing'])
+
+        stages = result['meta']['projection_cache']['stages_ms']
+        stages['post_runtime_seal'] = 35
+        fresh = ns['handle_intent'](SimpleNamespace())
+        self.assertIn('contract_assembled_cache_hit;dur=0.000', fresh.headers['Server-Timing'])
+        self.assertIn('contract_post_runtime_seal;dur=35.000', fresh.headers['Server-Timing'])
+
+        result['meta']['projection_cache'] = {
+            'reason': 'assembled_v2_hot_cache_hit',
+            'stages_ms': {'v2_projection_and_seal': 15},
+        }
+        assembled = ns['handle_intent'](SimpleNamespace())
+        self.assertIn('contract_assembled_cache_hit;dur=1.000', assembled.headers['Server-Timing'])
+        self.assertNotIn('contract_post_runtime_seal', assembled.headers['Server-Timing'])
 
 
 

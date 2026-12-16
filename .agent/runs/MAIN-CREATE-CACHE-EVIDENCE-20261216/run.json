@@ -1,0 +1,45 @@
+{
+  "schema_version": 2,
+  "id": "MAIN-CREATE-CACHE-EVIDENCE-20261216",
+  "branch": "fix/main-create-cache-evidence-20261216",
+  "baseline_sha": "e48795a11d274ab6d51175debe60d2d0b66a27bb",
+  "scope": [
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    "scripts/verify/frontend_runtime_performance_sample.mjs",
+    "scripts/verify/test_local_dev_runtime_performance.py",
+    ".agent/goals/MAIN-CREATE-CACHE-EVIDENCE-20261216.yaml",
+    ".agent/runs/MAIN-CREATE-CACHE-EVIDENCE-20261216/run.json",
+    "docs/ops/iterations/main_create_cache_evidence_20261216.md",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing response fixtures followed by an isolated browser diagnostic"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.local.dev.runtime.performance.unit",
+      "reason": "Verify numeric timings and unchanged conditional response behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "four protected PR checks",
+      "reason": "Required for integration if the diagnostic branch is proposed for merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Run only after the performance remediation."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {},
+  "next_exact_step": "Collect assembled cache markers and V2 phase timing on the real payment create path.",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-CREATE-CACHE-EVIDENCE-20261216.yaml",
+  "record": "docs/ops/iterations/main_create_cache_evidence_20261216.md"
+}

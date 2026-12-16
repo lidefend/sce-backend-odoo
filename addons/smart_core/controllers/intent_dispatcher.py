@@ -462,12 +462,20 @@ class IntentDispatcher(http.Controller):
             if status < 400 and isinstance(result, dict):
                 meta = result.get("meta") or {}
                 if intent_name == "ui.contract.v2":
-                    stages = (meta.get("projection_cache") or {}).get("stages_ms") or {}
+                    projection = meta.get("projection_cache") or {}
+                    stages = projection.get("stages_ms") or {}
                     fields = (
                         "authority_and_cache_lookup", "source_projection",
                         "v2_projection_and_seal", "scene_delivery_binding",
+                        "v2_source_assembly", "v2_action_merge", "v2_action_binding", "v2_seal",
+                        "post_runtime_actions", "post_modifier_dependencies",
+                        "post_modifier_status", "post_trim", "post_cache_store", "post_runtime_seal",
                     )
                     handler_times = [("contract_" + key, stages.get(key)) for key in fields]
+                    if projection.get("reason") == "assembled_v2_hot_cache_hit":
+                        handler_times.append(("contract_assembled_cache_hit", 1))
+                    elif "post_runtime_seal" in stages:
+                        handler_times.append(("contract_assembled_cache_hit", 0))
                     scene_times = meta.get("scene_entry_timing_ms") or {}
                     handler_times.extend(("scene_" + key, scene_times.get(key)) for key in (
                         "declaration_registry", "published_route_authority",

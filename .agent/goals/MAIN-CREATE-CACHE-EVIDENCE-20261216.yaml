@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-CREATE-CACHE-EVIDENCE-20261216",
+    "title": "Attribute payment create cache reuse and runtime sealing",
+    "status": "active",
+    "formal_product_layer": "P4 diagnostics and P0 request timing",
+    "layer_target": "Server-Timing export of existing contract metadata",
+    "module": [
+      "smart_core",
+      "frontend release verification"
+    ],
+    "standard_vs_user_specific": "Mainline verification",
+    "objective": "Identify hot assembled hits and fresh assembly phases for successful contract reads, including conditional responses.",
+    "why_here": "Current payment telemetry exposes aggregate projection time but cannot distinguish reassembly from a hot assembled response.",
+    "why_not_elsewhere": [
+      "Use existing authoritative phase metadata. Do not change the cache reader, writer or invalidation semantics."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "scripts/verify/test_local_dev_runtime_performance.py"
+      ]
+    },
+    "acceptance": [
+      "Existing source identity, 304 empty body and response permissions are preserved.",
+      "Unobserved cache paths are left unreported."
+    ],
+    "exclusions": [
+      "Adding a new cache or altering cache eligibility"
+    ],
+    "rollback": "Revert the additional diagnostic export.",
+    "run": ".agent/runs/MAIN-CREATE-CACHE-EVIDENCE-20261216/run.json"
+  }
+}
