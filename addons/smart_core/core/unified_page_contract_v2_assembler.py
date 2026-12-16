@@ -31,7 +31,9 @@ from .action_semantics_vocabulary import (
     PURPOSES as ACTION_SEMANTICS_PURPOSES,
     is_declared as action_semantics_purpose_is_declared,
 )
-from .contract_lifecycle import payload_sha256, seal_unified_page_contract
+from .contract_lifecycle import (
+    payload_sha256, seal_unified_page_contract, strip_request_transport_identity,
+)
 from .contract_runtime.semantic_resolver import (
     annotate_projected_semantics as _annotate_projected_semantics,
     is_field_semantic as _is_field_semantic,
@@ -1741,6 +1743,7 @@ def _assemble_unified_page_contract_v2(
     node_actor_env=None,
     contract_version: str = CONTRACT_VERSION,
     scene_envelope: dict[str, Any] | None = None,
+    runtime_delivery_digests: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     started_at = time.monotonic()
     source = _dict(source_contract)
@@ -1813,22 +1816,26 @@ def _assemble_unified_page_contract_v2(
     if isinstance(scene_envelope, dict) and scene_envelope:
         projected_contract["sceneEnvelope"] = deepcopy(scene_envelope)
     _assert_no_frontend_implementation_identity(projected_contract)
-    sealed = seal_unified_page_contract(
-        projected_contract,
-        source_payload=payload if resolved not in {
-            "ui.contract",
-            "native_form_projection",
-            "native_surface_projection",
-        } else source,
-        source_type=resolved,
-        request_id=request_id,
-        trace_id=trace_id,
-        client_type=client_type,
-        stage="assembly",
-        generator=SOURCE_KIND,
-        generator_version=CONTRACT_VERSION,
-        source_authority=source_authority_contract(),
-    )
+    seal_source = source if resolved in {
+        "ui.contract", "native_form_projection", "native_surface_projection",
+    } else payload
+    if runtime_delivery_digests is not None:
+        # Runtime delivery still needs the digest of the exact assembly input
+        # after advisory projection, even when it seals the final page itself.
+        runtime_delivery_digests["sourceSha256"] = payload_sha256(strip_request_transport_identity(seal_source))
+    else:
+        projected_contract = seal_unified_page_contract(
+            projected_contract,
+            source_payload=seal_source,
+            source_type=resolved,
+            request_id=request_id,
+            trace_id=trace_id,
+            client_type=client_type,
+            stage="assembly",
+            generator=SOURCE_KIND,
+            generator_version=CONTRACT_VERSION,
+            source_authority=source_authority_contract(),
+        )
     if stage_timings is not None:
         stage_timings.update({
             "v2_source_assembly": int((assembled_at - started_at) * 1000),
@@ -1836,7 +1843,7 @@ def _assemble_unified_page_contract_v2(
             "v2_action_binding": int((actions_bound_at - actions_merged_at) * 1000),
             "v2_seal": int((time.monotonic() - actions_bound_at) * 1000),
         })
-    return sealed
+    return projected_contract
 
 
 def _project_native_view_widget_payloads(contract: dict[str, Any], env: Any) -> None:

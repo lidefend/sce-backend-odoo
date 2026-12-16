@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v273"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v274"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1647,6 +1647,7 @@ class UiContractV2Handler(BaseIntentHandler):
             self._refresh_native_form_projection(source_contract)
         draft_feedback_proof = controlled_draft_proof(source_contract)
         node_validation_proof = {}
+        runtime_delivery_digests = {}
         contract_v2 = assemble_unified_page_contract_v2(
             source_contract,
             node_actor_env=self.env,
@@ -1660,6 +1661,7 @@ class UiContractV2Handler(BaseIntentHandler):
             trace_id=trace_id,
             stage_timings=assembler_stages,
             contract_version=negotiation["contractVersion"],
+            **({"runtime_delivery_digests": runtime_delivery_digests} if initialize_create else {}),
         )
         if not requested_view_type_matches(contract_v2, requested_view_type):
             raise FormConfigurationError("REQUESTED_VIEW_TYPE_MISMATCH", "pageInfo.viewType")
@@ -1905,7 +1907,7 @@ class UiContractV2Handler(BaseIntentHandler):
             if isinstance(contract_v2.get("meta"), dict)
             else None
         )
-        assembly_source_digest = (
+        assembly_source_digest = runtime_delivery_digests.get("sourceSha256") or (
             (assembly_lifecycle.get("generation") or {}).get("sourceSha256")
             if isinstance(assembly_lifecycle, dict)
             else ""

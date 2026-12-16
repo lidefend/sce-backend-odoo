@@ -237,6 +237,26 @@ class CollaborationAssemblerProjectionTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.assembler = load_guard().load_assembler()
 
+    def test_runtime_assembly_hands_off_source_digest_without_intermediate_seal(self) -> None:
+        source = {"model": "demo.model", "context": {"trace_id": "incoming"}}
+        options = {"source_type": "native_surface_projection", "request_id": "request.one"}
+        sealed = self.assembler.assemble_unified_page_contract_v2(copy.deepcopy(source), **options)
+        digests = {}
+        staged = self.assembler.assemble_unified_page_contract_v2(
+            copy.deepcopy(source), runtime_delivery_digests=digests, **options,
+        )
+        self.assertNotIn("lifecycle", staged.get("meta", {}))
+        self.assertEqual(
+            digests["sourceSha256"], sealed["meta"]["lifecycle"]["generation"]["sourceSha256"],
+        )
+        for contract in (sealed, staged):
+            contract["dataContract"]["dataMeta"]["deliveryProof"] = {"initialized": True}
+            self.assembler.seal_unified_page_contract(
+                contract, source_payload=source, stage="runtime_delivery",
+                reuse_digests=digests, **options,
+            )
+        self.assertEqual(staged, sealed)
+
     def test_every_accepted_collaboration_key_is_projected(self) -> None:
         contract = {"runtimeContract": {}}
         self.assembler._inject_collaboration_runtime_contract(
