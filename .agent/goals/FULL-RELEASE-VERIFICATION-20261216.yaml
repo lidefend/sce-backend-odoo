@@ -4,34 +4,47 @@
     "id": "FULL-RELEASE-VERIFICATION-20261216",
     "title": "Full release verification repair",
     "status": "verification_pending",
-    "formal_product_layer": "P4 verification tooling",
-    "layer_target": "Release role-precedence guard and navigation initialization probe",
+    "formal_product_layer": "P4 verification tooling and P0 contract consumption",
+    "layer_target": "Release verification and the collaboration form authority's import boundary",
     "module": [
-      "scripts/verify"
+      "scripts/verify",
+      "frontend/apps/web/scripts",
+      "frontend/apps/web/src"
     ],
     "standard_vs_user_specific": "standard release tooling",
-    "objective": "Repair the two verification-tool failures found by the full release audit of main 441b68808.",
-    "why_here": "The full audit catches a stale expected role sequence and missing test harness dependencies.",
+    "objective": "Repair the verification-tool failures found by the full release audit of main 441b68808 and its local unit replay.",
+    "why_here": "The verification tools contained stale expectations for role and action order and missing navigation harness dependencies.",
     "why_not_elsewhere": [
-      "Product role precedence and the navigation runtime already provide the facts these checks verify."
+      "Product role precedence and the navigation runtime already provide the facts these checks verify.",
+      "The collaboration authority uses the same normalized snapshot selectors through a side-effect-free module."
     ],
     "blast_radius": {
       "paths": [
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
-        "scripts/verify/frontend_navigation_initialization_race.test.mjs"
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/snapshotSelectors.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
+        "scripts/verify/frontend_action_view_page_actions_guard.py",
+        "scripts/verify/frontend_scene_component_bridge_guard.py",
+        "scripts/verify/frontend_v2_policy_projection_guard.py",
+        "scripts/verify/test_frontend_action_view_page_actions_guard.py"
       ],
-      "product_behavior": "Verification tooling only"
+      "product_behavior": "Preserve the existing contract projections and Store entry points while isolating the collaboration selectors from Store initialization."
     },
     "acceptance": [
       "The shared precedence guard preserves the declared purchase manager sequence.",
       "The navigation probe exercises the real route policy and rejects stale authority.",
-      "Both registered focused targets pass on current main."
+      "The form action probe verifies declared order for equally ranked actions and their overflow.",
+      "The collaboration authority loads pure snapshot selectors and the list guard checks the declared row action and row identity.",
+      "The focused verification targets pass on the candidate."
     ],
     "exclusions": [
-      "Runtime contracts, product facts, deployment and performance budgets"
+      "Changes to published contracts, product facts, deployment and performance budgets"
     ],
-    "rollback": "Revert the verification-only candidate.",
+    "rollback": "Revert the candidate to restore the prior validation and selector module layout.",
     "run": ".agent/runs/FULL-RELEASE-VERIFICATION-20261216/run.json"
   }
 }

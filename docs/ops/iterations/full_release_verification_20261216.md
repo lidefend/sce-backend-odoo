@@ -24,3 +24,17 @@ The incremental planner selected unrelated native descriptor conformance and
 ORM revalidation work. Execution was stopped before those targets under the
 repository's product-verification constraints (PIT-134). The two focused
 offline checks are the evidence for this verification-only delta.
+
+The local frontend release unit replay exposed a stale expectation for the
+ordering of form actions. The fixture now checks the declared order for actions
+with equal tier and no priority, including the header overflow. The role guard
+receipt includes the XML directories traversed through the native menu
+manifests, and the navigation receipt includes the bundled policy and the
+directly inspected Vue and TypeScript sources.
+
+The same replay found that the collaboration view loaded the reactive form
+Store to access three pure selectors. The collaboration view now reads those
+selectors from their own module, and the Store continues to export them for its
+existing callers. The list action guard also checks the sixteenth ScButton
+placement, which is the declared row action slot, by asserting the resolver and
+execution both consume the current row.

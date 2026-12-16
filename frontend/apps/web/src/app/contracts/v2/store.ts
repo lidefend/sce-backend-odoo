@@ -11,7 +11,6 @@ import type {
   ContractV2FormFieldDescriptor,
   ContractV2FormStructureRoleName,
   ContractV2FormStructureRole,
-  ContractV2FormStructureContract,
   ContractV2FormStructureSurface,
   ContractV2NormalizedStore,
   ContractV2Snapshot,
@@ -20,7 +19,13 @@ import type {
   ContractV2WidgetStatus,
 } from './types';
 
-import type { ContractV2SourceContext } from './types';
+import { asDict, asList, asText, resolveContractV2FormStructureContract } from './snapshotSelectors';
+
+export {
+  contractV2SurfaceAuthorizationAllows,
+  resolveContractV2FormStructureContract,
+  resolveContractV2SourceContext,
+} from './snapshotSelectors';
 import { resolveDeclaredModifierFieldValue } from '../../modifierEngine';
 import { contractGapError } from '../../contract/contractGap';
 
@@ -60,18 +65,6 @@ function collectUnsupported(): ContractV2UnsupportedFeature[] {
 function primaryDataSource(snapshot: ContractV2Snapshot): ContractV2Dictionary | null {
   const source = snapshot.dataContract.dataSource.primary;
   return source && Object.keys(source).length ? source : null;
-}
-
-function asDict(value: unknown): ContractV2Dictionary {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as ContractV2Dictionary : {};
-}
-
-function asList(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function asText(value: unknown): string {
-  return String(value || '').trim();
 }
 
 export function createContractV2Store(snapshot: ContractV2Snapshot): ContractV2NormalizedStore {
@@ -156,12 +149,6 @@ export function resolveContractV2ContainerTree(store: ContractV2NormalizedStore 
   return store.snapshot.layoutContract.containerTree;
 }
 
-export function resolveContractV2FormStructureContract(
-  store: ContractV2NormalizedStore | null,
-): ContractV2FormStructureContract | null {
-  return store?.snapshot.formStructureContract || null;
-}
-
 /** Declared page regions. `undefined` means the contract cannot declare them. */
 export function resolveContractV2FormStructureSurfaces(
   store: ContractV2NormalizedStore | null,
@@ -176,17 +163,6 @@ export function resolveContractV2FormStructureSurface(
   const key = String(surfaceKey || '').trim();
   if (!key) return null;
   return (resolveContractV2FormStructureSurfaces(store) || []).find((surface) => surface.surface === key) || null;
-}
-
-/**
- * A gated sub-region renders only on an explicit `allow`.  Every other state
- * (`deny`, `pending`, `coming_soon`) keeps it hidden, and a missing
- * authorization is hidden too.
- */
-export function contractV2SurfaceAuthorizationAllows(
-  authorization: { state?: string } | undefined | null,
-): boolean {
-  return String(authorization?.state || '').trim().toLowerCase() === 'allow';
 }
 
 export function resolveContractV2SearchContract(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
@@ -417,29 +393,6 @@ export function resolveContractV2ValueSource(store: ContractV2NormalizedStore | 
   if (Object.keys(mainData).length) return { kind: 'main_data', values: mainData };
   if (Object.keys(primary).length) return { kind: 'primary', values: primary };
   return { kind: 'none', values: {} };
-}
-
-export function resolveContractV2SourceContext(store: ContractV2NormalizedStore | null): ContractV2SourceContext {
-  if (!store) return {};
-  const dataMeta = asDict(store.snapshot.dataContract.dataMeta);
-  const source = asDict(dataMeta.sourceContext);
-  if (!Object.keys(source).length) return {};
-  const context = asDict(source.context);
-  const domain = asList(source.domain);
-  const contextRaw = asText(source.contextRaw);
-  const domainRaw = asText(source.domainRaw);
-  const renderProfileRaw = asText(source.renderProfile).toLowerCase();
-  const renderProfile = renderProfileRaw === 'create' || renderProfileRaw === 'edit' || renderProfileRaw === 'readonly'
-    ? renderProfileRaw
-    : '';
-  return {
-    ...(source.formViewId !== undefined ? { formViewId: source.formViewId as number } : {}),
-    ...(Object.keys(context).length ? { context } : {}),
-    ...(domain.length ? { domain } : {}),
-    ...(contextRaw ? { contextRaw } : {}),
-    ...(domainRaw ? { domainRaw } : {}),
-    ...(renderProfile ? { renderProfile } : {}),
-  };
 }
 
 function selectionPairs(value: unknown): Array<[string, string]> | undefined {
