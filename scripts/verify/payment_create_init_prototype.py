@@ -40,7 +40,7 @@ def compare_handlers(ui, onchange_class, actor, scene_params, first_browser_para
     if not (
         scene_params.get("source_type") == "scene_contract"
         and scene_params.get("render_profile") == "create"
-        and scene_params.get("view_type") == "form"
+        and scene_params.get("view_type") in (None, "form")
         and scene_params.get("scene_key")
         and first_browser_params.get("model") == "payment.request"
         and not getattr(actor, "su", False)
@@ -64,11 +64,14 @@ def compare_handlers(ui, onchange_class, actor, scene_params, first_browser_para
     if not created.ok or len(runtime_sources) != 1 or not isinstance(created.data, dict):
         return {"result": "UNEXERCISED", "reason": "CREATE_DELIVERY_AUTHORITY_UNAVAILABLE"}
     form = created.data
+    page = form.get("pageInfo") or {}
     envelope = form.get("sceneEnvelope") or {}
     target = envelope.get("nativeTarget") or {}
     context = ((form.get("dataContract") or {}).get("dataMeta") or {}).get("sourceContext") or {}
     if (
-        (envelope.get("admission") or {}).get("mode") != "scene"
+        page.get("viewType") != "form"
+        or page.get("model") != first_browser_params["model"]
+        or (envelope.get("admission") or {}).get("mode") != "scene"
         or (envelope.get("identity") or {}).get("key") != scene_params["scene_key"]
         or context.get("formViewId") != first_browser_params.get("view_id")
         or not target.get("actionId") or not target.get("menuId")

@@ -44,6 +44,7 @@ class PaymentCreateInitializationPrototypeTests(unittest.TestCase):
         params = {"scene_key": scene, "view_id": 5, "action_id": 9, "menu_id": 11,
                   "context": original_context}
         form = {
+            "pageInfo": {"viewType": "form", "model": "payment.request"},
             "sceneEnvelope": {"admission": {"mode": "scene"}, "identity": {"key": scene},
                               "nativeTarget": {"actionId": 9, "menuId": 11}},
             "dataContract": {"dataMeta": {"sourceContext": {"formViewId": 5}}},
@@ -87,7 +88,7 @@ class PaymentCreateInitializationPrototypeTests(unittest.TestCase):
         ui = SimpleNamespace(UiContractV2Handler=ContractHandler,
                              _authority=SimpleNamespace(seal_runtime_contract=lambda *_: None))
         create = {"source_type": "scene_contract", "render_profile": "create",
-                  "view_type": "form", "scene_key": scene}
+                  "scene_key": scene}
         draft = {"model": "payment.request", "include_v2_patch": True,
                  "changed_fields": ["amount"], "view_id": 5, "context": original_context}
         with patch.dict("sys.modules", {"odoo.exceptions": exceptions}):
