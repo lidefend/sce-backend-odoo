@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: PAYMENT-INIT-LIVE-20261216
+  title: Isolated hosted request-local equality proof
+  status: active
+  formal_product_layer: P4
+  layer_target: Payment initialization fixture
+  module: [smart_core, frontend]
+  standard_vs_user_specific: shared_platform
+  baseline:
+    branch: main
+    full_sha: 9d6dd23da24caacbf6ffddfbbe63e273dc19f6bb
+  objective: Compare server-owned authority reuse on one real browser input.
+  exclusions: [production wiring, merge, deploy, performance qualification]

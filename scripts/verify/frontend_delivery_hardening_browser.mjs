@@ -1185,6 +1185,43 @@ async function main() {
           record_id: TARGETS.payment_request.record_id,
         }, null, 2)}\n`,
       );
+      const onchangeInputFile = process.env.PAYMENT_ONCHANGE_COMPARISON_INPUT;
+      if (onchangeInputFile) {
+        await open(page, listRoute(TARGETS.payment_request));
+        const [response, contractResponse, created] = await Promise.all([
+          page.waitForResponse((response) => {
+            try {
+              const payload = response.request().postDataJSON();
+              return payload?.intent === 'api.onchange'
+                && payload.params?.model === 'payment.request'
+                && !payload.params.res_id
+                && Array.isArray(payload.params.changed_fields)
+                && payload.params.changed_fields.length > 0;
+            } catch {
+              return false;
+            }
+          }, { timeout: 45000 }),
+          page.waitForResponse((response) => {
+            try {
+              const payload = response.request().postDataJSON();
+              return payload?.intent === 'ui.contract.v2'
+                && payload.params?.source_type === 'scene_contract'
+                && payload.params?.scene_key === TARGETS.payment_request.scene_key
+                && payload.params?.render_profile === 'create';
+            } catch {
+              return false;
+            }
+          }, { timeout: 45000 }),
+          openPaymentCreateFromList(page, TARGETS.payment_request, 'onchange_comparison_create'),
+        ]);
+        check(created.status === 'created' && response.ok(), 'initial payment onchange was not successful');
+        const envelope = await response.json();
+        check(envelope?.ok === true, 'initial payment onchange returned an unsuccessful intent');
+        fs.writeFileSync(onchangeInputFile, JSON.stringify({
+          create: contractResponse.request().postDataJSON().params,
+          onchange: response.request().postDataJSON().params,
+        }), { mode: 0o600 });
+      }
       console.log('[verify.frontend.payment_request.diagnostic] PASS');
       return;
     }
