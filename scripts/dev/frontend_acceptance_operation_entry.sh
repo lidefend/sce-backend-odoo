@@ -190,6 +190,14 @@ case "$operation" in
     ODOO_SHELL_RUN_ISOLATED=1 bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" \
       < "$ROOT_DIR/scripts/verify/frontend_delivery_hardening_runtime_ids.py"
     ;;
+  payment-create-structure)
+    [[ "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" == "1" ]] || {
+      echo "DENY: native structure validation requires the focused payment lane" >&2; exit 2;
+    }
+    validate_frozen_frontend_release_ci_resources "$ROOT_DIR" required
+    ODOO_SHELL_RUN_ISOLATED=1 bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" \
+      < "$ROOT_DIR/scripts/verify/frontend_payment_create_structure.py"
+    ;;
   be-close-01-runtime-ids)
     validate_frozen_frontend_release_ci_resources "$ROOT_DIR" required
     ODOO_SHELL_RUN_ISOLATED=1 bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" \

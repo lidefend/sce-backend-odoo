@@ -209,6 +209,7 @@
     "fix/guard-registry-governance-20261106": ".agent/runs/GUARD-REGISTRY-GOVERNANCE-20261106/run.json",
     "fix/layered-tenant-prefix-routing-20261205": ".agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json",
     "fix/local-development-environment-closeout-20261016": ".agent/runs/LOCAL-DEVELOPMENT-ENVIRONMENT-CLOSEOUT-20261016/run.json",
+    "fix/structure-live-wire-20261216": ".agent/runs/STRUCTURE-LIVE-WIRE-20261216/run.json",
     "fix/fe-route-error-20261216": ".agent/runs/FE-ROUTE-ERROR-01/run.json",
     "fix/main-full-release-dispatch-20261124": ".agent/runs/MAIN-FULL-RELEASE-DISPATCH-20261124/run.json",
     "fix/main-navigation-batch-projection-20261127": ".agent/runs/MAIN-CI-CLOSEOUT-20261126/run.json",

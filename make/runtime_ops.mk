@@ -1505,6 +1505,15 @@ verify.frontend.payment_request.diagnostic: guard.prod.forbid check-compose-proj
 	test -n "$$targets_line" || { printf '%s\n' "$$target_output"; exit 2; }; \
 	export "$$targets_line"; \
 	test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}"; \
+	if [ "$${PAYMENT_REQUEST_DIAGNOSTIC:-0}" = 1 ]; then \
+	  structure_output="$$(SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_PROFILE="$${SC_ACCEPTANCE_RUNTIME_PROFILE:-local}" bash scripts/dev/frontend_acceptance_operation_entry.sh payment-create-structure 2>&1)"; \
+	  structure_line="$$(printf '%s\n' "$$structure_output" | sed -n 's/^PAYMENT_CREATE_STRUCTURE_JSON=//p' | tail -1)"; \
+	  test -n "$$structure_line" || { printf '%s\n' "$$structure_output"; exit 2; }; \
+	  mkdir -p artifacts/frontend-release-audit; \
+	  printf '%s\n' "$$structure_line" | jq --arg source_sha "$$(git rev-parse HEAD)" --arg run_id "$${GITHUB_RUN_ID:?}" \
+	    '. + {source_sha: $$source_sha, run_id: $$run_id}' > artifacts/frontend-release-audit/payment-create-structure.json; \
+	  jq -e '.result == "PASS"' artifacts/frontend-release-audit/payment-create-structure.json >/dev/null; \
+	fi; \
 	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up; \
 	$(MAKE) --no-print-directory acceptance.runtime.login_probe SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}"; \

@@ -566,6 +566,59 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(assembler._ui_source_context({"view_ids_by_type": {"form": 732, "list": 42}}, {})["formViewId"], 732)
         self.assertEqual(assembler._ui_source_context({"view_ids_by_type": {"form": 732}}, ui)["formViewId"], 732)
 
+    def test_native_layout_node_identity_has_no_runtime_facts(self):
+        row = {"kind": " FIELD ", "attrs": {"name": "amount", "invisible": "context.get('hidden')"}}
+        self.assertEqual(assembler._native_layout_node_identity(row), ("field", "amount"))
+        changed = {
+            **row,
+            "attrs": {"name": "amount", "invisible": "True"},
+            "modifiers": {"readonly": True},
+            "fieldInfo": {"relationEntry": {"can_read": False}},
+            "componentConfig": {"payload": {"recordId": 42}},
+        }
+        self.assertEqual(assembler._native_layout_node_identity(changed), ("field", "amount"))
+        self.assertEqual(assembler._native_layout_node_identity({"name": "first", "field": "second"}), ("group", "first"))
+        self.assertEqual(assembler._native_layout_node_identity({"type": "button", "attrs": {"name": "confirm"}}), ("button", "confirm"))
+
+    def test_native_layout_structure_is_reused_with_current_context_and_field_policy(self):
+        source = [{
+            "kind": "GROUP", "container_id": "entry", "label": "Entry",
+            "attrs": {"invisible": "context.get('hide_entry') == 'yes'"},
+            "children": [{"type": "field", "name": "amount"}],
+        }]
+
+        def materialize(previous, *, hidden, readonly, rows=source):
+            plan = {"previous": previous, "current": {}}
+            widgets, containers = [], []
+            tree = assembler._normalize_native_layout_nodes(
+                rows, {"amount": {"name": "amount", "type": "float", "readonly": readonly}},
+                layout_type="form", widget_status=widgets, container_status=containers,
+                context={"hide_entry": "yes" if hidden else "no"}, structure=plan,
+            )
+            return tree, widgets, containers, plan["current"]
+
+        _, cold_widgets, cold_containers, plan = materialize({}, hidden=False, readonly=False)
+        cold_plan = deepcopy(plan)
+        self.assertEqual(len(plan), 2)
+        self.assertFalse(cold_widgets[0]["readonly"])
+        self.assertTrue(cold_containers[0]["visible"])
+        with mock.patch.object(assembler, "_native_container_identity", wraps=assembler._native_container_identity) as compile_identity:
+            for _ in range(2):
+                tree, widgets, containers, plan = materialize(plan, hidden=True, readonly=True)
+                self.assertEqual(plan, cold_plan)
+                self.assertEqual(tree[0]["containerId"], "entry")
+                self.assertTrue(widgets[0]["readonly"])
+                self.assertFalse(containers[0]["visible"])
+            compile_identity.assert_not_called()
+
+            changed = deepcopy(source)
+            changed[0]["container_id"] = "changed"
+            changed_tree, _, _, changed_plan = materialize(plan, hidden=False, readonly=False, rows=changed)
+            self.assertEqual(changed_tree[0]["containerId"], "changed")
+            self.assertNotEqual(changed_plan, plan)
+            compile_identity.assert_called_once()
+        self.assertNotIn("readonly", source[0]["children"][0])
+
     def test_context_operand_is_bound_for_final_layout_status_without_ast_folding(self):
         modifier = {"kind": "value_truthy", "semantics": "python",
                     "value_expr": {"kind": "context_get", "key": "lock", "default": True}}
@@ -6484,6 +6537,27 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                 },
             },
         }
+
+    def test_cached_native_form_structure_keeps_live_materialization_and_validation(self):
+        source = self._native_form_projection_source()
+        marker = source["nativeFormProjection"]
+        marker["layout"] = [{"type": "group", "containerId": "entry", "children": marker["layout"]}]
+        cold = {"previous": {}, "current": {}}
+        kwargs = {"source_type": "native_form_projection"}
+        reference = assembler.assemble_unified_page_contract_v2(source, native_layout_structure=cold, **kwargs)
+        warm = {"previous": cold["current"], "current": {}}
+        with mock.patch.object(assembler, "_native_container_identity", wraps=assembler._native_container_identity) as compile_identity:
+            cached = assembler.assemble_unified_page_contract_v2(source, native_layout_structure=warm, **kwargs)
+            compile_identity.assert_not_called()
+        for slot in ("layoutContract", "statusContract", "actionContract", "dataContract"):
+            self.assertEqual(reference[slot], cached[slot])
+
+        marker["fieldDescriptors"]["name"]["readonly"] = True
+        live = assembler.assemble_unified_page_contract_v2(source, native_layout_structure=warm, **kwargs)
+        self.assertNotEqual(reference["statusContract"]["widgetStatus"], live["statusContract"]["widgetStatus"])
+        marker["layout"][0]["children"][0]["native_locator"] = ""
+        with self.assertRaisesRegex(ValueError, "field occurrence identity is incomplete"):
+            assembler.assemble_unified_page_contract_v2(source, native_layout_structure=warm, **kwargs)
 
     def test_native_form_projection_rejects_layout_field_without_descriptor(self):
         """A layout reference without an authoritative field descriptor must fail."""
