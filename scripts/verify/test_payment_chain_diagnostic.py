@@ -34,6 +34,12 @@ class PaymentChainDiagnosticTest(unittest.TestCase):
             "/opt/odoo/models.py", "exec",
         ), namespace)
         exec(compile(
+            "def default_get(self, fields_list):\n"
+            "    cursor.sql_log_count += 1\n"
+            "    return parent_defaults(self, fields_list + ['state'])\n",
+            "/mnt/extra-addons/smart_construction_core/models/core/payment_request.py", "exec",
+        ), {**namespace, "parent_defaults": namespace["default_get"]}, namespace)
+        exec(compile(
             "def _inject_create_defaults(self):\n"
             "    cursor.sql_log_count += 1\n"
             "    return default_get(self, ['amount', 'partner_id'])\n",
@@ -44,11 +50,12 @@ class PaymentChainDiagnosticTest(unittest.TestCase):
             namespace["_inject_create_defaults"](SimpleNamespace(_name="payment.request"))
         result = json.loads(zlib.decompress(base64.urlsafe_b64decode(trace.encode([], [], []))))
         parent = result["stages"]["page_assembler._inject_create_defaults"]
-        self.assertEqual(result["sql"], 2)
+        self.assertEqual(result["sql"], 3)
         self.assertEqual(parent["calls"], 1)
-        self.assertEqual(parent["sql"], 2)
+        self.assertEqual(parent["sql"], 3)
         self.assertEqual(parent["sql_self"], 1)
-        self.assertEqual(result["stages"]["odoo.default_get"]["sql_self"], 1)
+        self.assertEqual(result["stages"]["odoo.default_get"]["calls"], 1)
+        self.assertEqual(result["stages"]["odoo.default_get"]["sql_self"], 2)
         self.assertLessEqual(parent["self_ms"], parent["total_ms"])
         self.assertEqual(result["default_get"], [{
             "parent": "page_assembler._inject_create_defaults",

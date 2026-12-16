@@ -101,7 +101,9 @@ class PaymentChainTrace:
             file = filename.rsplit("/", 1)[-1]
             name = code.co_name
             label = None
-            if name in NATIVE and "/odoo/" in filename:
+            if name in NATIVE and any(
+                root in filename for root in ("/odoo/", "/smart_core/", "/smart_construction_core/")
+            ):
                 label = f"odoo.{name}"
             elif "/smart_core/" in filename and name in STAGES.get(file, ()):
                 label = f"{file[:-3]}.{name}"
