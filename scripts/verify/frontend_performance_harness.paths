@@ -1,6 +1,7 @@
 config/frontend/release_performance_budgets_v1.json
 scripts/common/frontend_release_ci_identity.sh
 scripts/verify/frontend_authenticated_intent.mjs
+scripts/verify/frontend_create_init_performance_trace.mjs
 scripts/verify/frontend_delivery_hardening_browser.mjs
 scripts/verify/frontend_evidence_capture_guard.mjs
 scripts/verify/frontend_performance_budget.mjs

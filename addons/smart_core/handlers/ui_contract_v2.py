@@ -5,6 +5,7 @@ import logging
 import ast
 import hashlib
 import json
+import os
 import time
 from copy import deepcopy
 from typing import Any, Dict, Optional
@@ -775,7 +776,11 @@ class UiContractV2Handler(BaseIntentHandler):
                         meta={**result.meta, "etag": delivered_etag},
                     )
                 from ..core.node_component_capabilities import validate_component_capabilities
+                create_timing = result.meta.get("create_initialization_timing_ms")
+                validation_started_at = time.monotonic() if create_timing is not None else 0
                 validate_component_capabilities(result.data, self._params(payload))
+                if create_timing is not None:
+                    create_timing["perf06_b08"] += (time.monotonic() - validation_started_at) * 1000
             return result
         except NativeCapabilityGap as exc:
             _logger.warning("ui.contract.v2 native capability gap: %s", exc)
@@ -949,6 +954,9 @@ class UiContractV2Handler(BaseIntentHandler):
             else "native_surface_projection"
         )
         actor = self.env
+        create_trace = {} if initialize_create and os.environ.get("SC_PERF06_CREATE_INIT_TRACE") == "1" else None
+        if create_trace is not None:
+            self._perf06_create_trace = create_trace
         projection_context = dict(getattr(actor, "context", {}) or {})
         if initialize_create:
             from .create_initialization import create_initialization_scene_allowed
@@ -976,6 +984,8 @@ class UiContractV2Handler(BaseIntentHandler):
         self.env = projection_env
         self.su_env = projection_su_env
         self._request_carrier = RequestScopedCarrier(self.env)
+        if create_trace is not None:
+            self._request_carrier.perf06_create_trace = create_trace
         cache_model = str(params.get("model") or ui_params.get("model") or "").strip()
         action_id, _action_error = parse_positive_int(
             params.get("action_id") or params.get("actionId") or ui_params.get("action_id"),
@@ -1850,6 +1860,8 @@ class UiContractV2Handler(BaseIntentHandler):
             # It never delivers a contract, so sealing and cache writes have no consumer.
             return IntentExecutionResult(ok=True, data=contract_v2)
         if initialize_create:
+            if create_trace is not None:
+                create_trace["delivery_validation"] = (time.monotonic() - modifier_status_at) * 1000
             from ..core.create_initial_input import derive_initial_input
             from .create_initialization import initialize_created_form
 
@@ -1928,6 +1940,27 @@ class UiContractV2Handler(BaseIntentHandler):
         runtime_etag_slot["value"] = str((contract_v2.get("meta") or {}).get("etag") or "")
         assembled_digest_slot.update(sealed_semantic_digests(contract_v2))
         runtime_sealed_at = time.monotonic()
+        create_timing = {}
+        if create_trace is not None:
+            source_defaults = create_trace.get("source_defaults", 0)
+            native_defaults = create_trace.get("onchange_defaults", 0)
+            native_authority = create_trace.get("onchange_authority", 0)
+            assembly_validation = create_trace.get("assembly_validation", 0)
+            assembly_seal = create_trace.get("assembly_seal", 0)
+            create_timing = {"create_initialization_timing_ms": {
+                "perf06_b01": (cache_lookup_ready_at - started_at) * 1000
+                + create_trace.get("initial_authority", 0) + native_authority + create_trace.get("output_authority", 0),
+                "perf06_b02": (source_ready_at - cache_lookup_ready_at) * 1000 - source_defaults,
+                "perf06_b03": (modifier_status_at - record_overlay_ready_at) * 1000
+                - assembly_validation - assembly_seal,
+                "perf06_b04": source_defaults + create_trace.get("declared_defaults", 0) + native_defaults,
+                "perf06_b05": create_trace.get("derive_inputs", 0)
+                + create_trace.get("onchange_prepare", 0) - native_defaults - native_authority,
+                "perf06_b06": create_trace.get("native_onchange", 0),
+                "perf06_b07": create_trace.get("onchange_widget_projection", 0),
+                "perf06_b08": assembly_validation + assembly_seal + create_trace["delivery_validation"]
+                + (runtime_sealed_at - assembled_cache_stored_at) * 1000,
+            }}
         assembler_stages.update({
             "route_collection_presentation": int((collection_presentation_at - route_source_ready_at) * 1000),
             "route_action_window": int((action_window_at - collection_presentation_at) * 1000),
@@ -1987,6 +2020,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     },
                 },
                 "elapsed_ms": int((time.monotonic() - started_at) * 1000),
+                **create_timing,
             },
         )
 
@@ -4225,6 +4259,7 @@ class UiContractV2Handler(BaseIntentHandler):
         _limit_params, limit_error = self._trim_limit_params(params)
         if limit_error:
             return self._err(400, f"{limit_error} 无效")
+        entry_started_at = time.monotonic()
         entry_timings: dict[str, float] = {}
         declaration = self._scene_declaration(scene_key, entry_timings)
         declaration_ready_at = time.monotonic()
@@ -4249,6 +4284,9 @@ class UiContractV2Handler(BaseIntentHandler):
         if result.ok and result.code != 304:
             entry_timings["native_target_binding"] = round((binding_ready_at - declaration_ready_at) * 1000, 3)
             result.meta["scene_entry_timing_ms"] = entry_timings
+            create_timing = result.meta.get("create_initialization_timing_ms")
+            if create_timing is not None:
+                create_timing["perf06_b01"] += (binding_ready_at - entry_started_at) * 1000
         return result
 
     def _resolve_scene_native_request(

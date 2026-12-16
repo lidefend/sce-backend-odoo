@@ -426,6 +426,7 @@ class IntentDispatcher(http.Controller):
             status = 200
             headers = _cors_headers()
             headers["X-Trace-Id"] = trace_id
+            create_timing = {}
 
             if isinstance(result, dict):
                 status = result_http_status(result)
@@ -433,6 +434,7 @@ class IntentDispatcher(http.Controller):
                 data = result.get("data")
                 if intent_name == "ui.contract.v2" and isinstance(data, dict) and "createInitialization" in data:
                     headers["Cache-Control"] = "no-store"
+                    create_timing = (result.get("meta") or {}).get("create_initialization_timing_ms") or {}
                 elif etag:
                     headers["ETag"] = f'"{etag}"'
 
@@ -475,8 +477,16 @@ class IntentDispatcher(http.Controller):
             mark_phase("json_response")
             # Normal JSON path only: numeric execution timings, no payload or identity.
             # This excludes Odoo ingress/worker waiting and socket transmission.
+            timing = phase_times + dispatch_times
+            if create_timing and status == 200:
+                existing_phases = dict(phase_times)
+                timing += [
+                    (name, duration + (existing_phases["permission"] if name == "perf06_b01" else 0))
+                    for name, duration in create_timing.items()
+                ]
+                timing.append(("perf06_b09", existing_phases["json_response"]))
             response.headers["Server-Timing"] = ", ".join(
-                f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times
+                f"{name};dur={duration:.3f}" for name, duration in timing
             )
             return response
         except NamespaceError as e:

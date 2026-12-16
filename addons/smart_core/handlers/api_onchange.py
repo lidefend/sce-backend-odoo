@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import time
 from typing import Any, Dict, List
 
 from odoo.exceptions import AccessError, MissingError, UserError
@@ -529,6 +530,8 @@ class ApiOnchangeHandler(BaseIntentHandler):
         return [4, 6]
 
     def handle(self, payload=None, ctx=None):
+        create_trace = getattr(self, "_perf06_create_trace", None)
+        prepare_started_at = time.monotonic() if create_trace is not None else 0
         payload = payload or {}
         params = self._collect_params(payload)
 
@@ -575,6 +578,8 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 },
                 "meta": {"model": model, "intent": self.INTENT_TYPE, "version": self.VERSION, "source_authority": self._source_authority_contract(model)},
             }
+            if create_trace is not None:
+                create_trace["onchange_prepare"] = (time.monotonic() - prepare_started_at) * 1000
             response = self._with_v2_patch_if_requested(response, params)
             return with_lite_preview_if_requested(response, params, "api_onchange")
 
@@ -613,7 +618,10 @@ class ApiOnchangeHandler(BaseIntentHandler):
                     )
                 } & fields_spec.keys()
                 if fields_with_modifiers:
+                    read_authority_at = time.monotonic() if create_trace is not None else 0
                     authority = self._read_onchange_authorization(env_model, params, view_id)
+                    if create_trace is not None:
+                        create_trace["onchange_authority"] = (time.monotonic() - read_authority_at) * 1000
                     form, source, write_fields = authority
                     _, editable = project_onchange_widget_status(form, source, (), values, write_fields)
                     native_input = {name: value for name, value in values.items() if name in editable}
@@ -623,7 +631,13 @@ class ApiOnchangeHandler(BaseIntentHandler):
                         # fields from its origin. An unsaved record has no
                         # origin, and a non-first call does not fetch defaults.
                         untouched = fields_spec.keys() - native_input.keys()
+                        defaults_started_at = time.monotonic() if create_trace is not None else 0
                         native_input.update(env_model.default_get(sorted(untouched)))
+                        if create_trace is not None:
+                            create_trace["onchange_defaults"] = (time.monotonic() - defaults_started_at) * 1000
+            native_started_at = time.monotonic() if create_trace is not None else 0
+            if create_trace is not None:
+                create_trace["onchange_prepare"] = (native_started_at - prepare_started_at) * 1000
             if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")
@@ -638,6 +652,8 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 onchange_result = env_model.onchange(
                     native_input if authority else values, applied_fields, fields_spec,
                 )
+                if create_trace is not None:
+                    create_trace["native_onchange"] = (time.monotonic() - native_started_at) * 1000
         except NativeOnchangeSpecError:
             return self._onchange_error(422, "ONCHANGE_SPEC_INVALID", "字段联动声明不完整或无效")
         except (AccessError, MissingError):
@@ -647,6 +663,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
         except Exception:
             return self._onchange_error(500, "ONCHANGE_EXECUTION_FAILED", "字段联动失败，请稍后重试")
 
+        projection_started_at = time.monotonic() if create_trace is not None else 0
         if not self._valid_native_result(onchange_result):
             return self._onchange_error(500, "ONCHANGE_RESPONSE_INVALID", "字段联动返回格式无效")
         try:
@@ -679,9 +696,14 @@ class ApiOnchangeHandler(BaseIntentHandler):
             )
             if fields_with_modifiers:
                 try:
+                    if create_trace is not None and authority is None:
+                        output_authority_started_at = time.monotonic()
                     form, source, write_fields = authority or self._read_onchange_authorization(
                         env_model, params, view_id,
                     )
+                    if create_trace is not None and authority is None:
+                        output_authority = (time.monotonic() - output_authority_started_at) * 1000
+                        create_trace["output_authority"] = output_authority
                     verified_facts = {
                         name: value for name, value in patch.items() if name in fields_spec and name != "id"
                     } if authority else None
@@ -704,4 +726,8 @@ class ApiOnchangeHandler(BaseIntentHandler):
             "meta": {"model": model, "intent": self.INTENT_TYPE, "version": self.VERSION, "source_authority": self._source_authority_contract(model)},
         }
         response = self._with_v2_patch_if_requested(response, params, authorized_status)
+        if create_trace is not None:
+            create_trace["onchange_widget_projection"] = (
+                (time.monotonic() - projection_started_at) * 1000 - create_trace.get("output_authority", 0)
+            )
         return with_lite_preview_if_requested(response, params, "api_onchange")

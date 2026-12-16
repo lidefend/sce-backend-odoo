@@ -1,4 +1,5 @@
 import { config } from '../config';
+import { markCreateInitTiming } from '../app/performance/createInitTiming';
 import { buildIdempotentIntentIdentity } from './intentRequestIdentity';
 import { useSessionStore } from '../stores/session';
 import { currentContextEpoch, currentContextSignal } from '../app/contextEpoch';
@@ -137,10 +138,12 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
 
   const isIntentEndpoint = String(path || '').trim().startsWith('/api/v1/intent');
   let intentName = '';
+  let traceCreateInitialization = false;
   if (isIntentEndpoint && options.body && typeof options.body === 'string') {
     try {
-      const parsed = JSON.parse(options.body) as { intent?: string };
+      const parsed = JSON.parse(options.body) as { intent?: string; params?: { create_initialization?: boolean } };
       intentName = String(parsed?.intent || '').trim();
+      traceCreateInitialization = intentName === 'ui.contract.v2' && parsed?.params?.create_initialization === true;
     } catch {
       intentName = '';
     }
@@ -360,6 +363,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
 
   const body = (await response.json().finally(() => assertCurrent(response))) as T;
   const resolvedTrace = resolveTraceId(response, body, traceId);
+  if (traceCreateInitialization) markCreateInitTiming('jsonParsed', resolvedTrace);
   return {
     body,
     traceId: resolvedTrace,

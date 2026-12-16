@@ -923,6 +923,9 @@ def assemble_unified_page_contract_v2(source_contract, *, node_actor_env=None, *
     from .native_advisory import project as project_native_advisory
     draft_feedback = kwargs.pop("draft_feedback", None)
     carrier = kwargs.pop("carrier", None)
+    create_trace = getattr(carrier, "perf06_create_trace", None)
+    if create_trace is not None:
+        kwargs["create_trace"] = create_trace
     proof_sink = kwargs.pop("node_validation_proof", None)
     if isinstance(proof_sink, dict):
         proof_sink.clear()
@@ -999,6 +1002,7 @@ def assemble_unified_page_contract_v2(source_contract, *, node_actor_env=None, *
             )
             if model and resolved_view_id:
                 parsed_view = carrier.fetch(node_actor_env, model, "form", resolved_view_id)
+        validation_started_at = time.monotonic() if create_trace is not None else 0
         proof = validate_final_nodes(
             node_actor_env,
             contract,
@@ -1012,6 +1016,8 @@ def assemble_unified_page_contract_v2(source_contract, *, node_actor_env=None, *
         if isinstance(proof_sink, dict):
             proof_sink.update(proof or {})
         _assert_no_frontend_implementation_identity(contract)
+        if create_trace is not None:
+            create_trace["assembly_validation"] = (time.monotonic() - validation_started_at) * 1000
         return contract
 
 
@@ -1738,6 +1744,7 @@ def _assemble_unified_page_contract_v2(
     request_id: str = "request.upc.v2.assembler",
     trace_id: str = "",
     stage_timings: dict[str, int] | None = None,
+    create_trace: dict[str, float] | None = None,
     node_actor_env=None,
     contract_version: str = CONTRACT_VERSION,
     scene_envelope: dict[str, Any] | None = None,
@@ -1813,6 +1820,7 @@ def _assemble_unified_page_contract_v2(
     if isinstance(scene_envelope, dict) and scene_envelope:
         projected_contract["sceneEnvelope"] = deepcopy(scene_envelope)
     _assert_no_frontend_implementation_identity(projected_contract)
+    seal_started_at = time.monotonic() if create_trace is not None else 0
     sealed = seal_unified_page_contract(
         projected_contract,
         source_payload=payload if resolved not in {
@@ -1829,6 +1837,8 @@ def _assemble_unified_page_contract_v2(
         generator_version=CONTRACT_VERSION,
         source_authority=source_authority_contract(),
     )
+    if create_trace is not None:
+        create_trace["assembly_seal"] = (time.monotonic() - seal_started_at) * 1000
     if stage_timings is not None:
         stage_timings.update({
             "v2_source_assembly": int((assembled_at - started_at) * 1000),

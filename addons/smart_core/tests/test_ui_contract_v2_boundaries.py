@@ -553,7 +553,8 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
 
                     ns = dict(runtime_record_id=record, is_create_request=create, cache_key=key, source_token=token,
                               contract_v2=source, source_contract=source_contract, deepcopy=copy,
-                              onchange_authorization=onchange, IntentExecutionResult=types.SimpleNamespace,
+                              initialize_create=False, onchange_authorization=onchange,
+                              IntentExecutionResult=types.SimpleNamespace,
                               self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
                               client_type="web", delivery_profile="full", limit_params={},

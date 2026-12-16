@@ -1,3 +1,4 @@
+import { markCreateInitTiming } from '../../performance/createInitTiming';
 import { intentRequestRaw } from '../../../api/intents';
 import { resolveModelContractRenderProfile } from '../../../api/modelContractProfile';
 import { hasConfigurationPreviewContext } from '../../../api/configurationPreview';
@@ -138,7 +139,9 @@ async function loadContractV2(
   if (response.notModified) {
     return { kind: 'notModified', traceId: response.traceId, etag: response.etag };
   }
+  if (expectsInitialization) markCreateInitTiming('decodeStart');
   const snapshot = decodeContractV2Snapshot(response.data);
+  if (expectsInitialization) markCreateInitTiming('decodeEnd');
   if (expectsInitialization !== Boolean(snapshot.createInitialization)) {
     throw new Error('Create initialization response does not match the request');
   }
@@ -146,11 +149,14 @@ async function loadContractV2(
   const carrierCapabilities = negotiation
     ? decodeContractCarrierCapabilities(negotiation)
     : undefined;
+  if (expectsInitialization) markCreateInitTiming('storeStart');
+  const store = createContractV2Store(snapshot);
+  if (expectsInitialization) markCreateInitTiming('storeEnd');
   return {
     kind: 'full',
     result: {
       snapshot,
-      store: createContractV2Store(snapshot),
+      store,
       traceId: response.traceId,
       rawBody: response.rawBody,
       ...(carrierCapabilities ? { carrierCapabilities } : {}),

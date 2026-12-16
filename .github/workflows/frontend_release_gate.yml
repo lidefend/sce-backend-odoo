@@ -59,6 +59,8 @@ jobs:
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
+      PERF06_DIAGNOSTIC_BASE: 945e42772b005d315aa78deb538864d9f421b747
+      PERF06_DIAGNOSTIC_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
 
     steps:
       - name: Checkout the authoritative code object
@@ -114,6 +116,7 @@ jobs:
             test "${GITHUB_REF}" != refs/heads/main
             test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1
             printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
+            test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF06_DIAGNOSTIC_BASE}"
           fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
@@ -385,7 +388,10 @@ jobs:
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
           if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
             # Reload Python after switching the source-mounted checkout.
-            docker compose up -d --no-deps --force-recreate --wait odoo
+            SC_CREATE_INITIALIZATION_SCENE="${PERF06_DIAGNOSTIC_SCENE}" \
+              docker compose up -d --no-deps --force-recreate --wait odoo
+            export VITE_ENABLE_CREATE_INITIALIZATION=1
+            export VITE_CREATE_INITIALIZATION_SCENE="${PERF06_DIAGNOSTIC_SCENE}"
           fi
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
@@ -418,7 +424,9 @@ jobs:
           DELIVERY_HARDENING_CONTROL_SHA: ${{ steps.performance_control.outputs.sha }}
           DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
           VITE_ENABLE_CREATE_INITIALIZATION: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && '1' || '0' }}
-          VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && 'entry.smart_construction_core.menu_sc_user_payment_apply' || '' }}
+          VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && env.PERF06_DIAGNOSTIC_SCENE || '' }}
+          VITE_PERF06_CREATE_INIT_TRACE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && '1' || '0' }}
+          SC_PERF06_CREATE_INIT_TRACE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && '1' || '0' }}
         run: |
           set -euo pipefail
           if [ -n "${VITE_CREATE_INITIALIZATION_SCENE:-}" ]; then

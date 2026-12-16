@@ -324,6 +324,17 @@ def _form_structure_schema_values(schema_payload: dict, field: str) -> list[str]
     return list(((contract.get("properties") or {}).get(field) or {}).get("enum") or [])
 
 
+# createInitialization embeds the existing api.onchange wire result.
+# These keys belong only to its adapter, never to the page contract structure.
+CREATE_INITIALIZATION_ONCHANGE_TOKENS = {
+    "applied_fields",
+    "line_patches",
+    "modifiers_patch",
+    "schema_version",
+    "unified_page_patch_v2",
+}
+
+
 ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
     # Formal dataMeta.recordIdentity.source enum, not a legacy carrier key.
     "native_model_rec_name",
@@ -733,7 +744,15 @@ def main() -> int:
         if f"export function {helper}(" not in helper_source:
             violations.append(f"{_relative(CONTRACT_HELPERS)}: missing exported helper {helper}")
     strict_schema_source = STRICT_SCHEMA.read_text(encoding="utf-8")
-    strict_schema_snake_tokens = _snake_case_tokens(strict_schema_source)
+    initialization_adapter = _function_body(strict_schema_source, "decodeCreateInitialization")
+    initialization_tokens = _snake_case_tokens(initialization_adapter)
+    if initialization_tokens != CREATE_INITIALIZATION_ONCHANGE_TOKENS:
+        violations.append(
+            f"{_relative(STRICT_SCHEMA)}: create initialization adapter snake_case tokens must match api.onchange; "
+            f"extra={sorted(initialization_tokens - CREATE_INITIALIZATION_ONCHANGE_TOKENS)} "
+            f"missing={sorted(CREATE_INITIALIZATION_ONCHANGE_TOKENS - initialization_tokens)}"
+        )
+    strict_schema_snake_tokens = _snake_case_tokens(strict_schema_source.replace(initialization_adapter, "", 1))
     if strict_schema_snake_tokens != ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS:
         violations.append(
             f"{_relative(STRICT_SCHEMA)}: strict V2 decoder snake_case tokens must match whitelist; "

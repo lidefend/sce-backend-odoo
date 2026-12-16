@@ -20,6 +20,28 @@ class RefusalMarkerGuardTest(unittest.TestCase):
         result, output = self.run_guard()
         self.assertEqual(result, 0, output)
 
+    def test_create_initialization_onchange_vocabulary_is_adapter_only(self):
+        source = guard.STRICT_SCHEMA.read_text(encoding="utf-8")
+        cases = (
+            (
+                source.replace("const root = asRecord(value);", "const root = asRecord(value);\n  root.applied_fields;"),
+                "strict V2 decoder snake_case tokens must match whitelist; extra=['applied_fields']",
+            ),
+            (
+                source.replace("data.schema_version !== 'v1'", "data.legacy_schema_version !== 'v1'"),
+                "create initialization adapter snake_case tokens must match api.onchange; extra=['legacy_schema_version']",
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory) / 'schema.ts'
+            for candidate_source, expected in cases:
+                with self.subTest(expected=expected):
+                    candidate.write_text(candidate_source, encoding="utf-8")
+                    with patch.object(guard, 'STRICT_SCHEMA', candidate), patch.object(guard, '_relative', str):
+                        result, output = self.run_guard()
+                    self.assertNotEqual(result, 0)
+                    self.assertIn(expected, output)
+
     def test_unconsumed_marker_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'consumer.ts'

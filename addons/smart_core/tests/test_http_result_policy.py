@@ -280,6 +280,24 @@ class TestIntentControllerTransactionOwner(unittest.TestCase):
         self.assertEqual(ordinary.headers.get("ETag"), '"delivery"')
         self.assertNotIn("Cache-Control", ordinary.headers)
 
+    def test_create_initialization_timing_uses_correlated_header_and_existing_serializer(self):
+        timings = {f"perf06_b{index:02d}": float(index) for index in range(1, 9)}
+        data = {"createInitialization": {"status": "complete", "values": {}}}
+        result = {"ok": True, "data": data, "meta": {"create_initialization_timing_ms": timings}}
+        response, _cursor = self.invoke(result, intent="ui.contract.v2")
+        server_timing = dict(part.split(";dur=", 1) for part in response.headers["Server-Timing"].split(", "))
+        self.assertEqual(response.headers["X-Trace-Id"], response.data["meta"]["trace_id"])
+        self.assertEqual(response.data["data"], data)
+        self.assertGreaterEqual(float(server_timing["perf06_b01"]), timings["perf06_b01"])
+        for name, duration in timings.items():
+            if name != "perf06_b01":
+                self.assertEqual(float(server_timing[name]), duration)
+        self.assertEqual(server_timing["perf06_b09"], server_timing["json_response"])
+
+        ordinary = {"ok": True, "data": {"pageInfo": {}}, "meta": {}}
+        no_trace, _cursor = self.invoke(ordinary, intent="ui.contract.v2")
+        self.assertNotIn("perf06_", no_trace.headers["Server-Timing"])
+
     def test_serialization_failure_cannot_follow_an_early_commit(self):
         response, cursor = self.invoke({"ok": True, "data": {}}, serialization_error=True, intent="api.data.write")
         self.assertEqual(response.status_code, 500)

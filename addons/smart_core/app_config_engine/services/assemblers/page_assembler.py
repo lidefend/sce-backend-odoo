@@ -1106,11 +1106,15 @@ class PageAssembler:
                     "menuXmlId": menu_xmlid,
                 }]
         self._inject_native_collection_presentation(data, effective_context)
+        create_trace = getattr(p.get("_request_carrier"), "perf06_create_trace", None)
+        source_defaults_started_at = time.monotonic() if create_trace is not None else 0
         self._inject_create_defaults(
             data,
             model_name=model,
             render_profile=requested_render_profile,
         )
+        if create_trace is not None:
+            create_trace["source_defaults"] = (time.monotonic() - source_defaults_started_at) * 1000
         self._inject_record_version_contract(
             data,
             model_name=model,

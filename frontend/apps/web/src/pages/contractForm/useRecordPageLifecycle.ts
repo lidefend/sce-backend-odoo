@@ -11,6 +11,7 @@ import {
 } from '../../app/contract/contractGap';
 import { isRecordRowVersion, type RecordWriteBaseline } from './recordWriteProtocol';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
+import { markCreateInitTiming } from '../../app/performance/createInitTiming';
 import { canPublishRecordReady, markStartupPhase } from '../../app/performance/startupTiming';
 import {
   loadAuthoritativeCreateDefaults,
@@ -386,6 +387,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     initialization?: ContractV2CreateInitialization,
   ) {
     if (!isCurrent()) return;
+    if (initialization) markCreateInitTiming('fieldsStart');
     const versionPolicy = recordVersionPolicy();
     const fieldNames = [...new Set([...formDataFieldNames(), 'display_name'])]
       .filter((name) => name !== versionPolicy?.tokenField);
@@ -447,10 +449,13 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         relationKeywords[name] = label;
       });
       if (initialization) {
+        markCreateInitTiming('fieldsEnd');
         consumedInitializations.add(initialization);
+        markCreateInitTiming('onchangeStart');
         if (!applyCreateInitializationOnchange(initialization.onchange, initialization.changedFields)) {
           throw new Error('Create initialization left unsettled onchange fields');
         }
+        markCreateInitTiming('onchangeEnd');
       } else {
         await initializeOnchangeFromDefaults(presentFields);
       }
@@ -535,7 +540,11 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       validationFieldErrors.value = {};
       showOne2manyErrors.value = false;
       try {
-        if (!await loadContract(reloadIsCurrent, (takePreparedRead, initialization) => loadRecord(reloadIsCurrent, takePreparedRead, initialization)) || !reloadIsCurrent()) return;
+        let hasCreateInitialization = false;
+        if (!await loadContract(reloadIsCurrent, (takePreparedRead, initialization) => {
+          hasCreateInitialization = Boolean(initialization);
+          return loadRecord(reloadIsCurrent, takePreparedRead, initialization);
+        }) || !reloadIsCurrent()) return;
         applyPageStatusEvent({ kind: 'status', transaction: 'formReload', status: 'ok' });
         retainedRouteIdentity.value = formRouteIdentity();
         if (recordMissing.value) return;
@@ -546,6 +555,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
           hasContract: Boolean(contract.value),
           status: status.value,
         })) return;
+        if (hasCreateInitialization) markCreateInitTiming('vueUpdated');
         markStartupPhase('record_ready', 'record.formReload');
         void preloadFormAuxiliaryData(reloadToken);
       } catch (err) {

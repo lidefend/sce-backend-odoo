@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF06-CREATE-INIT-DIAGNOSTICS-20261216
+  title: Time attribution of request-local payment creation
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Isolated browser and service timing evidence for Contract V2
+  module: [smart_core, frontend]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/create-init-product-20261216
+    full_sha: 945e42772b005d315aa78deb538864d9f421b747
+  objective: Measure one existing payment creation journey under opt-in lightweight timing and compare observer overhead against the uninstrumented product candidate.
+  exclusions: [product behavior changes, budget changes, full release, merge, deployment]

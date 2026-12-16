@@ -1,6 +1,7 @@
 """Request-local composition of a native create form and its first onchange."""
 
 import os
+import time
 from copy import deepcopy
 
 from odoo.exceptions import AccessError
@@ -53,13 +54,17 @@ class _CreateFormAuthority:
 def initialize_created_form(parent, actor, form, source, scene_params, derive_input):
     """Compose declared defaults through the authorized API-data boundary."""
     model = form["pageInfo"]["model"]
+    create_trace = getattr(parent, "_perf06_create_trace", None)
 
     def read_defaults(params):
         if params.get("model") != model or params.get("op") != "default_get":
             raise AccessError("CREATE_INITIALIZATION_DEFAULT_SCOPE_INVALID")
+        defaults_started_at = time.monotonic() if create_trace is not None else 0
         result = normalize_result_shape(parent.execute_intent(
             "api.data", payload={"params": params}, context=actor.context,
         ))
+        if create_trace is not None:
+            create_trace["declared_defaults"] = (time.monotonic() - defaults_started_at) * 1000
         data = result.get("data")
         if (
             result.get("ok") is not True or result_http_status(result) != 200
@@ -68,7 +73,12 @@ def initialize_created_form(parent, actor, form, source, scene_params, derive_in
             raise AccessError("CREATE_INITIALIZATION_DEFAULTS_UNAVAILABLE")
         return {"record": data["record"], "fields": (result.get("meta") or {}).get("fields") or []}
 
+    derive_started_at = time.monotonic() if create_trace is not None else 0
     draft = derive_input(actor, form, source, scene_params, read_defaults=read_defaults)
+    if create_trace is not None:
+        create_trace["derive_inputs"] = (
+            (time.monotonic() - derive_started_at) * 1000 - create_trace.get("declared_defaults", 0)
+        )
     return complete_create_initialization(parent, actor, form, source, draft["values"], draft["onchange_params"])
 
 
@@ -104,7 +114,9 @@ def complete_create_initialization(parent, actor, form, source, values, onchange
         # fields. Use the existing empty-patch response, including its shape.
         params.update(values={}, changed_fields=[])
     principal = getattr(parent, "_execution_principal", None)
+    create_trace = getattr(parent, "_perf06_create_trace", None)
     with actor.cr.savepoint():
+        authority_started_at = time.monotonic() if create_trace is not None else 0
         if principal:
             assert_principal_scope(principal, intent_name=ApiOnchangeHandler.INTENT_TYPE, params=params, env=actor)
         check_intent_target_permission(actor, ApiOnchangeHandler.INTENT_TYPE, params)
@@ -125,6 +137,9 @@ def complete_create_initialization(parent, actor, form, source, values, onchange
         handler._create_initialization_authority = _CreateFormAuthority(
             record.env, form, authority, request_context,
         )
+        if create_trace is not None:
+            create_trace["initial_authority"] = (time.monotonic() - authority_started_at) * 1000
+            handler._perf06_create_trace = create_trace
         result = handler.run(payload=payload)
         if not isinstance(result, dict) or result.get("ok") is not True:
             raise AccessError("CREATE_INITIALIZATION_ONCHANGE_REJECTED")

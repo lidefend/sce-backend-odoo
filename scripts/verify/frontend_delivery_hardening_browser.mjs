@@ -9,6 +9,7 @@ import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
 import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
 import { measureRuntimeSample, measureShortVisibilityWait } from './frontend_runtime_performance_sample.mjs';
+import { armCreateInitTrace, collectCreateInitTrace } from './frontend_create_init_performance_trace.mjs';
 import { performanceHarnessSha256 } from './frontend_performance_harness.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
 import {
@@ -62,6 +63,7 @@ const TARGETS = JSON.parse(process.env.FRONTEND_DELIVERY_HARDENING_TARGETS_JSON 
 const SCREENSHOTS = path.join(OUT, 'screenshots');
 const TRACES = path.join(OUT, 'traces');
 const PERF_ONLY = process.env.DELIVERY_HARDENING_PERF_ONLY === '1';
+const PERF06_CREATE_INIT_TRACE = PERF_ONLY && process.env.SC_PERF06_CREATE_INIT_TRACE === '1';
 const SKIP_PERF = process.env.DELIVERY_HARDENING_SKIP_PERF === '1';
 const PAYMENT_REQUEST_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC === '1';
 const PERF_BASELINE_CAPTURE = process.env.DELIVERY_HARDENING_BASELINE_CAPTURE === '1';
@@ -419,7 +421,12 @@ function operationPhases(sample) {
       ? null : Math.max(0, Number(sample.total_ms) - lastResponse),
   };
 }
-async function time(run) { const start = performance.now(); await run(); return Math.round(performance.now() - start); }
+async function time(run, diagnostic) {
+  const start = performance.now();
+  if (diagnostic) diagnostic.startEpoch = performance.timeOrigin + start;
+  await run();
+  return Math.round(performance.now() - start);
+}
 function isExpectedMissingRecordResponse(row, expected) {
   return row.status === 404 && row.intent === 'ui.contract.v2'
     && row.op === 'action_open' && row.reason_code === 'RECORD_NOT_FOUND'
@@ -1548,6 +1555,7 @@ async function main() {
       const formOpenRequests = [];
       const formOpenRequestRows = new WeakMap();
       let captureFormOpenRequests = false;
+      let diagnosticRequests;
       const onFormOpenRequest = (request) => {
         if (!captureFormOpenRequests || !request.url().includes('/api/v1/intent')) return;
         let payload = {};
@@ -1564,6 +1572,12 @@ async function main() {
         };
         formOpenRequestRows.set(request, row);
         formOpenRequests.push(row);
+        diagnosticRequests?.push({
+          request,
+          intent: row.intent,
+          operation: row.op,
+          initialization: row.intent === 'ui.contract.v2' && payload.params?.create_initialization === true,
+        });
       };
       const onFormOpenResponse = (response) => {
         const row = formOpenRequestRows.get(response.request());
@@ -1576,7 +1590,21 @@ async function main() {
       captureFormOpenRequests = true;
       await navigateSpa(page, listRoute(TARGETS.payment_request), READY_ACTION_LIST_SELECTOR);
       const formWarmupOffset = formOpenRequests.length;
-      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup', { boundedAmountWait: true });
+      const warmupDiagnostic = PERF06_CREATE_INIT_TRACE ? await armCreateInitTrace(page, TARGETS.payment_request.action_id) : undefined;
+      if (warmupDiagnostic) {
+        diagnosticRequests = [];
+        warmupDiagnostic.startEpoch = performance.timeOrigin + performance.now();
+      }
+      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup',
+        { boundedAmountWait: true, diagnostic: warmupDiagnostic });
+      if (warmupDiagnostic) {
+        const requests = diagnosticRequests;
+        diagnosticRequests = undefined;
+        performanceReport.perf06 = {
+          warmup: await collectCreateInitTrace(page, warmupDiagnostic, requests),
+          samples: [],
+        };
+      }
       performanceReport.form_open_requests = {
         warmup: formOpenRequests.slice(formWarmupOffset),
         samples: [],
@@ -1590,11 +1618,20 @@ async function main() {
           performanceReport.form_open_resets.push(await returnPaymentCreateToList(
             page, TARGETS.payment_request, `form_open_reset_${i + 1}`,
           ));
+          const diagnostic = PERF06_CREATE_INIT_TRACE ? await armCreateInitTrace(page, TARGETS.payment_request.action_id) : undefined;
           const requestOffset = formOpenRequests.length;
+          if (diagnostic) diagnosticRequests = [];
           formSamples.push(await time(async () => {
-            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`, { boundedAmountWait: true });
-          }));
+            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`,
+              { boundedAmountWait: true, diagnostic });
+          }, diagnostic));
           performanceReport.form_open_requests.samples.push(formOpenRequests.slice(requestOffset));
+          if (diagnostic) {
+            const requests = diagnosticRequests;
+            diagnosticRequests = undefined;
+            const trace = await collectCreateInitTrace(page, diagnostic, requests);
+            performanceReport.perf06.samples.push({ sample_index: i + 1, formal_total_ms: formSamples.at(-1), ...trace });
+          }
         }
         performanceReport.scenarios.form_open = stats(formSamples);
       }
@@ -1790,7 +1827,7 @@ function paymentCreateControlDiagnostic(surface) {
   };
 }
 
-async function openPaymentCreateFromList(page, target, label, { boundedAmountWait = false } = {}) {
+async function openPaymentCreateFromList(page, target, label, { boundedAmountWait = false, diagnostic } = {}) {
   const listSurface = page.locator('[data-product-page-mode="list"] [data-list-status]:visible');
   await listSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await listSurface.count() === 1, `${label}: active payment list identity is not unique`);
@@ -1835,6 +1872,7 @@ async function openPaymentCreateFromList(page, target, label, { boundedAmountWai
     const amount = paymentCreateSurface.locator('[data-field-name="amount"] input');
     if (boundedAmountWait) {
       const confirmed = await measureShortVisibilityWait([amount], performance.now(), 45000);
+      if (diagnostic) diagnostic.readyEpoch = performance.timeOrigin + performance.now();
       check(confirmed.status === 'visible', `payment create amount field unavailable: ${confirmed.status}`);
     } else {
       await amount.waitFor({ state: 'visible', timeout: 45000 });
