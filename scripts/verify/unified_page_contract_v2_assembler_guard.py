@@ -357,7 +357,10 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
             f"{leaked} in {ASSEMBLED_CACHE_HANDLER}; compute record and permission "
             "state per request and reuse static structure only",
         )
-    expected_gate = "not runtime_record_id and cache_key and source_token and (not relation_search_projected)"
+    expected_gate = (
+        "not runtime_record_id and cache_key and source_token and "
+        "(not relation_search_projected) and (not relation_search_replay)"
+    )
     store_nodes = [
         node
         for node in ast.walk(tree)
@@ -385,8 +388,8 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
     if not shared_read_nodes:
         fail(errors, "the handler no longer performs the shared assembled-cache read")
     expected_read_gate = (
-        "not runtime_record_id and (not onchange_authorization) and (not is_create_request or "
-        "bool(str((base_params or {}).get('_create_defaults_fingerprint') or '').strip()))"
+        "not runtime_record_id and (not onchange_authorization) and (not relation_search_replay) "
+        "and (not is_create_request or bool(str((base_params or {}).get('_create_defaults_fingerprint') or '').strip()))"
     )
     for node in shared_read_nodes:
         gate = _enclosing_if_test(node, parents)

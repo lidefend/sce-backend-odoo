@@ -10,6 +10,7 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
     "addons/smart_core/tests/test_relation_entry_contract.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "docs/engineering_convergence",
     "docs/audit/test_coverage_registry"
@@ -55,6 +56,7 @@
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
         "addons/smart_core/tests/test_relation_entry_contract.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "kind": "offline"

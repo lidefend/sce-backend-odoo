@@ -590,10 +590,20 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
                     and any(isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
                             and call.func.attr == "put_generated" for call in ast.walk(node)))
         expression = compile(ast.Expression(gate), str(path), "eval")
-        for record_id, relation_search, expected in [(0, False, True), (0, True, False), (7, False, False)]:
-            with self.subTest(record_id=record_id, relation_search=relation_search):
-                result = eval(expression, {"runtime_record_id": record_id, "cache_key": "key",
-                                           "source_token": "source", "relation_search_projected": relation_search})
+        for record_id, relation_search, replay, expected in (
+            (0, False, False, True),
+            (0, True, False, False),
+            (7, False, False, False),
+            (0, False, True, False),
+        ):
+            with self.subTest(record_id=record_id, relation_search=relation_search, replay=replay):
+                result = eval(expression, {
+                    "runtime_record_id": record_id,
+                    "cache_key": "key",
+                    "source_token": "source",
+                    "relation_search_projected": relation_search,
+                    "relation_search_replay": replay,
+                })
                 self.assertEqual(bool(result), expected)
 
     def test_only_direct_record_free_create_can_use_the_early_hot_cache_etag_shortcut(self):
@@ -616,7 +626,7 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
         guard = compile(ast.Expression(shortcut.test), str(path), "eval")
         baseline = {
             "is_create_request": True, "scene_native_request": False,
-            "runtime_record_id": 0, "onchange_authorization": False,
+            "runtime_record_id": 0, "onchange_authorization": False, "relation_search_replay": False,
             "cache_key": "key", "source_token": "source", "client_contract_etag": "etag",
         }
         self.assertTrue(eval(guard, dict(baseline)))
@@ -625,6 +635,7 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
             {"is_create_request": False},
             {"runtime_record_id": 7},
             {"onchange_authorization": True},
+            {"relation_search_replay": True},
         ):
             with self.subTest(override=override):
                 self.assertFalse(eval(guard, {**baseline, **override}))
