@@ -98,7 +98,7 @@ Generated from repository source files. This report is informational during the 
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
-| 1576 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
+| 1581 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1556 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1543 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
@@ -108,7 +108,7 @@ Generated from repository source files. This report is informational during the 
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 1014 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
-| 737 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 743 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 

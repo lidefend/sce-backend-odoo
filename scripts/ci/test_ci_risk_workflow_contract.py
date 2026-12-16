@@ -286,6 +286,11 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         control = steps[names.index("Measure same-environment performance control")]
         self.assertNotIn("VITE_CREATE_INITIALIZATION_SCENE", control["env"])
+        self.assertIn('SC_CREATE_INITIALIZATION_SCENE="${PERF08_PAYMENT_SCENE}"', control["run"])
+        self.assertIn('export VITE_CREATE_INITIALIZATION_SCENE="${PERF08_PAYMENT_SCENE}"', control["run"])
+        self.assertIn("env.PERF08_PAYMENT_SCENE", performance["env"]["VITE_CREATE_INITIALIZATION_SCENE"])
+        lane = steps[names.index("Resolve effective frontend lane")]
+        self.assertIn('test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF08_OPT_IN_CONTROL}"', lane["run"])
         self.assertLess(
             control["run"].index('prepare "${CHECKOUT_SHA}" "${control_sha}"'),
             control["run"].index("docker compose up -d --no-deps --force-recreate --wait odoo"),

@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF08-RELATION-PAIRED-20261216
+  title: Paired uninstrumented payment create validation
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Existing isolated frontend performance comparison
+  module: [smart_core, frontend]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/create-init-product-20261216
+    full_sha: c57b34c00d1c58a08ad9ef08d715e4a149f69c8c
+  objective: Compare the optimized payment create product with exact 945e under the same opted-in initialization path without diagnostic timing.
+  exclusions: [product diffs from the reviewed candidate, full release, budget changes, merge, deployment]
