@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: STRUCTURE-LIVE-POST-J09-20261216
+  title: Validate native payment structure reuse in a disposable acceptance carrier
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Hosted isolated verification of the existing product path
+  module: [smart_core]
+  standard_vs_user_specific: shared_platform
+  baseline:
+    branch: main
+    full_sha: e2563b3359e78a787e7cd17876c620343de6ef88
+  exclusions: [full release workflow, merge, deploy, production probes]

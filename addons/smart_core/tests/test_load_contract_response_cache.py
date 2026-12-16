@@ -78,6 +78,23 @@ class TestLoadContractResponseCache(unittest.TestCase):
             ["form"],
         )
 
+    def test_native_structure_uses_source_cache_lifetime_and_token(self):
+        self.cache.remember_native_layout("page", "old", ("scene",), {"path": ("old",)})
+        self.assertIsNone(self.cache.get("page", "old"))
+        self.cache.put("page", "source", {"ui_data": {}})
+        self.cache.remember_native_layout("page", "other", ("scene",), {"path": ("wrong",)})
+        self.assertNotIn("_native_layout_structure", self.cache.get("page", "source"))
+
+        self.now += 4
+        self.cache.remember_native_layout("page", "source", ("scene",), {"path": ("current",)})
+        first = self.cache.get("page", "source")
+        first["_native_layout_structure"]["nodes"]["path"] = ("changed",)
+        second = self.cache.get("page", "source")
+        self.assertEqual(second["_native_layout_structure"]["nodes"]["path"], ("current",))
+        self.assertNotIn("_assembled_v2", second)
+        self.now += 2
+        self.assertIsNone(self.cache.get("page", "source"))
+
     def test_put_isolates_caller_owned_input(self):
         source = {"data": {"columns": ["name"]}}
         self.cache.put("page", "source", source)
