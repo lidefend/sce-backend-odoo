@@ -1,7 +1,7 @@
 schema_version: 1
 goal:
   id: INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216
-  title: Close approval review safety findings and keep initialization facts consistent
+  title: Close approval safety findings and audit configuration and initialization fact readiness
   status: active
   formal_product_layer: P1
   layer_target: Standard approval submission reviewer guard and derived approval-audit closure
@@ -9,7 +9,7 @@ goal:
     - smart_construction_core
     - init_data_04c_audit
   standard_vs_user_specific: enterprise_standard_product_fact
-  objective: Close the INIT-DATA-04C approval gaps and independently reviewed safety findings by reconciling shared Tier Definitions without in-flight reviews, preserving in-flight semantics when reviews exist, re-adjudicating current reviewer qualification before every decision, refusing automatic substitutions, and generating all approval audit conclusions from one fact and evidence set.
+  objective: Close the INIT-DATA-04C approval gaps and independently reviewed safety findings by reconciling shared Tier Definitions without in-flight reviews, preserving in-flight semantics when reviews exist, re-adjudicating current reviewer qualification before every decision, refusing automatic substitutions, and generating all approval audit conclusions from one fact and evidence set; then complete read-only 04A configuration-usability and 04D-01 enterprise-initialization fact investigations without adding a status model.
   why_here: The guard applies to every smart_construction_core business model that uses the shared tier.validation submission path. The approval audit belongs to the existing P4 init-data audit because it records and reconciles installed behavior rather than defining product policy.
   why_not_elsewhere:
     - Odoo and OCA external module source is read-only; the industry module extends the existing tier.validation hook.
@@ -33,9 +33,12 @@ goal:
     - With live reviews, review definitions keep their original reviewer group, domain, ordering and callback semantics while future submissions use current definitions.
     - Before every approve or reject, the original reviewer assignment is re-adjudicated against current active state, role membership, company eligibility, project owner and adjacent-step exclusion; no substitute is added and no effective reviewer raises an explicit configuration error without changing review or business facts.
     - Approval report, business inventory, role matrix, configuration surface, execution closure, runtime behavior, gap register and machine matrix derive counts and statuses from the same current model, gap and verified runtime evidence set.
+    - INIT-DATA-04C-04A produces a ten-domain configuration capability matrix and unified open gap register covering effective headcount, role qualification, project-owner dynamics, steps, amount conditions, applicant avoidance, consecutive approvals, enable precheck, in-flight impact and structured feedback.
+    - INIT-DATA-04D-01 maps twelve enterprise initialization domains to existing authoritative models, computation mechanisms, management entries and contract expression; it adds no completion flag, status model or second configuration center.
     - No default approval policy is enabled and no other approval gap is closed.
   exclusions:
     - Default approval enablement, standard role or ACL changes
+    - INIT-DATA-04C-04B implementation and any enterprise initialization completion/status model
     - OCA or native Odoo source changes
     - Frontend runtime, persistent migration, Practice, deployment and automatic merge
     - General Odoo ORM suites, full module ORM and browser matrices

@@ -5,8 +5,8 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5495`
-- Files requiring split plan: `99`
-- Files above warning threshold: `182`
+- Files requiring split plan: `100`
+- Files above warning threshold: `181`
 
 ## Split Plan Required
 
@@ -16,10 +16,10 @@ Generated from repository source files. This report is informational during the 
 | 7934 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7676 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7664 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7444 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 7268 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7074 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6998 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
@@ -104,6 +104,7 @@ Generated from repository source files. This report is informational during the 
 | 1542 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
+| 1513 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 1014 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
@@ -118,7 +119,6 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
 | 1487 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
-| 1480 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1471 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1459 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
@@ -307,10 +307,10 @@ Generated from repository source files. This report is informational during the 
 | 7934 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 7676 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7664 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7444 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 7268 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7074 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6998 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |

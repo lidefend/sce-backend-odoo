@@ -211,11 +211,44 @@ selected.
   the five dynamic reviewer-eligibility changes and no-substitution checks.
 - Regenerated all approval audit outputs and complexity/split-plan evidence.
 
+## 04C-04A read-only configuration usability audit
+
+- Added a generated ten-capability matrix, ten-row configuration gap register
+  and standalone report under `docs/audit/init_data_04c`.
+- Current installed facts: 52 configurable business models, 17 approval
+  scopes, 19 standard enterprise roles with 15 producing scope mappings,
+  15 rules, 15 steps, 0 enabled rules, 0 approval instances and 0 configured
+  approval-scope users in the standard empty-company baseline.
+- Confirmed that runtime approval safety and configuration prevention are not
+  equivalent: invalid configurations fail closed during submission or decision,
+  but effective company headcount, role provenance, project-owner dynamics,
+  step/adjacent-chain reachability, amount overlap/gaps, applicant-only groups,
+  in-flight impact and structured remediation feedback are not yet available
+  before enablement.
+- Recorded ten gaps `ACFG-001` through `ACFG-010` as `OPEN`. No 04B product
+  implementation, default approval enablement, role/ACL change or new approval
+  engine is included.
+
+## 04D-01 enterprise initialization fact investigation
+
+- Added a read-only twelve-domain matrix and report under
+  `docs/audit/init_data_04d`.
+- Mapped enterprise basics, departments, jobs, employees/users, business roles,
+  approval configuration, dictionaries, cost subjects, materials, finance,
+  project management and scene entries to their existing authoritative models,
+  computation mechanisms, management entries and contract projection.
+- Found that the existing `build_enterprise_enablement_contract()` exposes only
+  four steps and hard-codes department, employee and user status as `pending`;
+  cost, materials, finance, project and scene facts are not represented in the
+  enterprise initialization view.
+- Recorded five investigation gaps without adding initialization-status models,
+  completion flags, a second configuration center or any product data writes.
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
-| Batch acceptance | 03R implemented; scoped local verification passed; independent re-review pending |
+| Batch acceptance | 03R implemented; 04A/04D read-only audits delivered; scoped local verification passed; stage review pending |
 | Mainline integration | Not started |
 | Deployment | Not run |
 | User acceptance | Not started |

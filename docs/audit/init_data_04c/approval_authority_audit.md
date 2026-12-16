@@ -282,6 +282,9 @@ A01-A16 的每行状态独立取自当前源码和对应隔离回读：有完整
 - `approval_role_scope_matrix.csv`
 - `approval_runtime_behavior.csv`
 - `approval_configuration_surface.csv`
+- `approval_configuration_capability_matrix.csv`
+- `approval_configuration_gap_register.csv`
+- `approval_configuration_usability_audit.md`
 - `approval_execution_closure.csv`
 - `approval_gap_register.csv`
 - `approval_authority_matrix.json`

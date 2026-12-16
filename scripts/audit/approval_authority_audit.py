@@ -2692,6 +2692,407 @@ def build_configuration_surface(
     return rows
 
 
+def build_configuration_usability_audit(
+    constants: dict[str, Any],
+    runtime: dict[str, Any] | None,
+    role_rows: list[dict[str, Any]],
+    policies: list[dict[str, Any]],
+    effective_steps: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Describe approval configuration usability without adding product rules."""
+    runtime_summary = (runtime or {}).get("summary", {})
+    runtime_scopes = (runtime or {}).get("approval_scopes", [])
+    scope_count = len(constants["APPROVAL_SCOPE_GROUP_XMLIDS"])
+    model_count = len(constants["BUSINESS_MODEL_SELECTION"])
+    role_count = len({
+        role_code
+        for row in role_rows
+        for role_code in str(row.get("standard_roles") or "").split(";")
+        if role_code
+    })
+    empty_role_scopes = [
+        row["scope_key"]
+        for row in role_rows
+        if row["empty_in_standard_roles"] == "true"
+    ]
+    configured_scopes = sum(
+        1 for row in runtime_scopes if int(row.get("user_count") or 0) > 0
+    )
+    empty_install_scopes = sum(
+        1 for row in runtime_scopes if int(row.get("user_count") or 0) == 0
+    )
+    total_scope_users = sum(
+        int(row.get("user_count") or 0) for row in runtime_scopes
+    )
+    amount_condition_steps = sum(
+        1
+        for step in effective_steps
+        if step.get("amount_min") or step.get("amount_max")
+    )
+    installed_policies = int(
+        runtime_summary.get("policy_count", len(policies))
+    )
+    installed_steps = int(
+        runtime_summary.get("step_count", len(effective_steps))
+    )
+    installed_reviews = int(
+        runtime_summary.get("initial_approval_instance_count", 0)
+    )
+    standard_roles = (
+        int(runtime_summary.get("installed_enterprise_role_count") or 0)
+        if runtime
+        else None
+    )
+    enabled_runtime_policies = sum(
+        1
+        for row in (runtime or {}).get("policies", [])
+        if row.get("active") and row.get("approval_required")
+    )
+    if not runtime:
+        enabled_runtime_policies = sum(
+            1 for row in policies if row["effective_approval_required"]
+        )
+    project_manager_roles = next(
+        (
+            row["standard_roles"].replace(";", ", ")
+            for row in role_rows
+            if row["scope_key"] == "project_manager"
+        ),
+        "",
+    )
+    scope_model = _relative(
+        ROOT / "addons/smart_construction_core/models/support/approval_scope.py"
+    )
+    config_handler = _relative(CONFIG_HANDLER)
+    scope_view = "addons/smart_construction_core/views/support/approval_scope_views.xml"
+    policy_view = "addons/smart_construction_core/views/support/approval_policy_views.xml"
+    policy_model = _relative(POLICY_MODEL)
+    reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
+    installed_scope_fact = (
+        f"标准安装 {scope_count} 个岗位中已配置 {configured_scopes} 个、"
+        f"空岗位 {empty_install_scopes} 个，全局启用在岗内部成员合计 {total_scope_users} 人"
+        if runtime
+        else f"已声明 {scope_count} 个岗位；安装态人数未采集"
+    )
+    project_owner_verified = _project_owner_approval_runtime_verified(runtime)
+    self_approval_verified = _self_approval_runtime_verified(runtime)
+    adjacent_verified = _consecutive_reviewer_dedupe_runtime_verified(runtime)
+    inflight_verified = (
+        _in_flight_definition_runtime_verified(runtime)
+        and _dynamic_reviewer_eligibility_runtime_verified(runtime)
+    )
+    capability_rows = [
+        {
+            "capability_id": "C-01",
+            "capability": "岗位人数",
+            "support_status": "PARTIAL",
+            "current_behavior": "岗位页只显示启用内部组成员总数，不按当前公司、具体项目、申请人回避或当前角色资格过滤。",
+            "installed_fact": installed_scope_fact,
+            "runtime_enforcement": "提交和每次办理时重新计算当前公司、启用、角色、项目与申请人资格。",
+            "configuration_feedback": "配置 payload 与岗位页不返回当前公司有效人数、项目动态人数或申请人排除后人数。",
+            "verification_status": "VERIFIED" if runtime else "STATIC_ONLY",
+            "gap_id": "ACFG-001",
+            "evidence": (
+                f"{scope_model}:{_line_at(ROOT / 'addons/smart_construction_core/models/support/approval_scope.py', 'def _compute_user_count')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _sc_current_eligible_reviewers')}"
+            ),
+        },
+        {
+            "capability_id": "C-02",
+            "capability": "岗位资格",
+            "support_status": "PARTIAL",
+            "current_behavior": "标准角色矩阵能追溯到审批岗位，但审批配置契约只返回岗位选项和标签，不返回岗位由哪些企业角色产生。",
+            "installed_fact": (
+                (
+                    f"标准企业角色 {standard_roles} 个，其中 {role_count} 个产生岗位映射；"
+                    if standard_roles is not None
+                    else f"当前 {role_count} 个标准角色产生岗位映射；安装角色数未采集；"
+                )
+                + "标准角色为空的岗位："
+                + (", ".join(empty_role_scopes) or "无")
+            ),
+            "runtime_enforcement": "当前系统角色授权和成员关系进入提交与办理资格裁决。",
+            "configuration_feedback": "管理员看不到每个岗位的结构化角色来源和授权影响范围。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-002",
+            "evidence": (
+                "docs/audit/init_data_04b/role_authority_matrix.json|"
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _scope_options')}"
+            ),
+        },
+        {
+            "capability_id": "C-03",
+            "capability": "项目负责人",
+            "support_status": "PARTIAL",
+            "current_behavior": "project_manager 在运行时动态解析当前项目负责人；配置契约仅给出岗位标签，不标记该岗位依赖项目负责人。",
+            "installed_fact": (
+                f"project_manager 标准角色来源：{project_manager_roles or '未映射'}；"
+                "项目负责人在具体项目记录上解析"
+            ),
+            "runtime_enforcement": (
+                "当前负责人且仍具备资格组/公司资格时才能办理，项目负责人变化后原审批人失效且不替换。"
+                if project_owner_verified
+                else "运行时动态绑定已实现，但当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置页没有“办理时动态判定”、当前项目负责人或负责人失格提示。",
+            "verification_status": (
+                "VERIFIED" if project_owner_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-003",
+            "evidence": (
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _current_project')}|"
+                f"{policy_view}:85"
+            ),
+        },
+        {
+            "capability_id": "C-04",
+            "capability": "审批步骤",
+            "support_status": "PARTIAL",
+            "current_behavior": "支持新增、编辑、排序和停用步骤；保存前不检查空岗位、重复步骤、不可执行步骤或申请人/相邻步骤耗尽。",
+            "installed_fact": (
+                f"标准安装 {installed_policies} 条规则、{installed_steps} 条步骤，"
+                f"默认启用规则 {enabled_runtime_policies} 条"
+            ),
+            "runtime_enforcement": "提交或办理时对空有效审批人、去重耗尽和资格失效失败关闭。",
+            "configuration_feedback": "仅对空名称、空岗位和无效 scope 做结构错误反馈，没有预启用诊断。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-004",
+            "evidence": (
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _step_vals')}|"
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}"
+            ),
+        },
+        {
+            "capability_id": "C-05",
+            "capability": "金额条件",
+            "support_status": "PARTIAL",
+            "current_behavior": "支持金额上下限并拒绝无金额字段模型；保存前不检查条件重叠、区间空洞、恒不匹配或全部步骤均无匹配。",
+            "installed_fact": (
+                f"{model_count} 个可选业务模型中，标准安装当前有 "
+                f"{amount_condition_steps} 条步骤配置金额条件"
+            ),
+            "runtime_enforcement": "Tier domain 在提交时求值；启用审批但没有匹配步骤时明确阻断。",
+            "configuration_feedback": "配置 payload 只声明金额字段、标签和是否支持，不返回区间分析。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-005",
+            "evidence": (
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def _tier_definition_domain')}|"
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _payload')}"
+            ),
+        },
+        {
+            "capability_id": "C-06",
+            "capability": "申请人回避",
+            "support_status": "PARTIAL",
+            "current_behavior": "运行时会排除申请人并拒绝自审，但配置页不提示岗位仅由申请人组成或排除后将无审批人。",
+            "installed_fact": "标准安装没有已启用审批规则和初始审批实例。",
+            "runtime_enforcement": (
+                "申请人从分配中排除，直接批准和驳回均被拒绝。"
+                if self_approval_verified
+                else "源码已实现回避，当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置契约没有申请人依赖或自审风险提示。",
+            "verification_status": (
+                "VERIFIED" if self_approval_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-006",
+            "evidence": (
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_not_self_approver')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}"
+            ),
+        },
+        {
+            "capability_id": "C-07",
+            "capability": "连续审批",
+            "support_status": "PARTIAL",
+            "current_behavior": "相邻步骤会去除上一级审批人并在耗尽时失败关闭，但配置页无法提前发现某一步没有可接续人员。",
+            "installed_fact": "标准安装规则默认关闭，当前没有已启用连续审批链。",
+            "runtime_enforcement": (
+                "相邻审批人不得重复，无人可接续时在创建实例前阻断。"
+                if adjacent_verified
+                else "源码已实现相邻去重，当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置契约不返回逐级剩余候选人数或不可达步骤。",
+            "verification_status": (
+                "VERIFIED" if adjacent_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-007",
+            "evidence": (
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _sc_current_eligible_reviewers')}"
+            ),
+        },
+        {
+            "capability_id": "C-08",
+            "capability": "规则启用",
+            "support_status": "PARTIAL",
+            "current_behavior": "规则草稿可保存；启用前只有 payment.request 特化检查至少一个有效步骤，其他业务模型可启用缺少步骤或人员的规则。",
+            "installed_fact": (
+                f"{model_count} 个业务模型，标准安装默认启用 "
+                f"{enabled_runtime_policies} 条规则"
+            ),
+            "runtime_enforcement": "无步骤或无有效审批人时在提交/办理阶段阻断，属于运行期失败关闭。",
+            "configuration_feedback": "没有统一的启用前确定性错误阻断和可定位处理入口。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-008",
+            "evidence": (
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'Policy._require_payment_review_chain')}|"
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def _require_payment_review_chain')}"
+            ),
+        },
+        {
+            "capability_id": "C-09",
+            "capability": "在途审批",
+            "support_status": "PARTIAL",
+            "current_behavior": "配置变化会保护在途定义语义，人员当前资格会重裁，但配置页不列出将被影响的等待/待办审批。",
+            "installed_fact": f"标准安装初始审批实例 {installed_reviews} 条。",
+            "runtime_enforcement": (
+                "规则变化创建新定义修订，旧实例保留原语义；资格变化阻断失效用户且不替换。"
+                if inflight_verified
+                else "源码已实现在途保护，当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置 payload 不返回受影响规则版本、实例数、记录或预计保留/切换行为。",
+            "verification_status": (
+                "VERIFIED" if inflight_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-009",
+            "evidence": (
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def _tier_definition_semantics_changed')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_current_review_configuration')}"
+            ),
+        },
+        {
+            "capability_id": "C-10",
+            "capability": "配置反馈",
+            "support_status": "PARTIAL",
+            "current_behavior": "配置 payload 返回模型、规则、步骤、岗位选项和金额字段；没有统一 diagnostics、warning、blocking_error 或 remediation contract。",
+            "installed_fact": "当前配置菜单只有审批规则和审批岗位人员两个只读/编辑入口，没有启用前诊断入口。",
+            "runtime_enforcement": "确定性配置问题主要在提交或办理时以 UserError/ValidationError 暴露。",
+            "configuration_feedback": "缺少可提前发现、可解释且能跳转到角色/人员/步骤处理点的结构化反馈。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-010",
+            "evidence": (
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _payload')}|"
+                f"{policy_view}:56"
+            ),
+        },
+    ]
+    required_behaviors = {
+        "ACFG-001": "岗位人数按当前公司和业务资格计算；项目依赖岗位显示为办理时动态判定，申请人排除后人数可解释。",
+        "ACFG-002": "配置能力矩阵显示每个审批岗位由哪些企业角色产生，并区分直接岗位与动态岗位。",
+        "ACFG-003": "project_manager 在配置中明确标记为办理时动态判定，并能说明具体项目负责人解析规则。",
+        "ACFG-004": "启用前检查重复、空岗位和不可执行步骤；草稿允许保存，确定性错误在启用时阻断。",
+        "ACFG-005": "启用前发现金额区间重叠、遗漏、恒不匹配和无规则匹配；只提示，不擅自改写条件。",
+        "ACFG-006": "识别岗位只含申请人或排除申请人后无有效人员的风险，并在启用时阻断或明确提示。",
+        "ACFG-007": "逐级计算可见审批人，提前发现相邻去重耗尽或无人员可接续的步骤。",
+        "ACFG-008": "统一所有业务模型的启用前检查；未启用规则允许直接办理，草稿可保存，确定性配置错误阻断启用。",
+        "ACFG-009": "应用配置前显示受影响的在途审批数量与记录，说明旧实例保留原语义、新实例使用新配置。",
+        "ACFG-010": "契约返回结构化诊断、严重级别、原因码、说明和处理入口；前端只消费，不在前端重算审批规则。",
+    }
+    gap_rows = []
+    for capability in capability_rows:
+        gap_id = capability["gap_id"]
+        gap_rows.append({
+            "gap_id": gap_id,
+            "priority": (
+                "P1"
+                if gap_id in {
+                    "ACFG-001",
+                    "ACFG-004",
+                    "ACFG-005",
+                    "ACFG-008",
+                    "ACFG-009",
+                }
+                else "P2"
+            ),
+            "status": "OPEN",
+            "capability": capability["capability"],
+            "current_gap": capability["current_behavior"],
+            "required_behavior": required_behaviors[gap_id],
+            "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+            "evidence": capability["evidence"],
+        })
+    return {
+        "summary": {
+            "models_configurable": model_count,
+            "scopes": scope_count,
+            "roles_with_scope": role_count,
+            "standard_roles": standard_roles,
+            "installed_scopes_populated": configured_scopes,
+            "installed_scopes_empty": empty_install_scopes,
+            "installed_scope_users_global": total_scope_users,
+            "installed_policies": installed_policies,
+            "installed_steps": installed_steps,
+            "installed_enabled_policies": enabled_runtime_policies,
+            "installed_initial_review_instances": installed_reviews,
+            "amount_condition_steps": amount_condition_steps,
+            "capability_count": len(capability_rows),
+            "open_gaps": len(gap_rows),
+        },
+        "capabilities": capability_rows,
+        "gaps": gap_rows,
+    }
+
+
+def render_configuration_usability_report(audit: dict[str, Any]) -> str:
+    summary = audit["summary"]
+    lines = [
+        "# INIT-DATA-04C-04A 企业审批配置可用性审计",
+        "",
+        "## 审计结论",
+        "",
+        "本审计只读取当前声明、配置处理器、角色矩阵和已验证安装回读，不修改产品实现。",
+        "审批安全已能保证“无效配置不会继续办理”，但企业管理员仍缺少在启用和变更前理解并修复配置的能力。",
+        "",
+        f"- 可配置业务模型：**{summary['models_configurable']}**",
+        f"- 审批岗位：**{summary['scopes']}**",
+        (
+            f"- 标准企业角色 / 其中产生岗位映射：**{summary['standard_roles']} / {summary['roles_with_scope']}**"
+            if summary["standard_roles"] is not None
+            else f"- 标准角色—岗位映射：**{summary['roles_with_scope']}**"
+        ),
+        f"- 标准安装已配置岗位 / 空岗位：**{summary['installed_scopes_populated']} / {summary['installed_scopes_empty']}**",
+        f"- 标准安装规则 / 步骤 / 默认启用：**{summary['installed_policies']} / {summary['installed_steps']} / {summary['installed_enabled_policies']}**",
+        f"- 标准安装初始审批实例：**{summary['installed_initial_review_instances']}**",
+        f"- 配置金额条件的安装步骤：**{summary['amount_condition_steps']}**",
+        f"- 配置可用性缺口：**{summary['open_gaps']} OPEN**",
+        "",
+        "## 配置能力矩阵",
+        "",
+        "| 编号 | 能力 | 当前事实 | 运行期裁决 | 配置反馈 | 缺口 |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in audit["capabilities"]:
+        lines.append(
+            f"| {row['capability_id']} | {row['capability']} | "
+            f"{row['current_behavior']} | {row['runtime_enforcement']} | "
+            f"{row['configuration_feedback']} | `{row['gap_id']}` |"
+        )
+    lines.extend([
+        "",
+        "## 缺口清单",
+        "",
+        "| 编号 | 优先级 | 状态 | 能力 | 需要达到的行为 |",
+        "|---|---|---|---|---|",
+    ])
+    for row in audit["gaps"]:
+        lines.append(
+            f"| {row['gap_id']} | {row['priority']} | `{row['status']}` | "
+            f"{row['capability']} | {row['required_behavior']} |"
+        )
+    lines.extend([
+        "",
+        "## 04B 边界",
+        "",
+        "- 草稿允许保存，未启用规则允许直接办理。",
+        "- 确定性配置错误在启用时明确阻断；不自动授予审批权限，不预制人员，不默认启用规则。",
+        "- 诊断由后端声明并通过现有契约返回；前端不得自行计算审批资格或复制业务规则。",
+        "- 在途规则版本保持原语义，人员资格仍按当前事实裁决，不用自动替换掩盖配置异常。",
+        "",
+    ])
+    return "\n".join(lines)
+
+
 def build_runtime_behavior(
     runtime: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
@@ -4377,6 +4778,13 @@ def build_payload(
     role_rows, role_scopes = build_role_scope_matrix(constants, runtime)
     runtime_behavior = build_runtime_behavior(runtime)
     configuration = build_configuration_surface(constants, runtime)
+    configuration_usability = build_configuration_usability_audit(
+        constants,
+        runtime,
+        role_rows,
+        policies,
+        effective_steps,
+    )
     auxiliary_sources = scan_auxiliary_initialization_sources()
     coverage = source_coverage()
     tier_models = sorted(
@@ -4631,6 +5039,7 @@ def build_payload(
         },
         "runtime_behavior": runtime_behavior,
         "configuration_surface": configuration,
+        "configuration_usability": configuration_usability,
         "execution_closure": execution,
         "lifecycle_field_definitions": lifecycle_field_definitions,
         "professional_control_coverage": professional_control_coverage,
@@ -4673,6 +5082,7 @@ def build_payload(
         "roles": role_rows,
         "runtime_behavior": runtime_behavior,
         "configuration": configuration,
+        "configuration_usability": configuration_usability,
         "execution": execution,
         "tier_analysis": tier_analysis,
         "gaps": gaps,
@@ -4780,6 +5190,28 @@ CSV_SCHEMAS = {
         "observed_behavior",
         "source_evidence",
         "recommendation_owner",
+    ],
+    "approval_configuration_capability_matrix.csv": [
+        "capability_id",
+        "capability",
+        "support_status",
+        "current_behavior",
+        "installed_fact",
+        "runtime_enforcement",
+        "configuration_feedback",
+        "verification_status",
+        "gap_id",
+        "evidence",
+    ],
+    "approval_configuration_gap_register.csv": [
+        "gap_id",
+        "priority",
+        "status",
+        "capability",
+        "current_gap",
+        "required_behavior",
+        "owner_target",
+        "evidence",
     ],
 }
 
@@ -5280,6 +5712,9 @@ def render_report(
             "- `approval_role_scope_matrix.csv`",
             "- `approval_runtime_behavior.csv`",
             "- `approval_configuration_surface.csv`",
+            "- `approval_configuration_capability_matrix.csv`",
+            "- `approval_configuration_gap_register.csv`",
+            "- `approval_configuration_usability_audit.md`",
             "- `approval_execution_closure.csv`",
             "- `approval_gap_register.csv`",
             "- `approval_authority_matrix.json`",
@@ -5295,21 +5730,32 @@ def generate_outputs(runtime: dict[str, Any] | None = None) -> dict[str, str]:
     payload = build_payload(runtime=runtime)
     outputs: dict[str, str] = {}
     for filename, fields in CSV_SCHEMAS.items():
-        key = {
-            "approval_business_inventory.csv": "business",
-            "approval_initialization_inventory.csv": "initialization",
-            "approval_role_scope_matrix.csv": "roles",
-            "approval_runtime_behavior.csv": "runtime_behavior",
-            "approval_configuration_surface.csv": "configuration",
-            "approval_execution_closure.csv": "execution",
-            "approval_gap_register.csv": "gaps",
-        }[filename]
-        outputs[filename] = _csv_text(payload[key], fields)
+        if filename == "approval_configuration_capability_matrix.csv":
+            rows = payload["configuration_usability"]["capabilities"]
+        elif filename == "approval_configuration_gap_register.csv":
+            rows = payload["configuration_usability"]["gaps"]
+        else:
+            key = {
+                "approval_business_inventory.csv": "business",
+                "approval_initialization_inventory.csv": "initialization",
+                "approval_role_scope_matrix.csv": "roles",
+                "approval_runtime_behavior.csv": "runtime_behavior",
+                "approval_configuration_surface.csv": "configuration",
+                "approval_execution_closure.csv": "execution",
+                "approval_gap_register.csv": "gaps",
+            }[filename]
+            rows = payload[key]
+        outputs[filename] = _csv_text(rows, fields)
     outputs["approval_authority_matrix.json"] = (
         json.dumps(payload["matrix"], ensure_ascii=False, indent=2, sort_keys=True)
         + "\n"
     )
     outputs["approval_authority_audit.md"] = render_report(payload, runtime)
+    outputs["approval_configuration_usability_audit.md"] = (
+        render_configuration_usability_report(
+            payload["configuration_usability"]
+        )
+    )
     return outputs
 
 

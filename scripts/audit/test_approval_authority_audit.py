@@ -1047,6 +1047,31 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             "存在在途审批时创建新定义修订",
             configuration["保存后同步运行规则"]["behavior"],
         )
+        usability = matrix["configuration_usability"]
+        self.assertEqual(usability["summary"]["capability_count"], 10)
+        self.assertEqual(usability["summary"]["open_gaps"], 10)
+        self.assertEqual(usability["summary"]["models_configurable"], 52)
+        self.assertEqual(usability["summary"]["scopes"], 17)
+        self.assertEqual(usability["summary"]["roles_with_scope"], 15)
+        self.assertEqual(
+            [row["capability_id"] for row in usability["capabilities"]],
+            [f"C-{index:02d}" for index in range(1, 11)],
+        )
+        self.assertTrue(
+            all(row["status"] == "OPEN" for row in usability["gaps"])
+        )
+        capability_by_id = {
+            row["capability_id"]: row
+            for row in usability["capabilities"]
+        }
+        self.assertIn(
+            "不按当前公司、具体项目、申请人回避",
+            capability_by_id["C-01"]["current_behavior"],
+        )
+        self.assertIn(
+            "没有统一 diagnostics",
+            capability_by_id["C-10"]["current_behavior"],
+        )
 
         project_manager = {
             row["scope_key"]: row
@@ -1120,6 +1145,11 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                     "不存在项目负责人动态绑定",
                 ):
                     self.assertNotIn(stale_claim, report)
+                config_report = outputs[
+                    "approval_configuration_usability_audit.md"
+                ]
+                self.assertIn("配置可用性缺口", config_report)
+                self.assertIn("ACFG-010", config_report)
             finally:
                 audit.OUTPUT_DIR = old_output
                 audit.RUNTIME_EVIDENCE = old_runtime
@@ -1143,6 +1173,9 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                         "approval_role_scope_matrix.csv",
                         "approval_runtime_behavior.csv",
                         "approval_configuration_surface.csv",
+                        "approval_configuration_capability_matrix.csv",
+                        "approval_configuration_gap_register.csv",
+                        "approval_configuration_usability_audit.md",
                         "approval_execution_closure.csv",
                         "approval_gap_register.csv",
                         "approval_authority_matrix.json",

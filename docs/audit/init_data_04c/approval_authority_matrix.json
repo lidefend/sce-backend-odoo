@@ -1959,6 +1959,248 @@
       "verification_status": "STATIC_ONLY"
     }
   ],
+  "configuration_usability": {
+    "capabilities": [
+      {
+        "capability": "岗位人数",
+        "capability_id": "C-01",
+        "configuration_feedback": "配置 payload 与岗位页不返回当前公司有效人数、项目动态人数或申请人排除后人数。",
+        "current_behavior": "岗位页只显示启用内部组成员总数，不按当前公司、具体项目、申请人回避或当前角色资格过滤。",
+        "evidence": "addons/smart_construction_core/models/support/approval_scope.py:51|addons/smart_construction_core/models/support/approval_reviewer_guard.py:282",
+        "gap_id": "ACFG-001",
+        "installed_fact": "标准安装 17 个岗位中已配置 0 个、空岗位 17 个，全局启用在岗内部成员合计 0 人",
+        "runtime_enforcement": "提交和每次办理时重新计算当前公司、启用、角色、项目与申请人资格。",
+        "support_status": "PARTIAL",
+        "verification_status": "VERIFIED"
+      },
+      {
+        "capability": "岗位资格",
+        "capability_id": "C-02",
+        "configuration_feedback": "管理员看不到每个岗位的结构化角色来源和授权影响范围。",
+        "current_behavior": "标准角色矩阵能追溯到审批岗位，但审批配置契约只返回岗位选项和标签，不返回岗位由哪些企业角色产生。",
+        "evidence": "docs/audit/init_data_04b/role_authority_matrix.json|addons/smart_construction_core/handlers/approval_policy_configuration.py:122",
+        "gap_id": "ACFG-002",
+        "installed_fact": "标准企业角色 19 个，其中 15 个产生岗位映射；标准角色为空的岗位：business_admin",
+        "runtime_enforcement": "当前系统角色授权和成员关系进入提交与办理资格裁决。",
+        "support_status": "PARTIAL",
+        "verification_status": "STATIC_ONLY"
+      },
+      {
+        "capability": "项目负责人",
+        "capability_id": "C-03",
+        "configuration_feedback": "配置页没有“办理时动态判定”、当前项目负责人或负责人失格提示。",
+        "current_behavior": "project_manager 在运行时动态解析当前项目负责人；配置契约仅给出岗位标签，不标记该岗位依赖项目负责人。",
+        "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:25|addons/smart_construction_core/views/support/approval_policy_views.xml:85",
+        "gap_id": "ACFG-003",
+        "installed_fact": "project_manager 标准角色来源：pm；项目负责人在具体项目记录上解析",
+        "runtime_enforcement": "当前负责人且仍具备资格组/公司资格时才能办理，项目负责人变化后原审批人失效且不替换。",
+        "support_status": "PARTIAL",
+        "verification_status": "VERIFIED"
+      },
+      {
+        "capability": "审批步骤",
+        "capability_id": "C-04",
+        "configuration_feedback": "仅对空名称、空岗位和无效 scope 做结构错误反馈，没有预启用诊断。",
+        "current_behavior": "支持新增、编辑、排序和停用步骤；保存前不检查空岗位、重复步骤、不可执行步骤或申请人/相邻步骤耗尽。",
+        "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:355|addons/smart_construction_core/models/support/approval_policy.py:833",
+        "gap_id": "ACFG-004",
+        "installed_fact": "标准安装 15 条规则、15 条步骤，默认启用规则 0 条",
+        "runtime_enforcement": "提交或办理时对空有效审批人、去重耗尽和资格失效失败关闭。",
+        "support_status": "PARTIAL",
+        "verification_status": "STATIC_ONLY"
+      },
+      {
+        "capability": "金额条件",
+        "capability_id": "C-05",
+        "configuration_feedback": "配置 payload 只声明金额字段、标签和是否支持，不返回区间分析。",
+        "current_behavior": "支持金额上下限并拒绝无金额字段模型；保存前不检查条件重叠、区间空洞、恒不匹配或全部步骤均无匹配。",
+        "evidence": "addons/smart_construction_core/models/support/approval_policy.py:774|addons/smart_construction_core/handlers/approval_policy_configuration.py:223",
+        "gap_id": "ACFG-005",
+        "installed_fact": "52 个可选业务模型中，标准安装当前有 0 条步骤配置金额条件",
+        "runtime_enforcement": "Tier domain 在提交时求值；启用审批但没有匹配步骤时明确阻断。",
+        "support_status": "PARTIAL",
+        "verification_status": "STATIC_ONLY"
+      },
+      {
+        "capability": "申请人回避",
+        "capability_id": "C-06",
+        "configuration_feedback": "配置契约没有申请人依赖或自审风险提示。",
+        "current_behavior": "运行时会排除申请人并拒绝自审，但配置页不提示岗位仅由申请人组成或排除后将无审批人。",
+        "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:138|addons/smart_construction_core/models/support/approval_reviewer_guard.py:37",
+        "gap_id": "ACFG-006",
+        "installed_fact": "标准安装没有已启用审批规则和初始审批实例。",
+        "runtime_enforcement": "申请人从分配中排除，直接批准和驳回均被拒绝。",
+        "support_status": "PARTIAL",
+        "verification_status": "VERIFIED"
+      },
+      {
+        "capability": "连续审批",
+        "capability_id": "C-07",
+        "configuration_feedback": "配置契约不返回逐级剩余候选人数或不可达步骤。",
+        "current_behavior": "相邻步骤会去除上一级审批人并在耗尽时失败关闭，但配置页无法提前发现某一步没有可接续人员。",
+        "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:157|addons/smart_construction_core/models/support/approval_reviewer_guard.py:282",
+        "gap_id": "ACFG-007",
+        "installed_fact": "标准安装规则默认关闭，当前没有已启用连续审批链。",
+        "runtime_enforcement": "相邻审批人不得重复，无人可接续时在创建实例前阻断。",
+        "support_status": "PARTIAL",
+        "verification_status": "VERIFIED"
+      },
+      {
+        "capability": "规则启用",
+        "capability_id": "C-08",
+        "configuration_feedback": "没有统一的启用前确定性错误阻断和可定位处理入口。",
+        "current_behavior": "规则草稿可保存；启用前只有 payment.request 特化检查至少一个有效步骤，其他业务模型可启用缺少步骤或人员的规则。",
+        "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:311|addons/smart_construction_core/models/support/approval_policy.py:997",
+        "gap_id": "ACFG-008",
+        "installed_fact": "52 个业务模型，标准安装默认启用 0 条规则",
+        "runtime_enforcement": "无步骤或无有效审批人时在提交/办理阶段阻断，属于运行期失败关闭。",
+        "support_status": "PARTIAL",
+        "verification_status": "STATIC_ONLY"
+      },
+      {
+        "capability": "在途审批",
+        "capability_id": "C-09",
+        "configuration_feedback": "配置 payload 不返回受影响规则版本、实例数、记录或预计保留/切换行为。",
+        "current_behavior": "配置变化会保护在途定义语义，人员当前资格会重裁，但配置页不列出将被影响的等待/待办审批。",
+        "evidence": "addons/smart_construction_core/models/support/approval_policy.py:813|addons/smart_construction_core/models/support/approval_reviewer_guard.py:73",
+        "gap_id": "ACFG-009",
+        "installed_fact": "标准安装初始审批实例 0 条。",
+        "runtime_enforcement": "规则变化创建新定义修订，旧实例保留原语义；资格变化阻断失效用户且不替换。",
+        "support_status": "PARTIAL",
+        "verification_status": "VERIFIED"
+      },
+      {
+        "capability": "配置反馈",
+        "capability_id": "C-10",
+        "configuration_feedback": "缺少可提前发现、可解释且能跳转到角色/人员/步骤处理点的结构化反馈。",
+        "current_behavior": "配置 payload 返回模型、规则、步骤、岗位选项和金额字段；没有统一 diagnostics、warning、blocking_error 或 remediation contract。",
+        "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:223|addons/smart_construction_core/views/support/approval_policy_views.xml:56",
+        "gap_id": "ACFG-010",
+        "installed_fact": "当前配置菜单只有审批规则和审批岗位人员两个只读/编辑入口，没有启用前诊断入口。",
+        "runtime_enforcement": "确定性配置问题主要在提交或办理时以 UserError/ValidationError 暴露。",
+        "support_status": "PARTIAL",
+        "verification_status": "STATIC_ONLY"
+      }
+    ],
+    "gaps": [
+      {
+        "capability": "岗位人数",
+        "current_gap": "岗位页只显示启用内部组成员总数，不按当前公司、具体项目、申请人回避或当前角色资格过滤。",
+        "evidence": "addons/smart_construction_core/models/support/approval_scope.py:51|addons/smart_construction_core/models/support/approval_reviewer_guard.py:282",
+        "gap_id": "ACFG-001",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P1",
+        "required_behavior": "岗位人数按当前公司和业务资格计算；项目依赖岗位显示为办理时动态判定，申请人排除后人数可解释。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "岗位资格",
+        "current_gap": "标准角色矩阵能追溯到审批岗位，但审批配置契约只返回岗位选项和标签，不返回岗位由哪些企业角色产生。",
+        "evidence": "docs/audit/init_data_04b/role_authority_matrix.json|addons/smart_construction_core/handlers/approval_policy_configuration.py:122",
+        "gap_id": "ACFG-002",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P2",
+        "required_behavior": "配置能力矩阵显示每个审批岗位由哪些企业角色产生，并区分直接岗位与动态岗位。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "项目负责人",
+        "current_gap": "project_manager 在运行时动态解析当前项目负责人；配置契约仅给出岗位标签，不标记该岗位依赖项目负责人。",
+        "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:25|addons/smart_construction_core/views/support/approval_policy_views.xml:85",
+        "gap_id": "ACFG-003",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P2",
+        "required_behavior": "project_manager 在配置中明确标记为办理时动态判定，并能说明具体项目负责人解析规则。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "审批步骤",
+        "current_gap": "支持新增、编辑、排序和停用步骤；保存前不检查空岗位、重复步骤、不可执行步骤或申请人/相邻步骤耗尽。",
+        "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:355|addons/smart_construction_core/models/support/approval_policy.py:833",
+        "gap_id": "ACFG-004",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P1",
+        "required_behavior": "启用前检查重复、空岗位和不可执行步骤；草稿允许保存，确定性错误在启用时阻断。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "金额条件",
+        "current_gap": "支持金额上下限并拒绝无金额字段模型；保存前不检查条件重叠、区间空洞、恒不匹配或全部步骤均无匹配。",
+        "evidence": "addons/smart_construction_core/models/support/approval_policy.py:774|addons/smart_construction_core/handlers/approval_policy_configuration.py:223",
+        "gap_id": "ACFG-005",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P1",
+        "required_behavior": "启用前发现金额区间重叠、遗漏、恒不匹配和无规则匹配；只提示，不擅自改写条件。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "申请人回避",
+        "current_gap": "运行时会排除申请人并拒绝自审，但配置页不提示岗位仅由申请人组成或排除后将无审批人。",
+        "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:138|addons/smart_construction_core/models/support/approval_reviewer_guard.py:37",
+        "gap_id": "ACFG-006",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P2",
+        "required_behavior": "识别岗位只含申请人或排除申请人后无有效人员的风险，并在启用时阻断或明确提示。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "连续审批",
+        "current_gap": "相邻步骤会去除上一级审批人并在耗尽时失败关闭，但配置页无法提前发现某一步没有可接续人员。",
+        "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:157|addons/smart_construction_core/models/support/approval_reviewer_guard.py:282",
+        "gap_id": "ACFG-007",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P2",
+        "required_behavior": "逐级计算可见审批人，提前发现相邻去重耗尽或无人员可接续的步骤。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "规则启用",
+        "current_gap": "规则草稿可保存；启用前只有 payment.request 特化检查至少一个有效步骤，其他业务模型可启用缺少步骤或人员的规则。",
+        "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:311|addons/smart_construction_core/models/support/approval_policy.py:997",
+        "gap_id": "ACFG-008",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P1",
+        "required_behavior": "统一所有业务模型的启用前检查；未启用规则允许直接办理，草稿可保存，确定性配置错误阻断启用。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "在途审批",
+        "current_gap": "配置变化会保护在途定义语义，人员当前资格会重裁，但配置页不列出将被影响的等待/待办审批。",
+        "evidence": "addons/smart_construction_core/models/support/approval_policy.py:813|addons/smart_construction_core/models/support/approval_reviewer_guard.py:73",
+        "gap_id": "ACFG-009",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P1",
+        "required_behavior": "应用配置前显示受影响的在途审批数量与记录，说明旧实例保留原语义、新实例使用新配置。",
+        "status": "OPEN"
+      },
+      {
+        "capability": "配置反馈",
+        "current_gap": "配置 payload 返回模型、规则、步骤、岗位选项和金额字段；没有统一 diagnostics、warning、blocking_error 或 remediation contract。",
+        "evidence": "addons/smart_construction_core/handlers/approval_policy_configuration.py:223|addons/smart_construction_core/views/support/approval_policy_views.xml:56",
+        "gap_id": "ACFG-010",
+        "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+        "priority": "P2",
+        "required_behavior": "契约返回结构化诊断、严重级别、原因码、说明和处理入口；前端只消费，不在前端重算审批规则。",
+        "status": "OPEN"
+      }
+    ],
+    "summary": {
+      "amount_condition_steps": 0,
+      "capability_count": 10,
+      "installed_enabled_policies": 0,
+      "installed_initial_review_instances": 0,
+      "installed_policies": 15,
+      "installed_scope_users_global": 0,
+      "installed_scopes_empty": 17,
+      "installed_scopes_populated": 0,
+      "installed_steps": 15,
+      "models_configurable": 52,
+      "open_gaps": 10,
+      "roles_with_scope": 15,
+      "scopes": 17,
+      "standard_roles": 19
+    }
+  },
   "domains": [
     {
       "domain": "企业治理",
