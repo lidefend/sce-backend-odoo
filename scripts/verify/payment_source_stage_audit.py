@@ -1,12 +1,15 @@
 """Attribute the existing native source path in a disposable read-only fixture."""
+import ast
 from collections import Counter, defaultdict
 from copy import deepcopy
 from functools import wraps
+from inspect import getsourcelines
 import json
 import os
 from pathlib import Path
 import re
 import sys
+from textwrap import dedent
 from time import perf_counter_ns
 from unittest.mock import patch
 
@@ -29,7 +32,7 @@ STEPS = (
     (971, "S07", ("buttons", "toolbar")),
     (1009, "S08", ("reports", "workflow", "validator")),
     (1117, "S01", ("head", "action_identity", "action_view_set", "action_entry_refs")),
-    (1167, "S09", ("record", "access_policy", "form_ui_labels", "business_actions")),
+    (1156, "S09", ("record", "access_policy", "form_ui_labels", "business_actions")),
 )
 TABLE = re.compile(r'\b(?:FROM|JOIN|INTO|UPDATE)\s+"?([a-z][a-z0-9_]*)', re.I)
 SOURCE = UiContractV2Handler._dispatch_native_surface_source
@@ -67,7 +70,6 @@ class SourceProfile:
         self.active = "after_source"
         self.points = defaultdict(lambda: dict(ms=0.0, sql=0, output_bytes={}))
         self.queries = Counter()
-        self.stack = []
         self.dialog_depth = 0
         self.dialog_count = 0
         self.source_count = 0
@@ -80,46 +82,53 @@ class SourceProfile:
         self.active = stage
         self.last = now
 
-    def record_outputs(self, stage, names, frame):
-        data = frame.f_locals.get("data") or {}
-        items = {}
-        for name in names:
-            if name in data:
-                items[name] = bytes_of(data[name])
-            elif name in frame.f_locals:
-                items[name] = bytes_of(frame.f_locals[name])
-        if stage == "S05":
-            entries = {
-                name: field["relation_entry"] for name, field in data.get("fields", {}).items()
-                if isinstance(field, dict) and isinstance(field.get("relation_entry"), dict)
+    def enter_stage(self, stage, completed, names, local_values):
+        self.advance(stage)
+        if completed:
+            data = local_values.get("data") or {}
+            keys = {
+                name: bytes_of(data[name] if name in data else local_values[name])
+                for name in names if name in data or name in local_values
             }
-            items["relation_entries"] = bytes_of(entries)
-        self.points[stage]["output_bytes"].update(items)
+            if completed == "S03":
+                keys.update({
+                    f"view:{view_type}": bytes_of(view)
+                    for view_type, view in data.get("views", {}).items()
+                })
+            if completed == "S05":
+                entries = {
+                    name: field["relation_entry"] for name, field in data.get("fields", {}).items()
+                    if isinstance(field, dict) and isinstance(field.get("relation_entry"), dict)
+                }
+                keys["relation_entries"] = bytes_of(entries)
+            self.points[completed]["output_bytes"].update(keys)
         self.last = perf_counter_ns()
 
-    def trace(self, frame, event, arg):
-        if event == "call":
-            if frame.f_code is not ASSEMBLE.__code__ or self.active != "S10":
-                return None
-            self.advance("S01")
-            self.stack.append(0)
-            return self.trace
-        if event == "line":
-            index = self.stack[-1]
-            if index < len(STEPS) and frame.f_lineno >= STEPS[index][0]:
-                self.advance(self.active)
-                while index < len(STEPS) and frame.f_lineno >= STEPS[index][0]:
-                    _, stage, keys = STEPS[index]
-                    self.record_outputs(stage, keys, frame)
-                    index += 1
-                self.stack[-1] = index
-                self.advance(STEPS[index][1] if index < len(STEPS) else "S10")
-        if event == "return":
-            self.advance("S10")
-            _, stage, keys = STEPS[-1]
-            self.record_outputs(stage, keys, frame)
-            self.stack.pop()
-        return self.trace
+    def bounded_assembler(self):
+        # Compile the exact producer with only eleven boundary calls. This
+        # avoids Python-wide tracing and leaves all routed work uninstrumented
+        # except for the named source boundaries and cursor SQL attribution.
+        lines, first_line = getsourcelines(ASSEMBLE)
+        tree = ast.parse(dedent("".join(lines)))
+        function = tree.body[0]
+        scheduled = [(first_line + 7, "", "S01", ())]
+        for index, (boundary, phase, keys) in enumerate(STEPS):
+            next_phase = STEPS[index + 1][1] if index + 1 < len(STEPS) else "S10"
+            scheduled.append((boundary, phase, next_phase, keys))
+        statements = []
+        for node in function.body:
+            while scheduled and first_line + node.lineno - 1 >= scheduled[0][0]:
+                _, previous, phase, keys = scheduled.pop(0)
+                marker = ast.parse(f"__perf10_mark({phase!r}, {previous!r}, {keys!r}, locals())").body[0]
+                statements.append(ast.copy_location(marker, node))
+            statements.append(node)
+        if scheduled:
+            raise ValueError("source boundary no longer maps to the exact producer")
+        function.body = statements
+        tree = ast.increment_lineno(ast.fix_missing_locations(tree), first_line - 1)
+        namespace = {**ASSEMBLE.__globals__, "__perf10_mark": self.enter_stage}
+        exec(compile(tree, ASSEMBLE.__code__.co_filename, "exec"), namespace)
+        return namespace[ASSEMBLE.__name__]
 
     def dispatch(self, actor, elevated, parameters, *, carrier=None):
         if parameters.get("model") != "payment.request":
@@ -188,7 +197,6 @@ class SourceProfile:
         return execute
 
     def run(self, actor, *, capture=False):
-        original_trace = sys.gettrace()
         cursor_type = type(actor.cr)
         dialog = self.dialog
 
@@ -196,17 +204,17 @@ class SourceProfile:
             return dialog(assembler, *args, **kwargs)
 
         self.capture_requested = capture
+        bounded_assembler = self.bounded_assembler()
         with patch.dict(_RELATION_SEARCH_DIALOG_HOT_CACHE, clear=True), \
+             patch.object(PageAssembler, "assemble_page_contract", bounded_assembler), \
              patch.object(UiContractV2Handler, "_dispatch_native_surface_source", staticmethod(self.dispatch)), \
              patch.object(PageAssembler, "_build_relation_search_dialog_contract", dialog_wrapper), \
              patch.object(cursor_type, "execute", self.query_wrapper(cursor_type.execute)):
             self.advance("after_source")
             measured = self.cursor.sql_log_count
             try:
-                sys.settrace(self.trace)
                 result = UiContractV2Handler(actor).run({"params": PARAMS})
             finally:
-                sys.settrace(original_trace)
                 self.advance("finished")
         data = result.data
         if self.source_count != 1 or not result.ok or data.get("createInitialization", {}).get("status") != "complete":

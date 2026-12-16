@@ -57,9 +57,9 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Read exclusive S01–S10 production costs and choose a minimal narrowing that preserves the complete delivered contract.",
+  "next_exact_step": "Read source timings collected at explicit S01–S10 boundaries on the unchanged c57 product tree.",
   "id": "PERF08-RELATION-PAIRED-20261216",
-  "branch": "fix/perf08-relation-paired-20261216",
+  "branch": "audit/perf10-native-source-stages",
   "status": "active",
   "goal": ".agent/goals/PERF08-RELATION-PAIRED-20261216.yaml",
   "record": "docs/ops/iterations/PERF08-RELATION-PAIRED-20261216.md"
