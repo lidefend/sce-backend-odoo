@@ -355,7 +355,8 @@ jobs:
           docker compose build odoo
           make db.frontend.acceptance.ensure
 
-      - name: Audit relation dialog cost in the disposable fixture
+      - name: Prepare the isolated payment experiment fixture
+        id: perf09_fixture
         if: env.PERF09_RELATION_AUDIT == '1'
         run: |
           set -euo pipefail
@@ -363,7 +364,11 @@ jobs:
           git diff --quiet c57b34c00d1c58a08ad9ef08d715e4a149f69c8c HEAD -- addons frontend
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
-          make --no-print-directory verify.frontend.payment_relation_dialog_cost.audit
+
+      - name: Audit relation dialog cost in the disposable fixture
+        id: perf09_handler
+        if: env.PERF09_RELATION_AUDIT == '1'
+        run: make --no-print-directory verify.frontend.payment_relation_dialog_cost.audit
 
       - name: Upload relation dialog cost audit
         if: env.PERF09_RELATION_AUDIT == '1'
@@ -375,7 +380,8 @@ jobs:
           retention-days: 30
 
       - name: Replay the exact payment create response in Chromium
-        if: env.PERF09_RELATION_AUDIT == '1'
+        id: perf09_browser
+        if: ${{ !cancelled() && steps.perf09_fixture.outcome == 'success' && env.PERF09_RELATION_AUDIT == '1' }}
         env:
           VITE_ENABLE_CREATE_INITIALIZATION: '1'
           VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERF08_PAYMENT_SCENE }}
@@ -387,7 +393,7 @@ jobs:
           make --no-print-directory verify.frontend.payment_create_response_replay.audit
 
       - name: Upload payment create browser replay
-        if: env.PERF09_RELATION_AUDIT == '1'
+        if: ${{ !cancelled() && steps.perf09_browser.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: payment-create-browser-replay-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}

@@ -5,6 +5,7 @@ from copy import deepcopy
 from functools import wraps
 import json
 import os
+import re
 from time import perf_counter_ns
 from unittest.mock import patch
 
@@ -50,11 +51,11 @@ def changed(left, right, path=()):
     if type(left) is not type(right):
         yield path
     elif isinstance(left, dict):
-        for key in sorted(left.keys() | right.keys()):
+        for key in sorted(left.keys() | right.keys(), key=str):
             if key in left and key in right:
-                yield from changed(left[key], right[key], path + (key,))
+                yield from changed(left[key], right[key], path + (str(key),))
             else:
-                yield path + (key,)
+                yield path + (str(key),)
     elif isinstance(left, list):
         if len(left) != len(right):
             yield path
@@ -248,6 +249,10 @@ def read_dialogs(actor, mode, substitutions=None):
         elapsed = delta(cursor, measured)
     payload = result.data
     if not result.ok or payload.get("createInitialization", {}).get("status") != "complete":
+        reason = (result.error or {}).get("reason_code") or ""
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,99}", str(reason)):
+            reason = "UNSPECIFIED"
+        print(f"PERF09_ERROR=mode:{mode} code:{result.code} reason:{reason}", flush=True)
         raise ValueError(f"Create initialization failed in {mode}")
     for row in dialogs:
         row["full_columns"] = projections.get(row["model"])
@@ -266,6 +271,8 @@ def survey_contract(payload):
 
     def fields(nodes):
         for node in nodes or []:
+            if not isinstance(node, dict):
+                continue
             if node.get("type") == "field":
                 yield node
             else:
@@ -304,6 +311,7 @@ def audit(registry, uid, context):
             with registry.cursor() as cursor:
                 cursor.execute("SET TRANSACTION READ ONLY")
                 actor = api.Environment(cursor, uid, dict(context), su=False)
+                print(f"PERF09_PROGRESS=attribution:{number}:{mode}", flush=True)
                 payload, measurement, originals = read_dialogs(actor, mode)
                 results[f"{number}:{mode}"] = measurement
                 contracts[f"{number}:{mode}"] = payload
@@ -338,6 +346,7 @@ def audit(registry, uid, context):
     with registry.cursor() as cursor:
         cursor.execute("SET TRANSACTION READ ONLY")
         actor = api.Environment(cursor, uid, dict(context), su=False)
+        print("PERF09_PROGRESS=seed", flush=True)
         read_dialogs(actor, "seed", substitutions)
         cursor.rollback()
     paired = []
@@ -348,6 +357,7 @@ def audit(registry, uid, context):
             with registry.cursor() as cursor:
                 cursor.execute("SET TRANSACTION READ ONLY")
                 actor = api.Environment(cursor, uid, dict(context), su=False)
+                print(f"PERF09_PROGRESS=causal:{index + 1}:{mode}", flush=True)
                 payload, cost, _ = read_dialogs(actor, mode, substitutions)
                 pair[mode] = payload, cost
                 cursor.rollback()
