@@ -12,7 +12,10 @@
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "make/runtime_ops.mk",
+    "scripts/dev/frontend_acceptance_operation_entry.sh",
+    "scripts/verify/frontend_payment_onchange_authority_parity.py"
   ],
   "environment": {
     "kind": "offline",
@@ -27,7 +30,7 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Deferred until isolated equivalent authorization is proven."
+      "reason": "Only the isolated focused diagnostic is authorized at this phase; exact-head PR checks remain pending."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -48,7 +51,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Compare full and candidate authorization on the same isolated payment create/edit fixtures after Docker address pools are available; preserve the production reference until parity is demonstrated.",
+  "next_exact_step": "Compare full and candidate authorization on the same disposable acceptance payment create/edit fixture using the explicit focused diagnostic.",
   "id": "MAIN-ONCHANGE-AUTHORITY-20261216",
   "branch": "fix/main-onchange-authority-20261216",
   "status": "verification_pending",

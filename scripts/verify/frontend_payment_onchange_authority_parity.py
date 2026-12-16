@@ -1,0 +1,154 @@
+"""Read-only worksheet for the isolated payment acceptance database."""
+
+import json
+from time import monotonic
+from unittest.mock import patch
+
+from odoo import api
+from odoo.exceptions import AccessError, MissingError
+from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
+from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+
+FIXTURE = "smart_construction_acceptance_fixture."
+CORE = "smart_construction_core."
+RESULT_PREFIX = "PAYMENT_ONCHANGE_AUTHORITY_PARITY_JSON="
+
+
+def compare_maps(reference, candidate):
+    return sorted(
+        key for key in reference.keys() | candidate.keys()
+        if key not in reference or key not in candidate or reference[key] != candidate[key]
+    )
+
+
+def response_facts(response):
+    error = response.get("error") or {}
+    patch = response.get("unified_page_patch_v2") or {}
+    widgets = (patch.get("statusPatch") or {}).get("widgetStatus") or []
+    data = response.get("data") or {}
+    return {
+        "ok": response.get("ok") is True,
+        "code": response.get("code") or error.get("code"),
+        "reason": error.get("reason_code"),
+        "applied_fields": data.get("applied_fields") or [],
+        "patch": data.get("patch") or {},
+        "modifiers_patch": data.get("modifiers_patch") or {},
+        "line_patches": data.get("line_patches") or [],
+        "warnings": data.get("warnings") or [],
+        "widgets": {row["widgetId"]: row for row in widgets},
+    }
+
+
+def execute(actor, params, *, authority_only):
+    observed = []
+    original = UiContractV2Handler.project_onchange_authorization
+
+    def capture(handler, request, record):
+        started = monotonic()
+        try:
+            form, source, writable = original(handler, request, record, authority_only=authority_only)
+        except (AccessError, MissingError) as error:
+            observed.append({
+                "denial": str(error) if str(error) == "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE" else type(error).__name__,
+                "elapsed_ms": round((monotonic() - started) * 1000, 1),
+            })
+            raise
+        page = form.get("pageInfo") or {}
+        status = (form.get("statusContract") or {}).get("globalStatus") or {}
+        context = ((form.get("dataContract") or {}).get("dataMeta") or {}).get("sourceContext") or {}
+        observed.append({
+            "scene": request.get("scene_key"),
+            "action_id": request.get("action_id"),
+            "menu_id": request.get("menu_id"),
+            "view_id": context.get("formViewId"),
+            "uid": handler.env.uid,
+            "company_id": handler.env.company.id,
+            "model": page.get("model"),
+            "page_visible": status.get("pageVisible"),
+            "page_auth": status.get("pageAuth"),
+            "write_fields": sorted(writable),
+            "elapsed_ms": round((monotonic() - started) * 1000, 1),
+        })
+        return form, source, writable
+
+    with patch.object(UiContractV2Handler, "project_onchange_authorization", capture):
+        try:
+            result = ApiOnchangeHandler(actor).run(payload={"params": params})
+        except (AccessError, MissingError) as error:
+            return observed, {"ok": False, "reason": type(error).__name__}
+    return observed, response_facts(result)
+
+
+def compare(actor, params, *, expect_allowed):
+    before, reference = execute(actor, params, authority_only=False)
+    after, candidate = execute(actor, params, authority_only=True)
+    compare_calls = lambda calls: [
+        {key: value for key, value in call.items() if key != "elapsed_ms"} for call in calls
+    ]
+    field_diffs = {
+        key: compare_maps(reference.get(key, {}), candidate.get(key, {}))
+        for key in ("patch", "modifiers_patch", "widgets")
+    }
+    different = compare_maps(reference, candidate)
+    authority_same = compare_calls(before) == compare_calls(after)
+    active = bool(before and after and before[0].get("write_fields") and after[0].get("write_fields"))
+    expectation_met = reference["ok"] == expect_allowed and (not expect_allowed or active)
+    return {
+        "result": "PASS" if authority_same and not different and expectation_met else "FAIL",
+        "authority_same": authority_same,
+        "expected_allowed": expect_allowed,
+        "expected_authority_path_exercised": expectation_met,
+        "reference_authority": before,
+        "candidate_authority": after,
+        "reference_status": {key: reference.get(key) for key in ("ok", "code", "reason", "applied_fields")},
+        "candidate_status": {key: candidate.get(key) for key in ("ok", "code", "reason", "applied_fields")},
+        "different_result_keys": different,
+        "different_fields": field_diffs,
+    }
+
+
+def main(shell):
+    if shell.cr.dbname != "sc_frontend_acceptance":
+        raise ValueError("expected the disposable frontend acceptance database")
+    menu = shell.ref(CORE + "menu_sc_user_payment_apply")
+    action = shell.ref(CORE + "action_payment_request_user_payment_apply")
+    first = shell.ref(FIXTURE + "fe_delivery_hardening_payment_request_a")
+    other = shell.ref(FIXTURE + "fe_request_c_001")
+    finance = shell["res.users"].search([("login", "=", "fixture_role_finance")])
+    finance.ensure_one()
+    finance_env = api.Environment(shell.cr, finance.id, {"allowed_company_ids": [first.company_id.id], "lang": "zh_CN"})
+    if finance_env.su or menu.action != action or action.res_model != first._name or first.company_id == other.company_id:
+        raise ValueError("fixture route, actor or company identity differs")
+
+    model = finance_env[action.res_model].with_context(active_action_id=action.id, active_menu_id=menu.id)
+    declared_view = next(view for view, kind in action.views if kind == "form")
+    form_id = model.get_view(view_id=declared_view or False, view_type="form")["id"]
+    params = {
+        "model": action.res_model,
+        "view_id": form_id,
+        "values": {"amount": float(first.amount or 1.0)},
+        "changed_fields": ["amount"],
+        "include_v2_patch": True,
+        "context": {"active_action_id": action.id, "active_menu_id": menu.id,
+                    "allowed_company_ids": [first.company_id.id], "lang": "zh_CN"},
+    }
+    results = {
+        "create": compare(finance_env, params, expect_allowed=True),
+        "edit": compare(finance_env, {**params, "res_id": first.id}, expect_allowed=True),
+        "different_company": compare(finance_env, {**params, "res_id": other.id}, expect_allowed=False),
+    }
+    return {
+        "schema_version": 1,
+        "result": "PASS" if all(row["result"] == "PASS" for row in results.values()) else "FAIL",
+        "cases": results,
+    }
+
+
+if "env" in globals():
+    try:
+        report = main(env)
+    except Exception as error:
+        report = {"schema_version": 1, "result": "ERROR", "error_type": type(error).__name__}
+    finally:
+        env.cr.rollback()
+    print(RESULT_PREFIX + json.dumps(report, sort_keys=True, separators=(",", ":")))

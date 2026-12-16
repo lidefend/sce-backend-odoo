@@ -27,7 +27,10 @@
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
         "docs/engineering_convergence/complexity_budget_report.md",
-        "docs/engineering_convergence/split_plan_queue.md"
+        "docs/engineering_convergence/split_plan_queue.md",
+        "make/runtime_ops.mk",
+        "scripts/dev/frontend_acceptance_operation_entry.sh",
+        "scripts/verify/frontend_payment_onchange_authority_parity.py"
       ]
     },
     "acceptance": [

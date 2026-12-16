@@ -1505,6 +1505,17 @@ verify.frontend.payment_request.diagnostic: guard.prod.forbid check-compose-proj
 	test -n "$$targets_line" || { printf '%s\n' "$$target_output"; exit 2; }; \
 	export "$$targets_line"; \
 	test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}"; \
+	if [ "$${PAYMENT_REQUEST_DIAGNOSTIC:-0}" = 1 ]; then \
+	  parity_output="$$(SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_PROFILE="$${SC_ACCEPTANCE_RUNTIME_PROFILE:-local}" bash scripts/dev/frontend_acceptance_operation_entry.sh payment-onchange-authority-parity 2>&1)"; \
+	  parity_line="$$(printf '%s\n' "$$parity_output" | sed -n 's/^PAYMENT_ONCHANGE_AUTHORITY_PARITY_JSON=//p' | tail -1)"; \
+	  test -n "$$parity_line" || { printf '%s\n' "$$parity_output"; exit 2; }; \
+	  mkdir -p artifacts/frontend-release-audit; \
+	  printf '%s\n' "$$parity_line" | jq --arg source_sha "$$(git rev-parse HEAD)" \
+	    --arg run_id "$${GITHUB_RUN_ID:?}" --arg run_attempt "$${GITHUB_RUN_ATTEMPT:?}" \
+	    '. + {source_sha: $$source_sha, run_id: $$run_id, run_attempt: $$run_attempt}' \
+	    > artifacts/frontend-release-audit/payment-onchange-authority-parity.json; \
+	  jq -e '.result == "PASS"' artifacts/frontend-release-audit/payment-onchange-authority-parity.json >/dev/null; \
+	fi; \
 	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up; \
 	$(MAKE) --no-print-directory acceptance.runtime.login_probe SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}"; \
