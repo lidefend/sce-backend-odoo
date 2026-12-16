@@ -320,11 +320,20 @@ def main() -> int:
     required_page_status_tokens = [
         "transaction: 'runAction'",
         "transaction: 'primaryAction'",
-        "errorMessage: failure === 'missing_contract' ? 'OPERATION_REASON_CONTRACT_MISSING' : '请填写操作原因'",
     ]
     for token in required_page_status_tokens:
         if token not in page:
             errors.append(f"ContractFormPage.vue missing status applier token: {token}")
+
+    action_params_status_event = re.compile(
+        r"collectActionParamsFromPlan\(\s*action,\s*\(failure\)\s*=>\s*applyPageStatusEvent\(\{"
+        r"\s*kind: 'status',\s*transaction: 'runAction',\s*status: 'error',"
+        r"\s*errorMessage: failure === 'unsupported_params' \? '[^']+'"
+        r"\s*: failure === 'missing_contract' \? 'OPERATION_REASON_CONTRACT_MISSING'\s*:\s*'[^']+',"
+        r"\s*\}\)"
+    )
+    if not action_params_status_event.search(page):
+        errors.append("ContractFormPage.vue must route all action parameter failures through the runAction status event")
 
     for token in [
         "transaction: 'formReload'",
