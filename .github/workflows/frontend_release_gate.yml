@@ -243,7 +243,7 @@ jobs:
           corepack prepare pnpm@9.12.3 --activate
           pnpm config set store-dir "${HOME}/.local/share/pnpm/store"
           pnpm -C frontend install --frozen-lockfile
-          if [ "${PERF09_RELATION_AUDIT}" = 1 ]; then
+          if [ "${PERF09_RELATION_AUDIT:-0}" = 1 ]; then
             echo 'Read-only handler audit does not use a browser'
           elif [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'standard' ] || \
             [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'full' ] || \
