@@ -61,6 +61,7 @@ jobs:
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
       PERF08_OPT_IN_CONTROL: 945e42772b005d315aa78deb538864d9f421b747
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
+      PERF09_REPEAT_BROWSER_REPLAY: '0'
       PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/perf08-relation-paired-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
 
     steps:
@@ -381,7 +382,7 @@ jobs:
 
       - name: Replay the exact payment create response in Chromium
         id: perf09_browser
-        if: ${{ !cancelled() && steps.perf09_fixture.outcome == 'success' && env.PERF09_RELATION_AUDIT == '1' }}
+        if: ${{ !cancelled() && steps.perf09_fixture.outcome == 'success' && env.PERF09_RELATION_AUDIT == '1' && env.PERF09_REPEAT_BROWSER_REPLAY == '1' }}
         env:
           VITE_ENABLE_CREATE_INITIALIZATION: '1'
           VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERF08_PAYMENT_SCENE }}

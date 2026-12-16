@@ -1,5 +1,7 @@
 """Read-only PERF-09 experiments in the disposable acceptance fixture."""
 from collections import Counter
+from collections.abc import Mapping
+from datetime import date, datetime
 from contextlib import ExitStack
 from copy import deepcopy
 from functools import wraps
@@ -81,18 +83,28 @@ def payment_scope(shell):
     }
 
 
+def typed_key(value):
+    kind = type(value).__name__
+    if value is None or type(value) in (str, int, bool, float, bytes, date, datetime):
+        return kind, value
+    if isinstance(value, Mapping):
+        return kind, tuple(sorted(((typed_key(key), typed_key(v)) for key, v in value.items()), key=repr))
+    if isinstance(value, (tuple, list)):
+        return kind, tuple(map(typed_key, value))
+    if isinstance(value, (set, frozenset)):
+        return kind, tuple(sorted(map(typed_key, value), key=repr))
+    raise TypeError(f"Unsupported lookup fact type {kind}")
+
+
 def identity(env, *parts):
-    return json.dumps(
-        [env.cr.dbname, env.uid, env.su, dict(env.context), parts],
-        sort_keys=True, separators=(",", ":"),
-    )
+    return typed_key((env.cr.dbname, env.uid, env.su, dict(env.context), parts))
 
 
 def read_dialogs(actor, mode, substitutions=None):
     saved = substitutions or {"e1": {}, "e2": {}, "e3": {}}
     hits = Counter()
     misses = Counter()
-    collect = mode == "seed"
+    collect = mode.removeprefix("seed_") if mode.startswith("seed_") else None
 
     cursor = actor.cr
     dialogs = []
@@ -110,14 +122,20 @@ def read_dialogs(actor, mode, substitutions=None):
     parse_structure = NativeParseService.parse_with_primary_parser
     dispatch_source = UiContractV2Handler._dispatch_native_surface_source
 
-    def use_fixture(stage, key, compute):
+    def use_fixture(stage, key_factory, compute):
+        try:
+            key = key_factory()
+        except (TypeError, AttributeError) as error:
+            misses[stage] += 1
+            print(f"PERF09_ERROR=key:{stage} error_type:{type(error).__name__}", flush=True)
+            return compute()
         if mode == stage:
             if key in saved[stage]:
                 hits[stage] += 1
                 return deepcopy(saved[stage][key])
             misses[stage] += 1
         output = compute()
-        if collect:
+        if collect == stage:
             saved[stage][key] = deepcopy(output)
         return output
 
@@ -128,17 +146,18 @@ def read_dialogs(actor, mode, substitutions=None):
         compute = lambda: parse_structure(
             service, model, view_type, view_data=view_data, force_fallback=force_fallback,
         )
-        if model != "payment.request" or view_type != "form" or not (collect or mode == "e2"):
+        if model != "payment.request" or view_type != "form" or not (collect == "e2" or mode == "e2"):
             return compute()
         data = {key: value for key, value in (view_data or {}).items() if key != "_arch_root"}
-        return use_fixture("e2", identity(owner_env, model, view_type, force_fallback, data), compute)
+        return use_fixture("e2", lambda: identity(owner_env, model, view_type, force_fallback, data), compute)
 
     def dispatch(source_env, super_env, ui_params, *, carrier=None):
         compute = lambda: dispatch_source(source_env, super_env, ui_params, carrier=carrier)
-        if not (collect or mode == "e3"):
+        if not (collect == "e3" or mode == "e3"):
             return compute()
-        key = identity(source_env, super_env.uid, super_env.su, dict(super_env.context), ui_params)
-        return use_fixture("e3", key, compute)
+        return use_fixture(
+            "e3", lambda: identity(source_env, ui_params, super_env.uid, super_env.su, dict(super_env.context)), compute,
+        )
 
     def field(assembler, name, *args, **kwargs):
         nonlocal current_field
@@ -160,8 +179,8 @@ def read_dialogs(actor, mode, substitutions=None):
         current_dialog = row
         measured = start(cursor)
         try:
-            if collect or mode == "e1":
-                result = use_fixture("e1", identity(assembler.env, relation, model_name),
+            if collect == "e1" or mode == "e1":
+                result = use_fixture("e1", lambda: identity(assembler.env, relation, model_name),
                                      lambda: assembler_dialog(assembler, relation, model_name))
             else:
                 result = assembler_dialog(assembler, relation, model_name)
@@ -236,9 +255,9 @@ def read_dialogs(actor, mode, substitutions=None):
             (parser_type, "_serialize_odoo_view", "original_view_serialize"),
         ):
             stack.enter_context(observe(owner, name, label))
-        if collect or mode == "e2":
+        if collect == "e2" or mode == "e2":
             stack.enter_context(patch.object(NativeParseService, "parse_with_primary_parser", tree_or_form))
-        if collect or mode == "e3":
+        if collect == "e3" or mode == "e3":
             stack.enter_context(patch.object(UiContractV2Handler, "_dispatch_native_surface_source", staticmethod(dispatch)))
         if mode == "compact_tree":
             stack.enter_context(patch.object(parser_type, "_get_and_parse_view", without_tree_wrappers))
@@ -343,32 +362,50 @@ def audit(registry, uid, context):
             "after": survey_contract(omitted),
         }
     substitutions = {"e1": {}, "e2": {}, "e3": {}}
-    with registry.cursor() as cursor:
-        cursor.execute("SET TRANSACTION READ ONLY")
-        actor = api.Environment(cursor, uid, dict(context), su=False)
-        print("PERF09_PROGRESS=seed", flush=True)
-        read_dialogs(actor, "seed", substitutions)
-        cursor.rollback()
+    failures = []
     paired = []
+
+    def run(mode):
+        with registry.cursor() as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
+            actor = api.Environment(cursor, uid, dict(context), su=False)
+            result = read_dialogs(actor, mode, substitutions)
+            cursor.rollback()
+            return result
+
+    available = []
+    for mode in substitutions:
+        print(f"PERF09_PROGRESS=seed:{mode}", flush=True)
+        try:
+            run(f"seed_{mode}")
+        except (ValueError, TypeError, AttributeError) as error:
+            failures.append({"mode": mode, "phase": "seed", "type": type(error).__name__})
+        else:
+            if substitutions[mode]:
+                available.append(mode)
+            else:
+                failures.append({"mode": mode, "phase": "seed", "type": "MissingSourceFacts"})
     for index in range(5):
         pair = {}
-        mode_order = ("baseline", "e1", "e2", "e3") if index % 2 == 0 else ("e3", "e2", "e1", "baseline")
+        mode_order = ["baseline", *available]
+        if index % 2:
+            mode_order.reverse()
         for mode in mode_order:
-            with registry.cursor() as cursor:
-                cursor.execute("SET TRANSACTION READ ONLY")
-                actor = api.Environment(cursor, uid, dict(context), su=False)
-                print(f"PERF09_PROGRESS=causal:{index + 1}:{mode}", flush=True)
-                payload, cost, _ = read_dialogs(actor, mode, substitutions)
+            print(f"PERF09_PROGRESS=causal:{index + 1}:{mode}", flush=True)
+            try:
+                payload, cost, _ = run(mode)
                 pair[mode] = payload, cost
-                cursor.rollback()
-        paired.append({
-            mode: {**cost, "diff_paths": [".".join(path) for path in changed(pair["baseline"][0], payload)]}
-            for mode, (payload, cost) in pair.items()
-        })
+            except (ValueError, TypeError, AttributeError) as error:
+                failures.append({"mode": mode, "phase": "pair", "type": type(error).__name__})
+        if "baseline" in pair:
+            paired.append({
+                mode: {**cost, "diff_paths": [".".join(path) for path in changed(pair["baseline"][0], payload)]}
+                for mode, (payload, cost) in pair.items()
+            })
     return {
         "runs": results, "parity": parity, "lazy_presentation": lazy,
         "replay_key_counts": {stage: len(values) for stage, values in substitutions.items()},
-        "paired_handler_replay": paired,
+        "paired_handler_replay": paired, "replay_failures": failures,
     }
 
 
