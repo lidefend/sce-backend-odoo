@@ -1,6 +1,28 @@
 // P4 measurement only. Never persist request parameters or response payloads.
 import os from 'node:os';
 import fs from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+
+// A diagnostic companion to the ordinary locator waits. Check every control
+// in the same poll so a transiently visible control cannot latch readiness.
+export async function measureShortVisibilityWait(locators, startedAt, timeoutMs) {
+  const deadline = startedAt + timeoutMs;
+  try {
+    while (performance.now() < deadline) {
+      const visible = await Promise.all(locators.map(locator => locator.isVisible()));
+      const now = performance.now();
+      if (visible.every(Boolean) && now <= deadline) {
+        return { status: 'visible', wait_ms: Math.round(now - startedAt) };
+      }
+      if (now < deadline) await delay(Math.min(40, deadline - now));
+    }
+    return { status: 'timeout', wait_ms: null };
+  } catch {
+    // A strict locator or detached-page error remains visible to the original
+    // waiter. The companion timing by itself carries no release decision.
+    return { status: 'unavailable', wait_ms: null };
+  }
+}
 
 // Observations, not budget normalization. Missing host facts stay unavailable.
 export function runnerSnapshot({ system = os, readFile = fs.readFileSync } = {}) {

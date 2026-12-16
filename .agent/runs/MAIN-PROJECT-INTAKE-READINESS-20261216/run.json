@@ -1,0 +1,45 @@
+{
+  "schema_version": 2,
+  "id": "MAIN-PROJECT-INTAKE-READINESS-20261216",
+  "branch": "fix/main-project-intake-readiness-20261216",
+  "baseline_sha": "e48795a11d274ab6d51175debe60d2d0b66a27bb",
+  "scope": [
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_runtime_performance_sample.mjs",
+    "scripts/verify/frontend_performance_budget.test.mjs",
+    ".agent/goals/MAIN-PROJECT-INTAKE-READINESS-20261216.yaml",
+    ".agent/runs/MAIN-PROJECT-INTAKE-READINESS-20261216/run.json",
+    "docs/ops/iterations/main_project_intake_readiness_20261216.md",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Chromium synthetic rehearsal, followed by a scoped runtime measurement"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.performance.gate.unit",
+      "reason": "Exercise the real readiness helper and the existing policy."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "four protected PR checks",
+      "reason": "Review and integrate the probe independently."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Repeat final qualification after both performance topics are integrated."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {},
+  "next_exact_step": "Rehearse driver wait and validate one consistent sampling method for control and candidate.",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-PROJECT-INTAKE-READINESS-20261216.yaml",
+  "record": "docs/ops/iterations/main_project_intake_readiness_20261216.md"
+}

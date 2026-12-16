@@ -45,7 +45,7 @@ assert.equal(missingBaseline.relative_budget_pass, false);
 console.log('[frontend_performance_budget.test] PASS relative p95/max baseline is fail-closed');
 
 // Runner facts must not expose arbitrary host/process data or normalize budgets.
-const { runnerSnapshot } = await import('./frontend_runtime_performance_sample.mjs');
+const { measureShortVisibilityWait, runnerSnapshot } = await import('./frontend_runtime_performance_sample.mjs');
 const fakeSystem = {
   cpus: () => [{model: 'test cpu', speed: 2400,
     times: {user: 12, nice: 0, sys: 3, idle: 85, irq: 0, secret: 'excluded'}}],
@@ -66,3 +66,20 @@ assert.equal(runnerSnapshot({system: fakeSystem, readFile: () => {throw Error('m
 assert.equal(runnerSnapshot({system: fakeSystem, readFile: () => 'unexpected host data'}).cgroup_root_cpu_max, null);
 assert.equal(runnerSnapshot({system: {cpus: () => {throw Error('unavailable');}}}), null);
 console.log('[frontend_runner_diagnostics] PASS hardware/load facts bounded; unavailable facts remain null');
+
+let namePolls = 0;
+let submitPolls = 0;
+const paired = await measureShortVisibilityWait([
+  { isVisible: async () => ++namePolls !== 2 },
+  { isVisible: async () => ++submitPolls >= 2 },
+], performance.now(), 1000);
+assert.equal(paired.status, 'visible');
+assert.equal(namePolls, 3);
+assert.equal(submitPolls, 3);
+assert.deepEqual(await measureShortVisibilityWait([
+  { isVisible: async () => false },
+], performance.now(), 10), { status: 'timeout', wait_ms: null });
+assert.deepEqual(await measureShortVisibilityWait([
+  { isVisible: async () => { throw new Error('strict locator error'); } },
+], performance.now(), 1000), { status: 'unavailable', wait_ms: null });
+console.log('[frontend_readiness_diagnostics] PASS paired poll, timeout and diagnostic error isolation');

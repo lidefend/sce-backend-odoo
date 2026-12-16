@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-PROJECT-INTAKE-READINESS-20261216",
+    "title": "Bound project intake driver confirmation cadence",
+    "status": "active",
+    "formal_product_layer": "P4 browser verification",
+    "layer_target": "Project intake readiness sampling",
+    "module": [
+      "frontend release verification"
+    ],
+    "standard_vs_user_specific": "Mainline verification",
+    "objective": "Prevent coarse Playwright retry backoff from dominating confirmation time while preserving driver-based readiness.",
+    "why_here": "A same-page Chromium replay reproduced approximately 400 ms of observation lag with the original locators.",
+    "why_not_elsewhere": [
+      "Keep product behavior, acceptance endpoint and existing budgets."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "scripts/verify/frontend_performance_budget.test.mjs"
+      ]
+    },
+    "acceptance": [
+      "Both exact Playwright locators are visible on the same poll before timestamp capture."
+    ],
+    "exclusions": [
+      "Product navigation and browser readiness policies"
+    ],
+    "rollback": "Revert this browser probe change.",
+    "run": ".agent/runs/MAIN-PROJECT-INTAKE-READINESS-20261216/run.json"
+  }
+}
