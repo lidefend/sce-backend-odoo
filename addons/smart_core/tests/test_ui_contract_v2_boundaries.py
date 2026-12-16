@@ -10,7 +10,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 
 class _BaseIntentHandler:
@@ -514,21 +514,26 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                       and any(isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name)
                               and t.id == "node_validation_contract" for t in stmt.targets) for stmt in n.body))
         start = next(i for i, n in enumerate(handle.body) if isinstance(n, ast.Assign)
-                     and any(isinstance(t, ast.Name) and t.id == "node_validation_contract" for t in n.targets))
+                     and any(isinstance(t, ast.Name) and t.id == "relation_search_projected" for t in n.targets))
         end = next(i for i in range(start, len(handle.body)) if isinstance(handle.body[i], ast.If)
                    and "CONTRACT_PROJECTION_HOT_CACHE.put_generated" in ast.unparse(handle.body[i]))
+        authority_assignment = next(
+            n for n in handle.body[:start] if isinstance(n, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "authority_only" for t in n.targets)
+        )
         segment = [n for n in handle.body[start:end] if not isinstance(n, (ast.Import, ast.ImportFrom))]
         boundary = ast.parse("def validate_contract(contract_v2):\n    pass").body[0]
-        boundary.body = [*segment, ast.parse("return node_validation_contract").body[0]]
+        boundary.body = [authority_assignment, *segment, ast.parse("return node_validation_contract").body[0]]
         program = compile(ast.fix_missing_locations(ast.Module(body=[boundary], type_ignores=[])), str(path), "exec")
-        for record, create, key, token, copies, onchange in [
-            (7, False, "key", "token", 0, False), (0, True, "key", "token", 0, False),
-            (0, False, None, "token", 0, False), (0, False, "key", None, 0, False),
-            (0, False, "key", "token", 1, False),
-            (7, False, "key", "token", 0, True), (0, True, "key", "token", 0, True),
+        for record, create, key, token, copies, onchange, authority_only in [
+            (7, False, "key", "token", 0, False, False), (0, True, "key", "token", 0, False, False),
+            (0, False, None, "token", 0, False, False), (0, False, "key", None, 0, False, False),
+            (0, False, "key", "token", 1, False, False),
+            (7, False, "key", "token", 0, True, False), (0, True, "key", "token", 0, True, False),
+            (7, False, "key", "token", 0, True, True), (0, True, "key", "token", 0, True, True),
         ]:
             for rejected in (None, "nodes", "capabilities", "references", "delivery"):
-                with self.subTest(record=record, create=create, key=key, token=token, rejected=rejected, onchange=onchange):
+                with self.subTest(record=record, create=create, key=key, token=token, rejected=rejected, onchange=onchange, authority_only=authority_only):
                     events = []
                     snapshots = []
                     source = {"nested": {"value": "before"}}
@@ -554,7 +559,15 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                     ns = dict(runtime_record_id=record, is_create_request=create, cache_key=key, source_token=token,
                               contract_v2=source, source_contract=source_contract, deepcopy=copy,
                               onchange_authorization=onchange, IntentExecutionResult=types.SimpleNamespace,
-                              self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
+                              model="x.form", action_id=2, menu_id=3, record_fact_record=object(),
+                              self=types.SimpleNamespace(
+                                  env=object(), _capture_onchange_authorization=capture_onchange,
+                                  _onchange_authority_only=authority_only,
+                                  _project_form_relation_actions=lambda value, **kwargs: events.append("relation"),
+                              ),
+                              _projection=types.SimpleNamespace(
+                                  project_v2_collaboration_policies=lambda value, env, **kwargs: events.append("collaboration"),
+                              ),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
                               client_type="web", delivery_profile="full", limit_params={},
                               time=types.SimpleNamespace(monotonic=lambda: 0), trim_unified_page_contract_v2=trim,
@@ -575,7 +588,8 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                             self.assertEqual(result, {"nested": {"value": "before"}} if copies else None)
                     order = ["nodes", "capabilities", "trim", "references", "delivery"]
                     expected = order[:order.index(rejected)+1] if rejected else order + (["onchange"] if onchange else [])
-                    self.assertEqual(events, (["copy"] if copies else []) + expected)
+                    delivery = [] if authority_only else ["relation", "collaboration"]
+                    self.assertEqual(events, delivery + (["copy"] if copies else []) + expected)
                     self.assertEqual(snapshots, [{"nested": {"value": "before"}}] if copies else [])
 
 
@@ -699,6 +713,81 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         ) as client_etag:
             self.assertIs(handler.handle(), authorization)
             client_etag.assert_not_called()
+
+    def test_authority_only_is_internal_and_cleared_between_requests(self):
+        handler = self.module.UiContractV2Handler(env=object())
+        record = object()
+        candidate_selection = []
+
+        def run(*, payload):
+            self.assertNotIn("view_id", payload["params"])
+            candidate_selection.append(handler._onchange_authority_only)
+            handler._onchange_authorization_result = ("form", "source", set())
+            return types.SimpleNamespace(ok=True)
+
+        params = {"view_id": 9, "action_id": 2, "authority_only": True}
+        exceptions = types.ModuleType("odoo.exceptions")
+        exceptions.AccessError = type("AccessError", (Exception,), {})
+        with patch.dict(sys.modules, {"odoo.exceptions": exceptions}), patch.object(
+            handler, "run", side_effect=run, create=True,
+        ):
+            reference = handler.project_onchange_authorization(params, record)
+            candidate = handler.project_onchange_authorization(params, record, authority_only=True)
+        self.assertEqual(reference, candidate)
+        self.assertEqual(candidate_selection, [False, True])
+        self.assertIsNone(handler._onchange_authorization_request)
+        self.assertFalse(handler._onchange_authority_only)
+
+    def test_authorization_capture_preserves_identity_save_and_live_field_denials(self):
+        projection = self.module._projection
+        access_error = type("AccessError", (Exception,), {})
+        exceptions = types.ModuleType("odoo.exceptions")
+        exceptions.AccessError = access_error
+
+        for existing in (False, True):
+            operation = "write" if existing else "create"
+            for reason in ("allowed", "wrong_view", "invisible", "readonly", "disabled_save",
+                           "operation_mismatch", "revoked_model", "revoked_record", "revoked_field"):
+                with self.subTest(operation=operation, reason=reason):
+                    record = MagicMock()
+                    record.__bool__.return_value = existing
+                    record._name = "x.form"
+                    record._fields = {
+                        "name": types.SimpleNamespace(readonly=False),
+                        "immutable": types.SimpleNamespace(readonly=True),
+                    }
+                    record.check_field_access_rights.return_value = ["id", "immutable", "name"]
+                    if reason == "revoked_model":
+                        record.check_access_rights.side_effect = access_error()
+                    if reason == "revoked_record":
+                        record.check_access_rule.side_effect = access_error()
+                    if reason == "revoked_field":
+                        record.check_field_access_rights.side_effect = access_error()
+                    form = {
+                        "pageInfo": {"model": "x.form", "viewType": "form"},
+                        "dataContract": {"dataMeta": {"sourceContext": {"formViewId": 9}}},
+                        "statusContract": {"globalStatus": {
+                            "pageVisible": reason != "invisible",
+                            "pageAuth": "read" if reason == "readonly" else "edit",
+                        }},
+                        "actionContract": {"actionRuleList": [{
+                            "actionId": "form.save", "allowed": True,
+                            "disabled": reason == "disabled_save",
+                            "actionSemantics": {"operation": "unlink" if reason == "operation_mismatch" else operation},
+                        }]},
+                    }
+                    with patch.dict(sys.modules, {"odoo.exceptions": exceptions}):
+                        result = projection.capture_onchange_authorization(
+                            form, {}, record, 10 if reason == "wrong_view" else 9,
+                        )
+                    if reason in {"wrong_view", "invisible"}:
+                        self.assertIsNone(result)
+                        record.check_access_rights.assert_not_called()
+                    elif reason == "allowed" or (reason == "revoked_record" and not existing):
+                        self.assertEqual(result[2], {"name"})
+                        record.check_access_rights.assert_called_once_with(operation)
+                    else:
+                        self.assertEqual(result[2], set())
 
     def test_relation_action_projections_share_one_current_authority_read(self):
         entries = [{"menu_id": 3, "action_id": 7}]

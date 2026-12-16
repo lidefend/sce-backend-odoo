@@ -747,6 +747,42 @@ def sync_v2_list_widget_status_from_profile(
     set_v2_widget_status(contract, widget_status)
 
 
+def capture_onchange_authorization(contract, source_contract, record, view_id):
+    """Read form identity and save rights from the final server-owned projection."""
+    from odoo.exceptions import AccessError
+
+    data = contract.get("dataContract") or {}
+    context = (data.get("dataMeta") or {}).get("sourceContext") or {}
+    page = contract.get("pageInfo") or {}
+    status = (contract.get("statusContract") or {}).get("globalStatus") or {}
+    if (
+        page.get("model") != record._name or page.get("viewType") != "form"
+        or context.get("formViewId") != view_id or status.get("pageVisible") is not True
+    ):
+        return None
+
+    operation = "write" if record else "create"
+    write_fields = set()
+    can_save = any(
+        rule.get("actionId") == "form.save"
+        and (rule.get("actionSemantics") or {}).get("operation") == operation
+        and rule.get("allowed") is True and rule.get("disabled") is not True
+        for rule in (contract.get("actionContract") or {}).get("actionRuleList") or []
+    )
+    if can_save and status.get("pageAuth") in {"edit", "admin"}:
+        try:
+            record.check_access_rights(operation)
+            if record:
+                record.check_access_rule("write")
+            write_fields = {
+                name for name in record.check_field_access_rights("write", None)
+                if name != "id" and not record._fields[name].readonly
+            }
+        except AccessError:
+            pass
+    return contract, source_contract, write_fields
+
+
 def project_onchange_widget_status(
     contract, source_contract, field_names, draft_values, write_fields, native_values=None,
 ):

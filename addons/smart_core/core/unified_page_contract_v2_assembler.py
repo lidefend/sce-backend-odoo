@@ -1741,6 +1741,7 @@ def _assemble_unified_page_contract_v2(
     node_actor_env=None,
     contract_version: str = CONTRACT_VERSION,
     scene_envelope: dict[str, Any] | None = None,
+    seal_delivery: bool = True,
 ) -> dict[str, Any]:
     started_at = time.monotonic()
     source = _dict(source_contract)
@@ -1813,6 +1814,10 @@ def _assemble_unified_page_contract_v2(
     if isinstance(scene_envelope, dict) and scene_envelope:
         projected_contract["sceneEnvelope"] = deepcopy(scene_envelope)
     _assert_no_frontend_implementation_identity(projected_contract)
+    # A server-only authorization projection consumes the effective facts,
+    # never a lifecycle signature or hashed source payload.
+    if not seal_delivery:
+        return projected_contract
     sealed = seal_unified_page_contract(
         projected_contract,
         source_payload=payload if resolved not in {
