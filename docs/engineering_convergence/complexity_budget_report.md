@@ -18,8 +18,8 @@ Generated from repository source files. This report is informational during the 
 | 7268 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7074 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6462 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
-| 5520 | Python source | `scripts/audit/approval_authority_audit.py` |
+| 6574 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 5662 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
@@ -235,6 +235,7 @@ Generated from repository source files. This report is informational during the 
 | 908 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 905 | Python source | `scripts/ci/backend_iteration_lanes.py` |
+| 898 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
@@ -272,7 +273,6 @@ Generated from repository source files. This report is informational during the 
 | 833 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |
 | 832 | Python source | `scripts/ops/production_acceptance_clone_runtime.py` |
 | 830 | Python source | `addons/smart_core/app_config_engine/services/dispatchers/nav_dispatcher.py` |
-| 830 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 828 | Python source | `scripts/verify/form_orchestration_business_usability_audit.py` |
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 822 | Python source | `scripts/verify/test_frontend_acceptance_runtime_profile.py` |
@@ -309,8 +309,8 @@ Generated from repository source files. This report is informational during the 
 | 7268 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7074 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6462 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
-| 5520 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
+| 6574 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 5662 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |

@@ -110,7 +110,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Hold the local G-005 commit while mainline performance remediation is pending; when main is stable, sync it into this branch, push both approval-safety commits together, update PR #1277 and rerun exact-head checks before integration.",
+  "next_exact_step": "Commit the verified G-010 slice, push it to PR #1277 without merging, then continue with the next approval gap on the same local branch.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

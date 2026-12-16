@@ -2657,6 +2657,9 @@ def build_runtime_behavior(
     reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
     reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
     in_flight_definition_closed = _in_flight_definition_runtime_verified(runtime)
+    company_scoped_reviewers_closed = (
+        _company_scoped_reviewers_runtime_verified(runtime)
+    )
     reviewer_guard_row = (
         "tier.validation rejects a group step with no active reviewer before creating tier.review",
         "blocked before an unreviewable task can be created",
@@ -2682,6 +2685,19 @@ def build_runtime_behavior(
         "GAP",
         f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}",
         "G-005",
+    )
+    company_scoped_reviewers_row = (
+        "tier.review stores only enabled users allowed in the record company; the same filter gates submission",
+        "reviewer assignment and workbench company access agree",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _company_scoped_reviewers')}",
+        "",
+    ) if company_scoped_reviewers_closed else (
+        "Tier Definition/request are company-scoped; reviewer group membership is global; final access is checked by record ACL/rules and workbench company gate",
+        "company scope is not applied when reviewer_ids is computed",
+        "STATIC_ONLY",
+        f"{oca_validation}:{_line_at(OCA_TIER_VALIDATION, 'tier_definitions = td_obj.search')}|{_relative(WORKBENCH_SERVICE)}:{_line_at(WORKBENCH_SERVICE, 'company = record.company_id')}",
+        "G-010",
     )
     rows = [
         (
@@ -2764,11 +2780,7 @@ def build_runtime_behavior(
         (
             "A10",
             "跨公司人员",
-            "Tier Definition/request are company-scoped; reviewer group membership is global; final access is checked by record ACL/rules and workbench company gate",
-            "company scope is not applied when reviewer_ids is computed",
-            "STATIC_ONLY",
-            f"{oca_validation}:{_line_at(OCA_TIER_VALIDATION, 'tier_definitions = td_obj.search')}|{_relative(WORKBENCH_SERVICE)}:{_line_at(WORKBENCH_SERVICE, 'company = record.company_id')}",
-            "G-010",
+            *company_scoped_reviewers_row,
         ),
         (
             "A11",
@@ -3065,6 +3077,32 @@ def _in_flight_definition_runtime_verified(
     )
 
 
+def _company_scoped_reviewers_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require reviewer filtering in both directions between two companies."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("company_scoped_reviewers")
+    if not isinstance(probe, dict):
+        return False
+    return all(
+        probe.get(key) is True
+        for key in (
+            "company_a_has_admin",
+            "company_a_excludes_other_company",
+            "company_b_has_other_company_user",
+            "company_b_excludes_company_a_user",
+            "rollback_verified",
+        )
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3180,6 +3218,9 @@ def build_gap_register(
     )
     reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
     in_flight_definition_closed = _in_flight_definition_runtime_verified(runtime)
+    company_scoped_reviewers_closed = (
+        _company_scoped_reviewers_runtime_verified(runtime)
+    )
     gaps = [
         {
             "gap_id": "G-001",
@@ -3359,15 +3400,29 @@ def build_gap_register(
         {
             "gap_id": "G-010",
             "priority": "P2",
-            "status": "STATIC_ONLY",
+            "status": (
+                "CLOSED" if company_scoped_reviewers_closed else "STATIC_ONLY"
+            ),
             "title": "审批人组本身不按公司过滤",
             "impacted_business": "multi-company organizations",
             "observed_behavior": (
-                "Tier Definition and request are company-scoped, but reviewer_group_id.users "
+                "tier.review and the pre-creation guard keep only enabled users "
+                "allowed in the record company; two-way isolated runtime evidence "
+                "excludes cross-company group members"
+                if company_scoped_reviewers_closed
+                else "Tier Definition and request are company-scoped, but reviewer_group_id.users "
                 "is global; record rules/workbench provide the downstream company guard"
             ),
-            "source_evidence": f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
-            "recommendation_owner": "INIT-DATA-04C-02 company-scope design",
+            "source_evidence": (
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _company_scoped_reviewers')}|"
+                f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}"
+            ),
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C company-scoped approval reviewers"
+                if company_scoped_reviewers_closed
+                else "INIT-DATA-04C-02 company-scope design"
+            ),
         },
         {
             "gap_id": "G-011",
@@ -4983,6 +5038,13 @@ review_count_before = env["tier.review"].sudo().search_count([])
 tier_definition_count_before = env["tier.definition"].sudo().with_context(
     active_test=False
 ).search_count([])
+company_count_before = env["res.company"].sudo().search_count([])
+user_count_before = env["res.users"].sudo().with_context(
+    active_test=False
+).search_count([])
+admin = env.ref("base.user_admin").sudo()
+admin_company_before = admin.company_id.id or 0
+admin_companies_before = set(admin.company_ids.ids)
 reviewer_guard = {
     "empty_group_rejected": False,
     "empty_group_error": "",
@@ -5005,7 +5067,16 @@ in_flight_definition = {
     "new_submission_uses_revision": False,
     "rollback_verified": False,
 }
+company_scoped_reviewers = {
+    "company_a_has_admin": False,
+    "company_a_excludes_other_company": False,
+    "company_b_has_other_company_user": False,
+    "company_b_excludes_company_a_user": False,
+    "rollback_verified": False,
+}
 probe_savepoint = env.cr.savepoint()
+probe_company_b_id = 0
+probe_other_user_id = 0
 try:
     probe_group.write({"users": [(6, 0, [])]})
     probe_policy = env["sc.approval.policy"].sudo().create({
@@ -5034,7 +5105,6 @@ try:
         ("res_id", "=", empty_reviewer_project.id),
     ])
 
-    admin = env.ref("base.user_admin").sudo()
     probe_group.write({"users": [(4, admin.id)]})
     active_reviewer_project = env["project.project"].sudo().create({
         "name": "Active reviewer probe",
@@ -5113,6 +5183,61 @@ try:
             )
         ),
     })
+
+    admin.write({
+        "company_id": env.company.id,
+        "company_ids": [(6, 0, [env.company.id])],
+    })
+    probe_company_b = env["res.company"].sudo().create({
+        "name": "Approval company scope runtime probe",
+    })
+    probe_company_b_id = probe_company_b.id
+    probe_other_user = env["res.users"].sudo().with_context(
+        no_reset_password=True
+    ).create({
+        "name": "Other company approval reviewer probe",
+        "login": "init_data_other_company_reviewer_probe",
+        "company_id": probe_company_b.id,
+        "company_ids": [(6, 0, [probe_company_b.id])],
+        "groups_id": [(6, 0, [
+            env.ref("base.group_user").id,
+            probe_finance_group.id,
+        ])],
+    })
+    probe_other_user_id = probe_other_user.id
+    probe_finance_group.write({"users": [(4, probe_other_user.id)]})
+    env["sc.approval.policy"].sudo().create({
+        "name": "Approval company scope runtime policy",
+        "code": "init_data_04c_company_scope_runtime_probe",
+        "target_model": "project.project",
+        "company_id": probe_company_b.id,
+        "approval_required": True,
+        "mode": "single",
+        "step_ids": [(0, 0, {
+            "name": "Approval company scope runtime step",
+            "approval_scope_key": "finance_manager",
+        })],
+    })
+    revised_reviews.invalidate_recordset(["reviewer_ids"])
+    probe_company_b_project = env["project.project"].sudo().create({
+        "name": "Company B reviewer probe",
+        "company_id": probe_company_b.id,
+    })
+    probe_company_b_reviews = probe_company_b_project.with_company(
+        probe_company_b
+    ).request_validation()
+    company_scoped_reviewers.update({
+        "company_a_has_admin": admin in revised_reviews.reviewer_ids,
+        "company_a_excludes_other_company": (
+            probe_other_user not in revised_reviews.reviewer_ids
+        ),
+        "company_b_has_other_company_user": (
+            probe_other_user in probe_company_b_reviews.reviewer_ids
+        ),
+        "company_b_excludes_company_a_user": (
+            admin not in probe_company_b_reviews.reviewer_ids
+        ),
+    })
 finally:
     probe_savepoint.rollback()
     env.invalidate_all()
@@ -5135,6 +5260,22 @@ in_flight_definition["rollback_verified"] = (
     and env["tier.definition"].sudo().with_context(
         active_test=False
     ).search_count([]) == tier_definition_count_before
+)
+post_admin = env.ref("base.user_admin").sudo()
+company_scoped_reviewers["rollback_verified"] = (
+    env["res.company"].sudo().search_count([
+        ("id", "=", probe_company_b_id),
+    ]) == 0
+    and env["res.users"].sudo().with_context(active_test=False).search_count([
+        ("id", "=", probe_other_user_id),
+    ]) == 0
+    and set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and (post_admin.company_id.id or 0) == admin_company_before
+    and set(post_admin.company_ids.ids) == admin_companies_before
+    and env["res.company"].sudo().search_count([]) == company_count_before
+    and env["res.users"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == user_count_before
 )
 
 summary = {
@@ -5172,6 +5313,7 @@ payload = {
     "tier_definitions": tier_definitions,
     "reviewer_guard": reviewer_guard,
     "in_flight_definition": in_flight_definition,
+    "company_scoped_reviewers": company_scoped_reviewers,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(

@@ -18,7 +18,7 @@ Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首�
 
 隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；当前运行时不会因岗位为空而在提交前给出配置阻断。
 
-问题登记结果：当前关闭 **6** 项，仍开放 **6** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
+问题登记结果：当前关闭 **7** 项，仍开放 **5** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
 
 ### 四个优先问题的直接回答
 
@@ -122,7 +122,7 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 初始化来源扫描覆盖 3 个非权限/非测试 CSV 文件，发现审批初始化生产者 0 个；覆盖 15 个 manifest hook，发现直接审批初始化 hook 0 个。
 
-本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 6 项缺口不随本批改变。
+本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 5 项缺口不随本批改变。
 
 ## 5. 19 个标准角色与 17 个审批岗位
 
@@ -182,7 +182,7 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
 
-本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_cc9274c9359f`，回读数据库 `sc_init_std_cc9274c9359f`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_e2539a700cdb`，回读数据库 `sc_init_std_e2539a700cdb`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
 
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
@@ -216,7 +216,7 @@ Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_i
 | A07 | 申请人与审批人为同一人 | no submitter-versus-reviewer exclusion is present in policy approval helper or OCA reviewer selection | `GAP` |
 | A08 | 当前项目负责人审批 | project_manager scope maps to the capability group; OCA selects all group users and does not query project.user_id | `GAP` |
 | A09 | 其他项目负责人 | other users in the same capability group receive reviewer_ids; workbench/record-rule access may filter some records but assignment is not project-local | `GAP` |
-| A10 | 跨公司人员 | Tier Definition/request are company-scoped; reviewer group membership is global; final access is checked by record ACL/rules and workbench company gate | `STATIC_ONLY` |
+| A10 | 跨公司人员 | tier.review stores only enabled users allowed in the record company; the same filter gates submission | `VERIFIED` |
 | A11 | 审批中修改审批规则 | sync creates a new definition revision for future submissions while leaving the old definition's reviewer, domain and callback semantics unchanged | `VERIFIED` |
 | A12 | 审批中撤销人员角色 | reviewer_ids is computed from reviewer_group_id.users and decision methods require current can_review membership | `STATIC_ONLY` |
 | A13 | 驳回后重新提交 | live pending/waiting review blocks resubmission; rejected or validated instances are reset and rebuilt from current policy | `STATIC_ONLY` |
@@ -239,7 +239,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | G-007 | `GAP` | P2 | 两项企业业务审批未接入统一审批规则 | sc.contract.change,sc.site.variation |
 | G-008 | `GAP` | P2 | 连续步骤未去重同一审批人 | multi-step policies |
 | G-009 | `GAP` | P2 | 未禁止申请人审批本人单据 | all unified policies |
-| G-010 | `STATIC_ONLY` | P2 | 审批人组本身不按公司过滤 | multi-company organizations |
+| G-010 | `CLOSED` | P2 | 审批人组本身不按公司过滤 | multi-company organizations |
 | G-011 | `CLOSED` | P2 | 业务配置审批岗位的配置页显示名称与岗位真实名称不一致 | business_admin approval position |
 | G-012 | `CLOSED` | P2 | 升级时嵌套 XML function 会再次覆盖一般合同审批规则名称 | sc.general.contract approval policy |
 

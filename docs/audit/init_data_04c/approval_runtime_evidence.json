@@ -186,16 +186,23 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_cc9274c9359f",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_cc9274c9359f/capture.log",
-  "capture_log_sha256": "1024f0a2c20c82cc3d93b924f61798df453989f4e50e1446da9085f60a29cce4",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_e2539a700cdb",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_e2539a700cdb/capture.log",
+  "capture_log_sha256": "93ad7ca5dc4de2558da8349d041d6ce2715bd499cb4bdcfab199085a5441832a",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "database": "sc_init_std_cc9274c9359f",
+  "company_scoped_reviewers": {
+    "company_a_excludes_other_company": true,
+    "company_a_has_admin": true,
+    "company_b_excludes_company_a_user": true,
+    "company_b_has_other_company_user": true,
+    "rollback_verified": true
+  },
+  "database": "sc_init_std_e2539a700cdb",
   "database_identity": {
-    "expected_database": "sc_init_std_cc9274c9359f",
+    "expected_database": "sc_init_std_e2539a700cdb",
     "matched": true,
-    "observed_database": "sc_init_std_cc9274c9359f"
+    "observed_database": "sc_init_std_e2539a700cdb"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
@@ -212,7 +219,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "f09d182598115d609a06827a331cc6974942e7b8a290745d74d6d975a9349362",
+  "install_log_sha256": "e3f735f2fed7447ffff7501f81be190a52f494a7fa40292f972229a27de71d94",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1311,7 +1318,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "aed672a34e33434d3b83c65557b5da48d8ec5f5086568dd1cd1e3da26eb1dff7",
+  "installed_source_digest": "752e518140f95aadff1a131e093bd2c344a238b74ec5ed2fa302116ac3aa1f08",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",

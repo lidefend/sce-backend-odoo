@@ -62,6 +62,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_standard_approval_initialization_facts()
         self._assert_approval_reviewer_guard()
         self._assert_in_flight_approval_definition_stability()
+        self._assert_company_scoped_approval_reviewers()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -1818,6 +1819,117 @@ class TestScenarioDirectInitialization(TransactionCase):
             ).sudo().users.ids),
             original_users[new_scope.id],
         )
+
+    def _assert_company_scoped_approval_reviewers(self):
+        Company = self.env['res.company'].sudo()
+        Users = self.env['res.users'].sudo().with_context(no_reset_password=True)
+        Policy = self.env['sc.approval.policy'].sudo()
+        review_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        original_group_users = set(review_group.users.ids)
+        admin = self.env.ref('base.user_admin').sudo()
+        original_admin_company = admin.company_id.id
+        original_admin_companies = set(admin.company_ids.ids)
+        current_company = self.env.company
+        policy_a_code = 'init_data_04c_company_scope_a'
+        policy_b_code = 'init_data_04c_company_scope_b'
+        other_company_id = False
+        other_user_id = False
+        with self.env.cr.savepoint() as company_scope_fixture:
+            other_company = Company.create({
+                'name': '审批人公司隔离测试公司',
+            })
+            other_company_id = other_company.id
+            admin.write({
+                'company_id': current_company.id,
+                'company_ids': [(6, 0, [current_company.id])],
+            })
+            review_group.write({'users': [(6, 0, [])]})
+            other_user = Users.create({
+                'name': '其他公司审批人',
+                'login': 'init_data_04c_other_company_reviewer',
+                'company_id': other_company.id,
+                'company_ids': [(6, 0, [other_company.id])],
+                'groups_id': [(6, 0, [
+                    self.env.ref('base.group_user').id,
+                ])],
+            })
+            other_user_id = other_user.id
+            review_group.write({'users': [(4, other_user.id)]})
+            Policy.create({
+                'name': '本公司审批人范围',
+                'code': policy_a_code,
+                'target_model': 'project.project',
+                'company_id': current_company.id,
+                'approval_required': True,
+                'mode': 'single',
+                'step_ids': [(0, 0, {
+                    'name': '本公司审批步骤',
+                    'approval_scope_key': 'executive',
+                })],
+            })
+            Policy.create({
+                'name': '其他公司审批人范围',
+                'code': policy_b_code,
+                'target_model': 'project.project',
+                'company_id': other_company.id,
+                'approval_required': True,
+                'mode': 'single',
+                'step_ids': [(0, 0, {
+                    'name': '其他公司审批步骤',
+                    'approval_scope_key': 'executive',
+                })],
+            })
+
+            current_project = self.env['project.project'].sudo().create({
+                'name': '跨公司审批人过滤前项目',
+                'company_id': current_company.id,
+            })
+            with self.assertRaisesRegex(UserError, '没有启用状态的审批人'):
+                current_project.request_validation()
+            self.assertFalse(current_project.review_ids)
+
+            review_group.write({'users': [(4, admin.id)]})
+            current_project = self.env['project.project'].sudo().create({
+                'name': '本公司审批人项目',
+                'company_id': current_company.id,
+            })
+            current_review = current_project.request_validation()
+            self.assertEqual(current_review.reviewer_ids, admin)
+            self.assertNotIn(other_user, current_review.reviewer_ids)
+
+            other_project = self.env['project.project'].sudo().create({
+                'name': '其他公司审批人项目',
+                'company_id': other_company.id,
+            })
+            other_review = other_project.with_company(
+                other_company
+            ).request_validation()
+            self.assertEqual(other_review.reviewer_ids, other_user)
+            self.assertNotIn(admin, other_review.reviewer_ids)
+            company_scope_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', 'in', [
+            policy_a_code,
+            policy_b_code,
+        ])]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_group_users,
+        )
+        self.assertEqual(
+            self.env.ref('base.user_admin').sudo().company_id.id,
+            original_admin_company,
+        )
+        self.assertEqual(
+            set(self.env.ref('base.user_admin').sudo().company_ids.ids),
+            original_admin_companies,
+        )
+        self.assertFalse(Company.search_count([('id', '=', other_company_id)]))
+        self.assertFalse(Users.search_count([('id', '=', other_user_id)]))
 
     def _assert_default_disabled_submission_flows(self):
         flow_savepoint = self.env.cr.savepoint()
