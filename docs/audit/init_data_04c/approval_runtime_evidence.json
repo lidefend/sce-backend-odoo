@@ -186,20 +186,20 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec/capture.log",
-  "capture_log_sha256": "9394aac782f07f5afe7294c203ae425a3dc67b7f6feb152e4a8e166a0f8fc3d4",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_0d11f7317c38",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_0d11f7317c38/capture.log",
+  "capture_log_sha256": "2db917eac982af5b4079247bc8d9bc88f0489e0db511afff88ae2c110d707091",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "database": "sc_init_std_659c22ac71ec",
+  "database": "sc_init_std_0d11f7317c38",
   "database_identity": {
-    "expected_database": "sc_init_std_659c22ac71ec",
+    "expected_database": "sc_init_std_0d11f7317c38",
     "matched": true,
-    "observed_database": "sc_init_std_659c22ac71ec"
+    "observed_database": "sc_init_std_0d11f7317c38"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
-  "install_log_sha256": "e97b06b56f4cca9a3f5aa32bc01177ed4f2649acaa8ad1673aa983a8cb01cad3",
+  "install_log_sha256": "10b97aec6f67ae3ea16f437ca6dfcca3c4e7f6905fa09bedf9f4000d7c6054d7",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1298,7 +1298,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
+  "installed_source_digest": "64d94e5df881cef3229543f58f822f37637b0eb56a9eae5f84a301dcadff0f5a",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -1794,7 +1794,16 @@
       "xmlid": "smart_construction_core.approval_policy_settlement_adjustment"
     }
   ],
-  "schema": "sce.init_data_04c.approval_runtime_evidence.v2",
+  "reviewer_guard": {
+    "active_reviewer_accepted": true,
+    "active_reviewer_active_count": 1,
+    "active_reviewer_count": 1,
+    "empty_group_error": "审批步骤「Approval reviewer guard runtime probe - Approval reviewer guard step」没有启用状态的审批人，无法提交，请先配置审批岗位人员。",
+    "empty_group_rejected": true,
+    "empty_group_review_count": 0,
+    "rollback_verified": true
+  },
+  "schema": "sce.init_data_04c.approval_runtime_evidence.v3",
   "summary": {
     "active_tier_definition_count": 0,
     "all_tier_definition_count": 15,

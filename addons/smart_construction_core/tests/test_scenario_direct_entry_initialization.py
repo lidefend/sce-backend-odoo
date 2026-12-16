@@ -60,6 +60,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertIn(relative, ('data/product_scenario_seed.xml', 'data/product_policy_menu_sync.xml'))
                 self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), scope['source_sha256'][path])
         self._assert_standard_approval_initialization_facts()
+        self._assert_approval_reviewer_guard()
         self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
@@ -1659,6 +1660,58 @@ class TestScenarioDirectInitialization(TransactionCase):
             maintenance_fixture.rollback()
         payment_policy.invalidate_recordset()
         self.assertEqual(len(payment_policy.step_ids), 1)
+
+    def _assert_approval_reviewer_guard(self):
+        Policy = self.env['sc.approval.policy'].sudo()
+        scope_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        original_group_users = set(scope_group.users.ids)
+        probe_code = 'init_data_04c_reviewer_guard_probe'
+        with self.env.cr.savepoint() as guard_fixture:
+            scope_group.write({'users': [(6, 0, [])]})
+            Policy.create({
+                'name': '审批人有效性检查',
+                'code': probe_code,
+                'target_model': 'project.project',
+                'company_id': self.env.company.id,
+                'approval_required': True,
+                'mode': 'single',
+                'step_ids': [(0, 0, {
+                    'name': '有效审批人检查',
+                    'approval_scope_key': 'executive',
+                })],
+            })
+
+            empty_reviewer_project = self.env['project.project'].sudo().create({
+                'name': '无有效审批人项目',
+                'company_id': self.env.company.id,
+            })
+            with self.assertRaisesRegex(UserError, '没有启用状态的审批人'):
+                empty_reviewer_project.request_validation()
+            self.assertFalse(empty_reviewer_project.review_ids)
+
+            admin = self.env.ref('base.user_admin').sudo()
+            scope_group.write({'users': [(4, admin.id)]})
+            active_reviewer_project = self.env['project.project'].sudo().create({
+                'name': '有有效审批人项目',
+                'company_id': self.env.company.id,
+            })
+            reviews = active_reviewer_project.request_validation()
+            self.assertTrue(reviews)
+            self.assertTrue(all(
+                review.reviewer_ids.filtered('active')
+                for review in reviews
+            ))
+            guard_fixture.rollback()
+
+        self.assertFalse(Policy.search([('code', '=', probe_code)]))
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_group_users,
+        )
 
     def _assert_default_disabled_submission_flows(self):
         flow_savepoint = self.env.cr.savepoint()

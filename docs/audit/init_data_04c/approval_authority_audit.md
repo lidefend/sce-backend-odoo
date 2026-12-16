@@ -18,7 +18,7 @@ Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首�
 
 隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；当前运行时不会因岗位为空而在提交前给出配置阻断。
 
-问题登记结果：当前关闭 **4** 项，仍开放 **8** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
+问题登记结果：当前关闭 **5** 项，仍开放 **7** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
 
 ### 四个优先问题的直接回答
 
@@ -122,7 +122,7 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 初始化来源扫描覆盖 3 个非权限/非测试 CSV 文件，发现审批初始化生产者 0 个；覆盖 15 个 manifest hook，发现直接审批初始化 hook 0 个。
 
-本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 8 项缺口不随本批改变。
+本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 7 项缺口不随本批改变。
 
 ## 5. 19 个标准角色与 17 个审批岗位
 
@@ -182,7 +182,7 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
 
-本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_659c22ac71ec`，回读数据库 `sc_init_std_659c22ac71ec`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_0d11f7317c38`，回读数据库 `sc_init_std_0d11f7317c38`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
 
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
@@ -190,7 +190,7 @@ Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_i
 | 统一审批策略判定 | company rule wins over shared; absent/disabled rule returns false | `STATIC_ONLY` |
 | 直接推进 | no approval instance is generated | `STATIC_ONLY` |
 | 生成审批实例 | zero matching definitions raises a configuration error | `STATIC_ONLY` |
-| 确定有效审批人 | global group membership; no project-owner or company filter at assignment | `GAP` |
+| 确定有效审批人 | empty groups fail closed; project-owner and company filtering remain open | `GAP` |
 | 进入工作台待办 | workbench filters through record ACL/rule and business scope | `STATIC_ONLY` |
 | 打开业务单据 | unauthorized reviewer receives no valid open authority | `STATIC_ONLY` |
 | 审批处理 | validate/reject requires current can_review; reject can persist a reason | `STATIC_ONLY` |
@@ -210,7 +210,7 @@ Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_i
 | A01 | 没有审批规则 | get_active_policy returns empty; _start_submission_review returns false; handling gate can inline the submit transition | `STATIC_ONLY` |
 | A02 | 规则关闭 | inactive policy is excluded; approval_required=false or mode=none makes is_approval_required false | `STATIC_ONLY` |
 | A03 | 规则启用但没有步骤 | request_validation creates no tier.review; _start_submission_review raises UserError explicitly | `STATIC_ONLY` |
-| A04 | 步骤存在但没有审批人 | tier.review is created from reviewer_group_id.users; no runtime check rejects an empty active user set | `GAP` |
+| A04 | 步骤存在但没有审批人 | tier.validation rejects a group step with no active reviewer before creating tier.review | `VERIFIED` |
 | A05 | 存在多个审批人 | all users in reviewer_group_id are reviewer_ids; one reviewer decision completes the tier review | `STATIC_ONLY` |
 | A06 | 连续步骤为同一人员 | sync creates one sequential Tier Definition per step without reviewer de-duplication | `GAP` |
 | A07 | 申请人与审批人为同一人 | no submitter-versus-reviewer exclusion is present in policy approval helper or OCA reviewer selection | `GAP` |
@@ -233,7 +233,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | G-001 | `CLOSED` | P1 | 采购审批岗位无标准企业角色承接 | purchase.order |
 | G-002 | `GAP` | P1 | 合同模板连续步骤共享同一执行组 | construction.contract,sc.general.contract |
 | G-003 | `GAP` | P1 | 项目负责人审批资格未绑定当前项目负责人 | project_manager approval steps |
-| G-004 | `GAP` | P1 | 有效审批组为空时仍可生成无法办理的审批实例 | all enabled approval policies |
+| G-004 | `CLOSED` | P1 | 有效审批组为空时仍可生成无法办理的审批实例 | all enabled approval policies |
 | G-005 | `GAP` | P1 | 审批规则同步会原地修改进行中审批所用的 Tier Definition | all pending tier.review records after configuration change |
 | G-006 | `CLOSED` | P2 | 审批策略步骤存在重复初始化来源 | approval policy initialization |
 | G-007 | `GAP` | P2 | 两项企业业务审批未接入统一审批规则 | sc.contract.change,sc.site.variation |
@@ -247,7 +247,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 
 ## 10. 覆盖边界与下一步
 
-源码扫描覆盖 16 个自研模块、1391 个生产 Python/XML/CSV 文件；未依赖 15 条初始化策略反推业务范围。
+源码扫描覆盖 16 个自研模块、1392 个生产 Python/XML/CSV 文件；未依赖 15 条初始化策略反推业务范围。
 
 ### 业务领域覆盖
 

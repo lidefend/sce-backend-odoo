@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216
+  title: Prevent approval instances without an active reviewer
+  status: active
+  formal_product_layer: P1
+  layer_target: Standard approval submission reviewer guard and derived approval-audit closure
+  module:
+    - smart_construction_core
+    - init_data_04c_audit
+  standard_vs_user_specific: enterprise_standard_product_fact
+  objective: Close G-004 by rejecting a matching approval step before any tier.review is created when the step has no active reviewer, while preserving the existing positive path and closing the gap only with complete isolated runtime evidence.
+  why_here: The guard applies to every smart_construction_core business model that uses the shared tier.validation submission path. The approval audit belongs to the existing P4 init-data audit because it records and reconciles installed behavior rather than defining product policy.
+  why_not_elsewhere:
+    - Odoo and OCA external module source is read-only; the industry module extends the existing tier.validation hook.
+    - Default approval enablement, role membership, ACLs, company filtering and dynamic project approver identity remain separate product decisions.
+    - The frontend must not infer approval readiness or manufacture a second denial path.
+    - Historical databases, persistent development data, deployment and user acceptance are outside this batch.
+  acceptance:
+    - A submission matching an enabled approval step whose reviewer group has no active user raises a user-facing error before creating any tier.review.
+    - Assigning an active reviewer allows the same submission path to create the review without changing OCA rule matching, ordering or decision behavior.
+    - The sole product fact selector proves the negative and positive cases on a freshly installed database and rolls all synthetic records back.
+    - The isolated approval runtime audit records empty-group rejection, no persisted review, active-reviewer acceptance and cleanup, and closes G-004 only when all facts are verified.
+    - No default approval policy is enabled and no other approval gap is closed.
+  exclusions:
+    - G-002, G-003, G-005 and G-007 through G-010
+    - Default approval enablement, role or ACL changes, company-scope reviewer filtering and self-approval policy
+    - OCA or native Odoo source changes
+    - Frontend runtime, persistent migration, Practice, deployment and automatic merge
+    - General Odoo ORM suites, full module ORM and browser matrices
+  rollback: Revert the single topic commit; no schema, ACL or persistent data migration is introduced.
+  run: .agent/runs/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216/run.json

@@ -2390,10 +2390,10 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
-      "gap_id": "G-003,G-004,G-010",
-      "implementation": "tier.review.reviewer_ids = reviewer_group_id.users",
-      "observed_behavior": "global group membership; no project-owner or company filter at assignment",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:9|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
+      "gap_id": "G-003,G-010",
+      "implementation": "tier.validation rejects empty active approval groups before creation; tier.review.reviewer_ids = reviewer_group_id.users",
+      "observed_behavior": "empty groups fail closed; project-owner and company filtering remain open",
       "stage": "确定有效审批人",
       "verification_status": "GAP"
     },
@@ -2504,11 +2504,11 @@
     {
       "gap_id": "G-004",
       "impacted_business": "all enabled approval policies",
-      "observed_behavior": "validation checks group presence, not active users; reviewer_ids becomes empty and no user receives a reviewable task",
+      "observed_behavior": "tier.validation rejects a matching group step with no active reviewer before tier.review creation; isolated runtime evidence verifies rejection, active-reviewer acceptance and rollback",
       "priority": "P1",
-      "recommendation_owner": "INIT-DATA-04C-03 configuration validation",
-      "source_evidence": "addons/smart_construction_core/models/support/approval_policy.py:381|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
-      "status": "GAP",
+      "recommendation_owner": "CLOSED by INIT-DATA-04C approval reviewer guard",
+      "source_evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:9|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
+      "status": "CLOSED",
       "title": "有效审批组为空时仍可生成无法办理的审批实例"
     },
     {
@@ -6253,13 +6253,13 @@
       "verification_status": "STATIC_ONLY"
     },
     {
-      "evidence": "addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
-      "gap_id": "G-004",
-      "observed_behavior": "tier.review is created from reviewer_group_id.users; no runtime check rejects an empty active user set",
-      "outcome": "can become an unreviewable task",
+      "evidence": "addons/smart_construction_core/models/support/approval_reviewer_guard.py:9",
+      "gap_id": "",
+      "observed_behavior": "tier.validation rejects a group step with no active reviewer before creating tier.review",
+      "outcome": "blocked before an unreviewable task can be created",
       "scenario": "步骤存在但没有审批人",
       "scenario_id": "A04",
-      "verification_status": "GAP"
+      "verification_status": "VERIFIED"
     },
     {
       "evidence": "addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
+    "installed_source_digest": "64d94e5df881cef3229543f58f822f37637b0eb56a9eae5f84a301dcadff0f5a",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6417,12 +6417,12 @@
       "demo_addons/smart_construction_demo"
     ],
     "modules_scanned": 16,
-    "python_files_scanned": 1019,
-    "source_files_scanned": 1391,
+    "python_files_scanned": 1020,
+    "source_files_scanned": 1392,
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
+  "source_digest": "64d94e5df881cef3229543f58f822f37637b0eb56a9eae5f84a301dcadff0f5a",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6468,8 +6468,8 @@
     "fresh_install_empty_approval_scopes": 17,
     "fresh_install_populated_approval_scopes": 0,
     "gaps": 12,
-    "gaps_closed": 4,
-    "gaps_open": 8,
+    "gaps_closed": 5,
+    "gaps_open": 7,
     "inactive_orphan_tier_definitions": 0,
     "installed_active_tier_definitions": 0,
     "installed_policies": 15,
@@ -6491,7 +6491,7 @@
     "seed_policies_mode_none": 15,
     "seed_policies_requiring_approval": 0,
     "seed_policies_with_one_suggested_step": 15,
-    "source_files_scanned": 1391,
+    "source_files_scanned": 1392,
     "standard_roles": 19,
     "tier_definition_duplicate_step_links": 0,
     "tier_definition_exact_match_steps": 15,

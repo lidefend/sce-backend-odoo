@@ -339,6 +339,69 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         unverified["verification_status"] = "NOT_VERIFIED"
         self.assertEqual(purchase_gap(unverified)["status"], "GAP")
 
+    def test_reviewer_guard_gap_requires_complete_runtime_rollback_evidence(self):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "reviewer_guard": {
+                "empty_group_rejected": True,
+                "empty_group_error": "审批步骤没有启用状态的审批人，无法提交。",
+                "empty_group_review_count": 0,
+                "active_reviewer_accepted": True,
+                "active_reviewer_count": 1,
+                "active_reviewer_active_count": 1,
+                "rollback_verified": True,
+            },
+        }
+
+        def guard_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {row["gap_id"]: row for row in gaps}["G-004"]
+
+        self.assertEqual(guard_gap(base_runtime)["status"], "CLOSED")
+        self.assertEqual(
+            audit.build_runtime_behavior(base_runtime)[3]["verification_status"],
+            "VERIFIED",
+        )
+        missing_probe = deepcopy(base_runtime)
+        missing_probe.pop("reviewer_guard")
+        self.assertEqual(guard_gap(missing_probe)["status"], "GAP")
+        created_review = deepcopy(base_runtime)
+        created_review["reviewer_guard"]["empty_group_review_count"] = 1
+        self.assertEqual(guard_gap(created_review)["status"], "GAP")
+        inactive_reviewer = deepcopy(base_runtime)
+        inactive_reviewer["reviewer_guard"]["active_reviewer_active_count"] = 0
+        self.assertEqual(guard_gap(inactive_reviewer)["status"], "GAP")
+        unrolled_back = deepcopy(base_runtime)
+        unrolled_back["reviewer_guard"]["rollback_verified"] = False
+        self.assertEqual(guard_gap(unrolled_back)["status"], "GAP")
+        unremoved_runtime = deepcopy(base_runtime)
+        unremoved_runtime["cleanup"] = "failed"
+        self.assertEqual(guard_gap(unremoved_runtime)["status"], "GAP")
+
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
             old_output = audit.OUTPUT_DIR

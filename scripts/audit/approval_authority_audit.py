@@ -30,6 +30,10 @@ RUNTIME_EVIDENCE = OUTPUT_DIR / "approval_runtime_evidence.json"
 RUNTIME_READBACK = ROOT / ".runtime/init_data_04c/approval_runtime_readback.json"
 ROLE_MATRIX = ROOT / "docs/audit/init_data_04b/role_authority_matrix.json"
 POLICY_MODEL = ROOT / "addons/smart_construction_core/models/support/approval_policy.py"
+REVIEWER_GUARD_MODEL = (
+    ROOT
+    / "addons/smart_construction_core/models/support/approval_reviewer_guard.py"
+)
 POLICY_SEED = ROOT / "addons/smart_construction_core/data/approval_policy_seed.xml"
 SCOPE_SEED = ROOT / "addons/smart_construction_core/data/approval_scope_seed.xml"
 TIER_SYNC = ROOT / "addons/smart_construction_core/data/approval_policy_tier_sync.xml"
@@ -2644,10 +2648,27 @@ def build_configuration_surface() -> list[dict[str, Any]]:
     return rows
 
 
-def build_runtime_behavior() -> list[dict[str, Any]]:
+def build_runtime_behavior(
+    runtime: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     oca_validation = _relative(OCA_TIER_VALIDATION)
     oca_review = _relative(OCA_TIER_REVIEW)
     policy = _relative(POLICY_MODEL)
+    reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
+    reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
+    reviewer_guard_row = (
+        "tier.validation rejects a group step with no active reviewer before creating tier.review",
+        "blocked before an unreviewable task can be created",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _prepare_tier_review_vals')}",
+        "",
+    ) if reviewer_guard_closed else (
+        "tier.review is created from reviewer_group_id.users; no runtime check rejects an empty active user set",
+        "can become an unreviewable task",
+        "GAP",
+        f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
+        "G-004",
+    )
     rows = [
         (
             "A01",
@@ -2679,11 +2700,7 @@ def build_runtime_behavior() -> list[dict[str, Any]]:
         (
             "A04",
             "步骤存在但没有审批人",
-            "tier.review is created from reviewer_group_id.users; no runtime check rejects an empty active user set",
-            "can become an unreviewable task",
-            "GAP",
-            f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
-            "G-004",
+            *reviewer_guard_row,
         ),
         (
             "A05",
@@ -2810,6 +2827,7 @@ def build_runtime_behavior() -> list[dict[str, Any]]:
 
 def build_execution_closure() -> list[dict[str, Any]]:
     policy = _relative(POLICY_MODEL)
+    reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
     workbench = _relative(WORKBENCH_SERVICE)
     payment_projection = _relative(PAYMENT_PROJECTION)
     return [
@@ -2847,11 +2865,14 @@ def build_execution_closure() -> list[dict[str, Any]]:
         },
         {
             "stage": "确定有效审批人",
-            "implementation": "tier.review.reviewer_ids = reviewer_group_id.users",
-            "observed_behavior": "global group membership; no project-owner or company filter at assignment",
+            "implementation": "tier.validation rejects empty active approval groups before creation; tier.review.reviewer_ids = reviewer_group_id.users",
+            "observed_behavior": "empty groups fail closed; project-owner and company filtering remain open",
             "verification_status": "GAP",
-            "gap_id": "G-003,G-004,G-010",
-            "evidence": f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
+            "gap_id": "G-003,G-010",
+            "evidence": (
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _prepare_tier_review_vals')}|"
+                f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}"
+            ),
         },
         {
             "stage": "进入工作台待办",
@@ -2975,6 +2996,33 @@ def _purchase_manager_runtime_verified(
     return catalog_match and persisted_match
 
 
+def _reviewer_guard_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require empty rejection, active acceptance and rollback evidence."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("reviewer_guard")
+    if not isinstance(probe, dict):
+        return False
+    return (
+        probe.get("empty_group_rejected") is True
+        and "没有启用状态的审批人"
+        in str(probe.get("empty_group_error") or "")
+        and probe.get("empty_group_review_count") == 0
+        and probe.get("active_reviewer_accepted") is True
+        and int(probe.get("active_reviewer_count") or 0) > 0
+        and probe.get("active_reviewer_active_count")
+        == probe.get("active_reviewer_count")
+        and probe.get("rollback_verified") is True
+    )
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3088,6 +3136,7 @@ def build_gap_register(
     purchase_role_source_closed = (
         purchase_role_has_source and purchase_role_runtime_verified
     )
+    reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
     gaps = [
         {
             "gap_id": "G-001",
@@ -3147,18 +3196,27 @@ def build_gap_register(
         {
             "gap_id": "G-004",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if reviewer_guard_closed else "GAP",
             "title": "有效审批组为空时仍可生成无法办理的审批实例",
             "impacted_business": "all enabled approval policies",
             "observed_behavior": (
-                "validation checks group presence, not active users; reviewer_ids becomes empty "
+                "tier.validation rejects a matching group step with no active reviewer "
+                "before tier.review creation; isolated runtime evidence verifies rejection, "
+                "active-reviewer acceptance and rollback"
+                if reviewer_guard_closed
+                else "validation checks group presence, not active users; reviewer_ids becomes empty "
                 "and no user receives a reviewable task"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'def assert_user_can_approve')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _prepare_tier_review_vals')}|"
                 f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-03 configuration validation",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C approval reviewer guard"
+                if reviewer_guard_closed
+                else "INIT-DATA-04C-03 configuration validation"
+            ),
         },
         {
             "gap_id": "G-005",
@@ -3725,7 +3783,7 @@ def build_payload(
             }
         )
     role_rows, role_scopes = build_role_scope_matrix(constants, runtime)
-    runtime_behavior = build_runtime_behavior()
+    runtime_behavior = build_runtime_behavior(runtime)
     configuration = build_configuration_surface()
     execution = build_execution_closure()
     auxiliary_sources = scan_auxiliary_initialization_sources()
@@ -4711,6 +4769,7 @@ def _runtime_capture_program(
 import json
 from pathlib import Path
 
+from odoo.exceptions import UserError
 from odoo.addons.smart_construction_core.services.product_default_roles import (
     load_product_default_roles,
 )
@@ -4858,6 +4917,79 @@ source_step_xmlids = json.loads(__SOURCE_STEP_JSON__)
 installed_xmlids = set(approval_xmlids)
 missing_step_xmlids = sorted(set(source_step_xmlids) - installed_xmlids)
 xmlidless_steps = sum(1 for policy in policies for step in policy["steps"] if not step["xmlid"])
+
+probe_code = "init_data_04c_reviewer_guard_runtime_probe"
+probe_group = env.ref(
+    "smart_construction_core.group_sc_cap_executive_approver"
+).sudo()
+probe_group_users_before = set(probe_group.users.ids)
+review_count_before = env["tier.review"].sudo().search_count([])
+reviewer_guard = {
+    "empty_group_rejected": False,
+    "empty_group_error": "",
+    "empty_group_review_count": -1,
+    "active_reviewer_accepted": False,
+    "active_reviewer_count": 0,
+    "active_reviewer_active_count": 0,
+    "rollback_verified": False,
+}
+probe_savepoint = env.cr.savepoint()
+try:
+    probe_group.write({"users": [(6, 0, [])]})
+    env["sc.approval.policy"].sudo().create({
+        "name": "Approval reviewer guard runtime probe",
+        "code": probe_code,
+        "target_model": "project.project",
+        "company_id": env.company.id,
+        "approval_required": True,
+        "mode": "single",
+        "step_ids": [(0, 0, {
+            "name": "Approval reviewer guard step",
+            "approval_scope_key": "executive",
+        })],
+    })
+    empty_reviewer_project = env["project.project"].sudo().create({
+        "name": "No active reviewer probe",
+        "company_id": env.company.id,
+    })
+    try:
+        empty_reviewer_project.request_validation()
+    except UserError as error:
+        reviewer_guard["empty_group_rejected"] = True
+        reviewer_guard["empty_group_error"] = str(error)
+    reviewer_guard["empty_group_review_count"] = env["tier.review"].sudo().search_count([
+        ("model", "=", "project.project"),
+        ("res_id", "=", empty_reviewer_project.id),
+    ])
+
+    admin = env.ref("base.user_admin").sudo()
+    probe_group.write({"users": [(4, admin.id)]})
+    active_reviewer_project = env["project.project"].sudo().create({
+        "name": "Active reviewer probe",
+        "company_id": env.company.id,
+    })
+    created_reviews = active_reviewer_project.request_validation()
+    reviewer_ids = created_reviews.mapped("reviewer_ids")
+    reviewer_guard["active_reviewer_accepted"] = bool(created_reviews)
+    reviewer_guard["active_reviewer_count"] = len(reviewer_ids)
+    reviewer_guard["active_reviewer_active_count"] = len(
+        reviewer_ids.filtered("active")
+    )
+finally:
+    probe_savepoint.rollback()
+    env.invalidate_all()
+
+post_group = env.ref(
+    "smart_construction_core.group_sc_cap_executive_approver"
+).sudo()
+reviewer_guard["rollback_verified"] = (
+    env["sc.approval.policy"].sudo().search_count([
+        ("code", "=", probe_code),
+    ]) == 0
+    and set(post_group.users.ids) == probe_group_users_before
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+)
+
 summary = {
     "policy_count": len(policies),
     "policy_xmlid_count": sum(1 for row in policies if row["xmlid"]),
@@ -4880,7 +5012,7 @@ summary = {
     "installed_business_role_count": len(installed_business_roles),
 }
 payload = {
-    "schema": "sce.init_data_04c.approval_runtime_evidence.v2",
+    "schema": "sce.init_data_04c.approval_runtime_evidence.v3",
     "database_role": "disposable_standard",
     "database": env.cr.dbname,
     "environment_company_id": int(env.company.id or 0),
@@ -4891,6 +5023,7 @@ payload = {
     "installed_role_catalog": installed_role_catalog,
     "installed_business_roles": installed_business_roles,
     "tier_definitions": tier_definitions,
+    "reviewer_guard": reviewer_guard,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(
