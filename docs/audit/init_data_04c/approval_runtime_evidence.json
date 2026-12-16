@@ -186,9 +186,9 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_07676d618caf",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_07676d618caf/capture.log",
-  "capture_log_sha256": "b4255f0d4bc92d6c8db2c421817474dc770a96a7d760808d08bb858cf8749cfc",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_5d1a793e8bf0",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_5d1a793e8bf0/capture.log",
+  "capture_log_sha256": "0e5900d62a7bf23bb7de24694e2ff5e218bc71cf1993f99bcb61e262c31dcc37",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "company_scoped_reviewers": {
@@ -197,6 +197,27 @@
     "company_b_excludes_company_a_user": true,
     "company_b_has_other_company_user": true,
     "rollback_verified": true
+  },
+  "configuration_usability": {
+    "adjacent_exhaustion_blocked": true,
+    "all_52_models_use_generic_precheck": true,
+    "amount_gap_blocked": true,
+    "amount_overlap_reported": true,
+    "atomic_rule_and_steps_committed": true,
+    "atomic_steps_do_not_toggle_enable": true,
+    "draft_without_reviewer_allowed": true,
+    "empty_scope_blocks_enable": true,
+    "enabled_invalid_change_rejected_atomically": true,
+    "explicit_disable_preserves_steps": true,
+    "generic_precheck_verified_models": 52,
+    "headcount_company_filtered": true,
+    "in_flight_impact_visible": true,
+    "project_owner_marked_dynamic": true,
+    "role_sources_present": true,
+    "rollback_verified": true,
+    "same_group_steps_coalesced": true,
+    "single_reviewer_warns": true,
+    "structured_response_diagnostics": true
   },
   "consecutive_reviewer_dedupe": {
     "exhausted_rejected": true,
@@ -219,11 +240,11 @@
     "single_review_created": true,
     "steps_share_definition": true
   },
-  "database": "sc_init_std_07676d618caf",
+  "database": "sc_init_std_5d1a793e8bf0",
   "database_identity": {
-    "expected_database": "sc_init_std_07676d618caf",
+    "expected_database": "sc_init_std_5d1a793e8bf0",
     "matched": true,
-    "observed_database": "sc_init_std_07676d618caf"
+    "observed_database": "sc_init_std_5d1a793e8bf0"
   },
   "database_role": "disposable_standard",
   "dynamic_reviewer_eligibility": {
@@ -254,7 +275,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "dfe01af44a56ac4507778fbad05bd07f1be5d361e8e0e8ad8e4180564a84f644",
+  "install_log_sha256": "3386fbefff3d2ff97126157ec11dc5032251070b3d0700af799b8b28427e5a2c",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1353,7 +1374,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "ffef57865f73b227eeae9f2aeb5b0958003f0da841362783a1adce07387fb872",
+  "installed_source_digest": "c1c1f3dddd3da0264a6f90c25dad8d829730572f5327e0054c3b9c32dee5a10d",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -1865,7 +1886,7 @@
     "empty_group_review_count": 0,
     "rollback_verified": true
   },
-  "schema": "sce.init_data_04c.approval_runtime_evidence.v4",
+  "schema": "sce.init_data_04c.approval_runtime_evidence.v6",
   "self_approval": {
     "approve_blocked": true,
     "independent_can_review": true,

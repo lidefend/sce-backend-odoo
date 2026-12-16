@@ -15,6 +15,13 @@ def _company_scoped_reviewers(users, company):
     )
 
 
+def _company_group_reviewers(group, company):
+    """Resolve the current company-eligible members of an approval group."""
+    if not group:
+        return company.env["res.users"].sudo().browse()
+    return _company_scoped_reviewers(group.sudo().users, company)
+
+
 def _is_project_manager_definition(definition):
     group = definition.reviewer_group_id
     if not group:
@@ -35,8 +42,8 @@ def _current_project(record):
 
 
 def _group_reviewers(definition, record, company, requester_id):
-    reviewers = _company_scoped_reviewers(
-        definition.reviewer_group_id.sudo().users,
+    reviewers = _company_group_reviewers(
+        definition.reviewer_group_id,
         company,
     )
     if _is_project_manager_definition(definition):
@@ -108,8 +115,8 @@ class TierValidationReviewerGuard(models.AbstractModel):
                 if "company_id" in self._fields and self.company_id
                 else self.env.company
             )
-            company_reviewers = _company_scoped_reviewers(
-                definition.reviewer_group_id.sudo().users,
+            company_reviewers = _company_group_reviewers(
+                definition.reviewer_group_id,
                 company,
             )
             if not company_reviewers:

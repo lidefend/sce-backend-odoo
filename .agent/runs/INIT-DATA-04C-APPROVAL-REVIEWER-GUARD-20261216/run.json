@@ -9,11 +9,18 @@
     "addons/smart_construction_core/models/support/__init__.py",
     "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
     "addons/smart_construction_core/models/support/approval_policy.py",
+    "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+    "addons/smart_construction_core/handlers/approval_policy_configuration.py",
     "addons/smart_construction_core/models/support/tier_definition_ext.py",
     "addons/smart_construction_core/models/support/variation_change.py",
     "addons/smart_construction_core/data/finance_document_tier_actions.xml",
     "addons/smart_construction_core/security/action_groups_patch.xml",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_approval_policy_configuration_handler.py",
+    "frontend/apps/web/scripts/business_config_approval_target_test.mjs",
+    "frontend/apps/web/src/api/businessConfig.ts",
+    "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",
+    "frontend/apps/web/src/views/businessConfigSurface/",
     "scripts/audit/approval_authority_audit.py",
     "scripts/audit/test_approval_authority_audit.py",
     "docs/audit/init_data_04c/approval_authority_audit.md",
@@ -31,8 +38,10 @@
     "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "docs/audit/init_data_04d/enterprise_initialization_domain_matrix.csv",
     "docs/audit/init_data_04d/enterprise_initialization_fact_investigation.md",
+    "docs/audit/init_data_04d/enterprise_initialization_readonly_fact_design.md",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
   ],
   "environment": {
     "kind": "offline",
@@ -59,9 +68,27 @@
     "backend_to_frontend": {
       "mode": "same_run_backend_receipt",
       "require_for_shared_contract_targets": true,
-      "reason": "No frontend runtime changes; any shared-contract target selected by the planner must still consume the same-run backend receipt."
+      "reason": "The P1 diagnostic contract and its P3 businessConfigSurface consumer are one paired task in this run; frontend consumption must be verified against the same backend receipt."
     }
   },
+  "paired_tasks": [
+    {
+      "pair_id": "INIT-DATA-04C-04B-APPROVAL-CONFIGURATION",
+      "status": "active",
+      "backend": {
+        "layer": "P1",
+        "owner": "smart_construction_core",
+        "task": "统一审批配置诊断、显式启停和原子步骤保存"
+      },
+      "frontend": {
+        "layer": "P3",
+        "owner": "frontend businessConfigSurface",
+        "task": "只消费后端诊断与资格事实，支持未启用草稿编辑并原子保存"
+      },
+      "same_run": true,
+      "candidate_binding": "pending exact committed source identity"
+    }
+  ],
   "validation_baseline": {
     "id": "OWNED-LOGIC-CONTRACT-V1",
     "path": "config/ci/owned_logic_validation_baseline_v1.json"
@@ -73,6 +100,8 @@
       "inputs": [
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
         "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
         "addons/smart_construction_core/models/support/tier_definition_ext.py",
         "addons/smart_construction_core/models/support/variation_change.py",
         "addons/smart_construction_core/data/finance_document_tier_actions.xml",
@@ -104,6 +133,8 @@
         "scripts/audit/approval_authority_audit.py",
         "addons/smart_construction_core/models/support/approval_policy.py",
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
     "addons/smart_construction_core/models/support/tier_definition_ext.py",
     "addons/smart_construction_core/models/support/variation_change.py",
     "addons/smart_construction_core/data/finance_document_tier_actions.xml",
@@ -124,6 +155,8 @@
         "scripts/audit/approval_authority_audit.py",
         "addons/smart_construction_core/models/support/approval_policy.py",
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
         "addons/smart_construction_core/data",
         "addons/smart_construction_core/security/sc_role_groups.xml",
         "make/init_data_audit.mk"
@@ -131,10 +164,48 @@
       "readback": {
         "artifact": ".runtime/init-data-04c-approval-reviewer-runtime.log"
       }
+    },
+    "approval_configuration_targets": {
+      "target": "verify.business_config.approval_targets.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/tests/test_approval_policy_configuration_handler.py",
+        "frontend/apps/web/scripts/business_config_approval_target_test.mjs",
+        "frontend/apps/web/src/api/businessConfig.ts",
+        "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",
+        "frontend/apps/web/src/views/businessConfigSurface/",
+        "make/runtime_ops.mk"
+      ]
+    },
+    "frontend_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/apps/web/scripts",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/tsconfig.strict.json"
+      ]
+    },
+    "frontend_lint": {
+      "target": "verify.frontend.lint.src",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/apps/web/scripts",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/.eslintrc.cjs",
+        "frontend/apps/web/.eslintignore"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Wait for stage review of the 04C-04A and 04D-01 read-only audits; after approval implement 04B diagnosis through the existing approval contract, and do not synchronize main or merge until mainline recovery is confirmed.",
+  "next_exact_step": "Run affected local iteration and generated-evidence checks, then commit the 04B implementation and register exact backend/frontend pairing identity before pushing PR #1277; keep main synchronization and merge blocked.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

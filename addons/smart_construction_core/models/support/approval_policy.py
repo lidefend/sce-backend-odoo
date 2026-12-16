@@ -771,16 +771,29 @@ class ScApprovalPolicy(models.Model):
             "message": (_("金额条件按%s判断。") % label) if amount_field else _("当前业务未设置审批金额依据，可按审批岗位和顺序配置。"),
         }
 
-    def _tier_definition_domain(self, step):
+    @api.model
+    def _tier_definition_domain_values(
+        self,
+        model,
+        amount_min,
+        amount_max,
+    ):
         domain = []
-        amount_field = self._amount_condition_authority(self.target_model)["field"]
-        if not amount_field and (step.amount_min or step.amount_max):
+        amount_field = self._amount_condition_authority(model)["field"]
+        if not amount_field and (amount_min or amount_max):
             raise ValidationError(_("该类单据尚未声明审批金额字段，不能配置金额条件。"))
-        if amount_field and step.amount_min:
-            domain.append((amount_field, ">=", step.amount_min))
-        if amount_field and step.amount_max:
-            domain.append((amount_field, "<=", step.amount_max))
+        if amount_field and amount_min:
+            domain.append((amount_field, ">=", amount_min))
+        if amount_field and amount_max:
+            domain.append((amount_field, "<=", amount_max))
         return repr(domain)
+
+    def _tier_definition_domain(self, step):
+        return self._tier_definition_domain_values(
+            self.target_model,
+            step.amount_min,
+            step.amount_max,
+        )
 
     def _tier_definition_vals(self, step, tier_index=None):
         self.ensure_one()
@@ -830,6 +843,39 @@ class ScApprovalPolicy(models.Model):
             ("status", "in", ["waiting", "pending"]),
         ], limit=1))
 
+    @api.model
+    def _coalesced_tier_step_runs_for_model(self, model, steps):
+        runs = []
+        current_run = []
+        current_signature = None
+        for step in steps:
+            signature = (
+                step.approve_group_id.id,
+                self._tier_definition_domain_values(
+                    model,
+                    step.amount_min,
+                    step.amount_max,
+                ),
+            )
+            if current_run and signature == current_signature:
+                current_run.append(step)
+                continue
+            if current_run:
+                runs.append(current_run)
+            current_run = [step]
+            current_signature = signature
+        if current_run:
+            runs.append(current_run)
+        return runs
+
+    def _coalesced_tier_step_runs(self, steps):
+        """Group adjacent active steps that share one runtime definition."""
+        self.ensure_one()
+        return self._coalesced_tier_step_runs_for_model(
+            self.target_model,
+            steps,
+        )
+
     def sync_tier_definitions(self):
         if not self.env.su:
             self.check_access_rights("write")
@@ -865,28 +911,12 @@ class ScApprovalPolicy(models.Model):
                         "tier_definition_id": False,
                     })
 
-            runs = []
-            current_run = Step.browse()
-            current_signature = None
-            for step in active_steps:
-                signature = (
-                    step.approve_group_id.id,
-                    policy._tier_definition_domain(step),
-                )
-                if current_run and signature == current_signature:
-                    current_run |= step
-                    continue
-                if current_run:
-                    runs.append(current_run)
-                current_run = step
-                current_signature = signature
-            if current_run:
-                runs.append(current_run)
+            runs = policy._coalesced_tier_step_runs(active_steps)
 
             selected_definitions = TierDefinition.browse()
             for tier_index, run_steps in enumerate(runs, start=1):
                 vals = policy._tier_definition_vals(
-                    run_steps[:1],
+                    run_steps[0],
                     tier_index=tier_index,
                 )
                 candidates = TierDefinition.browse()
@@ -907,7 +937,7 @@ class ScApprovalPolicy(models.Model):
                     if bool(tier_def.active) != bool(vals["active"]):
                         tier_def.write({"active": vals["active"]})
                 else:
-                    run_ids = set(run_steps.ids)
+                    run_ids = {step.id for step in run_steps}
                     referencing_steps = Step.search([
                         ("tier_definition_id", "in", candidates.ids),
                     ]) if candidates else Step.browse()

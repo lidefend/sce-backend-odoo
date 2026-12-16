@@ -67,6 +67,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_project_owner_approval_binding()
         self._assert_consecutive_definitions_split_without_live_reviews()
         self._assert_dynamic_reviewer_eligibility()
+        self._assert_approval_configuration_save_semantics()
+        self._assert_approval_configuration_diagnostics()
         self._assert_consecutive_same_group_steps_coalesce()
         self._assert_consecutive_reviewers_are_distinct()
         self._assert_unified_variation_approval_coverage()
@@ -3095,6 +3097,759 @@ class TestScenarioDirectInitialization(TransactionCase):
                     group.id,
                 ).users.ids),
                 original_users[group.id],
+            )
+
+    def _assert_approval_configuration_save_semantics(self):
+        from ..handlers.approval_policy_configuration import (
+            ApprovalPolicyStepsSetHandler,
+        )
+
+        Policy = self.env['sc.approval.policy'].sudo()
+        Users = self.env['res.users'].sudo().with_context(
+            no_reset_password=True,
+        )
+        executive_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        original_group_users = set(executive_group.users.ids)
+        company = self.env.company
+        base_group = self.env.ref('base.group_user')
+        project_group = self.env.ref('project.group_project_user')
+        target_model = 'sc.contract.event'
+
+        with self.env.cr.savepoint() as configuration_fixture:
+            reviewer = Users.create({
+                'name': '审批配置保存语义审核人',
+                'login': 'init_data_04b_approval_save_reviewer',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    executive_group.id,
+                ])],
+            })
+            executive_group.write({
+                'users': [(6, 0, [reviewer.id])],
+            })
+            actor_env = self.env(context={
+                **self.env.context,
+                'allowed_company_ids': [company.id],
+                'company_id': company.id,
+            })
+
+            def apply_configuration(**params):
+                return ApprovalPolicyStepsSetHandler(
+                    actor_env,
+                    payload={
+                        'params': {
+                            'model': target_model,
+                            **params,
+                        },
+                    },
+                ).handle()
+
+            def step_payload(name, scope='executive'):
+                return {
+                    'name': name,
+                    'approval_scope_key': scope,
+                    'active': True,
+                }
+
+            with self.subTest(
+                approval_configuration_case='draft_step_save',
+            ):
+                with self.env.cr.savepoint() as draft_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '审批配置草稿保存检查',
+                            'code': 'init_data_04b_draft_step_save',
+                            'target_model': target_model,
+                            'company_id': company.id,
+                            'approval_required': False,
+                            'mode': 'none',
+                            'active': True,
+                        })
+                        response = apply_configuration(
+                            steps=[step_payload('草稿步骤')],
+                        )
+                        self.assertTrue(response['ok'])
+                        policy.invalidate_recordset()
+                        self.assertFalse(policy.approval_required)
+                        self.assertEqual(policy.mode, 'none')
+                        self.assertEqual(
+                            len(policy.step_ids.filtered('active')),
+                            1,
+                        )
+                    finally:
+                        draft_fixture.rollback()
+
+            with self.subTest(
+                approval_configuration_case='save_steps_preserves_rule_state',
+            ):
+                with self.env.cr.savepoint() as state_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '启用规则步骤保存检查',
+                            'code': 'init_data_04b_enabled_step_save',
+                            'target_model': target_model,
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'active': True,
+                            'step_ids': [
+                                (0, 0, step_payload('保留步骤')),
+                                (0, 0, step_payload('停用步骤')),
+                            ],
+                        })
+                        steps = policy.step_ids.sorted('sequence')
+                        response = apply_configuration(steps=[{
+                            'id': steps[0].id,
+                            **step_payload('保留步骤'),
+                        }])
+                        self.assertTrue(response['ok'])
+                        policy.invalidate_recordset()
+                        steps = self.env[
+                            'sc.approval.step'
+                        ].sudo().with_context(
+                            active_test=False,
+                        ).search([
+                            ('policy_id', '=', policy.id),
+                        ]).sorted('sequence')
+                        self.assertTrue(policy.approval_required)
+                        self.assertEqual(policy.mode, 'linear')
+                        self.assertTrue(steps[0].active)
+                        self.assertFalse(steps[1].active)
+                    finally:
+                        state_fixture.rollback()
+
+            with self.subTest(
+                approval_configuration_case='enabled_rule_cannot_lose_steps',
+            ):
+                with self.env.cr.savepoint() as invalid_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '启用规则不可清空检查',
+                            'code': 'init_data_04b_enabled_no_steps',
+                            'target_model': target_model,
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'single',
+                            'active': True,
+                            'step_ids': [(0, 0, step_payload('唯一有效步骤'))],
+                        })
+                        step = policy.step_ids
+                        with self.assertRaises(ValidationError):
+                            apply_configuration(steps=[])
+                        policy.invalidate_recordset()
+                        step.invalidate_recordset()
+                        self.assertTrue(policy.approval_required)
+                        self.assertTrue(step.active)
+                    finally:
+                        invalid_fixture.rollback()
+
+            with self.subTest(
+                approval_configuration_case='explicit_atomic_enable',
+            ):
+                with self.env.cr.savepoint() as enable_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '显式原子启用检查',
+                            'code': 'init_data_04b_atomic_enable',
+                            'target_model': target_model,
+                            'company_id': company.id,
+                            'approval_required': False,
+                            'mode': 'none',
+                            'active': True,
+                        })
+                        response = apply_configuration(
+                            approval_required=True,
+                            mode='linear',
+                            steps=[step_payload('原子启用步骤')],
+                        )
+                        self.assertTrue(response['ok'])
+                        policy.invalidate_recordset()
+                        self.assertTrue(policy.approval_required)
+                        self.assertEqual(policy.mode, 'linear')
+                        self.assertEqual(
+                            len(policy.step_ids.filtered('active')),
+                            1,
+                        )
+                    finally:
+                        enable_fixture.rollback()
+
+            with self.subTest(
+                approval_configuration_case='explicit_atomic_disable',
+            ):
+                with self.env.cr.savepoint() as disable_fixture:
+                    try:
+                        policy = Policy.create({
+                            'name': '显式原子关闭检查',
+                            'code': 'init_data_04b_atomic_disable',
+                            'target_model': target_model,
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'active': True,
+                            'step_ids': [
+                                (0, 0, step_payload('关闭保留一')),
+                                (0, 0, step_payload('关闭保留二')),
+                            ],
+                        })
+                        steps = policy.step_ids.sorted('sequence')
+                        response = apply_configuration(
+                            approval_required=False,
+                            mode='none',
+                            steps=[
+                                {
+                                    'id': step.id,
+                                    **step_payload(step.name),
+                                }
+                                for step in steps
+                            ],
+                        )
+                        self.assertTrue(response['ok'])
+                        policy.invalidate_recordset()
+                        steps = policy.step_ids.sorted('sequence')
+                        self.assertFalse(policy.approval_required)
+                        self.assertEqual(policy.mode, 'none')
+                        self.assertEqual(
+                            len(steps.filtered('active')),
+                            2,
+                        )
+                    finally:
+                        disable_fixture.rollback()
+
+            with self.subTest(
+                approval_configuration_case='enable_without_steps_is_atomic',
+            ):
+                with self.env.cr.savepoint() as empty_fixture:
+                    try:
+                        with self.assertRaises(ValidationError):
+                            apply_configuration(
+                                approval_required=True,
+                                mode='single',
+                                steps=[],
+                            )
+                        self.assertFalse(Policy.search([
+                            ('target_model', '=', target_model),
+                            ('company_id', '=', company.id),
+                        ]))
+                    finally:
+                        empty_fixture.rollback()
+
+            configuration_fixture.rollback()
+
+        self.assertEqual(
+            set(self.env.ref(
+                'smart_construction_core.group_sc_cap_executive_approver'
+            ).sudo().users.ids),
+            original_group_users,
+        )
+
+    def _assert_approval_configuration_diagnostics(self):
+        from ..handlers.approval_policy_configuration import (
+            ApprovalPolicyStepsSetHandler,
+        )
+
+        Company = self.env['res.company'].sudo()
+        Policy = self.env['sc.approval.policy'].sudo()
+        Users = self.env['res.users'].sudo().with_context(
+            no_reset_password=True,
+        )
+        Diagnostic = self.env['sc.approval.configuration.diagnostic']
+        executive_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_executive_approver'
+        ).sudo()
+        finance_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_manager'
+        ).sudo()
+        contract_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_contract_manager'
+        ).sudo()
+        project_manager_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_project_manager'
+        ).sudo()
+        groups = (
+            executive_group,
+            finance_group,
+            contract_group,
+            project_manager_group,
+        )
+        original_group_users = {
+            group.id: set(group.users.ids)
+            for group in groups
+        }
+        company = self.env.company
+        base_group = self.env.ref('base.group_user')
+        project_group = self.env.ref('project.group_project_user')
+        target_model = 'sc.contract.event'
+
+        def step(
+            name,
+            scope,
+            *,
+            step_id=0,
+            sequence=10,
+            amount_min=False,
+            amount_max=False,
+            active=True,
+        ):
+            return {
+                'id': step_id,
+                'name': name,
+                'approval_scope_key': scope,
+                'active': active,
+                'amount_min': amount_min,
+                'amount_max': amount_max,
+                'sequence': sequence,
+            }
+
+        with self.env.cr.savepoint() as diagnostic_fixture:
+            def user(label, login, user_company=company):
+                return Users.create({
+                    'name': label,
+                    'login': login,
+                    'company_id': user_company.id,
+                    'company_ids': [(6, 0, [user_company.id])],
+                    'groups_id': [(6, 0, [
+                        base_group.id,
+                        project_group.id,
+                    ])],
+                })
+
+            executive_one = user(
+                '审批配置诊断执行人一',
+                'init_data_04b_diag_executive_one',
+            )
+            executive_two = user(
+                '审批配置诊断执行人二',
+                'init_data_04b_diag_executive_two',
+            )
+            finance_one = user(
+                '审批配置诊断财务人',
+                'init_data_04b_diag_finance_one',
+            )
+            contract_one = user(
+                '审批配置诊断合同人',
+                'init_data_04b_diag_contract_one',
+            )
+            project_owner_one = user(
+                '审批配置诊断项目负责人一',
+                'init_data_04b_diag_project_owner_one',
+            )
+            project_owner_two = user(
+                '审批配置诊断项目负责人二',
+                'init_data_04b_diag_project_owner_two',
+            )
+            other_company = Company.create({
+                'name': '审批配置诊断其他公司',
+            })
+            other_company_user = user(
+                '审批配置诊断其他公司人员',
+                'init_data_04b_diag_other_company_user',
+                other_company,
+            )
+            executive_group.write({
+                'users': [(6, 0, [
+                    executive_one.id,
+                    executive_two.id,
+                    other_company_user.id,
+                ])],
+            })
+            finance_group.write({
+                'users': [(6, 0, [finance_one.id])],
+            })
+            contract_group.write({
+                'users': [(6, 0, [contract_one.id])],
+            })
+            project_manager_group.write({
+                'users': [(6, 0, [
+                    project_owner_one.id,
+                    project_owner_two.id,
+                ])],
+            })
+            actor_env = self.env(context={
+                **self.env.context,
+                'allowed_company_ids': [company.id],
+                'company_id': company.id,
+            })
+
+            def diagnose(
+                proposed_steps,
+                *,
+                approval_required=True,
+                mode='linear',
+                policy=Policy.browse(),
+            ):
+                return Diagnostic.diagnose(
+                    policy,
+                    model=target_model,
+                    company=company,
+                    proposed_steps=proposed_steps,
+                    approval_required=approval_required,
+                    mode=mode,
+                )
+
+            def issue_codes(result):
+                return {
+                    issue['code'] for issue in result['issues']
+                }
+
+            with self.subTest(
+                approval_diagnostic_case='scope_facts_and_role_sources',
+            ):
+                result = diagnose([
+                    step('执行组审批', 'executive'),
+                ])
+                self.assertEqual(len(result['scope_facts']), 17)
+                executive_fact = next(
+                    row for row in result['scope_facts']
+                    if row['scope_key'] == 'executive'
+                )
+                self.assertEqual(
+                    executive_fact['company_user_count'],
+                    2,
+                )
+                self.assertEqual(
+                    executive_fact['effective_user_count'],
+                    2,
+                )
+                self.assertEqual(
+                    executive_fact['resolution_mode'],
+                    'company_group',
+                )
+                self.assertTrue(executive_fact['applicant_dependent'])
+                self.assertTrue(executive_fact['available'])
+                self.assertIn(
+                    'executive',
+                    {
+                        source['role_code']
+                        for source in executive_fact['role_sources']
+                    },
+                )
+                self.assertNotIn(
+                    'SINGLE_REVIEWER_APPLICANT_RISK',
+                    issue_codes(result),
+                )
+
+            with self.subTest(
+                approval_diagnostic_case='empty_scope_and_atomic_precheck',
+            ):
+                with self.env.cr.savepoint() as empty_scope_fixture:
+                    try:
+                        finance_group.write({'users': [(6, 0, [])]})
+                        blocked = diagnose([
+                            step('无财务审批人', 'finance_manager'),
+                        ])
+                        self.assertEqual(
+                            blocked['overall_status'],
+                            'blocked',
+                        )
+                        self.assertIn(
+                            'APPROVAL_SCOPE_NO_EFFECTIVE_REVIEWERS',
+                            issue_codes(blocked),
+                        )
+                        self.assertGreater(
+                            blocked['counts']['blocking'],
+                            0,
+                        )
+                        draft = diagnose(
+                            [step('无财务审批人', 'finance_manager')],
+                            approval_required=False,
+                            mode='none',
+                        )
+                        self.assertIn(
+                            'APPROVAL_SCOPE_NO_EFFECTIVE_REVIEWERS',
+                            issue_codes(draft),
+                        )
+                        self.assertEqual(draft['counts']['blocking'], 0)
+                        self.assertFalse(
+                            any(issue['blocking'] for issue in draft['issues'])
+                        )
+
+                        handler_payload = {
+                            'model': target_model,
+                            'approval_required': True,
+                            'mode': 'single',
+                            'steps': [step(
+                                '启用时无审批人',
+                                'finance_manager',
+                            )],
+                        }
+                        with self.assertRaisesRegex(
+                            ValidationError,
+                            '没有有效审批人员',
+                        ):
+                            ApprovalPolicyStepsSetHandler(
+                                actor_env,
+                                payload={'params': handler_payload},
+                            ).handle()
+                        self.assertFalse(Policy.search([
+                            ('target_model', '=', target_model),
+                            ('company_id', '=', company.id),
+                        ]))
+
+                        draft_response = ApprovalPolicyStepsSetHandler(
+                            actor_env,
+                            payload={
+                                'params': {
+                                    **handler_payload,
+                                    'approval_required': False,
+                                    'mode': 'none',
+                                },
+                            },
+                        ).handle()
+                        self.assertTrue(draft_response['ok'])
+                        self.assertFalse(
+                            draft_response['data']['policy'][
+                                'approval_required'
+                            ]
+                        )
+                        response_diagnostics = draft_response['data'][
+                            'diagnostics'
+                        ]
+                        self.assertIn(
+                            'APPROVAL_SCOPE_NO_EFFECTIVE_REVIEWERS',
+                            issue_codes(response_diagnostics),
+                        )
+                        self.assertEqual(
+                            response_diagnostics['counts']['blocking'],
+                            0,
+                        )
+                    finally:
+                        empty_scope_fixture.rollback()
+
+            with self.subTest(
+                approval_diagnostic_case='project_owner_dynamic',
+            ):
+                result = diagnose([
+                    step('项目负责人审批', 'project_manager'),
+                ], mode='single')
+                fact = next(
+                    row for row in result['scope_facts']
+                    if row['scope_key'] == 'project_manager'
+                )
+                self.assertEqual(
+                    fact['resolution_mode'],
+                    'project_owner_runtime',
+                )
+                self.assertIsNone(fact['effective_user_count'])
+                self.assertEqual(fact['qualified_pool_count'], 2)
+                self.assertIn(
+                    'PROJECT_OWNER_DYNAMIC',
+                    issue_codes(result),
+                )
+                self.assertEqual(result['counts']['blocking'], 0)
+
+            with self.subTest(
+                approval_diagnostic_case='single_reviewer_applicant_risk',
+            ):
+                with self.env.cr.savepoint() as single_fixture:
+                    try:
+                        executive_group.write({
+                            'users': [(6, 0, [executive_one.id])],
+                        })
+                        result = diagnose([
+                            step('单审批人步骤', 'executive'),
+                        ])
+                        self.assertIn(
+                            'SINGLE_REVIEWER_APPLICANT_RISK',
+                            issue_codes(result),
+                        )
+                        self.assertEqual(result['counts']['blocking'], 0)
+                    finally:
+                        single_fixture.rollback()
+
+            with self.subTest(
+                approval_diagnostic_case='adjacent_reviewer_requirement',
+            ):
+                with self.env.cr.savepoint() as adjacent_fixture:
+                    try:
+                        executive_group.write({
+                            'users': [(6, 0, [executive_one.id])],
+                        })
+                        finance_group.write({
+                            'users': [(6, 0, [executive_one.id])],
+                        })
+                        exhausted = diagnose([
+                            step('第一层', 'executive', sequence=10),
+                            step(
+                                '第二层',
+                                'finance_manager',
+                                sequence=20,
+                            ),
+                        ])
+                        self.assertIn(
+                            'ADJACENT_REVIEWER_EXHAUSTED',
+                            issue_codes(exhausted),
+                        )
+                        self.assertGreater(
+                            exhausted['counts']['blocking'],
+                            0,
+                        )
+                    finally:
+                        adjacent_fixture.rollback()
+
+                with self.env.cr.savepoint() as coalesced_fixture:
+                    try:
+                        executive_group.write({
+                            'users': [(6, 0, [
+                                executive_one.id,
+                                executive_two.id,
+                            ])],
+                        })
+                        coalesced = diagnose([
+                            step('连续一', 'executive', sequence=10),
+                            step('连续二', 'executive', sequence=20),
+                        ])
+                        self.assertNotIn(
+                            'ADJACENT_REVIEWER_EXHAUSTED',
+                            issue_codes(coalesced),
+                        )
+                        self.assertTrue(coalesced['coverage'])
+                        self.assertTrue(all(
+                            len(row['matched_levels']) == 1
+                            for row in coalesced['coverage']
+                        ))
+                    finally:
+                        coalesced_fixture.rollback()
+
+            with self.subTest(
+                approval_diagnostic_case='amount_overlap_and_gap',
+            ):
+                with self.env.cr.savepoint() as amount_fixture:
+                    try:
+                        executive_group.write({
+                            'users': [(6, 0, [
+                                executive_one.id,
+                                executive_two.id,
+                            ])],
+                        })
+                        overlap = diagnose([
+                            step('基础审批', 'executive', sequence=10),
+                            step(
+                                '财务金额审批',
+                                'finance_manager',
+                                sequence=20,
+                                amount_min=100.0,
+                            ),
+                            step(
+                                '合同金额审批',
+                                'contract_manager',
+                                sequence=30,
+                                amount_min=500.0,
+                            ),
+                        ])
+                        self.assertIn(
+                            'AMOUNT_RANGE_OVERLAP',
+                            issue_codes(overlap),
+                        )
+                        self.assertNotIn(
+                            'AMOUNT_COVERAGE_GAP',
+                            issue_codes(overlap),
+                        )
+                        self.assertEqual(
+                            overlap['counts']['blocking'],
+                            0,
+                        )
+                        self.assertTrue(any(
+                            row['conditioned_overlap']
+                            and len(row['matched_levels']) == 3
+                            for row in overlap['coverage']
+                        ))
+
+                        gap = diagnose([
+                            step(
+                                '仅覆盖一百以内',
+                                'executive',
+                                amount_max=100.0,
+                            ),
+                        ])
+                        self.assertIn(
+                            'AMOUNT_COVERAGE_GAP',
+                            issue_codes(gap),
+                        )
+                        self.assertGreater(gap['counts']['blocking'], 0)
+                    finally:
+                        amount_fixture.rollback()
+
+            with self.subTest(
+                approval_diagnostic_case='in_flight_impact',
+            ):
+                with self.env.cr.savepoint() as flight_fixture:
+                    try:
+                        executive_group.write({
+                            'users': [(6, 0, [
+                                executive_one.id,
+                                executive_two.id,
+                            ])],
+                        })
+                        policy = Policy.create({
+                            'name': '在途影响诊断规则',
+                            'code': 'init_data_04b_inflight_diagnostic',
+                            'target_model': target_model,
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'single',
+                            'step_ids': [(0, 0, step(
+                                '在途步骤',
+                                'executive',
+                            ))],
+                        })
+                        project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '审批配置诊断项目',
+                            'company_id': company.id,
+                        })
+                        event = self.env[
+                            'sc.contract.event'
+                        ].sudo().create({
+                            'name': '审批配置诊断事件',
+                            'event_type': 'design_change',
+                            'project_id': project.id,
+                            'amount_impact': 50.0,
+                        })
+                        review = event.with_context(
+                            skip_check_state_condition=True,
+                        ).request_validation()
+                        self.assertTrue(review)
+                        result = Diagnostic.diagnose(
+                            policy,
+                            model=target_model,
+                            company=company,
+                        )
+                        self.assertGreaterEqual(
+                            result['in_flight']['review_count'],
+                            1,
+                        )
+                        self.assertEqual(
+                            result['in_flight']['preserved_count'],
+                            result['in_flight']['review_count'],
+                        )
+                        self.assertIn(
+                            review.id,
+                            {
+                                row['id']
+                                for row in result['in_flight']['records']
+                            },
+                        )
+                        self.assertIn(
+                            'IN_FLIGHT_REVIEWS_PRESERVED',
+                            issue_codes(result),
+                        )
+                    finally:
+                        flight_fixture.rollback()
+
+            diagnostic_fixture.rollback()
+
+        for group in groups:
+            self.assertEqual(
+                set(self.env['res.groups'].sudo().browse(
+                    group.id,
+                ).users.ids),
+                original_group_users[group.id],
             )
 
     def _assert_consecutive_reviewers_are_distinct(self):

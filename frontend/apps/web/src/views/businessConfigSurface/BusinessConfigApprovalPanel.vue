@@ -61,15 +61,45 @@
         <strong>{{ hasDraftChanges ? '本次调整' : '当前规则' }}</strong>
         <span>{{ impactSummaryText }}</span>
       </div>
+      <div class="approval-diagnostic-summary">
+        <strong>配置诊断</strong>
+        <span>{{ diagnosticSummary }}</span>
+      </div>
+      <section v-if="scopeFacts.length" class="approval-scope-facts" aria-label="审批岗位资格">
+        <strong>审批岗位当前资格</strong>
+        <div v-for="fact in scopeFacts" :key="fact.scope_key" class="approval-scope-fact">
+          <span>{{ fact.scope_label }}</span>
+          <span v-if="fact.resolution_mode === 'project_owner_runtime'">
+            办理时按项目负责人动态判定（资格池 {{ fact.qualified_pool_count }} 人）
+          </span>
+          <span v-else>当前公司有效 {{ fact.effective_user_count }} 人</span>
+          <span v-if="fact.role_sources?.length">
+            企业角色来源：{{ fact.role_sources.map((source) => source.label || source.role_code).join('、') }}
+          </span>
+        </div>
+      </section>
+      <div v-if="diagnosticIssues.length" class="approval-diagnostic-issues">
+        <div
+          v-for="issue in diagnosticIssues"
+          :key="`${issue.code}:${issue.step_id || 0}:${issue.scope_key || ''}`"
+          class="approval-diagnostic-issue"
+          :class="`approval-diagnostic-issue--${issue.severity}`"
+        >
+          <strong>
+            {{ issue.severity === 'error' ? '阻断' : issue.severity === 'warning' ? '提醒' : '说明' }}
+          </strong>
+          <span>{{ issue.message }}</span>
+        </div>
+      </div>
     </aside>
-    <section class="approval-steps" :class="{ 'approval-steps--disabled': !form.approval_required }">
+    <section class="approval-steps">
       <header>
         <div>
           <strong>审批步骤编排</strong>
-          <span>{{ form.approval_required ? `${activeStepCount} 个启用步骤，拖动整行调整顺序` : '启用审批后配置办理节点' }}</span>
-          <em v-if="form.approval_required" class="approval-step-action-hint">也可以用上移、下移精确调整步骤顺序。</em>
+          <span>{{ form.approval_required ? `${activeStepCount} 个启用步骤，拖动整行调整顺序` : '草稿步骤可先保存，启用时再检查办理资格' }}</span>
+          <em v-if="steps.length" class="approval-step-action-hint">也可以用上移、下移精确调整步骤顺序。</em>
         </div>
-        <ScButton type="button" class="ghost small" :disabled="loading || !editable || !form.approval_required" @click="$emit('addStep')">
+        <ScButton type="button" class="ghost small" :disabled="loading || !editable" @click="$emit('addStep')">
           添加步骤
         </ScButton>
       </header>
@@ -92,7 +122,7 @@
             'approval-step-row--drop-target': dropIndex === index && dragIndex !== index,
           }"
           role="row"
-          :draggable="editable && form.approval_required"
+          :draggable="editable"
           :aria-label="`拖动第${index + 1}步调整顺序`"
           @dragstart="$emit('startStepDrag', index, $event)"
           @dragover.prevent
@@ -102,21 +132,21 @@
         >
           <span class="approval-step-seq">{{ index + 1 }}</span>
           <div class="approval-step-cell">
-          <ScInput v-model="step.name" type="text" placeholder="例如：业务复核" :disabled="!editable || !form.approval_required" :aria-label="`第${index + 1}步名称`" />
+          <ScInput v-model="step.name" type="text" placeholder="例如：业务复核" :disabled="!editable" :aria-label="`第${index + 1}步名称`" />
           </div>
           <div class="approval-step-cell">
-            <ScSelect v-model="step.approval_scope_key" :disabled="!editable || !form.approval_required" :options="[{ value: '', label: '请选择' }, ...scopeOptions]" :aria-label="`第${index + 1}步审批岗位`" />
+            <ScSelect v-model="step.approval_scope_key" :disabled="!editable" :options="[{ value: '', label: '请选择' }, ...scopeOptions]" :aria-label="`第${index + 1}步审批岗位`" />
           </div>
           <div v-if="amountSupported" class="approval-step-cell">
-            <ScInput v-model="step.amount_min" type="number" min="0" step="0.01" placeholder="不限制" :disabled="!editable || !form.approval_required" :aria-label="`第${index + 1}步金额下限`" />
+            <ScInput v-model="step.amount_min" type="number" min="0" step="0.01" placeholder="不限制" :disabled="!editable" :aria-label="`第${index + 1}步金额下限`" />
           </div>
           <div v-if="amountSupported" class="approval-step-cell">
-            <ScInput v-model="step.amount_max" type="number" min="0" step="0.01" placeholder="不限制" :disabled="!editable || !form.approval_required" :aria-label="`第${index + 1}步金额上限`" />
+            <ScInput v-model="step.amount_max" type="number" min="0" step="0.01" placeholder="不限制" :disabled="!editable" :aria-label="`第${index + 1}步金额上限`" />
           </div>
           <div class="approval-step-actions">
-            <ScButton type="button" title="上移" :aria-label="`上移第${index + 1}步`" :disabled="loading || !editable || !form.approval_required || index === 0" @click="$emit('moveStep', index, -1)">上移</ScButton>
-            <ScButton type="button" title="下移" :aria-label="`下移第${index + 1}步`" :disabled="loading || !editable || !form.approval_required || index === steps.length - 1" @click="$emit('moveStep', index, 1)">下移</ScButton>
-            <ScButton type="button" title="移除" :aria-label="`移除第${index + 1}步`" :disabled="loading || !editable || !form.approval_required" @click="$emit('removeStep', index)">移除</ScButton>
+            <ScButton type="button" title="上移" :aria-label="`上移第${index + 1}步`" :disabled="loading || !editable || index === 0" @click="$emit('moveStep', index, -1)">上移</ScButton>
+            <ScButton type="button" title="下移" :aria-label="`下移第${index + 1}步`" :disabled="loading || !editable || index === steps.length - 1" @click="$emit('moveStep', index, 1)">下移</ScButton>
+            <ScButton type="button" title="移除" :aria-label="`移除第${index + 1}步`" :disabled="loading || !editable" @click="$emit('removeStep', index)">移除</ScButton>
           </div>
         </div>
       </div>
@@ -169,6 +199,23 @@ type ApprovalStepDraft = {
 
 type Option = { value: string; label: string };
 
+type ApprovalScopeFact = {
+  scope_key: string;
+  scope_label: string;
+  effective_user_count: number | null;
+  qualified_pool_count: number;
+  resolution_mode: string;
+  role_sources?: Array<{ role_code: string; label: string }>;
+};
+
+type ApprovalDiagnosticIssue = {
+  code: string;
+  severity: string;
+  message: string;
+  step_id?: number;
+  scope_key?: string;
+};
+
 defineProps<{
   targetModel: string;
   targetOptions: Option[];
@@ -181,6 +228,9 @@ defineProps<{
   steps: ApprovalStepDraft[];
   modeOptions: Option[];
   scopeOptions: Option[];
+  scopeFacts: ApprovalScopeFact[];
+  diagnosticSummary: string;
+  diagnosticIssues: ApprovalDiagnosticIssue[];
   amountSupported: boolean;
   editable: boolean;
   amountMessage: string;

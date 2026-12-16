@@ -27,6 +27,28 @@ DYNAMIC_REVIEWER_ELIGIBILITY_PROBE = {
     "rollback_verified": True,
 }
 
+CONFIGURATION_USABILITY_PROBE = {
+    "headcount_company_filtered": True,
+    "role_sources_present": True,
+    "project_owner_marked_dynamic": True,
+    "single_reviewer_warns": True,
+    "empty_scope_blocks_enable": True,
+    "draft_without_reviewer_allowed": True,
+    "atomic_steps_do_not_toggle_enable": True,
+    "atomic_rule_and_steps_committed": True,
+    "explicit_disable_preserves_steps": True,
+    "enabled_invalid_change_rejected_atomically": True,
+    "adjacent_exhaustion_blocked": True,
+    "same_group_steps_coalesced": True,
+    "amount_overlap_reported": True,
+    "amount_gap_blocked": True,
+    "in_flight_impact_visible": True,
+    "structured_response_diagnostics": True,
+    "all_52_models_use_generic_precheck": True,
+    "generic_precheck_verified_models": 52,
+    "rollback_verified": True,
+}
+
 
 class ApprovalAuthorityAuditTest(unittest.TestCase):
     def test_policy_constants_cover_all_selection_models_and_scopes(self):
@@ -1010,6 +1032,69 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                     "STATIC_ONLY",
                 )
 
+    def test_configuration_gaps_close_only_from_complete_runtime_evidence(self):
+        runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "configuration_usability": deepcopy(
+                CONFIGURATION_USABILITY_PROBE
+            ),
+        }
+        for gap_id in audit._CONFIGURATION_USABILITY_EVIDENCE:
+            self.assertTrue(
+                audit._configuration_usability_gap_verified(runtime, gap_id),
+                gap_id,
+            )
+
+        incomplete = deepcopy(runtime)
+        incomplete["configuration_usability"][
+            "enabled_invalid_change_rejected_atomically"
+        ] = False
+        self.assertTrue(
+            audit._configuration_usability_gap_verified(
+                incomplete,
+                "ACFG-002",
+            )
+        )
+        self.assertFalse(
+            audit._configuration_usability_gap_verified(
+                incomplete,
+                "ACFG-011",
+            )
+        )
+
+        constants = audit.parse_policy_constants()
+        records, _functions = audit.parse_approval_xml()
+        policies, steps, _replaced = audit.build_policy_facts(
+            constants,
+            records,
+            runtime=None,
+        )
+        role_rows, _role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        static_audit = audit.build_configuration_usability_audit(
+            constants,
+            None,
+            role_rows,
+            policies,
+            steps,
+        )
+        self.assertEqual(static_audit["summary"]["open_gaps"], 11)
+        verified_audit = audit.build_configuration_usability_audit(
+            constants,
+            runtime,
+            role_rows,
+            policies,
+            steps,
+        )
+        self.assertEqual(verified_audit["summary"]["closed_gaps"], 11)
+        self.assertEqual(verified_audit["summary"]["open_gaps"], 0)
+        self.assertTrue(
+            all(row["status"] == "CLOSED" for row in verified_audit["gaps"])
+        )
+
     def test_generated_views_derive_counts_statuses_and_closure_from_one_fact_set(
         self,
     ):
@@ -1048,14 +1133,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             configuration["保存后同步运行规则"]["behavior"],
         )
         usability = matrix["configuration_usability"]
-        self.assertEqual(usability["summary"]["capability_count"], 10)
-        self.assertEqual(usability["summary"]["open_gaps"], 10)
+        self.assertEqual(usability["summary"]["capability_count"], 11)
+        self.assertEqual(usability["summary"]["open_gaps"], 11)
         self.assertEqual(usability["summary"]["models_configurable"], 52)
         self.assertEqual(usability["summary"]["scopes"], 17)
         self.assertEqual(usability["summary"]["roles_with_scope"], 15)
         self.assertEqual(
             [row["capability_id"] for row in usability["capabilities"]],
-            [f"C-{index:02d}" for index in range(1, 11)],
+            [f"C-{index:02d}" for index in range(1, 12)],
         )
         self.assertTrue(
             all(row["status"] == "OPEN" for row in usability["gaps"])
@@ -1065,12 +1150,16 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             for row in usability["capabilities"]
         }
         self.assertIn(
-            "不按当前公司、具体项目、申请人回避",
+            "按当前公司、岗位成员和有效角色资格计算人数",
             capability_by_id["C-01"]["current_behavior"],
         )
         self.assertIn(
-            "没有统一 diagnostics",
+            "统一 issues",
             capability_by_id["C-10"]["current_behavior"],
+        )
+        self.assertIn(
+            "原子",
+            capability_by_id["C-11"]["current_behavior"],
         )
 
         project_manager = {

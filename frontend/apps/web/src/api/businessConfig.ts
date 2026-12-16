@@ -287,8 +287,63 @@ export interface ApprovalPolicyConfigPayload {
   runtime_approval_required: boolean;
   mode_options: Array<{ value: string; label: string }>;
   trigger_options: Array<{ value: string; label: string }>;
-  scope_options: Array<{ value: string; label: string }>;
+  scope_options: Array<{
+    value: string;
+    label: string;
+    effective_user_count?: number | null;
+    qualified_pool_count?: number;
+    resolution_mode?: string;
+    role_sources?: Array<{ role_code: string; label: string }>;
+    available?: boolean;
+    applicant_dependent?: boolean;
+  }>;
+  diagnostics?: ApprovalConfigurationDiagnostic;
   boundary: string;
+}
+
+export interface ApprovalDiagnosticIssue {
+  code: string;
+  severity: 'error' | 'warning' | 'notice' | string;
+  message: string;
+  step_id: number;
+  step_index: number;
+  step_name: string;
+  scope_key: string;
+  blocking: boolean;
+  remediation: Record<string, unknown>;
+}
+
+export interface ApprovalScopeFact {
+  scope_key: string;
+  scope_label: string;
+  group_xmlid: string;
+  company_user_count: number;
+  effective_user_count: number | null;
+  qualified_pool_count: number;
+  resolution_mode: 'company_group' | 'project_owner_runtime' | string;
+  applicant_dependent: boolean;
+  role_sources: Array<{ role_code: string; label: string }>;
+  available: boolean;
+}
+
+export interface ApprovalConfigurationDiagnostic {
+  overall_status: 'blocked' | 'warning' | 'notice' | 'pass' | string;
+  approval_required: boolean;
+  mode: string;
+  counts: {
+    errors: number;
+    warnings: number;
+    notices: number;
+    blocking: number;
+  };
+  issues: ApprovalDiagnosticIssue[];
+  scope_facts: ApprovalScopeFact[];
+  coverage: Array<Record<string, unknown>>;
+  in_flight: {
+    review_count: number;
+    preserved_count: number;
+    records: Array<Record<string, unknown>>;
+  };
 }
 
 export interface BusinessConfigListSearchBootstrapPayload extends BusinessConfigListSearchSetPayload {
@@ -612,6 +667,10 @@ export async function saveApprovalPolicyConfig(params: {
 
 export async function saveApprovalPolicySteps(params: {
   model: string;
+  approval_required?: boolean;
+  mode?: string;
+  trigger?: string;
+  manager_scope_key?: string;
   steps: Array<{
     id?: number;
     name: string;
@@ -626,6 +685,29 @@ export async function saveApprovalPolicySteps(params: {
   return intentRequest<ApprovalPolicyConfigPayload>({
     intent: APPROVAL_POLICY_INTENTS.stepsSet,
     params,
+  });
+}
+
+export async function diagnoseApprovalPolicyConfig(params: {
+  model: string;
+  approval_required: boolean;
+  mode?: string;
+  manager_scope_key?: string;
+  steps: Array<{
+    id?: number;
+    name: string;
+    approval_scope_key: string;
+    active?: boolean;
+    amount_min?: number | string | false;
+    amount_max?: number | string | false;
+    condition_note?: string;
+    note?: string;
+  }>;
+}) {
+  const { model, ...proposed } = params;
+  return intentRequest<ApprovalPolicyConfigPayload>({
+    intent: APPROVAL_POLICY_INTENTS.configGet,
+    params: { model, proposed },
   });
 }
 

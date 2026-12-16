@@ -244,11 +244,105 @@ selected.
 - Recorded five investigation gaps without adding initialization-status models,
   completion flags, a second configuration center or any product data writes.
 
+## 04C-04B approval configuration usability
+
+- Replaced the old step-only `active_count > 0` implication with explicit rule
+  state handling. A step save no longer enables or disables approval. An
+  explicit enable/disable, mode and complete step list are validated and saved
+  in one handler request; an invalid change to an enabled rule leaves policy,
+  steps and Tier Definitions unchanged, while a disabled rule retains its draft
+  steps.
+- Added one backend `sc.approval.configuration.diagnostic` authority. It reuses
+  the existing company/group eligibility, current project-owner,
+  requester-avoidance, adjacent-reviewer and Tier-definition coalescing rules;
+  it does not introduce a second approval engine.
+- The read-only diagnostic returns company-filtered scope headcount, qualified
+  role provenance, dynamic project-owner facts, one-reviewer risk, missing
+  scope/no-step findings, adjacent exhaustion, amount coverage and actual
+  matched chains, in-flight review impact and structured remediation metadata.
+  Amount overlaps remain valid and show the resulting chain; only uncovered
+  ranges block.
+- The same precheck rejects an empty effective scope for each of the 52
+  declared business models. A disabled rule can still save a complete draft;
+  no standard role, ACL, person or default approval rule is created or enabled.
+- The configuration GET contract accepts a read-only proposed draft for
+  diagnosis, and the paired frontend sends one atomic explicit rule/step write
+  only after backend diagnosis succeeds. The frontend renders backend scope and
+  issue facts, does not recompute eligibility, and now permits draft step
+  editing while approval is disabled.
+- Extended the disposable standard-install runtime audit with all configuration
+  usability probes and source-only gap closure predicates. ACFG-001 through
+  ACFG-011 close only when the complete runtime probe and rollback checks are
+  present; otherwise the generated register remains OPEN.
+- Regenerated the approval report, business inventory, capability matrix,
+  configuration gap register, execution closure, runtime behavior, machine
+  matrix and isolated-install evidence from the same current fact set.
+
+### Installed and runtime facts
+
+| Fact | Result |
+| --- | ---: |
+| Configurable business models using the common precheck | 52 |
+| Company-filtered scope headcount verified | true |
+| Role provenance returned | true |
+| Project-owner scope marked runtime-dependent | true |
+| Single-reviewer applicant-avoidance warning | true |
+| Empty-scope enable rejected with zero policy writes | true |
+| Draft saved while a scope has no reviewer | true |
+| Step-only save preserves disabled/enabled rule state | true |
+| Explicit rule and steps committed together | true |
+| Explicit disable retains draft steps | true |
+| Invalid change to an enabled rule rejected atomically | true |
+| Same-group adjacent steps retain coalesced semantics | true |
+| Adjacent reviewer exhaustion blocks enable | true |
+| Amount overlap allowed and actual chain shown | true |
+| Amount gap blocks enable | true |
+| In-flight review impact shown with preservation semantics | true |
+| Structured response diagnostics returned | true |
+| Configuration usability gaps closed | 11 |
+| Standard installation: roles / rules / steps / enabled / instances | 19 / 15 / 15 / 0 / 0 |
+
+### Validation evidence
+
+| Result | Tool / evidence | Status |
+| --- | --- | --- |
+| Approval audit unit | `make verify.init_data.approval_audit.unit` | PASS, 27 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; disposable database identity matched and cleanup `removed` | PASS |
+| Generated audit verification | `make verify.init_data.approval_audit.static` | PASS |
+| Approval configuration targets | `make verify.business_config.approval_targets.unit` | PASS, 28+8 backend and 20 frontend cases |
+| Frontend strict typecheck | `make verify.frontend.typecheck.strict` | PASS |
+| Frontend source lint | `make verify.frontend.lint.src` | PASS, 0 errors; 4 existing unrelated warnings |
+| Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
+| Product fact closure | `make verify.product.fact_closure.orm`; sole selector, `database_installation` and `installed_facts_to_generated_contract`, cleanup `absent` | PASS, 1 |
+| Incremental iteration | `make ci.local.iteration`; one affected backend target executed, ORM guard PASS | PASS, 1 |
+
+The backend diagnostic contract and frontend `businessConfigSurface`
+consumption are registered as one paired task in the same active run. The
+candidate pairing identity is recorded after the source commit is created.
+
+## 04D-02 read-only fact and contract design
+
+- Added the twelve-domain read-only design under
+  `docs/audit/init_data_04d/enterprise_initialization_readonly_fact_design.md`.
+- Defined the six mutually exclusive states: `not_applicable`, `forbidden`,
+  `misconfigured`, `not_configured`, `runtime_dependent` and `ready`.
+- Fixed `env.company` as the request company authority and required mismatch
+  rejection instead of reading `user.company_id`.
+- Defined domain summaries, facts, structured issues and existing-contract
+  actions without adding a persisted initialization model, completion marker,
+  percentage or configuration center.
+- Required on-demand domain reads after page entry rather than loading business
+  facts in `system.init`; approval configuration must consume the 04B
+  diagnostic directly.
+- Updated the 04D-01 matrix and investigation so they no longer describe the
+  closed approval configuration gaps as open. No 04D product implementation,
+  role/ACL change, default data or persisted business fact was introduced.
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
-| Batch acceptance | 03R implemented; 04A/04D read-only audits delivered; scoped local verification passed; stage review pending |
+| Batch acceptance | 03R retained; 04B implemented and locally verified; 04D-02 read-only design delivered; exact-head PR CI pending |
 | Mainline integration | Not started |
 | Deployment | Not run |
 | User acceptance | Not started |
