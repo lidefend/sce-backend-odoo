@@ -61,7 +61,7 @@ jobs:
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
       PERF08_OPT_IN_CONTROL: 3c39bc42f4bdecf92254d86a78d0ad068e3aca13
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
-      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf13-native-onchange-pair-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf14-create-native-first-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -365,7 +365,7 @@ jobs:
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
 
-      - name: Compare native onchange authority with and without delivery work
+      - name: Compare Form source scope and native first-call hydration
         id: perf09_handler
         if: env.PERF09_RELATION_AUDIT == '1'
         run: make --no-print-directory verify.frontend.payment_source_stage.audit

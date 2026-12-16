@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF14-CREATE-NATIVE-FIRST-20261216
+  title: Compare native first call and Form source scope in the create path
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Disposable create initialization audit
+  module: [smart_core]
+  standard_vs_user_specific: isolated_fixture
+  baseline:
+    branch: audit/perf13-native-onchange-pair-20261216
+    full_sha: 977691ae08eca160450f4d5e3b02cfdae8fb3cab
+  objective: Isolate native first-call hydration and single-view source scheduling against the established create fixture.
+  exclusions: [product rollout, full release, merge, deployment, performance budget changes]
