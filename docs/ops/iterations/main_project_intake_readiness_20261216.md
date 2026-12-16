@@ -26,3 +26,8 @@ A diagnostic dispatch of this evidence commit uses its first parent as the
 control. The checkout pair has identical frontend runtime and readiness
 measurement code, so both reports use the bounded protocol. This diagnostic
 does not qualify a mainline release.
+
+The bounded wait races driver requests against the original deadline. A
+never-returning locator test verifies the timeout even when visibility
+requests do not resolve. This documentation commit keeps the tested browser
+code identical to its first parent for the matched diagnostic.
