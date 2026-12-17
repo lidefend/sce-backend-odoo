@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v279"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v280"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1837,16 +1837,13 @@ class UiContractV2Handler(BaseIntentHandler):
             return IntentExecutionResult(ok=True, data=contract_v2)
         if initialize_create:
             from .create_initialization import initialize_created_form
-            from .ui_contract_v2_projection import evaluate_form_draft_status
 
             route_defaults = _merge_route_default_context(params.get("context"), request_context_raw)
             initialization = initialize_created_form(
                 actor, contract_v2, route_defaults, principal=getattr(self, "_execution_principal", None),
                 stages_ms=assembler_stages,
             )
-            values = {**contract_v2["dataContract"]["mainData"], **initialization["values"]}
-            contract_v2["statusContract"] = evaluate_form_draft_status(contract_v2, source_contract, values)
-            contract_v2["createInitialization"] = initialization
+            _projection.apply_create_initialization(contract_v2, source_contract, initialization)
         cache_store_started_at = time.monotonic()
         # Filled from the seal result below. The stored entry references this
         # exact dict, so the next hit carries the digests this request paid for

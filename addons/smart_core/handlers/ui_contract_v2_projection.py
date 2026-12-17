@@ -747,6 +747,13 @@ def sync_v2_list_widget_status_from_profile(
     set_v2_widget_status(contract, widget_status)
 
 
+def apply_create_initialization(contract, source_contract, initialization):
+    """Project initial dynamic state onto the authorized create delivery."""
+    values = {**contract["dataContract"]["mainData"], **initialization["values"]}
+    contract["statusContract"] = evaluate_form_draft_status(contract, source_contract, values)
+    contract["createInitialization"] = initialization
+
+
 def evaluate_form_draft_status(contract, source_contract, values):
     source_status = contract.get("statusContract") or {}
     layout = contract.get("layoutContract") or {}
