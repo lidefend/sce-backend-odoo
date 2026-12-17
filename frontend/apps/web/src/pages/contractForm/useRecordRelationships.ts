@@ -454,6 +454,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
         limit: relationSearchLimit(dialog),
       }),
       context,
+      domain: boundDomain,
       ...(request ? {
         relation_search: {
           ...request,
@@ -464,7 +465,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
           group_offset: selection.groupOffset,
           group_page_offsets: selection.rowOffsets,
         } : {}),
-      } : { relation_context: nativeContext, domain: boundDomain, order: relationSearchOrder(dialog) }),
+      } : { relation_context: nativeContext, order: relationSearchOrder(dialog) }),
       search_term: keyword.trim() || undefined,
       silentErrors: true,
     });

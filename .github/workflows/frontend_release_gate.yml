@@ -120,7 +120,7 @@ jobs:
             printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
             if [ "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF22_BROWSER_CONTROL}" ]; then
               test "${GITHUB_REF}" = refs/heads/audit/perf22-relation-draft-acceptance-20261217
-              git diff --quiet 173809920e72b78a290c8409be484c2532ce0a0c HEAD -- addons frontend
+              git diff --quiet ea264fb796301a1c627457cee95445f7f687b967 HEAD -- addons frontend
             else
               test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF08_OPT_IN_CONTROL}"
             fi
@@ -367,21 +367,44 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
-          git diff --quiet 173809920e72b78a290c8409be484c2532ce0a0c HEAD -- addons frontend
+          git diff --quiet ea264fb796301a1c627457cee95445f7f687b967 HEAD -- addons frontend
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
 
-      - name: Compare eager and deferred relation dialog delivery
+      - name: Measure both relation search implementations on the same installed fixture
         id: perf09_handler
         if: env.PERF09_RELATION_AUDIT == '1'
-        run: make --no-print-directory verify.frontend.payment_source_stage.audit
+        run: |
+          set -euo pipefail
+          parent_product="${PERF22_BROWSER_CONTROL}"
+          current_product=ea264fb796301a1c627457cee95445f7f687b967
+          git diff --quiet "$current_product" HEAD -- addons frontend
+          git merge-base --is-ancestor "$parent_product" "$current_product"
+          restore_product() {
+            git restore --source="$current_product" --worktree -- addons frontend
+          }
+          trap restore_product EXIT
+          git restore --source="$parent_product" --worktree -- addons frontend
+          git diff --quiet "$parent_product" -- addons frontend
+          make --no-print-directory verify.frontend.payment_source_stage.audit
+          mv artifacts/frontend-delivery-hardening/payment-native-source-cost.json \
+             artifacts/frontend-delivery-hardening/payment-native-source-cost-control.json
+          restore_product
+          trap - EXIT
+          git diff --quiet "$current_product" -- addons frontend
+          make --no-print-directory verify.frontend.payment_source_stage.audit
+          printf '{"control":"%s","candidate":"%s","wrapper":"%s"}\n' \
+            "$parent_product" "$current_product" "$CHECKOUT_SHA" \
+            > artifacts/frontend-delivery-hardening/payment-native-source-pair-identity.json
 
       - name: Upload payment API boundary evidence
         if: env.PERF09_RELATION_AUDIT == '1'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: payment-native-source-cost-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
-          path: artifacts/frontend-delivery-hardening/payment-native-source-cost.json
+          path: |
+            artifacts/frontend-delivery-hardening/payment-native-source-cost*.json
+            artifacts/frontend-delivery-hardening/payment-native-source-pair-identity.json
           if-no-files-found: error
           retention-days: 30
 
@@ -793,7 +816,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
-          git diff --quiet 173809920e72b78a290c8409be484c2532ce0a0c HEAD -- addons frontend
+          git diff --quiet ea264fb796301a1c627457cee95445f7f687b967 HEAD -- addons frontend
           export DB_PASSWORD="$(openssl rand -hex 16)"
           export ADMIN_PASSWD="$(openssl rand -hex 16)"
           export JWT_SECRET="$(openssl rand -hex 24)"

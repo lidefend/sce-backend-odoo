@@ -145,9 +145,13 @@ def draft_search_observations(registry, uid, context, first_project, search_inpu
                     domain = draft._onchange_type_set_contract_domain()["domain"][field_name]
                     approved_ids = set(Target.search(AND([domain, entry.get("domain") or []])).ids)
                     popup_ids = {row["id"] for row in popup_data.get("records", [])}
+                    scoped_popup = {**search, "domain": domain}
+                    _, scoped_payload = run_sample(registry, uid, context, {}, search=scoped_popup)
+                    scoped_rows = {row["id"] for row in scoped_payload.get("records", [])}
                     native_comparisons[payment_type] = {
                         "native_count": len(approved_ids),
                         "popup_rows_outside_native_domain": len(popup_ids - approved_ids),
+                        "popup_with_current_form_domain_ids_match": scoped_rows == approved_ids,
                         "contract_dependency_exercised": bool(linked),
                     }
                 cursor.rollback()
