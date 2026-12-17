@@ -13,7 +13,7 @@ Generated from `complexity_budget_report.md` split-plan-required files.
 
 | Priority | Lines | Owner | File | Decomposition Direction |
 | --- | ---: | --- | --- | --- |
-| P1 | 10926 | Construction backend owner | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
+| P1 | 11028 | Construction backend owner | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` | Split fixtures, scenario builders, and assertion groups by behavior area. |
 | P1 | 8624 | DevOps owner | `scripts/audit/approval_authority_audit.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 8219 | Platform owner | `addons/smart_core/core/unified_page_contract_v2_assembler.py` | Define owner-specific decomposition plan before adding unrelated behavior. |
 | P1 | 7688 | DevOps owner | `scripts/verify/test_frontend_dev_incremental.py` | Define owner-specific decomposition plan before adding unrelated behavior. |

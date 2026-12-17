@@ -1430,6 +1430,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         with self.env.cr.savepoint() as report_fixture:
             self._assert_installed_labor_report_source_navigation()
             report_fixture.rollback()
+        with self.env.cr.savepoint() as office_fixture:
+            self._assert_installed_office_asset_lifecycle()
+            office_fixture.rollback()
         with self.env.cr.savepoint() as intake_fixture:
             self._assert_installed_project_intake_scene()
             intake_fixture.rollback()
@@ -8659,6 +8662,105 @@ class TestScenarioDirectInitialization(TransactionCase):
                     (record._name, record.id, destination.id, destination.action.id),
                 )
                 read_form(target["scene_key"], record.id)
+
+    def _assert_installed_office_asset_lifecycle(self):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_native_scene_rows,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+
+        self._ensure_published_scenario_fixture()
+        company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
+            tenant_key="office-asset-release", purpose="test", company_name="Office asset test",
+        ).company_id
+        foreign_company = self.env["res.company"].create({"name": "Office asset other company"})
+        custodian, foreign_custodian = self.env["hr.employee"].create([
+            {"name": "Office asset custodian", "company_id": company.id},
+            {"name": "Other company custodian", "company_id": foreign_company.id},
+        ])
+        assets = self.env["sc.office.asset"].with_context(tracking_disable=True)
+        asset, foreign_asset = assets.create([
+            {"name": "Company laptop", "asset_code": "OFFICE-LAPTOP", "company_id": company.id,
+             "custodian_id": custodian.id},
+            {"name": "Other company laptop", "asset_code": "OFFICE-LAPTOP", "company_id": foreign_company.id},
+        ])
+        users = self.env["res.users"].with_context(no_reset_password=True)
+        reader_groups = ("base.group_user", "smart_core.group_smart_core_non_customer_data_user")
+        actors = {}
+        for name, capability_group in (
+            ("office-asset-manager", "group_sc_cap_config_admin"),
+            ("office-config-admin", "group_sc_cap_business_config_admin"),
+        ):
+            actors[name] = users.create({
+                "name": name, "login": name, "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, [self.env.ref(xmlid).id for xmlid in (
+                    *reader_groups, f"smart_construction_core.{capability_group}",
+                )])],
+            })
+        manager_env = self.env(
+            user=actors["office-asset-manager"].id, su=False, context={"allowed_company_ids": company.ids},
+        )
+        config_env = self.env(
+            user=actors["office-config-admin"].id, su=False, context={"allowed_company_ids": company.ids},
+        )
+        menu_xmlid = "smart_construction_core.menu_sc_product_office_asset_v1"
+        menu = self.env.ref(menu_xmlid)
+        action_id = menu.action.id
+        scene_key = f"entry.{menu_xmlid}"
+        self.assertIn((menu.id, action_id), published_native_scene_rows(published_route_authority(manager_env), scene_key))
+        self.assertFalse(published_native_scene_rows(published_route_authority(config_env), scene_key))
+
+        listing = ApiDataHandler(manager_env).run(payload={"params": {
+            "op": "list", "model": asset._name, "fields": ["id", "asset_code"],
+            "domain": [("id", "in", [asset.id, foreign_asset.id])],
+        }})
+        self.assertIsInstance(listing, tuple, listing)
+        self.assertEqual([row["id"] for row in listing[0]["records"]], [asset.id])
+
+        def read():
+            result = UiContractV2Handler(manager_env, su_env=self.env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract", "scene_key": scene_key, "record_id": asset.id,
+                    "render_profile": "edit", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                },
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), result.get("error"))
+            self.assertEqual(result["data"]["dataContract"]["mainData"]["id"], asset.id)
+            return result["data"]
+
+        for name, previous, expected in (
+            ("action_assign", "available", "in_use"),
+            ("action_return", "in_use", "available"),
+        ):
+            contract = read()
+            self.assertEqual(contract["dataContract"]["mainData"]["status"], previous)
+            [rule] = [
+                rule for rule in contract["actionContract"]["actionRuleList"]
+                if (rule.get("button") or {}).get("name") == name
+            ]
+            result = ExecuteButtonHandler(manager_env).run(payload={
+                "meta": {"scene_key": scene_key, "action_id": action_id, "menu_id": menu.id},
+                "params": {"model": asset._name, "res_id": asset.id, "button": {
+                    "name": name, "type": "object", "execution_scope": "record",
+                    "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
+                    "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
+                }},
+            })
+            self.assertTrue(result.get("ok"), result)
+            self.assertEqual(asset.status, expected)
+
+        self.assertFalse(asset.custodian_id)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            manager_env[asset._name].browse(asset.id).write({"custodian_id": foreign_custodian.id})
+        self.assertFalse(asset.custodian_id)
+        self.assertEqual(read()["dataContract"]["mainData"]["status"], "available")
 
     def _assert_installed_project_intake_scene(self):
         import logging

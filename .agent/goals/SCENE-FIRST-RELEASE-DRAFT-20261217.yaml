@@ -19,7 +19,8 @@
       "Payment My Work action presentation",
       "My Work and role-home payment amounts",
       "Message notification source-document navigation",
-      "Labor and subcontract report source-document navigation"
+      "Labor and subcontract report source-document navigation",
+      "Office asset entry and native assignment lifecycle"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -32,6 +33,8 @@
       "addons/smart_construction_core/models/core/project_core.py",
       "addons/smart_construction_core/models/projection/labor_subcontract_report.py",
       "addons/smart_construction_core/models/support/mail_notification_product.py",
+      "addons/smart_construction_core/models/support/office_asset.py",
+      "addons/smart_construction_core/security/ir.model.access.csv",
       "addons/smart_construction_core/services/payment_request_action_projection.py",
       "addons/smart_construction_core/services/payment_request_work_item_service.py",
       "addons/smart_construction_core/static/src/config/domain_nav_map.js",
@@ -39,7 +42,9 @@
       "addons/smart_construction_core/static/tests/sc_sidebar_tests.js",
       "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
       "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
+      "addons/smart_construction_core/tests/test_runtime_user_management.py",
       "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "addons/smart_construction_core/views/core/office_admin_document_views.xml",
       "addons/smart_construction_core/views/core/project_views.xml",
       "addons/smart_construction_core/views/menu.xml",
       "addons/smart_construction_core/views/menu_business_taxonomy.xml",
@@ -74,6 +79,7 @@
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
       "scripts/verify/fe_polish_b1_presentation_test.ts",
       "scripts/verify/frontend_dev_incremental.py",
+      "scripts/verify/product_administration_center_wave1_guard.py",
       "scripts/verify/product_workbench_wave1_guard.py",
       "scripts/verify/test_frontend_dev_incremental.py",
       "scripts/verify/unified_page_contract_v2_assembler_guard.py"
@@ -84,7 +90,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Validate the installed labor and subcontract report form and its three published source-document types.",
+    "next_exact_step": "Validate published office-asset assignment and return, including company boundaries and the separate business configuration audience.",
     "supporting_layers": [
       "P1",
       "P4"

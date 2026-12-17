@@ -2,6 +2,7 @@
 """Static guard for administration-center P1 wave-one navigation."""
 from __future__ import annotations
 
+import csv
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -9,6 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WAVE = ROOT / "addons/smart_construction_core/views/menu_product_administration_wave1.xml"
+OFFICE_DOCUMENT_VIEWS = WAVE.parent / "core/office_admin_document_views.xml"
+COMPLETION = WAVE.parent / "menu_product_contract_completion_v1.xml"
+MODEL_ACCESS = WAVE.parent.parent / "security/ir.model.access.csv"
 MANIFEST = ROOT / "addons/smart_construction_core/__manifest__.py"
 ADMIN_PARENT = "smart_construction_core.menu_sc_hr_admin_center"
 PAYROLL_ACTION_GROUPS = frozenset(
@@ -35,19 +39,28 @@ def _fields(node: ET.Element) -> dict[str, str]:
     return {field.attrib.get("name", ""): (field.text or "").strip() for field in node.findall("field")}
 
 
+def _action_groups(node: ET.Element) -> set[str]:
+    field = node.find("field[@name='groups_id']")
+    return set(re.findall(r"ref\('([^']+)'\)", field.get("eval", "") if field is not None else ""))
+
+
+def validate_office_asset_access() -> list[str]:
+    action = ET.parse(COMPLETION).find(".//record[@id='action_sc_product_office_asset_v1']")
+    if action is None or _fields(action).get("res_model") != "sc.office.asset":
+        return ["办公资产 action must target its dedicated asset model"]
+    action_groups = _action_groups(action)
+    with MODEL_ACCESS.open(encoding="utf-8", newline="") as access_file:
+        asset_access = [row for row in csv.DictReader(access_file) if row["model_id:id"] == "model_sc_office_asset"]
+    access_groups = {row["group_id:id"] for row in asset_access if row["perm_read"] == "1"}
+    if not action_groups or action_groups != access_groups or "smart_construction_core.group_sc_cap_business_config_admin" in access_groups:
+        return ["办公资产 action and model must admit the same authorized asset principals"]
+    return []
+
+
 def validate_payroll_action_groups(node: ET.Element | None) -> list[str]:
     if node is None:
         return ["工资薪酬 action is required"]
-    groups_field = next(
-        (
-            field
-            for field in node.findall("field")
-            if field.attrib.get("name") == "groups_id"
-        ),
-        None,
-    )
-    values = set(re.findall(r"ref\('([^']+)'\)", groups_field.attrib.get("eval", "") if groups_field is not None else ""))
-    missing = sorted(PAYROLL_ACTION_GROUPS - values)
+    missing = sorted(PAYROLL_ACTION_GROUPS - _action_groups(node))
     if not missing:
         return []
     return [
@@ -57,7 +70,7 @@ def validate_payroll_action_groups(node: ET.Element | None) -> list[str]:
 
 
 def validate() -> list[str]:
-    errors: list[str] = []
+    errors = validate_office_asset_access()
     if "'views/menu_product_administration_wave1.xml'" not in MANIFEST.read_text(encoding="utf-8"):
         errors.append("administration wave must be loaded by the industry module")
     root = ET.parse(WAVE).getroot()
@@ -66,6 +79,14 @@ def validate() -> list[str]:
     center = records.get("menu_sc_hr_admin_center")
     if center is None or (_fields(center).get("name"), _fields(center).get("sequence")) != ("行政中心", "90"):
         errors.append("administration center must use the locked primary-center name and sequence")
+    native_center = ET.parse(OFFICE_DOCUMENT_VIEWS).find(".//menuitem[@id='menu_sc_hr_admin_center']")
+    center_groups = set(native_center.get("groups", "").split(",")) if native_center is not None else set()
+    required_center_groups = {
+        "smart_construction_core.group_sc_cap_business_initiator",
+        "smart_construction_core.group_sc_cap_business_config_admin",
+    }
+    if not required_center_groups <= center_groups:
+        errors.append("administration center must admit business initiators and business configuration administrators")
     for xmlid, (name, sequence) in EXPECTED_RECORD_MENUS.items():
         node = records.get(xmlid)
         if node is None:
