@@ -77,6 +77,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                     <field name="currency_id"/>
                     <field name="line_ids">
                         <tree editable="bottom">
+                            <field name="company_id" column_invisible="True"/>
                             <field name="account_id"/>
                             <field name="currency_id"/>
                             <field name="debit"/>
