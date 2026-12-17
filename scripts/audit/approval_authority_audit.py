@@ -6350,6 +6350,7 @@ configuration_usability = {
     "applicant_exhaustion_blocked": False,
     "applicant_scope_excludes_external_accounts": False,
     "applicant_scope_keeps_internal_runtime": False,
+    "applicant_scope_acl_exception_unconfirmed": False,
     "all_invalid_contexts_not_safe": False,
     "adjacent_exhaustion_blocked": False,
     "same_group_steps_coalesced": False,
@@ -7824,6 +7825,78 @@ try:
                 issue["code"] == "ADJACENT_REVIEWER_RUNTIME_DEPENDENT"
                 and issue["severity"] == "warning"
                 for issue in applicant_runtime["issues"]
+            )
+        )
+        target_model_class = type(env[config_target_model])
+        original_check_access_rights = (
+            target_model_class.check_access_rights
+        )
+
+        def acl_probe_with_exception(
+            records,
+            operation,
+            raise_exception=False,
+        ):
+            if (
+                operation == "read"
+                and records.env.uid == internal_applicant.id
+            ):
+                raise RuntimeError("synthetic ACL probe failure")
+            return original_check_access_rights(
+                records,
+                operation,
+                raise_exception=raise_exception,
+            )
+
+        target_model_class.check_access_rights = (
+            acl_probe_with_exception
+        )
+        try:
+            acl_scope = (
+                ConfigurationDiagnostic._company_applicant_scope(
+                    exact_company,
+                    config_target_model,
+                )
+            )
+            acl_exception_result = ConfigurationDiagnostic.diagnose(
+                ConfigPolicy.browse(),
+                model=config_target_model,
+                company=exact_company,
+                proposed_steps=[
+                    config_step(
+                        "Configuration ACL error applicant A",
+                        "executive",
+                        sequence=10,
+                    ),
+                    config_step(
+                        "Configuration ACL error applicant B",
+                        "finance_manager",
+                        sequence=20,
+                    ),
+                    config_step(
+                        "Configuration ACL error applicant C",
+                        "contract_manager",
+                        sequence=30,
+                    ),
+                ],
+                approval_required=True,
+                mode="linear",
+            )
+        finally:
+            target_model_class.check_access_rights = (
+                original_check_access_rights
+            )
+        configuration_usability[
+            "applicant_scope_acl_exception_unconfirmed"
+        ] = (
+            internal_applicant
+            not in acl_scope["eligible"]
+            and internal_applicant in acl_scope["unknown"]
+            and acl_exception_result["counts"]["blocking"] == 0
+            and any(
+                issue["code"] == "ADJACENT_REVIEWER_RUNTIME_DEPENDENT"
+                and issue["severity"] == "warning"
+                for issue in acl_exception_result["issues"]
             )
         )
     finally:

@@ -43,6 +43,7 @@ CONFIGURATION_USABILITY_PROBE = {
     "applicant_exhaustion_blocked": True,
     "applicant_scope_excludes_external_accounts": True,
     "applicant_scope_keeps_internal_runtime": True,
+    "applicant_scope_acl_exception_unconfirmed": True,
     "all_invalid_contexts_not_safe": True,
     "adjacent_exhaustion_blocked": True,
     "same_group_steps_coalesced": True,
@@ -1059,6 +1060,11 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         self.assertTrue(
             runtime["configuration_usability"][
                 "applicant_scope_keeps_internal_runtime"
+            ]
+        )
+        self.assertTrue(
+            runtime["configuration_usability"][
+                "applicant_scope_acl_exception_unconfirmed"
             ]
         )
 

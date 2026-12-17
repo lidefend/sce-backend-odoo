@@ -1024,6 +1024,62 @@ def _finance_domain(env, company) -> dict[str, Any]:
         scope.get("scene_keys") or (),
         prefixes=("finance.", "tax.", "accounting."),
     )
+    if not applicable:
+        facts = [
+            _fact(
+                "currency",
+                "公司币种",
+                "not_applicable",
+                "",
+                "当前公司未启用财务、税务或会计业务。",
+                "enabled finance/tax/accounting business scene",
+                action_key="enterprise.info",
+            ),
+            _fact(
+                "accounts",
+                "当前公司会计科目",
+                "not_applicable",
+                0,
+                "当前公司未启用财务、税务或会计业务。",
+                "enabled finance/tax/accounting business scene",
+                action_key="account.chart",
+            ),
+            _fact(
+                "journals",
+                "当前公司日记账",
+                "not_applicable",
+                0,
+                "当前公司未启用财务、税务或会计业务。",
+                "enabled finance/tax/accounting business scene",
+                action_key="account.journal",
+            ),
+            _fact(
+                "taxes",
+                "当前公司税配置",
+                "not_applicable",
+                0,
+                "当前公司未启用财务、税务或会计业务。",
+                "enabled finance/tax/accounting business scene",
+                action_key="account.journal",
+            ),
+            _fact(
+                "payment_terms",
+                "默认付款条件",
+                "not_applicable",
+                "",
+                "当前公司未启用财务、税务或会计业务。",
+                "enabled finance/tax/accounting business scene",
+                action_key="enterprise.info",
+            ),
+        ]
+        return _domain_result(
+            env,
+            company,
+            "D-10",
+            facts,
+            "财务、税务和会计业务均未启用，本领域不适用，且不读取相关业务事实。",
+        )
+
     Account = env["account.account"].sudo()
     Journal = env["account.journal"].sudo()
     Tax = env["account.tax"].sudo()
@@ -1039,9 +1095,8 @@ def _finance_domain(env, company) -> dict[str, Any]:
         Tax,
         [("company_id", "=", company.id)],
     ))
+
     def state(value, invalid=False):
-        if not applicable:
-            return "not_applicable"
         if invalid:
             return "invalid"
         return "satisfied" if value else "missing"
@@ -1050,11 +1105,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
         _fact(
             "currency",
             "公司币种",
-            (
-                "not_applicable"
-                if not applicable
-                else "satisfied" if company.currency_id else "invalid"
-            ),
+            "satisfied" if company.currency_id else "invalid",
             company.currency_id.display_name if company.currency_id else "",
             "公司必须具备有效币种。",
             "res.company.currency_id",
@@ -1081,11 +1132,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
         _fact(
             "taxes",
             "当前公司税配置",
-            (
-                "not_applicable"
-                if not applicable or not taxes
-                else "satisfied"
-            ),
+            "not_applicable" if not taxes else "satisfied",
             len(taxes),
             "没有税记录可能表示免税或未启用税务业务，不直接判为错误。",
             "account.tax.company_id",
@@ -1095,9 +1142,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "payment_terms",
             "默认付款条件",
             (
-                "not_applicable"
-                if not applicable
-                else "satisfied"
+                "satisfied"
                 if getattr(company, "sc_default_payment_terms", False)
                 else "invalid"
             ),

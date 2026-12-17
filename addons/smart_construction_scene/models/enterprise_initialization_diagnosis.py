@@ -25,6 +25,20 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
         env = self.env
         installed_surface = load_maintained_runtime_surface(env)
         published_surface = load_published_runtime_surface(env)
+        published_keys = {
+            str(row.get("key") or "").strip()
+            for row in (published_surface or {}).get("scenarios") or []
+            if str(row.get("key") or "").strip()
+            and str(row.get("enablement_scope") or BUSINESS_SCOPE)
+            == BUSINESS_SCOPE
+        }
+        installed_keys = {
+            str(row.get("key") or "").strip()
+            for row in installed_surface.get("scenarios") or []
+            if str(row.get("key") or "").strip()
+            and str(row.get("enablement_scope") or BUSINESS_SCOPE)
+            == BUSINESS_SCOPE
+        }
         index, _by_id, _by_action = runtime_menu_scope(
             env,
             installed_surface,
@@ -35,14 +49,24 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             installed_surface,
             index,
         )
-        enabled_keys = effective_business_scene_keys(
-            installed_surface,
-            scoped_index,
-            company_enabled,
+        # Company selection and native menu resolution are evaluated only on
+        # installed declarations. A scene becomes applicable only when the
+        # same scene identity is also present in the published product and has
+        # at least one placement in the resolved/scoped index.
+        enabled_keys = (
+            effective_business_scene_keys(
+                installed_surface,
+                scoped_index,
+                company_enabled,
+            )
+            & published_keys
+            & installed_keys
         )
         return {
             "installed_surface": installed_surface,
             "published_surface": published_surface,
+            "published_keys": published_keys,
+            "installed_keys": installed_keys,
             "index": index,
             "scoped_index": scoped_index,
             "company_enabled": company_enabled,
@@ -118,13 +142,7 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
         published_surface = scope["published_surface"]
         scoped_index = scope["scoped_index"]
         enabled_keys = scope["enabled_keys"]
-        published_keys = {
-            str(row.get("key") or "").strip()
-            for row in (published_surface or {}).get("scenarios") or []
-            if str(row.get("key") or "").strip()
-            and str(row.get("enablement_scope") or BUSINESS_SCOPE)
-            == BUSINESS_SCOPE
-        }
+        published_keys = scope["published_keys"]
         visible_menu_ids = set(
             self.env["ir.ui.menu"].with_user(self.env.user)._visible_menu_ids()
         )
@@ -172,13 +190,7 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             for key, status in renderability_by_key.items()
             if status == "runtime_dependent"
         }
-        installed_business_keys = {
-            str(row.get("key") or "").strip()
-            for row in installed_surface.get("scenarios") or []
-            if str(row.get("key") or "").strip()
-            and str(row.get("enablement_scope") or BUSINESS_SCOPE)
-            == BUSINESS_SCOPE
-        }
+        installed_business_keys = scope["installed_keys"]
         facts = [
             self._initialization_fact(
                 "published_scenes",

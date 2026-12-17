@@ -113,21 +113,21 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         return users
 
     @api.model
-    def _company_applicant_users(
+    def _company_applicant_scope(
         self,
         company,
         model,
         runtime_cache=None,
     ):
-        """Return the conservative applicant scope for one approval model.
+        """Return known and unconfirmed applicant scopes for one model.
 
         External/share accounts cannot submit internal construction documents.
         Internal company users without native read access are excluded by the
         existing ACL authority. Other business-specific submit checks remain a
-        runtime decision, so successful ACL-only contexts are combined with
-        explicit risk reporting rather than treated as a configured fact.
+        runtime decision. An ACL probe exception is neither proof of access nor
+        proof of denial, so those users remain in a separate unconfirmed set.
         """
-        cache_key = ("company_applicant_users", company.id, model)
+        cache_key = ("company_applicant_scope", company.id, model)
         if runtime_cache is not None and cache_key in runtime_cache:
             return runtime_cache[cache_key]
         internal_users = self._company_internal_users(
@@ -135,8 +135,9 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
             runtime_cache,
         )
         eligible = self.env["res.users"].sudo().browse()
+        unknown = self.env["res.users"].sudo().browse()
         if not model or model not in self.env:
-            eligible = internal_users
+            unknown = internal_users
         else:
             for user in internal_users:
                 user_env = self.env(
@@ -155,13 +156,17 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                         )
                     )
                 except Exception:
-                    # An unreadable ACL probe is not proof of ineligibility.
-                    has_read = True
+                    unknown |= user
+                    continue
                 if has_read:
                     eligible |= user
+        scope = {
+            "eligible": eligible,
+            "unknown": unknown,
+        }
         if runtime_cache is not None:
-            runtime_cache[cache_key] = eligible
-        return eligible
+            runtime_cache[cache_key] = scope
+        return scope
 
     @api.model
     def _in_flight_reviews(self, company, runtime_cache=None, model=None):
@@ -279,15 +284,20 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
             company,
             runtime_cache,
         )
-        applicant_users = self._company_applicant_users(
+        applicant_scope = self._company_applicant_scope(
             company,
             model,
             runtime_cache,
         )
         all_user_ids = set(internal_users.ids)
-        applicant_ids = set(applicant_users.ids)
+        applicant_ids = set(applicant_scope["eligible"].ids)
+        unknown_ids = set(applicant_scope["unknown"].ids)
         if not applicant_ids:
-            return "applicant_exhausted"
+            return (
+                "runtime_dependent"
+                if unknown_ids
+                else "applicant_exhausted"
+            )
         pool_ids = {
             user_id
             for run in runs
@@ -357,7 +367,7 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                 elif saw_success and saw_owner_dependency:
                     return "runtime_dependent"
         if saw_success:
-            return (
+            outcome = (
                 "safe"
                 if not (
                     saw_adjacent_failure
@@ -366,13 +376,17 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                 )
                 else "runtime_dependent"
             )
-        if saw_adjacent_failure:
-            return "exhausted"
-        if saw_applicant_failure:
-            return "applicant_exhausted"
-        if saw_owner_dependency:
+        elif saw_adjacent_failure:
+            outcome = "exhausted"
+        elif saw_applicant_failure:
+            outcome = "applicant_exhausted"
+        elif saw_owner_dependency:
+            outcome = "runtime_dependent"
+        else:
+            outcome = "safe"
+        if unknown_ids and outcome in {"safe", "applicant_exhausted"}:
             return "runtime_dependent"
-        return "safe"
+        return outcome
 
     @api.model
     def diagnose(

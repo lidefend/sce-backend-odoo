@@ -503,6 +503,35 @@ INIT-DATA-04D-05 source and audit materials are bound to commit
 implementation bytes; PR integration remains subject to the separate
 exact-head remote checks.
 
+## INIT-DATA-04D-06 最终定点收口
+
+- D-12 的有效业务范围先对发布场景身份和当前维护安装场景身份取交集，再要求安装
+  声明在当前数据库存在可解析绑定，并经过公司场景、中心和菜单选择。只有发布与安装
+  不重合时，各层独立数量可以存在，但公司有效启用、用户授权和可交付数量均为零，
+  不返回 ready。D-07～D-11 的适用性统一消费该有效范围。
+- D-12 页面生产守卫现在同时拦截 `UiContractV2Handler.handle`、
+  `unified_page_contract_v2_assembler.assemble_unified_page_contract_v2` 以及
+  `ui_contract_v2` 模块中已经直接导入的同名函数引用。测试额外故意调用一次
+  `ui_contract_v2.assemble_unified_page_contract_v2`，确认守卫会记录调用并失败，
+  不再存在直接导入引用漏拦的覆盖缺口。
+- D-10 在财务、税务和会计场景均未启用时提前返回 `not_applicable`，不再查询
+  `account.account`、`account.journal` 或 `account.tax`。
+- 审批申请人的 ACL 探测异常单列为未确认集合，不进入已确认可读申请人，也不能
+  产生确定的 `safe` 或 `applicant_exhausted`。运行证据
+  `applicant_scope_acl_exception_unconfirmed=true` 证明异常保留为动态风险。
+- `enterprise_initialization_gap_register.csv` 新增 04D-06A～06E；04C 审批
+  缺口保持 11 CLOSED / 0 OPEN，不因本次资格异常修正重开。
+
+### Validation evidence
+
+| Result | Tool / evidence | Status |
+| --- | --- | --- |
+| Bundle product fact closure | `make ci.local.iteration`; receipt `.runtime/test-baseline/1797494166637488154/receipt.json` | PASS, 1 |
+| Approval audit unit | `make verify.init_data.approval_audit.unit` | PASS, 27 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; ACL exception unconfirmed, cleanup `removed` | PASS |
+| Approval audit generation | `make verify.init_data.approval_audit.static`; 11 CLOSED / 0 OPEN | PASS |
+| Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
+
 ## Completion status
 
 | Dimension | Status |

@@ -2744,6 +2744,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import (
             UiContractV2Handler,
         )
+        from odoo.addons.smart_core.handlers import (
+            ui_contract_v2 as ui_contract_handler,
+        )
         from odoo.addons.smart_construction_scene.models import (
             enterprise_initialization_diagnosis as scene_diagnosis,
         )
@@ -2920,7 +2923,20 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.env.invalidate_all()
 
         # Payment account is a document fact, not a company initialization fact.
-        finance_disabled = evaluate("D-10", ())
+        with patch.object(
+            type(self.env["account.account"]),
+            "search",
+            side_effect=AssertionError("unexpected account query"),
+        ), patch.object(
+            type(self.env["account.journal"]),
+            "search",
+            side_effect=AssertionError("unexpected journal query"),
+        ), patch.object(
+            type(self.env["account.tax"]),
+            "search",
+            side_effect=AssertionError("unexpected tax query"),
+        ):
+            finance_disabled = evaluate("D-10", ())
         self.assertEqual(finance_disabled["status"], "not_applicable")
         finance_enabled = evaluate(
             "D-10",
@@ -3008,12 +3024,25 @@ class TestScenarioDirectInitialization(TransactionCase):
             installed_index[menu_key].get("menu_id") or 0
         )
         self.assertGreater(current_menu_id, 0)
-        one_scene_installed = {
-            "schema": installed_surface.get("schema"),
-            "centers": deepcopy(installed_surface.get("centers") or []),
-            "scenarios": [deepcopy(project_scene)],
-            "runtime_scope": "maintained_draft",
-        }
+
+        def one_scene_surface(scene_key, runtime_scope):
+            scene = next(
+                row for row in installed_surface["scenarios"]
+                if row.get("key") == scene_key
+            )
+            return {
+                "schema": installed_surface.get("schema"),
+                "centers": deepcopy(
+                    installed_surface.get("centers") or []
+                ),
+                "scenarios": [deepcopy(scene)],
+                "runtime_scope": runtime_scope,
+            }
+
+        one_scene_installed = one_scene_surface(
+            "project.initiation",
+            "maintained_draft",
+        )
         one_scene_published = deepcopy(one_scene_installed)
         one_scene_published["runtime_scope"] = "published_release"
         stale_menu_id = (
@@ -3073,6 +3102,10 @@ class TestScenarioDirectInitialization(TransactionCase):
                 page_assembler,
                 "assemble_unified_page_contract_v2",
                 side_effect=forbid_page_production,
+            ), patch.object(
+                ui_contract_handler,
+                "assemble_unified_page_contract_v2",
+                side_effect=forbid_page_production,
             ):
                 result = evaluate_enterprise_initialization_domain(
                     self.env,
@@ -3101,6 +3134,68 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         self.assertEqual(
             published_not_installed["status"],
+            "not_configured",
+        )
+
+        published_finance_only = one_scene_surface(
+            "finance.payment_approval",
+            "published_release",
+        )
+        identity_mismatch = evaluate_scene(
+            installed=one_scene_installed,
+            published=published_finance_only,
+            selected={
+                "project.initiation",
+                "finance.payment_approval",
+            },
+            visible_menu_ids={current_menu_id},
+        )
+        mismatch_facts = facts(identity_mismatch)
+        self.assertEqual(
+            mismatch_facts["company_enabled_scenes"]["observed"],
+            0,
+        )
+        self.assertEqual(
+            mismatch_facts["authorized_scenes"]["observed"],
+            0,
+        )
+        self.assertEqual(
+            mismatch_facts["renderable_scenes"]["observed"],
+            {
+                "renderable": 0,
+                "runtime_dependent": 0,
+                "authorized": 0,
+            },
+        )
+        self.assertNotEqual(identity_mismatch["status"], "ready")
+
+        empty_published = {
+            "schema": installed_surface.get("schema"),
+            "centers": [],
+            "scenarios": [],
+            "runtime_scope": "published_release",
+        }
+        empty_published_result = evaluate_scene(
+            installed=one_scene_installed,
+            published=empty_published,
+            selected={"project.initiation"},
+            visible_menu_ids={current_menu_id},
+        )
+        empty_published_facts = facts(empty_published_result)
+        self.assertEqual(
+            empty_published_facts["authorized_scenes"]["observed"],
+            0,
+        )
+        self.assertEqual(
+            empty_published_facts["renderable_scenes"]["observed"],
+            {
+                "renderable": 0,
+                "runtime_dependent": 0,
+                "authorized": 0,
+            },
+        )
+        self.assertEqual(
+            empty_published_result["status"],
             "not_configured",
         )
 
@@ -3138,6 +3233,25 @@ class TestScenarioDirectInitialization(TransactionCase):
             facts(resolved_identity)["authorized_scenes"]["state"],
             "satisfied",
         )
+
+        guard_calls = []
+
+        def forbid_page_production(*args, **kwargs):
+            del args, kwargs
+            guard_calls.append("ui_contract_v2")
+            raise AssertionError("D-12 must not produce page contracts")
+
+        with patch.object(
+            ui_contract_handler,
+            "assemble_unified_page_contract_v2",
+            side_effect=forbid_page_production,
+        ):
+            with self.assertRaisesRegex(
+                AssertionError,
+                "D-12 must not produce page contracts",
+            ):
+                ui_contract_handler.assemble_unified_page_contract_v2({})
+        self.assertEqual(guard_calls, ["ui_contract_v2"])
 
         self.assertEqual(
             scene_model._action_renderability(SimpleNamespace(
@@ -5131,6 +5245,91 @@ class TestScenarioDirectInitialization(TransactionCase):
                             )
                         finally:
                             excluded_fixture.rollback()
+
+                with self.env.cr.savepoint() as acl_error_fixture:
+                    try:
+                        probe_company, members = scoped_company(
+                            "审批诊断 ACL 探测异常公司",
+                            "init_data_04d06_acl_error",
+                            ("A", "B"),
+                        )
+                        executive_group.write({
+                            "users": [(6, 0, [members["A"].id])],
+                        })
+                        contract_user_group.write({
+                            "users": [(6, 0, [members["A"].id])],
+                        })
+                        target_class = type(self.env[target_model])
+                        original_check_access_rights = (
+                            target_class.check_access_rights
+                        )
+
+                        def acl_probe(
+                            records,
+                            operation,
+                            raise_exception=False,
+                        ):
+                            if (
+                                operation == "read"
+                                and records.env.uid == members["B"].id
+                            ):
+                                raise RuntimeError(
+                                    "synthetic ACL probe failure"
+                                )
+                            return original_check_access_rights(
+                                records,
+                                operation,
+                                raise_exception=raise_exception,
+                            )
+
+                        with patch.object(
+                            target_class,
+                            "check_access_rights",
+                            new=acl_probe,
+                        ):
+                            applicant_scope = (
+                                Diagnostic._company_applicant_scope(
+                                    probe_company,
+                                    target_model,
+                                )
+                            )
+                            self.assertIn(
+                                members["A"],
+                                applicant_scope["eligible"],
+                            )
+                            self.assertNotIn(
+                                members["B"],
+                                applicant_scope["eligible"],
+                            )
+                            self.assertIn(
+                                members["B"],
+                                applicant_scope["unknown"],
+                            )
+                            result = Diagnostic.diagnose(
+                                Policy.browse(),
+                                model=target_model,
+                                company=probe_company,
+                                proposed_steps=[
+                                    step(
+                                        "ACL 异常单步骤",
+                                        "executive",
+                                        sequence=10,
+                                    ),
+                                ],
+                                approval_required=True,
+                                mode="single",
+                            )
+                        self.assertIn(
+                            "SINGLE_REVIEWER_APPLICANT_RISK",
+                            issue_codes(result),
+                        )
+                        self.assertNotIn(
+                            "APPLICANT_REVIEWER_EXHAUSTED",
+                            issue_codes(result),
+                        )
+                        self.assertEqual(result["counts"]["blocking"], 0)
+                    finally:
+                        acl_error_fixture.rollback()
 
             with self.subTest(
                 approval_diagnostic_case='amount_overlap_and_gap',
