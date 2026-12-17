@@ -12,7 +12,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 11081 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 11192 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7682 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
@@ -72,6 +72,7 @@ Generated from repository source files. This report is informational during the 
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
+| 1871 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1840 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1838 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
@@ -96,7 +97,6 @@ Generated from repository source files. This report is informational during the 
 | 1645 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1643 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
-| 1598 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
@@ -306,7 +306,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 11081 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 11192 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7682 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
@@ -366,6 +366,7 @@ Generated from repository source files. This report is informational during the 
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
+| 1871 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1840 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1838 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
@@ -385,7 +386,6 @@ Generated from repository source files. This report is informational during the 
 | 1684 | split_plan_required | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1679 | split_plan_required | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1665 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
-| 1654 | split_plan_required | Python source | `scripts/audit/test_approval_authority_audit.py` |
 
 ## Interpretation
 

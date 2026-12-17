@@ -197,7 +197,10 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 "已发布场景",
                 "satisfied" if published_keys else "missing",
                 len(published_keys),
-                "企业只能启用已经发布的产品场景。",
+                {
+                    "satisfied": "已发布产品场景可供交付。",
+                    "missing": "当前没有已发布场景，无法启用业务入口。",
+                },
                 "published runtime surface",
                 action_key="scenario.enablement",
             ),
@@ -206,7 +209,10 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 "已安装场景",
                 "satisfied" if installed_business_keys else "missing",
                 len(installed_business_keys),
-                "当前安装只提供实际存在的场景声明。",
+                {
+                    "satisfied": "当前安装包含可核对的业务场景声明。",
+                    "missing": "当前安装未提供可交付的业务场景声明。",
+                },
                 "maintained installed runtime surface",
                 action_key="scenario.enablement",
             ),
@@ -219,7 +225,13 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     else "satisfied" if enabled_keys else "missing"
                 ),
                 len(enabled_keys),
-                "当前公司尚未启用可办理业务场景。",
+                {
+                    "satisfied": "当前公司已启用可办理业务场景。",
+                    "missing": "当前公司尚未启用可办理业务场景。",
+                    "not_applicable": (
+                        "当前没有可发布的业务场景，无需启用。"
+                    ),
+                },
                 "sc.scene.company.enablement",
                 action_key="scenario.enablement",
             ),
@@ -232,7 +244,15 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     else "satisfied" if authorized_keys else "missing"
                 ),
                 len(authorized_keys),
-                "公司启用场景后，当前用户仍需获得对应入口授权。",
+                {
+                    "satisfied": "当前用户已获得已启用场景的入口授权。",
+                    "missing": (
+                        "公司启用场景后，当前用户仍需获得对应入口授权。"
+                    ),
+                    "not_applicable": (
+                        "当前公司尚未启用场景，暂不需要核对用户授权。"
+                    ),
+                },
                 "ir.ui.menu visible + company enablement",
                 action_key="scenario.enablement",
             ),
@@ -253,10 +273,19 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     "runtime_dependent": len(unproven_keys),
                     "authorized": len(authorized_keys),
                 },
-                (
-                    "场景必须解析到当前数据库中的有效 Action View，"
-                    "且客户端支持至少一个已解析视图；不为诊断生成页面契约。"
-                ),
+                {
+                    "satisfied": "当前用户已授权的场景均可交付。",
+                    "invalid": (
+                        "已授权场景没有可渲染的有效 Action View。"
+                    ),
+                    "runtime_dependent": (
+                        "部分已授权场景需要结合办理时视图解析，"
+                        "当前不能静态确认全部交付能力。"
+                    ),
+                    "not_applicable": (
+                        "当前用户没有已授权场景，暂不需要核对交付能力。"
+                    ),
+                },
                 "ir.actions.act_window.views + client capabilities",
                 action_key="scenario.enablement",
             ),

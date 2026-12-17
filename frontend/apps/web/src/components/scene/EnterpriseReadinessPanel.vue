@@ -161,6 +161,26 @@
                 </small>
               </article>
             </section>
+            <section
+              v-if="maintenanceActions.length"
+              class="enterprise-initialization__maintenance"
+              aria-label="日常配置维护"
+            >
+              <h5>日常配置维护</h5>
+              <div class="enterprise-initialization__actions">
+                <ScButton
+                  v-for="action in maintenanceActions"
+                  :key="`maintenance:${action.key}`"
+                  type="button"
+                  size="small"
+                  variant="secondary"
+                  :data-maintenance-action="action.target.action_xmlid"
+                  @click="$emit('openAction', action)"
+                >
+                  {{ action.label }}
+                </ScButton>
+              </div>
+            </section>
           </template>
         </template>
       </aside>
@@ -210,6 +230,13 @@ const domainGroups = computed(() => {
 const selectedDomainName = computed(() => (
   catalog.value?.domains.find(domain => domain.domain_id === selectedDomainId.value)?.label || ''
 ));
+const maintenanceActions = computed(() => {
+  if (!detail.value) return [];
+  const issueActionKeys = new Set(
+    detail.value.issues.flatMap(issue => issue.actions.map(action => action.key)),
+  );
+  return detail.value.actions.filter(action => !issueActionKeys.has(action.key));
+});
 
 </script>
 
@@ -251,6 +278,12 @@ const selectedDomainName = computed(() => (
 .enterprise-initialization__group,
 .enterprise-initialization__detail {
   margin-top: 18px;
+}
+.enterprise-initialization__maintenance {
+  margin-top: 16px;
+}
+.enterprise-initialization__maintenance h5 {
+  margin: 0;
 }
 .enterprise-initialization__domains,
 .enterprise-initialization__actions {

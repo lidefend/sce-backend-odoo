@@ -244,13 +244,26 @@ def _fact(
     label: str,
     state: str,
     observed: Any,
-    requirement: str,
+    requirement: str | dict[str, str],
     source_ref: str,
     *,
     action_key: str = "",
     observed_label: str = "",
     issue_title: str = "",
 ) -> dict[str, Any]:
+    if isinstance(requirement, dict):
+        requirement_text = str(requirement.get(state) or "").strip()
+        if not requirement_text:
+            raise ValueError(
+                "INITIALIZATION_FACT_REQUIREMENT_MISSING: %s:%s"
+                % (fact_id, state)
+            )
+    else:
+        requirement_text = str(requirement or "").strip()
+        if not requirement_text:
+            raise ValueError(
+                "INITIALIZATION_FACT_REQUIREMENT_MISSING: %s" % fact_id
+            )
     return {
         "fact_id": fact_id,
         "label": label,
@@ -258,7 +271,7 @@ def _fact(
         "state_label": FACT_STATE_LABELS[state],
         "observed": observed,
         "observed_label": observed_label or _observed_summary(observed),
-        "requirement": requirement,
+        "requirement": requirement_text,
         "source_ref": source_ref,
         "action_key": action_key,
         "issue_title": issue_title,
@@ -404,7 +417,10 @@ def _identity_domain(env, company) -> dict[str, Any]:
             "企业名称",
             "satisfied" if str(company.name or "").strip() else "invalid",
             str(company.name or ""),
-            "企业主体必须有名称。",
+            {
+                "satisfied": "企业主体名称已配置。",
+                "invalid": "企业主体必须有名称。",
+            },
             "res.company.name",
             action_key="enterprise.info",
         ),
@@ -413,7 +429,13 @@ def _identity_domain(env, company) -> dict[str, Any]:
             "公司币种",
             "satisfied" if getattr(company, "currency_id", False) else "invalid",
             bool(getattr(company, "currency_id", False)),
-            "公司必须绑定有效币种；该基础设置异常应由系统管理员修复。",
+            {
+                "satisfied": "当前公司已绑定有效币种。",
+                "invalid": (
+                    "公司必须绑定有效币种；"
+                    "该基础设置异常应由系统管理员修复。"
+                ),
+            },
             "res.company.currency_id",
             observed_label=(
                 str(company.currency_id.display_name)
@@ -431,7 +453,13 @@ def _identity_domain(env, company) -> dict[str, Any]:
                 else "invalid"
             ),
             str(getattr(company, "sc_default_payment_terms", "") or ""),
-            "默认付款条件应在受控系统参数中设置，用于新建采购、销售等业务单据。",
+            {
+                "satisfied": "默认付款条件已通过受控系统参数配置。",
+                "invalid": (
+                    "默认付款条件应在受控系统参数中设置，"
+                    "用于新建采购、销售等业务单据。"
+                ),
+            },
             "res.company.sc_default_payment_terms",
             action_key="system.parameters",
             observed_label=_selection_label(
@@ -446,7 +474,16 @@ def _identity_domain(env, company) -> dict[str, Any]:
             "成本事实来源",
             "satisfied" if cost_sources <= 1 else "invalid",
             cost_sources,
-            "成本台账可选择一个自动归集来源，也可以暂不自动归集；不能同时启用多个来源。",
+            {
+                "satisfied": (
+                    "成本台账来源配置符合规则，"
+                    "可以暂不自动归集或选择一个自动归集来源。"
+                ),
+                "invalid": (
+                    "成本台账不能同时启用多个自动归集来源；"
+                    "可选择一个来源或暂不自动归集。"
+                ),
+            },
             "res.company._check_single_cost_fact_authority",
             action_key="system.parameters",
             observed_label=_cost_source_label(company),
@@ -484,7 +521,10 @@ def _organization_domain(env, company) -> dict[str, Any]:
             "目标公司有效部门",
             "satisfied" if departments else "missing",
             len(departments),
-            "当前公司尚未建立部门；可按实际组织开始配置。",
+            {
+                "satisfied": "当前公司已建立组织部门。",
+                "missing": "当前公司尚未建立部门；可按实际组织开始配置。",
+            },
             "hr.department.company_id",
             action_key="organization.department",
         ),
@@ -493,7 +533,13 @@ def _organization_domain(env, company) -> dict[str, Any]:
             "部门层级与负责人归属",
             "not_applicable" if not departments else ("invalid" if invalid else "satisfied"),
             len(invalid),
-            "部门上级和负责人必须属于当前公司。",
+            {
+                "satisfied": "部门层级和负责人均属于当前公司。",
+                "invalid": "部门上级和负责人必须属于当前公司。",
+                "not_applicable": (
+                    "当前尚未建立部门，暂不需要核对部门层级与负责人。"
+                ),
+            },
             "hr.department.parent_id/manager_id",
             action_key="organization.department",
         ),
@@ -523,7 +569,12 @@ def _job_domain(env, company) -> dict[str, Any]:
             "目标公司有效岗位",
             "satisfied" if jobs else "missing",
             len(jobs),
-            "当前公司尚未建立岗位；标准安装不预制企业岗位。",
+            {
+                "satisfied": "当前公司已建立岗位。",
+                "missing": (
+                    "当前公司尚未建立岗位；标准安装不预制企业岗位。"
+                ),
+            },
             "hr.job.company_id",
             action_key="job.management",
         ),
@@ -532,7 +583,13 @@ def _job_domain(env, company) -> dict[str, Any]:
             "岗位所属部门",
             "not_applicable" if not jobs else ("invalid" if invalid else "satisfied"),
             len(invalid),
-            "岗位关联的部门必须属于当前公司。",
+            {
+                "satisfied": "岗位关联的部门均属于当前公司。",
+                "invalid": "岗位关联的部门必须属于当前公司。",
+                "not_applicable": (
+                    "当前尚未建立岗位，暂不需要核对岗位所属部门。"
+                ),
+            },
             "hr.job.department_id",
             action_key="job.management",
         ),
@@ -569,7 +626,10 @@ def _personnel_domain(env, company) -> dict[str, Any]:
             "有效员工档案",
             "satisfied" if employees else "missing",
             len(employees),
-            "当前公司尚未建立有效员工档案。",
+            {
+                "satisfied": "当前公司已有有效员工档案。",
+                "missing": "当前公司尚未建立有效员工档案。",
+            },
             "hr.employee.company_id/active",
             action_key="personnel.record",
         ),
@@ -578,7 +638,10 @@ def _personnel_domain(env, company) -> dict[str, Any]:
             "有效内部用户账号",
             "satisfied" if users else "missing",
             len(users),
-            "当前公司尚未建立启用的内部用户账号。",
+            {
+                "satisfied": "当前公司已有启用的内部用户账号。",
+                "missing": "当前公司尚未建立启用的内部用户账号。",
+            },
             "res.users.company_ids/active/share",
             action_key="user.management",
         ),
@@ -587,7 +650,10 @@ def _personnel_domain(env, company) -> dict[str, Any]:
             "员工与账号关联",
             "satisfied" if linked else "missing",
             len(linked),
-            "员工档案与有效内部账号之间尚未建立身份关联。",
+            {
+                "satisfied": "员工档案与有效内部账号已建立身份关联。",
+                "missing": "员工档案与有效内部账号之间尚未建立身份关联。",
+            },
             "hr.employee.user_id",
             action_key="personnel.record",
         ),
@@ -634,7 +700,13 @@ def _role_domain(env, company) -> dict[str, Any]:
                 "configured": len(configured_roles),
                 "published": len(roles),
             },
-            "企业角色必须启用并具有已发布版本后才能作为有效授权来源。",
+            {
+                "satisfied": "当前公司已有启用且已发布的企业角色。",
+                "missing": "当前公司尚未建立启用的企业角色。",
+                "invalid": (
+                    "已启用企业角色必须具有已发布版本后才能作为有效授权来源。"
+                ),
+            },
             "sc.business.role.current_version_id",
             action_key="business.role",
         ),
@@ -643,7 +715,13 @@ def _role_domain(env, company) -> dict[str, Any]:
             "有效人员角色分配",
             "satisfied" if assignments else "missing",
             len(assignments),
-            "标准角色存在不等于人员已获得授权；当前尚无有效的企业角色分配。",
+            {
+                "satisfied": "当前公司已有有效的企业角色人员分配。",
+                "missing": (
+                    "标准角色存在不等于人员已获得授权；"
+                    "当前尚无有效的企业角色分配。"
+                ),
+            },
             "sc.user.role.assignment + published role version",
             action_key="user.role.assignment",
         ),
@@ -727,7 +805,12 @@ def _approval_domain(env, company) -> dict[str, Any]:
                 "effective_not_enabled": len(effective_not_enabled),
                 "effective_enabled": len(enabled),
             },
-            "审批规则按企业需要启用；未启用审批规则的业务按原流程直接办理。",
+            {
+                "satisfied": (
+                    "审批规则按企业需要启用；"
+                    "未启用审批规则的业务按原流程直接办理。"
+                ),
+            },
             "sc.approval.policy",
             action_key="approval.policy",
         ),
@@ -743,7 +826,15 @@ def _approval_domain(env, company) -> dict[str, Any]:
                 "configured": configured_scopes,
                 "total": len(Policy.APPROVAL_SCOPE_GROUP_XMLIDS),
             },
-            "已启用审批规则所需的岗位必须在当前公司具有有效人员。",
+            {
+                "satisfied": "启用审批规则所需的岗位已配置有效人员。",
+                "missing": (
+                    "已启用审批规则所需的岗位必须在当前公司具有有效人员。"
+                ),
+                "not_applicable": (
+                    "当前未启用审批规则，无需配置审批岗位人员。"
+                ),
+            },
             "res.groups + res.users.company_ids",
             action_key="approval.scope",
         ),
@@ -756,7 +847,16 @@ def _approval_domain(env, company) -> dict[str, Any]:
                 else "invalid" if blocking_count else "satisfied"
             ),
             {"enabled": len(enabled), "blocking": blocking_count},
-            "已启用审批规则存在确定性配置问题，办理时无法形成有效审批链。",
+            {
+                "satisfied": "已启用审批规则能够形成有效审批链。",
+                "invalid": (
+                    "已启用审批规则存在确定性配置问题，"
+                    "办理时无法形成有效审批链。"
+                ),
+                "not_applicable": (
+                    "当前未启用审批规则，业务按原流程办理。"
+                ),
+            },
             "sc.approval.configuration.diagnostic",
             action_key="approval.policy",
         ),
@@ -769,7 +869,16 @@ def _approval_domain(env, company) -> dict[str, Any]:
                 else "not_applicable" if not enabled else "satisfied"
             ),
             {"dynamic_risks": dynamic_count},
-            "审批人可能依赖当前项目负责人、申请人回避或相邻步骤，具体资格在办理时重新裁决。",
+            {
+                "satisfied": "已启用审批规则当前不存在动态审批人风险。",
+                "runtime_dependent": (
+                    "审批人可能依赖当前项目负责人、申请人回避或相邻步骤，"
+                    "具体资格在办理时重新裁决。"
+                ),
+                "not_applicable": (
+                    "当前未启用审批规则，无需判断审批人动态资格。"
+                ),
+            },
             "sc.approval.configuration.diagnostic",
             action_key="approval.scope",
         ),
@@ -778,7 +887,13 @@ def _approval_domain(env, company) -> dict[str, Any]:
             "在途审批",
             "runtime_dependent" if in_flight_count else "satisfied",
             in_flight_count,
-            "在途审批保留原规则语义；本摘要不暴露无权查看的业务记录。",
+            {
+                "satisfied": "当前没有在途审批。",
+                "runtime_dependent": (
+                    "在途审批保留原规则语义；"
+                    "本摘要不暴露无权查看的业务记录。"
+                ),
+            },
             "tier.review",
             action_key="approval.policy",
         ),
@@ -907,10 +1022,13 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
             "全局基础字典",
             "satisfied" if global_rows else "not_applicable",
             len(global_rows),
-            (
-                "标准业务字典是已启用业务表单选择项的共同来源；"
-                "当前没有可用全局字典。"
-            ),
+            {
+                "satisfied": "全局基础字典已具备。",
+                "not_applicable": (
+                    "当前没有全局基础字典；"
+                    "只有在业务需要时才会形成字典要求。"
+                ),
+            },
             "sc.dictionary.scope_type=global",
             action_key="dictionary.manage",
         ),
@@ -919,7 +1037,10 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
             "当前公司字典覆盖",
             "not_applicable" if not company_rows else "satisfied",
             len(company_rows),
-            "当前公司可按业务需要覆盖全局字典。",
+            {
+                "satisfied": "当前公司已配置公司范围字典覆盖。",
+                "not_applicable": "当前公司使用通用字典范围，无需额外覆盖。",
+            },
             "sc.dictionary.scope_type=company",
             action_key="dictionary.manage",
         ),
@@ -928,7 +1049,12 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
             "角色范围字典",
             "not_applicable" if not role_rows else "satisfied",
             len(role_rows),
-            "角色范围字典仅对当前公司的有效角色交付。",
+            {
+                "satisfied": "当前公司已配置角色范围字典。",
+                "not_applicable": (
+                    "当前没有角色范围字典，继续使用通用字典范围。"
+                ),
+            },
             "sc.dictionary.scope_type=role",
             action_key="dictionary.manage",
         ),
@@ -950,9 +1076,16 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
                 "consumer_models": sorted(scope.get("models") or ()),
                 "consumer_fields": required_by_type,
             },
-            "仅按当前公司已启用业务模型引用的字典域检查；缺失类型：" + (
-                "、".join(missing_required) or "无"
-            ),
+            {
+                "satisfied": "当前已启用业务所需的业务字典均已具备。",
+                "missing": (
+                    "当前已启用业务仍有业务字典未配置；"
+                    "缺失类型：" + "、".join(missing_required)
+                ),
+                "not_applicable": (
+                    "当前未启用需要业务字典的业务，无需配置业务字典。"
+                ),
+            },
             "enabled native action model -> sc.dictionary field domain",
             action_key="dictionary.manage",
         ),
@@ -961,7 +1094,13 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
             "字典范围引用",
             "invalid" if dangling else "satisfied",
             len(dangling),
-            "公司或角色范围的字典必须声明范围标识，不能退化为全局数据。",
+            {
+                "satisfied": "字典范围引用完整。",
+                "invalid": (
+                    "公司或角色范围的字典必须声明范围标识，"
+                    "不能退化为全局数据。"
+                ),
+            },
             "sc.dictionary.scope_type/scope_ref",
             action_key="dictionary.manage",
         ),
@@ -1010,7 +1149,15 @@ def _cost_domain(env, company) -> dict[str, Any]:
             "成本科目体系",
             state(codes),
             len(codes),
-            "当前没有可用成本科目；应先建立成本科目或确认标准科目已安装。",
+            {
+                "satisfied": "成本科目体系已具备。",
+                "missing": (
+                    "当前企业已启用成本业务，但尚未建立成本科目。"
+                ),
+                "not_applicable": (
+                    "当前未启用成本业务，无需配置成本科目。"
+                ),
+            },
             "project.cost.code",
             action_key="cost.management",
         ),
@@ -1023,7 +1170,19 @@ def _cost_domain(env, company) -> dict[str, Any]:
                 else "satisfied" if cost_sources <= 1 else "invalid"
             ),
             cost_sources,
-            "成本台账可选择一个自动归集来源，也可以暂不自动归集；不能同时启用多个来源。",
+            {
+                "satisfied": (
+                    "成本台账来源配置符合规则，"
+                    "可以暂不自动归集或选择一个自动归集来源。"
+                ),
+                "invalid": (
+                    "成本台账不能同时启用多个自动归集来源；"
+                    "可选择一个来源或暂不自动归集。"
+                ),
+                "not_applicable": (
+                    "当前未启用成本业务，无需配置成本事实来源。"
+                ),
+            },
             "res.company._check_single_cost_fact_authority",
             action_key="system.parameters",
             observed_label=_cost_source_label(company),
@@ -1034,7 +1193,13 @@ def _cost_domain(env, company) -> dict[str, Any]:
             "预算类型声明",
             state(budget_types),
             len(budget_types),
-            "项目预算目标类型应来自现有模型声明。",
+            {
+                "satisfied": "预算类型声明已具备。",
+                "missing": "当前未发现预算类型声明。",
+                "not_applicable": (
+                    "当前未启用成本业务，无需核对预算类型。"
+                ),
+            },
             "project.budget.target_type",
             action_key="cost.management",
         ),
@@ -1098,7 +1263,16 @@ def _material_domain(env, company) -> dict[str, Any]:
             "材料分类",
             state(categories),
             len(categories),
-            "当前企业已启用物资业务，但尚未建立材料分类，将影响材料归类与查询。",
+            {
+                "satisfied": "当前已有可用的材料分类。",
+                "missing": (
+                    "当前企业已启用物资业务，但尚未建立材料分类，"
+                    "将影响材料归类与查询。"
+                ),
+                "not_applicable": (
+                    "当前未启用物资业务，无需配置材料分类。"
+                ),
+            },
             "product.category",
             action_key="material.category",
             observed_label="可用材料分类 %s 个" % len(categories),
@@ -1109,7 +1283,16 @@ def _material_domain(env, company) -> dict[str, Any]:
             "计量单位",
             state(units),
             len(units),
-            "当前企业已启用物资业务，但尚未配置计量单位，将影响材料数量、采购和库存计量。",
+            {
+                "satisfied": "当前已有可用的计量单位。",
+                "missing": (
+                    "当前企业已启用物资业务，但尚未配置计量单位，"
+                    "将影响材料数量、采购和库存计量。"
+                ),
+                "not_applicable": (
+                    "当前未启用物资业务，无需配置计量单位。"
+                ),
+            },
             "uom.uom",
             action_key="material.uom",
             observed_label="可用计量单位 %s 个" % len(units),
@@ -1120,7 +1303,16 @@ def _material_domain(env, company) -> dict[str, Any]:
             "仓库",
             stock_state(warehouses),
             len(warehouses),
-            "当前企业已启用库存管理，但尚未建立仓库，将影响材料入库、出库和调拨。",
+            {
+                "satisfied": "当前公司已有可用仓库。",
+                "missing": (
+                    "当前企业已启用库存管理，但尚未建立仓库，"
+                    "将影响材料入库、出库和调拨。"
+                ),
+                "not_applicable": (
+                    "当前未启用库存业务，无需配置仓库及库位。"
+                ),
+            },
             "stock.warehouse.company_id",
             action_key="stock.warehouse",
             observed_label="可用仓库 %s 个" % len(warehouses),
@@ -1131,7 +1323,16 @@ def _material_domain(env, company) -> dict[str, Any]:
             "内部库位",
             stock_state(locations),
             len(locations),
-            "当前企业已启用库存管理，但尚未建立内部库位，入库、出库和调拨无法定位库存。",
+            {
+                "satisfied": "当前公司已有可用内部库位。",
+                "missing": (
+                    "当前企业已启用库存管理，但尚未建立内部库位，"
+                    "入库、出库和调拨无法定位库存。"
+                ),
+                "not_applicable": (
+                    "当前未启用库存业务，无需配置仓库及库位。"
+                ),
+            },
             "stock.location.company_id/usage",
             action_key="stock.location",
             observed_label="可用内部库位 %s 个" % len(locations),
@@ -1142,7 +1343,16 @@ def _material_domain(env, company) -> dict[str, Any]:
             "材料档案",
             state(materials),
             len(materials),
-            "当前企业已启用物资业务，但尚未建立材料档案，将影响后续采购、入库和领用。",
+            {
+                "satisfied": "当前企业已有有效材料档案。",
+                "missing": (
+                    "当前企业已启用物资业务，但尚未建立材料档案，"
+                    "将影响后续采购、入库和领用。"
+                ),
+                "not_applicable": (
+                    "当前未启用物资业务，无需建立材料档案。"
+                ),
+            },
             "sc.material.catalog.company_id",
             action_key="material.catalog",
             observed_label="有效材料档案 %s 份" % len(materials),
@@ -1157,7 +1367,17 @@ def _material_domain(env, company) -> dict[str, Any]:
                 else "invalid" if invalid_materials else "satisfied"
             ),
             len(invalid_materials),
-            "每份材料档案必须具备库存单位、采购单位和原生产品身份。",
+            {
+                "satisfied": "材料档案的单位与原生产品绑定完整。",
+                "invalid": (
+                    "每份材料档案必须具备库存单位、采购单位和原生产品身份。"
+                ),
+                "not_applicable": (
+                    "当前未启用物资业务，无需核对材料绑定。"
+                    if not applicable
+                    else "当前尚无材料档案，暂不需要核对单位与原生产品绑定。"
+                ),
+            },
             "sc.material.catalog.uom_id/uom_po_id/product_id",
             action_key="material.catalog",
             observed_label="存在 %s 份材料缺少单位或原生产品绑定" % len(
@@ -1208,7 +1428,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 0,
                 "当前公司未启用财务、税务或会计业务。",
                 "enabled finance/tax/accounting business scene",
-                action_key="account.tax",
+                action_key="account.journal",
             ),
             _fact(
                 "taxes",
@@ -1217,7 +1437,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 0,
                 "当前公司未启用财务、税务或会计业务。",
                 "enabled finance/tax/accounting business scene",
-                action_key="account.journal",
+                action_key="account.tax",
             ),
             _fact(
                 "payment_terms",
@@ -1265,7 +1485,13 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "公司币种",
             "satisfied" if company.currency_id else "invalid",
             company.currency_id.display_name if company.currency_id else "",
-            "公司必须绑定有效币种；该基础设置异常应由系统管理员修复。",
+            {
+                "satisfied": "当前公司已绑定有效币种。",
+                "invalid": (
+                    "公司必须绑定有效币种；"
+                    "该基础设置异常应由系统管理员修复。"
+                ),
+            },
             "res.company.currency_id",
             observed_label=(
                 str(company.currency_id.display_name)
@@ -1279,7 +1505,10 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "当前公司会计科目",
             state(accounts),
             len(accounts),
-            "当前公司尚无可用会计科目，无法形成记账基础。",
+            {
+                "satisfied": "当前公司已有可用会计科目。",
+                "missing": "当前公司尚无可用会计科目，无法形成记账基础。",
+            },
             "account.account.company_id",
             action_key="account.chart",
             observed_label="可用会计科目 %s 个" % len(accounts),
@@ -1290,7 +1519,10 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "当前公司日记账",
             state(journals),
             len(journals),
-            "当前公司尚无可用日记账，无法形成实际记账入口。",
+            {
+                "satisfied": "当前公司已有可用日记账。",
+                "missing": "当前公司尚无可用日记账，无法形成实际记账入口。",
+            },
             "account.journal.company_id",
             action_key="account.journal",
             observed_label="可用日记账 %s 个" % len(journals),
@@ -1301,7 +1533,12 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "当前公司税配置",
             "not_applicable" if not taxes else "satisfied",
             len(taxes),
-            "没有税记录可能表示免税或未启用税务业务，不直接判为错误。",
+            {
+                "satisfied": "当前公司已有可用税配置。",
+                "not_applicable": (
+                    "当前未发现税配置；免税或未启用税务业务时无需额外配置。"
+                ),
+            },
             "account.tax.company_id",
             action_key="account.tax",
             observed_label="可用税配置 %s 个" % len(taxes),
@@ -1315,7 +1552,13 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 else "invalid"
             ),
             str(getattr(company, "sc_default_payment_terms", "") or ""),
-            "默认付款条件应在受控系统参数中设置，用于新建采购、销售等业务单据。",
+            {
+                "satisfied": "默认付款条件已通过受控系统参数配置。",
+                "invalid": (
+                    "默认付款条件应在受控系统参数中设置，"
+                    "用于新建采购、销售等业务单据。"
+                ),
+            },
             "res.company.sc_default_payment_terms",
             action_key="system.parameters",
             observed_label=_selection_label(
@@ -1423,7 +1666,13 @@ def _project_domain(env, company) -> dict[str, Any]:
             "当前公司项目经理资格",
             "satisfied" if managers else "runtime_dependent",
             len(managers),
-            "未配置固定项目经理时，项目创建服务仍按具体办理人资格回退，因此是办理时动态条件。",
+            {
+                "satisfied": "当前公司已有可用项目经理资格。",
+                "runtime_dependent": (
+                    "未配置固定项目经理时，项目创建服务仍按具体办理人资格回退，"
+                    "因此是办理时动态条件。"
+                ),
+            },
             "res.groups + res.users.company_ids",
             action_key="project.creation",
         ),
@@ -1432,7 +1681,10 @@ def _project_domain(env, company) -> dict[str, Any]:
             "项目阶段",
             "satisfied" if stages else "missing",
             len(stages),
-            "项目模型需要至少一个可用阶段。",
+            {
+                "satisfied": "项目阶段已具备。",
+                "missing": "项目模型需要至少一个可用阶段。",
+            },
             "project.project.stage",
             action_key="project.lifecycle",
         ),
@@ -1441,7 +1693,12 @@ def _project_domain(env, company) -> dict[str, Any]:
             "项目阶段要求",
             "not_applicable" if not requirements else "satisfied",
             len(requirements),
-            "没有额外阶段要求表示采用模型默认流程，不判为缺失。",
+            {
+                "satisfied": "当前已配置额外的项目阶段要求。",
+                "not_applicable": (
+                    "当前未配置额外阶段要求，采用模型默认流程。"
+                ),
+            },
             "sc.project.stage.requirement.item",
             action_key="project.stage.requirements",
         ),
@@ -1450,7 +1707,13 @@ def _project_domain(env, company) -> dict[str, Any]:
             "已有项目",
             "satisfied" if projects else "missing",
             len(projects),
-            "项目业务已启用但尚无项目数据时记为尚未配置，不判为配置错误。",
+            {
+                "satisfied": "项目业务已有项目数据。",
+                "missing": (
+                    "项目业务已启用但尚无项目数据时记为尚未配置，"
+                    "不判为配置错误。"
+                ),
+            },
             "project.project.company_id",
             action_key="project.creation",
         ),
@@ -1466,7 +1729,15 @@ def _project_domain(env, company) -> dict[str, Any]:
                 "projects": len(projects),
                 "without_manager": len(projects_without_manager),
             },
-            "项目负责人/经理属于项目业务事实，由创建或后续办理维护。",
+            {
+                "satisfied": "已有项目均已设置负责人或项目经理。",
+                "runtime_dependent": (
+                    "已有项目尚未设置负责人；应在项目创建或后续办理中维护。"
+                ),
+                "not_applicable": (
+                    "当前尚无项目，暂不需要核对项目负责人覆盖。"
+                ),
+            },
             "project.project.manager_id/user_id",
             action_key="project.lifecycle",
         ),
@@ -1524,6 +1795,8 @@ def _domain_result(
     actions = []
     seen_actions = set()
     for fact in facts:
+        if fact["state"] == "not_applicable":
+            continue
         for action in actions_by_key.get(fact.get("action_key") or "", []):
             if action["key"] in seen_actions:
                 continue

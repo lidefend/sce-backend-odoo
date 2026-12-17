@@ -2179,6 +2179,25 @@ class TestScenarioDirectInitialization(TransactionCase):
                     fact["observed_label"],
                     (domain_id, fact["fact_id"]),
                 )
+                if fact["state"] == "satisfied":
+                    self.assertNotIn(
+                        "尚未",
+                        fact["requirement"],
+                        (domain_id, fact["fact_id"], fact["state"]),
+                    )
+                if fact["state"] == "runtime_dependent":
+                    self.assertTrue(
+                        any(
+                            token in fact["requirement"]
+                            for token in (
+                                "办理",
+                                "动态",
+                                "具体",
+                                "保留",
+                            )
+                        ),
+                        (domain_id, fact["fact_id"], fact["requirement"]),
+                    )
                 if isinstance(fact["observed"], dict):
                     for raw_key in fact["observed"]:
                         self.assertNotIn(
@@ -2208,6 +2227,16 @@ class TestScenarioDirectInitialization(TransactionCase):
                     {action["key"] for action in issue["actions"]},
                     {action["key"] for action in result["actions"]},
                 )
+            if domain_id == "D-06":
+                execution_fact = next(
+                    fact for fact in result["facts"]
+                    if fact["fact_id"] == "approval_execution"
+                )
+                if execution_fact["state"] == "not_applicable":
+                    self.assertEqual(
+                        execution_fact["requirement"],
+                        "当前未启用审批规则，业务按原流程办理。",
+                    )
             self.assertIn(result["status"], {
                 "ready",
                 "not_configured",
@@ -2410,10 +2439,29 @@ class TestScenarioDirectInitialization(TransactionCase):
                     authorized_actions("D-01"),
                 )
                 self.assertIn(
-                    "smart_construction_core."
-                    "action_sc_product_system_parameter_v1",
-                    authorized_actions("D-08"),
+                    "smart_construction_core.action_sc_approval_policy",
+                    authorized_actions("D-06"),
                 )
+                self.assertEqual(
+                    authorized_actions("D-08"),
+                    set(),
+                    "actions owned only by not-applicable facts must not be delivered",
+                )
+                diagnosis_model = self.env[
+                    "sc.enterprise.initialization.diagnosis"
+                ]
+                with patch.object(
+                    type(diagnosis_model),
+                    "_company_business_scope",
+                    return_value={
+                        "scene_keys": ("supply.inventory",),
+                        "models": (),
+                    },
+                ):
+                    material_actions = authorized_actions(
+                        "D-09",
+                        setup_env,
+                    )
                 self.assertLessEqual(
                     {
                         "product.product_category_action_form",
@@ -2423,7 +2471,35 @@ class TestScenarioDirectInitialization(TransactionCase):
                         "smart_construction_core."
                         "action_sc_material_product_template",
                     },
-                    authorized_actions("D-09", setup_env),
+                    material_actions,
+                )
+                with patch.object(
+                    type(diagnosis_model),
+                    "_company_business_scope",
+                    return_value={
+                        "scene_keys": ("finance.payment_approval",),
+                        "models": (),
+                    },
+                ):
+                    finance_result = (
+                        evaluate_enterprise_initialization_domain(
+                            setup_env,
+                            "D-10",
+                            company,
+                            allowed=True,
+                        )
+                    )
+                finance_facts = {
+                    fact["fact_id"]: fact
+                    for fact in finance_result["facts"]
+                }
+                self.assertEqual(
+                    finance_facts["journals"]["action_key"],
+                    "account.journal",
+                )
+                self.assertEqual(
+                    finance_facts["taxes"]["action_key"],
+                    "account.tax",
                 )
                 self.assertLessEqual(
                     {
@@ -2431,11 +2507,13 @@ class TestScenarioDirectInitialization(TransactionCase):
                         "action_sc_account_chart_foundation",
                         "smart_construction_core."
                         "action_sc_account_journal_foundation",
-                        "account.action_tax_form",
                         "smart_construction_core."
                         "action_sc_product_system_parameter_v1",
                     },
-                    authorized_actions("D-10", setup_env),
+                    {
+                        action["target"]["action_xmlid"]
+                        for action in finance_result["actions"]
+                    },
                 )
                 before_jobs = evaluate_enterprise_initialization_domain(
                     authorized_env,
@@ -3366,6 +3444,16 @@ class TestScenarioDirectInitialization(TransactionCase):
         # Material business with no catalog is not configured, not inapplicable.
         material_disabled = evaluate("D-09", ())
         self.assertEqual(material_disabled["status"], "not_applicable")
+        material_disabled_facts = facts(material_disabled)
+        self.assertEqual(
+            material_disabled_facts["warehouses"]["requirement"],
+            "当前未启用库存业务，无需配置仓库及库位。",
+        )
+        self.assertEqual(
+            material_disabled_facts["internal_locations"]["requirement"],
+            "当前未启用库存业务，无需配置仓库及库位。",
+        )
+        self.assertEqual(material_disabled["actions"], [])
         with self.env.cr.savepoint() as material_fixture:
             try:
                 self.env["sc.material.catalog"].sudo().search([
@@ -3397,8 +3485,21 @@ class TestScenarioDirectInitialization(TransactionCase):
                     "not_applicable",
                 )
                 self.assertEqual(
+                    procurement_facts["warehouses"]["requirement"],
+                    "当前未启用库存业务，无需配置仓库及库位。",
+                )
+                self.assertEqual(
                     procurement_facts["material_catalog"]["state"],
                     "missing",
+                )
+                self.assertFalse(
+                    {
+                        "stock.action_warehouse_form",
+                        "stock.action_location_form",
+                    }.intersection(
+                        action["target"]["action_xmlid"]
+                        for action in procurement_only["actions"]
+                    )
                 )
             finally:
                 material_fixture.rollback()
@@ -3420,6 +3521,16 @@ class TestScenarioDirectInitialization(TransactionCase):
         ):
             finance_disabled = evaluate("D-10", ())
         self.assertEqual(finance_disabled["status"], "not_applicable")
+        finance_disabled_facts = facts(finance_disabled)
+        self.assertEqual(
+            finance_disabled_facts["journals"]["action_key"],
+            "account.journal",
+        )
+        self.assertEqual(
+            finance_disabled_facts["taxes"]["action_key"],
+            "account.tax",
+        )
+        self.assertEqual(finance_disabled["actions"], [])
         finance_enabled = evaluate(
             "D-10",
             {"finance.payment_approval"},

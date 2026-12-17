@@ -11,6 +11,7 @@
     "docs/ops/iterations/init_data_05a_05b_20261217.md",
     "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
     "addons/smart_construction_core/models/support/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
     "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
     "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
@@ -58,6 +59,7 @@
       "inputs": [
         "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_core/models/support/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
       ],
@@ -116,10 +118,10 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Publish the verified 05A/05B candidate through make pr.push, create the review PR, and read the exact-head required checks before merge.",
+  "next_exact_step": "Run final local iteration for INIT-DATA-05AB-R1, amend the candidate on the same branch, push PR #1285, and read the new exact-head required checks.",
   "id": "INIT-DATA-05A-05B-20261217",
   "branch": "feature/init-data-05a-05b-enterprise-readiness-20261217",
-  "status": "verification_pending",
+  "status": "active",
   "goal": ".agent/goals/INIT-DATA-05A-05B-20261217.yaml",
   "record": "docs/ops/iterations/init_data_05a_05b_20261217.md"
 }
