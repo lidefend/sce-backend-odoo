@@ -4,6 +4,9 @@ from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
+_CONTRIBUTION_FACT_TYPES = frozenset((
+    "social_person_registration", "social_registration", "provident_fund_registration",
+))
 _PAYROLL_STATE_TOKEN = object()
 _SALARY_PAYMENT_STATE_TOKEN = object()
 _SALARY_PAYMENT_SUMMARY_TOKEN = object()
@@ -16,6 +19,21 @@ class ScHrPayrollDocument(models.Model):
     _order = "period_year desc, period_month desc, business_date desc, id desc"
 
     fact_type = fields.Selection(default=False)
+
+    sc_show_payroll_submit = fields.Boolean(compute="_compute_payroll_workflow_visibility")
+    sc_show_payroll_manage = fields.Boolean(compute="_compute_payroll_workflow_visibility")
+
+    @api.depends("fact_type")
+    @api.depends_context("uid")
+    def _compute_payroll_workflow_visibility(self):
+        user = self.env.user
+        is_project_manager = user.has_group("smart_construction_core.group_sc_cap_project_manager")
+        is_initiator = user.has_group("smart_construction_core.group_sc_cap_business_initiator")
+        is_industry_config = user.has_group("smart_construction_core.group_sc_cap_config_admin")
+        for record in self:
+            manages_contributions = is_industry_config and record.fact_type in _CONTRIBUTION_FACT_TYPES
+            record.sc_show_payroll_submit = is_project_manager or is_initiator or manages_contributions
+            record.sc_show_payroll_manage = is_project_manager or manages_contributions
 
     def _selection_fact_type(self):
         return [
@@ -472,6 +490,15 @@ class ScHrPayrollDocument(models.Model):
             and salary_records
         ):
             raise UserError(_("项目薪资已付款金额必须由薪资发放登记汇总，不能直接修改。"))
+        if not self.env.su and "fact_type" in vals:
+            reclassified = self.filtered(lambda record: record.fact_type != vals["fact_type"])
+            if reclassified:
+                # The native write checks the source fact. A reclassification
+                # must also be authorized for the resulting fact.
+                with self.env.cr.savepoint():
+                    result = super().write(vals)
+                    reclassified.check_access_rule("write")
+                return result
         return super().write(vals)
 
 

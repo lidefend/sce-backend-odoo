@@ -2,6 +2,7 @@
 """Static guard for administration-center P1 wave-one navigation."""
 from __future__ import annotations
 
+import ast
 import csv
 import re
 import sys
@@ -13,6 +14,7 @@ WAVE = ROOT / "addons/smart_construction_core/views/menu_product_administration_
 OFFICE_DOCUMENT_VIEWS = WAVE.parent / "core/office_admin_document_views.xml"
 COMPLETION = WAVE.parent / "menu_product_contract_completion_v1.xml"
 MODEL_ACCESS = WAVE.parent.parent / "security/ir.model.access.csv"
+RECORD_RULES = MODEL_ACCESS.with_name("sc_record_rules.xml")
 MANIFEST = ROOT / "addons/smart_construction_core/__manifest__.py"
 ADMIN_PARENT = "smart_construction_core.menu_sc_hr_admin_center"
 PAYROLL_ACTION_GROUPS = frozenset(
@@ -57,6 +59,30 @@ def validate_office_asset_access() -> list[str]:
     return []
 
 
+def validate_social_fund_access() -> list[str]:
+    action = ET.parse(COMPLETION).find(".//record[@id='action_sc_product_social_fund_v1']")
+    rule = ET.parse(RECORD_RULES).find(".//record[@id='rule_sc_industry_config_social_fund']")
+    group = "smart_construction_core.group_sc_cap_config_admin"
+    if action is None or rule is None or _action_groups(action) != {group}:
+        return ["社保公积 requires the industry configuration action and fact scope"]
+    action_fields = _fields(action)
+    rule_fields = _fields(rule)
+    group_field = rule.find("field[@name='groups']")
+    if (action_fields.get("res_model") != "sc.hr.payroll.document"
+            or rule.find("field[@name='model_id']").get("ref") != "model_sc_hr_payroll_document"
+            or set(re.findall(r"ref\('([^']+)'\)", group_field.get("eval", ""))) != {group}
+            or ast.literal_eval(action_fields["domain"]) != ast.literal_eval(rule_fields["domain_force"])
+            or rule.find("field[@name='perm_unlink']").get("eval") != "False"):
+        return ["社保公积 record rule must preserve the action's contribution scope"]
+    with MODEL_ACCESS.open(encoding="utf-8", newline="") as access_file:
+        access = [row for row in csv.DictReader(access_file)
+                  if row["model_id:id"] == "model_sc_hr_payroll_document" and row["group_id:id"] == group]
+    operations = ("perm_read", "perm_write", "perm_create", "perm_unlink")
+    if len(access) != 1 or tuple(access[0][key] for key in operations) != ("1", "1", "1", "0"):
+        return ["社保公积 requires scoped read, write and create access"]
+    return []
+
+
 def validate_payroll_action_groups(node: ET.Element | None) -> list[str]:
     if node is None:
         return ["工资薪酬 action is required"]
@@ -70,7 +96,7 @@ def validate_payroll_action_groups(node: ET.Element | None) -> list[str]:
 
 
 def validate() -> list[str]:
-    errors = validate_office_asset_access()
+    errors = validate_office_asset_access() + validate_social_fund_access()
     if "'views/menu_product_administration_wave1.xml'" not in MANIFEST.read_text(encoding="utf-8"):
         errors.append("administration wave must be loaded by the industry module")
     root = ET.parse(WAVE).getroot()

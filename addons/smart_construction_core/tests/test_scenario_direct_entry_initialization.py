@@ -1430,9 +1430,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         with self.env.cr.savepoint() as report_fixture:
             self._assert_installed_labor_report_source_navigation()
             report_fixture.rollback()
-        with self.env.cr.savepoint() as office_fixture:
+        with self.env.cr.savepoint() as administration_fixture:
             self._assert_installed_office_asset_lifecycle()
-            office_fixture.rollback()
+            administration_fixture.rollback()
         with self.env.cr.savepoint() as intake_fixture:
             self._assert_installed_project_intake_scene()
             intake_fixture.rollback()
@@ -8761,6 +8761,86 @@ class TestScenarioDirectInitialization(TransactionCase):
             manager_env[asset._name].browse(asset.id).write({"custodian_id": foreign_custodian.id})
         self.assertFalse(asset.custodian_id)
         self.assertEqual(read()["dataContract"]["mainData"]["status"], "available")
+        self._assert_installed_social_fund_scope(manager_env, config_env, foreign_company)
+
+    def _assert_installed_social_fund_scope(self, manager_env, config_env, foreign_company):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_native_scene_rows,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+
+        payroll = manager_env["sc.hr.payroll.document"]
+        contributions = payroll.create([
+            {"fact_type": "social_person_registration", "employee_name": "Synthetic enrollment"},
+            {"fact_type": "social_registration"},
+            {"fact_type": "provident_fund_registration", "employee_name": "Synthetic contributor",
+             "period_year": 2026, "period_month": 10, "payer_unit": "Synthetic payer",
+             "provident_fund_account": "FUND-TEST", "provident_fund_base": 5000},
+        ])
+        provident = contributions.filtered(lambda record: record.fact_type == "provident_fund_registration")
+        salary = self.env[payroll._name].create({
+            "fact_type": "salary_registration", "company_id": manager_env.company.id,
+        })
+        foreign = self.env[payroll._name].create({
+            "fact_type": "provident_fund_registration", "company_id": foreign_company.id,
+        })
+        listing = ApiDataHandler(manager_env).run(payload={"params": {
+            "op": "list", "model": payroll._name, "fields": ["id", "fact_type"],
+            "domain": [("id", "in", [*contributions.ids, salary.id, foreign.id])],
+        }})
+        self.assertIsInstance(listing, tuple, listing)
+        self.assertEqual({row["id"] for row in listing[0]["records"]}, set(contributions.ids))
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            payroll.create({"fact_type": "salary_registration"})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            provident.write({"fact_type": "salary_registration"})
+        self.assertEqual(provident.fact_type, "provident_fund_registration")
+
+        menu_xmlid = "smart_construction_core.menu_sc_product_social_fund_v1"
+        menu = self.env.ref(menu_xmlid)
+        action_id = menu.action.id
+        scene_key = f"entry.{menu_xmlid}"
+        self.assertIn((menu.id, action_id), published_native_scene_rows(published_route_authority(manager_env), scene_key))
+        self.assertFalse(published_native_scene_rows(published_route_authority(config_env), scene_key))
+
+        def read():
+            result = UiContractV2Handler(manager_env, su_env=self.env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract", "scene_key": scene_key, "record_id": provident.id,
+                    "render_profile": "edit", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                },
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), result.get("error"))
+            self.assertEqual(result["data"]["dataContract"]["mainData"]["id"], provident.id)
+            return result["data"]
+
+        for name, previous, expected in (
+            ("action_submit", "draft", "in_progress"),
+            ("action_done", "in_progress", "done"),
+        ):
+            contract = read()
+            self.assertEqual(contract["dataContract"]["mainData"]["state"], previous)
+            [rule] = [
+                rule for rule in contract["actionContract"]["actionRuleList"]
+                if (rule.get("button") or {}).get("name") == name
+            ]
+            result = ExecuteButtonHandler(manager_env).run(payload={
+                "meta": {"scene_key": scene_key, "action_id": action_id, "menu_id": menu.id},
+                "params": {"model": payroll._name, "res_id": provident.id, "button": {
+                    "name": name, "type": "object", "execution_scope": "record",
+                    "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
+                    "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
+                }},
+            })
+            self.assertTrue(result.get("ok"), result)
+            self.assertEqual(provident.state, expected)
+        self.assertEqual(read()["dataContract"]["mainData"]["state"], "done")
 
     def _assert_installed_project_intake_scene(self):
         import logging

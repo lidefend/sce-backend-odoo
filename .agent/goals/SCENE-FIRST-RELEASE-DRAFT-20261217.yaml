@@ -21,7 +21,8 @@
       "Message notification source-document navigation",
       "Labor and subcontract report source-document navigation",
       "Office asset entry and native assignment lifecycle",
-      "Offline office asset acceptance declaration and native menu evidence admission"
+      "Offline office asset acceptance declaration and native menu evidence admission",
+      "Social contribution and provident fund records on the payroll model"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -32,11 +33,13 @@
       "addons/smart_construction_core/data/capability_acceptance_contracts_v1.json",
       "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
       "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+      "addons/smart_construction_core/models/core/hr_payroll_document.py",
       "addons/smart_construction_core/models/core/project_core.py",
       "addons/smart_construction_core/models/projection/labor_subcontract_report.py",
       "addons/smart_construction_core/models/support/mail_notification_product.py",
       "addons/smart_construction_core/models/support/office_asset.py",
       "addons/smart_construction_core/security/ir.model.access.csv",
+      "addons/smart_construction_core/security/sc_record_rules.xml",
       "addons/smart_construction_core/services/payment_request_action_projection.py",
       "addons/smart_construction_core/services/payment_request_work_item_service.py",
       "addons/smart_construction_core/static/src/config/domain_nav_map.js",
@@ -46,6 +49,7 @@
       "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
       "addons/smart_construction_core/tests/test_runtime_user_management.py",
       "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
       "addons/smart_construction_core/views/core/office_admin_document_views.xml",
       "addons/smart_construction_core/views/core/project_views.xml",
       "addons/smart_construction_core/views/menu.xml",
@@ -95,7 +99,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Validate office asset acceptance metadata against the exact native office-asset menu and action for preview and standard without issuing qualification receipts.",
+    "next_exact_step": "Verify the scoped social fund entry and native contribution handling, distinguish payroll and foreign company records in the single installed-facts selector.",
     "supporting_layers": [
       "P1",
       "P4"
