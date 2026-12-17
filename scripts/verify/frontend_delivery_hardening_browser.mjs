@@ -1923,12 +1923,18 @@ async function verifyNativePaymentCreate(page, target, fixture) {
     op: 'read', model: 'payment.request', ids: [recordId],
     fields: ['id', 'type', 'state', 'amount', 'project_id', 'contract_id', 'outflow_line_ids'],
   });
-  const record = read.records?.find((row) => Number(row.id) === recordId);
+  const readData = successfulIntentData(read.status, read.body, 'read back native payment');
+  const record = readData.records?.find((row) => Number(row.id) === recordId);
   check(record?.state === 'draft' && record.type === 'pay' && Number(record.amount) === 31
     && Number(relationId(record.project_id)) === fixture.project_id
     && Number(relationId(record.contract_id)) === fixture.contract_id
     && Array.isArray(record.outflow_line_ids) && record.outflow_line_ids.length === 0,
-  'saved native payment readback differs');
+  `saved native payment readback differs: ${JSON.stringify({
+    found: Boolean(record), state: record?.state, type: record?.type, amount: record?.amount,
+    project_matches: Number(relationId(record?.project_id)) === fixture.project_id,
+    contract_matches: Number(relationId(record?.contract_id)) === fixture.contract_id,
+    line_count: Array.isArray(record?.outflow_line_ids) ? record.outflow_line_ids.length : null,
+  })}`);
   fs.writeFileSync(path.join(OUT, 'native-payment-create.json'), `${JSON.stringify({
     schema: 'native-payment-create/v1', git_sha: process.env.GIT_SHA, result: 'PASS',
     checks: ['list_create', 'linked_create', 'single_initialization', 'native_rows',
