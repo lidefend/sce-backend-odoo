@@ -1,0 +1,208 @@
+"""Opt-in P4 evidence for the shared Intent runtime on an installed synthetic database."""
+
+from contextlib import ExitStack
+from copy import deepcopy
+import json
+import logging
+from unittest.mock import patch
+
+from odoo import Command
+from odoo.tests.common import tagged
+
+from odoo.addons.smart_core.core.extension_loader import (
+    handlers_for_env,
+    resolve_extension_modules,
+)
+from odoo.addons.smart_core.core.http_result_policy import normalize_result_shape
+from odoo.addons.smart_core.core.intent_operation_policy import policy_for_handler
+from odoo.addons.smart_core.core.intent_surface_builder import IntentSurfaceBuilder
+from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
+from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from odoo.addons.smart_core.security.intent_authorization import handler_group_decision
+
+from .business_case import BusinessTransactionCase
+
+_logger = logging.getLogger(__name__)
+
+
+def typed(value):
+    """Keep Python types when serializing the arguments and result of native ORM."""
+    if isinstance(value, dict):
+        return {"dict": [[typed(key), typed(item)] for key, item in sorted(value.items(), key=lambda pair: repr(pair[0]))]}
+    if isinstance(value, (list, tuple)):
+        return {type(value).__name__: [typed(item) for item in value]}
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return {type(value).__name__: value}
+    return {type(value).__name__: str(value)}
+
+
+@tagged("-standard", "-at_install", "post_install", "intent_runtime_first_batch")
+class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.finance = cls._actor("finance", "smart_construction_core.group_sc_role_finance_user", "account.group_account_user")
+        cls.manager = cls._actor("project_manager", "smart_construction_core.group_sc_role_project_manager")
+        cls.finance_manager = cls._actor("finance_manager", "smart_construction_core.group_sc_role_finance_manager")
+        cls.project = cls.env["project.project"].create({"name": "IR synthetic project", "company_id": cls.env.company.id})
+        cls.partner = cls.env["res.partner"].create({"name": "IR synthetic supplier", "supplier_rank": 1})
+        cls.contract = cls.env["construction.contract"].create({
+            "subject": "IR synthetic contract", "type": "in",
+            "project_id": cls.project.id, "partner_id": cls.partner.id,
+        })
+        cls.payment = cls.env["payment.request"].create({
+            "type": "pay", "contract_id": cls.contract.id, "amount": 100,
+        })
+        cls.cancelled = cls.payment.copy()
+        cls.cancelled.with_user(cls.finance_manager).action_cancel()
+        cls.journal = cls.env["account.journal"].create({
+            "name": "IR synthetic journal", "code": "IR01", "type": "general",
+            "company_id": cls.env.company.id,
+        })
+
+    @classmethod
+    def _actor(cls, suffix, *groups):
+        return cls.env["res.users"].with_context(no_reset_password=True).create({
+            "name": f"IR synthetic {suffix}", "login": f"ir-runtime-{suffix}",
+            "company_id": cls.env.company.id, "company_ids": [Command.set(cls.env.company.ids)],
+            "groups_id": [Command.set([cls.env.ref(xmlid).id for xmlid in (
+                "base.group_user", "smart_core.group_smart_core_data_operator", *groups,
+            )])],
+        })
+
+    def _business_snapshot(self):
+        self.env.flush_all()
+        self.env.cr.execute("""
+            SELECT
+                (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM payment_request p WHERE company_id = %s),
+                (SELECT jsonb_agg(to_jsonb(m) ORDER BY m.id) FROM account_move m WHERE company_id = %s),
+                (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.id) FROM account_move_line l WHERE company_id = %s)
+        """, self.env.company.ids * 3)
+        return self.env.cr.fetchone()
+
+    def _observe(self, params, format_request):
+        actor = self.env["payment.request"].with_user(self.finance).env
+        payload = deepcopy(params) | format_request
+        model_names = [params["model"]]
+        if "child_onchange" in params or "child_initialization" in params:
+            model_names.append("account.move.line")
+        observations = {"native": [], "defaults": [], "authorizations": 0}
+
+        def traced(model_class, name, label):
+            original = getattr(model_class, name)
+
+            def record(records, *args, **kwargs):
+                entry = {"model": records._name, "ids": records.ids, "args": typed(args), "kwargs": typed(kwargs)}
+                observations[label].append(entry)
+                result = original(records, *args, **kwargs)
+                entry["result"] = typed(result)
+                return result
+            return record
+
+        state_before = self._business_snapshot()
+        with ExitStack() as stack:
+            for name in model_names:
+                model_class = type(actor[name])
+                for method, label in (("onchange", "native"), ("default_get", "defaults")):
+                    stack.enter_context(patch.object(model_class, method, traced(model_class, method, label)))
+            read_authority = ApiOnchangeHandler._read_onchange_authorization
+
+            def read(handler, *args, **kwargs):
+                observations["authorizations"] += 1
+                return read_authority(handler, *args, **kwargs)
+
+            stack.enter_context(patch.object(ApiOnchangeHandler, "_read_onchange_authorization", read))
+            reply = normalize_result_shape(
+                UiContractV2Handler(actor).execute_intent("api.onchange", payload={"params": payload})
+            )
+        self.assertEqual(state_before, self._business_snapshot(), "native onchange persisted a business change")
+        observations.update(
+            requested_patch=ApiOnchangeHandler._wants_v2_patch(payload),
+            returned_patch="unified_page_patch_v2" in reply,
+            widget_status=reply.get("unified_page_patch_v2", {}).get("statusPatch", {}).get("widgetStatus", []),
+            ok=reply.get("ok"),
+            error=reply.get("error"),
+            business_result=typed(reply.get("data")),
+            persisted_business_changes=0,
+        )
+        return observations
+
+    def test_installed_onchange_response_format_differential(self):
+        view = self.env.ref("smart_construction_core.view_payment_request_form")
+        root = {"model": "payment.request", "view_id": view.id}
+        edit = {**root, "res_id": self.payment.id}
+        context_default = {"default_project_id": self.project.id, "default_type": "pay"}
+        amount = {"values": {"amount": 103.25}, "changed_fields": ["amount"]}
+        child = {
+            "model": "account.move",
+            "values": {"move_type": "entry", "journal_id": self.journal.id,
+                       "company_id": self.env.company.id, "currency_id": self.env.company.currency_id.id},
+            "changed_fields": [],
+            "child_onchange": {"field": "line_ids", "fields": ["debit", "credit", "amount_currency"],
+                               "values": {"debit": 21.5, "credit": 0.0, "amount_currency": 0.0},
+                               "changed_fields": ["debit"], "record_id": 0},
+        }
+        samples = {
+            "create": {**root, **amount},
+            "edit": {**edit, **amount},
+            "dynamic_readonly": {**root, **amount, "res_id": self.cancelled.id},
+            "dynamic_hidden": {**root, "values": {"receipt_type": "IR synthetic receipt"}, "changed_fields": ["receipt_type"]},
+            "defaults": {**root, **amount, "context": context_default},
+            "child_line": child,
+            "state_bar_create": {**root, "values": {"state": "approved"}, "changed_fields": ["state"]},
+            "state_bar_edit": {**edit, "values": {"state": "approved"}, "changed_fields": ["state"]},
+        }
+        result = {}
+        for case, params in samples.items():
+            result[case] = {
+                "ordinary": self._observe(params, {"include_v2_patch": False}),
+                "patch_flag": self._observe(params, {"include_v2_patch": True}),
+                "version_2": self._observe(params, {"contract_version": "2.7.0"}),
+            }
+            self.assertEqual(
+                [row["requested_patch"] for row in result[case].values()], [False, True, True],
+            )
+        _logger.info("IR06_DIFFERENTIAL=%s", json.dumps(result, ensure_ascii=False, sort_keys=True))
+
+    def test_installed_intent_registry_and_actor_catalog(self):
+        actor = self.env["payment.request"].with_user(self.finance).env
+        registry = handlers_for_env(actor)
+        installed = {
+            name: {"canonical": handler.INTENT_TYPE, "handler": f"{handler.__module__}.{handler.__name__}",
+                   "policies": handler.EXECUTION_POLICIES, "family": handler.EXECUTION_FAMILY}
+            for name, handler in registry.items()
+        }
+        actors = {"finance": self.finance, "finance_manager": self.finance_manager, "project_manager": self.manager}
+        catalogs = {}
+        for role, user in actors.items():
+            scope = self.env["payment.request"].with_user(user).env
+            catalogs[role] = {
+                "visible": IntentSurfaceBuilder().collect_catalog(scope, user),
+                "not_visible": {
+                    name: {"enabled": getattr(handler, "IS_ENABLED", True),
+                           **handler_group_decision(scope, user, handler)}
+                    for name, handler in registry.items()
+                    if name == handler.INTENT_TYPE
+                    and (not getattr(handler, "IS_ENABLED", True)
+                         or not handler_group_decision(scope, user, handler)["allowed"])
+                },
+                "company_ids": scope.companies.ids,
+            }
+        probes = {
+            "api.data": [{"op": op} for op in ("read", "list", "default_get", "create", "write", "relation_quick_create")],
+            "file.download": [{"id": 1}, {"name": "reference"}, {}],
+            "ui.business_config.change_set.open": [{"resume_only": True}, {"resume_only": True, "fresh": True}],
+            "ui.menu_config.versions": [{}, {"allow_bootstrap": True}],
+            "api.onchange": [{"include_v2_patch": True}, {"include_v2_patch": False}],
+        }
+        strategies = {intent: [
+            {"input": params, "selected_policy": policy_for_handler(registry[intent], params)}
+            for params in variants
+        ] for intent, variants in probes.items() if intent in registry}
+        self.assertTrue(installed and all(row["visible"] for row in catalogs.values()))
+        self.assertIn("api.onchange", strategies)
+        _logger.info("IR01_REGISTRY=%s", json.dumps({
+            "database": actor.cr.dbname, "extensions": resolve_extension_modules(actor),
+            "configured_extensions": self.env["ir.config_parameter"].sudo().get_param("sc.core.extension_modules", ""),
+            "registry": installed, "actors": catalogs, "policies": strategies,
+        }, ensure_ascii=False, sort_keys=True))

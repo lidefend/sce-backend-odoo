@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "id": "INTENT-RUNTIME-01-20261217",
+  "branch": "fix/intent-runtime-01-onchange-20261217",
+  "status": "active",
+  "goal": ".agent/goals/INTENT-RUNTIME-01-20261217.yaml",
+  "baseline_sha": "c340c7540ccc687849346b7c46a1c4aa51f2f125",
+  "scope": [
+    ".agent/goals/INTENT-RUNTIME-01-20261217.yaml",
+    ".agent/runs/INTENT-RUNTIME-01-20261217/run.json",
+    ".agent/active-runs.json",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_intent_runtime_first_batch.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "focused static checks and separate local.test disposable architecture evidence"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P0 focused checks and a separately selected native execution audit."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "This approved batch is implementation and evidence before independent review."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release and publishing remain frozen."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend checks of a shared contract need the same-run backend receipt."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/test_intent_runtime_first_batch.py",
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
+  "next_exact_step": "Observe the two response formats against installed native ORM, then decouple draft admission."
+}
