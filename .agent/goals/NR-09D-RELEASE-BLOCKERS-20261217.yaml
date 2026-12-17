@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NR-09D-RELEASE-BLOCKERS-20261217",
+    "title": "Main release blockers NR-09D",
+    "status": "active",
+    "formal_product_layer": "P1 payment work item declarations and P4 release verification",
+    "layer_target": "Payment My Work target and error-state contract guard",
+    "module": [
+      "smart_construction_core",
+      "scripts/verify"
+    ],
+    "standard_vs_user_specific": "standard construction and release verification",
+    "objective": "Restore keyboard record navigation for the governed payment work item and align the static guard with current route recovery.",
+    "why_here": "The payment work item producer owns native target facts. P4 verifies the existing page error consumer.",
+    "why_not_elsewhere": [
+      "Frontend routing consumes a declared Scene. It must not infer native authority."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/verify/frontend_page_contract_boundary_guard.py",
+        "scripts/verify/test_baseline_iteration_execution_policy_guard.py",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "addons/smart_construction_core/services/payment_request_work_item_service.py",
+        "addons/smart_construction_core/tests/test_payment_request_work_item_service.py"
+      ],
+      "product_behavior": "Payment work-item target gains its existing native Scene identity."
+    },
+    "acceptance": [
+      "Architecture suite and missing recovery negative case.",
+      "J10 keyboard navigation and dialog focus recovery."
+    ],
+    "exclusions": [
+      "Release budgets and unrelated business logic."
+    ],
+    "rollback": "Revert the isolated NR-09D commit.",
+    "run": ".agent/runs/NR-09D-RELEASE-BLOCKERS-20261217/run.json"
+  }
+}

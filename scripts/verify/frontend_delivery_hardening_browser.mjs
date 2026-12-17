@@ -1054,6 +1054,47 @@ async function verifyPaymentRouteRecovery(page, runtime, errorRecovery) {
   errorRecovery.expected_injected_browser_errors = { console: runtime.console.length, http: runtime.http.length };
 }
 
+async function verifyNarrowWorkKeyboard(page, journeyIdentity) {
+  // J10: narrow-screen keyboard path and native dialog focus containment/restore.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, FINANCE_LOGIN, true);
+  await page.getByRole('button', { name: '我的工作', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.product-work').waitFor({ timeout: 45000 });
+  await page.locator('.count-card[data-section-key="todo"]').press('Enter');
+  const journeyTarget = TARGETS.journey_request;
+  const card = page.locator('.work-section[data-section-key="todo"] .work-card'
+    + `[data-work-item-key="${journeyTarget.model}:${journeyTarget.record_id}"]`
+    + `[data-record-id="${journeyTarget.record_id}"]`);
+  await card.waitFor({ state: 'visible', timeout: 45000 });
+  check(await card.count() === 1, 'J10 My Work record card identity is not unique');
+  const cardButton = card.getByRole('button', { name: '打开详情', exact: true });
+  await cardButton.focus();
+  check(await cardButton.evaluate((node) => node === document.activeElement), 'J10 detail button did not receive focus');
+  const expectedJourneyUrl = new URL(recordRoute(journeyTarget), BASE_URL);
+  const [submitContractResponse] = await Promise.all([
+    waitForRecordContractResponse(page, journeyTarget),
+    page.waitForURL((url) => url.pathname === expectedJourneyUrl.pathname
+      && url.searchParams.get('record_id') === String(journeyTarget.record_id), { timeout: 45000 }),
+    page.keyboard.press('Enter'),
+  ]);
+  await page.locator(readyRecordSelector(journeyTarget)).waitFor({ state: 'visible', timeout: 45000 });
+  const detailIdentity = page.locator(`.layout-shell[data-page-identity-title="${journeyIdentity}"]`).first();
+  await detailIdentity.waitFor({ timeout: 45000 });
+  check((await page.title()).startsWith(`${journeyIdentity} - `), 'detail document title did not use the concise stable record identity');
+  const submitEvidence = normalizedSubmitEvidence(submitContractResponse, 'J10');
+  const submit = await canonicalSubmitAction(page, 'J10', submitEvidence);
+  await submit.focus(); await submit.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor({ timeout: 15000 });
+  check(await dialog.getByRole('button', { name: '取消', exact: true }).evaluate((node) => node === document.activeElement), 'dialog safe initial focus missing');
+  await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+  check(await dialog.evaluate((node) => node.contains(document.activeElement)), 'dialog focus escaped');
+  await page.keyboard.press('Escape');
+  check(await submit.evaluate((node) => node === document.activeElement), 'dialog focus did not return');
+  await assertNoOverflow(page, 'J10');
+}
+
 async function main() {
   for (const key of ['project', 'contract', 'settlement', 'payment_request', 'payment_execution', 'journey_request', 'work_settlement']) check(TARGETS[key]?.record_id > 0, `missing ${key}`);
   check(PERF_RUNS >= 5, `performance sample count must be >=5, got ${PERF_RUNS}`);
@@ -1173,12 +1214,19 @@ async function main() {
         recordRoute(TARGETS.payment_request),
         readyRecordSelector(TARGETS.payment_request),
       );
+      const keyboardPage = await context.newPage();
+      try {
+        await verifyNarrowWorkKeyboard(keyboardPage, journeyIdentity);
+      } finally {
+        await keyboardPage.close();
+      }
       fs.writeFileSync(
         path.join(OUT, 'payment-request-diagnostic.json'),
         `${JSON.stringify({
           schema_version: 'frontend-payment-request-diagnostic/v1',
           git_sha: process.env.GIT_SHA || '',
           result: 'PASS',
+          journeys: { J10: 'PASS' },
           route: recordRoute(TARGETS.payment_request),
           action_id: TARGETS.payment_request.action_id,
           menu_id: TARGETS.payment_request.menu_id,
@@ -1219,35 +1267,7 @@ async function main() {
     page = await context.newPage();
     runtime = capture(page);
 
-    // J10: narrow-screen keyboard path and native dialog focus containment/restore.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await login(page, FINANCE_LOGIN, true);
-    await page.getByRole('button', { name: '我的工作', exact: true }).focus();
-    await page.keyboard.press('Enter');
-    await page.locator('.product-work').waitFor({ timeout: 45000 });
-    await page.locator('.count-card[data-section-key="todo"]').press('Enter');
-    const cardButton = page.locator('.work-section[data-section-key="todo"] .work-card').filter({ hasText: journeyName }).getByRole('button', { name: '打开详情' }).first();
-    const workUrl = page.url();
-    await cardButton.focus(); await cardButton.press('Enter');
-    await page.waitForFunction((previous) => window.location.href !== previous, workUrl, { timeout: 45000 });
-    const expectedJourneyPath = new URL(recordRoute(TARGETS.journey_request), BASE_URL).pathname;
-    check(new URL(page.url()).pathname === expectedJourneyPath, `J10 My Work target route invalid: ${page.url()}`);
-    const detailIdentity = page.locator(`.layout-shell[data-page-identity-title="${journeyIdentity}"]`).first();
-    await detailIdentity.waitFor({ timeout: 45000 });
-    check((await page.title()).startsWith(`${journeyIdentity} - `), 'detail document title did not use the concise stable record identity');
-    const submitContractResponse = waitForRecordContractResponse(page, TARGETS.journey_request);
-    await open(page, recordRoute(TARGETS.journey_request));
-    const submitEvidence = submitContractResponse.then((response) => normalizedSubmitEvidence(response, 'J10'));
-    const submit = await canonicalSubmitAction(page, 'J10', submitEvidence);
-    await submit.focus(); await submit.press('Enter');
-    const dialog = page.getByRole('dialog');
-    await dialog.waitFor({ timeout: 15000 });
-    check(await dialog.getByRole('button', { name: '取消', exact: true }).evaluate((node) => node === document.activeElement), 'dialog safe initial focus missing');
-    await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
-    check(await dialog.evaluate((node) => node.contains(document.activeElement)), 'dialog focus escaped');
-    await page.keyboard.press('Escape');
-    check(await submit.evaluate((node) => node === document.activeElement), 'dialog focus did not return');
-    await assertNoOverflow(page, 'J10');
+    await verifyNarrowWorkKeyboard(page, journeyIdentity);
     report.journeys.J10 = 'PASS';
 
     // J11: force system.init response reordering; epoch must retain only final company B.
