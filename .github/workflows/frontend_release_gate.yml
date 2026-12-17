@@ -59,6 +59,9 @@ jobs:
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
+      PERF08_OPT_IN_CONTROL: 3c39bc42f4bdecf92254d86a78d0ad068e3aca13
+      PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf22-relation-draft-acceptance-20261217' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -114,6 +117,7 @@ jobs:
             test "${GITHUB_REF}" != refs/heads/main
             test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1
             printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
+            test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF08_OPT_IN_CONTROL}"
           fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
@@ -239,7 +243,9 @@ jobs:
           corepack prepare pnpm@9.12.3 --activate
           pnpm config set store-dir "${HOME}/.local/share/pnpm/store"
           pnpm -C frontend install --frozen-lockfile
-          if [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'standard' ] || \
+          if [ "${PERF09_RELATION_AUDIT:-0}" = 1 ]; then
+            echo 'Read-only handler audit does not use a browser'
+          elif [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'standard' ] || \
             [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'full' ] || \
             [ '${{ steps.effective_lane.outputs.run_contract_diagnostic }}' = 'true' ]; then
             if [ '${{ steps.playwright-cache.outputs.cache-hit }}' = 'true' ]; then
@@ -349,9 +355,33 @@ jobs:
           docker compose build odoo
           make db.frontend.acceptance.ensure
 
+      - name: Prepare the isolated payment experiment fixture
+        id: perf09_fixture
+        if: env.PERF09_RELATION_AUDIT == '1'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
+          git diff --quiet 8509acc304129fb1f4da3d972cebccc3222316af HEAD -- addons frontend
+          make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
+          make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
+
+      - name: Compare eager and deferred relation dialog delivery
+        id: perf09_handler
+        if: env.PERF09_RELATION_AUDIT == '1'
+        run: make --no-print-directory verify.frontend.payment_source_stage.audit
+
+      - name: Upload payment API boundary evidence
+        if: env.PERF09_RELATION_AUDIT == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payment-native-source-cost-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
+          path: artifacts/frontend-delivery-hardening/payment-native-source-cost.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Measure same-environment performance control
         id: performance_control
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERF09_RELATION_AUDIT != '1'
         env:
           REQUESTED_CONTROL_SHA: ${{ env.PERFORMANCE_CONTROL_SHA }}
         run: |
@@ -385,7 +415,10 @@ jobs:
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
           if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
             # Reload Python after switching the source-mounted checkout.
-            docker compose up -d --no-deps --force-recreate --wait odoo
+            SC_CREATE_INITIALIZATION_SCENE="${PERF08_PAYMENT_SCENE}" \
+              docker compose up -d --no-deps --force-recreate --wait odoo
+            export VITE_ENABLE_CREATE_INITIALIZATION=1
+            export VITE_CREATE_INITIALIZATION_SCENE="${PERF08_PAYMENT_SCENE}"
           fi
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
@@ -401,7 +434,7 @@ jobs:
           test -f "${PERFORMANCE_CONTROL_REPORT}"
 
       - name: Validate same-environment performance control
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERF09_RELATION_AUDIT != '1'
         run: |
           set -euo pipefail
           node scripts/verify/frontend_performance_decision.mjs validate-control \
@@ -412,13 +445,13 @@ jobs:
 
       - name: Run bounded frontend performance gate
         id: performance
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERF09_RELATION_AUDIT != '1'
         env:
           DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON: ${{ env.PERFORMANCE_CONTROL_REPORT }}
           DELIVERY_HARDENING_CONTROL_SHA: ${{ steps.performance_control.outputs.sha }}
           DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
           VITE_ENABLE_CREATE_INITIALIZATION: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && '1' || '0' }}
-          VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && 'entry.smart_construction_core.menu_sc_user_payment_apply' || '' }}
+          VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && env.PERF08_PAYMENT_SCENE || '' }}
         run: |
           set -euo pipefail
           if [ -n "${VITE_CREATE_INITIALIZATION_SCENE:-}" ]; then
@@ -735,3 +768,45 @@ jobs:
           # Select the existing isolated-resource cleanup, not browser execution.
           FRONTEND_MODE: full
         run: bash scripts/ci/self_hosted_runner_cleanup.sh
+
+  payment_create_fact_closure:
+    if: >-
+      github.repository == 'lidefend/sce-backend-odoo' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == github.repository_owner &&
+      github.ref == 'refs/heads/audit/perf22-relation-draft-acceptance-20261217'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout the exact product candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the disposable local test image
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          git diff --quiet 8509acc304129fb1f4da3d972cebccc3222316af HEAD -- addons frontend
+          export DB_PASSWORD="$(openssl rand -hex 16)"
+          export ADMIN_PASSWD="$(openssl rand -hex 16)"
+          export JWT_SECRET="$(openssl rand -hex 24)"
+          for credential in "$DB_PASSWORD" "$ADMIN_PASSWD" "$JWT_SECRET"; do
+            echo "::add-mask::$credential"
+          done
+          profile="${RUNNER_TEMP}/local-test-profile.env"
+          python3 scripts/ci/prepare_local_test_profile.py --output "$profile"
+          mkdir -p artifacts
+          docker compose --env-file "$profile" build odoo
+      - name: Verify installed product facts against the contract
+        run: |
+          make --no-print-directory verify.product.fact_closure.orm \
+            LOCAL_TEST_ENV_FILE="${RUNNER_TEMP}/local-test-profile.env" LOCAL_TEST_REUSE_DATABASE=0
+      - name: Upload exact-head fact closure receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payment-create-fact-closure-${{ github.sha }}
+          path: .runtime/test-baseline/*/receipt.json
+          include-hidden-files: true
+          if-no-files-found: warn

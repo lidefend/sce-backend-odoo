@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF22-RELATION-DRAFT-ACCEPTANCE-20261217
+  title: Verify the unmodified product relation search and created form
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Read-only evidence against the exact product candidate
+  module: [smart_core]
+  standard_vs_user_specific: isolated_fixture
+  baseline:
+    branch: fix/perf22-relation-operation-authority-20261217
+    full_sha: 8509acc304129fb1f4da3d972cebccc3222316af
+  objective: Verify normal product dispatch for first search and installed product facts.
+  exclusions: [product changes, merge, deployment, release]
