@@ -16,13 +16,13 @@ Generated from repository source files. This report is informational during the 
 | 7688 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7668 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7381 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 7124 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7136 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6573 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 6609 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5239 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4907 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4911 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4885 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4602 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4579 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
@@ -64,7 +64,7 @@ Generated from repository source files. This report is informational during the 
 | 2051 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2043 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
-| 2022 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
+| 2035 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | Python source | `addons/smart_core/handlers/system_init.py` |
@@ -307,13 +307,13 @@ Generated from repository source files. This report is informational during the 
 | 7688 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7668 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7381 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 7124 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7136 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6573 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 6609 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5239 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4907 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4911 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4885 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4602 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4579 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
@@ -355,7 +355,7 @@ Generated from repository source files. This report is informational during the 
 | 2051 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2043 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
-| 2022 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
+| 2035 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |

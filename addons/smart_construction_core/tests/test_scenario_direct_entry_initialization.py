@@ -5625,22 +5625,58 @@ class TestScenarioDirectInitialization(TransactionCase):
         project = self.env[action.res_model].with_context(tracking_disable=True).create({
             'name': 'Relation origin fact', 'partner_id': partner.id, 'user_id': actor.id,
             'company_id': actor.company_id.id, 'operation_strategy': 'direct',
-            'privacy_visibility': 'employees',
+            'privacy_visibility': 'employees', 'owner_id': False, 'location': 'Ledger fixture',
         })
         self.assertEqual(project._fields['partner_id'].comodel_name, partner._name)
         scene_key = 'entry.smart_construction_core.menu_sc_project_project'
         actor_env = project.with_user(actor).env
-        result = UiContractV2Handler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle({
+        request = {
             'op': 'action_open', 'model': action.res_model, 'action_id': action.id, 'menu_id': menu.id,
             'scene_key': scene_key, 'view_type': 'form', 'render_profile': 'readonly',
             'record_id': project.id, 'client_type': 'web_pc', 'delivery_profile': 'full',
             'accepted_contract_versions': ['2.7.x'],
             'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
+        }
+        result = UiContractV2Handler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle(request)
         if hasattr(result, 'to_legacy_dict'):
             result = result.to_legacy_dict()
         self.assertTrue(result.get('ok', True), result.get('error'))
         contract = result['data']
+
+        member_groups = (
+            self.env.ref('base.group_user')
+            | self.env.ref('smart_construction_core.group_sc_cap_project_read')
+            | self.env.ref('smart_construction_core.group_sc_cap_business_initiator')
+        )
+        member = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Project ledger detail fact', 'login': 'project-ledger-detail-fact',
+            'company_id': project.company_id.id, 'company_ids': [(6, 0, project.company_id.ids)],
+            'groups_id': [(6, 0, member_groups.ids)],
+        })
+        project.message_subscribe(partner_ids=member.partner_id.ids)
+        member_env = project.with_user(member).env
+        detail = UiContractV2Handler(member_env, su_env=member_env['ir.model'].sudo().env).handle(request)
+        if hasattr(detail, 'to_legacy_dict'):
+            detail = detail.to_legacy_dict()
+        self.assertTrue(detail.get('ok', True), detail.get('error'))
+        data = detail['data']
+        self.assertEqual(data['statusContract']['globalStatus']['pageAuth'], 'read')
+        main_data = data['dataContract']['mainData']
+        self.assertEqual(main_data['id'], project.id)
+        expected_targets = {
+            'sc_stage_req_draft_owner': ('owner_id', False),
+            'sc_stage_req_draft_location': ('location', True),
+            'sc_stage_req_draft_manager': ('manager_or_user', True),
+        }
+        for xmlid, (field, _completed) in expected_targets.items():
+            requirement = self.env.ref(f'smart_construction_core.{xmlid}')
+            self.assertEqual(
+                (requirement.active, requirement.required, requirement.lifecycle_state, requirement.target_field),
+                (True, True, project.lifecycle_state, field),
+            )
+        self.assertEqual(main_data['sc_stage_required_total'], len(expected_targets))
+        self.assertEqual(main_data['sc_stage_required_done'], sum(done for _, done in expected_targets.values()))
+
         nodes = list(contract['layoutContract']['containerTree'])
         occurrences = []
         candidates = []
