@@ -40,6 +40,8 @@ CONFIGURATION_USABILITY_PROBE = {
     "enabled_invalid_change_rejected_atomically": True,
     "dynamic_project_adjacent_runtime_dependent": True,
     "dynamic_project_adjacent_runtime_oracle": True,
+    "applicant_exhaustion_blocked": True,
+    "all_invalid_contexts_not_safe": True,
     "adjacent_exhaustion_blocked": True,
     "same_group_steps_coalesced": True,
     "amount_overlap_reported": True,

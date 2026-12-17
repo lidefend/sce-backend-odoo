@@ -6723,7 +6723,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "57d19381b7dd41ed224cfa8665ed6f0de3ac50c95a548b6dcd995b4df184b87a",
+    "installed_source_digest": "5fbc921d8bb9898b4c5638026d73e3589dea63dd4efd91aca0dc351be7538904",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6768,12 +6768,12 @@
       "demo_addons/smart_construction_demo"
     ],
     "modules_scanned": 16,
-    "python_files_scanned": 1023,
-    "source_files_scanned": 1395,
+    "python_files_scanned": 1025,
+    "source_files_scanned": 1397,
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "57d19381b7dd41ed224cfa8665ed6f0de3ac50c95a548b6dcd995b4df184b87a",
+  "source_digest": "5fbc921d8bb9898b4c5638026d73e3589dea63dd4efd91aca0dc351be7538904",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6843,7 +6843,7 @@
     "seed_policies_mode_none": 15,
     "seed_policies_requiring_approval": 0,
     "seed_policies_with_one_suggested_step": 15,
-    "source_files_scanned": 1395,
+    "source_files_scanned": 1397,
     "standard_roles": 19,
     "tier_definition_duplicate_step_links": 0,
     "tier_definition_exact_match_steps": 15,

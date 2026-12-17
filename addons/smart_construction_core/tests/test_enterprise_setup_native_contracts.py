@@ -75,7 +75,7 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
                 declaration = _record(declarations, role.get("id"))
                 self.assertEqual(_field_text(declaration, "sc_assignable_user_permission"), "1")
 
-    def test_initialization_declares_all_six_native_entries(self):
+    def test_initialization_declares_required_native_entries(self):
         root = _root("views/support/enterprise_initialization_views.xml")
         view = _record(root, "view_sc_enterprise_initialization_form")
         group = _arch(view).find(".//group[@name='enterprise_bootstrap']")
@@ -98,6 +98,14 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             "业务权限分配": ("%(action_sc_product_data_permission_v1)d", "data.permission,project.member.permission"),
             "审批岗位人员": ("%(action_sc_approval_scope)d", "approval.scope"),
             "审批策略": ("%(action_sc_approval_policy)d", "approval.policy"),
+            "业务字典": ("%(action_sc_dictionary_manage)d", "dictionary.manage"),
+            "预算类型": ("%(action_project_cost_code)d", "cost.management"),
+            "阶段要求": ("%(action_sc_project_stage_requirement_items)d", "project.stage.requirements"),
+            "材料档案": ("%(action_sc_material_product_template)d", "material.catalog"),
+            "会计科目表": ("%(action_sc_account_chart_foundation)d", "account.chart"),
+            "日记账": ("%(action_sc_account_journal_foundation)d", "account.journal"),
+            "项目创建": ("%(action_project_initiation_quick)d", "project.creation"),
+            "项目生命周期": ("%(action_sc_product_project_lifecycle_v1)d", "project.lifecycle"),
         })
         action = _record(root, "action_sc_enterprise_initialization")
         self.assertEqual(_field_text(action, "res_model"), "res.company")
@@ -167,7 +175,8 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         facts = runpy.run_path(str(CORE_DIR / 'services/product_menu_source.py'))['native_facts']()
         view = _arch(_record(_root('views/support/enterprise_initialization_views.xml'), 'view_sc_enterprise_initialization_form'))
         self.assertEqual([g.get('name') for g in view.findall('./sheet/group')], [
-            'enterprise_bootstrap', 'enterprise_business_foundation', 'enterprise_role_authority',
+            'enterprise_bootstrap', 'enterprise_business_foundation',
+            'enterprise_professional_operations', 'enterprise_role_authority',
             'enterprise_approval_configuration'])
         buttons = view.findall('.//button')
         self.assertTrue(buttons, "initialization must expose native actions")

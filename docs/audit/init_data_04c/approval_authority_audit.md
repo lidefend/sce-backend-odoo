@@ -182,7 +182,7 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
 
-本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_02ba905fb37a`，回读数据库 `sc_init_std_02ba905fb37a`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_e3810af5ba3a`，回读数据库 `sc_init_std_e3810af5ba3a`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
 
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
@@ -247,7 +247,7 @@ A01-A16 的每行状态独立取自当前源码和对应隔离回读：有完整
 
 ## 10. 覆盖边界与下一步
 
-源码扫描覆盖 16 个自研模块、1395 个生产 Python/XML/CSV 文件；未依赖 15 条初始化策略反推业务范围。
+源码扫描覆盖 16 个自研模块、1397 个生产 Python/XML/CSV 文件；未依赖 15 条初始化策略反推业务范围。
 
 ### 业务领域覆盖
 

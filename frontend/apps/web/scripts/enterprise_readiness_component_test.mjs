@@ -140,6 +140,12 @@ const catalogue = {
     ['D-04', 'personnel.management', '人员管理', 'people_access', '人员与权限', 40],
     ['D-05', 'enterprise.roles', '企业角色', 'people_access', '人员与权限', 50],
     ['D-06', 'approval.configuration', '审批配置', 'business_controls', '业务管控', 60],
+    ['D-07', 'dictionary.management', '基础字典', 'business_foundation', '业务基础配置', 70],
+    ['D-08', 'cost.management', '成本科目', 'business_foundation', '业务基础配置', 80],
+    ['D-09', 'material.management', '物资管理', 'business_foundation', '业务基础配置', 90],
+    ['D-10', 'finance.settings', '财务设置', 'professional_operations', '专业业务配置', 100],
+    ['D-11', 'project.management', '项目管理', 'professional_operations', '专业业务配置', 110],
+    ['D-12', 'scenario.entry', '场景入口', 'scenario_delivery', '场景与入口', 120],
   ].map(([domain_id, key, label, group_key, group_label, sequence]) => ({
     domain_id,
     key,
@@ -190,7 +196,19 @@ const departmentDomain = {
 };
 
 requireEnterpriseInitializationCatalog(catalogue);
-requireEnterpriseInitializationDomain(departmentDomain);
+requireEnterpriseInitializationDomain(departmentDomain, 'D-02');
+assert.throws(
+  () => requireEnterpriseInitializationDomain(departmentDomain, 'D-04'),
+  /企业初始化契约不完整/,
+);
+assert.throws(
+  () => requireEnterpriseInitializationDomain({
+    ...departmentDomain,
+    status: 'forbidden',
+    facts: departmentDomain.facts,
+  }, 'D-02'),
+  /企业初始化契约不完整/,
+);
 
 function hostNode(type) {
   return { type, children: [], parent: null, props: {}, text: '' };

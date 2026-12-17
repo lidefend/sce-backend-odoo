@@ -4,16 +4,16 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5498`
+- Scanned files: `5500`
 - Files requiring split plan: `100`
-- Files above warning threshold: `181`
+- Files above warning threshold: `182`
 
 ## Split Plan Required
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 9170 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
-| 8349 | Python source | `scripts/audit/approval_authority_audit.py` |
+| 9571 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 8465 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8193 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7676 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7664 | Python source | `scripts/verify/frontend_dev_incremental.py` |
@@ -93,7 +93,7 @@ Generated from repository source files. This report is informational during the 
 | 1665 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1645 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
-| 1634 | Python source | `scripts/audit/test_approval_authority_audit.py` |
+| 1636 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1626 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
@@ -170,6 +170,7 @@ Generated from repository source files. This report is informational during the 
 | 1192 | JavaScript source | `scripts/verify/frontend_material_domain_browser.mjs` |
 | 1191 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
 | 1188 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
+| 1187 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1181 | JavaScript source | `scripts/verify/local_dev_workspace_feedback.mjs` |
 | 1176 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
 | 1171 | Python source | `scripts/verify/lowcode_config_boundary_guard.py` |
@@ -303,8 +304,8 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 9170 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
-| 8349 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
+| 9571 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 8465 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8193 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7676 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7664 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |

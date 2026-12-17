@@ -340,7 +340,7 @@ class TestBackendSemanticCopySupply(unittest.TestCase):
         steps = (((payload or {}).get("mainline") or {}).get("steps")) or []
         mainline = payload["mainline"]
         self.assertEqual(mainline["current_company_id"], 3)
-        self.assertEqual(len(steps), 6)
+        self.assertEqual(len(steps), 12)
         self.assertTrue(all(
             row.get("load_mode") == "on_demand"
             and row.get("read_intent") == "enterprise.initialization.domain.get"

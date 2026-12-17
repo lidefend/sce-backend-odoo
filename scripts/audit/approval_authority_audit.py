@@ -4116,6 +4116,8 @@ _CONFIGURATION_USABILITY_EVIDENCE = {
         "same_group_steps_coalesced",
         "dynamic_project_adjacent_runtime_dependent",
         "dynamic_project_adjacent_runtime_oracle",
+        "applicant_exhaustion_blocked",
+        "all_invalid_contexts_not_safe",
     ),
     "ACFG-008": (
         "all_52_models_use_generic_precheck",
@@ -6345,6 +6347,8 @@ configuration_usability = {
     "enabled_invalid_change_rejected_atomically": False,
     "dynamic_project_adjacent_runtime_dependent": False,
     "dynamic_project_adjacent_runtime_oracle": False,
+    "applicant_exhaustion_blocked": False,
+    "all_invalid_contexts_not_safe": False,
     "adjacent_exhaustion_blocked": False,
     "same_group_steps_coalesced": False,
     "amount_overlap_reported": False,
@@ -7650,6 +7654,104 @@ try:
         dynamic_chain_scenario.rollback()
         env.invalidate_all()
 
+    applicant_context_scenario = env.cr.savepoint()
+    try:
+        exact_company = env["res.company"].sudo().create({
+            "name": "Configuration exact applicant company",
+        })
+        probe_independent_user.write({
+            "company_ids": [(4, exact_company.id)],
+        })
+        dynamic_third_user.write({
+            "company_ids": [(4, exact_company.id)],
+        })
+        probe_project_manager_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+            dynamic_third_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            dynamic_third_user.id,
+        ])]})
+        exact_dynamic = ConfigurationDiagnostic.diagnose(
+            ConfigPolicy.browse(),
+            model=config_target_model,
+            company=exact_company,
+            proposed_steps=[
+                config_step(
+                    "Configuration exact project owner",
+                    "project_manager",
+                    sequence=10,
+                ),
+                config_step(
+                    "Configuration exact finance",
+                    "finance_manager",
+                    sequence=20,
+                ),
+            ],
+            approval_required=True,
+            mode="linear",
+        )
+        configuration_usability[
+            "all_invalid_contexts_not_safe"
+        ] = (
+            exact_dynamic["counts"]["blocking"] > 0
+            and any(
+                issue["code"] == "ADJACENT_REVIEWER_EXHAUSTED"
+                and issue["blocking"]
+                for issue in exact_dynamic["issues"]
+            )
+        )
+
+        probe_other_user.write({
+            "company_ids": [(4, exact_company.id)],
+        })
+        probe_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            dynamic_third_user.id,
+        ])]})
+        contract_manager_group = env.ref(
+            "smart_construction_core.group_sc_cap_contract_manager"
+        ).sudo()
+        contract_manager_group.write({"users": [(6, 0, [
+            probe_other_user.id,
+        ])]})
+        applicant_only = ConfigurationDiagnostic.diagnose(
+            ConfigPolicy.browse(),
+            model=config_target_model,
+            company=exact_company,
+            proposed_steps=[
+                config_step(
+                    "Configuration exact applicant A",
+                    "executive",
+                    sequence=10,
+                ),
+                config_step(
+                    "Configuration exact applicant B",
+                    "finance_manager",
+                    sequence=20,
+                ),
+                config_step(
+                    "Configuration exact applicant C",
+                    "contract_manager",
+                    sequence=30,
+                ),
+            ],
+            approval_required=True,
+            mode="linear",
+        )
+        configuration_usability[
+            "applicant_exhaustion_blocked"
+        ] = any(
+            issue["code"] == "APPLICANT_REVIEWER_EXHAUSTED"
+            and issue["blocking"]
+            for issue in applicant_only["issues"]
+        )
+    finally:
+        applicant_context_scenario.rollback()
+        env.invalidate_all()
+
     single_config_scenario = env.cr.savepoint()
     try:
         probe_group.write({"users": [(6, 0, [
@@ -7744,6 +7846,18 @@ try:
         contract_manager_group.write({"users": [(6, 0, [
             dynamic_third_user.id,
         ])]})
+        amount_requester = env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Amount overlap ordinary requester probe",
+            "login": "init_data_amount_overlap_requester_probe",
+            "company_id": env.company.id,
+            "company_ids": [(6, 0, [env.company.id])],
+            "groups_id": [(6, 0, [
+                env.ref("base.group_user").id,
+                env.ref("project.group_project_user").id,
+            ])],
+        })
         overlap_result = config_diagnose([
             config_step(
                 "Configuration amount base",
@@ -7765,6 +7879,8 @@ try:
         ])
         configuration_usability["amount_overlap_reported"] = (
             overlap_result["counts"]["blocking"] == 0
+            and amount_requester.active
+            and env.company.id in amount_requester.company_ids.ids
             and any(
                 issue["code"] == "AMOUNT_RANGE_OVERLAP"
                 for issue in overlap_result["issues"]

@@ -409,8 +409,8 @@ backend cases and 20 frontend-consumption cases.
 | Frontend source lint | `make verify.frontend.lint.src` | PASS, 0 errors; 4 existing unrelated warnings |
 | Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 |
 
-D-07 through D-12 remain outside this batch and are held for the next stage
-review, as requested.
+D-07 through D-12 were outside that earlier batch and were held for the next
+stage review. Their implementation and verification are recorded below.
 
 The 04B-R and 04D backend/frontend pair is bound to implementation commit
 `23d15e4a3ceba972430208bb259ffe6d80de92b6`. The governed publication
@@ -418,11 +418,53 @@ preflight executes the sole product selector on the metadata head containing
 that source commit; the paired frontend lifecycle target remains
 `verify.frontend.workspace_scenario_lifecycle.unit`.
 
+## 04B-R2, 04D-R and D-07–D-12 implementation
+
+- The 04B diagnostic now preserves every valid requester/project-owner context
+  class instead of dropping applicant-avoidance failures. A chain with no
+  executable context returns either adjacent exhaustion or applicant
+  exhaustion and blocks enablement; mixed outcomes remain runtime-dependent.
+  Request-local caches reuse company users, scope facts and in-flight reviews
+  across one diagnosis request.
+- D-06 now calls the native `get_active_policy()` selection for every configured
+  model. A company rule overrides its shared rule, inventory counts remain
+  separate from effective counts, and historical waiting/pending reviews are
+  counted independently of whether a rule is currently enabled.
+- D-04 employee links only accept enabled internal users with current-company
+  access. D-05 distinguishes configured, published and effectively assigned
+  roles, and excludes draft assignments and unpublished versions.
+- The frontend rejects a domain response whose `domain_id` differs from the
+  request target. A `forbidden` receipt must have empty facts, issues and
+  actions; every visible domain must include at least one fact.
+- Added D-07 through D-12 reads for dictionaries, cost configuration, material
+  readiness, finance settings, project creation/lifecycle and scene delivery.
+  Missing business records remain `not_applicable` where that is a valid empty
+  tenant state. D-12 is contributed by `smart_construction_scene` through a
+  stateless abstract diagnostic extension; `smart_construction_core` has no
+  reverse import and no UI contract is eagerly produced.
+- Added native remediation references for these domains in the existing
+  initialization views. No initialization state table, completion marker,
+  second configuration center, prefabricated people, default approval or ACL
+  change was introduced.
+
+### Validation evidence
+
+| Result | Tool / evidence | Status |
+| --- | --- | --- |
+| Product fact closure | `make verify.product.fact_closure.orm`; core and bundle receipts `.runtime/test-baseline/1797483271670678881/receipt.json` and `.runtime/test-baseline/1797484175077935199/receipt.json` | PASS, 1 each |
+| Approval audit unit | `make verify.init_data.approval_audit.unit` | PASS, 27 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; applicant exhaustion and legal amount overlap both verified, cleanup `removed` | PASS |
+| Generated audit verification | `make verify.init_data.approval_audit.static`; 11 CLOSED / 0 OPEN | PASS |
+| Frontend lifecycle and native initialization contracts | `make verify.frontend.workspace_scenario_lifecycle.unit` and `make verify.navigation.publication_consumers.unit` | PASS |
+| Frontend strict typecheck and lint | `make verify.frontend.typecheck.strict` and `make verify.frontend.lint.src` | PASS, 0 lint errors |
+| Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
+| Incremental iteration | `make ci.local.iteration`; bundle ORM target and all guards | PASS |
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
-| Batch acceptance | 03R retained; 04B-R corrected and verified; 04D-03 plus D-01–D-06 implemented and verified on core and bundle installs; D-07–D-12 held for stage review; exact-head PR CI pending |
+| Batch acceptance | 03R retained; 04B-R2 and 04D-R corrected and verified; D-01–D-12 implemented and verified on core/bundle installs; exact-head PR CI pending |
 | Mainline integration | Not started |
 | Deployment | Not run |
 | User acceptance | Not started |

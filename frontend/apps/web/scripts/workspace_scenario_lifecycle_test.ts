@@ -1476,6 +1476,47 @@ await domainRequest.result;
 assert.equal(diagnosis.detailState.value, 'error');
 assert.equal(diagnosis.detail.value, null);
 
+const wrongDomain = await nextRequest(() => diagnosis.loadDomain('D-04'));
+wrongDomain.request.settle({
+  ...domainResponse(1),
+  domain: {
+    ...domainResponse(1).domain,
+    domain_id: 'D-06',
+    key: 'approval.configuration',
+    label: '审批配置',
+  },
+});
+await wrongDomain.result;
+assert.equal(diagnosis.detailState.value, 'error');
+assert.equal(diagnosis.detail.value, null);
+
+const forbiddenWithData = await nextRequest(() => diagnosis.loadDomain('D-02'));
+forbiddenWithData.request.settle({
+  ...domainResponse(1),
+  status: 'forbidden',
+  status_label: '当前用户无权查看',
+  facts: domainResponse(1).facts,
+  issues: [],
+  actions: [],
+});
+await forbiddenWithData.result;
+assert.equal(diagnosis.detailState.value, 'error');
+assert.equal(diagnosis.detail.value, null);
+
+const forbidden = await nextRequest(() => diagnosis.loadDomain('D-02'));
+forbidden.request.settle({
+  ...domainResponse(1),
+  status: 'forbidden',
+  status_label: '当前用户无权查看',
+  facts: [],
+  issues: [],
+  actions: [],
+});
+await forbidden.result;
+assert.equal(diagnosis.detailState.value, 'ready');
+assert.equal(diagnosis.detail.value?.status, 'forbidden');
+assert.deepEqual(diagnosis.detail.value?.facts, []);
+
 const validDomain = await nextRequest(() => diagnosis.loadDomain('D-02'));
 validDomain.request.settle(domainResponse(1));
 await validDomain.result;

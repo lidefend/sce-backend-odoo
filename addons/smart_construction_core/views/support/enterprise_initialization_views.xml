@@ -58,9 +58,16 @@
                         <div class="text-muted" colspan="2">
                             业务场景由产品发布维护，企业只启用已发布场景；业务数据仍由企业维护。
                         </div>
-                        <button name="%(action_sc_dictionary_manage)d" type="action" string="业务字典"/>
-                        <button name="%(action_project_cost_code)d" type="action" string="预算类型"/>
-                        <button name="%(action_sc_project_stage_requirement_items)d" type="action" string="阶段要求"/>
+                        <button name="%(action_sc_dictionary_manage)d" type="action" string="业务字典" data-sc-remediation="dictionary.manage"/>
+                        <button name="%(action_project_cost_code)d" type="action" string="预算类型" data-sc-remediation="cost.management"/>
+                        <button name="%(action_sc_project_stage_requirement_items)d" type="action" string="阶段要求" data-sc-remediation="project.stage.requirements"/>
+                        <button name="%(action_sc_material_product_template)d" type="action" string="材料档案" data-sc-remediation="material.catalog"/>
+                    </group>
+                    <group name="enterprise_professional_operations" string="专业业务配置">
+                        <button name="%(action_sc_account_chart_foundation)d" type="action" string="会计科目表" data-sc-remediation="account.chart"/>
+                        <button name="%(action_sc_account_journal_foundation)d" type="action" string="日记账" data-sc-remediation="account.journal"/>
+                        <button name="%(action_project_initiation_quick)d" type="action" string="项目创建" data-sc-remediation="project.creation"/>
+                        <button name="%(action_sc_product_project_lifecycle_v1)d" type="action" string="项目生命周期" data-sc-remediation="project.lifecycle"/>
                     </group>
                     <group name="enterprise_role_authority" string="角色与权限初始化">
                         <button name="%(action_business_role)d" type="action" string="企业角色配置" data-sc-remediation="business.role"/>

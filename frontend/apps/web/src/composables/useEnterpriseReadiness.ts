@@ -154,6 +154,7 @@ export function requireEnterpriseInitializationCatalog(
 
 export function requireEnterpriseInitializationDomain(
   value: unknown,
+  expectedDomainId = '',
 ): EnterpriseInitializationDomain {
   const root = record(value);
   if (root.contract_version !== ENTERPRISE_INITIALIZATION_CONTRACT) {
@@ -206,11 +207,22 @@ export function requireEnterpriseInitializationDomain(
         },
       };
     });
+  const domainId = text(domain.domain_id);
+  const expected = String(expectedDomainId || '').trim();
+  if (expected && domainId !== expected) {
+    gap('enterprise_initialization.domain.identity');
+  }
+  if (status === 'forbidden' && (facts.length || issues.length || actions.length)) {
+    gap('enterprise_initialization.domain.forbidden_payload');
+  }
+  if (status !== 'forbidden' && !facts.length) {
+    gap('enterprise_initialization.domain.facts');
+  }
   return {
     contract_version: ENTERPRISE_INITIALIZATION_CONTRACT,
     company: company(root.company),
     domain: {
-      domain_id: text(domain.domain_id),
+      domain_id: domainId,
       key: text(domain.key),
       label: text(domain.label),
       group_key: text(domain.group_key),
@@ -311,7 +323,7 @@ export function useEnterpriseReadiness() {
         params: { domain_id: domainId },
       });
       if (!current(key, epoch, request, true)) return;
-      const data = requireEnterpriseInitializationDomain(result);
+      const data = requireEnterpriseInitializationDomain(result, domainId);
       if (catalog.value && data.company.id !== catalog.value.company.id) {
         throw new Error('企业初始化领域公司与当前目录不一致');
       }

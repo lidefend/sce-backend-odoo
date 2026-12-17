@@ -14,7 +14,10 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
     _description = "企业审批配置只读诊断"
 
     @api.model
-    def _role_sources_by_scope(self, Policy, company):
+    def _role_sources_by_scope(self, Policy, company, runtime_cache=None):
+        cache_key = ("role_sources", company.id)
+        if runtime_cache is not None and cache_key in runtime_cache:
+            return runtime_cache[cache_key]
         groups = {
             scope_key: Policy._group_for_approval_scope(scope_key)
             for scope_key in Policy.APPROVAL_SCOPE_GROUP_XMLIDS
@@ -51,7 +54,88 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                     "role_code": str(role.code or ""),
                     "label": str(role.name or role.code or ""),
                 })
+        if runtime_cache is not None:
+            runtime_cache[cache_key] = sources
         return sources
+
+    @api.model
+    def _scope_facts(self, Policy, company, runtime_cache=None):
+        cache_key = ("scope_facts", company.id)
+        if runtime_cache is not None and cache_key in runtime_cache:
+            return runtime_cache[cache_key]
+        role_sources_by_scope = self._role_sources_by_scope(
+            Policy,
+            company,
+            runtime_cache,
+        )
+        facts = []
+        for scope_key, group_xmlid in sorted(
+            Policy.APPROVAL_SCOPE_GROUP_XMLIDS.items()
+        ):
+            group = Policy._group_for_approval_scope(scope_key)
+            company_users = _company_group_reviewers(group, company)
+            dynamic = scope_key == "project_manager"
+            facts.append({
+                "scope_key": scope_key,
+                "scope_label": Policy.APPROVAL_SCOPE_LABELS[scope_key],
+                "group_xmlid": group_xmlid,
+                "company_user_count": len(company_users),
+                "effective_user_count": (
+                    None if dynamic else len(company_users)
+                ),
+                "qualified_pool_count": len(company_users),
+                "resolution_mode": (
+                    "project_owner_runtime" if dynamic else "company_group"
+                ),
+                "applicant_dependent": True,
+                "role_sources": role_sources_by_scope.get(scope_key, []),
+                "available": bool(company_users),
+                "user_ids": company_users.ids,
+            })
+        if runtime_cache is not None:
+            runtime_cache[cache_key] = facts
+        return facts
+
+    @api.model
+    def _company_scope_users(self, company, runtime_cache=None):
+        cache_key = ("company_scope_users", company.id)
+        if runtime_cache is not None and cache_key in runtime_cache:
+            return runtime_cache[cache_key]
+        users = self.env["res.users"].sudo().with_context(
+            active_test=False,
+        ).search([
+            ("active", "=", True),
+            ("company_ids", "in", [company.id]),
+        ])
+        if runtime_cache is not None:
+            runtime_cache[cache_key] = users
+        return users
+
+    @api.model
+    def _in_flight_reviews(self, company, runtime_cache=None, model=None):
+        cache_key = ("in_flight_reviews", company.id)
+        if runtime_cache is not None and cache_key in runtime_cache:
+            reviews = runtime_cache[cache_key]
+        else:
+            reviews = self.env["tier.review"].sudo().search([
+                ("company_id", "in", [company.id, False]),
+                ("status", "in", ["waiting", "pending"]),
+            ])
+            if runtime_cache is not None:
+                runtime_cache[cache_key] = reviews
+        return (
+            reviews.filtered(lambda row: row.model == model)
+            if model
+            else reviews
+        )
+
+    @api.model
+    def prepare_runtime_cache(self, company):
+        """Build request-local fact caches shared by multi-rule diagnosis."""
+        cache = {}
+        self._company_scope_users(company, cache)
+        self._in_flight_reviews(company, cache)
+        return cache
 
     @api.model
     def _normalize_steps(self, Policy, model, steps):
@@ -124,7 +208,7 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         return authority, segments
 
     @api.model
-    def _adjacent_reviewer_outcome(self, runs, company):
+    def _adjacent_reviewer_outcome(self, runs, company, runtime_cache=None):
         """Classify adjacent exhaustion without treating a dynamic pool as assigned.
 
         The runtime stores every eligible reviewer for a company-scoped step,
@@ -133,23 +217,36 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         so a chain is blocked only when no valid applicant/project-owner
         combination can execute it.  Mixed outcomes remain runtime-dependent.
         """
-        users = self.env["res.users"].sudo().with_context(
-            active_test=False,
-        ).search([
-            ("active", "=", True),
-            ("company_ids", "in", [company.id]),
-        ])
-        requester_ids = users.ids or [0]
+        users = self._company_scope_users(company, runtime_cache)
+        all_user_ids = set(users.ids)
+        pool_ids = {
+            user_id
+            for run in runs
+            for user_id in run["pool_ids"]
+        }
+        requester_ids = sorted(pool_ids)
+        if all_user_ids - pool_ids or not requester_ids:
+            # One value represents every requester outside every reviewer pool.
+            requester_ids.append(0)
         dynamic_pools = sorted({
             user_id
             for run in runs
             if run["resolution_mode"] == "project_owner_runtime"
             for user_id in run["pool_ids"]
         })
-        owner_ids = dynamic_pools or [0]
+        dynamic_pool_ids = set(dynamic_pools)
+        owner_ids = list(dynamic_pools)
+        if dynamic_pools and (all_user_ids - dynamic_pool_ids):
+            # One value represents every current project owner outside the
+            # project-manager qualification pool.
+            owner_ids.append(0)
+        elif not dynamic_pools:
+            owner_ids = [0]
 
         saw_success = False
         saw_adjacent_failure = False
+        saw_applicant_failure = False
+        saw_owner_dependency = False
         for requester_id in requester_ids:
             for owner_id in owner_ids:
                 previous_ids = set()
@@ -161,26 +258,50 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                         candidates.discard(requester_id)
                     if run["resolution_mode"] == "project_owner_runtime":
                         if owner_id not in candidates:
+                            if owner_id and owner_id in run["pool_ids"]:
+                                saw_applicant_failure = True
+                            else:
+                                saw_owner_dependency = True
                             context_valid = False
                             break
                         candidates = {owner_id}
                     if not candidates:
+                        saw_applicant_failure = True
                         context_valid = False
                         break
                     available_ids = candidates - previous_ids
                     if not available_ids:
+                        saw_adjacent_failure = True
                         context_executable = False
                         break
                     previous_ids = available_ids
-                if not context_valid:
-                    continue
-                if context_executable:
+                if context_valid and context_executable:
                     saw_success = True
-                else:
-                    saw_adjacent_failure = True
-        if saw_adjacent_failure and not saw_success:
-            return "exhausted"
+                    if saw_adjacent_failure or saw_applicant_failure:
+                        return "runtime_dependent"
+                elif (
+                    saw_success
+                    and (saw_adjacent_failure or saw_applicant_failure)
+                ):
+                    # A complete context and a failing context both exist.
+                    return "runtime_dependent"
+                elif saw_success and saw_owner_dependency:
+                    return "runtime_dependent"
+        if saw_success:
+            return (
+                "safe"
+                if not (
+                    saw_adjacent_failure
+                    or saw_applicant_failure
+                    or saw_owner_dependency
+                )
+                else "runtime_dependent"
+            )
         if saw_adjacent_failure:
+            return "exhausted"
+        if saw_applicant_failure:
+            return "applicant_exhausted"
+        if saw_owner_dependency:
             return "runtime_dependent"
         return "safe"
 
@@ -194,6 +315,7 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         proposed_steps=None,
         approval_required=None,
         mode=None,
+        _runtime_cache=None,
     ):
         Policy = self.env["sc.approval.policy"].sudo()
         company = company or self.env.company
@@ -232,34 +354,20 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
             proposed_steps or [],
         )
 
-        scope_facts = []
-        scope_by_key = {}
-        role_sources_by_scope = self._role_sources_by_scope(Policy, company)
-        for scope_key, group_xmlid in sorted(
-            Policy.APPROVAL_SCOPE_GROUP_XMLIDS.items()
-        ):
-            group = Policy._group_for_approval_scope(scope_key)
-            company_users = _company_group_reviewers(group, company)
-            dynamic = scope_key == "project_manager"
-            fact = {
-                "scope_key": scope_key,
-                "scope_label": Policy.APPROVAL_SCOPE_LABELS[scope_key],
-                "group_xmlid": group_xmlid,
-                "company_user_count": len(company_users),
-                "effective_user_count": (
-                    None if dynamic else len(company_users)
-                ),
-                "qualified_pool_count": len(company_users),
-                "resolution_mode": (
-                    "project_owner_runtime" if dynamic else "company_group"
-                ),
-                "applicant_dependent": True,
-                "role_sources": role_sources_by_scope.get(scope_key, []),
-                "available": bool(company_users),
-                "user_ids": company_users.ids,
-            }
-            scope_facts.append(fact)
-            scope_by_key[scope_key] = fact
+        runtime_cache = (
+            _runtime_cache
+            if isinstance(_runtime_cache, dict)
+            else {}
+        )
+        scope_facts = self._scope_facts(
+            Policy,
+            company,
+            runtime_cache,
+        )
+        scope_by_key = {
+            fact["scope_key"]: fact
+            for fact in scope_facts
+        }
 
         raw_issues = []
 
@@ -419,7 +527,11 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                     sample,
                 )
             ]
-            adjacency = self._adjacent_reviewer_outcome(matched, company)
+            adjacency = self._adjacent_reviewer_outcome(
+                matched,
+                company,
+                runtime_cache,
+            )
             chain = []
             previous_pool_ids = set()
             for run in matched:
@@ -450,6 +562,20 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                     (
                         "无论当前项目负责人和申请人如何取值，连续审批步骤"
                         "在排除上一级审批人后都没有可接续人员。"
+                    ),
+                    step=first_step,
+                    scope_key=matched[0]["scope_key"],
+                    remediation={
+                        "kind": "review_adjacent_reviewer_pool",
+                    },
+                )
+            elif adjacency == "applicant_exhausted":
+                first_step = matched[0]["steps"][0]
+                add_issue(
+                    "APPLICANT_REVIEWER_EXHAUSTED",
+                    (
+                        "当前公司所有可能的申请人与项目负责人组合都会因"
+                        "申请人回避而没有可办理审批人。"
                     ),
                     step=first_step,
                     scope_key=matched[0]["scope_key"],
@@ -517,11 +643,11 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                 remediation={"kind": "review_actual_amount_chain"},
             )
 
-        reviews = self.env["tier.review"].sudo().search([
-            ("model", "=", model),
-            ("company_id", "in", [company.id, False]),
-            ("status", "in", ["waiting", "pending"]),
-        ], order="id desc")
+        reviews = self._in_flight_reviews(
+            company,
+            runtime_cache,
+            model=model,
+        ).sorted("id", reverse=True)
         in_flight_records = [{
             "id": review.id,
             "model": review.model,

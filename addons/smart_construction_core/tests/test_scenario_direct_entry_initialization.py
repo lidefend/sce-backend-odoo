@@ -2148,7 +2148,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(catalog["company"]["id"], company.id)
         self.assertEqual(
             [row["domain_id"] for row in catalog["domains"]],
-            ["D-01", "D-02", "D-03", "D-04", "D-05", "D-06"],
+            [
+                "D-01", "D-02", "D-03", "D-04", "D-05", "D-06",
+                "D-07", "D-08", "D-09", "D-10", "D-11", "D-12",
+            ],
         )
         self.assertTrue(all(
             row["read_intent"]
@@ -2157,7 +2160,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         ))
         self.assertFalse(any("status" in row for row in catalog["domains"]))
 
-        for domain_id in ("D-01", "D-02", "D-03", "D-04", "D-05", "D-06"):
+        for domain_id in (
+            "D-01", "D-02", "D-03", "D-04", "D-05", "D-06",
+            "D-07", "D-08", "D-09", "D-10", "D-11", "D-12",
+        ):
             result = evaluate_enterprise_initialization_domain(
                 actor_env,
                 domain_id,
@@ -2166,6 +2172,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             )
             self.assertEqual(result["contract_version"], CONTRACT_VERSION)
             self.assertEqual(result["domain"]["domain_id"], domain_id)
+            self.assertTrue(result["facts"])
             self.assertIn(result["status"], {
                 "ready",
                 "not_configured",
@@ -2219,7 +2226,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         mainline = system_init_contract["mainline"]
         self.assertEqual(mainline["version"], "v2")
         self.assertEqual(mainline["current_company_id"], company.id)
-        self.assertEqual(len(mainline["steps"]), 6)
+        self.assertEqual(len(mainline["steps"]), 12)
         self.assertTrue(all(
             row["load_mode"] == "on_demand"
             and row["read_intent"] == "enterprise.initialization.domain.get"
@@ -2293,7 +2300,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertTrue(catalog_handler["ok"])
                 self.assertEqual(
                     len(catalog_handler["data"]["domains"]),
-                    6,
+                    12,
                 )
                 domain_handler = EnterpriseInitializationDomainGetHandler(
                     authorized_env
@@ -2334,6 +2341,55 @@ class TestScenarioDirectInitialization(TransactionCase):
                         "user_id": user.id,
                     })
                 self.assertTrue(employee.active)
+                personnel_before = evaluate_enterprise_initialization_domain(
+                    authorized_env,
+                    "D-04",
+                    company,
+                    allowed=True,
+                )
+                personnel_facts_before = {
+                    fact["fact_id"]: fact["observed"]
+                    for fact in personnel_before["facts"]
+                }
+                portal_group = self.env.ref("base.group_portal")
+                shared_user = Users.create({
+                    "name": "企业初始化共享账号",
+                    "login": "init_data_04d_shared_enterprise_user",
+                    "email": "init-data-04d-shared@example.invalid",
+                    "password": "Init-data-04d-shared-password",
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, [company.id])],
+                    "groups_id": [(6, 0, [portal_group.id])],
+                })
+                self.assertTrue(shared_user.share)
+                if not shared_user.employee_id:
+                    self.env["hr.employee"].sudo().create({
+                        "name": shared_user.name,
+                        "company_id": company.id,
+                        "user_id": shared_user.id,
+                    })
+                personnel_after = evaluate_enterprise_initialization_domain(
+                    authorized_env,
+                    "D-04",
+                    company,
+                    allowed=True,
+                )
+                personnel_facts_after = {
+                    fact["fact_id"]: fact["observed"]
+                    for fact in personnel_after["facts"]
+                }
+                self.assertEqual(
+                    personnel_facts_after["internal_users"],
+                    personnel_facts_before["internal_users"],
+                )
+                self.assertEqual(
+                    personnel_facts_after["employee_user_link"],
+                    personnel_facts_before["employee_user_link"],
+                )
+                self.assertGreaterEqual(
+                    personnel_facts_after["employees"],
+                    personnel_facts_before["employees"] + 1,
+                )
 
                 Role = self.env["sc.business.role"].sudo()
                 role = Role.with_company(company).create({
@@ -2371,6 +2427,59 @@ class TestScenarioDirectInitialization(TransactionCase):
                     assignment._apply_activation()
                 assignment.invalidate_recordset()
                 self.assertEqual(assignment.state, "active")
+                role_before = evaluate_enterprise_initialization_domain(
+                    authorized_env,
+                    "D-05",
+                    company,
+                    allowed=True,
+                )
+                role_facts_before = {
+                    fact["fact_id"]: fact["observed"]
+                    for fact in role_before["facts"]
+                }
+                Role.with_company(company).create({
+                    "name": "未发布企业角色",
+                    "code": "init_data_04d_unpublished_role",
+                    "company_id": company.id,
+                })
+                draft_target = Users.create({
+                    "name": "企业初始化待生效授权人员",
+                    "login": "init_data_04d_draft_assignment_target",
+                    "email": "init-data-04d-draft@example.invalid",
+                    "password": "Init-data-04d-draft-password",
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, [company.id])],
+                    "groups_id": [(6, 0, [base_group.id])],
+                    "sc_runtime_user_managed": True,
+                })
+                draft_assignment = Assignment.create({
+                    "role_id": role.id,
+                    "version_id": version.id,
+                    "user_id": draft_target.id,
+                })
+                self.assertEqual(draft_assignment.state, "draft")
+                role_after = evaluate_enterprise_initialization_domain(
+                    authorized_env,
+                    "D-05",
+                    company,
+                    allowed=True,
+                )
+                role_facts_after = {
+                    fact["fact_id"]: fact["observed"]
+                    for fact in role_after["facts"]
+                }
+                self.assertEqual(
+                    role_facts_after["business_roles"]["published"],
+                    role_facts_before["business_roles"]["published"],
+                )
+                self.assertEqual(
+                    role_facts_after["business_roles"]["configured"],
+                    role_facts_before["business_roles"]["configured"] + 1,
+                )
+                self.assertEqual(
+                    role_facts_after["role_assignments"],
+                    role_facts_before["role_assignments"],
+                )
 
                 executive_group = self.env.ref(
                     "smart_construction_core."
@@ -2436,6 +2545,26 @@ class TestScenarioDirectInitialization(TransactionCase):
                         for domain_id in expected_ready
                     },
                 )
+                later_domains = {
+                    domain_id: evaluate_enterprise_initialization_domain(
+                        authorized_env,
+                        domain_id,
+                        company,
+                        allowed=True,
+                    )
+                    for domain_id in (
+                        "D-07", "D-08", "D-09",
+                        "D-10", "D-11", "D-12",
+                    )
+                }
+                self.assertTrue(all(
+                    row["facts"]
+                    and "ui_contract" not in json.dumps(
+                        row,
+                        ensure_ascii=False,
+                    )
+                    for row in later_domains.values()
+                ))
                 actionless = {
                     domain_id: row["actions"]
                     for domain_id, row in actual.items()
@@ -2452,6 +2581,135 @@ class TestScenarioDirectInitialization(TransactionCase):
                 )
                 self.assertNotIn('"user_ids"', approval_payload)
                 self.assertNotIn('"records"', approval_payload)
+
+                with self.env.cr.savepoint() as approval_effective_fixture:
+                    try:
+                        used_models = set(Policy.search([]).mapped(
+                            "target_model"
+                        ))
+                        override_model = next(
+                            model
+                            for model, _label in Policy.BUSINESS_MODEL_SELECTION
+                            if model not in used_models
+                        )
+                        shared_rule = Policy.create({
+                            "name": "共享审批覆盖对账",
+                            "code": "init_data_04d_shared_override_probe",
+                            "target_model": override_model,
+                            "company_id": False,
+                            "approval_required": True,
+                            "mode": "single",
+                            "active": True,
+                            "step_ids": [(0, 0, {
+                                "name": "共享规则步骤",
+                                "approval_scope_key": "executive",
+                                "active": True,
+                                "sequence": 10,
+                            })],
+                        })
+                        local_rule = Policy.create({
+                            "name": "公司审批覆盖对账",
+                            "code": "init_data_04d_local_override_probe",
+                            "target_model": override_model,
+                            "company_id": company.id,
+                            "approval_required": False,
+                            "mode": "none",
+                            "active": True,
+                            "step_ids": [(0, 0, {
+                                "name": "公司规则步骤",
+                                "approval_scope_key": "executive",
+                                "active": True,
+                                "sequence": 10,
+                            })],
+                        })
+                        self.assertTrue(shared_rule and local_rule)
+                        before_effective = {
+                            fact["fact_id"]: fact["observed"]
+                            for fact in actual["D-06"]["facts"]
+                        }
+                        closed_override = (
+                            evaluate_enterprise_initialization_domain(
+                                authorized_env,
+                                "D-06",
+                                company,
+                                allowed=True,
+                            )
+                        )
+                        closed_policy_fact = next(
+                            fact for fact in closed_override["facts"]
+                            if fact["fact_id"] == "approval_policies"
+                        )["observed"]
+                        self.assertEqual(
+                            closed_policy_fact["configured_total"],
+                            before_effective["approval_policies"][
+                                "configured_total"
+                            ] + 2,
+                        )
+                        self.assertEqual(
+                            closed_policy_fact["effective_total"],
+                            before_effective["approval_policies"][
+                                "effective_total"
+                            ] + 1,
+                        )
+                        self.assertEqual(
+                            closed_policy_fact["effective_enabled"],
+                            before_effective["approval_policies"][
+                                "effective_enabled"
+                            ],
+                        )
+
+                        shared_definition = shared_rule.step_ids[:1].tier_definition_id
+                        self.assertTrue(shared_definition)
+                        self.env["tier.review"].sudo().create({
+                            "model": override_model,
+                            "res_id": 1,
+                            "definition_id": shared_definition.id,
+                            "status": "waiting",
+                            "sequence": 1,
+                            "requested_by": self.env.user.id,
+                        })
+                        in_flight_override = (
+                            evaluate_enterprise_initialization_domain(
+                                authorized_env,
+                                "D-06",
+                                company,
+                                allowed=True,
+                            )
+                        )
+                        in_flight_fact = next(
+                            fact for fact in in_flight_override["facts"]
+                            if fact["fact_id"] == "approval_in_flight"
+                        )
+                        self.assertGreaterEqual(
+                            in_flight_fact["observed"],
+                            before_effective["approval_in_flight"] + 1,
+                        )
+
+                        local_rule.write({
+                            "approval_required": True,
+                            "mode": "single",
+                        })
+                        local_override = (
+                            evaluate_enterprise_initialization_domain(
+                                authorized_env,
+                                "D-06",
+                                company,
+                                allowed=True,
+                            )
+                        )
+                        local_policy_fact = next(
+                            fact for fact in local_override["facts"]
+                            if fact["fact_id"] == "approval_policies"
+                        )["observed"]
+                        self.assertEqual(
+                            local_policy_fact["effective_enabled"],
+                            before_effective["approval_policies"][
+                                "effective_enabled"
+                            ] + 1,
+                        )
+                    finally:
+                        approval_effective_fixture.rollback()
+                        self.env.invalidate_all()
 
                 executive_group.write({"users": [(6, 0, [])]})
                 misconfigured = evaluate_enterprise_initialization_domain(
@@ -4195,6 +4453,149 @@ class TestScenarioDirectInitialization(TransactionCase):
                         )
                     finally:
                         dynamic_fixture.rollback()
+
+            with self.subTest(
+                approval_diagnostic_case=(
+                    'no_possible_applicant_context_is_not_safe'
+                ),
+            ):
+                def scoped_company(label, login_prefix, names):
+                    probe_company = Company.create({"name": label})
+                    members = {}
+                    for name in names:
+                        members[name] = Users.create({
+                            "name": "%s %s" % (label, name),
+                            "login": "%s_%s" % (login_prefix, name.lower()),
+                            "company_id": probe_company.id,
+                            "company_ids": [(6, 0, [probe_company.id])],
+                            "groups_id": [(6, 0, [base_group.id])],
+                        })
+                    return probe_company, members
+
+                with self.env.cr.savepoint() as strict_ab_fixture:
+                    try:
+                        probe_company, members = scoped_company(
+                            "审批诊断 A/B 公司",
+                            "init_data_04br2_ab",
+                            ("A", "B"),
+                        )
+                        project_manager_group.write({
+                            "users": [(6, 0, [
+                                members["A"].id,
+                                members["B"].id,
+                            ])],
+                        })
+                        finance_group.write({
+                            "users": [(6, 0, [members["B"].id])],
+                        })
+                        result = Diagnostic.diagnose(
+                            Policy.browse(),
+                            model=target_model,
+                            company=probe_company,
+                            proposed_steps=[
+                                step(
+                                    "A/B 项目负责人",
+                                    "project_manager",
+                                    sequence=10,
+                                ),
+                                step(
+                                    "仅 B 财务",
+                                    "finance_manager",
+                                    sequence=20,
+                                ),
+                            ],
+                            approval_required=True,
+                            mode="linear",
+                        )
+                        self.assertIn(
+                            "ADJACENT_REVIEWER_EXHAUSTED",
+                            issue_codes(result),
+                        )
+                        self.assertGreater(
+                            result["counts"]["blocking"],
+                            0,
+                        )
+                    finally:
+                        strict_ab_fixture.rollback()
+
+                with self.env.cr.savepoint() as applicant_only_fixture:
+                    try:
+                        probe_company, members = scoped_company(
+                            "审批诊断 A/B/C 公司",
+                            "init_data_04br2_abc",
+                            ("A", "B", "C"),
+                        )
+                        executive_group.write({
+                            "users": [(6, 0, [members["A"].id])],
+                        })
+                        finance_group.write({
+                            "users": [(6, 0, [members["B"].id])],
+                        })
+                        contract_group.write({
+                            "users": [(6, 0, [members["C"].id])],
+                        })
+                        result = Diagnostic.diagnose(
+                            Policy.browse(),
+                            model=target_model,
+                            company=probe_company,
+                            proposed_steps=[
+                                step("A", "executive", sequence=10),
+                                step("B", "finance_manager", sequence=20),
+                                step("C", "contract_manager", sequence=30),
+                            ],
+                            approval_required=True,
+                            mode="linear",
+                        )
+                        self.assertIn(
+                            "APPLICANT_REVIEWER_EXHAUSTED",
+                            issue_codes(result),
+                        )
+                        self.assertGreater(
+                            result["counts"]["blocking"],
+                            0,
+                        )
+                    finally:
+                        applicant_only_fixture.rollback()
+
+                with self.env.cr.savepoint() as mixed_applicant_fixture:
+                    try:
+                        probe_company, members = scoped_company(
+                            "审批诊断 A/B/C/D 公司",
+                            "init_data_04br2_abcd",
+                            ("A", "B", "C", "D"),
+                        )
+                        executive_group.write({
+                            "users": [(6, 0, [members["A"].id])],
+                        })
+                        finance_group.write({
+                            "users": [(6, 0, [members["B"].id])],
+                        })
+                        contract_group.write({
+                            "users": [(6, 0, [members["C"].id])],
+                        })
+                        result = Diagnostic.diagnose(
+                            Policy.browse(),
+                            model=target_model,
+                            company=probe_company,
+                            proposed_steps=[
+                                step("A", "executive", sequence=10),
+                                step("B", "finance_manager", sequence=20),
+                                step("C", "contract_manager", sequence=30),
+                            ],
+                            approval_required=True,
+                            mode="linear",
+                        )
+                        self.assertNotIn(
+                            "ADJACENT_REVIEWER_EXHAUSTED",
+                            issue_codes(result),
+                        )
+                        self.assertIn(
+                            "ADJACENT_REVIEWER_RUNTIME_DEPENDENT",
+                            issue_codes(result),
+                        )
+                        self.assertEqual(result["counts"]["blocking"], 0)
+                    finally:
+                        mixed_applicant_fixture.rollback()
 
             with self.subTest(
                 approval_diagnostic_case='amount_overlap_and_gap',
