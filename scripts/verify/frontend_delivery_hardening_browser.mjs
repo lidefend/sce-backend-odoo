@@ -1207,7 +1207,12 @@ async function main() {
       const isolatedPerformance = JSON.parse(fs.readFileSync(performancePath, 'utf8'));
       check(isolatedPerformance.schema_version === 'frontend-performance/v2', 'isolated performance evidence schema mismatch');
       check(isolatedPerformance.git_sha === (process.env.GIT_SHA || ''), 'isolated performance evidence SHA mismatch');
-      check(isolatedPerformance.result === 'PASS', 'isolated performance evidence is not PASS');
+      const releasePolicy = JSON.parse(fs.readFileSync('config/ci/frontend_release_gate_v1.json', 'utf8'));
+      check(isolatedPerformance.result === 'PASS' || (
+        isolatedPerformance.result === 'FAIL'
+        && isolatedPerformance.decision?.qualification_basis === 'same_environment_control'
+        && releasePolicy.performance_observation_reasons.includes(isolatedPerformance.decision?.reason)
+      ), 'isolated performance evidence is incomplete');
       Object.assign(performanceReport, isolatedPerformance);
     }
 

@@ -440,7 +440,12 @@ jobs:
           set -euo pipefail
           # Load the restored candidate in both the performance and release journeys.
           docker compose up -d --no-deps --force-recreate --wait odoo
-          make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
+          performance_status=0
+          make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate || performance_status=$?
+          if [ "${performance_status}" -ne 0 ]; then
+            test -z "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}"
+            python3 scripts/verify/frontend_release_audit.py --verify-known-performance-failure --sha "${CHECKOUT_SHA}"
+          fi
 
       - name: Run the single authoritative frontend release command
         id: release

@@ -283,7 +283,12 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertEqual(commands, [
             "set -euo pipefail",
             reload_command,
-            "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate",
+            "performance_status=0",
+            "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate || performance_status=$?",
+            'if [ "${performance_status}" -ne 0 ]; then',
+            'test -z "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}"',
+            'python3 scripts/verify/frontend_release_audit.py --verify-known-performance-failure --sha "${CHECKOUT_SHA}"',
+            "fi",
         ])
         self.assertNotIn("always()", performance["if"])
         self.assertNotIn("continue-on-error", performance)
