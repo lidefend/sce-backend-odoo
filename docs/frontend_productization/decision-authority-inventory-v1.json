@@ -960,7 +960,7 @@
       "literal": "ok",
       "path": "frontend/apps/web/src/app/performance/startupTiming.ts",
       "lines": [
-        89
+        93
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

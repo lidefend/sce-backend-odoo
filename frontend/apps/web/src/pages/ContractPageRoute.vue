@@ -38,6 +38,7 @@ import { buildStatusError, type StatusError } from '../composables/useStatus';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
 import { sceneNavigationOptions, takeSceneNavigationRead } from '../app/contracts/v2/pageNavigationRead';
 import { pageRendererLoaders } from '../app/contracts/v2/pageRenderers';
+import { markCreateTiming } from '../app/performance/startupTiming';
 import { prepareSceneCreateDefaults } from './contractForm/prepareSceneCreateDefaults';
 import {
   providePageContractBootstrap,
@@ -121,8 +122,11 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
       && !bootstrap.value && !identity.options.recordId
       && !identity.options.previewToken && !identity.options.previewRoleKey && !route.query.config_mode
       ? prepareSceneCreateDefaults(result.store) : undefined;
+    const initializing = renderKind === 'form' && Boolean(result.snapshot.createInitialization);
+    if (initializing) markCreateTiming('renderer_loading');
     await pageRendererLoaders[renderKind]();
     if (!requestOwnsPage()) return null;
+    if (initializing) markCreateTiming('renderer_loaded');
     const resolved: PageContractBootstrap = {
       activityKey: ownActivityKey,
       sceneKey: identity.sceneKey,

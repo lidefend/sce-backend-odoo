@@ -205,12 +205,12 @@ assert.ok(
 );
 assert.ok(
   lifecycleSource.indexOf('await runOnchangeRoundtrip()')
-    < lifecycleSource.indexOf('await restoreIntakeAutosave()'),
+    < lifecycleSource.indexOf('restoreIntakeAutosave()'),
   'authoritative defaults and their onchange complete before intake draft recovery',
 );
 assert.ok(
   lifecycleSource.indexOf('originalValues.value = snapshotOriginalFormValues(fieldNames, formData)')
-    < lifecycleSource.indexOf('await restoreIntakeAutosave()'),
+    < lifecycleSource.indexOf('restoreIntakeAutosave()'),
   'restored values remain dirty relative to the confirmed server defaults',
 );
 
@@ -458,12 +458,16 @@ const initialColumns = [
 ];
 const initialFormData: Record<string, unknown> = {};
 const initialSnapshot = { lines: initialNativeRows };
+let initialColumnReads = 0;
 const initializedChild = useOne2manyRuntime({
   model: () => 'x.parent', recordId: () => null, originalValues: () => initialSnapshot,
   parentValues: () => initialFormData, onchangeLinePatches: () => [],
-  resolveColumns: () => initialColumns, resolvePrimaryColumn: () => 'name',
+  resolveColumns: () => { initialColumnReads += 1; return initialColumns; }, resolvePrimaryColumn: () => 'name',
   resolveRelationOptions: () => [], markFieldChanged: () => {},
 });
+for (const empty of [[], null, false]) initializedChild.initRows('lines', empty);
+assert.equal(initialColumnReads, 0, 'empty snapshots must not resolve child columns');
+
 applyIncomingFormFieldValue({
   fieldName: 'lines', descriptor: { type: 'one2many' }, incoming: initialNativeRows,
   target: { formData: initialFormData, relationOptions: {}, relationKeywords: {},

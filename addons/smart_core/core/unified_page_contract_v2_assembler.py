@@ -31,7 +31,7 @@ from .action_semantics_vocabulary import (
     PURPOSES as ACTION_SEMANTICS_PURPOSES,
     is_declared as action_semantics_purpose_is_declared,
 )
-from .contract_lifecycle import payload_sha256, seal_unified_page_contract
+from .contract_lifecycle import payload_sha256, seal_unified_page_contract, strip_request_transport_identity
 from .contract_runtime.semantic_resolver import (
     annotate_projected_semantics as _annotate_projected_semantics,
     is_field_semantic as _is_field_semantic,
@@ -1741,6 +1741,7 @@ def _assemble_unified_page_contract_v2(
     node_actor_env=None,
     contract_version: str = CONTRACT_VERSION,
     scene_envelope: dict[str, Any] | None = None,
+    runtime_source_digest: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     started_at = time.monotonic()
     source = _dict(source_contract)
@@ -1813,22 +1814,26 @@ def _assemble_unified_page_contract_v2(
     if isinstance(scene_envelope, dict) and scene_envelope:
         projected_contract["sceneEnvelope"] = deepcopy(scene_envelope)
     _assert_no_frontend_implementation_identity(projected_contract)
-    sealed = seal_unified_page_contract(
-        projected_contract,
-        source_payload=payload if resolved not in {
-            "ui.contract",
-            "native_form_projection",
-            "native_surface_projection",
-        } else source,
-        source_type=resolved,
-        request_id=request_id,
-        trace_id=trace_id,
-        client_type=client_type,
-        stage="assembly",
-        generator=SOURCE_KIND,
-        generator_version=CONTRACT_VERSION,
-        source_authority=source_authority_contract(),
-    )
+    seal_source = source if resolved in {
+        "ui.contract", "native_form_projection", "native_surface_projection",
+    } else payload
+    if runtime_source_digest is not None:
+        # The caller delivers only after applying runtime facts. Preserve the
+        # assembly source identity without hashing a contract that will change.
+        runtime_source_digest["sourceSha256"] = payload_sha256(strip_request_transport_identity(seal_source))
+    else:
+        projected_contract = seal_unified_page_contract(
+            projected_contract,
+            source_payload=seal_source,
+            source_type=resolved,
+            request_id=request_id,
+            trace_id=trace_id,
+            client_type=client_type,
+            stage="assembly",
+            generator=SOURCE_KIND,
+            generator_version=CONTRACT_VERSION,
+            source_authority=source_authority_contract(),
+        )
     if stage_timings is not None:
         stage_timings.update({
             "v2_source_assembly": int((assembled_at - started_at) * 1000),
@@ -1836,7 +1841,7 @@ def _assemble_unified_page_contract_v2(
             "v2_action_binding": int((actions_bound_at - actions_merged_at) * 1000),
             "v2_seal": int((time.monotonic() - actions_bound_at) * 1000),
         })
-    return sealed
+    return projected_contract
 
 
 def _project_native_view_widget_payloads(contract: dict[str, Any], env: Any) -> None:
@@ -4125,6 +4130,17 @@ def _compile_native_subview_domain_expressions(value: dict[str, Any]) -> dict[st
     return out
 
 
+_NATIVE_LAYOUT_CHILD_CARRIERS = ("children", "pages", "tabs", "nodes", "items")
+
+
+def _copy_native_layout_node(row: dict[str, Any], node_type: str) -> dict[str, Any]:
+    if node_type in {"field", "widget"}:
+        return deepcopy(row)
+    # The recursive projection owns its child copies. Copying the full
+    # subtree here would copy every descendant once for each ancestor.
+    return deepcopy({key: value for key, value in row.items() if key not in _NATIVE_LAYOUT_CHILD_CARRIERS})
+
+
 def _normalize_native_layout_nodes(
     rows: list[dict[str, Any]],
     fields_by_name: dict[str, dict[str, Any]],
@@ -4145,7 +4161,8 @@ def _normalize_native_layout_nodes(
         if not isinstance(row, dict):
             continue
         node_path = f"{path}.{index}"
-        node = deepcopy(row)
+        node_type = _text(row.get("type") or row.get("kind"), "group").lower()
+        node = _copy_native_layout_node(row, node_type)
         alias_pairs = (
             ("field_info", "fieldInfo"),
             ("attrs", "attributes"),
@@ -4169,7 +4186,6 @@ def _normalize_native_layout_nodes(
         ):
             if alias in node and canonical not in node:
                 node[canonical] = deepcopy(node.get(alias))
-        node_type = _text(node.get("type") or node.get("kind"), "group").lower()
         node["type"] = node_type
         native_attributes = _dict(node.get("attributes") or node.get("attrs"))
         node_name = _text(node.get("name") or node.get("field") or native_attributes.get("name"))
@@ -4346,10 +4362,10 @@ def _normalize_native_layout_nodes(
         node.setdefault("label", label)
         container_status.append({"containerId": container_id, "visible": not bool(invisible), "disabled": False})
         child_carriers: list[tuple[str, list[Any]]] = []
-        for key in ("children", "pages", "tabs", "nodes", "items"):
-            if key in node and not isinstance(node.get(key), list):
+        for key in _NATIVE_LAYOUT_CHILD_CARRIERS:
+            if key in row and not isinstance(row.get(key), list):
                 raise ValueError(f"native layout node {node_path}.{key} must be an array")
-            child_rows = node.get(key) if isinstance(node.get(key), list) else []
+            child_rows = row.get(key) or []
             if child_rows:
                 child_carriers.append((key, child_rows))
         if len(child_carriers) > 1:

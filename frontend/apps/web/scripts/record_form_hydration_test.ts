@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { ref, shallowRef } from 'vue';
+import { ref, shallowRef, watch } from 'vue';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
-import { applyIncomingFormFieldValue, projectFormReferenceDisplays } from '../src/pages/contractForm/recordHydration';
+import { applyIncomingFormFieldValue, projectFormReferenceDisplays, snapshotOriginalFormValues } from '../src/pages/contractForm/recordHydration';
+import type { ContractV2CreateInitialization } from '../src/app/contracts/v2/types';
 import type { RecordWriteBaseline } from '../src/pages/contractForm/recordWriteProtocol';
 import {
   contractLoadProfileOptions,
@@ -95,7 +96,8 @@ assert.equal(resolveContractV2EffectiveFormCapabilities({
 
 type Row = Record<string, unknown>;
 
-function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', versioned = false) {
+function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', versioned = false,
+  overrides: Parameters<typeof useRecordPageLifecycle>[0] = {}) {
   const noOp = () => {};
   const requests: unknown[] = [];
   const formData: Row = {};
@@ -133,8 +135,71 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
     },
     prepareVisibleOne2manyHydration: noOp,
     snapshotOriginalFormValues: () => ({}),
+    ...overrides,
   });
   return { lifecycle, requests, formData, fieldNames, recordWriteBaseline, recordReadRevision, recordMissing, feedbackDependencyPresence };
+}
+
+{
+  const formData: Row = { obsolete: 13 };
+  const relationOptions = ref({});
+  const relationKeywords: Record<string, string> = {};
+  const originalValues = ref({});
+  const status: string[] = [];
+  const dirtyFieldSet = new Set(['obsolete']);
+  let relationPublications = 0;
+  const unwatch = watch(relationOptions, () => { relationPublications += 1; }, { flush: 'sync' });
+  const source = [[0, 'virtual-5', { name: 'Initial item' }]];
+  const form = harness(async () => { throw new Error('native create must not read saved data'); }, 'create', false, {
+    formData, relationOptions, relationKeywords, originalValues, dirtyFieldSet, snapshotOriginalFormValues,
+    recordId: ref(null), renderProfile: ref('create'),
+    route: { query: { default_partner_id: '7', default_partner_id_label: 'Route label' } },
+    formDataFieldNames: () => ['partner_id', 'project_id', 'line_ids', 'amount', 'unset', 'null_value', 'flag'],
+    v2ContractStore: shallowRef({ widgetsByFieldCode: new Map([
+      ['partner_id', { fieldDescriptor: { fieldType: 'many2one', relation: 'res.partner' } }],
+      ['project_id', { fieldDescriptor: { fieldType: 'many2one', relation: 'project.project' } }],
+      ['line_ids', { fieldDescriptor: { fieldType: 'one2many', relation: 'x.document.line' } }],
+    ]) }),
+    applyIncomingFormFieldValue,
+    clearPendingNativeAttachments: () => {},
+    defaultContractFormRecord: () => { throw new Error('native create defaults have already been supplied'); },
+    initializeOnchangeFromDefaults: () => { throw new Error('native create onchange has already run'); },
+    upsertRelationOption: () => { throw new Error('relation options must be staged'); },
+    initOne2manyRows: (_name: string, received: unknown) => {
+      assert.equal(received, source, 'native row commands and virtual identities are passed through');
+      assert.equal(formData.partner_id, 7);
+      status.push('rows');
+    },
+    applyCreateInitializationOnchange: () => {
+      status.push('onchange');
+      return true;
+    },
+    restoreIntakeAutosave: () => {
+      assert.deepEqual(originalValues.value, formData);
+      status.push('restore');
+    },
+  });
+  const initialization = {
+    status: 'complete',
+    values: { partner_id: 7, project_id: [11, 'Authorized project'], line_ids: source,
+      amount: 0, null_value: null, flag: false },
+    onchange: {},
+    changedFields: [],
+  } as ContractV2CreateInitialization;
+  await form.lifecycle.loadRecord(undefined, undefined, initialization);
+  assert.deepEqual(formData, { partner_id: 7, project_id: 11, line_ids: source,
+    amount: 0, unset: '', null_value: null, flag: false, display_name: '' });
+  assert.deepEqual(relationKeywords, { partner_id: 'Route label', project_id: 'Authorized project' });
+  assert.deepEqual(relationOptions.value, {
+    partner_id: [{ id: 7, label: 'Route label' }],
+    project_id: [{ id: 11, label: 'Authorized project' }],
+  });
+  assert.equal(relationPublications, 2, 'clear stale relations then publish new labels once');
+  assert.deepEqual([...form.feedbackDependencyPresence.value], ['partner_id', 'project_id', 'line_ids', 'amount', 'null_value', 'flag']);
+  assert.equal(dirtyFieldSet.size, 0);
+  assert.deepEqual(status, ['rows', 'onchange', 'restore']);
+  await assert.rejects(form.lifecycle.loadRecord(undefined, undefined, initialization), /cannot be reused/);
+  unwatch();
 }
 
 {
@@ -230,4 +295,4 @@ for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [
   assert.deepEqual(form.formData, {});
 }
 
-console.log('[record-form-hydration] PASS cases=18 profile-and-capability=8 hydration=10');
+console.log('[record-form-hydration] PASS cases=19 profile-and-capability=8 hydration=11');

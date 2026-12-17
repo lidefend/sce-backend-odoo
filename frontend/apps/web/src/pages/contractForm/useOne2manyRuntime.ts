@@ -359,10 +359,13 @@ export function useOne2manyRuntime(params: {
   }
 
   function initializeRows(name: string, source: unknown) {
-    rowsByField[name] = initOne2manyRowsFromRelationSource({
-      source, columns: dataColumns(name), relationOptions: params.resolveRelationOptions(name),
-      primary: params.resolvePrimaryColumn(name),
-    });
+    // Empty snapshots have no row fields or labels to resolve.
+    rowsByField[name] = source == null || source === false || (Array.isArray(source) && !source.length)
+      ? []
+      : initOne2manyRowsFromRelationSource({
+        source, columns: dataColumns(name), relationOptions: params.resolveRelationOptions(name),
+        primary: params.resolvePrimaryColumn(name),
+      });
     initialized[name] = true;
   }
 

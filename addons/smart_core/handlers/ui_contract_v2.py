@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v277"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v278"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1592,11 +1592,14 @@ class UiContractV2Handler(BaseIntentHandler):
                 source_contract["record_identity"] = {
                     "source": "native_model_rec_name", "titleField": identity_field,
                 }
+        source_hook_copy_started = time.monotonic()
+        source_hook_source = deepcopy(source_contract)
+        assembler_stages["source_extension_input_copy"] = int((time.monotonic() - source_hook_copy_started) * 1000)
         hook_payload = call_extension_hook_first(
             self.env,
             "smart_core_source_content",
             self.env,
-            deepcopy(source_contract),
+            source_hook_source,
             {
                 "view_type": str(view_type or "").strip().lower(),
                 "subject": "ui.contract.v2",
@@ -1610,6 +1613,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 },
             },
         )
+        del source_hook_source
         if hook_payload is not None:
             source_contract = apply_source_content(self.env, source_contract, hook_payload)
         projected_contract_hook_at = time.monotonic()
@@ -1620,6 +1624,7 @@ class UiContractV2Handler(BaseIntentHandler):
             self._refresh_native_form_projection(source_contract)
         draft_feedback_proof = controlled_draft_proof(source_contract)
         node_validation_proof = {}
+        runtime_source_digest = {} if initialize_create else None
         contract_v2 = assemble_unified_page_contract_v2(
             source_contract,
             node_actor_env=self.env,
@@ -1633,6 +1638,7 @@ class UiContractV2Handler(BaseIntentHandler):
             trace_id=trace_id,
             stage_timings=assembler_stages,
             contract_version=negotiation["contractVersion"],
+            **({"runtime_source_digest": runtime_source_digest} if initialize_create else {}),
         )
         if not requested_view_type_matches(contract_v2, requested_view_type):
             raise FormConfigurationError("REQUESTED_VIEW_TYPE_MISMATCH", "pageInfo.viewType")
@@ -1649,11 +1655,14 @@ class UiContractV2Handler(BaseIntentHandler):
         self._apply_business_config_form_groups_to_v2(contract_v2, source_contract=source_contract)
         self._enforce_business_list_config_projection(contract_v2, source_contract)
         business_config_projected_at = time.monotonic()
+        contract_hook_copy_started = time.monotonic()
+        contract_hook_source = deepcopy(source_contract)
+        assembler_stages["contract_extension_input_copy"] = int((time.monotonic() - contract_hook_copy_started) * 1000)
         hook_payload = call_extension_hook_first(
             self.env,
             "smart_core_contract_content",
             self.env,
-            deepcopy(source_contract),
+            contract_hook_source,
             {
                 "requested_slots": requested_content_slots(contract_v2),
                 "view_type": str(view_type or "").strip().lower(),
@@ -1667,6 +1676,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 },
             },
         )
+        del contract_hook_source
         if hook_payload is not None:
             try:
                 contract_v2 = apply_contract_content(contract_v2, hook_payload)
@@ -1809,6 +1819,7 @@ class UiContractV2Handler(BaseIntentHandler):
             contract_v2,
             client_type=client_type,
             delivery_profile=delivery_profile,
+            **({"reuse_request_layout": True} if initialize_create else {}),
             **limit_params,
         )
         contract_trimmed_at = time.monotonic()
@@ -1902,7 +1913,7 @@ class UiContractV2Handler(BaseIntentHandler):
             trace_id,
             client_type,
             action_id=action_id,
-            reuse_digests=(
+            reuse_digests=runtime_source_digest or (
                 {"sourceSha256": assembly_source_digest}
                 if isinstance(assembly_source_digest, str) and assembly_source_digest
                 else None

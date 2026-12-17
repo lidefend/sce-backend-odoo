@@ -21,6 +21,7 @@ import type { TakeCreateDefaultsRead } from '../../app/runtime/contractFormDataR
 import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpoch';
 import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
 import { findActionMeta } from '../../app/menu';
+import { upsertRelationOptionRows } from './relationDescriptor';
 
 type LifecycleDependencies = Record<string, any> & {
   referenceDisplays?: ShallowRef<ReturnType<typeof projectFormReferenceDisplays> | undefined>;
@@ -386,6 +387,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     initialization?: ContractV2CreateInitialization,
   ) {
     if (!isCurrent()) return;
+    if (initialization) markCreateTiming('record_initializing');
     const versionPolicy = recordVersionPolicy();
     const fieldNames = [...new Set([...formDataFieldNames(), 'display_name'])]
       .filter((name) => name !== versionPolicy?.tokenField);
@@ -404,7 +406,19 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     }
     resetFormData();
     if (shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)) {
-      const hydrationTarget = formHydrationTarget();
+      const deferredRows: Array<[fieldName: string, source: unknown]> = [];
+      const hydrationTarget: FormRecordHydrationTarget = initialization
+        ? {
+            formData: {},
+            relationOptions: {},
+            relationKeywords: {},
+            upsertRelationOption: (fieldName, option) => {
+              const existing = hydrationTarget.relationOptions[fieldName];
+              hydrationTarget.relationOptions[fieldName] = upsertRelationOptionRows(existing, option);
+            },
+            initOne2manyRows: (fieldName, source) => { deferredRows.push([fieldName, source]); },
+          }
+        : formHydrationTarget();
       const defaults = initialization?.values ?? await loadAuthoritativeCreateDefaults({
         primaryDataSource: v2ContractStore.value?.primaryDataSource || {},
         model: model.value,
@@ -432,7 +446,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
           target: hydrationTarget,
         });
       });
-      if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
       Object.entries(
         resolveCreateRouteRelationLabels(
           v2ContractStore.value,
@@ -441,12 +454,18 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         ),
       ).forEach(([name, label]) => {
         if (!fieldNames.includes(name)) return;
-        const id = Number(formData[name] || 0);
+        const id = Number(hydrationTarget.formData[name] || 0);
         if (!Number.isFinite(id) || id <= 0) return;
-        upsertRelationOption(name, { id, label });
-        relationKeywords[name] = label;
+        hydrationTarget.upsertRelationOption(name, { id, label });
+        hydrationTarget.relationKeywords[name] = label;
       });
+      if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
       if (initialization) {
+        Object.assign(formData, hydrationTarget.formData);
+        Object.assign(relationKeywords, hydrationTarget.relationKeywords);
+        relationOptions.value = hydrationTarget.relationOptions;
+        for (const [name, source] of deferredRows) initOne2manyRows(name, source);
+        markCreateTiming('draft_values_applied');
         consumedInitializations.add(initialization);
         if (!applyCreateInitializationOnchange(initialization.onchange, initialization.changedFields)) {
           throw new Error('Create initialization left unsettled onchange fields');
@@ -458,7 +477,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       prepareVisibleOne2manyHydration();
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
       nativeLayoutVisibilityRevision.value += 1;
-      await restoreIntakeAutosave();
+      restoreIntakeAutosave();
       if (initialization && isCurrent()) markCreateTiming('draft_initialized');
       return;
     }

@@ -2070,8 +2070,11 @@ async function measurePaymentCreatePhases(page, target, label) {
       const marks = Object.fromEntries(['armed', 'identity_confirmed', 'clicked', 'body_parsed', 'contract_decoded',
         'store_built', 'draft_initialized', 'valid_frame', 'amount_editable', 'driver_confirmed']
         .map(name => [name, mark(name)]));
+      const optional = Object.fromEntries(['renderer_loading', 'renderer_loaded', 'form_setup', 'form_mounted',
+        'record_initializing', 'draft_values_applied']
+        .map(name => [name, mark(name)]).filter(([, value]) => Number.isFinite(value)));
       performance.clearMarks(prefix + 'armed');
-      return { marks, clock_origin: performance.timeOrigin };
+      return { marks, optional, clock_origin: performance.timeOrigin };
     }, createTimingPrefix);
     const timing = request.timing();
     check(timing.responseEnd >= 0 && Object.values(browser.marks).every(Number.isFinite),
@@ -2080,6 +2083,7 @@ async function measurePaymentCreatePhases(page, target, label) {
     return {
       total_ms: measured.total_ms,
       ...browser.marks,
+      ...browser.optional,
       requests: measured.requests,
       request_started: networkStart,
       response_body_complete: networkStart + timing.responseEnd,

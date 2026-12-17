@@ -327,7 +327,7 @@ import ScInlineState from '../components/design-system/ScInlineState.vue';
 import ScDialog from '../components/design-system/ScDialog.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onMounted, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import ProductFormErrorSummary from '../components/product-record/ProductFormErrorSummary.vue';
@@ -625,6 +625,7 @@ import {
   layoutContainsType,
 } from './contractForm/uiLabels';
 import { presentContractHeaderActions } from './contractForm/headerActionPresentation';
+import { markCreateTiming } from '../app/performance/startupTiming';
 import { buildContractFormPageIdentity } from '../app/pageIdentityAdapters';
 import { resolveBusinessActivityTitle } from '../app/activityPageTitle';
 import { usePageContract } from '../app/pageContract';
@@ -770,6 +771,9 @@ import {
   type FormContractReadiness,
 } from './contractForm/contractRuntimeVm';
 import { useOwnedPageContractActivityKey, usePageContractBootstrap, useScenePageContractReader } from '../app/contracts/v2/pageEntry';
+markCreateTiming('form_setup');
+onMounted(() => markCreateTiming('form_mounted'));
+
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
