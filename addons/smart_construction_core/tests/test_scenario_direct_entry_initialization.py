@@ -8419,6 +8419,7 @@ class TestScenarioDirectInitialization(TransactionCase):
 
     def _assert_installed_project_board_card_entry(self):
         from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            ROUTE_AUTHORITY_BUCKETS,
             published_native_scene_rows,
             published_route_authority,
         )
@@ -8506,6 +8507,47 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.assertIs(status["entryCapabilities"]["write"], True)
             self.assertIs(status["effectiveRecordCapabilities"]["write"], can_write)
             self.assertEqual(status["pageAuth"], "edit" if can_write else "read")
+
+        message = self.env["mail.message"].create({
+            "model": project._name,
+            "res_id": project.id,
+            "message_type": "notification",
+            "body": "Project notification source fact",
+        })
+        notification = self.env["mail.notification"].create({
+            "mail_message_id": message.id,
+            "res_partner_id": editor.partner_id.id,
+            "notification_type": "inbox",
+            "notification_status": "sent",
+            "is_read": False,
+        }).with_user(editor)
+        blocked_authority = dict(editor_authority)
+        for bucket in ROUTE_AUTHORITY_BUCKETS:
+            blocked_authority[bucket] = [
+                {**row, "domain": [("id", "!=", project.id)]}
+                if row.get("model") == project._name else row
+                for row in editor_authority.get(bucket, [])
+            ]
+        with patch(
+            "odoo.addons.smart_core.core.published_record_navigation.published_route_authority",
+            return_value=blocked_authority,
+        ):
+            with self.assertRaises(AccessError):
+                notification.action_sc_open_source()
+        self.assertFalse(notification.is_read)
+
+        notification_target = notification.action_sc_open_source()["entry_target"]
+        self.assertTrue(notification.is_read)
+        record_entry = notification_target["record_entry"]
+        self.assertEqual((record_entry["model"], record_entry["record_id"]), (project._name, project.id))
+        notification_scene = notification_target["scene_key"]
+        self.assertIn(
+            (record_entry.get("menu_id") or 0, record_entry["action_id"]),
+            published_native_scene_rows(editor_authority, notification_scene),
+        )
+        notification_detail = read(editor, scene_key=notification_scene, record_id=project.id, render_profile="edit")
+        self.assertEqual(notification_detail["pageInfo"]["viewType"], "form")
+        self.assertEqual(notification_detail["dataContract"]["mainData"]["id"], project.id)
 
         assert_record_write(True)
         # Vary the record permission while keeping the actor, Action, View,
