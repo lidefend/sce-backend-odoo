@@ -362,6 +362,93 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             "persisted_business_changes": 0,
         }, ensure_ascii=False, sort_keys=True))
 
+    def test_installed_payment_detail_native_cascade(self):
+        from odoo.addons.smart_core.core.native_onchange_spec import (
+            build_native_onchange_spec, normalize_native_onchange_values,
+        )
+
+        actor = self._actor(
+            "payment_cascade", "smart_construction_core.group_sc_role_finance_user",
+            "smart_construction_core.group_sc_cap_project_funding_read",
+        )
+        self.project.message_subscribe(partner_ids=actor.partner_id.ids)
+        detail_rows = self.env["payment.request.line"].create([
+            {"request_id": self.payment.id, "sequence": sequence, "legacy_line_id": key,
+             "legacy_parent_id": "IR cascade payment", "source_document_no": key,
+             "contract_id": self.contract.id, "amount": 100, "current_pay_amount": total}
+            for sequence, key, total in ((10, "IR-L1", 20), (20, "IR-L2", 30))
+        ])
+        model = self.env["payment.request"].with_user(actor)
+        payment = model.browse(self.payment.id)
+        action = self.env.ref("smart_construction_core.action_payment_request_user_payment_apply")
+        form_id = next(view_id for view_id, kind in action.views if kind == "form")
+        spec, _, view_id = build_native_onchange_spec(
+            model, view_id=form_id or None, include_view_id=True,
+        )
+        field = "outflow_line_ids"
+        self.assertIn("current_pay_amount", spec[field]["fields"])
+        before = self._business_snapshot()
+
+        def detail_snapshot():
+            self.env.flush_all()
+            return detail_rows.read(["sequence", "current_pay_amount", "contract_id"])
+
+        rows_before = detail_snapshot()
+        persisted = payment.web_read({field: spec[field], "amount": {}})[0]
+        self.assertEqual([row["id"] for row in persisted[field]], detail_rows.ids)
+        self.assertEqual(persisted["amount"], 50)
+
+        init_model = model.with_context(
+            default_project_id=self.project.id, default_type="pay",
+            default_outflow_line_ids=[
+                Command.create({"sequence": sequence, "source_document_no": key,
+                                "contract_id": self.contract.id, "amount": 100, "current_pay_amount": total})
+                for sequence, key, total in ((10, "IR draft A", 20), (20, "IR draft B", 30))
+            ],
+        )
+        init_native = init_model.onchange({}, [], deepcopy(spec))
+        init_values = normalize_native_onchange_values(init_model, init_native["value"])
+        self.assertEqual(init_values["amount"], 50)
+        self.assertEqual([row[2]["current_pay_amount"] for row in init_values[field] if row[0] == 0], [20, 30])
+
+        edit_commands = [Command.update(detail_rows[0].id, {"current_pay_amount": 35})]
+        native_edit = payment.onchange({field: deepcopy(edit_commands)}, [field], deepcopy(spec))
+        self.assertEqual(native_edit["value"]["amount"], 65)
+        remove_commands = [Command.unlink(row.id) for row in detail_rows]
+        native_remove = payment.onchange({field: deepcopy(remove_commands)}, [field], deepcopy(spec))
+        self.assertTrue(native_remove.get("warning"), native_remove)
+
+        def roundtrip(commands):
+            response = UiContractV2Handler(model.env).execute_intent("api.onchange", payload={"params": {
+                "model": model._name, "view_id": view_id, "res_id": payment.id,
+                "values": {field: commands}, "changed_fields": [field], "include_v2_patch": True,
+            }})
+            return normalize_result_shape(response)
+
+        edit = roundtrip(edit_commands)
+        remove = roundtrip(remove_commands)
+        self.assertEqual(self._business_snapshot(), before)
+        self.assertEqual(detail_snapshot(), rows_before)
+        _logger.info("NR08_PAYMENT_CASCADE=%s", json.dumps({
+            "view_id": view_id,
+            "initial_rows": persisted[field],
+            "initial_amount": persisted["amount"],
+            "draft_init_raw_commands": init_native["value"][field],
+            "draft_init_commands": init_values[field],
+            "draft_init_amount": init_values["amount"],
+            "edit_commands": edit_commands,
+            "native_edit": native_edit,
+            "edit_v2": edit,
+            "remove_commands": remove_commands,
+            "native_remove": native_remove,
+            "remove_v2": remove,
+            "persisted_business_changes": 0,
+        }, ensure_ascii=False, sort_keys=True))
+        self.assertTrue(edit["ok"], edit.get("error"))
+        self.assertTrue(remove["ok"], remove.get("error"))
+        self.assertEqual(edit["data"]["patch"]["amount"], native_edit["value"]["amount"])
+        self.assertEqual(remove["data"]["warnings"][0]["message"], native_remove["warning"]["message"])
+
     def test_installed_relation_business_domain_matches_native_onchange(self):
         from odoo.addons.smart_core.core.native_relation_context import (
             NativeRelationContextError, NativeRelationDraftContextRequired,
