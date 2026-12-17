@@ -876,6 +876,10 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         self.assertEqual(result, {"menu_id": [7, "Native menu"],
                                  "line_ids": [[1, "virtual_a", {"partner_id": [9, "Native partner"]}]]})
         self.assertIsInstance(raw["menu_id"], dict)
+        identity_only = {"menu_id": {"id": 7},
+                         "line_ids": [[1, "virtual_a", {"partner_id": {"id": 9}}]]}
+        expected_identity_only = {"menu_id": 7, "line_ids": [[1, "virtual_a", {"partner_id": 9}]]}
+        self.assertEqual(self.module.normalize_native_onchange_values(model, identity_only), expected_identity_only)
         handler = self.module.ApiOnchangeHandler(env=_Env({"x.manual": model}), params={
             "model": "x.manual", "values": {"menu_id": 1}, "changed_fields": ["menu_id"],
         })
@@ -883,6 +887,9 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
             response = handler.handle()
         self.assertTrue(response["ok"], response)
         self.assertEqual(response["data"]["patch"], result)
+        with patch.object(model, "onchange", return_value={"value": identity_only}):
+            response = handler.handle()
+        self.assertEqual(response["data"]["patch"], expected_identity_only)
         with patch.object(model, "onchange", return_value={"value": {"menu_id": {"id": True}}}):
             response = handler.handle()
         self.assertEqual(response["error"]["reason_code"], "ONCHANGE_RESPONSE_INVALID")

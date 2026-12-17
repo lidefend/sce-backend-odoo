@@ -279,8 +279,12 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertTrue(thin_currency)
         thin_id = thin_currency.get("id") if isinstance(thin_currency, dict) else thin_currency
         self.assertEqual(thin_id, adapted["currency_id"][0])
-        with self.assertRaises(NativeOnchangeSpecError):
-            normalize_native_onchange_values(model, {"currency_id": {"id": thin_id}})
+        hidden_spec = deepcopy(spec)
+        hidden_spec["currency_id"] = {"fields": {}}
+        hidden_values = model.onchange({}, [], hidden_spec)["value"]
+        hidden_adapted = normalize_native_onchange_values(model, hidden_values)
+        self.assertEqual(hidden_values["currency_id"], {"id": thin_id})
+        self.assertEqual(hidden_adapted["currency_id"], thin_id)
 
         from_contract = model.with_context(default_contract_id=self.contract.id)
         forbidden_field = "contract_change_amount"
@@ -336,7 +340,8 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             "legacy_empty_patch_fields": sorted(legacy["data"]["patch"]),
             "thin_currency": thin_currency,
             "thin_adapter_accepts": thin_adapted,
-            "id_only_object_adapter_accepts": False,
+            "id_only_native_currency": hidden_values["currency_id"],
+            "id_only_adapted_currency": hidden_adapted["currency_id"],
             "contract_route_adapted": selected(linked),
             "contract_route_raw": selected(linked_raw["value"]),
             "contract_route_native_output_keys": sorted(linked_raw),

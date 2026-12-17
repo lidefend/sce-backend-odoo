@@ -150,6 +150,9 @@ def normalize_native_onchange_values(model, values):
             record_id = value.get("id")
             if record_id is False:
                 output[name] = False
+            elif type(record_id) is int and record_id > 0 and value.keys() == {"id"}:
+                # The native Web spec can omit the label for hidden relations.
+                output[name] = record_id
             elif type(record_id) is int and record_id > 0 and isinstance(value.get("display_name"), str):
                 output[name] = [record_id, value["display_name"]]
             else:
