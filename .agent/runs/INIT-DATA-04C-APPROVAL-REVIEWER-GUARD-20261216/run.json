@@ -131,7 +131,15 @@
         "task": "按需读取领域目录和单领域事实，并通过 route authority 打开既有配置入口"
       },
       "same_run": true,
-      "candidate_binding": "pending exact committed source identity"
+      "candidate_binding": {
+        "source_commit": "1da06b91f09c85f191e89d836d038f445561c613",
+        "backend_check": "verify.product.fact_closure.orm",
+        "backend_receipt": ".runtime/test-baseline/1797479919183073842/receipt.json",
+        "iteration_receipt": ".runtime/frontend-dev-validation/executions/20261217T035837Z-1017359-291623324/receipt.json",
+        "frontend_check": "verify.frontend.workspace_scenario_lifecycle.unit",
+        "frontend_result": "passed",
+        "source_scope": "same implementation bytes committed as the bound source commit"
+      }
     }
   ],
   "validation_baseline": {

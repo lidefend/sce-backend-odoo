@@ -412,6 +412,12 @@ backend cases and 20 frontend-consumption cases.
 D-07 through D-12 remain outside this batch and are held for the next stage
 review, as requested.
 
+The 04B-R and 04D backend/frontend pair is bound to implementation commit
+`1da06b91f09c85f191e89d836d038f445561c613`. The bound bundle ORM receipt is
+`.runtime/test-baseline/1797479919183073842/receipt.json`, and the paired
+frontend lifecycle receipt is
+`.runtime/frontend-dev-validation/executions/20261217T035837Z-1017359-291623324/receipt.json`.
+
 ## Completion status
 
 | Dimension | Status |
