@@ -682,6 +682,37 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(contract, before)
         self.assertLessEqual(len(trimmed["layoutContract"]["containerTree"]), 4)
 
+    def test_request_owned_full_delivery_retains_layout_facts_and_detaches_mutated_sections(self):
+        field = {"widgetId": "field.current", "componentConfig": {"label": "Current"}}
+        root = {
+            "containerId": "root",
+            "children": [None, {"widgetList": [field, None]}],
+            "tabs": [{"widgetList": [{"widgetId": "field.legacy"}]}],
+        }
+        contract = {
+            "pageInfo": {"viewType": "form"},
+            "layoutContract": {"containerTree": [root]},
+            "statusContract": {"widgetStatus": [
+                {"widgetId": key, "visible": True}
+                for key in ("field.current", "field.legacy", "field.missing")
+            ]},
+            "searchContract": {"saved_filters": [{"id": 8}]},
+        }
+        before = deepcopy(contract)
+        ordinary = client.trim_unified_page_contract_v2(contract, client_type="web_pc")
+        owned = client.trim_unified_page_contract_v2(
+            contract, client_type="web_pc", reuse_request_layout=True,
+        )
+        self.assertEqual(owned, ordinary)
+        self.assertEqual(owned["meta"]["deliveryTrim"]["delivered"]["widgets"], 1)
+        self.assertEqual(len(owned["statusContract"]["widgetStatus"]), 2)
+        owned_root = owned["layoutContract"]["containerTree"][0]
+        self.assertIs(owned_root["children"][0]["widgetList"][0], field)
+        owned_root["children"].clear()
+        owned["searchContract"]["saved_filters"].clear()
+        owned["statusContract"]["widgetStatus"].clear()
+        self.assertEqual(contract, before)
+
     def test_compact_trims_native_relation_field_and_widget_together(self):
         field = {
             "containerId": "native-partner", "type": "field", "widgetId": "field.partner_id",

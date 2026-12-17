@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF19-FULL-CONTRACT-DELIVERY-PASS-20261217
+  title: Collect full-delivery layout metadata during its projection
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: V2 full-delivery projection
+  module: [smart_core]
+  standard_vs_user_specific: platform_contract_runtime
+  baseline:
+    branch: fix/perf18-native-form-layout-copy-20261217
+    full_sha: 9ef92eaa89318a33b4f5ede842cfb069a0281804
+  objective: Keep the delivery ownership and validation boundaries while projecting and indexing full layout in one pass.
+  exclusions: [full release, merge, deployment, performance budget changes]
