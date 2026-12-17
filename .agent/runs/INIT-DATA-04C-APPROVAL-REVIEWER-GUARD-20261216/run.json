@@ -304,7 +304,7 @@
     "source_scope": "current dirty candidate"
   },
   "blockers": [],
-  "next_exact_step": "Push merged candidate 7126dd4258f8d3c66cc94ec1b1096a4fb7fdb90b through the governed PR #1277 entry, then read exact-head remote checks and merge only after all required gates succeed.",
+  "next_exact_step": "Push evidence-refreshed candidate 390d24f70d4bccca0b6ec6b3eb6865f5b0730618 through the governed PR #1277 entry, then read exact-head remote checks and merge only after all required gates succeed.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

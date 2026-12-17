@@ -577,6 +577,15 @@ governed clean-HEAD preflight before updating PR #1277.
 Remote exact-head checks remain the final integration gate after pushing this
 merged candidate.
 
+After the merged candidate was pushed, `professional_quality_checks` failed only
+its approval audit generation check with `installed_source_digest` drift caused
+by newly merged main source files. This was classified as
+`baseline_evidence_defect`. `make verify.init_data.approval_audit.runtime`
+re-captured the isolated installation evidence and
+`make verify.init_data.approval_audit.static` passed again; the resulting
+evidence-only refresh is committed as
+`390d24f70d4bccca0b6ec6b3eb6865f5b0730618`.
+
 ## Completion status
 
 | Dimension | Status |
