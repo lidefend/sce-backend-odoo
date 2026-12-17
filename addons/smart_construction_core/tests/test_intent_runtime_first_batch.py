@@ -233,7 +233,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertTrue(view_id)
         before = self._business_snapshot()
         fields = ("state", "type", "amount", "currency_id", "project_id",
-                  "partner_id", "contract_id", "settlement_id", "detail_ids")
+                  "partner_id", "contract_id", "settlement_id", "outflow_line_ids")
         self.assertTrue(set(fields[:8]) <= spec.keys())
 
         tracked_defaults = []
@@ -278,6 +278,21 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertTrue(thin_currency)
         thin_id = thin_currency.get("id") if isinstance(thin_currency, dict) else thin_currency
         self.assertEqual(thin_id, adapted["currency_id"][0])
+        with self.assertRaises(NativeOnchangeSpecError):
+            normalize_native_onchange_values(model, {"currency_id": {"id": thin_id}})
+
+        from_contract = model.with_context(default_contract_id=self.contract.id)
+        linked_raw = from_contract.onchange({}, [], deepcopy(spec))
+        linked = normalize_native_onchange_values(from_contract, linked_raw["value"])
+        self.assertEqual(linked["contract_id"][0], self.contract.id)
+        self.assertEqual(linked["project_id"][0], self.project.id)
+        self.assertEqual(linked["state"], "draft")
+        business_domains = model.new({
+            "type": linked["type"], "project_id": self.project.id, "contract_id": self.contract.id,
+        })._onchange_type_set_contract_domain()["domain"]
+        self.assertIn(("type", "=", "in"), business_domains["contract_id"])
+        self.assertIn(("state", "=", "approve"), business_domains["settlement_id"])
+        self.assertIn(("contract_id", "=", self.contract.id), business_domains["settlement_id"])
 
         # In this isolated adapter only the business-owned field is constrained.
         # Native defaults supply the new record's state. The persisted origin
@@ -288,14 +303,17 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         protected_create = model.onchange(protected_seed, [], deepcopy(spec))["value"]
         self.assertEqual(typed(protected_create), typed(values))
 
-        payment = model.browse(self.payment.id)
-        payment.check_access_rule("read")
-        origin_state = payment.state
-        followup = {"amount": 125.0, "state": "approved"}
-        followup["state"] = origin_state
-        native_followup = payment.onchange(deepcopy(followup), ["amount"], deepcopy(spec))
-        control = payment.onchange({"amount": 125.0}, ["amount"], deepcopy(spec))
-        self.assertEqual(typed(native_followup), typed(control))
+        existing = []
+        for fixture in (self.payment, self.cancelled):
+            payment = model.browse(fixture.id)
+            payment.check_access_rule("read")
+            origin_state = payment.state
+            followup = {"amount": 125.0, "state": "approved"}
+            followup["state"] = origin_state
+            native_followup = payment.onchange(deepcopy(followup), ["amount"], deepcopy(spec))
+            control = payment.onchange({"amount": 125.0}, ["amount"], deepcopy(spec))
+            self.assertEqual(typed(native_followup), typed(control))
+            existing.append(origin_state)
         self.assertEqual(self._business_snapshot(), before)
 
         def selected(row):
@@ -313,9 +331,17 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             "legacy_empty_patch_fields": sorted(legacy["data"]["patch"]),
             "thin_currency": thin_currency,
             "thin_adapter_accepts": thin_adapted,
+            "id_only_object_adapter_accepts": False,
+            "contract_route_adapted": selected(linked),
+            "contract_route_raw": selected(linked_raw["value"]),
+            "contract_route_native_output_keys": sorted(linked_raw),
+            "industry_domain_fields": {
+                name: [clause[0] for clause in business_domains[name]]
+                for name in ("contract_id", "settlement_id")
+            },
             "unprotected_new_state": unguarded.get("state"),
             "protected_new_state": protected_create.get("state"),
-            "protected_existing_state": origin_state,
+            "protected_existing_states": existing,
             "followup_patch_equivalent": True,
             "native_output_keys": sorted(raw),
             "native_result_field_count": len(values),
