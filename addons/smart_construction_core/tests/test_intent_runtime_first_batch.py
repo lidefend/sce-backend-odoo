@@ -72,6 +72,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             "arch": """
                 <form>
                     <field name="move_type"/>
+                    <field name="suitable_journal_ids" invisible="1"/>
                     <field name="journal_id"/>
                     <field name="company_id"/>
                     <field name="currency_id"/>
