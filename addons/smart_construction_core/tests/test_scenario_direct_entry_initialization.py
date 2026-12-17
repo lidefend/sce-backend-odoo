@@ -9347,16 +9347,32 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertNotIn('被拒绝', advisory['message'])
                     self.assertEqual(advisory['message'], check['message'])
 
-        groups = self.env.ref('base.group_user') | self.env.ref('smart_construction_core.group_sc_role_executive')
+        company = self.env['sc.tenant.company.registration']._create_non_customer_space(
+            tenant_key='payment-work-item-eligibility', purpose='test', company_name='Payment work item eligibility',
+        ).company_id
+        reader_project = self.env['project.project'].with_company(company).create({
+            'name': 'Payment work item eligibility project', 'company_id': company.id,
+        })
+        reader_payment = self.env['payment.request'].with_company(company).create({
+            'name': 'Payment work item eligibility draft', 'type': 'pay',
+            'project_id': reader_project.id, 'partner_id': partner.id, 'amount': 100,
+        })
+        groups = (
+            self.env.ref('base.group_user')
+            | self.env.ref('smart_construction_core.group_sc_role_executive')
+            | self.env.ref('smart_core.group_smart_core_non_customer_data_user')
+        )
         reviewer = self.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Payment work item reviewer fact', 'login': 'payment-work-item-reviewer-fact',
-            'company_id': project.company_id.id, 'company_ids': [(6, 0, project.company_id.ids)],
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
             'groups_id': [(6, 0, groups.ids)],
         })
-        reviewer_payment = payment.with_user(reviewer)
+        reviewer_payment = reader_payment.with_user(reviewer).with_context(allowed_company_ids=company.ids)
         self.assertFalse(reviewer_payment._has_submit_access())
-        reader_workspace = PaymentRequestWorkItemService(reviewer_payment.env, params={'project_id': project.id})
-        self.assertIn(payment.id, reader_workspace._search([('id', '=', payment.id)]).ids)
+        reader_workspace = PaymentRequestWorkItemService(
+            reviewer_payment.env, params={'project_id': reader_project.id},
+        )
+        self.assertIn(reader_payment.id, reader_workspace._search([('id', '=', reader_payment.id)]).ids)
         with patch.object(reader_workspace._action_handler, '_evaluate_prerequisites') as prerequisites:
             self.assertEqual(reader_workspace._todo(), [])
         prerequisites.assert_not_called()
