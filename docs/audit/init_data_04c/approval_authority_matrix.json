@@ -58,7 +58,7 @@
       "approved_state": "approved",
       "business_domain": "资金管理",
       "business_name": "付款/收款申请",
-      "evidence": "addons/smart_construction_core/data/approval_policy_seed.xml:125|addons/smart_construction_core/models/core/payment_request.py:3392 action_submit;addons/smart_construction_core/models/core/payment_request.py:3486 action_done;addons/smart_construction_core/models/core/payment_request.py:3746 action_on_tier_approved;addons/smart_construction_core/models/core/payment_request.py:3802 action_on_tier_rejected;addons/smart_construction_core/models/core/payment_request.py:3451 action_approve;addons/smart_construction_core/models/core/payment_request.py:3455 action_approval_decision;addons/smart_construction_core/models/core/payment_request.py:3789 action_approval_reject",
+      "evidence": "addons/smart_construction_core/data/approval_policy_seed.xml:125|addons/smart_construction_core/models/core/payment_request.py:3411 action_submit;addons/smart_construction_core/models/core/payment_request.py:3505 action_done;addons/smart_construction_core/models/core/payment_request.py:3765 action_on_tier_approved;addons/smart_construction_core/models/core/payment_request.py:3821 action_on_tier_rejected;addons/smart_construction_core/models/core/payment_request.py:3470 action_approve;addons/smart_construction_core/models/core/payment_request.py:3474 action_approval_decision;addons/smart_construction_core/models/core/payment_request.py:3808 action_approval_reject",
       "execution_method": "action_done",
       "execution_state": "done",
       "lifecycle_notes": "",
@@ -6723,7 +6723,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "e270081ba19e153ef9f183b23c8b904b403f62a9761377258a01155d15cb77f3",
+    "installed_source_digest": "3e7198f740bc275548dcc9840788f624553274c34226c43d232205b932913546",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6768,12 +6768,12 @@
       "demo_addons/smart_construction_demo"
     ],
     "modules_scanned": 16,
-    "python_files_scanned": 1025,
-    "source_files_scanned": 1397,
+    "python_files_scanned": 1026,
+    "source_files_scanned": 1398,
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "e270081ba19e153ef9f183b23c8b904b403f62a9761377258a01155d15cb77f3",
+  "source_digest": "3e7198f740bc275548dcc9840788f624553274c34226c43d232205b932913546",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6843,7 +6843,7 @@
     "seed_policies_mode_none": 15,
     "seed_policies_requiring_approval": 0,
     "seed_policies_with_one_suggested_step": 15,
-    "source_files_scanned": 1397,
+    "source_files_scanned": 1398,
     "standard_roles": 19,
     "tier_definition_duplicate_step_links": 0,
     "tier_definition_exact_match_steps": 15,

@@ -186,9 +186,9 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_ae68d88ef4f3",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_ae68d88ef4f3/capture.log",
-  "capture_log_sha256": "c3fd7397c0432a49227f963b21de1abd9f5abaacaca37a124394616ed9cd4e7a",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_a8231635abc4",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_a8231635abc4/capture.log",
+  "capture_log_sha256": "cfb4e1fadd6950bce6b6d33d887161d8ec2ae93d4906d9cd00dd2ef5d5a1278d",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "company_scoped_reviewers": {
@@ -247,11 +247,11 @@
     "single_review_created": true,
     "steps_share_definition": true
   },
-  "database": "sc_init_std_ae68d88ef4f3",
+  "database": "sc_init_std_a8231635abc4",
   "database_identity": {
-    "expected_database": "sc_init_std_ae68d88ef4f3",
+    "expected_database": "sc_init_std_a8231635abc4",
     "matched": true,
-    "observed_database": "sc_init_std_ae68d88ef4f3"
+    "observed_database": "sc_init_std_a8231635abc4"
   },
   "database_role": "disposable_standard",
   "dynamic_reviewer_eligibility": {
@@ -282,7 +282,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "1476723c4111d7b5c3ab53c4f6900991b2e2bbf8a23b62bd443cd23997f5730f",
+  "install_log_sha256": "aa0b42eaad9326b453c91b0baa0859bc24e4bce3af3c86d76fda289d5c171254",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1381,7 +1381,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "e270081ba19e153ef9f183b23c8b904b403f62a9761377258a01155d15cb77f3",
+  "installed_source_digest": "3e7198f740bc275548dcc9840788f624553274c34226c43d232205b932913546",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
