@@ -7,6 +7,7 @@ import { classifyRouteFailure, routeFailureRedirect } from '../src/app/routeFail
 import { parseIntentEnvelope } from '../src/api/envelope';
 import {
   buildRouteAuthorityValidationParams,
+  findAuthorizedActionByXmlid,
   findRouteAuthority,
   normalizeRouteAuthorityContract,
   routeAuthorityContextAllowed,
@@ -56,6 +57,12 @@ const raw = {
 
 const contract = normalizeRouteAuthorityContract(raw);
 assert.ok(contract);
+assert.equal(
+  findAuthorizedActionByXmlid(contract, 'x.user_management', 3)?.action_id,
+  51,
+);
+assert.equal(findAuthorizedActionByXmlid(contract, 'x.user_management', 2), null);
+assert.equal(findAuthorizedActionByXmlid(contract, 'x.denied', 3), null);
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, contract_version: 'route_authority.v1' }));
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, schema_version: '1.0.0' }));
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, source: 'test' }));
@@ -370,7 +377,7 @@ assertGap(() => resolveActionWebRoute({ ...configAuthority, entry_target: { type
 assertGap(() => resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'unknown_surface', route: '/admin/unknown' } }));
 assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'menu_config', route: '/admin/menu-config' } }), '/admin/menu-config');
 assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'system_parameters', route: '/admin/system-parameters' } }), '/admin/system-parameters');
-assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'enterprise_initialization', route: '/s/enterprise.setup' } }), '/s/enterprise.setup');
+assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'enterprise_initialization', route: '/admin/enterprise-initialization' } }), '/admin/enterprise-initialization');
 console.log('[configuration_entry_routing] PASS cases=10');
 
 import { buildLowCodeReturnQuery } from '../src/pages/contractForm/formConfigHelpers';

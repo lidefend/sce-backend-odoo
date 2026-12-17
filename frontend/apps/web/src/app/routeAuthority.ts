@@ -297,6 +297,29 @@ export function findRouteAuthority(
   return entry && routeAuthorityContextAllowed(entry, input.query, input) ? entry : null;
 }
 
+export function findAuthorizedActionByXmlid(
+  contract: RouteAuthorityContract | null,
+  actionXmlid: string,
+  companyId?: number | null,
+): RouteAuthorityEntry | null {
+  const expected = String(actionXmlid || '').trim();
+  if (!expected) return null;
+  const rows = routeAuthorityEntries(contract).filter(row => (
+    row.action_xmlid === expected
+    && row.route_kind !== 'DENIED'
+    && (!companyId || !contract?.principal_scope.company_id
+      || contract.principal_scope.company_id === companyId)
+  ));
+  const targets = new Set(rows.map(row => JSON.stringify([
+    row.scene_key || '',
+    row.entry_target || null,
+  ])));
+  if (!rows.length || targets.size !== 1) return null;
+  return routeAuthorityContextAllowed(rows[0], {}, {
+    companyId: companyId || contract?.principal_scope.company_id || null,
+  }) ? rows[0] : null;
+}
+
 export function buildRouteAuthorityValidationParams(input: {
   actionId: number;
   menuId: number;

@@ -58,20 +58,27 @@
                         <div class="text-muted" colspan="2">
                             业务场景由产品发布维护，企业只启用已发布场景；业务数据仍由企业维护。
                         </div>
-                        <button name="%(action_sc_dictionary_manage)d" type="action" string="业务字典"/>
-                        <button name="%(action_project_cost_code)d" type="action" string="预算类型"/>
-                        <button name="%(action_sc_project_stage_requirement_items)d" type="action" string="阶段要求"/>
+                        <button name="%(action_sc_dictionary_manage)d" type="action" string="业务字典" data-sc-remediation="dictionary.manage"/>
+                        <button name="%(action_project_cost_code)d" type="action" string="预算类型" data-sc-remediation="cost.management"/>
+                        <button name="%(action_sc_project_stage_requirement_items)d" type="action" string="阶段要求" data-sc-remediation="project.stage.requirements"/>
+                        <button name="%(action_sc_material_product_template)d" type="action" string="材料档案" data-sc-remediation="material.catalog"/>
+                    </group>
+                    <group name="enterprise_professional_operations" string="专业业务配置">
+                        <button name="%(action_sc_account_chart_foundation)d" type="action" string="会计科目表" data-sc-remediation="account.chart"/>
+                        <button name="%(action_sc_account_journal_foundation)d" type="action" string="日记账" data-sc-remediation="account.journal"/>
+                        <button name="%(action_project_initiation_quick)d" type="action" string="项目创建" data-sc-remediation="project.creation"/>
+                        <button name="%(action_sc_product_project_lifecycle_v1)d" type="action" string="项目生命周期" data-sc-remediation="project.lifecycle"/>
                     </group>
                     <group name="enterprise_role_authority" string="角色与权限初始化">
-                        <button name="%(action_business_role)d" type="action" string="企业角色配置"/>
-                        <button name="%(action_user_role_assignment)d" type="action" string="企业角色分配"/>
+                        <button name="%(action_business_role)d" type="action" string="企业角色配置" data-sc-remediation="business.role"/>
+                        <button name="%(action_user_role_assignment)d" type="action" string="企业角色分配" data-sc-remediation="user.role.assignment"/>
                         <button name="%(action_sc_product_data_permission_v1)d" type="action" string="业务权限分配" data-sc-remediation="data.permission,project.member.permission"/>
                         <button name="%(action_business_role_change)d" type="action" string="批量授权调整"/>
                         <button name="%(action_business_role_event)d" type="action" string="授权变更记录"/>
                     </group>
                     <group name="enterprise_approval_configuration" string="审批规则">
-                        <button name="%(action_sc_approval_scope)d" type="action" string="审批岗位人员"/>
-                        <button name="%(action_sc_approval_policy)d" type="action" string="审批策略"/>
+                        <button name="%(action_sc_approval_scope)d" type="action" string="审批岗位人员" data-sc-remediation="approval.scope"/>
+                        <button name="%(action_sc_approval_policy)d" type="action" string="审批策略" data-sc-remediation="approval.policy"/>
                     </group>
                 </sheet>
             </form>
@@ -83,7 +90,7 @@
         <field name="view_mode">form</field>
         <field name="view_id" ref="view_sc_enterprise_initialization_form"/>
         <field name="domain">[('id', '=', allowed_company_ids[0])]</field>
-        <field name="context">{'sc_delivery_scope': 'configuration', 'create': False, 'delete': False}</field>
+        <field name="context">{'sc_web_surface': 'enterprise_initialization', 'sc_delivery_scope': 'configuration', 'create': False, 'delete': False}</field>
         <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
     </record>
     <menuitem id="menu_sc_enterprise_initialization" name="企业初始化"

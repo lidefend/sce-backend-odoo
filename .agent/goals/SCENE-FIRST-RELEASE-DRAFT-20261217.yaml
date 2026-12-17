@@ -5,7 +5,7 @@
     "title": "Scene first-release integration inventory",
     "status": "active",
     "kind": "governed_delivery",
-    "baseline_sha": "fb9f1d9991add5466f95bdba64d96a703f807372",
+    "baseline_sha": "7ce579f1a4c3b98ad5226d2429549fc46d54ef2e",
     "formal_product_layer": "P0",
     "layer_target": "Native Scene workbench and project cockpit entry",
     "module": "smart_core, smart_construction_core, frontend/apps/web",
@@ -72,7 +72,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Use the same installed publication carrier for the sole local and remote product-fact selector, then review the updated Draft.",
+    "next_exact_step": "Complete the installed fact closure on the current mainline including #1277, then continue the remaining first-release batches.",
     "supporting_layers": [
       "P1",
       "P4"

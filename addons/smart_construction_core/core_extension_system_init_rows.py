@@ -51,60 +51,34 @@ def step_status_label(status: str) -> str:
     return "后端未提供步骤状态标签"
 
 def build_enterprise_enablement_contract(env, user) -> Dict[str, Any]:
-    company = getattr(user, "company_id", None)
+    del user
+    company = getattr(env, "company", None)
     company_id = int(getattr(company, "id", 0) or 0)
     company_name = str(getattr(company, "name", "") or "").strip()
-    steps = [
-        {
-            "key": "enterprise_company",
-            "label": "企业信息",
-            "status": "active" if company_id else "pending",
-            "status_label": step_status_label("active" if company_id else "pending"),
-            "entry_xmlid": "base.menu_action_res_company_form",
-            "action_xmlid": "base.action_res_company_form",
-            "next_hint": "请先补齐企业基础信息。",
-            "target": {"action_id": 0, "menu_id": 0, "route": ""},
-        },
-        {
-            "key": "enterprise_department",
-            "label": "组织结构",
-            "status": "pending",
-            "status_label": step_status_label("pending"),
-            "entry_xmlid": "smart_construction_core.menu_sc_organization_department",
-            "action_xmlid": "smart_construction_core.action_sc_organization_department",
-            "next_hint": "请补齐部门与岗位结构。",
-            "target": {"action_id": 0, "menu_id": 0, "route": ""},
-        },
-        {
-            "key": "enterprise_employee",
-            "label": "员工档案",
-            "status": "pending",
-            "status_label": step_status_label("pending"),
-            "entry_xmlid": "smart_construction_core.menu_sc_employee_management",
-            "action_xmlid": "smart_construction_core.action_sc_employee_management",
-            "next_hint": "请建立员工档案并关联部门与岗位。",
-            "target": {"action_id": 0, "menu_id": 0, "route": ""},
-        },
-        {
-            "key": "enterprise_user",
-            "label": "用户账号",
-            "status": "pending",
-            "status_label": step_status_label("pending"),
-            "entry_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
-            "action_xmlid": "smart_construction_core.action_sc_runtime_user_management",
-            "next_hint": "请完成登录账号、角色和公司范围初始化。",
-            "target": {"action_id": 0, "menu_id": 0, "route": ""},
-        },
-    ]
+    from odoo.addons.smart_construction_core.services.enterprise_initialization_diagnosis import (
+        DOMAIN_CATALOG,
+        READ_INTENT,
+    )
+
+    # The login payload carries only the light directory.  Domain status and
+    # facts are read after the administrator opens one domain, never at login.
+    steps = [{
+        "key": row["key"],
+        "domain_id": row["domain_id"],
+        "label": row["label"],
+        "load_mode": "on_demand",
+        "read_intent": READ_INTENT,
+        "next_hint": "打开领域后读取当前公司的权威配置事实。",
+    } for row in DOMAIN_CATALOG]
     return {
         "mainline": {
-            "version": "v1",
-            "phase": "sprint1" if company_id else "bootstrap",
+            "version": "v2",
+            "phase": "on_demand" if company_id else "bootstrap",
             "theme": "enterprise_enablement",
             "entry_root_xmlid": "",
             "current_company_id": company_id,
             "current_company_name": company_name,
-            "primary_action": steps[0].get("target") or {},
+            "primary_action": {},
             "steps": steps,
         }
     }

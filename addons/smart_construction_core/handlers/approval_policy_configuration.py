@@ -129,6 +129,42 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
             selection = []
         return [{"value": _to_text(key), "label": _to_text(label or key)} for key, label in selection if _to_text(key)]
 
+    def _diagnose_configuration(
+        self,
+        Policy,
+        model: str,
+        policy,
+        *,
+        proposed_steps=None,
+        approval_required=None,
+        mode=None,
+    ):
+        try:
+            Diagnostic = self.env["sc.approval.configuration.diagnostic"]
+        except KeyError:
+            return None
+        return Diagnostic.diagnose(
+            policy,
+            model=model,
+            company=self.env.company,
+            proposed_steps=proposed_steps,
+            approval_required=approval_required,
+            mode=mode,
+        )
+
+    def _policy_step_payload(self, policy) -> list[dict]:
+        return [{
+            "id": _ref_id(step),
+            "name": _to_text(getattr(step, "name", "")),
+            "approval_scope_key": _to_text(
+                getattr(step, "approval_scope_key", "")
+            ),
+            "active": bool(getattr(step, "active", True)),
+            "amount_min": getattr(step, "amount_min", False) or False,
+            "amount_max": getattr(step, "amount_max", False) or False,
+            "sequence": _to_int(getattr(step, "sequence", 0)),
+        } for step in self._sorted_steps(policy)]
+
     def _model_label(self, Policy, model: str) -> str:
         for row in self._selection_options(Policy, "target_model"):
             if row["value"] == model:
@@ -220,7 +256,13 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
             "exists": True,
         }
 
-    def _payload(self, Policy, model: str, policy=None) -> dict:
+    def _payload(
+        self,
+        Policy,
+        model: str,
+        policy=None,
+        diagnostics=None,
+    ) -> dict:
         policy = policy if policy is not None else self._find_policy(Policy, model)
         required = False
         if model and hasattr(Policy, "is_approval_required"):
@@ -228,6 +270,30 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
                 required = bool(Policy.is_approval_required(model, company=self.env.company))
             except Exception:
                 required = False
+        if diagnostics is None:
+            diagnostics = self._diagnose_configuration(
+                Policy,
+                model,
+                policy,
+            )
+        scope_facts = {
+            row["scope_key"]: row
+            for row in (diagnostics or {}).get("scope_facts", [])
+        }
+        scope_options = []
+        for option in self._scope_options(Policy):
+            enriched = dict(option)
+            fact = scope_facts.get(option["value"])
+            if fact:
+                enriched.update({
+                    "effective_user_count": fact["effective_user_count"],
+                    "qualified_pool_count": fact["qualified_pool_count"],
+                    "resolution_mode": fact["resolution_mode"],
+                    "role_sources": fact["role_sources"],
+                    "available": fact["available"],
+                    "applicant_dependent": fact["applicant_dependent"],
+                })
+            scope_options.append(enriched)
         return {
             "model": model,
             "policy": self._serialize_policy(Policy, policy, model),
@@ -235,7 +301,8 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
             "runtime_approval_required": required,
             "mode_options": self._selection_options(Policy, "mode"),
             "trigger_options": self._selection_options(Policy, "trigger"),
-            "scope_options": self._scope_options(Policy),
+            "scope_options": scope_options,
+            "diagnostics": diagnostics,
             "boundary": "industry_policy_runtime",
         }
 
@@ -249,7 +316,34 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
                 "code": "MISSING_PARAMS", "message": "请选择需要配置审批的业务。",
             }}
         Policy = self._policy_model()
-        return {"ok": True, "data": self._payload(Policy, model), "meta": {"intent": self.INTENT_TYPE, "source_authority": self.source_authority_contract()}}
+        policy = self._find_policy(Policy, model)
+        diagnostics = None
+        proposed = params.get("proposed")
+        if isinstance(proposed, dict):
+            proposed_steps = proposed.get("steps")
+            if not isinstance(proposed_steps, list):
+                raise ValidationError("审批步骤配置无效。")
+            diagnostics = self._diagnose_configuration(
+                Policy,
+                model,
+                policy,
+                proposed_steps=proposed_steps,
+                approval_required=proposed.get("approval_required"),
+                mode=proposed.get("mode"),
+            )
+        return {
+            "ok": True,
+            "data": self._payload(
+                Policy,
+                model,
+                policy,
+                diagnostics=diagnostics,
+            ),
+            "meta": {
+                "intent": self.INTENT_TYPE,
+                "source_authority": self.source_authority_contract(),
+            },
+        }
 
 
 class ApprovalPolicyConfigSetHandler(ApprovalPolicyConfigGetHandler):
@@ -283,6 +377,8 @@ class ApprovalPolicyConfigSetHandler(ApprovalPolicyConfigGetHandler):
             "target_model": model,
             "company_id": self.env.company.id,
             "active": True,
+            "approval_required": False,
+            "mode": "none",
             "trigger": "submit",
             "runtime_state": "policy_only",
             "sequence": 50,
@@ -307,8 +403,21 @@ class ApprovalPolicyConfigSetHandler(ApprovalPolicyConfigGetHandler):
             mode = "single"
         if mode not in {"none", "single", "linear"}:
             raise ValidationError("审批方式无效。")
-        if model == "payment.request" and approval_required:
-            Policy._require_payment_review_chain(policy.step_ids if policy else ())
+        current_steps = self._policy_step_payload(policy)
+        diagnostics = self._diagnose_configuration(
+            Policy,
+            model,
+            policy,
+            proposed_steps=current_steps,
+            approval_required=approval_required,
+            mode=mode,
+        )
+        if approval_required:
+            self._assert_configuration_ready(
+                model,
+                current_steps,
+                diagnostics,
+            )
         vals = {
             "approval_required": approval_required,
             "mode": mode,
@@ -330,6 +439,40 @@ class ApprovalPolicyConfigSetHandler(ApprovalPolicyConfigGetHandler):
         if hasattr(policy, "sync_tier_definitions"):
             policy.sync_tier_definitions()
         return {"ok": True, "data": self._payload(Policy, model, policy), "meta": {"intent": self.INTENT_TYPE, "source_authority": self.source_authority_contract()}}
+
+    def _assert_enablement_has_effective_steps(self, model, steps):
+        for step in _iter_records(steps):
+            if isinstance(step, dict):
+                is_effective = bool(
+                    step.get("active")
+                    and (
+                        step.get("approve_group_id")
+                        or step.get("approval_scope_key")
+                    )
+                )
+            else:
+                is_effective = bool(
+                    getattr(step, "active", False)
+                    and (
+                        getattr(step, "approve_group_id", False)
+                        or getattr(step, "approval_scope_key", False)
+                    )
+                )
+            if is_effective:
+                return
+        raise ValidationError(
+            "启用审批前至少需要配置一个有效审批步骤。"
+        )
+
+    def _assert_configuration_ready(self, model, steps, diagnostics):
+        if diagnostics:
+            blocking = [
+                issue for issue in diagnostics.get("issues", [])
+                if issue.get("blocking")
+            ]
+            if blocking:
+                raise ValidationError(blocking[0]["message"])
+        self._assert_enablement_has_effective_steps(model, steps)
 
 
 class ApprovalPolicyStepsSetHandler(ApprovalPolicyConfigSetHandler):
@@ -377,6 +520,44 @@ class ApprovalPolicyStepsSetHandler(ApprovalPolicyConfigSetHandler):
             "note": _to_text(raw.get("note")),
         }
 
+    def _steps_set_rule_state(self, policy, params: dict) -> tuple[dict, bool, str]:
+        has_approval_state = "approval_required" in params
+        has_mode = "mode" in params
+        current_required = bool(policy.approval_required) if policy else False
+        current_mode = _to_text(policy.mode) if policy else "none"
+        approval_required = (
+            _bool_param(params.get("approval_required"))
+            if has_approval_state
+            else current_required
+        )
+        mode = _to_text(params.get("mode")) if has_mode else current_mode
+        if not approval_required:
+            mode = "none"
+        elif approval_required and mode in {"", "none"}:
+            mode = "single"
+        if mode not in {"none", "single", "linear"}:
+            raise ValidationError("审批方式无效。")
+
+        rule_vals = {}
+        if not policy or has_approval_state or has_mode:
+            rule_vals.update({
+                "approval_required": approval_required,
+                "mode": mode,
+            })
+        trigger = _to_text(params.get("trigger"))
+        if trigger:
+            rule_vals["trigger"] = trigger
+        if "manager_scope_key" in params or "managerScopeKey" in params:
+            scope_key = _to_text(
+                params.get("manager_scope_key")
+                or params.get("managerScopeKey")
+            )
+            rule_vals["manager_scope_key"] = scope_key or False
+        note = _to_text(params.get("note"))
+        if note:
+            rule_vals["note"] = note
+        return rule_vals, approval_required, mode
+
     def handle(self, payload=None, ctx=None):
         del payload, ctx
         self._ensure_access()
@@ -394,7 +575,6 @@ class ApprovalPolicyStepsSetHandler(ApprovalPolicyConfigSetHandler):
         amount_condition = Policy._amount_condition_authority(model)
         prepared = []
         seen_ids = set()
-        active_count = 0
         # Validate the entire submitted collection before the first policy/step mutation.
         for index, raw in enumerate(steps):
             if not isinstance(raw, dict):
@@ -411,17 +591,37 @@ class ApprovalPolicyStepsSetHandler(ApprovalPolicyConfigSetHandler):
             vals = self._step_vals(Policy, raw, (index + 1) * 10)
             if not amount_condition["supported"] and (vals["amount_min"] or vals["amount_max"]):
                 raise ValidationError(amount_condition["message"])
-            if vals["active"]:
-                active_count += 1
             if step_id:
                 seen_ids.add(step_id)
             prepared.append((step_id, vals))
+        rule_vals, approval_required, mode = self._steps_set_rule_state(
+            policy,
+            params,
+        )
+        proposed_steps = [
+            {
+                "id": step_id or 0,
+                **vals,
+            }
+            for step_id, vals in prepared
+        ]
+        diagnostics = self._diagnose_configuration(
+            Policy,
+            model,
+            policy,
+            proposed_steps=proposed_steps,
+            approval_required=approval_required,
+            mode=mode,
+        )
+        if approval_required:
+            self._assert_configuration_ready(
+                model,
+                proposed_steps,
+                diagnostics,
+            )
+        policy_was_existing = bool(policy)
         if not policy:
-            policy = self._create_policy(Policy, model, {
-                "approval_required": active_count > 0,
-                "mode": "none" if active_count == 0 else ("linear" if active_count > 1 else "single"),
-                "active": True,
-            })
+            policy = self._create_policy(Policy, model, rule_vals)
         for step_id, vals in prepared:
             if step_id:
                 self._step_writer(existing[step_id]).write(vals)
@@ -430,8 +630,8 @@ class ApprovalPolicyStepsSetHandler(ApprovalPolicyConfigSetHandler):
         for step_id, step in existing.items():
             if step_id not in seen_ids:
                 self._step_writer(step).write({"active": False})
-        policy_vals = {"approval_required": active_count > 0, "mode": "none" if active_count == 0 else ("single" if active_count == 1 else "linear"), "active": True}
-        self._step_writer(policy).write(policy_vals)
+        if policy_was_existing and rule_vals:
+            self._step_writer(policy).write(rule_vals)
         if hasattr(policy, "sync_tier_definitions"):
             policy.sync_tier_definitions()
         return {"ok": True, "data": self._payload(Policy, model, policy), "meta": {"intent": self.INTENT_TYPE, "source_authority": self.source_authority_contract()}}

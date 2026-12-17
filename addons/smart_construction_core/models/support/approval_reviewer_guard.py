@@ -1,0 +1,311 @@
+# -*- coding: utf-8 -*-
+from odoo import _, models
+from odoo.exceptions import AccessError, UserError
+
+
+PROJECT_MANAGER_GROUP_XMLID = (
+    "smart_construction_core.group_sc_cap_project_manager"
+)
+
+
+def _company_scoped_reviewers(users, company):
+    """Keep enabled users who are allowed to operate in the review company."""
+    return users.filtered(
+        lambda user: user.active and company in user.company_ids
+    )
+
+
+def _company_group_reviewers(group, company):
+    """Resolve the current company-eligible members of an approval group."""
+    if not group:
+        return company.env["res.users"].sudo().browse()
+    return _company_scoped_reviewers(group.sudo().users, company)
+
+
+def _is_project_manager_definition(definition):
+    group = definition.reviewer_group_id
+    if not group:
+        return False
+    return group.get_external_id().get(group.id) == PROJECT_MANAGER_GROUP_XMLID
+
+
+def _current_project(record):
+    if record._name == "project.project":
+        return record
+    for field_name in ("project_id", "project"):
+        if field_name not in record._fields:
+            continue
+        project = record[field_name]
+        if project and project._name == "project.project":
+            return project
+    return record.browse()
+
+
+def _group_reviewers(definition, record, company, requester_id):
+    reviewers = _company_group_reviewers(
+        definition.reviewer_group_id,
+        company,
+    )
+    if _is_project_manager_definition(definition):
+        owner = _current_project(record).sudo().user_id
+        reviewers = reviewers.filtered(
+            lambda user: bool(owner) and user.id == owner.id
+        )
+    return reviewers.filtered(lambda user: user.id != requester_id)
+
+
+class TierValidationReviewerGuard(models.AbstractModel):
+    _inherit = "tier.validation"
+
+    def _get_sequences_to_approve(self, user):
+        all_reviews = self.review_ids.filtered(
+            lambda review: review.status in ("waiting", "pending")
+        )
+        my_reviews = all_reviews.filtered(
+            lambda review: user in review._sc_current_eligible_reviewers()
+        )
+        sequences = my_reviews.filtered(
+            lambda review: not review.approve_sequence
+        ).mapped("sequence")
+        approve_sequences = my_reviews.filtered(
+            "approve_sequence"
+        ).mapped("sequence")
+        if approve_sequences:
+            my_sequence = min(approve_sequences)
+            min_sequence = min(all_reviews.mapped("sequence"))
+            if my_sequence <= min_sequence:
+                sequences.append(my_sequence)
+        return sequences
+
+    def _assert_current_review_configuration(self):
+        self.ensure_one()
+        reviews = self.review_ids.filtered(
+            lambda review: review.status in ("waiting", "pending")
+        )
+        for review in reviews.sorted(
+            lambda item: (
+                item.model or "",
+                item.res_id or 0,
+                item.sequence or 0,
+                item.id or 0,
+            )
+        ):
+            if review._sc_current_eligible_reviewers():
+                continue
+            raise UserError(_(
+                "当前审批步骤「%s」没有仍具备审批资格的原审批人，请先修复审批配置。",
+                review.name or _("未命名审批步骤"),
+            ))
+        return reviews
+
+    def _assert_current_reviewer_eligible(self):
+        reviews = self._assert_current_review_configuration()
+        if any(
+            self.env.user in review._sc_current_eligible_reviewers()
+            for review in reviews
+        ):
+            return reviews
+        raise AccessError(_("当前用户不具备该审批步骤的当前有效审批资格。"))
+
+    def _prepare_tier_review_vals(self, definition, sequence):
+        self.ensure_one()
+        if definition.review_type == "group":
+            company = (
+                self.company_id
+                if "company_id" in self._fields and self.company_id
+                else self.env.company
+            )
+            company_reviewers = _company_group_reviewers(
+                definition.reviewer_group_id,
+                company,
+            )
+            if not company_reviewers:
+                raise UserError(_(
+                    "审批步骤「%s」没有启用状态的审批人，无法提交，请先配置审批岗位人员。",
+                    definition.name or _("未命名审批步骤"),
+                ))
+            reviewers = _group_reviewers(
+                definition,
+                self,
+                company,
+                self.env.uid,
+            )
+            if _is_project_manager_definition(definition) and not reviewers:
+                raise UserError(_(
+                    "审批步骤「%s」的当前项目负责人不在有效审批资格内，无法提交。",
+                    definition.name or _("未命名审批步骤"),
+                ))
+            if not reviewers:
+                raise UserError(_(
+                    "审批步骤「%s」没有独立于申请人的审批人，申请人不能审批本人单据。",
+                    definition.name or _("未命名审批步骤"),
+                ))
+        return super()._prepare_tier_review_vals(definition, sequence)
+
+    def _assert_not_self_approver(self):
+        self.ensure_one()
+        user = self.env.user
+        forbidden = self.review_ids.filtered(
+            lambda review: (
+                review.requested_by == user
+                and review.status in ("waiting", "pending")
+                and (
+                    user in review.reviewer_ids
+                    or (
+                        review.review_type == "group"
+                        and user in review.reviewer_group_id.users
+                    )
+                )
+            )
+        )
+        if forbidden:
+            raise AccessError(_("申请人不能审批或驳回本人单据。"))
+
+    def request_validation(self):
+        """Create a review chain without repeating presenters across tiers."""
+        if self.env.context.get("_sc_finalize_tier_review"):
+            return self.env["tier.review"].browse()
+        TierDefinition = self.env["tier.definition"]
+        TierReview = self.env["tier.review"]
+        vals_list = []
+        for record in self:
+            if not (
+                record._check_state_from_condition()
+                and record.need_validation
+            ):
+                continue
+            definitions = TierDefinition.search([
+                ("model", "=", record._name),
+                ("company_id", "in", [False] + record._get_company().ids),
+            ], order="sequence desc")
+            sequence = 0
+            previous_reviewer_ids = set()
+            for definition in definitions:
+                if not record.evaluate_tier(definition):
+                    continue
+                sequence += 1
+                vals = record._prepare_tier_review_vals(definition, sequence)
+                if definition.review_type == "group":
+                    company = (
+                        record.company_id
+                        if "company_id" in record._fields
+                        and record.company_id
+                        else record.env.company
+                    )
+                    candidates = _group_reviewers(
+                        definition,
+                        record,
+                        company,
+                        record.env.uid,
+                    )
+                    eligible_ids = set(candidates.ids) - previous_reviewer_ids
+                    if not eligible_ids:
+                        raise UserError(_(
+                            "连续审批步骤没有不同于上一步的审批人，无法提交。"
+                        ))
+                    previous_reviewer_ids = eligible_ids
+                vals_list.append(vals)
+        created_reviews = TierReview.create(vals_list)
+        if any(self.mapped("can_review")):
+            self._update_counter({"review_created": True})
+        self._notify_review_requested(created_reviews)
+        return created_reviews
+
+    def validate_tier(self):
+        self._assert_not_self_approver()
+        self._assert_current_reviewer_eligible()
+        return super().validate_tier()
+
+    def reject_tier(self):
+        self._assert_not_self_approver()
+        self._assert_current_reviewer_eligible()
+        return super().reject_tier()
+
+
+class TierReviewCompanyScope(models.Model):
+    _inherit = "tier.review"
+
+    def _get_reviewer_fields(self):
+        # This is the immutable assignment created with the review. Current
+        # qualification is re-adjudicated before every decision, so later
+        # membership changes neither substitute reviewers nor erase who was
+        # originally asked to approve.
+        return [
+            "company_id",
+            "requested_by",
+            "model",
+            "res_id",
+            "sequence",
+            "reviewer_id",
+            "reviewer_field_id",
+        ]
+
+    def _compute_reviewer_ids(self):
+        ordered = self.sorted(lambda review: (
+            review.model or "",
+            review.res_id or 0,
+            review.sequence or 0,
+            review.id or 0,
+        ))
+        previous_by_chain = {}
+        for review in ordered:
+            reviewers = review._get_reviewers()
+            chain = (review.model, review.res_id)
+            previous = previous_by_chain.get(chain)
+            if previous is None:
+                previous_review = self.env["tier.review"].sudo().search([
+                    ("model", "=", review.model),
+                    ("res_id", "=", review.res_id),
+                    ("sequence", "<", review.sequence),
+                    ("id", "!=", review.id or 0),
+                ], order="sequence desc", limit=1)
+                previous = previous_review.reviewer_ids
+            previous_ids = set(previous.sudo().ids)
+            review.reviewer_ids = reviewers.filtered(
+                lambda user: user.id not in previous_ids
+            )
+            previous_by_chain[chain] = review.reviewer_ids
+
+    def _get_reviewers(self):
+        reviewers = super()._get_reviewers()
+        company = self.company_id or self.env.company
+        requester_id = self.requested_by.id or 0
+        if self.review_type == "group" and self.definition_id:
+            record = self.env[self.model].sudo().browse(self.res_id)
+            allowed_ids = set(_group_reviewers(
+                self.definition_id.sudo(),
+                record,
+                company,
+                requester_id,
+            ).ids)
+        else:
+            allowed_ids = set(_company_scoped_reviewers(
+                reviewers.sudo(),
+                company,
+            ).ids)
+            allowed_ids.discard(requester_id)
+        return reviewers.filtered(lambda user: user.id in allowed_ids)
+
+    def _sc_current_eligible_reviewers(self):
+        """Re-adjudicate the original assignment against current eligibility."""
+        self.ensure_one()
+        assigned = self.reviewer_ids.sudo()
+        if not assigned:
+            return assigned
+        company = self.company_id or self.env.company
+        requester_id = self.requested_by.id or 0
+        if self.review_type == "group" and self.definition_id:
+            record = self.env[self.model].sudo().browse(self.res_id)
+            allowed_ids = set(_group_reviewers(
+                self.definition_id.sudo(),
+                record,
+                company,
+                requester_id,
+            ).ids)
+            return assigned.filtered(
+                lambda user: user.id in allowed_ids
+            )
+        return _company_scoped_reviewers(
+            assigned,
+            company,
+        ).filtered(lambda user: user.id != requester_id)

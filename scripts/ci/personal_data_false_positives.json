@@ -840,6 +840,20 @@
       "blob_id": "9b9e7e026d21dc02f0a5c57ffb8f8b2ca8bd4180",
       "classification": "BANK_ACCOUNT_PATTERN",
       "reason": "verified_synthetic_T2_shared_supplier_bank_account_fixture_superseded_current_revision"
+    },
+    {
+      "rule_id": "PD003",
+      "path": "docs/audit/init_data_04d/enterprise_initialization_gap_register.csv",
+      "blob_id": "5f8dba98d17b693a143d76023b3bff0647c44fe2",
+      "classification": "BANK_ACCOUNT_PATTERN",
+      "reason": "reviewed_audit_receipt_timestamp_after_account_field_is_not_personal_data"
+    },
+    {
+      "rule_id": "PD003",
+      "path": "docs/audit/init_data_04d/enterprise_initialization_gap_register.csv",
+      "blob_id": "630a73a82b208f5fd48777a04b4868c0009623cc",
+      "classification": "BANK_ACCOUNT_PATTERN",
+      "reason": "reviewed_audit_receipt_timestamp_after_account_field_is_not_personal_data"
     }
   ]
 }
