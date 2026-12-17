@@ -217,6 +217,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
 
     def test_installed_native_first_payment_chain(self):
         """Exercise the native path and the existing adapters on the same effective form."""
+        from odoo.exceptions import AccessError
         from odoo.addons.smart_core.core.native_onchange_spec import (
             NativeOnchangeSpecError, build_native_onchange_spec, normalize_native_onchange_values,
         )
@@ -282,6 +283,10 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             normalize_native_onchange_values(model, {"currency_id": {"id": thin_id}})
 
         from_contract = model.with_context(default_contract_id=self.contract.id)
+        forbidden_field = "contract_change_amount"
+        self.assertNotIn(forbidden_field, spec)
+        with self.assertRaises(AccessError):
+            from_contract.default_get([forbidden_field])
         linked_raw = from_contract.onchange({}, [], deepcopy(spec))
         linked = normalize_native_onchange_values(from_contract, linked_raw["value"])
         self.assertEqual(linked["contract_id"][0], self.contract.id)
@@ -335,6 +340,8 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             "contract_route_adapted": selected(linked),
             "contract_route_raw": selected(linked_raw["value"]),
             "contract_route_native_output_keys": sorted(linked_raw),
+            "unrequested_restricted_field_absent": forbidden_field not in linked_raw["value"],
+            "requested_restricted_field_rejected": True,
             "industry_domain_fields": {
                 name: [clause[0] for clause in business_domains[name]]
                 for name in ("contract_id", "settlement_id")

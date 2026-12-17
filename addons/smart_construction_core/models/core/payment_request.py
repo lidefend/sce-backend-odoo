@@ -1169,38 +1169,39 @@ class PaymentRequest(models.Model):
         settlement = self.env["sc.settlement.order"].browse(settlement_id).exists() if settlement_id else False
         contract_id = res.get("contract_id") or basis_values.get("contract_id") or seed.get("contract_id")
         contract = self.env["construction.contract"].browse(contract_id).exists() if contract_id else False
-        preview_values = {}
-        if contract:
-            preview_values.update(
-                {
-                    "contract_currency_id": contract.currency_id.id,
-                    "contract_payment_terms": contract.contract_payment_method_text,
-                    "contract_change_amount": contract.amount_change,
-                    "contract_final_amount": contract.amount_final,
-                    "contract_settlement_amount": contract.settlement_amount,
-                    "contract_invoice_amount": contract.invoice_amount,
-                    "contract_paid_amount": contract.paid_amount,
-                    "contract_unpaid_amount": contract.unpaid_amount,
-                }
-            )
-        if settlement:
-            preview_values.update(
-                {
-                    "settlement_currency_id": settlement.currency_id.id,
-                    "settlement_amount_total": settlement.amount_total,
-                    "settlement_period_start": settlement.settlement_period_start,
-                    "settlement_period_end": settlement.settlement_period_end,
-                    "settlement_submitted_amount": settlement.submitted_amount,
-                    "settlement_approved_amount": settlement.approved_amount,
-                    "settlement_deduction_amount": settlement.deduction_amount,
-                    "settlement_paid_amount": settlement.paid_amount,
-                    "settlement_remaining_amount": settlement.remaining_amount,
-                    "settlement_amount_payable": settlement.amount_payable,
-                }
-            )
-        for field_name, value in preview_values.items():
-            if field_name in fields_list:
-                res[field_name] = value
+        # The effective view has already selected its readable fields. Access
+        # each related source only when its payment-form field was requested.
+        preview_fields = (
+            "contract_currency_id",
+            "contract_payment_terms",
+            "contract_change_amount",
+            "contract_final_amount",
+            "contract_settlement_amount",
+            "contract_invoice_amount",
+            "contract_paid_amount",
+            "contract_unpaid_amount",
+            "settlement_currency_id",
+            "settlement_amount_total",
+            "settlement_period_start",
+            "settlement_period_end",
+            "settlement_submitted_amount",
+            "settlement_approved_amount",
+            "settlement_deduction_amount",
+            "settlement_paid_amount",
+            "settlement_remaining_amount",
+            "settlement_amount_payable",
+        )
+        sources = {"contract_id": contract, "settlement_id": settlement}
+        requested = set(fields_list)
+        for name in preview_fields:
+            if name not in requested:
+                continue
+            field = self._fields[name]
+            relation, source_field = field.related
+            source = sources[relation]
+            if source:
+                value = source[source_field]
+                res[name] = value.id if field.type == "many2one" else value
         return res
 
     def _message_post_non_blocking(self, body):
