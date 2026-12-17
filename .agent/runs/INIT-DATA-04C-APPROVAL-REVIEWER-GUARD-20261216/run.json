@@ -65,6 +65,8 @@
     "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "docs/audit/init_data_04d/enterprise_initialization_domain_matrix.csv",
     "docs/audit/init_data_04d/enterprise_initialization_fact_investigation.md",
+    "docs/audit/init_data_04d/enterprise_initialization_fact_authority_audit.md",
+    "docs/audit/init_data_04d/enterprise_initialization_gap_register.csv",
     "docs/audit/init_data_04d/enterprise_initialization_readonly_fact_design.md",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",

@@ -41,6 +41,8 @@ CONFIGURATION_USABILITY_PROBE = {
     "dynamic_project_adjacent_runtime_dependent": True,
     "dynamic_project_adjacent_runtime_oracle": True,
     "applicant_exhaustion_blocked": True,
+    "applicant_scope_excludes_external_accounts": True,
+    "applicant_scope_keeps_internal_runtime": True,
     "all_invalid_contexts_not_safe": True,
     "adjacent_exhaustion_blocked": True,
     "same_group_steps_coalesced": True,
@@ -1049,6 +1051,16 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 audit._configuration_usability_gap_verified(runtime, gap_id),
                 gap_id,
             )
+        self.assertTrue(
+            runtime["configuration_usability"][
+                "applicant_scope_excludes_external_accounts"
+            ]
+        )
+        self.assertTrue(
+            runtime["configuration_usability"][
+                "applicant_scope_keeps_internal_runtime"
+            ]
+        )
 
         incomplete = deepcopy(runtime)
         incomplete["configuration_usability"][

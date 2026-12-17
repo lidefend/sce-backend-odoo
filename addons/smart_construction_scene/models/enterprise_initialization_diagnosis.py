@@ -4,87 +4,181 @@ from odoo import models
 
 from odoo.addons.smart_construction_core.services.scenario_surface_projection import (
     load_published_runtime_surface,
-    load_runtime_surface,
+    load_maintained_runtime_surface,
     runtime_menu_scope,
 )
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+    BUSINESS_SCOPE,
     company_delivery_selection,
     effective_business_scene_keys,
 )
 from odoo.addons.smart_core.core.native_action_view_set import (
     ACTION_VIEW_RENDERER_CAPABILITIES,
+    build_action_view_set,
 )
 
 
 class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
     _inherit = "sc.enterprise.initialization.diagnosis"
 
-    def _evaluate_scenario_domain(self, company):
+    def _company_delivery_scope(self, company):
         env = self.env
-        installed_surface = load_runtime_surface(env)
+        installed_surface = load_maintained_runtime_surface(env)
         published_surface = load_published_runtime_surface(env)
+        index, _by_id, _by_action = runtime_menu_scope(
+            env,
+            installed_surface,
+        )
+        company_enabled, choices, scoped_index = company_delivery_selection(
+            env,
+            company.id,
+            installed_surface,
+            index,
+        )
+        enabled_keys = effective_business_scene_keys(
+            installed_surface,
+            scoped_index,
+            company_enabled,
+        )
+        return {
+            "installed_surface": installed_surface,
+            "published_surface": published_surface,
+            "index": index,
+            "scoped_index": scoped_index,
+            "company_enabled": company_enabled,
+            "choices": choices,
+            "enabled_keys": enabled_keys,
+        }
+
+    @staticmethod
+    def _locations(location):
+        candidates = location.get("scenario_locations")
+        if isinstance(candidates, list) and candidates:
+            return [
+                row for row in candidates
+                if isinstance(row, dict)
+            ]
+        if location.get("location") == "scenario":
+            return [location]
+        return []
+
+    def _company_business_scope(self, company):
+        scope = self._company_delivery_scope(company)
+        enabled_keys = scope["enabled_keys"]
+        models = set()
+        for location in scope["scoped_index"].values():
+            placements = self._locations(location)
+            if not placements:
+                continue
+            if not any(
+                placement.get("scenario_key") in enabled_keys
+                and placement.get("company_center_enabled", True)
+                and placement.get("company_menu_enabled", True)
+                for placement in placements
+            ):
+                continue
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                int(location.get("menu_id") or 0)
+            ).exists()
+            action = menu.action if menu else False
+            model_name = str(
+                getattr(action, "res_model", "")
+                or getattr(getattr(action, "model_id", False), "model", "")
+                or ""
+            )
+            if model_name:
+                models.add(model_name)
+        return {
+            "scene_keys": tuple(sorted(enabled_keys)),
+            "models": tuple(sorted(models)),
+        }
+
+    @staticmethod
+    def _action_renderability(action):
+        if not action or action._name != "ir.actions.act_window":
+            return "runtime_dependent"
+        view_set = build_action_view_set(
+            views=action.views,
+            view_mode=action.view_mode,
+            action_view_id=action.view_id.id if action.view_id else 0,
+            action_view_type=action.view_id.type if action.view_id else "",
+        )
+        supported_types = set(ACTION_VIEW_RENDERER_CAPABILITIES)
+        if any(
+            row.get("viewId")
+            and row.get("viewType") in supported_types
+            for row in view_set.get("orderedViews") or []
+        ):
+            return "renderable"
+        return "invalid"
+
+    def _evaluate_scenario_domain(self, company):
+        scope = self._company_delivery_scope(company)
+        installed_surface = scope["installed_surface"]
+        published_surface = scope["published_surface"]
+        scoped_index = scope["scoped_index"]
+        enabled_keys = scope["enabled_keys"]
         published_keys = {
             str(row.get("key") or "").strip()
             for row in (published_surface or {}).get("scenarios") or []
             if str(row.get("key") or "").strip()
+            and str(row.get("enablement_scope") or BUSINESS_SCOPE)
+            == BUSINESS_SCOPE
         }
-        installed_keys = {
+        visible_menu_ids = set(
+            self.env["ir.ui.menu"].with_user(self.env.user)._visible_menu_ids()
+        )
+        authorized_keys = set()
+        renderability_by_key = {}
+        for location in scoped_index.values():
+            placements = self._locations(location)
+            if not placements:
+                continue
+            menu_id = int(location.get("menu_id") or 0)
+            if menu_id not in visible_menu_ids:
+                continue
+            active_keys = {
+                placement.get("scenario_key")
+                for placement in placements
+                if placement.get("scenario_key") in enabled_keys
+                and placement.get("company_center_enabled", True)
+                and placement.get("company_menu_enabled", True)
+            }
+            if not active_keys:
+                continue
+            authorized_keys.update(active_keys)
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                menu_id
+            ).exists()
+            action = menu.action if menu else False
+            status = self._action_renderability(action)
+            for key in active_keys:
+                current = renderability_by_key.get(key)
+                rank = {
+                    "invalid": 0,
+                    "runtime_dependent": 1,
+                    "renderable": 2,
+                }
+                if current and rank[current] >= rank[status]:
+                    continue
+                renderability_by_key[key] = status
+        renderable_keys = {
+            key
+            for key, status in renderability_by_key.items()
+            if status == "renderable"
+        }
+        unproven_keys = {
+            key
+            for key, status in renderability_by_key.items()
+            if status == "runtime_dependent"
+        }
+        installed_business_keys = {
             str(row.get("key") or "").strip()
             for row in installed_surface.get("scenarios") or []
             if str(row.get("key") or "").strip()
+            and str(row.get("enablement_scope") or BUSINESS_SCOPE)
+            == BUSINESS_SCOPE
         }
-        index, _by_id, _by_action = runtime_menu_scope(env, installed_surface)
-        company_enabled, _choices, _scoped_index = (
-            company_delivery_selection(
-                env,
-                company.id,
-                installed_surface,
-                index,
-            )
-        )
-        enabled_keys = effective_business_scene_keys(
-            installed_surface,
-            index,
-            company_enabled,
-        )
-        visible_menu_ids = set(
-            env["ir.ui.menu"].with_user(env.user)._visible_menu_ids()
-        )
-        supported_types = set(ACTION_VIEW_RENDERER_CAPABILITIES)
-        scenario_by_key = {
-            str(row.get("key") or ""): row
-            for row in installed_surface.get("scenarios") or []
-        }
-        bindings_by_scenario = {
-            scenario_key: [
-                row for row in scenario.get("bindings") or []
-                if int(row.get("menu_id") or 0) in visible_menu_ids
-            ]
-            for scenario_key, scenario in scenario_by_key.items()
-        }
-        authorized_keys = {
-            key for key, rows in bindings_by_scenario.items()
-            if rows and key in enabled_keys
-        }
-        renderable_keys = set()
-        for key in authorized_keys:
-            for binding in bindings_by_scenario.get(key) or []:
-                menu = env["ir.ui.menu"].sudo().browse(
-                    int(binding.get("menu_id") or 0)
-                ).exists()
-                action = menu.action if menu else False
-                modes = (
-                    str(getattr(action, "view_mode", "") or "").split(",")
-                    if action
-                    else []
-                )
-                if any(
-                    mode.strip() in supported_types
-                    for mode in modes
-                    if mode.strip()
-                ):
-                    renderable_keys.add(key)
-                    break
         facts = [
             self._initialization_fact(
                 "published_scenes",
@@ -98,10 +192,10 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             self._initialization_fact(
                 "installed_scenes",
                 "已安装场景",
-                "satisfied" if installed_keys else "missing",
-                len(installed_keys),
+                "satisfied" if installed_business_keys else "missing",
+                len(installed_business_keys),
                 "当前安装只提供实际存在的场景声明。",
-                "installed runtime surface",
+                "maintained installed runtime surface",
                 action_key="scenario.enablement",
             ),
             self._initialization_fact(
@@ -136,11 +230,22 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 (
                     "not_applicable"
                     if not authorized_keys
-                    else "invalid" if not renderable_keys else "satisfied"
+                    else "satisfied"
+                    if renderable_keys
+                    else "runtime_dependent"
+                    if unproven_keys
+                    else "invalid"
                 ),
-                len(renderable_keys),
-                "场景关联动作至少需要一个当前 Web 客户端支持的视图类型。",
-                "ir.actions.act_window.view_mode + client capabilities",
+                {
+                    "renderable": len(renderable_keys),
+                    "runtime_dependent": len(unproven_keys),
+                    "authorized": len(authorized_keys),
+                },
+                (
+                    "场景必须解析到当前数据库中的有效 Action View，"
+                    "且客户端支持至少一个已解析视图；不为诊断生成页面契约。"
+                ),
+                "ir.actions.act_window.views + client capabilities",
                 action_key="scenario.enablement",
             ),
         ]

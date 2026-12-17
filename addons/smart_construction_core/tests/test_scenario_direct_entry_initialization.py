@@ -70,6 +70,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_approval_configuration_save_semantics()
         self._assert_approval_configuration_diagnostics()
         self._assert_enterprise_initialization_domains()
+        self._assert_enterprise_initialization_applicability()
         self._assert_consecutive_same_group_steps_coalesce()
         self._assert_consecutive_reviewers_are_distinct()
         self._assert_unified_variation_approval_coverage()
@@ -2731,6 +2732,423 @@ class TestScenarioDirectInitialization(TransactionCase):
                 initialization_fixture.rollback()
                 self.env.invalidate_all()
 
+    def _assert_enterprise_initialization_applicability(self):
+        from types import SimpleNamespace
+
+        from ..services.enterprise_initialization_diagnosis import (
+            evaluate_enterprise_initialization_domain,
+        )
+        from odoo.addons.smart_core.core import (
+            unified_page_contract_v2_assembler as page_assembler,
+        )
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import (
+            UiContractV2Handler,
+        )
+        from odoo.addons.smart_construction_scene.models import (
+            enterprise_initialization_diagnosis as scene_diagnosis,
+        )
+        from odoo.addons.smart_construction_scene.services import (
+            tenant_scene_activation,
+        )
+        from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+            BUSINESS_PREFIX,
+            BUSINESS_SCOPE,
+        )
+
+        company = self.env.company
+        scene_model = self.env[
+            "sc.enterprise.initialization.diagnosis"
+        ]
+        installed_surface = load_maintained_runtime_surface(self.env)
+
+        def enablement_reader(
+            selected,
+            *,
+            menu_enabled=True,
+            center_enabled=True,
+        ):
+            selected = set(selected)
+
+            def reader(_env, _company_id, keys):
+                values = {}
+                for key in keys:
+                    if key.startswith(BUSINESS_PREFIX):
+                        values[key] = key[len(BUSINESS_PREFIX):] in selected
+                    elif key.startswith("business.menu.v1:"):
+                        values[key] = menu_enabled
+                    elif key.startswith("business.center.v1:"):
+                        values[key] = center_enabled
+                return values
+
+            return reader
+
+        def evaluate(
+            domain_id,
+            selected,
+            *,
+            provider_models=None,
+        ):
+            selected_keys = tuple(sorted(selected))
+            models_by_scene = {
+                key: tuple(value)
+                for key, value in (provider_models or {}).items()
+            }
+
+            def business_scope(_model, _company):
+                return {
+                    "scene_keys": selected_keys,
+                    "models": tuple(sorted({
+                        model_name
+                        for scene_key in selected_keys
+                        for model_name in models_by_scene.get(
+                            scene_key,
+                            (),
+                        )
+                    })),
+                }
+
+            with patch.object(
+                type(scene_model),
+                "_company_business_scope",
+                new=business_scope,
+            ):
+                return evaluate_enterprise_initialization_domain(
+                    self.env,
+                    domain_id,
+                    company,
+                    allowed=True,
+                )
+
+        def facts(result):
+            return {
+                row["fact_id"]: row
+                for row in result["facts"]
+            }
+
+        # No company-enabled business means dictionary types are not demanded.
+        disabled = evaluate("D-07", ())
+        self.assertEqual(
+            facts(disabled)["required_dictionary_types"]["state"],
+            "not_applicable",
+        )
+        project_dictionary = evaluate(
+            "D-07",
+            {"project.initiation"},
+            provider_models={
+                "project.initiation": ("project.project",),
+            },
+        )
+        required_dictionary = facts(
+            project_dictionary
+        )["required_dictionary_types"]
+        self.assertIn(
+            "project.project",
+            required_dictionary["observed"]["consumer_models"],
+            required_dictionary["observed"],
+        )
+        self.assertIn(
+            "project_type",
+            required_dictionary["observed"]["consumer_fields"],
+            required_dictionary["observed"],
+        )
+        self.assertIn(
+            "project_category",
+            required_dictionary["observed"]["consumer_fields"],
+            required_dictionary["observed"],
+        )
+
+        # Cost stage requirements are owned by D-11 and cannot make D-08 fail.
+        cost_disabled = evaluate("D-08", ())
+        self.assertEqual(cost_disabled["status"], "not_applicable")
+        with self.env.cr.savepoint() as cost_fixture:
+            try:
+                self.env[
+                    "sc.project.stage.requirement.item"
+                ].sudo().search([]).write({"active": False})
+                cost_enabled = evaluate("D-08", {"cost.budgeting"})
+                self.assertNotIn(
+                    "stage_requirements",
+                    facts(cost_enabled),
+                )
+                self.assertEqual(
+                    cost_enabled["status"],
+                    "ready",
+                )
+            finally:
+                cost_fixture.rollback()
+                self.env.invalidate_all()
+
+        # Material business with no catalog is not configured, not inapplicable.
+        material_disabled = evaluate("D-09", ())
+        self.assertEqual(material_disabled["status"], "not_applicable")
+        with self.env.cr.savepoint() as material_fixture:
+            try:
+                self.env["sc.material.catalog"].sudo().search([
+                    ("company_id", "=", company.id),
+                ]).write({"active": False})
+                material_enabled = evaluate(
+                    "D-09",
+                    {"supply.inventory"},
+                )
+                self.assertEqual(
+                    facts(material_enabled)["material_catalog"]["state"],
+                    "missing",
+                )
+                self.assertEqual(
+                    material_enabled["status"],
+                    "not_configured",
+                )
+                procurement_only = evaluate(
+                    "D-09",
+                    {"supply.procurement"},
+                )
+                procurement_facts = facts(procurement_only)
+                self.assertEqual(
+                    procurement_facts["warehouses"]["state"],
+                    "not_applicable",
+                )
+                self.assertEqual(
+                    procurement_facts["internal_locations"]["state"],
+                    "not_applicable",
+                )
+                self.assertEqual(
+                    procurement_facts["material_catalog"]["state"],
+                    "missing",
+                )
+            finally:
+                material_fixture.rollback()
+                self.env.invalidate_all()
+
+        # Payment account is a document fact, not a company initialization fact.
+        finance_disabled = evaluate("D-10", ())
+        self.assertEqual(finance_disabled["status"], "not_applicable")
+        finance_enabled = evaluate(
+            "D-10",
+            {"finance.payment_approval"},
+        )
+        self.assertNotIn("payment_account", facts(finance_enabled))
+        self.assertNotEqual(
+            finance_enabled["status"],
+            "runtime_dependent",
+        )
+
+        # Empty project data is recorded as not configured without claiming
+        # that the project creation or lifecycle services are misconfigured.
+        with self.env.cr.savepoint() as project_fixture:
+            try:
+                Project = self.env["project.project"].sudo()
+                Project.with_context(active_test=False).search([
+                    ("company_id", "=", company.id),
+                ]).write({"active": False})
+                self.env[
+                    "sc.project.stage.requirement.item"
+                ].sudo().search([]).write({"active": False})
+                project_disabled = evaluate("D-11", ())
+                self.assertEqual(
+                    project_disabled["status"],
+                    "not_applicable",
+                )
+                project_enabled = evaluate(
+                    "D-11",
+                    {"project.initiation"},
+                )
+                project_facts = facts(project_enabled)
+                self.assertEqual(
+                    project_facts["existing_projects"]["state"],
+                    "missing",
+                )
+                self.assertEqual(
+                    project_facts["stage_requirements"]["state"],
+                    "not_applicable",
+                )
+                self.assertEqual(
+                    project_enabled["status"],
+                    "not_configured",
+                )
+            finally:
+                project_fixture.rollback()
+                self.env.invalidate_all()
+
+        if "sc.scene.company.enablement" not in self.env:
+            return
+
+        with patch.object(
+            tenant_scene_activation,
+            "read_tenant_enablements",
+            side_effect=enablement_reader({"project.initiation"}),
+        ):
+            enabled_business_scope = (
+                scene_model._company_business_scope(company)
+            )
+        self.assertIn(
+            "project.initiation",
+            enabled_business_scope["scene_keys"],
+        )
+        self.assertIn(
+            "project.project",
+            enabled_business_scope["models"],
+        )
+
+        # D-12 uses the installed declaration and DB-resolved menu identity,
+        # while the published snapshot remains an independent fact.
+        project_scene = next(
+            row for row in installed_surface["scenarios"]
+            if row.get("key") == "project.initiation"
+        )
+        project_binding = next(
+            row for row in project_scene.get("bindings") or []
+            if row.get("menu_key")
+        )
+        menu_key = project_binding["menu_key"]
+        installed_index, _by_id, _by_action = runtime_menu_scope(
+            self.env,
+            installed_surface,
+        )
+        current_menu_id = int(
+            installed_index[menu_key].get("menu_id") or 0
+        )
+        self.assertGreater(current_menu_id, 0)
+        one_scene_installed = {
+            "schema": installed_surface.get("schema"),
+            "centers": deepcopy(installed_surface.get("centers") or []),
+            "scenarios": [deepcopy(project_scene)],
+            "runtime_scope": "maintained_draft",
+        }
+        one_scene_published = deepcopy(one_scene_installed)
+        one_scene_published["runtime_scope"] = "published_release"
+        stale_menu_id = (
+            11 if current_menu_id != 11
+            else 22 if current_menu_id != 22
+            else current_menu_id + 1000
+        )
+        one_scene_published["scenarios"][0]["bindings"] = [{
+            "menu_key": "menu:%s" % stale_menu_id,
+            "menu_id": stale_menu_id,
+            "center_key": project_binding.get("center_key"),
+            "center_name": project_binding.get("center_name"),
+            "center_sequence": project_binding.get("center_sequence"),
+            "source_db": "published-source",
+        }]
+
+        def evaluate_scene(
+            *,
+            installed=None,
+            published=None,
+            selected=(),
+            menu_enabled=True,
+            visible_menu_ids=(),
+            count_page_production=False,
+        ):
+            page_calls = []
+
+            def forbid_page_production(*args, **kwargs):
+                del args, kwargs
+                page_calls.append("page")
+                raise AssertionError("D-12 must not produce page contracts")
+
+            with patch.object(
+                scene_diagnosis,
+                "load_maintained_runtime_surface",
+                return_value=installed,
+            ), patch.object(
+                scene_diagnosis,
+                "load_published_runtime_surface",
+                return_value=published,
+            ), patch.object(
+                tenant_scene_activation,
+                "read_tenant_enablements",
+                side_effect=enablement_reader(
+                    selected,
+                    menu_enabled=menu_enabled,
+                ),
+            ), patch.object(
+                type(self.env["ir.ui.menu"]),
+                "_visible_menu_ids",
+                return_value=set(visible_menu_ids),
+            ), patch.object(
+                UiContractV2Handler,
+                "handle",
+                side_effect=forbid_page_production,
+            ), patch.object(
+                page_assembler,
+                "assemble_unified_page_contract_v2",
+                side_effect=forbid_page_production,
+            ):
+                result = evaluate_enterprise_initialization_domain(
+                    self.env,
+                    "D-12",
+                    company,
+                    allowed=True,
+                )
+            if count_page_production:
+                self.assertEqual(page_calls, [])
+            return result
+
+        published_not_installed = evaluate_scene(
+            installed={
+                "schema": one_scene_installed.get("schema"),
+                "centers": [],
+                "scenarios": [],
+                "runtime_scope": "maintained_draft",
+            },
+            published=one_scene_published,
+            selected={"project.initiation"},
+            visible_menu_ids={current_menu_id},
+        )
+        self.assertEqual(
+            facts(published_not_installed)["installed_scenes"]["state"],
+            "missing",
+        )
+        self.assertEqual(
+            published_not_installed["status"],
+            "not_configured",
+        )
+
+        menu_disabled = evaluate_scene(
+            installed=one_scene_installed,
+            published=one_scene_published,
+            selected={"project.initiation"},
+            menu_enabled=False,
+            visible_menu_ids={current_menu_id},
+        )
+        self.assertEqual(
+            facts(menu_disabled)["company_enabled_scenes"]["state"],
+            "missing",
+        )
+
+        stale_identity = evaluate_scene(
+            installed=one_scene_installed,
+            published=one_scene_published,
+            selected={"project.initiation"},
+            visible_menu_ids={stale_menu_id},
+        )
+        self.assertEqual(
+            facts(stale_identity)["authorized_scenes"]["state"],
+            "missing",
+        )
+
+        resolved_identity = evaluate_scene(
+            installed=one_scene_installed,
+            published=one_scene_published,
+            selected={"project.initiation"},
+            visible_menu_ids={current_menu_id},
+            count_page_production=True,
+        )
+        self.assertEqual(
+            facts(resolved_identity)["authorized_scenes"]["state"],
+            "satisfied",
+        )
+
+        self.assertEqual(
+            scene_model._action_renderability(SimpleNamespace(
+                _name="ir.actions.act_window",
+                views=[],
+                view_mode="tree",
+                view_id=False,
+            )),
+            "invalid",
+        )
+
     def _assert_consecutive_same_group_steps_coalesce(self):
         Policy = self.env['sc.approval.policy'].sudo()
         executive_group = self.env.ref(
@@ -3727,6 +4145,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         company = self.env.company
         base_group = self.env.ref('base.group_user')
         project_group = self.env.ref('project.group_project_user')
+        contract_user_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_contract_user'
+        )
         target_model = 'sc.contract.event'
 
         with self.env.cr.savepoint() as configuration_fixture:
@@ -3741,6 +4162,21 @@ class TestScenarioDirectInitialization(TransactionCase):
                     executive_group.id,
                 ])],
             })
+            applicant = Users.create({
+                'name': '审批配置保存语义普通申请人',
+                'login': 'init_data_04b_approval_save_applicant',
+                'company_id': company.id,
+                'company_ids': [(6, 0, [company.id])],
+                'groups_id': [(6, 0, [
+                    base_group.id,
+                    project_group.id,
+                    contract_user_group.id,
+                ])],
+            })
+            self.assertNotIn(
+                executive_group,
+                applicant.groups_id,
+            )
             executive_group.write({
                 'users': [(6, 0, [reviewer.id])],
             })
@@ -3978,6 +4414,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         ).sudo()
         contract_group = self.env.ref(
             'smart_construction_core.group_sc_cap_contract_manager'
+        ).sudo()
+        contract_user_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_contract_user'
         ).sudo()
         project_manager_group = self.env.ref(
             'smart_construction_core.group_sc_cap_project_manager'
@@ -4269,6 +4708,18 @@ class TestScenarioDirectInitialization(TransactionCase):
                             'SINGLE_REVIEWER_APPLICANT_RISK',
                             issue_codes(result),
                         )
+                        self.assertNotIn(
+                            'ADJACENT_REVIEWER_EXHAUSTED',
+                            issue_codes(result),
+                        )
+                        self.assertNotIn(
+                            'ADJACENT_REVIEWER_RUNTIME_DEPENDENT',
+                            issue_codes(result),
+                        )
+                        self.assertNotIn(
+                            'APPLICANT_REVIEWER_EXHAUSTED',
+                            issue_codes(result),
+                        )
                         self.assertEqual(result['counts']['blocking'], 0)
                     finally:
                         single_fixture.rollback()
@@ -4508,7 +4959,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                             mode="linear",
                         )
                         self.assertIn(
-                            "ADJACENT_REVIEWER_EXHAUSTED",
+                            "APPLICANT_REVIEWER_EXHAUSTED",
                             issue_codes(result),
                         )
                         self.assertGreater(
@@ -4533,6 +4984,15 @@ class TestScenarioDirectInitialization(TransactionCase):
                         })
                         contract_group.write({
                             "users": [(6, 0, [members["C"].id])],
+                        })
+                        contract_user_group.write({
+                            "users": [(6, 0, [members["A"].id])],
+                        })
+                        members["B"].write({
+                            "groups_id": [(4, contract_user_group.id)],
+                        })
+                        members["C"].write({
+                            "groups_id": [(4, contract_user_group.id)],
                         })
                         result = Diagnostic.diagnose(
                             Policy.browse(),
@@ -4573,6 +5033,14 @@ class TestScenarioDirectInitialization(TransactionCase):
                         contract_group.write({
                             "users": [(6, 0, [members["C"].id])],
                         })
+                        contract_user_group.write({
+                            "users": [(6, 0, [
+                                members["A"].id,
+                                members["B"].id,
+                                members["C"].id,
+                                members["D"].id,
+                            ])],
+                        })
                         result = Diagnostic.diagnose(
                             Policy.browse(),
                             model=target_model,
@@ -4597,11 +5065,94 @@ class TestScenarioDirectInitialization(TransactionCase):
                     finally:
                         mixed_applicant_fixture.rollback()
 
+                for applicant_case in (
+                    "external_share",
+                    "internal_without_model_access",
+                ):
+                    with self.env.cr.savepoint() as excluded_fixture:
+                        try:
+                            probe_company, members = scoped_company(
+                                "审批诊断无申请资格 %s" % applicant_case,
+                                "init_data_04d05_%s" % applicant_case,
+                                ("A", "B", "C", "D"),
+                            )
+                            executive_group.write({
+                                "users": [(6, 0, [members["A"].id])],
+                            })
+                            finance_group.write({
+                                "users": [(6, 0, [members["B"].id])],
+                            })
+                            contract_group.write({
+                                "users": [(6, 0, [members["C"].id])],
+                            })
+                            contract_user_group.write({
+                                "users": [(6, 0, [
+                                    members["A"].id,
+                                    members["B"].id,
+                                    members["C"].id,
+                                ])],
+                            })
+                            if applicant_case == "external_share":
+                                members["D"].write({
+                                    "groups_id": [(6, 0, [
+                                        self.env.ref(
+                                            "base.group_portal"
+                                        ).id,
+                                    ])],
+                                })
+                                self.assertTrue(members["D"].share)
+                            result = Diagnostic.diagnose(
+                                Policy.browse(),
+                                model=target_model,
+                                company=probe_company,
+                                proposed_steps=[
+                                    step("A", "executive", sequence=10),
+                                    step(
+                                        "B",
+                                        "finance_manager",
+                                        sequence=20,
+                                    ),
+                                    step(
+                                        "C",
+                                        "contract_manager",
+                                        sequence=30,
+                                    ),
+                                ],
+                                approval_required=True,
+                                mode="linear",
+                            )
+                            self.assertIn(
+                                "APPLICANT_REVIEWER_EXHAUSTED",
+                                issue_codes(result),
+                            )
+                            self.assertGreater(
+                                result["counts"]["blocking"],
+                                0,
+                            )
+                        finally:
+                            excluded_fixture.rollback()
+
             with self.subTest(
                 approval_diagnostic_case='amount_overlap_and_gap',
             ):
                 with self.env.cr.savepoint() as amount_fixture:
                     try:
+                        amount_applicant = Users.create({
+                            'name': '审批诊断金额链外申请人',
+                            'login': (
+                                'init_data_04d05_amount_outside_applicant'
+                            ),
+                            'company_id': company.id,
+                            'company_ids': [(6, 0, [company.id])],
+                            'groups_id': [(6, 0, [
+                                base_group.id,
+                                contract_user_group.id,
+                            ])],
+                        })
+                        self.assertIn(
+                            contract_user_group,
+                            amount_applicant.groups_id,
+                        )
                         executive_group.write({
                             'users': [(6, 0, [
                                 executive_one.id,

@@ -6,6 +6,7 @@ completion flag, duplicate approval eligibility rules, or mutate configuration.
 """
 from __future__ import annotations
 
+from ast import literal_eval
 from typing import Any
 
 
@@ -650,13 +651,71 @@ def _approval_domain(env, company) -> dict[str, Any]:
     )
 
 
-_REQUIRED_DICTIONARY_TYPES = (
-    "project_type",
-    "project_category",
-    "contract_type",
-    "contract_category",
-    "expense_contract_category",
-)
+def _business_scope(env, company):
+    return env[
+        "sc.enterprise.initialization.diagnosis"
+    ]._company_business_scope(company)
+
+
+def _has_scene_family(scene_keys, prefixes=(), exact=()):
+    keys = set(scene_keys or ())
+    return bool(
+        any(
+            key.startswith(tuple(prefixes))
+            for key in keys
+        )
+        or keys.intersection(exact)
+    )
+
+
+def _dictionary_requirements(env, models):
+    """Derive dictionary requirements from enabled consumer field domains."""
+    required = {}
+    for model_name in sorted(set(models or ())):
+        if model_name not in env:
+            continue
+        model = env[model_name].sudo()
+        for field_name, field in model._fields.items():
+            if (
+                field.type not in {"many2one", "many2many"}
+                or field.comodel_name != "sc.dictionary"
+            ):
+                continue
+            domain = getattr(field, "domain", None)
+            if isinstance(domain, str):
+                try:
+                    domain = literal_eval(domain)
+                except (SyntaxError, ValueError):
+                    domain = []
+            if not isinstance(domain, (list, tuple)):
+                continue
+            for clause in domain:
+                if (
+                    not isinstance(clause, (list, tuple))
+                    or len(clause) != 3
+                    or clause[0] != "type"
+                ):
+                    continue
+                operator, value = clause[1], clause[2]
+                values = (
+                    [value]
+                    if operator == "=" and isinstance(value, str)
+                    else list(value)
+                    if operator == "in"
+                    and isinstance(value, (list, tuple, set))
+                    else []
+                )
+                for dictionary_type in values:
+                    dictionary_type = str(dictionary_type or "").strip()
+                    if not dictionary_type:
+                        continue
+                    required.setdefault(dictionary_type, set()).add(
+                        "%s.%s" % (model_name, field_name)
+                    )
+    return {
+        key: sorted(value)
+        for key, value in required.items()
+    }
 
 
 def _active_domain(model, domain=None):
@@ -694,16 +753,23 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
     )
     applicable = global_rows | company_rows | role_rows
     available_types = set(applicable.mapped("type"))
-    missing_required = sorted(
-        set(_REQUIRED_DICTIONARY_TYPES) - available_types
+    scope = _business_scope(env, company)
+    required_by_type = _dictionary_requirements(
+        env,
+        scope.get("models") or (),
     )
+    required_types = set(required_by_type)
+    missing_required = sorted(required_types - available_types)
     facts = [
         _fact(
             "global_dictionaries",
             "全局基础字典",
-            "satisfied" if global_rows else "missing",
+            "satisfied" if global_rows else "not_applicable",
             len(global_rows),
-            "标准业务字典是业务表单选择项的共同来源；当前没有可用全局字典。",
+            (
+                "标准业务字典是已启用业务表单选择项的共同来源；"
+                "当前没有可用全局字典。"
+            ),
             "sc.dictionary.scope_type=global",
             action_key="dictionary.manage",
         ),
@@ -727,19 +793,26 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
         ),
         _fact(
             "required_dictionary_types",
-            "标准业务字典覆盖",
-            "missing" if missing_required else "satisfied",
+            "当前业务所需字典覆盖",
+            (
+                "not_applicable"
+                if not required_types
+                else "missing" if missing_required else "satisfied"
+            ),
             {
-                "required": len(_REQUIRED_DICTIONARY_TYPES),
-                "available": len(
-                    set(_REQUIRED_DICTIONARY_TYPES) - set(missing_required)
-                ),
+                "required": len(required_types),
+                "available": len(required_types - set(missing_required)),
                 "missing": missing_required,
+                "company_scene_keys": sorted(
+                    scope.get("scene_keys") or ()
+                ),
+                "consumer_models": sorted(scope.get("models") or ()),
+                "consumer_fields": required_by_type,
             },
-            "标准产品已声明的业务字典类型需要保留可用值；缺失类型：" + (
+            "仅按当前公司已启用业务模型引用的字典域检查；缺失类型：" + (
                 "、".join(missing_required) or "无"
             ),
-            "sc.dictionary.type",
+            "enabled native action model -> sc.dictionary field domain",
             action_key="dictionary.manage",
         ),
         _fact(
@@ -762,6 +835,11 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
 
 
 def _cost_domain(env, company) -> dict[str, Any]:
+    scope = _business_scope(env, company)
+    applicable = _has_scene_family(
+        scope.get("scene_keys") or (),
+        prefixes=("cost.",),
+    )
     CostCode = env["project.cost.code"].sudo()
     codes = CostCode.search(_active_domain(CostCode))
     cost_sources = sum(
@@ -778,13 +856,18 @@ def _cost_domain(env, company) -> dict[str, Any]:
         if "target_type" in Budget._fields
         else []
     )
-    Requirement = env["sc.project.stage.requirement.item"].sudo()
-    requirements = Requirement.search(_active_domain(Requirement))
+    def state(value, invalid=False):
+        if not applicable:
+            return "not_applicable"
+        if invalid:
+            return "invalid"
+        return "satisfied" if value else "missing"
+
     facts = [
         _fact(
             "cost_codes",
             "成本科目体系",
-            "satisfied" if codes else "missing",
+            state(codes),
             len(codes),
             "当前没有可用成本科目；应先建立成本科目或确认标准科目已安装。",
             "project.cost.code",
@@ -793,7 +876,11 @@ def _cost_domain(env, company) -> dict[str, Any]:
         _fact(
             "cost_source",
             "成本事实来源",
-            "satisfied" if cost_sources == 1 else "invalid",
+            (
+                "not_applicable"
+                if not applicable
+                else "satisfied" if cost_sources == 1 else "invalid"
+            ),
             cost_sources,
             "凭证、采购、入库三类成本事实来源必须且只能启用一个。",
             "res.company._check_single_cost_fact_authority",
@@ -802,20 +889,11 @@ def _cost_domain(env, company) -> dict[str, Any]:
         _fact(
             "budget_types",
             "预算类型声明",
-            "satisfied" if budget_types else "missing",
+            state(budget_types),
             len(budget_types),
             "项目预算目标类型应来自现有模型声明。",
             "project.budget.target_type",
             action_key="cost.management",
-        ),
-        _fact(
-            "stage_requirements",
-            "项目阶段要求",
-            "satisfied" if requirements else "missing",
-            len(requirements),
-            "项目阶段要求项用于指导生命周期办理；当前没有启用要求项。",
-            "sc.project.stage.requirement.item",
-            action_key="project.stage.requirements",
         ),
     ]
     return _domain_result(
@@ -823,11 +901,18 @@ def _cost_domain(env, company) -> dict[str, Any]:
         company,
         "D-08",
         facts,
-        "成本科目、公司成本事实来源、预算类型和阶段要求分别来自现有产品声明。",
+        "仅在成本业务启用时核对成本科目、公司成本事实来源和预算类型；阶段要求不在此领域重复判定。",
     )
 
 
 def _material_domain(env, company) -> dict[str, Any]:
+    scope = _business_scope(env, company)
+    scene_keys = set(scope.get("scene_keys") or ())
+    applicable = _has_scene_family(
+        scene_keys,
+        prefixes=("supply.", "material.", "resource.rental"),
+    )
+    warehouse_applicable = "supply.inventory" in scene_keys
     Category = env["product.category"].sudo()
     categories = Category.search(_active_domain(Category))
     Uom = env["uom.uom"].sudo()
@@ -843,19 +928,32 @@ def _material_domain(env, company) -> dict[str, Any]:
         ("usage", "=", "internal"),
     ])
     Material = env["sc.material.catalog"].sudo()
-    materials = Material.search([
-        ("company_id", "=", company.id),
-    ])
+    materials = Material.search(_active_domain(
+        Material,
+        [("company_id", "=", company.id)],
+    ))
     invalid_materials = materials.filtered(
         lambda row: not row.uom_id
         or not row.uom_po_id
         or ("product_id" in Material._fields and not row.product_id)
     )
+    def state(value, invalid=False):
+        if not applicable:
+            return "not_applicable"
+        if invalid:
+            return "invalid"
+        return "satisfied" if value else "missing"
+
+    def stock_state(value, invalid=False):
+        if not warehouse_applicable:
+            return "not_applicable"
+        return state(value, invalid=invalid)
+
     facts = [
         _fact(
             "product_categories",
             "材料分类",
-            "satisfied" if categories else "missing",
+            state(categories),
             len(categories),
             "当前没有可用产品分类，物资业务无法获得分类依据。",
             "product.category",
@@ -864,7 +962,7 @@ def _material_domain(env, company) -> dict[str, Any]:
         _fact(
             "units_of_measure",
             "计量单位",
-            "satisfied" if units else "missing",
+            state(units),
             len(units),
             "当前没有可用计量单位。",
             "uom.uom",
@@ -873,7 +971,7 @@ def _material_domain(env, company) -> dict[str, Any]:
         _fact(
             "warehouses",
             "当前公司仓库",
-            "satisfied" if warehouses else "missing",
+            stock_state(warehouses),
             len(warehouses),
             "当前公司尚无仓库，库存类业务缺少仓库前提。",
             "stock.warehouse.company_id",
@@ -882,7 +980,7 @@ def _material_domain(env, company) -> dict[str, Any]:
         _fact(
             "internal_locations",
             "当前公司内部库位",
-            "satisfied" if locations else "missing",
+            stock_state(locations),
             len(locations),
             "当前公司尚无内部库位，入库、出库和调拨无法定位库存。",
             "stock.location.company_id/usage",
@@ -891,9 +989,9 @@ def _material_domain(env, company) -> dict[str, Any]:
         _fact(
             "material_catalog",
             "材料档案",
-            "satisfied" if materials else "not_applicable",
+            state(materials),
             len(materials),
-            "没有材料档案表示企业尚未使用物资主数据，不等于基础配置错误。",
+            "材料业务已启用时，没有材料档案表示尚未配置，不预制材料。",
             "sc.material.catalog.company_id",
             action_key="material.catalog",
         ),
@@ -902,7 +1000,7 @@ def _material_domain(env, company) -> dict[str, Any]:
             "材料单位与原生产品绑定",
             (
                 "not_applicable"
-                if not materials
+                if not applicable or not materials
                 else "invalid" if invalid_materials else "satisfied"
             ),
             len(invalid_materials),
@@ -921,6 +1019,11 @@ def _material_domain(env, company) -> dict[str, Any]:
 
 
 def _finance_domain(env, company) -> dict[str, Any]:
+    scope = _business_scope(env, company)
+    applicable = _has_scene_family(
+        scope.get("scene_keys") or (),
+        prefixes=("finance.", "tax.", "accounting."),
+    )
     Account = env["account.account"].sudo()
     Journal = env["account.journal"].sudo()
     Tax = env["account.tax"].sudo()
@@ -936,11 +1039,22 @@ def _finance_domain(env, company) -> dict[str, Any]:
         Tax,
         [("company_id", "=", company.id)],
     ))
+    def state(value, invalid=False):
+        if not applicable:
+            return "not_applicable"
+        if invalid:
+            return "invalid"
+        return "satisfied" if value else "missing"
+
     facts = [
         _fact(
             "currency",
             "公司币种",
-            "satisfied" if company.currency_id else "invalid",
+            (
+                "not_applicable"
+                if not applicable
+                else "satisfied" if company.currency_id else "invalid"
+            ),
             company.currency_id.display_name if company.currency_id else "",
             "公司必须具备有效币种。",
             "res.company.currency_id",
@@ -949,7 +1063,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
         _fact(
             "accounts",
             "当前公司会计科目",
-            "satisfied" if accounts else "missing",
+            state(accounts),
             len(accounts),
             "当前公司尚无可用会计科目，无法形成记账基础。",
             "account.account.company_id",
@@ -958,7 +1072,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
         _fact(
             "journals",
             "当前公司日记账",
-            "satisfied" if journals else "missing",
+            state(journals),
             len(journals),
             "当前公司尚无可用日记账，无法形成实际记账入口。",
             "account.journal.company_id",
@@ -967,7 +1081,11 @@ def _finance_domain(env, company) -> dict[str, Any]:
         _fact(
             "taxes",
             "当前公司税配置",
-            "satisfied" if taxes else "not_applicable",
+            (
+                "not_applicable"
+                if not applicable or not taxes
+                else "satisfied"
+            ),
             len(taxes),
             "没有税记录可能表示免税或未启用税务业务，不直接判为错误。",
             "account.tax.company_id",
@@ -977,7 +1095,9 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "payment_terms",
             "默认付款条件",
             (
-                "satisfied"
+                "not_applicable"
+                if not applicable
+                else "satisfied"
                 if getattr(company, "sc_default_payment_terms", False)
                 else "invalid"
             ),
@@ -986,31 +1106,28 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "res.company.sc_default_payment_terms",
             action_key="enterprise.info",
         ),
-        _fact(
-            "payment_account",
-            "付款账户",
-            "runtime_dependent",
-            0,
-            "付款账户按具体付款业务单据维护，企业初始化只展示公司级记账前提。",
-            "payment.execution",
-            action_key="account.journal",
-        ),
     ]
     return _domain_result(
         env,
         company,
         "D-10",
         facts,
-        "财务设置核对公司币种、会计科目、日记账、税和付款前提，不复制原生会计配置。",
+        "仅在财务相关业务启用时核对公司级币种、科目、日记账、可选税和付款条件；具体付款账户不进入初始化结论。",
     )
 
 
 def _project_domain(env, company) -> dict[str, Any]:
     Project = env["project.project"].sudo()
     Stage = env["project.project.stage"].sudo()
-    projects = Project.search([
-        ("company_id", "=", company.id),
-    ])
+    projects = Project.search(_active_domain(
+        Project,
+        [("company_id", "=", company.id)],
+    ))
+    scope = _business_scope(env, company)
+    applicable = bool(projects) or _has_scene_family(
+        scope.get("scene_keys") or (),
+        prefixes=("project.",),
+    )
     stages = Stage.search(_active_domain(Stage))
     Requirement = env["sc.project.stage.requirement.item"].sudo()
     requirements = Requirement.search(_active_domain(Requirement))
@@ -1029,16 +1146,24 @@ def _project_domain(env, company) -> dict[str, Any]:
         _fact(
             "project_managers",
             "当前公司项目经理资格",
-            "satisfied" if managers else "missing",
+            (
+                "not_applicable"
+                if not applicable
+                else "satisfied" if managers else "runtime_dependent"
+            ),
             len(managers),
-            "当前公司尚无具备项目岗位资格的用户；项目创建服务仍会按具体办理人回退。",
+            "未配置固定项目经理时，项目创建服务仍按具体办理人资格回退，因此是办理时动态条件。",
             "res.groups + res.users.company_ids",
             action_key="project.creation",
         ),
         _fact(
             "project_stages",
             "项目阶段",
-            "satisfied" if stages else "missing",
+            (
+                "not_applicable"
+                if not applicable
+                else "satisfied" if stages else "missing"
+            ),
             len(stages),
             "项目模型需要至少一个可用阶段。",
             "project.project.stage",
@@ -1047,18 +1172,26 @@ def _project_domain(env, company) -> dict[str, Any]:
         _fact(
             "stage_requirements",
             "项目阶段要求",
-            "satisfied" if requirements else "not_applicable",
+            (
+                "not_applicable"
+                if not applicable or not requirements
+                else "satisfied"
+            ),
             len(requirements),
-            "阶段要求按项目生命周期指导办理；没有额外要求表示采用模型默认流程。",
+            "没有额外阶段要求表示采用模型默认流程，不判为缺失。",
             "sc.project.stage.requirement.item",
-            action_key="project.lifecycle",
+            action_key="project.stage.requirements",
         ),
         _fact(
             "existing_projects",
             "已有项目",
-            "not_applicable" if not projects else "satisfied",
+            (
+                "not_applicable"
+                if not applicable
+                else "missing" if not projects else "satisfied"
+            ),
             len(projects),
-            "企业尚无项目是合法起点，不代表项目创建能力配置错误。",
+            "项目业务已启用但尚无项目数据时记为尚未配置，不判为配置错误。",
             "project.project.company_id",
             action_key="project.creation",
         ),
@@ -1067,7 +1200,7 @@ def _project_domain(env, company) -> dict[str, Any]:
             "已有项目负责人覆盖",
             (
                 "not_applicable"
-                if not projects
+                if not applicable or not projects
                 else "runtime_dependent" if projects_without_manager else "satisfied"
             ),
             {
@@ -1084,7 +1217,7 @@ def _project_domain(env, company) -> dict[str, Any]:
         company,
         "D-11",
         facts,
-        "区分企业项目创建能力与已有项目事实，不把项目为空或负责人待补视为配置错误。",
+        "项目业务启用但尚无项目时记为尚未配置；区分项目数据与办理时负责人条件，不把空项目判为配置错误。",
     )
 
 

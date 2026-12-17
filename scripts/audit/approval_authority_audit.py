@@ -6348,6 +6348,8 @@ configuration_usability = {
     "dynamic_project_adjacent_runtime_dependent": False,
     "dynamic_project_adjacent_runtime_oracle": False,
     "applicant_exhaustion_blocked": False,
+    "applicant_scope_excludes_external_accounts": False,
+    "applicant_scope_keeps_internal_runtime": False,
     "all_invalid_contexts_not_safe": False,
     "adjacent_exhaustion_blocked": False,
     "same_group_steps_coalesced": False,
@@ -7696,7 +7698,10 @@ try:
         ] = (
             exact_dynamic["counts"]["blocking"] > 0
             and any(
-                issue["code"] == "ADJACENT_REVIEWER_EXHAUSTED"
+                issue["code"] in {
+                    "ADJACENT_REVIEWER_EXHAUSTED",
+                    "APPLICANT_REVIEWER_EXHAUSTED",
+                }
                 and issue["blocking"]
                 for issue in exact_dynamic["issues"]
             )
@@ -7717,6 +7722,23 @@ try:
         contract_manager_group.write({"users": [(6, 0, [
             probe_other_user.id,
         ])]})
+        project_user_group = env.ref(
+            "project.group_project_user"
+        ).sudo()
+        probe_other_user.write({
+            "groups_id": [(4, project_user_group.id)],
+        })
+        external_applicant = env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Configuration external applicant probe",
+            "login": "init_data_configuration_external_applicant_probe",
+            "company_id": exact_company.id,
+            "company_ids": [(6, 0, [exact_company.id])],
+            "groups_id": [(6, 0, [
+                env.ref("base.group_portal").id,
+            ])],
+        })
         applicant_only = ConfigurationDiagnostic.diagnose(
             ConfigPolicy.browse(),
             model=config_target_model,
@@ -7748,6 +7770,62 @@ try:
             and issue["blocking"]
             for issue in applicant_only["issues"]
         )
+        configuration_usability[
+            "applicant_scope_excludes_external_accounts"
+        ] = (
+            external_applicant.share
+            and configuration_usability[
+                "applicant_exhaustion_blocked"
+            ]
+        )
+        internal_applicant = env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Configuration internal applicant probe",
+            "login": "init_data_configuration_internal_applicant_probe",
+            "company_id": exact_company.id,
+            "company_ids": [(6, 0, [exact_company.id])],
+            "groups_id": [(6, 0, [
+                env.ref("base.group_user").id,
+                project_user_group.id,
+            ])],
+        })
+        applicant_runtime = ConfigurationDiagnostic.diagnose(
+            ConfigPolicy.browse(),
+            model=config_target_model,
+            company=exact_company,
+            proposed_steps=[
+                config_step(
+                    "Configuration runtime applicant A",
+                    "executive",
+                    sequence=10,
+                ),
+                config_step(
+                    "Configuration runtime applicant B",
+                    "finance_manager",
+                    sequence=20,
+                ),
+                config_step(
+                    "Configuration runtime applicant C",
+                    "contract_manager",
+                    sequence=30,
+                ),
+            ],
+            approval_required=True,
+            mode="linear",
+        )
+        configuration_usability[
+            "applicant_scope_keeps_internal_runtime"
+        ] = (
+            internal_applicant.active
+            and not internal_applicant.share
+            and applicant_runtime["counts"]["blocking"] == 0
+            and any(
+                issue["code"] == "ADJACENT_REVIEWER_RUNTIME_DEPENDENT"
+                and issue["severity"] == "warning"
+                for issue in applicant_runtime["issues"]
+            )
+        )
     finally:
         applicant_context_scenario.rollback()
         env.invalidate_all()
@@ -7765,6 +7843,14 @@ try:
             and any(
                 issue["code"] == "SINGLE_REVIEWER_APPLICANT_RISK"
                 and issue["severity"] == "warning"
+                for issue in single_result["issues"]
+            )
+            and not any(
+                issue["code"] in {
+                    "ADJACENT_REVIEWER_EXHAUSTED",
+                    "ADJACENT_REVIEWER_RUNTIME_DEPENDENT",
+                    "APPLICANT_REVIEWER_EXHAUSTED",
+                }
                 for issue in single_result["issues"]
             )
         )

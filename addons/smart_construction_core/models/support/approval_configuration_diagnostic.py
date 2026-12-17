@@ -97,19 +97,71 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         return facts
 
     @api.model
-    def _company_scope_users(self, company, runtime_cache=None):
-        cache_key = ("company_scope_users", company.id)
+    def _company_internal_users(self, company, runtime_cache=None):
+        cache_key = ("company_internal_users", company.id)
         if runtime_cache is not None and cache_key in runtime_cache:
             return runtime_cache[cache_key]
         users = self.env["res.users"].sudo().with_context(
             active_test=False,
         ).search([
             ("active", "=", True),
+            ("share", "=", False),
             ("company_ids", "in", [company.id]),
         ])
         if runtime_cache is not None:
             runtime_cache[cache_key] = users
         return users
+
+    @api.model
+    def _company_applicant_users(
+        self,
+        company,
+        model,
+        runtime_cache=None,
+    ):
+        """Return the conservative applicant scope for one approval model.
+
+        External/share accounts cannot submit internal construction documents.
+        Internal company users without native read access are excluded by the
+        existing ACL authority. Other business-specific submit checks remain a
+        runtime decision, so successful ACL-only contexts are combined with
+        explicit risk reporting rather than treated as a configured fact.
+        """
+        cache_key = ("company_applicant_users", company.id, model)
+        if runtime_cache is not None and cache_key in runtime_cache:
+            return runtime_cache[cache_key]
+        internal_users = self._company_internal_users(
+            company,
+            runtime_cache,
+        )
+        eligible = self.env["res.users"].sudo().browse()
+        if not model or model not in self.env:
+            eligible = internal_users
+        else:
+            for user in internal_users:
+                user_env = self.env(
+                    user=user.id,
+                    context={
+                        **self.env.context,
+                        "allowed_company_ids": [company.id],
+                        "company_id": company.id,
+                    },
+                )
+                try:
+                    has_read = bool(
+                        user_env[model].check_access_rights(
+                            "read",
+                            raise_exception=False,
+                        )
+                    )
+                except Exception:
+                    # An unreadable ACL probe is not proof of ineligibility.
+                    has_read = True
+                if has_read:
+                    eligible |= user
+        if runtime_cache is not None:
+            runtime_cache[cache_key] = eligible
+        return eligible
 
     @api.model
     def _in_flight_reviews(self, company, runtime_cache=None, model=None):
@@ -133,7 +185,7 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
     def prepare_runtime_cache(self, company):
         """Build request-local fact caches shared by multi-rule diagnosis."""
         cache = {}
-        self._company_scope_users(company, cache)
+        self._company_internal_users(company, cache)
         self._in_flight_reviews(company, cache)
         return cache
 
@@ -208,7 +260,13 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         return authority, segments
 
     @api.model
-    def _adjacent_reviewer_outcome(self, runs, company, runtime_cache=None):
+    def _adjacent_reviewer_outcome(
+        self,
+        runs,
+        company,
+        model,
+        runtime_cache=None,
+    ):
         """Classify adjacent exhaustion without treating a dynamic pool as assigned.
 
         The runtime stores every eligible reviewer for a company-scoped step,
@@ -217,15 +275,26 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         so a chain is blocked only when no valid applicant/project-owner
         combination can execute it.  Mixed outcomes remain runtime-dependent.
         """
-        users = self._company_scope_users(company, runtime_cache)
-        all_user_ids = set(users.ids)
+        internal_users = self._company_internal_users(
+            company,
+            runtime_cache,
+        )
+        applicant_users = self._company_applicant_users(
+            company,
+            model,
+            runtime_cache,
+        )
+        all_user_ids = set(internal_users.ids)
+        applicant_ids = set(applicant_users.ids)
+        if not applicant_ids:
+            return "applicant_exhausted"
         pool_ids = {
             user_id
             for run in runs
             for user_id in run["pool_ids"]
         }
-        requester_ids = sorted(pool_ids)
-        if all_user_ids - pool_ids or not requester_ids:
+        requester_ids = sorted(pool_ids & applicant_ids)
+        if applicant_ids - pool_ids or not requester_ids:
             # One value represents every requester outside every reviewer pool.
             requester_ids.append(0)
         dynamic_pools = sorted({
@@ -527,11 +596,32 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                     sample,
                 )
             ]
-            adjacency = self._adjacent_reviewer_outcome(
-                matched,
-                company,
-                runtime_cache,
-            )
+            if len(matched) == 1:
+                single_outcome = self._adjacent_reviewer_outcome(
+                    matched,
+                    company,
+                    model,
+                    runtime_cache,
+                )
+                # Applicant exhaustion is a single-step fact. Mixed outcomes
+                # are only a runtime reviewer risk and must not be mislabeled
+                # as consecutive-approval risk when there is one level.
+                adjacency = (
+                    single_outcome
+                    if single_outcome == "applicant_exhausted"
+                    else "not_applicable"
+                )
+            else:
+                adjacency = (
+                    self._adjacent_reviewer_outcome(
+                        matched,
+                        company,
+                        model,
+                        runtime_cache,
+                    )
+                    if len(matched) > 1
+                    else "not_applicable"
+                )
             chain = []
             previous_pool_ids = set()
             for run in matched:

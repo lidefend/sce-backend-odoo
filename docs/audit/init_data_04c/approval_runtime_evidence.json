@@ -186,9 +186,9 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_e3810af5ba3a",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_e3810af5ba3a/capture.log",
-  "capture_log_sha256": "960b6179979116148a17251bd94cca5d5a3a9cd9c4c7b9d13236a4226ac551ed",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_6602c8cfd56a",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_6602c8cfd56a/capture.log",
+  "capture_log_sha256": "074870282452f4dddd7af6c5352073328c46d47b95f1c4cc5236ffb05a37ff83",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "company_scoped_reviewers": {
@@ -205,6 +205,8 @@
     "amount_gap_blocked": true,
     "amount_overlap_reported": true,
     "applicant_exhaustion_blocked": true,
+    "applicant_scope_excludes_external_accounts": true,
+    "applicant_scope_keeps_internal_runtime": true,
     "atomic_rule_and_steps_committed": true,
     "atomic_steps_do_not_toggle_enable": true,
     "draft_without_reviewer_allowed": true,
@@ -244,11 +246,11 @@
     "single_review_created": true,
     "steps_share_definition": true
   },
-  "database": "sc_init_std_e3810af5ba3a",
+  "database": "sc_init_std_6602c8cfd56a",
   "database_identity": {
-    "expected_database": "sc_init_std_e3810af5ba3a",
+    "expected_database": "sc_init_std_6602c8cfd56a",
     "matched": true,
-    "observed_database": "sc_init_std_e3810af5ba3a"
+    "observed_database": "sc_init_std_6602c8cfd56a"
   },
   "database_role": "disposable_standard",
   "dynamic_reviewer_eligibility": {
@@ -279,7 +281,7 @@
     "rollback_verified": true,
     "step_points_to_revision": true
   },
-  "install_log_sha256": "3430fd154eb8808cd94716c798c608338b8029a876409483060760b153d88cec",
+  "install_log_sha256": "0dd984a81f4ff7227f89dab46fa954315deafce0c58aaacfee4e82e6f1d2a727",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1378,7 +1380,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "5fbc921d8bb9898b4c5638026d73e3589dea63dd4efd91aca0dc351be7538904",
+  "installed_source_digest": "c568a837088a057634c1d7e9a353d13cdcbb4b3a4ef9ff431e441f8c0a1ff50c",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",

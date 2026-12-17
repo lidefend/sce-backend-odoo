@@ -464,11 +464,45 @@ The implementation and generated evidence above are bound to source commit
 `6b9dc72ba06ab87d56192a83c00fa87e070e4cae`. Publication still runs the
 governed exact candidate preflight before updating the original PR.
 
+## INIT-DATA-04D-05 初始化事实权威收口
+
+- D-12 不再用 `load_runtime_surface()` 把发布快照当成安装事实：发布和安装分别读取，
+  公司启用使用 `company_delivery_selection()` 返回的 `scoped_index`，用户授权使用
+  `runtime_menu_scope()` 在当前数据库解析出的菜单身份。
+- D-12 的可渲染事实改为读取 `ir.actions.act_window.views` 解析后的 View Set，只把
+  具有真实 `viewId` 且有客户端渲染器的行计为可渲染；仅有受支持的 `view_mode`
+  不再算证明。安装态测试同时替换页面处理器和 Contract V2 组装入口，断言完整页面
+  生产调用次数为零。
+- 审批诊断的可能申请人限定为当前公司启用的内部账号，并进一步使用目标模型原生
+  读取 ACL 排除无资格账号。外部共享账号和没有模型读取资格的账号不能制造可行组合；
+  内部 ACL 通过但具体业务提交资格未知时保留办理时动态风险。
+- 单步骤审批不再被标为连续审批风险。只有确定性申请人耗尽仍使用申请人耗尽阻断；
+  存在其他未知申请人的混合结果只保留单审批人风险提示。
+- D-07 从当前公司已启用业务场景 Action 的目标模型字段域派生所需字典类型，不再固定
+  五种全局必需字典。D-08 移除对阶段要求的重复判定。D-09 在物资业务启用但无材料
+  档案时报告 `not_configured`，并只在库存场景要求仓库与内部库位。D-10 不再把具体
+  单据付款账户固定为 `runtime_dependent`。D-11 在项目业务启用但尚无项目时报告
+  `not_configured`，阶段要求为空表示采用默认流程。
+- 新增 `docs/audit/init_data_04d/enterprise_initialization_fact_authority_audit.md`
+  与 `enterprise_initialization_gap_register.csv` 独立登记本次发现；04C 的 11 项
+  ACFG 缺口保持原关闭口径，不因本轮新增发现重开。
+
+### Validation evidence
+
+| Result | Tool / evidence | Status |
+| --- | --- | --- |
+| Product fact closure | `make verify.product.fact_closure.orm`; core receipt `.runtime/test-baseline/1797487757712634694/receipt.json` | PASS, 1 |
+| Bundle product fact closure | `make ci.local.iteration`; bundle receipt `.runtime/test-baseline/1797491135439752259/receipt.json`; D-12 uses actual scene extension and page-production call count is zero | PASS, 1 |
+| Approval audit unit | `make verify.init_data.approval_audit.unit`; 27 generator tests | PASS |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; external applicant excluded, internal chain-outside applicant dynamic, single-step classification, cleanup `removed` | PASS |
+| Approval audit generation | `make verify.init_data.approval_audit.static`; ACFG remains 11 CLOSED / 0 OPEN | PASS |
+| Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
-| Batch acceptance | 03R retained; 04B-R2 and 04D-R corrected and verified; D-01–D-12 implemented and verified on core/bundle installs; exact-head PR CI pending |
+| Batch acceptance | 03R retained; 04B-R2 and 04D-R corrected; 04D-05 fact-authority correction and D-01–D-12 verified on core/bundle installs; exact-head PR CI pending |
 | Mainline integration | Not started |
 | Deployment | Not run |
 | User acceptance | Not started |

@@ -68,3 +68,16 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             facts,
             "场景模块未安装，本领域不适用。",
         )
+
+    def _company_business_scope(self, company):
+        """Return company-enabled business scenes and their native models.
+
+        The core-only installation has no company scene enablement authority,
+        so business applicability remains explicitly empty until the delivery
+        module contributes its authoritative selection.
+        """
+        del company
+        return {
+            "scene_keys": (),
+            "models": (),
+        }
