@@ -1436,6 +1436,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         with self.env.cr.savepoint() as intake_fixture:
             self._assert_installed_project_intake_scene()
             intake_fixture.rollback()
+        self._assert_installed_quality_and_labor_actions()
         self._assert_installed_tax_quick_create_contract()
         self._assert_attachment_upload_parent_receipt()
         self._assert_authorized_related_field_projections()
@@ -8762,6 +8763,83 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertFalse(asset.custodian_id)
         self.assertEqual(read()["dataContract"]["mainData"]["status"], "available")
         self._assert_installed_social_fund_scope(manager_env, config_env, foreign_company)
+        self._assert_installed_policy_document_scope(manager_env, config_env, foreign_company)
+
+    def _assert_installed_policy_document_scope(self, manager_env, config_env, foreign_company):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_native_scene_rows,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        documents = manager_env["sc.document.admin.document"]
+        policy = documents.create({
+            "fact_type": "policy_document", "document_title": "Synthetic operating procedure",
+            "policy_version": "V1",
+        })
+        archive = self.env[documents._name].create({
+            "fact_type": "company_document_archive", "company_id": manager_env.company.id,
+            "document_title": "Synthetic company archive",
+        })
+        foreign = self.env[documents._name].create({
+            "fact_type": "policy_document", "company_id": foreign_company.id,
+            "document_title": "Synthetic foreign policy",
+        })
+        self.assertEqual(policy.company_id.id, manager_env.company.id)
+        self.assertFalse(policy.project_id)
+        listing = ApiDataHandler(manager_env).run(payload={"params": {
+            "op": "list", "model": documents._name, "fields": ["id", "fact_type"],
+            "domain": [("id", "in", [policy.id, archive.id, foreign.id])],
+        }})
+        self.assertIsInstance(listing, tuple, listing)
+        self.assertEqual([row["id"] for row in listing[0]["records"]], [policy.id])
+
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            policy.write({"fact_type": "company_document_archive"})
+        self.assertEqual(policy.fact_type, "policy_document")
+        menu_xmlid = "smart_construction_core.menu_sc_product_policy_document_v1"
+        menu = self.env.ref(menu_xmlid)
+        scene_key = f"entry.{menu_xmlid}"
+        self.assertIn(
+            (menu.id, menu.action.id),
+            published_native_scene_rows(published_route_authority(manager_env), scene_key),
+        )
+        self.assertFalse(published_native_scene_rows(published_route_authority(config_env), scene_key))
+        result = UiContractV2Handler(manager_env, su_env=self.env["ir.model"].sudo().env).handle({
+            "params": {
+                "source_type": "scene_contract", "scene_key": scene_key, "record_id": policy.id,
+                "render_profile": "edit", "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            },
+        })
+        if hasattr(result, "to_legacy_dict"):
+            result = result.to_legacy_dict()
+        self.assertTrue(result.get("ok", True), result.get("error"))
+        record = result["data"]["dataContract"]["mainData"]
+        self.assertEqual((record["id"], record["fact_type"], record["policy_version"]),
+                         (policy.id, "policy_document", "V1"))
+
+        project = self.env["project.project"].with_context(tracking_disable=True).create({
+            "name": "Known historical document project", "company_id": manager_env.company.id,
+        })
+        linked = self.env[documents._name].create({
+            "fact_type": "company_document_archive", "project_id": project.id,
+        })
+        unknown = self.env[documents._name].create({
+            "fact_type": "company_document_archive", "company_id": manager_env.company.id,
+        })
+        legacy = linked | unknown
+        legacy.flush_recordset(["company_id", "project_id"])
+        self.env.cr.execute(
+            "UPDATE sc_document_admin_document SET company_id = NULL WHERE id IN %s", (tuple(legacy.ids),),
+        )
+        migration = Path(__file__).resolve().parents[1] / "migrations/17.0.0.195/post-migrate.py"
+        runpy.run_path(str(migration))["migrate"](self.env.cr, "17.0.0.194")
+        legacy.invalidate_recordset(["company_id"])
+        self.assertEqual(linked.company_id.id, manager_env.company.id)
+        self.assertFalse(unknown.company_id)
+
 
     def _assert_installed_social_fund_scope(self, manager_env, config_env, foreign_company):
         from odoo.addons.smart_core.delivery.runtime_route_authority import (
@@ -8841,6 +8919,25 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.assertTrue(result.get("ok"), result)
             self.assertEqual(provident.state, expected)
         self.assertEqual(read()["dataContract"]["mainData"]["state"], "done")
+
+    def _assert_installed_quality_and_labor_actions(self):
+        for scope, actions in (
+            ("quality", ("action_sc_check_standard", "action_sc_check_standard_item")),
+            ("labor", ("action_sc_product_labor_realname_v1", "action_sc_product_labor_cost_v1",
+                       "action_sc_product_labor_deduction_v1")),
+        ):
+            groups = self.env["res.groups"]
+            for level in ("read", "user", "manager"):
+                groups |= self.env.ref(f"smart_construction_core.group_sc_cap_{scope}_{level}")
+            for xmlid in actions:
+                with self.subTest(action=xmlid):
+                    action = self.env.ref(f"smart_construction_core.{xmlid}")
+                    self.assertEqual(set(action.groups_id.ids), set(groups.ids))
+                    model = self.env["ir.model"]._get(action.res_model)
+                    access = self.env["ir.model.access"].search([
+                        ("model_id", "=", model.id), ("perm_read", "=", True), ("group_id", "in", groups.ids),
+                    ])
+                    self.assertEqual(set(access.group_id.ids), set(groups.ids))
 
     def _assert_installed_project_intake_scene(self):
         import logging

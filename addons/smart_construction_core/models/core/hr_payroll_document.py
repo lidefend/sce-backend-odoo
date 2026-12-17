@@ -17,6 +17,7 @@ class ScHrPayrollDocument(models.Model):
     _description = "人事薪酬办理单"
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin", "sc.delete.guard.mixin"]
     _order = "period_year desc, period_month desc, business_date desc, id desc"
+    _sc_scope_fact_type_changes = True
 
     fact_type = fields.Selection(default=False)
 
@@ -490,15 +491,6 @@ class ScHrPayrollDocument(models.Model):
             and salary_records
         ):
             raise UserError(_("项目薪资已付款金额必须由薪资发放登记汇总，不能直接修改。"))
-        if not self.env.su and "fact_type" in vals:
-            reclassified = self.filtered(lambda record: record.fact_type != vals["fact_type"])
-            if reclassified:
-                # The native write checks the source fact. A reclassification
-                # must also be authorized for the resulting fact.
-                with self.env.cr.savepoint():
-                    result = super().write(vals)
-                    reclassified.check_access_rule("write")
-                return result
         return super().write(vals)
 
 

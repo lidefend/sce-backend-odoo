@@ -1484,7 +1484,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1319
+        1323
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1492,14 +1492,29 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
+      "decisionKey": "R4_business_state_literal|idle|frontend/apps/web/src/views/ActionView.vue",
+      "rule": "R4_business_state_literal",
+      "literal": "idle",
+      "path": "frontend/apps/web/src/views/ActionView.vue",
+      "lines": [
+        527
+      ],
+      "occurrences": 1,
+      "classification": "excluded-render-interaction",
+      "reason": "declared UI state-machine value",
+      "declaredClass": "ui_state_machine",
+      "ownerLayer": "P0_frontend_renderer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|loading|frontend/apps/web/src/views/ActionView.vue",
       "rule": "R4_business_state_literal",
       "literal": "loading",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3
+        3,
+        527
       ],
-      "occurrences": 1,
+      "occurrences": 2,
       "classification": "excluded-render-interaction",
       "reason": "declared UI state-machine value",
       "declaredClass": "ui_state_machine",
@@ -1511,7 +1526,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3029
+        3033
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1895,21 +1910,21 @@
     }
   ],
   "summary": {
-    "totalFindings": 163,
-    "distinctDecisions": 130,
+    "totalFindings": 165,
+    "distinctDecisions": 131,
     "byRule": {
       "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 129
+      "R4_business_state_literal": 131
     },
     "byClassification": {
       "contract-derived": 81,
-      "excluded-render-interaction": 82
+      "excluded-render-interaction": 84
     },
     "unclassified": 0,
     "contractDerived": 81,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 82
+    "excludedRenderInteraction": 84
   }
 }

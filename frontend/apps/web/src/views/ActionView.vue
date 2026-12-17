@@ -524,11 +524,14 @@
       v-else-if="viewMode === 'pivot' || viewMode === 'graph'"
       :title="vm.page.title"
       :model="analysisSurfaceModel"
+      :loading="status === 'idle' || status === 'loading'"
       :labels="{
         pivotEyebrow: t('analysis_pivot_eyebrow', '原生透视分析'),
         graphEyebrow: t('analysis_graph_eyebrow', '原生图表分析'),
         groupSuffix: t('analysis_group_suffix', '个分组'),
         unavailable: t('analysis_unavailable', '分析视图契约不可用'),
+        loading: t('analysis_loading', '正在读取分析数据'),
+        incomplete: t('analysis_incomplete', '当前结果未覆盖全部记录。请缩小筛选范围，或切换到表格查看结果。'),
         emptyTitle: t('analysis_empty_title', '暂无分析数据'),
         emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
       }"
@@ -1051,13 +1054,14 @@ const lastTraceId = ref('');
 const records = ref<Array<Record<string, unknown>>>([]);
 const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionContract.value, records.value));
 const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
+const listTotalCount = ref<number | null>(null);
+const listOffset = ref(readActivityListOffset(route.query.list_offset));
 const analysisSurfaceModel = computed(() => resolveAnalysisSurfaceModel(
   actionContract.value,
   viewMode.value === 'graph' ? 'graph' : 'pivot',
   records.value,
+  { total: listTotalCount.value, offset: listOffset.value },
 ));
-const listTotalCount = ref<number | null>(null);
-const listOffset = ref(readActivityListOffset(route.query.list_offset));
 const listAggregates = ref<Record<string, Record<string, unknown>>>({});
 const searchTerm = ref('');
 const toolbarSearchDraft = ref('');

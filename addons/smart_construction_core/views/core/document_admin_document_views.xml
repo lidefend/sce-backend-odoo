@@ -75,6 +75,7 @@
                         <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel" />
                     </header>
                     <sheet>
+            <field name="company_id" invisible="1"/>
                         <group data-sc-anchor="document_identity" name="document_identity" string="办理主信息">
                             <field name="document_no" />
                             <field name="name" />

@@ -64,7 +64,7 @@ const pivotModel = resolveAnalysisSurfaceModelFromProfile({
 }, 'pivot', [
   { project_id: [7, 'Project A'], amount: 12 },
   { project_id: [7, 'Project A'], amount: 8 },
-]);
+], { total: 2, offset: 0 });
 assert.equal(pivotModel.ok, true);
 assert.equal(pivotModel.rows.length, 1);
 assert.equal(pivotModel.rows[0]?.amount, 20);
@@ -76,32 +76,41 @@ for (const viewType of ['pivot', 'graph'] as const) {
     sourceAuthority: analysisAuthority(viewType), typeDefault: 'bar',
   };
   const rows = [{ state: 'a', amount: 12 }, { state: 'a', amount: 8 }, { state: 'b', amount: 3 }];
-  const resolved = resolveAnalysisSurfaceModelFromProfile(profile, viewType, rows);
+  const scope = { total: rows.length, offset: 0 };
+  const resolved = resolveAnalysisSurfaceModelFromProfile(profile, viewType, rows, scope);
   assert.equal(resolved.ok, true);
   assert.deepEqual(resolved.rows.map(row => [row.state, row.amount]), [['同名', 20], ['同名', 3]]);
+  for (const incomplete of [{ total: 4, offset: 0 }, { total: null, offset: 0 }, { total: 3, offset: 1 }]) {
+    const blocked = resolveAnalysisSurfaceModelFromProfile(profile, viewType, rows, incomplete);
+    assert.equal(blocked.reasonCode, 'ANALYSIS_DATA_INCOMPLETE');
+    assert.deepEqual(blocked.rows, []);
+  }
+  const missingField = resolveAnalysisSurfaceModelFromProfile(profile, viewType, [{ state: 'a' }], { total: 1, offset: 0 });
+  assert.equal(missingField.reasonCode, 'ANALYSIS_RECORD_FIELDS_MISSING');
+  assert.deepEqual(missingField.rows, []);
   for (const dimension of [
     { ...profile.dimensions[0], label: '' },
     { ...profile.dimensions[0], fieldType: '' },
     { ...profile.dimensions[0], selection: undefined },
     { ...profile.dimensions[0], selection: [['a', '甲'], ['a', '乙']] },
   ]) {
-    const rejected = resolveAnalysisSurfaceModelFromProfile({ ...profile, dimensions: [dimension] }, viewType, rows);
+    const rejected = resolveAnalysisSurfaceModelFromProfile({ ...profile, dimensions: [dimension] }, viewType, rows, scope);
     assert.equal(rejected.reasonCode, 'ANALYSIS_FIELD_METADATA_INVALID');
     assert.deepEqual(rejected.rows, []);
   }
-  const unknown = resolveAnalysisSurfaceModelFromProfile(profile, viewType, [{ state: 'unknown', amount: 1 }]);
+  const unknown = resolveAnalysisSurfaceModelFromProfile(profile, viewType, [{ state: 'unknown', amount: 1 }], { total: 1, offset: 0 });
   assert.equal(unknown.reasonCode, 'ANALYSIS_SELECTION_VALUE_UNDECLARED');
   assert.deepEqual(unknown.rows, []);
   const relations = resolveAnalysisSurfaceModelFromProfile({ ...profile,
     dimensions: [{ name: 'project_id', label: '项目', fieldType: 'many2one' }],
-  }, viewType, [{ project_id: [7, '同名项目'], amount: 12 }, { project_id: [8, '同名项目'], amount: 8 }]);
+  }, viewType, [{ project_id: [7, '同名项目'], amount: 12 }, { project_id: [8, '同名项目'], amount: 8 }], { total: 2, offset: 0 });
   assert.equal(relations.ok, true);
   assert.equal(relations.rows.length, 2);
 }
 const invalidGraphModel = resolveAnalysisSurfaceModelFromProfile({
   dimensions: [{ name: 'project_id' }], measures: [], typeDefault: 'bar',
   sourceAuthority: { ...analysisAuthority('graph'), runtime_carrier: 'wrong' },
-}, 'graph', []);
+}, 'graph', [], { total: 0, offset: 0 });
 assert.equal(invalidGraphModel.ok, false);
 assert.equal(invalidGraphModel.reasonCode, 'ANALYSIS_SOURCE_AUTHORITY_MISSING');
 

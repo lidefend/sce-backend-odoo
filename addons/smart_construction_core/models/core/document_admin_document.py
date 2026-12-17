@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 class ScDocumentAdminDocument(models.Model):
@@ -9,6 +9,48 @@ class ScDocumentAdminDocument(models.Model):
     _description = "资料证照办理单"
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin", "sc.delete.guard.mixin"]
     _order = "business_date desc, id desc"
+    _check_company_auto = True
+    _sc_scope_fact_type_changes = True
+
+    company_id = fields.Many2one(
+        "res.company", string="所属公司", readonly=True, index=True, ondelete="restrict",
+        default=lambda self: self.env.company,
+    )
+    project_id = fields.Many2one(check_company=True)
+    department_id = fields.Many2one(check_company=True)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        default_project_id = self.default_get(["project_id"]).get("project_id")
+        for values in vals_list:
+            project_id = values.get("project_id", default_project_id)
+            declared_company = values.get("company_id", self.env.context.get("default_company_id"))
+            company_id = declared_company or self.env.company.id
+            if project_id:
+                project = self.env["project.project"].browse(project_id)
+                project.check_access_rights("read")
+                project.check_access_rule("read")
+                if not project.exists() or not project.company_id:
+                    raise ValidationError(_("资料关联的项目必须具有明确公司归属。"))
+                company_id = project.company_id.id
+                if declared_company and declared_company != company_id:
+                    raise ValidationError(_("资料公司必须与项目公司一致。"))
+            if not self.env.su and company_id not in self.env.companies.ids:
+                raise AccessError(_("无权在该公司建立资料。"))
+            values["company_id"] = company_id
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if self.filtered(lambda record: not record.company_id):
+            raise ValidationError(_("资料公司归属未核实，禁止继续办理。"))
+        if "company_id" in vals and any(record.company_id.id != vals["company_id"] for record in self):
+            raise ValidationError(_("资料公司归属不能直接修改。"))
+        return super().write(vals)
+
+    @api.constrains("project_id", "company_id")
+    def _check_document_project_company(self):
+        if self.filtered(lambda record: record.project_id and record.project_id.company_id != record.company_id):
+            raise ValidationError(_("资料公司必须与项目公司一致。"))
 
     def _selection_fact_type(self):
         return [

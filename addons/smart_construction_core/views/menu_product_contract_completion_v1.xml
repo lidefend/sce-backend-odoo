@@ -67,18 +67,18 @@
     <record id="action_sc_product_labor_realname_v1" model="ir.actions.act_window">
       <field name="name">劳务实名制</field><field name="res_model">sc.labor.worker</field><field name="view_mode">tree,form</field>
       <field name="search_view_id" ref="smart_construction_core.view_sc_labor_worker_search"/>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]"/>
     </record>
     <record id="action_sc_product_labor_cost_v1" model="ir.actions.act_window">
       <field name="name">劳务成本登记</field><field name="res_model">sc.labor.usage</field><field name="view_mode">tree,form</field>
       <field name="search_view_id" ref="smart_construction_core.view_sc_labor_usage_search"/>
       <field name="context">{'search_default_group_project': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]"/>
     </record>
     <record id="action_sc_product_labor_deduction_v1" model="ir.actions.act_window">
       <field name="name">劳务扣款明细</field><field name="res_model">sc.labor.deduction</field><field name="view_mode">tree,form</field>
       <field name="search_view_id" ref="smart_construction_core.view_sc_labor_deduction_search"/>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]"/>
     </record>
     <record id="action_sc_product_project_payroll_v1" model="ir.actions.act_window">
       <field name="name">薪资核算清单</field><field name="res_model">sc.hr.payroll.document</field><field name="view_mode">tree,form</field>

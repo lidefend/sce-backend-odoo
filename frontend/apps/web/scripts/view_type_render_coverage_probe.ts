@@ -205,10 +205,10 @@ const decodedGraph = decodeContractV2Snapshot({
 });
 const pivotModel = resolveAnalysisSurfaceModel(createContractV2Store(decodedPivot), 'pivot', [
   { id: 1, date: '2026-09', amount: 12 }, { id: 2, date: '2026-09', amount: 8 },
-]);
+], { total: 2, offset: 0 });
 const graphModel = resolveAnalysisSurfaceModel(createContractV2Store(decodedGraph), 'graph', [
   { id: 1, project_id: [7, 'Project A'], amount: 20 },
-]);
+], { total: 1, offset: 0 });
 
 const evidence = {
   scope: 'view_type_render_coverage',
