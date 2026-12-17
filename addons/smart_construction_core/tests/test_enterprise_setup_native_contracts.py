@@ -89,6 +89,7 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         }
         self.assertEqual(actual, {
             "企业信息": ("%(action_sc_enterprise_company)d", "enterprise.info"),
+            "系统参数": ("%(action_sc_product_system_parameter_v1)d", "system.parameters"),
             "组织架构": ("%(action_sc_organization_department)d", "organization.department"),
             "岗位管理": ("%(action_sc_product_job_management_v1)d", "job.management"),
             "员工档案": ("%(action_sc_employee_management)d", "personnel.record"),
@@ -101,9 +102,14 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             "业务字典": ("%(action_sc_dictionary_manage)d", "dictionary.manage"),
             "预算类型": ("%(action_project_cost_code)d", "cost.management"),
             "阶段要求": ("%(action_sc_project_stage_requirement_items)d", "project.stage.requirements"),
+            "材料分类": ("%(product.product_category_action_form)d", "material.category"),
+            "计量单位": ("%(uom.product_uom_form_action)d", "material.uom"),
+            "仓库": ("%(stock.action_warehouse_form)d", "stock.warehouse"),
+            "库位": ("%(stock.action_location_form)d", "stock.location"),
             "材料档案": ("%(action_sc_material_product_template)d", "material.catalog"),
             "会计科目表": ("%(action_sc_account_chart_foundation)d", "account.chart"),
             "日记账": ("%(action_sc_account_journal_foundation)d", "account.journal"),
+            "税配置": ("%(account.action_tax_form)d", "account.tax"),
             "项目创建": ("%(action_project_initiation_quick)d", "project.creation"),
             "项目生命周期": ("%(action_sc_product_project_lifecycle_v1)d", "project.lifecycle"),
         })
@@ -185,9 +191,22 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             self.assertEqual(button.get('type'), 'action')
             name = button.get('name')
             self.assertTrue(name.startswith('%(') and name.endswith(')d'))
-            xmlid = 'smart_construction_core.' + name[2:-2]
-            self.assertIn(xmlid, facts)
-            self.assertEqual(facts[xmlid]['type'], 'ir.actions.act_window')
+            reference = name[2:-2]
+            xmlid = (
+                reference
+                if '.' in reference
+                else 'smart_construction_core.' + reference
+            )
+            module_name = xmlid.split('.', 1)[0]
+            if module_name == 'smart_construction_core':
+                self.assertIn(xmlid, facts)
+                self.assertEqual(facts[xmlid]['type'], 'ir.actions.act_window')
+            else:
+                self.assertIn(
+                    module_name,
+                    {'account', 'product', 'stock', 'uom'},
+                    'dependency action must be resolved by the installed module',
+                )
             self.assertNotEqual(xmlid, 'smart_construction_core.action_sc_enterprise_initialization')
 
     def test_core_initialization_does_not_own_scenario_enablement(self):

@@ -30,6 +30,7 @@ export type EnterpriseInitializationFact = {
   state: 'satisfied' | 'missing' | 'invalid' | 'runtime_dependent' | 'not_applicable';
   state_label: string;
   observed: unknown;
+  observed_label: string;
   requirement: string;
   source_ref: string;
   action_key: string;
@@ -37,12 +38,14 @@ export type EnterpriseInitializationFact = {
 
 export type EnterpriseInitializationIssue = {
   code: string;
+  title: string;
   severity: 'error' | 'notice' | 'warning';
   severity_label: string;
   blocking: false;
   message: string;
   fact_id: string;
   action_key: string;
+  actions: EnterpriseInitializationAction[];
 };
 
 export type EnterpriseInitializationCompany = {
@@ -121,6 +124,21 @@ function gap(missing: string): never {
   }, '企业初始化契约不完整');
 }
 
+function enterpriseAction(value: unknown): EnterpriseInitializationAction {
+  const row = record(value);
+  const target = record(row.target);
+  if (target.type !== 'action') gap('enterprise_initialization.domain.actions.target');
+  return {
+    key: text(row.key),
+    label: text(row.label),
+    target: {
+      type: 'action' as const,
+      action_xmlid: text(target.action_xmlid),
+      action_id: integer(target.action_id),
+    },
+  };
+}
+
 export function requireEnterpriseInitializationCatalog(
   value: unknown,
 ): EnterpriseInitializationCatalog {
@@ -174,6 +192,7 @@ export function requireEnterpriseInitializationDomain(
         state,
         state_label: text(row.state_label),
         observed: row.observed,
+        observed_label: text(row.observed_label),
         requirement: text(row.requirement),
         source_ref: text(row.source_ref),
         action_key: typeof row.action_key === 'string' ? row.action_key : '',
@@ -184,29 +203,20 @@ export function requireEnterpriseInitializationDomain(
       const row = record(raw);
       return {
         code: text(row.code),
+        title: text(row.title),
         severity: text(row.severity) as EnterpriseInitializationIssue['severity'],
         severity_label: text(row.severity_label),
         blocking: false as const,
         message: text(row.message),
         fact_id: text(row.fact_id),
         action_key: typeof row.action_key === 'string' ? row.action_key : '',
+        actions: (Array.isArray(row.actions)
+          ? row.actions
+          : gap('enterprise_initialization.domain.issues.actions')).map(enterpriseAction),
       };
     });
   const actions = (Array.isArray(root.actions) ? root.actions : gap('enterprise_initialization.domain.actions'))
-    .map((raw) => {
-      const row = record(raw);
-      const target = record(row.target);
-      if (target.type !== 'action') gap('enterprise_initialization.domain.actions.target');
-      return {
-        key: text(row.key),
-        label: text(row.label),
-        target: {
-          type: 'action' as const,
-          action_xmlid: text(target.action_xmlid),
-          action_id: integer(target.action_id),
-        },
-      };
-    });
+    .map(enterpriseAction);
   const domainId = text(domain.domain_id);
   const expected = String(expectedDomainId || '').trim();
   if (expected && domainId !== expected) {

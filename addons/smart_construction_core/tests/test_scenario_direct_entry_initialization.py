@@ -2174,6 +2174,69 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.assertEqual(result["contract_version"], CONTRACT_VERSION)
             self.assertEqual(result["domain"]["domain_id"], domain_id)
             self.assertTrue(result["facts"])
+            for fact in result["facts"]:
+                self.assertTrue(
+                    fact["observed_label"],
+                    (domain_id, fact["fact_id"]),
+                )
+                if fact["state"] == "satisfied":
+                    self.assertNotIn(
+                        "尚未",
+                        fact["requirement"],
+                        (domain_id, fact["fact_id"], fact["state"]),
+                    )
+                if fact["state"] == "runtime_dependent":
+                    self.assertTrue(
+                        any(
+                            token in fact["requirement"]
+                            for token in (
+                                "办理",
+                                "动态",
+                                "具体",
+                                "保留",
+                            )
+                        ),
+                        (domain_id, fact["fact_id"], fact["requirement"]),
+                    )
+                if isinstance(fact["observed"], dict):
+                    for raw_key in fact["observed"]:
+                        self.assertNotIn(
+                            str(raw_key),
+                            fact["observed_label"],
+                            (domain_id, fact["fact_id"]),
+                        )
+            issue_fact_ids = {
+                issue["fact_id"]
+                for issue in result["issues"]
+            }
+            for fact in result["facts"]:
+                self.assertEqual(
+                    fact["fact_id"] in issue_fact_ids,
+                    fact["state"] in {"missing", "invalid"},
+                    (domain_id, fact["fact_id"], fact["state"]),
+                )
+            for issue in result["issues"]:
+                self.assertTrue(issue["title"])
+                self.assertTrue(issue["message"])
+                fact = next(
+                    row for row in result["facts"]
+                    if row["fact_id"] == issue["fact_id"]
+                )
+                self.assertTrue(fact["action_key"])
+                self.assertLessEqual(
+                    {action["key"] for action in issue["actions"]},
+                    {action["key"] for action in result["actions"]},
+                )
+            if domain_id == "D-06":
+                execution_fact = next(
+                    fact for fact in result["facts"]
+                    if fact["fact_id"] == "approval_execution"
+                )
+                if execution_fact["state"] == "not_applicable":
+                    self.assertEqual(
+                        execution_fact["requirement"],
+                        "当前未启用审批规则，业务按原流程办理。",
+                    )
             self.assertIn(result["status"], {
                 "ready",
                 "not_configured",
@@ -2295,6 +2358,41 @@ class TestScenarioDirectInitialization(TransactionCase):
                         "company_id": company.id,
                     },
                 )
+                material_manager_group = self.env.ref(
+                    "smart_construction_core."
+                    "group_sc_cap_material_manager"
+                ).sudo()
+                accounting_manager_group = self.env.ref(
+                    "smart_construction_core."
+                    "group_sc_cap_accounting_manager"
+                ).sudo()
+                setup_user = Users.create({
+                    "name": "企业初始化领域能力管理员",
+                    "login": (
+                        "init_data_05_domain_capability_admin"
+                    ),
+                    "email": (
+                        "init-data-05-domain-admin@example.invalid"
+                    ),
+                    "password": "Init-data-05-domain-password",
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, [company.id])],
+                    "groups_id": [(6, 0, sorted({
+                        base_group.id,
+                        config_group.id,
+                        material_manager_group.id,
+                        accounting_manager_group.id,
+                    }))],
+                    "sc_runtime_user_managed": True,
+                })
+                setup_env = self.env(
+                    user=setup_user.id,
+                    context={
+                        **self.env.context,
+                        "allowed_company_ids": [company.id],
+                        "company_id": company.id,
+                    },
+                )
                 catalog_handler = EnterpriseInitializationCatalogGetHandler(
                     authorized_env
                 ).handle(params={})
@@ -2322,6 +2420,468 @@ class TestScenarioDirectInitialization(TransactionCase):
                     mismatch_handler["error"]["reason_code"],
                     "COMPANY_CONTEXT_MISMATCH",
                 )
+
+                def authorized_actions(domain_id, actor_env=None):
+                    result = evaluate_enterprise_initialization_domain(
+                        actor_env or authorized_env,
+                        domain_id,
+                        company,
+                        allowed=True,
+                    )
+                    return {
+                        row["target"]["action_xmlid"]
+                        for row in result["actions"]
+                    }
+
+                self.assertIn(
+                    "smart_construction_core."
+                    "action_sc_product_system_parameter_v1",
+                    authorized_actions("D-01"),
+                )
+                self.assertIn(
+                    "smart_construction_core.action_sc_approval_policy",
+                    authorized_actions("D-06"),
+                )
+                self.assertEqual(
+                    authorized_actions("D-08"),
+                    set(),
+                    "actions owned only by not-applicable facts must not be delivered",
+                )
+                diagnosis_model = self.env[
+                    "sc.enterprise.initialization.diagnosis"
+                ]
+                with patch.object(
+                    type(diagnosis_model),
+                    "_company_business_scope",
+                    return_value={
+                        "scene_keys": ("supply.inventory",),
+                        "models": (),
+                    },
+                ):
+                    material_actions = authorized_actions(
+                        "D-09",
+                        setup_env,
+                    )
+                self.assertLessEqual(
+                    {
+                        "product.product_category_action_form",
+                        "uom.product_uom_form_action",
+                        "stock.action_warehouse_form",
+                        "stock.action_location_form",
+                        "smart_construction_core."
+                        "action_sc_material_product_template",
+                    },
+                    material_actions,
+                )
+                with patch.object(
+                    type(diagnosis_model),
+                    "_company_business_scope",
+                    return_value={
+                        "scene_keys": ("finance.payment_approval",),
+                        "models": (),
+                    },
+                ):
+                    finance_result = (
+                        evaluate_enterprise_initialization_domain(
+                            setup_env,
+                            "D-10",
+                            company,
+                            allowed=True,
+                        )
+                    )
+                finance_facts = {
+                    fact["fact_id"]: fact
+                    for fact in finance_result["facts"]
+                }
+                self.assertEqual(
+                    finance_facts["journals"]["action_key"],
+                    "account.journal",
+                )
+                self.assertEqual(
+                    finance_facts["taxes"]["action_key"],
+                    "account.tax",
+                )
+                self.assertLessEqual(
+                    {
+                        "smart_construction_core."
+                        "action_sc_account_chart_foundation",
+                        "smart_construction_core."
+                        "action_sc_account_journal_foundation",
+                        "smart_construction_core."
+                        "action_sc_product_system_parameter_v1",
+                    },
+                    {
+                        action["target"]["action_xmlid"]
+                        for action in finance_result["actions"]
+                    },
+                )
+                before_jobs = evaluate_enterprise_initialization_domain(
+                    authorized_env,
+                    "D-03",
+                    company,
+                    allowed=True,
+                )
+                job_issue = next(
+                    (
+                        issue for issue in before_jobs["issues"]
+                        if issue["fact_id"] == "jobs"
+                    ),
+                    None,
+                )
+                if job_issue:
+                    self.assertIn(
+                        "smart_construction_core."
+                        "action_sc_product_job_management_v1",
+                        {
+                            action["target"]["action_xmlid"]
+                            for action in job_issue["actions"]
+                        },
+                    )
+
+                with self.env.cr.savepoint() as parameter_fixture:
+                    try:
+                        from ..handlers.product_system_parameter_change import (
+                            ProductSystemParameterPublishHandler,
+                        )
+                        publish = ProductSystemParameterPublishHandler(
+                            authorized_env
+                        )
+                        disabled_result = publish.handle(params={
+                            "parameter_key": "cost_ledger_source",
+                            "proposed_value": "disabled",
+                            "change_reason": (
+                                "INIT-DATA-05A disable automatic costing"
+                            ),
+                        })
+                        self.assertTrue(
+                            disabled_result["ok"],
+                            disabled_result,
+                        )
+                        self.assertFalse(
+                            company.sc_cost_from_account_move
+                            or company.sc_cost_from_purchase
+                            or company.sc_cost_from_stock
+                        )
+                        identity = evaluate_enterprise_initialization_domain(
+                            authorized_env,
+                            "D-01",
+                            company,
+                            allowed=True,
+                        )
+                        cost_fact = next(
+                            fact for fact in identity["facts"]
+                            if fact["fact_id"] == "cost_fact_source"
+                        )
+                        self.assertEqual(cost_fact["state"], "satisfied")
+                        self.assertEqual(
+                            cost_fact["observed_label"],
+                            "暂不自动归集",
+                        )
+                        self.assertFalse(any(
+                            issue["fact_id"] == "cost_fact_source"
+                            for issue in identity["issues"]
+                        ))
+
+                        payment_result = publish.handle(params={
+                            "parameter_key": "default_payment_terms",
+                            "proposed_value": "advance",
+                            "change_reason": (
+                                "INIT-DATA-05A payment parameter readback"
+                            ),
+                        })
+                        self.assertTrue(payment_result["ok"], payment_result)
+                        identity_after = (
+                            evaluate_enterprise_initialization_domain(
+                                authorized_env,
+                                "D-01",
+                                company,
+                                allowed=True,
+                            )
+                        )
+                        payment_fact = next(
+                            fact for fact in identity_after["facts"]
+                            if fact["fact_id"] == "payment_terms"
+                        )
+                        self.assertEqual(payment_fact["observed_label"], "预付款")
+                        self.assertFalse(any(
+                            issue["fact_id"] == "payment_terms"
+                            for issue in identity_after["issues"]
+                        ))
+                    finally:
+                        parameter_fixture.rollback()
+                        self.env.invalidate_all()
+
+                with self.env.cr.savepoint() as master_data_fixture:
+                    try:
+                        priority_company = self.env["res.company"].sudo().create({
+                            "name": "INIT-DATA-05 空企业",
+                            "currency_id": company.currency_id.id,
+                            "country_id": (
+                                company.country_id.id
+                                or self.env.ref("base.cn").id
+                            ),
+                        })
+                        priority_user = Users.create({
+                            "name": "INIT-DATA-05 企业配置管理员",
+                            "login": (
+                                "init_data_05_priority_config_admin"
+                            ),
+                            "email": (
+                                "init-data-05-priority@example.invalid"
+                            ),
+                            "password": "Init-data-05-priority-password",
+                            "company_id": priority_company.id,
+                            "company_ids": [(6, 0, [
+                                priority_company.id,
+                            ])],
+                            "groups_id": [(6, 0, sorted({
+                                base_group.id,
+                                config_group.id,
+                                material_manager_group.id,
+                                accounting_manager_group.id,
+                            }))],
+                            "sc_runtime_user_managed": True,
+                        })
+                        priority_env = self.env(
+                            user=priority_user.id,
+                            context={
+                                **self.env.context,
+                                "allowed_company_ids": [
+                                    priority_company.id,
+                                ],
+                                "company_id": priority_company.id,
+                            },
+                        )
+                        diagnosis_model = self.env[
+                            "sc.enterprise.initialization.diagnosis"
+                        ]
+                        material_scope = lambda *args, **kwargs: {
+                            "scene_keys": ("supply.inventory",),
+                            "models": (),
+                        }
+                        with patch.object(
+                            type(diagnosis_model),
+                            "_company_business_scope",
+                            new=material_scope,
+                        ):
+                            existing_warehouses = priority_env[
+                                "stock.warehouse"
+                            ].search([
+                                ("company_id", "=", priority_company.id),
+                            ])
+                            if existing_warehouses:
+                                existing_warehouses.sudo().write({
+                                    "active": False,
+                                })
+                            before_material = (
+                                evaluate_enterprise_initialization_domain(
+                                    priority_env,
+                                    "D-09",
+                                    priority_company,
+                                    allowed=True,
+                                )
+                            )
+                            before_facts = {
+                                fact["fact_id"]: fact
+                                for fact in before_material["facts"]
+                            }
+                            warehouse_issue = next(
+                                issue for issue in before_material["issues"]
+                                if issue["fact_id"] == "warehouses"
+                            )
+                            self.assertIn(
+                                "stock.action_warehouse_form",
+                                {
+                                    action["target"]["action_xmlid"]
+                                    for action in warehouse_issue["actions"]
+                                },
+                            )
+
+                            warehouse = priority_env[
+                                "stock.warehouse"
+                            ].create({
+                                "name": "初始化仓库",
+                                "code": "INIT05",
+                                "company_id": priority_company.id,
+                            })
+                            self.assertTrue(warehouse.exists())
+                            after_material = (
+                                evaluate_enterprise_initialization_domain(
+                                    priority_env,
+                                    "D-09",
+                                    priority_company,
+                                    allowed=True,
+                                )
+                            )
+                            after_facts = {
+                                fact["fact_id"]: fact
+                                for fact in after_material["facts"]
+                            }
+                            self.assertEqual(
+                                before_facts["warehouses"]["state"],
+                                "missing",
+                            )
+                            self.assertEqual(
+                                after_facts["warehouses"]["state"],
+                                "satisfied",
+                            )
+                            self.assertFalse(any(
+                                issue["fact_id"] == "warehouses"
+                                for issue in after_material["issues"]
+                            ))
+
+                        category = priority_env[
+                            "product.category"
+                        ].create({
+                            "name": "初始化材料分类",
+                        })
+                        self.assertTrue(category.exists())
+                        uom_category = priority_env[
+                            "uom.category"
+                        ].create({
+                            "name": "初始化计量分类",
+                        })
+                        unit = priority_env["uom.uom"].create({
+                            "name": "初始化计量单位",
+                            "category_id": uom_category.id,
+                            "uom_type": "reference",
+                        })
+                        self.assertTrue(unit.exists())
+                        with patch.object(
+                            type(diagnosis_model),
+                            "_company_business_scope",
+                            new=material_scope,
+                        ):
+                            material_after_master_data = (
+                                evaluate_enterprise_initialization_domain(
+                                    priority_env,
+                                    "D-09",
+                                    priority_company,
+                                    allowed=True,
+                                )
+                            )
+                            material_after_facts = {
+                                fact["fact_id"]: fact
+                                for fact in material_after_master_data["facts"]
+                            }
+                            self.assertEqual(
+                                material_after_facts[
+                                    "product_categories"
+                                ]["observed"],
+                                before_facts[
+                                    "product_categories"
+                                ]["observed"] + 1,
+                            )
+                            self.assertEqual(
+                                material_after_facts[
+                                    "units_of_measure"
+                                ]["observed"],
+                                before_facts[
+                                    "units_of_measure"
+                                ]["observed"] + 1,
+                            )
+
+                        finance_scope = lambda *args, **kwargs: {
+                            "scene_keys": ("finance.payment_approval",),
+                            "models": (),
+                        }
+                        with patch.object(
+                            type(diagnosis_model),
+                            "_company_business_scope",
+                            new=finance_scope,
+                        ):
+                            before_finance = (
+                                evaluate_enterprise_initialization_domain(
+                                    priority_env,
+                                    "D-10",
+                                    priority_company,
+                                    allowed=True,
+                                )
+                            )
+                            before_finance_facts = {
+                                fact["fact_id"]: fact
+                                for fact in before_finance["facts"]
+                            }
+                            self.assertNotEqual(
+                                before_finance_facts["accounts"]["state"],
+                                "satisfied",
+                            )
+                            self.assertNotEqual(
+                                before_finance_facts["journals"]["state"],
+                                "satisfied",
+                            )
+                            journal = priority_env[
+                                "account.journal"
+                            ].create({
+                                "name": "初始化日记账",
+                                "code": "INI05",
+                                "type": "general",
+                                "company_id": priority_company.id,
+                            })
+                            tax_group = priority_env[
+                                "account.tax.group"
+                            ].create({
+                                "name": "初始化税组",
+                                "company_id": priority_company.id,
+                            })
+                            tax = priority_env[
+                                "account.tax"
+                            ].create({
+                                "name": "初始化税配置",
+                                "amount": 6.0,
+                                "type_tax_use": "sale",
+                                "company_id": priority_company.id,
+                                "tax_group_id": tax_group.id,
+                            })
+                            account = priority_env[
+                                "account.account"
+                            ].create({
+                                "name": "初始化会计科目",
+                                "code": "INIT05",
+                                "account_type": "asset_current",
+                                "company_id": priority_company.id,
+                            })
+                            self.assertTrue(
+                                journal.exists()
+                                and tax.exists()
+                                and account.exists()
+                            )
+                            after_finance = (
+                                evaluate_enterprise_initialization_domain(
+                                    priority_env,
+                                    "D-10",
+                                    priority_company,
+                                    allowed=True,
+                                )
+                            )
+                            after_finance_facts = {
+                                fact["fact_id"]: fact
+                                for fact in after_finance["facts"]
+                            }
+                            for fact_id in (
+                                "accounts",
+                                "journals",
+                                "taxes",
+                            ):
+                                self.assertEqual(
+                                    before_finance_facts[
+                                        fact_id
+                                    ]["state"] in {
+                                        "missing",
+                                        "not_applicable",
+                                    },
+                                    True,
+                                )
+                                self.assertEqual(
+                                    after_finance_facts[
+                                        fact_id
+                                    ]["state"],
+                                    "satisfied",
+                                )
+                    finally:
+                        master_data_fixture.rollback()
+                        self.env.invalidate_all()
+
                 department = self.env["hr.department"].sudo().create({
                     "name": "企业初始化领域部门",
                     "company_id": company.id,
@@ -2884,6 +3444,16 @@ class TestScenarioDirectInitialization(TransactionCase):
         # Material business with no catalog is not configured, not inapplicable.
         material_disabled = evaluate("D-09", ())
         self.assertEqual(material_disabled["status"], "not_applicable")
+        material_disabled_facts = facts(material_disabled)
+        self.assertEqual(
+            material_disabled_facts["warehouses"]["requirement"],
+            "当前未启用库存业务，无需配置仓库及库位。",
+        )
+        self.assertEqual(
+            material_disabled_facts["internal_locations"]["requirement"],
+            "当前未启用库存业务，无需配置仓库及库位。",
+        )
+        self.assertEqual(material_disabled["actions"], [])
         with self.env.cr.savepoint() as material_fixture:
             try:
                 self.env["sc.material.catalog"].sudo().search([
@@ -2915,8 +3485,21 @@ class TestScenarioDirectInitialization(TransactionCase):
                     "not_applicable",
                 )
                 self.assertEqual(
+                    procurement_facts["warehouses"]["requirement"],
+                    "当前未启用库存业务，无需配置仓库及库位。",
+                )
+                self.assertEqual(
                     procurement_facts["material_catalog"]["state"],
                     "missing",
+                )
+                self.assertFalse(
+                    {
+                        "stock.action_warehouse_form",
+                        "stock.action_location_form",
+                    }.intersection(
+                        action["target"]["action_xmlid"]
+                        for action in procurement_only["actions"]
+                    )
                 )
             finally:
                 material_fixture.rollback()
@@ -2938,6 +3521,16 @@ class TestScenarioDirectInitialization(TransactionCase):
         ):
             finance_disabled = evaluate("D-10", ())
         self.assertEqual(finance_disabled["status"], "not_applicable")
+        finance_disabled_facts = facts(finance_disabled)
+        self.assertEqual(
+            finance_disabled_facts["journals"]["action_key"],
+            "account.journal",
+        )
+        self.assertEqual(
+            finance_disabled_facts["taxes"]["action_key"],
+            "account.tax",
+        )
+        self.assertEqual(finance_disabled["actions"], [])
         finance_enabled = evaluate(
             "D-10",
             {"finance.payment_approval"},

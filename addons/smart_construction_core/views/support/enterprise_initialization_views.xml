@@ -49,6 +49,7 @@
                 <sheet>
                     <group name="enterprise_bootstrap" string="企业基础初始化">
                         <button name="%(action_sc_enterprise_company)d" type="action" string="企业信息" data-sc-remediation="enterprise.info"/>
+                        <button name="%(action_sc_product_system_parameter_v1)d" type="action" string="系统参数" data-sc-remediation="system.parameters"/>
                         <button name="%(action_sc_organization_department)d" type="action" string="组织架构" data-sc-remediation="organization.department"/>
                         <button name="%(action_sc_product_job_management_v1)d" type="action" string="岗位管理" data-sc-remediation="job.management"/>
                         <button name="%(action_sc_employee_management)d" type="action" string="员工档案" data-sc-remediation="personnel.record"/>
@@ -61,11 +62,16 @@
                         <button name="%(action_sc_dictionary_manage)d" type="action" string="业务字典" data-sc-remediation="dictionary.manage"/>
                         <button name="%(action_project_cost_code)d" type="action" string="预算类型" data-sc-remediation="cost.management"/>
                         <button name="%(action_sc_project_stage_requirement_items)d" type="action" string="阶段要求" data-sc-remediation="project.stage.requirements"/>
+                        <button name="%(product.product_category_action_form)d" type="action" string="材料分类" data-sc-remediation="material.category"/>
+                        <button name="%(uom.product_uom_form_action)d" type="action" string="计量单位" data-sc-remediation="material.uom"/>
+                        <button name="%(stock.action_warehouse_form)d" type="action" string="仓库" data-sc-remediation="stock.warehouse"/>
+                        <button name="%(stock.action_location_form)d" type="action" string="库位" data-sc-remediation="stock.location"/>
                         <button name="%(action_sc_material_product_template)d" type="action" string="材料档案" data-sc-remediation="material.catalog"/>
                     </group>
                     <group name="enterprise_professional_operations" string="专业业务配置">
                         <button name="%(action_sc_account_chart_foundation)d" type="action" string="会计科目表" data-sc-remediation="account.chart"/>
                         <button name="%(action_sc_account_journal_foundation)d" type="action" string="日记账" data-sc-remediation="account.journal"/>
+                        <button name="%(account.action_tax_form)d" type="action" string="税配置" data-sc-remediation="account.tax"/>
                         <button name="%(action_project_initiation_quick)d" type="action" string="项目创建" data-sc-remediation="project.creation"/>
                         <button name="%(action_sc_product_project_lifecycle_v1)d" type="action" string="项目生命周期" data-sc-remediation="project.lifecycle"/>
                     </group>
