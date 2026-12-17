@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v285"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v286"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -394,7 +394,7 @@ class UiContractV2Handler(BaseIntentHandler):
     def _project_action_group_entitlements(self, source_contract: dict[str, Any]) -> None:
         _authority.project_action_group_entitlements(self.env, source_contract, _logger)
 
-    def _scene_declarations(self, scene_key: str) -> list[dict[str, Any]]:
+    def _scene_declarations(self, scene_key: str = "") -> list[dict[str, Any]]:
         """Load the effective Scene declarations once for admission."""
         declaration_env = getattr(self, "su_env", None) or self.env
         declarations = call_extension_hook_first_compatible(
@@ -456,30 +456,34 @@ class UiContractV2Handler(BaseIntentHandler):
         key = str(scene_key or "").strip()
         if not key.startswith("entry."):
             return {}
+
+        def invalid_declaration():
+            return {"code": key, "scene_type": "atomic", "target": {}}
+
         authority_started_at = time.monotonic()
         candidates = _runtime_route_authority.published_scene_targets(self.env, key)
         timings["published_route_authority"] = round((time.monotonic() - authority_started_at) * 1000, 3)
         if len(candidates) == 1:
             return {"code": key, "scene_type": "atomic", "target": dict(candidates[0])}
         if len(candidates) > 1:
-            return {}
+            return invalid_declaration()
         reference = native_delegate_reference_from_scene_key(key)
         if not reference:
-            return {}
+            return invalid_declaration()
         action_xmlid = str(reference.get("action_xmlid") or "").strip()
         action_id = int(reference.get("action_id") or 0)
         menu_id = int(reference.get("menu_id") or 0)
         if action_xmlid:
             module, separator, name = action_xmlid.partition(".")
             if not separator or not module or not name:
-                return {}
+                return invalid_declaration()
             external_id = self.env["ir.model.data"].sudo().search([
                 ("module", "=", module),
                 ("name", "=", name),
                 ("model", "=", "ir.actions.act_window"),
             ], limit=2)
             if len(external_id) != 1:
-                return {}
+                return invalid_declaration()
             action = self.env["ir.actions.act_window"].sudo().browse(
                 external_id.res_id
             ).exists()
@@ -488,17 +492,17 @@ class UiContractV2Handler(BaseIntentHandler):
                 action_id
             ).exists()
         else:
-            return {}
+            return invalid_declaration()
         if not action:
-            return {}
+            return invalid_declaration()
         if action_id and action.id != action_id:
-            return {}
+            return invalid_declaration()
         if native_delegate_scene_key(
             menu_id=menu_id,
             action_id=action.id,
             action_xmlid=action_xmlid,
         ) != key:
-            return {}
+            return invalid_declaration()
         return {
             "code": key,
             "scene_type": "atomic",

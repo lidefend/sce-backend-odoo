@@ -163,7 +163,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and push the Demo fixture assertion alignment to PR #1286, then rerun the three exact-head backend suites and close only after all pass.",
+  "next_exact_step": "Commit and push the smart_core scene declaration compatibility fix to PR #1286, then rerun required checks and all three exact-head backend suites.",
   "id": "INIT-DATA-05C-20261218",
   "branch": "feature/init-data-05c-diagnosis-convergence-20261218",
   "status": "verification_pending",
