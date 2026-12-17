@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "SCENE-FIRST-RELEASE-DRAFT-20261217",
+    "title": "Scene first-release integration inventory",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "fb9f1d9991add5466f95bdba64d96a703f807372",
+    "formal_product_layer": "P4",
+    "layer_target": "Source reconciliation and release evidence",
+    "module": "docs/ops/iterations",
+    "standard_vs_user_specific": "platform-neutral",
+    "why_here": "This draft records release dependencies, source ownership and observed integration gaps.",
+    "blast_radius": [
+      "First-release review and delivery tracking"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/SCENE-FIRST-RELEASE-DRAFT-20261217.yaml",
+      ".agent/runs/SCENE-FIRST-RELEASE-DRAFT-20261217/run.json",
+      "docs/ops/iterations/scene_first_release_integration_20261217.md",
+      "docs/ops/iterations/scene_first_release_commit_inventory_20261217.csv"
+    ],
+    "exclusions": [
+      "product implementation and role configuration",
+      "initialization data scope",
+      "deployment and merge"
+    ],
+    "next_exact_step": "Review the ten first-release batches and reconcile the published cockpit principal before promoting the first product slice."
+  }
+}

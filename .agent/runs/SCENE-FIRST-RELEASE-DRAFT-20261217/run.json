@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "fb9f1d9991add5466f95bdba64d96a703f807372",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SCENE-FIRST-RELEASE-DRAFT-20261217.yaml",
+    ".agent/runs/SCENE-FIRST-RELEASE-DRAFT-20261217/run.json",
+    "docs/ops/iterations/scene_first_release_integration_20261217.md",
+    "docs/ops/iterations/scene_first_release_commit_inventory_20261217.csv"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.docs.links",
+      "reason": "This draft changes the review ledger and integration inventory only."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Review-only Draft PR. Current exact-head PR checks apply to the documentation scope."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "docs": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/ops/iterations/scene_first_release_integration_20261217.md",
+        "docs/ops/iterations/scene_first_release_commit_inventory_20261217.csv",
+        "make/dev_test.mk",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "The product slice is still blocked by missing published cockpit authority for the tested principal.",
+    "The complete first-release candidate still has unresolved product and runtime deltas, maturity obligations, and report dependencies."
+  ],
+  "next_exact_step": "Review the ten first-release batches and reconcile the published cockpit principal before promoting the first product slice.",
+  "id": "SCENE-FIRST-RELEASE-DRAFT-20261217",
+  "branch": "audit/scene-first-release-draft-20261217",
+  "status": "active",
+  "goal": ".agent/goals/SCENE-FIRST-RELEASE-DRAFT-20261217.yaml",
+  "record": "docs/ops/iterations/scene_first_release_integration_20261217.md"
+}

@@ -1,0 +1,307 @@
+order,commit,subject,batch,classification,touched_paths,remaining_net_paths,overlaps_1271,overlaps_1274,overlaps_1277
+1,2974681329e2b37333155110596a696dd16d12b5,Merge PR #1258,01 场景访问与记录执行,already_on_main,17,6,no,no,no
+2,9905f47640892817f43a592bacb2d1f08bb95d74,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,01 场景访问与记录执行,branch_sync_merge,0,0,no,no,no
+3,afc664a9c0a98e4420150ee7465b3f463d76e63c,Bind published collection reads to their scene identity,01 场景访问与记录执行,remaining_product_or_runtime,10,10,yes,no,yes
+4,b4b41ff20d54f3933359c554e3d02448eced23d2,Verify the native collection result and denied scene reads,01 场景访问与记录执行,remaining_product_or_runtime,3,3,yes,no,yes
+5,7fed4c8c3597d19a1e82afc65cf5f1c09e1f5bde,Bind scene admission and data to the authenticated company selection,01 场景访问与记录执行,remaining_product_or_runtime,14,14,yes,yes,yes
+6,5bf83b8e55b126b77ca3f08abb9245577a23727e,Preserve credential scope through scene projections,01 场景访问与记录执行,remaining_product_or_runtime,14,14,yes,yes,yes
+7,ae21da88c6a796da828e6344ebdb279206ef7668,Apply published scene constraints to direct record reads,01 场景访问与记录执行,remaining_product_or_runtime,12,12,yes,no,yes
+8,086b61750836361435d40f42d3656894e3018b1b,Enforce the published action domain on scene form entry,01 场景访问与记录执行,remaining_product_or_runtime,8,8,yes,yes,yes
+9,a6a18f24d8cab6ddcc5e01c2556892da7191c709,Reject stale scene data revisions before native reads,01 场景访问与记录执行,remaining_product_or_runtime,19,19,yes,yes,yes
+10,0f1355b552aae0a26e2c2523d0b5b38ac5e7acd1,Apply the scene data scope to first batches and every record overlay,01 场景访问与记录执行,remaining_product_or_runtime,8,8,yes,yes,yes
+11,5967a1877a7bd27eab6f00da3dee3c7eb1335647,Use the same published ORM context for scene batches and records,01 场景访问与记录执行,remaining_product_or_runtime,7,7,yes,yes,yes
+12,9d23c545610c6859ff67208f36bf672504a01086,Preserve enterprise initialization Action authority during scene migration,01 场景访问与记录执行,remaining_product_or_runtime,5,5,yes,yes,yes
+13,f08b6076235b14b42d95e36f7c9a63209ee19323,Pin scene projection cache verification inputs,01 场景访问与记录执行,verification_and_evidence,1,1,yes,yes,yes
+14,9656fb79b205f2ad3685f4e7429e6a7bca48e57e,Bind contextual scene queries to the admitted record,01 场景访问与记录执行,remaining_product_or_runtime,19,19,yes,yes,yes
+15,4f55d71290339b7bc942bc9041434b55c502ba59,Publish initialization child scenes from the authorized native form,01 场景访问与记录执行,remaining_product_or_runtime,9,9,yes,no,yes
+16,983864cd7e21f649b231c105315ad419bd5826d2,Carry the published record scope through form action authorization,01 场景访问与记录执行,remaining_product_or_runtime,11,11,yes,yes,yes
+17,381d91dda3a70cbbc297bc35c3af43aec0863acb,Deny scene record access when its published entry is withdrawn,01 场景访问与记录执行,remaining_product_or_runtime,8,8,yes,yes,yes
+18,2aafc34df01385f952cb0649c3cc9d21435052cc,Resolve published form commands from the scene contract,01 场景访问与记录执行,remaining_product_or_runtime,12,12,yes,no,yes
+19,09ac1dea2a5cd043a1153e7d30c8040a0aa14006,Verify scene-only payment submission and finance approval,01 场景访问与记录执行,remaining_product_or_runtime,3,3,yes,no,yes
+20,47d7f1ede4a4849d6c374767f97840152cab7e1e,Record scene contract acceptance and remaining scope,01 场景访问与记录执行,evidence_only,3,3,no,no,no
+21,dd72102f69da3e8954575d42c0e95e097a6fa031,Bind selected collection exports to published scene scope,01 场景访问与记录执行,remaining_product_or_runtime,12,12,yes,no,yes
+22,b64ca70b87342b94deff163dd5537a656bea7710,Record scene export verification and lock its request shape,01 场景访问与记录执行,remaining_product_or_runtime,3,3,no,no,no
+23,43f2d92b5b820b91ceb56ac56226cefd0d7520c8,Bind new form defaults to published scene scope,01 场景访问与记录执行,remaining_product_or_runtime,13,13,yes,yes,yes
+24,2ed5d61ecac47ca7bd2953c67c130a2a482ea2a8,Preserve published action defaults during scoped creation reads,01 场景访问与记录执行,remaining_product_or_runtime,4,4,yes,no,yes
+25,8378ece224179ba5e5b4977a367b041770162b40,Record installed scene defaults acceptance and projection gap,01 场景访问与记录执行,evidence_only,2,2,no,no,no
+26,3b38db76ac09a1e214b1dc3ed3eb6d947dba2422,Deliver scoped create defaults once in the scene contract,01 场景访问与记录执行,remaining_product_or_runtime,14,14,yes,yes,yes
+27,cdcd2de0c447fddb2562f2cb710a5e16004c3e92,Reuse create defaults for modifier facts and allow shared native references,01 场景访问与记录执行,remaining_product_or_runtime,16,16,yes,yes,yes
+28,dd82765ebfd04217d89096184a74c9c9dbfa0c4b,Keep scene default field discovery lightweight,01 场景访问与记录执行,remaining_product_or_runtime,2,2,yes,yes,yes
+29,83fb510a6cf48ba003069f674533317e088d2056,Retire duplicate validator default sampling for scene snapshots,01 场景访问与记录执行,remaining_product_or_runtime,8,8,yes,yes,yes
+30,8bde753f38f8f585beb21de2294e10c0746063ad,Expose verified form defaults without a native query descriptor,01 场景访问与记录执行,remaining_product_or_runtime,9,9,yes,yes,yes
+31,04e5c7b5946b5d9cb1ceffe19eeea8a615f58941,Record platform scene snapshot verification,01 场景访问与记录执行,evidence_only,2,2,no,no,no
+32,cb488a32c4cba986ebbb2f74914f06f45409a811,Bind native import update exports to published collection scenes,01 场景访问与记录执行,remaining_product_or_runtime,17,17,yes,yes,yes
+33,e3d5013dae4dcc7bf8d2351cb7ccdddefb30d53d,Record native import scene export acceptance,01 场景访问与记录执行,evidence_only,2,2,no,no,no
+34,2a42854ff8e9784d5b154ff7cf03cc5e99d107b2,Authorize native import phases through published scene scope,01 场景访问与记录执行,remaining_product_or_runtime,16,16,yes,yes,yes
+35,2a50bd0ab4a2d88c52d0ac788e5d889340881bab,Verify published import against actors with native write access,01 场景访问与记录执行,remaining_product_or_runtime,4,4,yes,no,yes
+36,10e3174cfd91593fcbbec767528205e5ec13306a,Remove native model dependency from published import UI,01 场景访问与记录执行,remaining_product_or_runtime,9,9,yes,no,yes
+37,9f4453c199d319cef945e847290811880df8ef6f,Project only supported import mappings into published scenes,01 场景访问与记录执行,remaining_product_or_runtime,5,5,yes,no,yes
+38,e76378c5c98e85bf5cd25a85c5c2e3f9d47732c4,Record installed acceptance for published native import scope,01 场景访问与记录执行,evidence_only,2,2,no,no,no
+39,a29cb6fbfd343b22dda4e9cf5d0ab276539ac5f7,Bind collection field writes to published scene versions,01 场景访问与记录执行,remaining_product_or_runtime,16,16,yes,yes,yes
+40,194514c447e3f711f87efcbca14b4046e50b1c97,Refresh native field action receipts after writes,01 场景访问与记录执行,remaining_product_or_runtime,9,9,yes,yes,yes
+41,658ae59e435c556c09c19073a3c9845d7a433635,Exercise successive field writes with request transaction clocks,01 场景访问与记录执行,remaining_product_or_runtime,3,3,yes,no,yes
+42,084a3070982107f5177390e7d987d9f785d103e2,Record field action scene acceptance and receipt regression,01 场景访问与记录执行,evidence_only,3,3,no,no,no
+43,a917facbbb0a76c08fe6e515161b391c37c4069c,Bind versioned form saves to published record authority,01 场景访问与记录执行,remaining_product_or_runtime,14,14,yes,yes,yes
+44,da95f356d211ae6015145a73010b1e8d42e00e32,Verify revision requirements for scene record tokens,01 场景访问与记录执行,remaining_product_or_runtime,3,3,yes,no,yes
+45,863379a0fae9b1534f92ef1b8e12b3e21494c19c,Project native statusbar input permission from clickability,01 场景访问与记录执行,remaining_product_or_runtime,5,5,yes,yes,yes
+46,97f189d267d6581fdd4aaf3c356bd1b541d58fa6,Record published form save acceptance and statusbar contract fix,01 场景访问与记录执行,evidence_only,3,3,no,no,no
+47,225ff87e51e5674ffca24e526bb17ee7a9354e0c,Merge PR #1259: INIT-DATA-02 standard project and contract dictionaries,01 场景访问与记录执行,already_on_main,31,10,yes,no,yes
+48,03ef876adfc2673c98d51772a1f768c80ae0f0a1,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,01 场景访问与记录执行,branch_sync_merge,0,0,no,no,no
+49,23f6c3ae091902daa36a0a91ba23865287494514,Bind published batch writes and retained failures to the list scene,01 场景访问与记录执行,remaining_product_or_runtime,21,21,yes,yes,yes
+50,83bcc3635df8b142aa9480efedf05b7f0ea98a91,Assert installed archive action before testing scene batch execution,01 场景访问与记录执行,remaining_product_or_runtime,3,3,yes,no,yes
+51,208196f8890fa4c344c7dd0f5b28097867fe23e0,Publish native scene list selection capabilities from effective rights,01 场景访问与记录执行,remaining_product_or_runtime,4,4,yes,yes,yes
+52,5816df80cba88d3366f4dc1d23b671fb7bb0039f,Verify grouped batch versions and activation of archived rows,01 场景访问与记录执行,remaining_product_or_runtime,3,3,yes,no,yes
+53,a5e1dfd13407153f5c8e33571a758a04c86bea5a,Record batch scene acceptance and native action projection gap,01 场景访问与记录执行,evidence_only,3,3,no,no,no
+54,4ea79d8589714c484705ab3d1dd604a39ab830c4,Bind published selection deletion to scene preflight and versions,01 场景访问与记录执行,remaining_product_or_runtime,18,18,yes,yes,yes
+55,ffd8e2e9629264fddcb2853552b93ce609207c16,Verify deletion respects installed menu capability and atomic selection,01 场景访问与记录执行,remaining_product_or_runtime,1,1,yes,no,yes
+56,3334f518ea1ed203b5e37771356aeb518edf0af4,Apply declared record-state policy during scene deletion,01 场景访问与记录执行,remaining_product_or_runtime,4,4,yes,no,yes
+57,ca91f722e5691ef82a9f52ddf02e489e8556f446,Restore project ledger deletion with native dependency protection,01 场景访问与记录执行,remaining_product_or_runtime,5,5,yes,no,yes
+58,f7d07fec9b8b2614bb4eb1bfe02811d49d948437,Record project ledger deletion acceptance and remaining scene boundary,01 场景访问与记录执行,evidence_only,2,2,no,no,no
+59,096a78c6109e1211ede1e6d216a84b53597b74ac,Limit root record deletion to collection surfaces,01 场景访问与记录执行,remaining_product_or_runtime,27,27,yes,yes,yes
+60,570d2dd51216ba5d2b47e533ad7ccc7f2f7c250e,Record form maintenance acceptance and narrow browser assertion to header,01 场景访问与记录执行,remaining_product_or_runtime,2,2,no,no,no
+61,d498995c45a84eef1c77a9beabb3df3b6d7a1188,Release material catalog as procurement master-data entry,02 能力发布与无菜单入口,remaining_product_or_runtime,17,17,yes,no,yes
+62,0e551f9f65db9d9f97a1596229341217ee7d7a17,"Revert ""Release material catalog as procurement master-data entry""",02 能力发布与无菜单入口,remaining_product_or_runtime,17,17,yes,no,yes
+63,2a1a21cd88fae59ae6e589f7b49f6a3f88787c92,Unify native product coverage and scene release composition,02 能力发布与无菜单入口,remaining_product_or_runtime,23,23,yes,no,yes
+64,c4e04b1cc405523c0d8c64974904ee0e1fb8a249,Exercise material scene through registered company data scope,02 能力发布与无菜单入口,remaining_product_or_runtime,3,3,yes,no,yes
+65,e677e363c50b43ec3b564cffe3d694d9a3535a2c,Project verified capability maturity into product candidates,02 能力发布与无菜单入口,verification_and_evidence,6,6,no,no,no
+66,8dbbc71d6c6652165b8022977f7b41770aab5026,Record why the batch evidence runner blocked,02 能力发布与无菜单入口,evidence_only,1,1,no,no,no
+67,7af299a5cd01617cc1a9e0080191058489099012,Execute batch maturity checks and align approved project pause,02 能力发布与无菜单入口,remaining_product_or_runtime,10,10,yes,no,yes
+68,bbd967151f8673db8f02ef3a153b9449569bcd9a,Record batch maturity and installed lifecycle verification,02 能力发布与无菜单入口,evidence_only,1,1,no,no,no
+69,b114491e49221f2b36e123cd276385790d9eda06,Verify first-release capability semantics against installed facts,02 能力发布与无菜单入口,remaining_product_or_runtime,9,9,yes,no,yes
+70,77a66d517562a2f0e6d0066df1e881b7731f88ba,Use published contract role and verify live intake bootstrap promise,02 能力发布与无菜单入口,remaining_product_or_runtime,5,5,yes,no,yes
+71,473bf88ccb2adee82172d3a274353d6cfa5b33f3,Publish scene handling capabilities independently of navigation,02 能力发布与无菜单入口,remaining_product_or_runtime,17,17,yes,no,yes
+72,0edfa29746383a338266f30cc8cb0015430d8910,Expose business handling publication drafts to platform operators,02 能力发布与无菜单入口,remaining_product_or_runtime,18,18,yes,no,yes
+73,b02062ada90b930b9a4d6441782ed2bad61be1be,Record first-release business handling and administrator verification,02 能力发布与无菜单入口,evidence_only,1,1,no,no,no
+74,f81b7bbe4323f339eb7636633d78f97fe7fd59ca,Apply company scene selection to published business handling,02 能力发布与无菜单入口,remaining_product_or_runtime,18,18,yes,no,yes
+75,109c74e8a5d60367471f3f2546c8f458dc6d00d0,Record company scene handling verification and action admission gap,02 能力发布与无菜单入口,evidence_only,1,1,no,no,no
+76,88a508fbfd7f66d24dc380f674f064e5cde61db8,Bind menu-free task action to released capability and company scene,02 能力发布与无菜单入口,remaining_product_or_runtime,22,22,yes,yes,yes
+77,d09e5f6b880a7b9b2f1240407f1a9df4a735310a,Deliver action-only scene links and initialization execution records,02 能力发布与无菜单入口,remaining_product_or_runtime,8,8,yes,yes,yes
+78,6456089feac7e4557aa2e6e623bb40a05e93a045,Verify initialization actions through published actor scope,02 能力发布与无菜单入口,remaining_product_or_runtime,5,5,yes,no,yes
+79,c4f034ebe65f3544be59e66b289363d392b949e8,Merge PR #1260: INIT-DATA-03 cost and material baseline,02 能力发布与无菜单入口,already_on_main,33,17,yes,no,yes
+80,59435390b2a2097d8342ce3bd2668db263f43d6a,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,02 能力发布与无菜单入口,branch_sync_merge,0,0,no,no,no
+81,9a0b868870941fc9af41789407f36a2a85b61da6,Discover native handling candidates and project released scene targets,02 能力发布与无菜单入口,remaining_product_or_runtime,17,17,yes,no,yes
+82,0d072a1f5ddcc931bc4637104cbd2b1c5bb07b25,Validate discovered execution targets before release freeze,02 能力发布与无菜单入口,remaining_product_or_runtime,11,11,yes,no,yes
+83,8f72cfcd13ff517f333bd083650d44bc31cbed17,Bind native navigation buttons to current handling publication,02 能力发布与无菜单入口,remaining_product_or_runtime,5,5,yes,yes,yes
+84,a3ec2739fc2390d659b34f0fe33e04ddcaa588d3,Align button and compatibility boundary verification with publication scope,02 能力发布与无菜单入口,remaining_product_or_runtime,4,4,no,no,no
+85,855f354f4788a8df1bbd33fb1bfbbd62d2d528ba,Read native candidates from their registry and enforce the selected product release,02 能力发布与无菜单入口,remaining_product_or_runtime,8,8,yes,no,yes
+86,27b25b11df6f775e6b610c1a59496576f0e4354d,Verify scene delivery against an intact frozen product fixture,02 能力发布与无菜单入口,remaining_product_or_runtime,3,3,yes,no,yes
+87,89ee9ff21a7eaf663bc8e98844bb16c10b961c4c,Admit form cascade interactions through scene and native child authority,03 新建依赖与角色就绪,remaining_product_or_runtime,20,20,yes,yes,yes
+88,97c4a7f1439e9cffae0dd5ff83ad364d1dd0fbe4,Keep scene creation available when an optional relation default is inaccessible,03 新建依赖与角色就绪,remaining_product_or_runtime,12,12,yes,no,yes
+89,a9b569543168a787a5554f223efcb2d786a25e57,Keep optional cascade dependencies nonblocking and check nested command ownership,03 新建依赖与角色就绪,remaining_product_or_runtime,6,6,yes,yes,yes
+90,1fb468517064066041525760d0988ea24e779439,Report missing required relation defaults at the scene create boundary,03 新建依赖与角色就绪,remaining_product_or_runtime,4,4,yes,no,yes
+91,feeaad512eceecc39bb0480881b2856804f7ff13,Limit relation prerequisites to published form inputs,03 新建依赖与角色就绪,remaining_product_or_runtime,3,3,no,no,no
+92,a550c0e223b02c07750de15e426390cbfbfda554,Derive required relation inputs from actionable field occurrences,03 新建依赖与角色就绪,remaining_product_or_runtime,5,5,yes,yes,yes
+93,b34330fa216da483daad42b888f685ac4f8e9e6f,Validate concrete relation defaults while preserving native initialization,03 新建依赖与角色就绪,remaining_product_or_runtime,3,3,no,no,no
+94,fa4d9de8f9fc1078a312467c703489f5cd0a57a0,Record verified scenario handling and relation admission scope,03 新建依赖与角色就绪,evidence_only,3,3,no,no,no
+95,e2293f3b95b6f6cd05e23cbd0f2deb07c4da7fdd,Preflight required cross-module relation reads at role publication,03 新建依赖与角色就绪,remaining_product_or_runtime,7,7,yes,no,yes
+96,dcec3bb469a6a1362a3518dce0d6207274f436e2,Keep the fixture relation domain bound to the company field,03 新建依赖与角色就绪,remaining_product_or_runtime,3,3,yes,no,yes
+97,170f8bcc69da06424167334dd2bf5167dbf2e8e3,Close the verified role publication prerequisite gap,03 新建依赖与角色就绪,evidence_only,2,2,no,no,no
+98,b189cc0864768a9e5e3d0914772b101a0498025d,Use verified relation defaults and deliver field-owned create errors,03 新建依赖与角色就绪,remaining_product_or_runtime,11,11,yes,no,yes
+99,9e39b30f5ffd63d739e630549b09b4a82da024d1,Record verified default ownership and field recovery evidence,03 新建依赖与角色就绪,evidence_only,1,1,no,no,no
+100,fa9696169359753447344f90b98006fb02636156,Record company-scoped relation prerequisites when publishing roles,03 新建依赖与角色就绪,remaining_product_or_runtime,5,5,yes,no,yes
+101,9468a2843faf6de28a540ffbd66ae3c15b705233,Use native field company domains in relation preflight,03 新建依赖与角色就绪,remaining_product_or_runtime,4,4,no,no,no
+102,82ceca079e836814e3c8f2d5fbc742c7ceccd974,Close the verified static company prerequisite check,03 新建依赖与角色就绪,evidence_only,2,2,no,no,no
+103,9afcaa58cd0f6b9de71d270169ee0226fdb0cc4a,Open verified relation maintenance scenes from role readiness findings,03 新建依赖与角色就绪,remaining_product_or_runtime,7,7,yes,no,yes
+104,644e454a6a80a60ce112dd11331456fe6ae5555c,Resolve maintenance against live prerequisites and scene navigation,03 新建依赖与角色就绪,remaining_product_or_runtime,4,4,yes,no,yes
+105,0229c3df9841fc3593b1cb21b0c88eaf85c69490,Isolate authorization of the declared maintenance action in the fixture,03 新建依赖与角色就绪,remaining_product_or_runtime,3,3,yes,no,yes
+106,700920753ba1b9c0e7481b9fd77fcce9c3c601c3,Use real company membership for maintenance admission acceptance,03 新建依赖与角色就绪,remaining_product_or_runtime,3,3,yes,no,yes
+107,46fb29002f6d079d5ee4d3d553b8feb09089f4c9,Verify multiple authorized entries and live prerequisite resolution,03 新建依赖与角色就绪,remaining_product_or_runtime,3,3,yes,no,yes
+108,89a4ade421eb0f0d002867858007e0d069998893,Record verified actor-scoped relation maintenance admission,03 新建依赖与角色就绪,evidence_only,2,2,no,no,no
+109,2aabfd987d6f173395ee44e53a7b40c8d93c8d4e,Check dynamic relation defaults through the current actor’s scene contract,03 新建依赖与角色就绪,remaining_product_or_runtime,6,6,yes,no,yes
+110,6808560f385fc8b309e74b6da2b41568fe91140b,Record verified dynamic relation default checks and browser scope,03 新建依赖与角色就绪,evidence_only,2,2,no,no,no
+111,f20fe459011cf9bdf89026751562416da021fb5e,Distinguish rejected implicit relation defaults from empty form fields,03 新建依赖与角色就绪,remaining_product_or_runtime,8,8,yes,yes,yes
+112,27d58ba46cb80a4fbf53b61d4f33b93815c27d5e,Record verified implicit default checks and remaining browser fixture needs,03 新建依赖与角色就绪,evidence_only,2,2,no,no,no
+113,99f289113f4d3c09ed3be3b49c671059f608aae8,Constrain nested writes to their declared fields and verify project defaults,04 明细、草稿及关系联动,remaining_product_or_runtime,6,6,yes,yes,yes
+114,fc282148578182f68e22338b372869046bbde800,Project nested relation views in their native owner scope,04 明细、草稿及关系联动,remaining_product_or_runtime,6,6,yes,yes,yes
+115,13316a55eea897f847e97ebc99ece575cf61b9bb,Compare nested Scene maintenance with the native Odoo form lifecycle,04 明细、草稿及关系联动,remaining_product_or_runtime,3,3,yes,no,yes
+116,c9574c71385b6265013ae9263a569f94254b3da3,Keep unresolved child context inside its native relation scope,04 明细、草稿及关系联动,remaining_product_or_runtime,7,7,yes,yes,yes
+117,d6477a829fdd8de2745b92458c40b23039707672,Carry native relationship context into the nested view projection,04 明细、草稿及关系联动,remaining_product_or_runtime,7,7,yes,yes,yes
+118,981fb90410d8865b4f377fcf0e33549fb35b340e,Record native relation lifecycle verification and remaining draft work,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+119,d99fcf0e07ca33b5557a605de021715e6414e240,Resolve declared child views through the actor's native view inheritance,04 明细、草稿及关系联动,remaining_product_or_runtime,8,8,yes,yes,yes
+120,1c49f68ac8d17385a0649ca45d693b0030070a05,Preserve native child view policy through frontend descriptor selection,04 明细、草稿及关系联动,remaining_product_or_runtime,7,7,yes,no,yes
+121,7bd6725766f1e617117cb9cd9e691e8eed1750b9,Resolve native view references only when the relation declares them,04 明细、草稿及关系联动,remaining_product_or_runtime,5,5,yes,yes,yes
+122,c2d1bc6ba2d1b3949914dee52dc757b4f36fb187,Record verified referenced child views and frontend authority closure,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+123,05d898e9f05d44ffd5353da6def397a44bd5983b,Bind nested child onchange to owned virtual rows in the published draft,04 明细、草稿及关系联动,remaining_product_or_runtime,10,10,yes,yes,yes
+124,376af48ccc0075aee4ddcc71cb5968f2a6dad35a,Resolve edited nested rows and enclosing context from the same draft,04 明细、草稿及关系联动,remaining_product_or_runtime,9,9,yes,yes,yes
+125,a8f15f420e8c9c79f1d57d8e6e8c070096568f64,Record verified nested virtual row onchange and editor integration gap,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+126,00ff62253ecf156ebdf03f073c6a738e54f6b61c,Apply nested Odoo onchange receipts in the published form draft,04 明细、草稿及关系联动,remaining_product_or_runtime,11,11,no,no,no
+127,75d094faa5c42d89e0f472a5e337ac92f96f8f05,Deliver effective nested draft layouts from the published scene,04 明细、草稿及关系联动,remaining_product_or_runtime,7,7,yes,yes,yes
+128,3cd01c3edb9ab15d10a8e97c52def0b9108e3907,Record installed verification of bound nested draft views,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+129,c95829a303c1e29dcb13289233993ea0b07db410,Stage bound nested drafts without changing the parent before confirmation,04 明细、草稿及关系联动,remaining_product_or_runtime,17,17,yes,no,yes
+130,3b4d9558651b2f14aac8d64b75c4d9231d5e7b92,Record deferred child draft initialization and confirmation evidence,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+131,a374e2ba38f8f056cd0797eb2f31b45e0b1e19eb,Open and edit bound child drafts from the existing detail row,04 明细、草稿及关系联动,remaining_product_or_runtime,18,18,no,no,no
+132,41be4e107b6d089d62b862297678b0697a82a3b1,Settle child draft text changes on blur,04 明细、草稿及关系联动,remaining_product_or_runtime,4,4,no,no,no
+133,a6d1c8e9286f585d0e274c34d9694eeaedbf04be,Bind relation candidates to the published nested draft path,04 明细、草稿及关系联动,remaining_product_or_runtime,22,22,yes,yes,yes
+134,3d746d26880c2b138363fb9b41f730024336dae0,Verify nested relation lookup and use the projected detail row key,04 明细、草稿及关系联动,remaining_product_or_runtime,6,6,no,no,no
+135,e0d6c450ce8e2499491cd98dca475e32ab6e0c8e,Publish explicit binding admission for deferred child drafts,04 明细、草稿及关系联动,remaining_product_or_runtime,19,19,yes,yes,yes
+136,4cebd6c4b0607d1135da7327bb928600f55b4b28,Preserve native draft binding through repeated contract projection,04 明细、草稿及关系联动,remaining_product_or_runtime,8,8,yes,yes,yes
+137,d2107416feada6bbf9e08763b1af73989219c910,Record passed deferred Scene binding and negative admission evidence,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+138,143a40232a44afae0c190d4de93e1a6169658e50,Render bound child draft groups through the native form tree,04 明细、草稿及关系联动,remaining_product_or_runtime,11,11,yes,no,yes
+139,2fc5ab526c93dc6443edd1a872c000cb94bfa308,Record installed child form layout and browser evidence,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+140,bb4c6595dbd94d271be3eb6215e51bd25ff7c614,Bind nested child drafts to published persisted owners,04 明细、草稿及关系联动,remaining_product_or_runtime,18,18,yes,yes,yes
+141,1874227573478b56c16731e3b19ce40ae5482a3f,Use the delivered relation authority for form execution,04 明细、草稿及关系联动,remaining_product_or_runtime,9,9,yes,yes,yes
+142,f8705b7f79ed4e40c53fcd4794e37d6e8c20cd0a,Verify persisted Scene candidate scope and pin the contract cache,04 明细、草稿及关系联动,remaining_product_or_runtime,6,6,yes,yes,yes
+143,7894e95b82847d2b14e3c975dfefbc3639f64287,Record verified stored-owner Scene closure and remaining gaps,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+144,6b7710b073bff6aebedc95c9ee31038f042850a8,Derive published form onchange targets from Scene authority,04 明细、草稿及关系联动,remaining_product_or_runtime,7,7,yes,yes,yes
+145,c3d90e042eee5d4287d097834366ebbe170d2882,Record verified Scene-only onchange transport and remaining gaps,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+146,2238cd78ffd03a4f135c500489bf8c35509e9992,feat: unify material units on native Odoo UoM facts (#1261),04 明细、草稿及关系联动,already_on_main,44,12,yes,no,yes
+147,72764c9cbc4d2bb858a6b3ba783ac7496ed93936,Sync main material UoM facts into the Scene repair worktree,04 明细、草稿及关系联动,branch_sync_merge,0,0,no,no,no
+148,cd4e05d23eff3be5c1b897ba7df75753ff22f1fa,Rebind deferred child writes to their published native draft path,04 明细、草稿及关系联动,remaining_product_or_runtime,12,12,yes,yes,yes
+149,6d6e9848d5b2c3d7609da8a5e55067b999a44ab7,Provide native units in the material publication fixture,04 明细、草稿及关系联动,remaining_product_or_runtime,3,3,yes,no,yes
+150,9c08223aec5867dbb7a362231b9c2c9b640e5e6a,Record verified deferred child writes and the native unit fixture repair,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+151,4cf3a5543f42db6c863ab852e30ce3b933b4d6a8,Bind stored leaf drafts and writes to scoped record versions,04 明细、草稿及关系联动,remaining_product_or_runtime,9,9,yes,yes,yes
+152,17ba3316ab5f13bc5e9171a757fca5f1e389e9fd,Record stored leaf version verification and web integration boundary,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+153,eb597c1a181085472059fc2f4b1a833a9e74767f,docs: audit organization and role initialization facts (#1262),04 明细、草稿及关系联动,already_on_main,12,4,no,no,no
+154,e5feeaf463b10b8f7ae38444be8b6c6495667edd,Sync main organization audit into the Scene repair worktree,04 明细、草稿及关系联动,branch_sync_merge,0,0,no,no,no
+155,2a2e45ebf4a7149c7e66320bb0f446b25cff2ee2,Edit stored Scene leaves through the versioned parent form,04 明细、草稿及关系联动,remaining_product_or_runtime,28,28,yes,yes,yes
+156,abab4a2016088303baef46111da570a4ff82a11f,Expose stored leaf operations through the form relationship runtime,04 明细、草稿及关系联动,remaining_product_or_runtime,3,3,no,no,no
+157,850e213ec0144e42d2cdce00e84a46b153c0d390,Keep ordinary form saves free of empty child version metadata,04 明细、草稿及关系联动,remaining_product_or_runtime,6,6,no,no,no
+158,fac1b7ff42f26ea3d4f2bbb0c15db2988dc772b0,Record the verified stored leaf editor and browser acceptance boundary,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+159,993f54bf18d1a72d1ce36e456b5c2c61657164f4,Preserve denied action-only Scene identity in startup authority,04 明细、草稿及关系联动,remaining_product_or_runtime,4,4,yes,no,yes
+160,91c83d17ab08256d192b9ae8944cfa4b6cc7f2a0,Read persisted form relations using published fields,04 明细、草稿及关系联动,remaining_product_or_runtime,2,2,no,no,no
+161,7890cd8f0fd4e4cd5f2a8ca785ac5709798c5f0e,Record exact Scene cascade browser acceptance,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+162,0e0781d9330ec39ad861888f169c1b49de1fc422,Evaluate draft feedback against the published Scene form,04 明细、草稿及关系联动,remaining_product_or_runtime,11,11,no,yes,no
+163,f8d2b157f7979ed322c20fa576eeacab358bfe4b,Consume the current draft feedback semantic identity end to end,04 明细、草稿及关系联动,remaining_product_or_runtime,13,13,yes,yes,yes
+164,0386040932bfb79f4893afe82fe3d2d7f985cb34,Record published draft feedback acceptance,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+165,8ee4d4c46c811e9dba22a807c9144f1c45cbbfec,feat: add standard construction job reference template (#1263),04 明细、草稿及关系联动,already_on_main,15,6,yes,no,yes
+166,c677440b008e15482053a88f278c28de8be92e5d,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,04 明细、草稿及关系联动,branch_sync_merge,0,0,no,no,no
+167,4dba0badc724ce7335d1a7c34c1b26b8a8849f8b,Project native empty draft feedback inputs on published create forms,04 明细、草稿及关系联动,remaining_product_or_runtime,5,5,yes,yes,yes
+168,aedfb2edd0405af9d47bb03dfdb36bdad4487b24,Version the assembled cache for initial feedback inputs,04 明细、草稿及关系联动,remaining_product_or_runtime,3,3,yes,yes,yes
+169,59b2a549f18033276d183f59932f0d2c4898dfb1,Check feedback initial inputs in their HTTP representation,04 明细、草稿及关系联动,remaining_product_or_runtime,3,3,yes,no,yes
+170,8eb1c3fc12f5e51f63538fd0b3fa6f107198c5d7,Record initial published draft feedback acceptance,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+171,ea3ac721291020c0a9e3685766f1d6be0bea2550,Maintain stored Scene child tags through scoped membership commands,04 明细、草稿及关系联动,remaining_product_or_runtime,15,15,yes,yes,yes
+172,96ee352e5800f0415bbcfc3ae67de65170871fa8,Record verified stored child tag membership,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+173,5da481e0b58cd823bd8d2e6480bd0099a86105f9,audit: map enterprise role authority and inheritance (#1264),04 明细、草稿及关系联动,already_on_main,15,9,no,no,no
+174,400cf12021db63ee4c2e76787d7581f176ae2276,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,04 明细、草稿及关系联动,branch_sync_merge,0,0,no,no,no
+175,1924ea300d69f2055a6f2a523623cdc164e5041d,Support scoped tags on new nested Scene drafts,04 明细、草稿及关系联动,remaining_product_or_runtime,13,13,yes,yes,yes
+176,2e5e74b94e3547c3916404780ce78918d8e6d814,Apply scoped native tag onchange in nested Scene drafts,04 明细、草稿及关系联动,remaining_product_or_runtime,17,17,yes,yes,yes
+177,6d734b1b8bfa815cb7bf2194541f6e2c7360df2d,Bind inline relation membership to published Scene drafts,04 明细、草稿及关系联动,remaining_product_or_runtime,18,18,yes,yes,yes
+178,068fd6722b49b855f82c721861d636c38b55082a,Bind stored child attachments to published Scene ownership,04 明细、草稿及关系联动,remaining_product_or_runtime,26,26,yes,yes,yes
+179,0aa889c13cf40ac415a7326bbf252ac34e2963d6,Read stored child attachments through published Scene ownership,04 明细、草稿及关系联动,remaining_product_or_runtime,22,22,yes,yes,yes
+180,0b43930739ca0a3e13a2353ae4f52d3592729656,Honor native journal tax autosave through published scenes,04 明细、草稿及关系联动,remaining_product_or_runtime,34,34,yes,yes,yes
+181,53ec7728c7504f019543ba63d162618cdede4b0e,Keep Scene collaboration contract reads independent of Vue state,04 明细、草稿及关系联动,remaining_product_or_runtime,10,10,no,yes,no
+182,7fd3cd0b9677720b15daec34b8c3ab34e6afff8e,Record journal account and partner autosave acceptance,04 明细、草稿及关系联动,evidence_only,2,2,no,no,no
+183,06aa1748e2a473e2bdb461340e6b915712b1b319,Bind new journal tax autosave to native Scene drafts,04 明细、草稿及关系联动,remaining_product_or_runtime,21,21,yes,yes,yes
+184,eb13751aadd1ac4e92bf382665116c2a02cbe608,Align Scene data metadata with the published page schema,04 明细、草稿及关系联动,verification_and_evidence,4,4,yes,no,no
+185,b6ad85e4db41fa7bf81325d45354fdc86543d729,Project Scene invoice tax summaries and versioned adjustments,04 明细、草稿及关系联动,remaining_product_or_runtime,27,27,yes,yes,yes
+186,696c35c095ea719d3f1952c454b249d310aaebc7,Record exact tax acceptance and invoice candidate contract gap,04 明细、草稿及关系联动,evidence_only,3,3,no,no,no
+187,a02374a65e1c66cebcf1645ba8ad0c4c1d5e0831,Admit root relation candidates through their published Scene,04 明细、草稿及关系联动,remaining_product_or_runtime,18,18,yes,yes,yes
+188,92cd41c6ed184e7c4bdcb3d026cca270d976f5f8,Deliver selected relation labels in published form receipts,04 明细、草稿及关系联动,remaining_product_or_runtime,21,21,yes,yes,yes
+189,cc6c30098c732ced8f748a8d90f9436ae22fbeac,Revalidate restored intake relations through published candidates,04 明细、草稿及关系联动,remaining_product_or_runtime,12,12,no,no,no
+190,8e53e7b32c653d77ccae3933df68377d988db3b9,Read published hierarchy slots through their Scene,05 WBS与无菜单续办,remaining_product_or_runtime,34,34,yes,yes,yes
+191,0a9ffd59cc995fe892f86ccc7bc0547f0037e5b4,Resolve WBS menu parent in native installation order,05 WBS与无菜单续办,remaining_product_or_runtime,5,5,yes,no,no
+192,79a667ba6b0872d9f38e53eb9bf0b00b9e3937ea,Keep hierarchy selectors separate from session scope,05 WBS与无菜单续办,remaining_product_or_runtime,7,7,yes,no,yes
+193,9ee1dd2d7cb1868a6eed2aac726a04fcf4663b98,Show release qualification and Scene preflight separately,05 WBS与无菜单续办,remaining_product_or_runtime,10,10,no,no,no
+194,2ee8672b8593cef9c8eda39a07d7288e650d4726,Verify WBS with a registered test-company principal,05 WBS与无菜单续办,remaining_product_or_runtime,3,3,yes,no,yes
+195,e26def5016884d974a2231a15cd9bb6706473fff,Record Scene release presentation acceptance and open gaps,05 WBS与无菜单续办,evidence_only,1,1,no,no,no
+196,de7b77ac0eabc8fd1a6c80d73943c4f7af957a0b,Authorize menu-free handling before reading native views,05 WBS与无菜单续办,remaining_product_or_runtime,5,5,yes,no,yes
+197,f750a99fe8e331654093c2b63c9a9288ae6feb34,Record closure of the platform administrator startup gap,06 发布成熟度及快照,evidence_only,1,1,no,no,no
+198,1469e4331f3c5a9528f641c0fb9cdd0cba87c59c,Enforce release qualification at the snapshot write boundary,06 发布成熟度及快照,remaining_product_or_runtime,12,12,yes,no,yes
+199,f821ba5f799ccdc80a157d147915a0eeaeb42d16,Keep each frozen release version immutable,06 发布成熟度及快照,remaining_product_or_runtime,5,5,yes,no,yes
+200,5777b38c030e677254aaf6afa06db8524733edcd,Use the governed platform namespace in release boundary acceptance,06 发布成熟度及快照,remaining_product_or_runtime,3,3,yes,no,yes
+201,17cedb574eb2bb618e4504dd7c113d13095df23b,Record closure of release snapshot and approval write bypasses,06 发布成熟度及快照,evidence_only,1,1,no,no,no
+202,c6d75e54fc566cf1d8ed6789a861d53b6d4d95eb,feat(init-data): enforce role authority and user import boundaries,06 发布成熟度及快照,already_on_main,14,6,yes,no,yes
+203,b239c45f57cbd09d23918356175e1939a4a092ab,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,06 发布成熟度及快照,branch_sync_merge,0,0,no,no,no
+204,e8e3dc161187195fd9755358e3fde4117b908228,Bind release maturity evidence to changed product entries,06 发布成熟度及快照,remaining_product_or_runtime,22,22,yes,no,yes
+205,b452ab13917913a57b70d71acbaab5dedbdf05ff,Record maturity gate acceptance and remaining evidence gaps,06 发布成熟度及快照,evidence_only,1,1,no,no,no
+206,f7e5be80d046422f7b1f71358cb48a15b34fd632,Requalify released capabilities on deployed dependency drift,06 发布成熟度及快照,remaining_product_or_runtime,17,17,yes,no,yes
+207,3d5732d521d63bc18b5fa4cfe6745a9174ab13fd,Pair maturity tests with installed menu and handling coverage,06 发布成熟度及快照,remaining_product_or_runtime,4,4,yes,no,yes
+208,4d1454516f1cd6014bcfebe789aa601327b70d58,Record dependency requalification and first-release staging gaps,06 发布成熟度及快照,evidence_only,2,2,no,no,no
+209,1e903bedb0e2e02cf449cd27587f4ac6605aa383,Stage shipped product editions before maturity-gated activation,06 发布成熟度及快照,remaining_product_or_runtime,8,8,yes,no,yes
+210,61e8a8ef9b2f66f6a833ea0c8ea679682516a8a2,Close the bundle staging lifecycle with isolated evidence,06 发布成熟度及快照,evidence_only,3,3,no,no,no
+211,dbf74be5e74d0c09cfb37b4157ca0feff1f164c9,Reflect current release blockers in the pending approval queue,06 发布成熟度及快照,remaining_product_or_runtime,8,8,no,no,no
+212,2eceef1e447ec0da236ce9fd94dd2a801328f5c8,Record release approval and gap-export acceptance,06 发布成熟度及快照,evidence_only,1,1,no,no,no
+213,ac34a1d08150b8dfb64b7c1a1c4d1d3adffbc8ed,Stage safe historical menu migrations through the canonical product draft,06 发布成熟度及快照,remaining_product_or_runtime,8,8,yes,no,yes
+214,7e3d78d28ab7092c889c6d3a2639e506fa6a566e,Keep migration comparison on maintained facts and the current release basis,06 发布成熟度及快照,remaining_product_or_runtime,3,3,no,no,no
+215,7ea6782243382aad196384b0fed304580956880b,Expose stale candidate drafts and record first-launch acceptance gaps,06 发布成熟度及快照,remaining_product_or_runtime,9,9,no,no,no
+216,6ca9b0aa80ed1a97e56bae13ee36cf503096975e,Record frozen-draft readiness and clean-install evidence,07 发布工作台与范围发现,evidence_only,1,1,no,no,no
+217,e4060e0d54f45b746273ad64508a4ea4f50019cb,Discover native capabilities before product selection in the release workbench,07 发布工作台与范围发现,remaining_product_or_runtime,19,19,yes,no,yes
+218,c3c97bfd00bab0b6131f229eb2bf602921f64c3f,Discover candidates across the installed platform before applying product scope,07 发布工作台与范围发现,remaining_product_or_runtime,8,8,yes,no,yes
+219,413abbb9d33aa2c22c48039925434309f36bc95b,Use platform authority for native metadata and collect multi-industry contributions,07 发布工作台与范围发现,remaining_product_or_runtime,9,9,yes,no,yes
+220,4c2f22d461e4e6d350038cfe0018b6088047fcef,Consume candidate contributions through the registered extension contract,07 发布工作台与范围发现,remaining_product_or_runtime,1,1,no,no,no
+221,97b2eefd28fce2f68d2f87db57b2919c12223b2e,Authorize native catalog configuration separately from menu execution,07 发布工作台与范围发现,remaining_product_or_runtime,6,6,yes,no,yes
+222,6ddb2fd9783c63c06065135c6115a45a41e3aa56,Define business scenes and bind native entries directly from the workbench,07 发布工作台与范围发现,remaining_product_or_runtime,14,14,no,no,no
+223,6fb4d2cda6739825409730cf2622ab9eac965ab9,Invoke scenario definition with the installed extension resolver,07 发布工作台与范围发现,remaining_product_or_runtime,1,1,no,no,no
+224,999881f09ff887f7b33786bdd51252dbdb0cdd72,Resolve release draft placement by its declared center identity,07 发布工作台与范围发现,remaining_product_or_runtime,4,4,yes,no,yes
+225,6b99fac7a4519a3cb413b393e531aff7567e869f,Define the atomic operation and product handling boundary,07 发布工作台与范围发现,evidence_only,3,3,no,no,no
+226,4528a7d01bb952cba03224c808ea3119e82c5c3a,Admit declared menu-free handling through product drafts,07 发布工作台与范围发现,remaining_product_or_runtime,16,16,yes,no,yes
+227,965ba0bb29e9bd297df86b98df2f0a233daae6fe,Show installed native facts before assembling product capabilities,07 发布工作台与范围发现,remaining_product_or_runtime,11,11,yes,no,yes
+228,41eecde97b2ee1e10c39629fe07d5cbeafdefa79,Record native fact readback and menu-free draft acceptance,07 发布工作台与范围发现,evidence_only,3,3,no,no,no
+229,bf35c73a4b5eff0e7a8844facfdae4cc69a7a0d8,Define menu-free atomic drafts from installed window actions,07 发布工作台与范围发现,remaining_product_or_runtime,12,12,yes,no,yes
+230,5c24d74e08fe69b35f8d665734dcfd067ed9ac14,Use the native business audience in atomic menu acceptance,07 发布工作台与范围发现,remaining_product_or_runtime,4,4,yes,no,yes
+231,87f23e38343c17b302ae70a73aab768dc86b3e8d,Read window metadata independently of the tested principal,07 发布工作台与范围发现,remaining_product_or_runtime,2,2,no,no,no
+232,7b451977ed78f008d6676496ea8d011fc579a432,Validate atomic drafts against declared business fields,07 发布工作台与范围发现,remaining_product_or_runtime,4,4,yes,no,yes
+233,87b781a304a6cf30c15390f3e1130972d18803aa,Record atomic draft verification and reconcile first-release handling totals,07 发布工作台与范围发现,evidence_only,3,3,no,no,no
+234,6517fd7ba6d94e91bd56b821addecd55e8ff1d40,Bind verified atomic operations to product handling drafts,07 发布工作台与范围发现,remaining_product_or_runtime,21,21,yes,no,yes
+235,5b83551eaed3f806fa794658f5f1142c22540889,Freeze binding acceptance fixtures without activation,07 发布工作台与范围发现,remaining_product_or_runtime,4,4,yes,no,yes
+236,b05c45e62e1c15108d6ef5c01a15e2e8b78997f9,Record scene handling binding and exact acceptance,07 发布工作台与范围发现,evidence_only,2,2,no,no,no
+237,dd1d251ba2eaa948bca4306a333710000edf2b75,Merge PR #1266,07 发布工作台与范围发现,already_on_main,71,38,yes,no,yes
+238,50e06dbe94717ec0f0b814cf757d763256a4098e,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,07 发布工作台与范围发现,branch_sync_merge,0,0,no,no,no
+239,4fd5c0046ae9c170e4bdac6446b91138926e10d4,Compose role-scoped product handling steps into scene release,08 首发角色、业务入口和验收,remaining_product_or_runtime,21,21,yes,yes,yes
+240,75e58fe98ca82d57979521c1ee874de374a87cb2,Pin the published handling guide contract and verify its wire delivery,08 首发角色、业务入口和验收,remaining_product_or_runtime,9,9,yes,yes,yes
+241,ffd5b0dbba84336ffb09e597084af6bc332fe6b3,Align scene verification with operational roles and collection-only deletion,08 首发角色、业务入口和验收,remaining_product_or_runtime,8,8,yes,yes,yes
+242,2e7e3515679ceef8969095d02d411f796f1ad35d,Verify cross-module maintenance with explicit operational roles,08 首发角色、业务入口和验收,remaining_product_or_runtime,3,3,yes,no,yes
+243,0826c00631f8e721802a4d8d0b883344d3f3d90c,Use the accounting role for published account creation admission,08 首发角色、业务入口和验收,remaining_product_or_runtime,1,1,yes,no,yes
+244,d2ac8bc9d79aa7fd14fac2d8b08cd321c3bccbdb,Record role-scoped handling and paired release acceptance,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+245,acc6a77ec7fa3212e810cb3d30ace618cf31ac51,Bind first-release project entries and project installed task evidence,08 首发角色、业务入口和验收,remaining_product_or_runtime,6,6,yes,no,yes
+246,0f2e9b9fe928fb766e90609e8d2c81b67d8117b6,Verify the canonical task view and current production tooling gate,08 首发角色、业务入口和验收,remaining_product_or_runtime,5,5,yes,no,yes
+247,d072fe946007be7e5acacf947e42d3e3b609ca74,Bind matching operational targets and align the formal source check,08 首发角色、业务入口和验收,remaining_product_or_runtime,6,6,yes,no,yes
+248,453d5d5a9cb798cce6f30acbeff4ebbc0399e053,Keep promotion fixture fingerprints complete after release binding changes,08 首发角色、业务入口和验收,remaining_product_or_runtime,1,1,yes,no,yes
+249,b0ed1a93a9213e5757c7701739790edf69a04da7,Record the installed release evidence and unblock candidate validation,08 首发角色、业务入口和验收,remaining_product_or_runtime,7,7,no,no,no
+250,4b944c15db4c5fe2389d609945d6fa8af5711eb8,Use one project initialization path and require native intake evidence,08 首发角色、业务入口和验收,remaining_product_or_runtime,8,8,yes,no,yes
+251,a4a0bdd0c5f8f51327dd57c66560cc09a9cbfdc4,Bind legacy project intake to the current company before creation,08 首发角色、业务入口和验收,remaining_product_or_runtime,1,1,no,no,no
+252,89f2c3ee1cd2000f7e913fe6929a70ed639bd13e,Enforce scene publication for legacy project intake,08 首发角色、业务入口和验收,remaining_product_or_runtime,5,5,yes,no,yes
+253,9d0c766f81f57112a4c6597a4787318b0af98137,Give the installed intake actor a chatter sender address,08 首发角色、业务入口和验收,remaining_product_or_runtime,3,3,yes,no,yes
+254,ba3ad3383b1146bf9f6abcadfd0ed9a224accea5,Record first-release project intake qualification and remaining gates,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+255,7e2f1445c7d46e21b6a265ea364cf6d9b3dc80b3,Qualify published material catalog and payment application by installed evidence,08 首发角色、业务入口和验收,remaining_product_or_runtime,5,5,yes,no,yes
+256,af6428ff5a487ff1920bf7f7599b6a5feea1f22e,Derive maturity fixture scope from the installed edition,08 首发角色、业务入口和验收,remaining_product_or_runtime,3,3,yes,no,yes
+257,4a2db907fbef9ec4f3f827a9b38673cea11b5bdb,Record material and payment release qualification evidence,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+258,6b765ae5b1b6565b77e2d96474127026d2b69d3f,Route project task navigation through the published company scene,08 首发角色、业务入口和验收,remaining_product_or_runtime,6,6,yes,no,yes
+259,8aa537034f5bf38e258682335ddbe78170b84e93,Register project overview in the task scene verification scope,08 首发角色、业务入口和验收,evidence_only,1,1,no,no,no
+260,ff0082828efe6d0553df59acd3ffc8d907548e8b,Record the task scene browser qualification and remaining release gates,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+261,3baa88da53680a3ea7f671e103272996804d2e9b,Merge PR #1267,08 首发角色、业务入口和验收,already_on_main,56,28,yes,yes,yes
+262,68bc667ec8c27607d998d156758ec3eae6b9c88e,Merge remote-tracking branch 'origin/main' into fix/scene-entry-repair-20261213,08 首发角色、业务入口和验收,branch_sync_merge,0,0,no,no,no
+263,14817844282cea55df598e9b4c138203d820ac1c,Bind project cockpit publication to installed card and record acceptance,08 首发角色、业务入口和验收,remaining_product_or_runtime,5,5,yes,no,yes
+264,da17e597f83d9d14a590aec6fafe670e8cc5e34b,Record cockpit qualification and baseline tax ownership guard gap,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+265,1ce54747b37fecc0e1ee47d75f673a8633485c62,Export installed WBS hierarchy acceptance facts,08 首发角色、业务入口和验收,remaining_product_or_runtime,4,4,yes,no,yes
+266,fd9f76b0c233212641c65c83ef0f32f1311b69f5,Record WBS standard qualification and remaining release gates,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+267,59d9abdb4bf43f51414af29b75ef6424b19722a4,Qualify customer and supplier menus through their published scene contracts,08 首发角色、业务入口和验收,remaining_product_or_runtime,6,6,yes,no,yes
+268,c3b18966464e56948ce8dd980959e8ba1dba5765,Validate menu capability identity independently of edition selection,08 首发角色、业务入口和验收,verification_and_evidence,1,1,no,no,no
+269,47c0554c831c459d511c82b21abd209f78b8bf52,Resolve supplier qualification in the installed product scope,08 首发角色、业务入口和验收,remaining_product_or_runtime,3,3,yes,no,yes
+270,4915b7b186fc4eb6a5fe2cd68946589a740aba38,Qualify directories within the current published role policy,08 首发角色、业务入口和验收,remaining_product_or_runtime,4,4,yes,no,yes
+271,7de923209c4d260a68e8e50e7e8ef94a556c89a1,Record directory qualifications and standalone partner role gap,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+272,d824eed696728197a90ebde363f8badbb16c655e,Publish a menu-free purchase order scene for procurement handoffs,08 首发角色、业务入口和验收,remaining_product_or_runtime,13,13,yes,no,yes
+273,3843d31dd43f35034c36c8a340a7bb964b725c69,Record procurement handoff qualification and remaining plan scope,08 首发角色、业务入口和验收,evidence_only,2,2,no,no,no
+274,23a9f48193e82eed2e0d6841f0df6c02697db939,Close the material plan purchase-line scene and automate edition evidence,08 首发角色、业务入口和验收,remaining_product_or_runtime,20,20,yes,yes,yes
+275,1b7a0b516b18dd141c3790709318ead71b7fa22a,Record release blockers and accept separately verified evidence bundles,08 首发角色、业务入口和验收,verification_and_evidence,7,7,no,no,no
+276,5760b789ba2a7ead9497916f715b1c11335d8252,Align the first-release browser matrix with the full menu scope,08 首发角色、业务入口和验收,evidence_only,3,3,no,no,no
+277,b398d678a3e0c7dbde22eb8066245778380b1aa4,Run the full menu acceptance matrix in a worktree-owned carrier,08 首发角色、业务入口和验收,verification_and_evidence,5,5,no,no,no
+278,f68af2d55dd0aee1ecb6a90786e42a5e113eea11,Build a private exact-source image for the browser matrix carrier,08 首发角色、业务入口和验收,verification_and_evidence,3,3,no,no,no
+279,c118a05479884ce8132008038a840cbdbbfe4986,Exercise frozen first-release navigation in the isolated browser matrix,08 首发角色、业务入口和验收,verification_and_evidence,5,5,no,no,no
+280,39950afde21df05bed165f1b245704183f3f03cb,Observe role closures inside the matrix carrier before opening menus,08 首发角色、业务入口和验收,verification_and_evidence,4,4,no,no,no
+281,18b4de77b2351a12378f13271ca0af309b270d13,Verify candidate menus in batches of roles that actually receive them,08 首发角色、业务入口和验收,verification_and_evidence,9,9,no,no,no
+282,c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50,Merge PR #1268,08 首发角色、业务入口和验收,already_on_main,58,33,yes,yes,yes
+283,5fa1f060a15936190c8965ae95753f0828c3144f,Merge current main and reconcile first-release product projections,08 首发角色、业务入口和验收,branch_sync_merge,0,0,no,no,no
+284,80b146c702ffe3baddfed7ba5ed6a2e4a714da20,Restore workbench and bound record navigation for first release,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,31,31,yes,yes,yes
+285,e4ccbd9ca3bc45512e31b69b8c74cdb87e00ad22,Keep the designed workbench authorized by its scene menu identity,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,7,7,yes,no,yes
+286,cdc1a021354b3c01e84c93f23be51178b7a73a7e,Open designed scene routes from authorized scene targets,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,6,6,no,no,yes
+287,32c50a8084a38bd85d7eeeb92b3fcb67a430b048,Record closed first-release usability blockers and qualification gaps,09 驾驶舱、工作台及行业办理,evidence_only,2,2,no,no,no
+288,861b8aba8cbc09514bdbde405d07cb14a5d86aec,fix(product): admit configuration administrators to administration center,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,3,3,no,no,no
+289,194712c1fcbe2e11ce8dd53ee1bbbf4596dad889,Align release entry authority and reuse current capability evidence,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,14,14,yes,no,yes
+290,6b8bd45dbc3d56dc89845cc883688593a5b7686a,Align first-release readiness checks with current product facts,09 驾驶舱、工作台及行业办理,verification_and_evidence,5,5,no,no,no
+291,51c4e304ac43988a3769ffade0ab381936c5576c,Record paired first-release qualification and remaining blockers,09 驾驶舱、工作台及行业办理,evidence_only,2,2,no,no,no
+292,1a385c2384d5f9ca0b3dc403b266a95657ee1af4,Align office asset model access with its published action,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,4,4,no,no,no
+293,98efec5ae419b1ea3f5cea6b5738f7e1cdaaf12b,Restore published project ledger detail for read-only roles,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,5,5,yes,yes,yes
+294,ffb8d89a18467410442ae6a2705d21f5053ed12e,Bind office asset handling to its release acceptance contract,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,1,1,no,no,no
+295,4d6f80c47229d7ec578fd650f34605d12f99c2ee,Scope social fund handling to authorized contribution facts,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,7,7,no,no,no
+296,25308db01784aa17b6c916a9845aa6b63f4a5c53,Enforce company ownership for policy document handling,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,14,14,no,yes,no
+297,cbde9cd589cb146880e0d0ea4c80b715c70a024f,Bind scoped administrative handling to first-release evidence,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,3,3,no,no,no
+298,c52104a8968a424e29963f78bc9fef812a63c848,Record resolved administrative and ledger release verification,09 驾驶舱、工作台及行业办理,evidence_only,2,2,no,no,no
+299,e273a4875f22ccf8f7fb157228619ddb2710a7a3,Require exact published routes in the entry matrix,09 驾驶舱、工作台及行业办理,verification_and_evidence,5,5,no,no,no
+300,de51dc172c2dda26cac73902597d75eb8d16a1af,Skip unauthorized payment prerequisites in the workbench,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,2,2,no,yes,no
+301,850debbbe163f0039a1e545f0382d21fcd4478ea,Resolve notification source through its published scene,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,3,3,no,no,no
+302,b2c54bbb791d4f9295cd4f4dc427e034589fc5c0,Bind notification handling to first-release acceptance,09 驾驶舱、工作台及行业办理,remaining_product_or_runtime,4,4,no,no,no
+303,6a09992ea248ca2ce9a69bd3f82028d6dbca878c,Merge PR #1269,10 报表和分析联动,already_on_main,23,17,no,no,yes
+304,a088d14bd340b0ae2c02391cd54b15f67556568e,Sync main approval audit and record first-release verification,10 报表和分析联动,branch_sync_merge,0,0,no,no,no
+305,6159269903cae98ccaf544f2a837492427e37f97,Reject incomplete report totals and resolve published source forms,10 报表和分析联动,remaining_product_or_runtime,15,15,yes,no,no
+306,11c2b4cac088c08117a50eed849e08e8fc302624,Record installed report qualification and native analysis follow-up,10 报表和分析联动,evidence_only,2,2,no,no,no
