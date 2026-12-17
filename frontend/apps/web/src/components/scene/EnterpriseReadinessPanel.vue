@@ -162,6 +162,10 @@ import {
   useEnterpriseReadiness,
   type EnterpriseInitializationAction,
 } from '../../composables/useEnterpriseReadiness';
+import {
+  FIELD_VALUE_FALSE_TEXT,
+  FIELD_VALUE_TRUE_TEXT,
+} from '../../utils/fieldSemantics';
 
 defineEmits<{ (e: 'openAction', action: EnterpriseInitializationAction): void }>();
 const {
@@ -199,7 +203,9 @@ const selectedDomainName = computed(() => (
 
 function displayObserved(value: unknown): string {
   if (typeof value === 'number') return String(value);
-  if (typeof value === 'boolean') return value ? '是' : '否';
+  if (typeof value === 'boolean') {
+    return value ? FIELD_VALUE_TRUE_TEXT : FIELD_VALUE_FALSE_TEXT;
+  }
   if (typeof value === 'string') return value || '—';
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return Object.entries(value as Record<string, unknown>)
