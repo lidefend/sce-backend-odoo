@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
-import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
+import { authenticateBrowserProbe, successfulIntentData } from './frontend_authenticated_intent.mjs';
 import { measureRuntimeSample, measureShortVisibilityWait } from './frontend_runtime_performance_sample.mjs';
 import { performanceHarnessSha256 } from './frontend_performance_harness.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
@@ -26,7 +26,10 @@ import {
 const require = createRequire(import.meta.url);
 const axeModule = require(require.resolve('@axe-core/playwright', { paths: [path.resolve('frontend/apps/web/node_modules')] }));
 const AxeBuilder = axeModule.default || axeModule;
-const acceptance = resolveAcceptanceEnvironment({ tool: 'delivery-hardening', operation: 'read' });
+const NATIVE_PAYMENT_CREATE = process.env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE === '1';
+const acceptance = resolveAcceptanceEnvironment({
+  tool: 'delivery-hardening', operation: NATIVE_PAYMENT_CREATE ? 'isolated-write' : 'read',
+});
 const BASE_URL = acceptance.baseUrl;
 
 function entryBasePath() {
@@ -1057,7 +1060,9 @@ async function verifyPaymentRouteRecovery(page, runtime, errorRecovery) {
 async function main() {
   for (const key of ['project', 'contract', 'settlement', 'payment_request', 'payment_execution', 'journey_request', 'work_settlement']) check(TARGETS[key]?.record_id > 0, `missing ${key}`);
   check(PERF_RUNS >= 5, `performance sample count must be >=5, got ${PERF_RUNS}`);
-  const acceptanceLease = await acquireAcceptanceLease({ root: acceptance.artifactRoot, mode: 'shared-read', owner: { tool: 'delivery-hardening', profile: acceptance.profile, source_sha: process.env.GIT_SHA || '' } });
+  const acceptanceLease = await acquireAcceptanceLease({ environment: acceptance,
+    mode: NATIVE_PAYMENT_CREATE ? 'exclusive-write' : 'shared-read',
+    owner: { tool: 'delivery-hardening', profile: acceptance.profile, source_sha: process.env.GIT_SHA || '' } });
   const journeyName = String(TARGETS.journey_request.display_name || '').trim();
   check(journeyName.length > 0, 'missing journey_request display_name');
   const journeyIdentity = String(TARGETS.journey_request.record_identity || '').trim();
@@ -1166,6 +1171,10 @@ async function main() {
       ['payment_request', 'journey_request'],
       await releasedNavigation.targetByMenuXmlid(TARGETS.payment_request.menu_xmlid),
     );
+    if (NATIVE_PAYMENT_CREATE) {
+      await verifyNativePaymentCreate(page, TARGETS.payment_request, TARGETS.native_payment_create);
+      return;
+    }
     if (PAYMENT_REQUEST_DIAGNOSTIC) {
       await openMyWorkFromRoleHome(page);
       await navigateSpa(
@@ -1792,7 +1801,129 @@ function paymentCreateControlDiagnostic(surface) {
   };
 }
 
-async function openPaymentCreateFromList(page, target, label, { boundedAmountWait = false } = {}) {
+async function verifyNativePaymentCreate(page, target, fixture) {
+  check(process.env.GITHUB_ACTIONS === 'true' && DB_NAME === 'sc_frontend_acceptance',
+    'native payment journey is confined to the isolated acceptance workflow');
+  check(fixture?.contract_id > 0 && fixture.project_id > 0 && fixture.company_id === TARGETS.companies.a,
+    'native payment fixture identity missing');
+  const payload = (request) => {
+    if (!request.url().includes('/api/v1/intent')) return {};
+    try { return JSON.parse(request.postData() || '{}'); } catch { return {}; }
+  };
+  const relationId = (value) => Array.isArray(value) ? value[0] : value;
+  const form = page.locator('[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]:visible');
+  const details = form.locator('[data-relation-model="payment.request.line"]');
+  const amountHost = form.locator('[data-field-name="amount"]:visible');
+  const amount = amountHost.locator('input:visible');
+  const readAmount = async () => {
+    const text = await amountHost.evaluate((node) => node.querySelector('input')?.value || node.textContent || '');
+    return Number(String(text).replaceAll(',', '').match(/-?\d+(?:\.\d+)?/)?.[0]);
+  };
+  const expectAmount = async (expected) => {
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      if (await readAmount() === expected) return;
+      await page.waitForTimeout(50);
+    }
+    check(await readAmount() === expected, `native payment amount must be ${expected}`);
+  };
+  const openInitialized = async (navigate) => {
+    const requests = [];
+    const track = (request) => requests.push(payload(request));
+    page.on('request', track);
+    try {
+      const [contract] = await Promise.all([
+        page.waitForResponse((candidate) => {
+          const row = payload(candidate.request());
+          return row.intent === 'ui.contract.v2' && row.params?.create_initialization === true;
+        }, { timeout: 45000 }),
+        navigate(),
+      ]);
+      check(contract.status() === 200 && (contract.headers()['cache-control'] || '').includes('no-store'),
+        'native initialization needs an uncached HTTP 200');
+      const data = successfulIntentData(contract.status(), await contract.json(), 'native payment contract');
+      await form.waitFor({ state: 'visible', timeout: 45000 });
+      if (!(await details.isVisible())) {
+        await form.getByText('付款申请明细', { exact: true }).filter({ visible: true }).click();
+      }
+      await details.and(page.locator('[data-row-count="2"]')).waitFor({ state: 'visible', timeout: 45000 });
+      await expectAmount(50);
+      const initial = data.createInitialization;
+      check(initial?.status === 'complete' && initial.values.type === 'pay' && initial.values.state === 'draft'
+        && Number(relationId(initial.values.project_id)) === fixture.project_id, 'native initial payment facts differ');
+      const rows = initial.values.outflow_line_ids;
+      check(rows?.length === 2 && rows[0][0] === 0 && rows[1][0] === 0
+        && rows[0][2].source_document_no === 'NR08-A' && rows[1][2].source_document_no === 'NR08-B'
+        && rows.every((row) => Number(relationId(row[2].contract_id)) === fixture.contract_id)
+        && rows[0][2].current_pay_amount === 20 && rows[1][2].current_pay_amount === 30,
+      'native initial row order, relation or value differs');
+      const initializationRequests = requests.filter((row) => row.intent === 'api.onchange'
+        || row.intent === 'api.data' && row.params?.op === 'default_get'
+        || row.intent === 'ui.contract.v2' && row.params?.render_profile === 'create');
+      check(initializationRequests.length === 1 && initializationRequests[0].params?.create_initialization === true,
+        'initial payment form sent a duplicate request');
+      return initial.values;
+    } finally {
+      page.off('request', track);
+    }
+  };
+
+  await selectCompany(page, 'FE Company A');
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  await openInitialized(() => openPaymentCreateFromList(page, target, 'native_payment_create', { waitForAmountInput: false }));
+  await returnPaymentCreateToList(page, target, 'native_payment_create_reopen');
+  const linkedRoute = pageRoute(target, { render_profile: 'create', default_contract_id: fixture.contract_id });
+  const linked = await openInitialized(() => navigateSpa(page, linkedRoute, '[data-form-record="new"][data-state="ok"]'));
+  check(Number(relationId(linked.contract_id)) === fixture.contract_id, 'linked contract URL lost the default');
+  const inputs = details.locator('input[id$="-current_pay_amount-desktop"]:visible');
+  check(await inputs.count() === 2, 'two editable native payment lines expected');
+  await inputs.nth(0).fill('35');
+  await inputs.nth(0).blur();
+  await expectAmount(65);
+
+  const remove = details.locator('.o2m-row-remove:visible');
+  check(await remove.count() === 2, 'payment line removal controls missing');
+  await remove.nth(0).click();
+  await expectAmount(30);
+  check(await remove.count() === 1, 'first payment line was not removed');
+  await remove.nth(0).click();
+  await details.and(page.locator('[data-row-count="0"]')).waitFor({ state: 'attached', timeout: 45000 });
+  const switched = page.getByRole('dialog').filter({ hasText: '已切回直接填写' });
+  if (await switched.isVisible()) await switched.getByRole('button', { name: /关闭|确定/ }).click();
+  await expectAmount(30);
+  await amount.fill('31');
+  await amount.blur();
+  const save = form.locator(
+    'button[data-action-ref="form.save"]:visible, button[data-form-draft-save="save-draft"]:visible',
+  );
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => {
+      const row = payload(candidate.request());
+      return row.intent === 'api.data' && row.params?.op === 'create' && row.params?.model === 'payment.request';
+    }, { timeout: 45000 }),
+    save.click({ timeout: 45000 }),
+  ]);
+  const saved = successfulIntentData(response.status(), await response.json(), 'save native payment');
+  const recordId = Number(saved.id || saved.record?.id);
+  check(recordId > 0, 'payment save receipt missing record identity');
+  const read = await intentRequestFromPage(page, 'api.data', {
+    op: 'read', model: 'payment.request', ids: [recordId],
+    fields: ['id', 'type', 'state', 'amount', 'project_id', 'contract_id', 'outflow_line_ids'],
+  });
+  const record = read.records?.find((row) => Number(row.id) === recordId);
+  check(record?.state === 'draft' && record.type === 'pay' && Number(record.amount) === 31
+    && Number(relationId(record.project_id)) === fixture.project_id
+    && Number(relationId(record.contract_id)) === fixture.contract_id
+    && Array.isArray(record.outflow_line_ids) && record.outflow_line_ids.length === 0,
+  'saved native payment readback differs');
+  fs.writeFileSync(path.join(OUT, 'native-payment-create.json'), `${JSON.stringify({
+    schema: 'native-payment-create/v1', git_sha: process.env.GIT_SHA, result: 'PASS',
+    checks: ['list_create', 'linked_create', 'single_initialization', 'native_rows',
+      'row_edit', 'remove_last_row', 'direct_amount', 'save', 'record_readback'],
+    amount: record.amount, state: record.state, line_count: record.outflow_line_ids.length,
+  }, null, 2)}\n`);
+}
+
+async function openPaymentCreateFromList(page, target, label, { boundedAmountWait = false, waitForAmountInput = true } = {}) {
   const listSurface = page.locator('[data-product-page-mode="list"] [data-list-status]:visible');
   await listSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await listSurface.count() === 1, `${label}: active payment list identity is not unique`);
@@ -1833,6 +1964,7 @@ async function openPaymentCreateFromList(page, target, label, { boundedAmountWai
   );
   await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await paymentCreateSurface.count() === 1, `${label}: payment create form identity is not unique`);
+  if (!waitForAmountInput) return { status: 'created', canCreate: true };
   try {
     const amount = paymentCreateSurface.locator('[data-field-name="amount"] input');
     if (boundedAmountWait) {

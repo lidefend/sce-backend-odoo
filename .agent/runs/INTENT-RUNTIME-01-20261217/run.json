@@ -50,7 +50,10 @@
     "frontend/apps/web/scripts/create_default_hydration_test.ts",
     "frontend/apps/web/src/pages/contractForm/one2manyOnchange.ts",
     "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
-    "frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts"
+    "frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts",
+    "make/ci.mk",
+    "scripts/dev/frontend_acceptance_operation_entry.sh",
+    "scripts/verify/frontend_delivery_hardening_runtime_ids.py"
   ],
   "environment": {
     "kind": "offline",

@@ -16,6 +16,12 @@ on:
         type: boolean
         default: false
 
+      native_payment_create_diagnostic:
+        description: "Verify the isolated native payment create journey"
+        required: false
+        type: boolean
+        default: false
+
       performance_diagnostic_control_sha:
         description: "Measure one exact ancestor and the branch HEAD without full release validation"
         required: false
@@ -54,7 +60,8 @@ jobs:
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
       CI_PROJECT_NAME: sc-fe-release-${{ github.run_id }}-${{ github.run_attempt }}
       CANDIDATE_REQUESTED: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
-      PAYMENT_REQUEST_DIAGNOSTIC: ${{ inputs.payment_request_diagnostic && '1' || '0' }}
+      PAYMENT_REQUEST_DIAGNOSTIC: ${{ (inputs.payment_request_diagnostic || inputs.native_payment_create_diagnostic) && '1' || '0' }}
+      SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE: ${{ inputs.native_payment_create_diagnostic && '1' || '0' }}
       PERFORMANCE_DIAGNOSTIC_CONTROL_SHA: ${{ inputs.performance_diagnostic_control_sha || '' }}
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
@@ -196,7 +203,7 @@ jobs:
             printf 'SC_ALLOW_DEMO_DATA=1\n'
             printf 'SC_FRONTEND_RELEASE_IDENTITY_FILE=%s\n' "${identity_file}"
           } >> "${GITHUB_ENV}"
-          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ] || [ "${SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE}" = 1 ]; then
             {
               printf 'SC_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
               printf 'VITE_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
@@ -437,6 +444,18 @@ jobs:
           cd frontend/apps/web
           pnpm test:release
 
+      - name: Prepare isolated native payment journey
+        if: env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE == '1'
+        run: |
+          set -euo pipefail
+          test "${GITHUB_EVENT_NAME}" = workflow_dispatch
+          test "${GITHUB_REF}" != refs/heads/main
+          fixture_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${fixture_password}"
+          printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\n' "${fixture_password}" >> "${GITHUB_ENV}"
+          mkdir -p artifacts/frontend-delivery-hardening
+          docker compose build odoo
+
       - name: Run focused payment-request diagnostic
         id: payment_request_diagnostic
         if: >-
@@ -563,6 +582,7 @@ jobs:
             artifacts/frontend-delivery-hardening/failure.json
             artifacts/frontend-delivery-hardening/failure-contract.json
             artifacts/frontend-delivery-hardening/payment-request-diagnostic.json
+            artifacts/frontend-delivery-hardening/native-payment-create.json
             artifacts/frontend-delivery-hardening/screenshots/failure.png
 
       - name: Upload current-run risk-lane evidence
