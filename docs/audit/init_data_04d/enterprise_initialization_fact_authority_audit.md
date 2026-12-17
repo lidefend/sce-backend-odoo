@@ -68,7 +68,7 @@ ACL 探测异常单独进入未确认集合，不加入确定可读集合。存�
 
 ## 验证证据
 
-- 实现源码提交：`429b8089686b5a6b7dd63638fe11915602b0e778`。
+- 实现源码提交：`ee7e40eccfe2d395b31d2652b4a70e5558ad5b05`。
 - `make verify.product.fact_closure.orm`：core 安装通过，唯一 selector。
 - `make ci.local.iteration`：bundle 安装通过，回执
   `.runtime/test-baseline/1797497159423608283/receipt.json`。
