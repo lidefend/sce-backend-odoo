@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "bd91851251b391543dcec9ba37e324f968fac72c",
+  "baseline_sha": "9c8dbf705b76d3897439ef73f243b20b4df72c08",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PERF21-INITIALIZED-BROWSER-PAIR-20261217.yaml",

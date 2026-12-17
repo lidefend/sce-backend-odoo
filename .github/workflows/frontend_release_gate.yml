@@ -114,6 +114,7 @@ jobs:
             test "${GITHUB_REF}" != refs/heads/main
             test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1
             printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
+            git diff --quiet 9c8dbf705b76d3897439ef73f243b20b4df72c08 HEAD -- addons frontend
           fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
@@ -387,7 +388,8 @@ jobs:
             # Compare the same initialization mode on both source checkouts.
             export VITE_ENABLE_CREATE_INITIALIZATION=1
             export VITE_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply
-            SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}"               docker compose up -d --no-deps --force-recreate --wait odoo
+            SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}" \
+              docker compose up -d --no-deps --force-recreate --wait odoo
           fi
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \

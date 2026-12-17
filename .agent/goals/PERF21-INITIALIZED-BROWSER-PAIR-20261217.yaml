@@ -10,6 +10,6 @@ goal:
   standard_vs_user_specific: isolated_fixture
   baseline:
     branch: fix/perf21-relation-search-presentation-20261217
-    full_sha: bd91851251b391543dcec9ba37e324f968fac72c
+    full_sha: 9c8dbf705b76d3897439ef73f243b20b4df72c08
   objective: Isolate relation dialog presentation from the existing one-call initialization gain.
   exclusions: [product changes, timing changes, budget changes, release, deployment]
