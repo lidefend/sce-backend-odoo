@@ -430,6 +430,7 @@ FRONTEND_GUARD_TARGETS = {
     "group_summary_runtime_guard.py": "verify.frontend.group_summary_runtime.guard",
     "hierarchy_browser_architecture_guard.py": "verify.frontend.hierarchy_browser.architecture.guard",
     "page_orchestration_target_completion_guard.py": "verify.page_orchestration.target_completion.guard",
+    "product_workbench_wave1_guard.py": "verify.product.workbench.wave1.guard",
     "scene_orchestration_provider_shape_guard.py": "verify.scene_orchestration.provider_shape.guard",
     "search_groupby_savedfilters_guard.py": "verify.frontend.search_groupby_savedfilters.guard",
     "unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py":

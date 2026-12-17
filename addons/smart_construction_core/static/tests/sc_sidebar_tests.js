@@ -1,8 +1,26 @@
 /** @odoo-module **/
 
-import { declaredSceneTiles, buildDomainSections, buildMenuSections, normalizeMenus, parseActionId } from "../src/js/sc_sidebar";
+import { declaredSceneTiles, buildDomainSections, buildMenuSections, buildPinnedEntries, normalizeMenus, parseActionId } from "../src/js/sc_sidebar";
+import { PINNED_ENTRIES } from "../src/config/domain_nav_map";
 
 QUnit.module("smart_construction_core.sidebar");
+
+QUnit.test("dashboard pin uses the authorized native menu label", function (assert) {
+  const pins = PINNED_ENTRIES.filter((entry) => entry.key === "dashboard");
+  const menuMap = {
+    473: {
+      id: 473,
+      name: "菜单返回的标题",
+      xmlid: "smart_construction_core.menu_sc_project_kanban",
+      action: "ir.actions.act_window,679",
+    },
+  };
+  const [pin] = buildPinnedEntries(pins, null, menuMap);
+  assert.strictEqual(pin.name, menuMap[473].name);
+  assert.strictEqual(pin.menuId, 473);
+  assert.strictEqual(pin.actionId, 679);
+  assert.deepEqual(buildPinnedEntries(pins, null, {}), []);
+});
 
 QUnit.test("parseActionId supports common formats", function (assert) {
   assert.strictEqual(parseActionId({ action: "ir.actions.act_window,448" }), 448);

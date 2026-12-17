@@ -3263,6 +3263,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                      "verify.unified_page_contract.v2.stable_projection"],
                 )
 
+    def test_workbench_guard_maps_to_its_existing_executor(self) -> None:
+        targets = incremental.select_iteration_targets(
+            ["scripts/verify/product_workbench_wave1_guard.py"],
+        )
+        self.assertIn("verify.product.workbench.wave1.guard", targets)
+
     def test_backend_security_guard_selects_its_own_tests(self) -> None:
         for path in ("scripts/verify/github_actions_security_guard.py",
                      "scripts/verify/test_github_actions_security_guard.py"):

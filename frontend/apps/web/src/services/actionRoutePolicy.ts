@@ -49,6 +49,18 @@ export function resolveActionWebRoute(action: NavMeta | null | undefined): strin
   return adminSurfaceTarget(action)?.route || '';
 }
 
+export function isAuthorizedSceneSurfaceRoute(
+  action: NavMeta,
+  route: { path: string; meta: { sceneKey?: unknown } },
+): boolean {
+  const declared = declaredEntryTarget(action);
+  return action.action_id === 0
+    && declared?.type === 'scene'
+    && declared.route === route.path
+    && typeof declared.scene_key === 'string'
+    && declared.scene_key === route.meta.sceneKey;
+}
+
 export function resolveActionWebRouteQuery(action: NavMeta | null | undefined): Record<string, string> {
   const rootMenuXmlid = adminSurfaceTarget(action)?.rootMenuXmlid || '';
   if (rootMenuXmlid) return { root_menu_xmlid: rootMenuXmlid };
