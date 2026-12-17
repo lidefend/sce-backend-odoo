@@ -2059,13 +2059,17 @@ class TestNativeRelationSearch(unittest.TestCase):
             "search_dialog": {"presentation": "deferred", "execution": {"available": False}},
         }
         unprojected = {"relation_model": "x.target", "search_dialog": {"presentation": "deferred"}}
+        sibling_carrier = {"relation_model": "x.target", "search_dialog": {"presentation": "deferred"}}
+        node = {"type": "field", "fieldInfo": {"relation_entry": eligible}}
         columns = [{"name": "display_name", "label": "Name"}]
         build = Mock(return_value={"columns": columns})
         self.search.restore_eager_relation_presentations(
-            {"fields": [eligible, unavailable, unprojected]}, model="x.parent", build=build,
+            {"layoutContract": {"containerTree": [node]}, "fields": [sibling_carrier, unavailable, unprojected]},
+            model="x.parent", build=build, entry_owners=lambda _node: [(node, "relation_entry", sibling_carrier)],
         )
         build.assert_called_once_with("x.target", model_name="x.parent")
         self.assertEqual(eligible["search_dialog"]["presentation"], "deferred")
+        self.assertEqual(sibling_carrier["search_dialog"], {"presentation": "deferred"})
         self.assertEqual(unavailable["search_dialog"], {"columns": columns, "execution": {"available": False}})
         self.assertEqual(unprojected["search_dialog"], {"columns": columns})
 

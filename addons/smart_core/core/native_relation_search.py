@@ -315,8 +315,18 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
     return projected
 
 
-def restore_eager_relation_presentations(contract, *, model, build):
-    """Keep eager display for occurrences without a usable native search declaration."""
+def restore_eager_relation_presentations(contract, *, model, build, entry_owners):
+    """Keep eager display only where the same occurrence cannot fetch it on demand."""
+    retained = set()
+    for node in _relation_fields(contract):
+        info = node.get("fieldInfo") or {}
+        entry = info.get("relation_entry") or info.get("relationEntry") or {}
+        dialog = entry.get("search_dialog") or {}
+        if dialog.get("presentation") == "deferred" and (dialog.get("execution") or {}).get("available") is True:
+            # Presentation carriers are copies of this same native occurrence.
+            # The frontend reads execution authority from its fieldInfo.
+            retained.update(id(owner) for _container, _key, owner in entry_owners(node))
+
     pending = [contract]
     built = {}
     while pending:
@@ -329,7 +339,7 @@ def restore_eager_relation_presentations(contract, *, model, build):
         dialog = value.get("search_dialog")
         if isinstance(dialog, dict) and dialog.get("presentation") == "deferred":
             execution = dialog.get("execution") or {}
-            if execution.get("available") is not True:
+            if id(value) not in retained and execution.get("available") is not True:
                 target = value.get("relation_model") or value.get("model")
                 if target not in built:
                     built[target] = build(target, model_name=model)

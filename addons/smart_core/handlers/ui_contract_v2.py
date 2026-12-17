@@ -23,6 +23,7 @@ from ..core.intent_execution_result import IntentExecutionResult
 from ..core.native_action_permission import apply_native_action_permission_verdicts
 from ..core.unified_page_contract_v2_assembler import (
     CONTRACT_VERSION,
+    _relation_entry_owners,
     assemble_unified_page_contract_v2,
     hydrate_final_action_modifier_status,
     hydrate_final_layout_modifier_status,
@@ -112,7 +113,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v278"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v279"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1809,6 +1810,7 @@ class UiContractV2Handler(BaseIntentHandler):
             assembler = PageAssembler(self.env, self.su_env)
             restore_eager_relation_presentations(
                 contract_v2, model=model, build=assembler._build_relation_search_dialog_contract,
+                entry_owners=_relation_entry_owners,
             )
         _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
