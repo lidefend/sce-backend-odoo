@@ -89,14 +89,24 @@ class TestPaymentRequestFloorplanFixtureOwnership(TransactionCase):
         self.assertEqual(second_record.date_request, funding_baseline.period_start)
         self.assertEqual(second_record.payee_account_completeness, "complete")
         self.assertEqual(second_record.payer_unit, "德阳建科建材有限公司基本户")
-        self.assertTrue(second["approval_actor_ids"])
-        follower_partners = second_record.project_id.message_follower_ids.mapped(
-            "partner_id"
+        approval_policy = self.env["sc.approval.policy"].sudo().get_active_policy(
+            "payment.request",
+            company=second_record.company_id,
         )
-        approval_partners = self.env["res.users"].browse(
-            second["approval_actor_ids"]
-        ).mapped("partner_id")
-        self.assertFalse(approval_partners - follower_partners)
+        approval_enabled = bool(
+            approval_policy
+            and approval_policy.approval_required
+            and approval_policy.mode != "none"
+        )
+        self.assertEqual(bool(second["approval_actor_ids"]), approval_enabled)
+        if approval_enabled:
+            follower_partners = second_record.project_id.message_follower_ids.mapped(
+                "partner_id"
+            )
+            approval_partners = self.env["res.users"].browse(
+                second["approval_actor_ids"]
+            ).mapped("partner_id")
+            self.assertFalse(approval_partners - follower_partners)
         self.assertTrue(unrelated.exists())
 
     def test_completed_financial_history_is_preserved_and_xmlid_moves_to_next_fixture(self):

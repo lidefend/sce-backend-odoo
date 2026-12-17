@@ -5,6 +5,7 @@
     ".agent/active-runs.json",
     ".agent/goals/INIT-DATA-05C-20261218.yaml",
     ".agent/runs/INIT-DATA-05C-20261218/run.json",
+    "demo_addons/smart_construction_demo/tests/test_payment_request_floorplan_fixture_ownership.py",
     "docs/ops/iterations/init_data_05c_20261218.md",
     "addons/smart_construction_core/models/core/payment_request.py",
     "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
@@ -162,7 +163,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and push the isolated payment-request submission fix to PR #1286, then wait for the new exact-head required checks and backend iteration closure.",
+  "next_exact_step": "Commit and push the Demo fixture assertion alignment to PR #1286, then rerun the three exact-head backend suites and close only after all pass.",
   "id": "INIT-DATA-05C-20261218",
   "branch": "feature/init-data-05c-diagnosis-convergence-20261218",
   "status": "verification_pending",
