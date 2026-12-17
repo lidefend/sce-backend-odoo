@@ -143,7 +143,7 @@ class TestBusinessSceneLifecycle(TransactionCase):
         a.set_enabled(True)
         self.assertTrue(self._allowed(self.company_a))
 
-    def test_project_kanban_fixture_binding_is_released_for_all_business_roles(self):
+    def test_project_kanban_fixture_binding_respects_project_roles(self):
         menu = self.env.ref("smart_construction_core.menu_sc_project_kanban")
         entry = self.env["sc.product.scenario.entry"].sudo().search(
             [("menu_id", "=", menu.id)],
@@ -153,7 +153,6 @@ class TestBusinessSceneLifecycle(TransactionCase):
         self.assertEqual(entry.scenario_id.code, "reporting.project_portfolio")
 
         for login in (
-            "fixture_role_config_admin",
             "fixture_role_pm",
             "fixture_role_project_a_member",
         ):
@@ -184,6 +183,14 @@ class TestBusinessSceneLifecycle(TransactionCase):
                 "%s must receive the fixture company's project data" % login,
             )
 
+        config_admin = self.env.ref("smart_construction_acceptance_fixture.fe_user_config_admin")
+        actor = self.env(user=config_admin.id, context=dict(
+            self.env.context, allowed_company_ids=[self.company_a.id],
+        ))
+        self.assertFalse(menu_publication_decision(
+            published_route_authority(actor), menu.id, menu.action.id,
+        ), "configuration authority alone must not grant the project route")
+
     def test_payment_approval_fixture_assigns_a_real_current_reviewer(self):
         request = self.env.ref(
             "smart_construction_acceptance_fixture.fe_journey_payment_request_approval_a"
@@ -208,17 +215,24 @@ class TestBusinessSceneLifecycle(TransactionCase):
         )
         self.assertFalse(request.with_user(member).can_review)
 
-    def test_missing_business_scene_selection_denies_existing_native_route(self):
+    def test_explicit_business_scene_disable_overrides_default_selection(self):
+        from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
+            enablement_param_key,
+            write_tenant_enablement,
+        )
+
         self._state(self.company_a).unlink()
+        scene_key = "business.v1:finance.payment_approval"
+        self.env["ir.config_parameter"].sudo().set_param(
+            enablement_param_key(self.company_a.id, scene_key), False,
+        )
+        self.assertTrue(self._allowed(self.company_a), "released scenes default to enabled")
+        write_tenant_enablement(self.env, self.company_a.id, scene_key, False)
         self.assertFalse(self._allowed(self.company_a))
         self.states.create({'company_id': self.company_a.id,
                             'scene_key': 'finance.payment_requests', 'enabled': True})
         self.assertFalse(self._allowed(self.company_a))
-        self.states.create({
-            'company_id': self.company_a.id,
-            'scene_key': 'business.v1:finance.payment_approval',
-            'enabled': True,
-        })
+        write_tenant_enablement(self.env, self.company_a.id, scene_key, True)
         self.assertTrue(self._allowed(self.company_a))
 
     def test_finance_cannot_enable_scenes_or_read_another_active_company(self):
@@ -261,7 +275,10 @@ class TestBusinessSceneLifecycle(TransactionCase):
         with patch.object(scenario_surface_projection, 'load_surface', side_effect=AssertionError('runtime read seed')):
             write_tenant_enablement(self.env, self.company_a.id, 'business.v1:test.maintained.payment', True)
             self.assertTrue(self._allowed(self.company_a, replacement.code))
+            self.assertTrue(self._allowed(self.company_b, replacement.code))
+            write_tenant_enablement(self.env, self.company_b.id, 'business.v1:test.maintained.payment', False)
             self.assertFalse(self._allowed(self.company_b, replacement.code))
+            self.assertTrue(self._allowed(self.company_a, replacement.code))
             write_tenant_enablement(self.env, self.company_b.id, 'business.v1:test.maintained.payment', True)
             self.assertTrue(self._allowed(self.company_b, replacement.code))
             replacement.name = 'Renamed payment'
