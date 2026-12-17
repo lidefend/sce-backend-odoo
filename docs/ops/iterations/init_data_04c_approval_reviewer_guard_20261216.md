@@ -586,6 +586,23 @@ re-captured the isolated installation evidence and
 evidence-only refresh is committed as
 `390d24f70d4bccca0b6ec6b3eb6865f5b0730618`.
 
+The first exact-head remote run also exposed two independent integration
+defects:
+
+- `frontend_release_gate` rejected the enterprise initialization panel because
+  it rendered boolean facts with local `是/否` literals. The component now
+  consumes `FIELD_VALUE_TRUE_TEXT` and `FIELD_VALUE_FALSE_TEXT` from the
+  platform field-semantics authority; localized-display, component,
+  typecheck and lint checks pass.
+- `public_guard` classified two historical snapshots of the 04D gap register
+  as bank account patterns because an audit receipt timestamp followed the
+  word `account`. Both exact blob/path pairs are now registered as false
+  positives; the rule remains unchanged. The clean-history guard and its 44
+  tests pass.
+
+The local clean-history scan and final source candidate are bound to
+`48f1ed935a84614afff62fc4167f313ef092b4d3`.
+
 ## Completion status
 
 | Dimension | Status |
