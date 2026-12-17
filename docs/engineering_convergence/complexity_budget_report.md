@@ -202,9 +202,9 @@ Generated from repository source files. This report is informational during the 
 | 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1063 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
 | 1062 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
-| 1050 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 1050 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1037 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
+| 1028 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1013 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |

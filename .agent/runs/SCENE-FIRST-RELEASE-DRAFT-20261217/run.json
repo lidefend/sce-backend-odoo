@@ -29,6 +29,7 @@
     "addons/smart_construction_core/static/src/js/sc_sidebar.js",
     "addons/smart_construction_core/static/tests/sc_sidebar_tests.js",
     "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
     "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
     "addons/smart_construction_core/tests/test_policy_document_capability.py",
     "addons/smart_construction_core/tests/test_runtime_user_management.py",
@@ -91,8 +92,8 @@
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "existing local Make tools; no database or service access"
+    "kind": "runtime",
+    "authority": "Disposable worktree-scoped local.test.test via the registered descriptor conformance target; published Scene snapshots are synthetic fixtures."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -169,13 +170,25 @@
         "make/dev_test.mk"
       ],
       "kind": "offline"
+    },
+    "scene_descriptor_conformance": {
+      "target": "verify.p0_contract_producer.p0a.descriptor_conformance",
+      "inputs": [
+        "addons/smart_construction_core",
+        "addons/smart_core",
+        "addons/smart_construction_scene",
+        "scripts/verify/p0_contract_producer_descriptor_evidence.py",
+        "frontend/apps/web/scripts/p0_contract_producer_real_contract_decode_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "runtime"
     }
   },
   "blockers": [
     "Batch eight passed installed facts and related frontend type and semantic checks at f938ce107.",
     "Edition maturity still needs controlled business evidence and the existing runtime release gates."
   ],
-  "next_exact_step": "Run the offline release readiness guards on the consolidated candidate and compare with the previous failures without additional ORM tests.",
+  "next_exact_step": "Verify the descriptor baseline with published Scene facts and complete exact-head Draft integration checks; edition maturity and Practice evidence remain separate.",
   "id": "SCENE-FIRST-RELEASE-DRAFT-20261217",
   "branch": "audit/scene-first-release-draft-20261217",
   "status": "active",
