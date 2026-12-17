@@ -27,7 +27,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: frontend-release-gate-${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci:candidate' && 'ignored-label' || 'validation' }}
+  group: frontend-release-gate-${{ github.event_name == 'pull_request' && 'pull_request' || github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci:candidate' && 'ignored-label' || 'validation' }}-${{ github.event_name == 'workflow_dispatch' && inputs.performance_diagnostic_control_sha == '8509acc304129fb1f4da3d972cebccc3222316af' && 'perf22-browser' || 'default' }}
   cancel-in-progress: true
 
 jobs:
@@ -60,8 +60,9 @@ jobs:
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
       PERF08_OPT_IN_CONTROL: 3c39bc42f4bdecf92254d86a78d0ad068e3aca13
+      PERF22_BROWSER_CONTROL: 8509acc304129fb1f4da3d972cebccc3222316af
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
-      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf22-relation-draft-acceptance-20261217' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf22-relation-draft-acceptance-20261217' && inputs.performance_diagnostic_control_sha == '3c39bc42f4bdecf92254d86a78d0ad068e3aca13' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -117,7 +118,12 @@ jobs:
             test "${GITHUB_REF}" != refs/heads/main
             test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1
             printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
-            test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF08_OPT_IN_CONTROL}"
+            if [ "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF22_BROWSER_CONTROL}" ]; then
+              test "${GITHUB_REF}" = refs/heads/audit/perf22-relation-draft-acceptance-20261217
+              git diff --quiet 173809920e72b78a290c8409be484c2532ce0a0c HEAD -- addons frontend
+            else
+              test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF08_OPT_IN_CONTROL}"
+            fi
           fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
