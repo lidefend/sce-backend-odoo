@@ -43,7 +43,9 @@
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
-    "addons/smart_core/handlers/create_initialization.py"
+    "addons/smart_core/handlers/create_initialization.py",
+    ".github/workflows/frontend_release_gate.yml",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs"
   ],
   "environment": {
     "kind": "offline",

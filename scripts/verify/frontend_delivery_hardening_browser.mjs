@@ -1559,6 +1559,7 @@ async function main() {
           op: payload.params?.op || '',
           model: payload.params?.model || '',
           render_profile: payload.params?.render_profile || payload.params?.renderProfile || '',
+          create_initialization: payload.params?.create_initialization === true,
           conditional: Boolean(request.headers()['if-none-match']),
           started_at: Date.now(),
         };
@@ -1569,6 +1570,7 @@ async function main() {
         const row = formOpenRequestRows.get(response.request());
         if (!row || !captureFormOpenRequests) return;
         row.status = response.status();
+        row.cache_control = response.headers()['cache-control'] || '';
         row.duration_ms = Date.now() - row.started_at;
       };
       page.on('request', onFormOpenRequest);

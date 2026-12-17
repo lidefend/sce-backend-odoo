@@ -196,6 +196,13 @@ jobs:
             printf 'SC_ALLOW_DEMO_DATA=1\n'
             printf 'SC_FRONTEND_RELEASE_IDENTITY_FILE=%s\n' "${identity_file}"
           } >> "${GITHUB_ENV}"
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            {
+              printf 'SC_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
+              printf 'VITE_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
+              printf 'VITE_ENABLE_CREATE_INITIALIZATION=1\n'
+            } >> "${GITHUB_ENV}"
+          fi
 
       - name: Freeze isolated frontend release identity
         if: >-
