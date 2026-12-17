@@ -23,7 +23,10 @@
     "addons/smart_core/core/native_relation_search.py",
     "addons/smart_core/core/relation_action_authority.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
-    "addons/smart_construction_core/models/core/payment_request.py"
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "frontend/apps/web/src/api/onchange.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/onchangeNormalization.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -81,5 +84,5 @@
   },
   "blockers": [],
   "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-  "next_exact_step": "INTENT-RUNTIME-02: independently review the native first-onchange parity, hydration and payment-state evidence. IR-09B/C and IR-10 remain frozen."
+  "next_exact_step": "Review the nonempty payment cascade, native warning delivery, and isolated Chromium replay before wiring the first native initialization path."
 }

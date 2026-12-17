@@ -431,6 +431,10 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertEqual(detail_snapshot(), rows_before)
         _logger.info("NR08_PAYMENT_CASCADE=%s", json.dumps({
             "view_id": view_id,
+            "detail_fields": {
+                name: model.env["payment.request.line"]._fields[name].type
+                for name in spec[field]["fields"]
+            },
             "initial_rows": persisted[field],
             "initial_amount": persisted["amount"],
             "draft_init_raw_commands": init_native["value"][field],
@@ -448,6 +452,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertTrue(remove["ok"], remove.get("error"))
         self.assertEqual(edit["data"]["patch"]["amount"], native_edit["value"]["amount"])
         self.assertEqual(remove["data"]["warnings"][0]["message"], native_remove["warning"]["message"])
+        self.assertEqual(remove["data"]["warnings"][0]["type"], native_remove["warning"]["type"])
 
     def test_installed_relation_business_domain_matches_native_onchange(self):
         from odoo.addons.smart_core.core.native_relation_context import (

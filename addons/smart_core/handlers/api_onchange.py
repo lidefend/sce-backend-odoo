@@ -314,26 +314,20 @@ class ApiOnchangeHandler(BaseIntentHandler):
 
     def _normalize_warning_list(self, warning: Any) -> List[Dict[str, str]]:
         warnings: List[Dict[str, str]] = []
-        if isinstance(warning, dict):
-            warnings.append(
-                {
-                    "title": str(warning.get("title") or "Onchange warning"),
-                    "message": str(warning.get("message") or ""),
-                    "reason_code": normalize_onchange_reason_code(warning.get("reason_code") or warning.get("code")),
-                }
-            )
+        entries = [warning] if isinstance(warning, dict) else warning
+        if not isinstance(entries, list):
             return warnings
-        if isinstance(warning, list):
-            for item in warning:
-                if not isinstance(item, dict):
-                    continue
-                warnings.append(
-                    {
-                        "title": str(item.get("title") or "Onchange warning"),
-                        "message": str(item.get("message") or ""),
-                        "reason_code": normalize_onchange_reason_code(item.get("reason_code") or item.get("code")),
-                    }
-                )
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+            row = {
+                "title": str(item.get("title") or "Onchange warning"),
+                "message": str(item.get("message") or ""),
+                "reason_code": normalize_onchange_reason_code(item.get("reason_code") or item.get("code")),
+            }
+            if item.get("type") in ("dialog", "notification"):
+                row["type"] = item["type"]
+            warnings.append(row)
         return warnings
 
     def _normalize_line_patches(self, env_model, rows_raw: Any) -> List[Dict[str, Any]]:

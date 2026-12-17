@@ -355,7 +355,7 @@
       "literal": "/",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        92
+        99
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1175,8 +1175,8 @@
       "literal": "error",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        85,
-        91
+        92,
+        98
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -1190,9 +1190,9 @@
       "literal": "loading",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        42,
-        93,
-        95
+        49,
+        100,
+        102
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
