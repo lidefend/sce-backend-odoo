@@ -620,14 +620,13 @@ export function createOne2manyDraftRow(params: {
   )) {
     if (Object.hasOwn(params.defaults || {}, currencyField)) values[currencyField] = params.defaults![currencyField];
   }
-  const presentFields = new Set(one2manyDataFieldNames(params.columns));
   return {
     key: params.key,
     id: null,
     isNew: true,
     removed: false,
     dirty: true,
-    dirtyFields: Object.keys(params.defaults || {}).filter(name => presentFields.has(name)),
+    dirtyFields: Object.keys(params.defaults || {}).filter(name => params.columns.some(column => column.name === name)),
     values: { ...values, [params.primary]: values[params.primary] ?? '', id: false },
   };
 }
@@ -889,6 +888,16 @@ export function buildOne2manyCommandValue(
   columns?: One2ManyColumn[],
   parentValues: Record<string, unknown> = {},
 ) {
+  const currencyFields = new Set(columns?.map(column => column.currencyField).filter(Boolean));
+  const changedFields = (row: One2ManyInlineRow) => {
+    const fields = new Set(row.dirtyFields || []);
+    if (mode === 'onchange' && row.isNew) {
+      for (const field of currencyFields) {
+        if (field && Object.hasOwn(row.values, field)) fields.add(field);
+      }
+    }
+    return [...fields];
+  };
   return buildOne2ManyInlineCommands({
     original,
     draftRows: rows.map((row) => ({
@@ -901,7 +910,7 @@ export function buildOne2manyCommandValue(
       // New rows contain display placeholders for absent defaults. Only the
       // default/edit/onchange presence set is input to native computation;
       // sending placeholders would turn an omitted computed value into a clear.
-      values: Object.fromEntries((row.dirtyFields || []).filter(key => {
+      values: Object.fromEntries(changedFields(row).filter(key => {
           if (mode === 'onchange' || !columns) return true;
           return columns.some(column => column.name === key
             && (column.forceSave === true
