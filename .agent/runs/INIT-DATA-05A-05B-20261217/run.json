@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7ce579f1a4c3b98ad5226d2429549fc46d54ef2e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-05A-05B-20261217.yaml",
+    ".agent/runs/INIT-DATA-05A-05B-20261217/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/init_data_05a_05b_20261217.md",
+    "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/models/support/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+    "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make tools and the registered disposable standard-install runtime; no persistent database or service identity is reused."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate diagnosis facts, native remediation actions, real save-and-recheck behavior, and the paired frontend consumer on the changed surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact candidate against the then-current protected main before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is an ordinary product iteration; release qualification is evaluated separately after integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend enterprise-initialization panel consumes the same-run backend issue and action projection."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/models/support/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-05a-05b-product-fact.log"
+      }
+    },
+    "frontend_enterprise_initialization": {
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py"
+      ]
+    },
+    "frontend_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        "frontend/apps/web/src/composables/useEnterpriseReadiness.ts"
+      ]
+    },
+    "frontend_lint": {
+      "target": "verify.frontend.lint.src",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        "frontend/apps/web/src/composables/useEnterpriseReadiness.ts"
+      ]
+    }
+  },
+  "paired_tasks": [
+    {
+      "pair_id": "INIT-DATA-05A-05B",
+      "status": "active",
+      "backend": {
+        "layer": "P1",
+        "owner": "smart_construction_core + smart_construction_scene",
+        "task": "Correct initialization fact truth, action mapping, issue-action ownership, and readable observations"
+      },
+      "frontend": {
+        "layer": "P3",
+        "owner": "frontend enterprise initialization",
+        "task": "Consume issue-local actions and readable backend observations without frontend remediation inference"
+      },
+      "same_run": true
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Publish the verified 05A/05B candidate through make pr.push, create the review PR, and read the exact-head required checks before merge.",
+  "id": "INIT-DATA-05A-05B-20261217",
+  "branch": "feature/init-data-05a-05b-enterprise-readiness-20261217",
+  "status": "verification_pending",
+  "goal": ".agent/goals/INIT-DATA-05A-05B-20261217.yaml",
+  "record": "docs/ops/iterations/init_data_05a_05b_20261217.md"
+}

@@ -24,6 +24,8 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
         source_ref,
         *,
         action_key="",
+        observed_label="",
+        issue_title="",
     ):
         return _fact(
             fact_id,
@@ -33,6 +35,8 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             requirement,
             source_ref,
             action_key=action_key,
+            observed_label=observed_label,
+            issue_title=issue_title,
         )
 
     def _initialization_domain_result(

@@ -146,6 +146,99 @@ def _company_payload(company) -> dict[str, Any]:
     }
 
 
+def _selection_label(record, field_name: str, value: Any) -> str:
+    if not value:
+        return "未填写"
+    field = getattr(record, "_fields", {}).get(field_name)
+    selection = getattr(field, "selection", None) if field else None
+    if callable(selection):
+        selection = selection(record)
+    labels = dict(selection or [])
+    return str(labels.get(value) or value)
+
+
+def _cost_source_label(company) -> str:
+    enabled = [
+        label
+        for field_name, label in (
+            ("sc_cost_from_account_move", "会计凭证"),
+            ("sc_cost_from_purchase", "采购订单"),
+            ("sc_cost_from_stock", "库存入库"),
+        )
+        if getattr(company, field_name, False)
+    ]
+    return "、".join(enabled) if enabled else "暂不自动归集"
+
+
+def _observed_summary(observed: Any) -> str:
+    """Return product-readable observation text without exposing payload keys."""
+    if observed is None:
+        return "未记录"
+    if isinstance(observed, bool):
+        return "是" if observed else "否"
+    if isinstance(observed, (int, float)):
+        return "%s 项" % observed
+    if isinstance(observed, str):
+        return observed.strip() or "未填写"
+    if isinstance(observed, (list, tuple)):
+        return "%s 项" % len(observed)
+    if isinstance(observed, dict):
+        if {"configured", "published"} <= set(observed):
+            return "已配置 %s 个，其中已发布 %s 个" % (
+                observed.get("configured", 0),
+                observed.get("published", 0),
+            )
+        if {
+            "configured_total",
+            "effective_total",
+            "effective_enabled",
+        } <= set(observed):
+            return "共 %s 条规则，当前生效 %s 条，其中已启用 %s 条" % (
+                observed.get("configured_total", 0),
+                observed.get("effective_total", 0),
+                observed.get("effective_enabled", 0),
+            )
+        if {"configured", "total"} <= set(observed):
+            return "已配置 %s 个，共 %s 个" % (
+                observed.get("configured", 0),
+                observed.get("total", 0),
+            )
+        if {"enabled", "blocking"} <= set(observed):
+            return "已启用 %s 条，发现 %s 项执行问题" % (
+                observed.get("enabled", 0),
+                observed.get("blocking", 0),
+            )
+        if "dynamic_risks" in observed:
+            return "存在 %s 项办理时判定事项" % observed.get(
+                "dynamic_risks",
+                0,
+            )
+        if {"required", "available", "missing"} <= set(observed):
+            missing = list(observed.get("missing") or [])
+            return "需要 %s 类，已具备 %s 类，缺少 %s 类" % (
+                observed.get("required", 0),
+                observed.get("available", 0),
+                len(missing),
+            )
+        if {"projects", "without_manager"} <= set(observed):
+            return "已有 %s 个项目，其中 %s 个未设置负责人" % (
+                observed.get("projects", 0),
+                observed.get("without_manager", 0),
+            )
+        if {
+            "renderable",
+            "runtime_dependent",
+            "authorized",
+        } <= set(observed):
+            return "已授权 %s 个，已具备交付能力 %s 个，办理时判定 %s 个" % (
+                observed.get("authorized", 0),
+                observed.get("renderable", 0),
+                observed.get("runtime_dependent", 0),
+            )
+        return "已记录 %s 项" % len(observed)
+    return str(observed)
+
+
 def _fact(
     fact_id: str,
     label: str,
@@ -155,6 +248,8 @@ def _fact(
     source_ref: str,
     *,
     action_key: str = "",
+    observed_label: str = "",
+    issue_title: str = "",
 ) -> dict[str, Any]:
     return {
         "fact_id": fact_id,
@@ -162,37 +257,44 @@ def _fact(
         "state": state,
         "state_label": FACT_STATE_LABELS[state],
         "observed": observed,
+        "observed_label": observed_label or _observed_summary(observed),
         "requirement": requirement,
         "source_ref": source_ref,
         "action_key": action_key,
+        "issue_title": issue_title,
     }
 
 
-def _issue_from_fact(fact: dict[str, Any]) -> dict[str, Any] | None:
+def _issue_from_fact(
+    fact: dict[str, Any],
+    actions: list[dict[str, Any]],
+) -> dict[str, Any] | None:
     state = fact["state"]
-    if state == "satisfied":
+    if state not in {"missing", "invalid"}:
         return None
     code = {
         "missing": "INITIALIZATION_FACT_MISSING",
         "invalid": "INITIALIZATION_FACT_INVALID",
-        "runtime_dependent": "INITIALIZATION_FACT_RUNTIME_DEPENDENT",
-        "not_applicable": "INITIALIZATION_FACT_NOT_APPLICABLE",
-        "satisfied": "",
     }[state]
     severity = {
-        "missing": "notice",
+        "missing": "warning",
         "invalid": "error",
-        "runtime_dependent": "notice",
-        "not_applicable": "notice",
     }[state]
+    title = fact.get("issue_title") or (
+        "尚未配置：%s" % fact["label"]
+        if state == "missing"
+        else "配置存在问题：%s" % fact["label"]
+    )
     return {
         "code": code,
+        "title": title,
         "severity": severity,
         "severity_label": SEVERITY_LABELS[severity],
         "blocking": False,
         "message": fact["requirement"],
         "fact_id": fact["fact_id"],
         "action_key": fact.get("action_key") or "",
+        "actions": actions,
     }
 
 
@@ -209,7 +311,12 @@ def _status_for_facts(facts: list[dict[str, Any]]) -> str:
     return "ready"
 
 
-def _action_entries(env, keys: list[str] | None = None) -> list[dict[str, Any]]:
+def _action_map(
+    env,
+    keys: list[str] | None = None,
+    *,
+    require_writable: bool = False,
+) -> dict[str, list[dict[str, Any]]]:
     """Project existing authorized native entries, without a second action map."""
     from odoo.addons.smart_core.core.native_handling_entry_catalog import (
         project_native_handling_catalog,
@@ -225,7 +332,7 @@ def _action_entries(env, keys: list[str] | None = None) -> list[dict[str, Any]]:
         else ""
     )
     if not view_xmlid:
-        return []
+        return {}
     catalog = project_native_handling_catalog(env, {
         "code": "enterprise.initialization",
         "extensions": {
@@ -236,20 +343,39 @@ def _action_entries(env, keys: list[str] | None = None) -> list[dict[str, Any]]:
     }) or {}
     wanted = set(keys or [])
     if not wanted:
-        return []
-    rows = []
+        return {}
+    rows: dict[str, list[dict[str, Any]]] = {
+        key: []
+        for key in sorted(wanted)
+    }
     for group in catalog.get("groups") or []:
         for item in group.get("items") or []:
             remediation_keys = list(item.get("remediation_keys") or [])
-            if not wanted.intersection(remediation_keys):
+            matched_keys = sorted(wanted.intersection(remediation_keys))
+            if not matched_keys:
                 continue
             action_xmlid = str(item.get("action_xmlid") or "")
             native_action = env.ref(
                 action_xmlid,
                 raise_if_not_found=False,
             )
+            if (
+                require_writable
+                and native_action
+                and not (
+                    env[native_action.res_model].check_access_rights(
+                        "write",
+                        raise_exception=False,
+                    )
+                    or env[native_action.res_model].check_access_rights(
+                        "create",
+                        raise_exception=False,
+                    )
+                )
+            ):
+                continue
             action_id = int(getattr(native_action, "id", 0) or 0)
-            rows.append({
+            action = {
                 "key": action_xmlid,
                 "label": str(item.get("label") or ""),
                 "target": {
@@ -257,7 +383,9 @@ def _action_entries(env, keys: list[str] | None = None) -> list[dict[str, Any]]:
                     "action_xmlid": action_xmlid,
                     "action_id": action_id,
                 },
-            })
+            }
+            for remediation_key in matched_keys:
+                rows[remediation_key].append(action)
     return rows
 
 
@@ -285,9 +413,14 @@ def _identity_domain(env, company) -> dict[str, Any]:
             "公司币种",
             "satisfied" if getattr(company, "currency_id", False) else "invalid",
             bool(getattr(company, "currency_id", False)),
-            "企业必须绑定有效币种。",
+            "公司必须绑定有效币种；该基础设置异常应由系统管理员修复。",
             "res.company.currency_id",
-            action_key="enterprise.info",
+            observed_label=(
+                str(company.currency_id.display_name)
+                if getattr(company, "currency_id", False)
+                else "未绑定"
+            ),
+            issue_title="公司币种配置异常",
         ),
         _fact(
             "payment_terms",
@@ -298,18 +431,26 @@ def _identity_domain(env, company) -> dict[str, Any]:
                 else "invalid"
             ),
             str(getattr(company, "sc_default_payment_terms", "") or ""),
-            "公司应声明有效的默认付款条件。",
+            "默认付款条件应在受控系统参数中设置，用于新建采购、销售等业务单据。",
             "res.company.sc_default_payment_terms",
-            action_key="enterprise.info",
+            action_key="system.parameters",
+            observed_label=_selection_label(
+                company,
+                "sc_default_payment_terms",
+                getattr(company, "sc_default_payment_terms", False),
+            ),
+            issue_title="尚未配置默认付款条件",
         ),
         _fact(
             "cost_fact_source",
             "成本事实来源",
-            "satisfied" if cost_sources == 1 else "invalid",
+            "satisfied" if cost_sources <= 1 else "invalid",
             cost_sources,
-            "凭证、采购、入库三类成本事实来源必须且只能启用一个。",
+            "成本台账可选择一个自动归集来源，也可以暂不自动归集；不能同时启用多个来源。",
             "res.company._check_single_cost_fact_authority",
-            action_key="enterprise.info",
+            action_key="system.parameters",
+            observed_label=_cost_source_label(company),
+            issue_title="成本事实来源配置冲突",
         ),
     ]
     return _domain_result(
@@ -579,14 +720,14 @@ def _approval_domain(env, company) -> dict[str, Any]:
         _fact(
             "approval_policies",
             "审批规则",
-            "satisfied" if enabled else "missing",
+            "satisfied",
             {
                 "configured_total": len(configured_policies),
                 "effective_total": len(effective),
                 "effective_not_enabled": len(effective_not_enabled),
                 "effective_enabled": len(enabled),
             },
-            "当前没有已启用的审批规则；未启用审批的业务按原流程直接办理。",
+            "审批规则按企业需要启用；未启用审批规则的业务按原流程直接办理。",
             "sc.approval.policy",
             action_key="approval.policy",
         ),
@@ -879,12 +1020,14 @@ def _cost_domain(env, company) -> dict[str, Any]:
             (
                 "not_applicable"
                 if not applicable
-                else "satisfied" if cost_sources == 1 else "invalid"
+                else "satisfied" if cost_sources <= 1 else "invalid"
             ),
             cost_sources,
-            "凭证、采购、入库三类成本事实来源必须且只能启用一个。",
+            "成本台账可选择一个自动归集来源，也可以暂不自动归集；不能同时启用多个来源。",
             "res.company._check_single_cost_fact_authority",
-            action_key="cost.management",
+            action_key="system.parameters",
+            observed_label=_cost_source_label(company),
+            issue_title="成本事实来源配置冲突",
         ),
         _fact(
             "budget_types",
@@ -955,45 +1098,55 @@ def _material_domain(env, company) -> dict[str, Any]:
             "材料分类",
             state(categories),
             len(categories),
-            "当前没有可用产品分类，物资业务无法获得分类依据。",
+            "当前企业已启用物资业务，但尚未建立材料分类，将影响材料归类与查询。",
             "product.category",
-            action_key="material.catalog",
+            action_key="material.category",
+            observed_label="可用材料分类 %s 个" % len(categories),
+            issue_title="尚未配置材料分类",
         ),
         _fact(
             "units_of_measure",
             "计量单位",
             state(units),
             len(units),
-            "当前没有可用计量单位。",
+            "当前企业已启用物资业务，但尚未配置计量单位，将影响材料数量、采购和库存计量。",
             "uom.uom",
-            action_key="material.catalog",
+            action_key="material.uom",
+            observed_label="可用计量单位 %s 个" % len(units),
+            issue_title="尚未配置计量单位",
         ),
         _fact(
             "warehouses",
-            "当前公司仓库",
+            "仓库",
             stock_state(warehouses),
             len(warehouses),
-            "当前公司尚无仓库，库存类业务缺少仓库前提。",
+            "当前企业已启用库存管理，但尚未建立仓库，将影响材料入库、出库和调拨。",
             "stock.warehouse.company_id",
-            action_key="material.catalog",
+            action_key="stock.warehouse",
+            observed_label="可用仓库 %s 个" % len(warehouses),
+            issue_title="尚未配置仓库",
         ),
         _fact(
             "internal_locations",
-            "当前公司内部库位",
+            "内部库位",
             stock_state(locations),
             len(locations),
-            "当前公司尚无内部库位，入库、出库和调拨无法定位库存。",
+            "当前企业已启用库存管理，但尚未建立内部库位，入库、出库和调拨无法定位库存。",
             "stock.location.company_id/usage",
-            action_key="material.catalog",
+            action_key="stock.location",
+            observed_label="可用内部库位 %s 个" % len(locations),
+            issue_title="尚未配置内部库位",
         ),
         _fact(
             "material_catalog",
             "材料档案",
             state(materials),
             len(materials),
-            "材料业务已启用时，没有材料档案表示尚未配置，不预制材料。",
+            "当前企业已启用物资业务，但尚未建立材料档案，将影响后续采购、入库和领用。",
             "sc.material.catalog.company_id",
             action_key="material.catalog",
+            observed_label="有效材料档案 %s 份" % len(materials),
+            issue_title="尚未配置材料档案",
         ),
         _fact(
             "material_bindings",
@@ -1007,6 +1160,10 @@ def _material_domain(env, company) -> dict[str, Any]:
             "每份材料档案必须具备库存单位、采购单位和原生产品身份。",
             "sc.material.catalog.uom_id/uom_po_id/product_id",
             action_key="material.catalog",
+            observed_label="存在 %s 份材料缺少单位或原生产品绑定" % len(
+                invalid_materials
+            ),
+            issue_title="材料档案绑定不完整",
         ),
     ]
     return _domain_result(
@@ -1033,7 +1190,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 "",
                 "当前公司未启用财务、税务或会计业务。",
                 "enabled finance/tax/accounting business scene",
-                action_key="enterprise.info",
+                observed_label="不适用",
             ),
             _fact(
                 "accounts",
@@ -1051,7 +1208,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 0,
                 "当前公司未启用财务、税务或会计业务。",
                 "enabled finance/tax/accounting business scene",
-                action_key="account.journal",
+                action_key="account.tax",
             ),
             _fact(
                 "taxes",
@@ -1069,7 +1226,8 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 "",
                 "当前公司未启用财务、税务或会计业务。",
                 "enabled finance/tax/accounting business scene",
-                action_key="enterprise.info",
+                action_key="system.parameters",
+                observed_label="不适用",
             ),
         ]
         return _domain_result(
@@ -1107,9 +1265,14 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "公司币种",
             "satisfied" if company.currency_id else "invalid",
             company.currency_id.display_name if company.currency_id else "",
-            "公司必须具备有效币种。",
+            "公司必须绑定有效币种；该基础设置异常应由系统管理员修复。",
             "res.company.currency_id",
-            action_key="enterprise.info",
+            observed_label=(
+                str(company.currency_id.display_name)
+                if company.currency_id
+                else "未绑定"
+            ),
+            issue_title="公司币种配置异常",
         ),
         _fact(
             "accounts",
@@ -1119,6 +1282,8 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "当前公司尚无可用会计科目，无法形成记账基础。",
             "account.account.company_id",
             action_key="account.chart",
+            observed_label="可用会计科目 %s 个" % len(accounts),
+            issue_title="尚未配置会计科目",
         ),
         _fact(
             "journals",
@@ -1128,6 +1293,8 @@ def _finance_domain(env, company) -> dict[str, Any]:
             "当前公司尚无可用日记账，无法形成实际记账入口。",
             "account.journal.company_id",
             action_key="account.journal",
+            observed_label="可用日记账 %s 个" % len(journals),
+            issue_title="尚未配置日记账",
         ),
         _fact(
             "taxes",
@@ -1136,7 +1303,8 @@ def _finance_domain(env, company) -> dict[str, Any]:
             len(taxes),
             "没有税记录可能表示免税或未启用税务业务，不直接判为错误。",
             "account.tax.company_id",
-            action_key="account.journal",
+            action_key="account.tax",
+            observed_label="可用税配置 %s 个" % len(taxes),
         ),
         _fact(
             "payment_terms",
@@ -1147,9 +1315,15 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 else "invalid"
             ),
             str(getattr(company, "sc_default_payment_terms", "") or ""),
-            "公司应声明有效的默认付款条件。",
+            "默认付款条件应在受控系统参数中设置，用于新建采购、销售等业务单据。",
             "res.company.sc_default_payment_terms",
-            action_key="enterprise.info",
+            action_key="system.parameters",
+            observed_label=_selection_label(
+                company,
+                "sc_default_payment_terms",
+                getattr(company, "sc_default_payment_terms", False),
+            ),
+            issue_title="尚未配置默认付款条件",
         ),
     ]
     return _domain_result(
@@ -1337,15 +1511,34 @@ def _domain_result(
 ) -> dict[str, Any]:
     definition = DOMAIN_BY_ID[domain_id]
     status = _status_for_facts(facts)
-    issues = [
-        issue
-        for issue in (_issue_from_fact(fact) for fact in facts)
-        if issue
-    ]
     action_keys = [
         fact["action_key"]
         for fact in facts
         if fact.get("action_key")
+    ]
+    actions_by_key = _action_map(
+        env,
+        action_keys,
+        require_writable=domain_id != "D-12",
+    )
+    actions = []
+    seen_actions = set()
+    for fact in facts:
+        for action in actions_by_key.get(fact.get("action_key") or "", []):
+            if action["key"] in seen_actions:
+                continue
+            seen_actions.add(action["key"])
+            actions.append(action)
+    issues = [
+        issue
+        for issue in (
+            _issue_from_fact(
+                fact,
+                actions_by_key.get(fact.get("action_key") or "", []),
+            )
+            for fact in facts
+        )
+        if issue
     ]
     return {
         "domain": dict(definition),
@@ -1354,7 +1547,7 @@ def _domain_result(
         "summary": summary,
         "facts": facts,
         "issues": issues,
-        "actions": _action_entries(env, action_keys),
+        "actions": actions,
     }
 
 

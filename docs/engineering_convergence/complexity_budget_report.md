@@ -5,14 +5,14 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5503`
-- Files requiring split plan: `100`
-- Files above warning threshold: `184`
+- Files requiring split plan: `101`
+- Files above warning threshold: `183`
 
 ## Split Plan Required
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 10599 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 11081 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7682 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
@@ -96,6 +96,7 @@ Generated from repository source files. This report is informational during the 
 | 1645 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1643 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
+| 1598 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
@@ -127,7 +128,6 @@ Generated from repository source files. This report is informational during the 
 | 1426 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1422 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
-| 1405 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1381 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
@@ -306,7 +306,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 10599 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 11081 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7682 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |

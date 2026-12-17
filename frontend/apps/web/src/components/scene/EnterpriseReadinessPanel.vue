@@ -108,46 +108,60 @@
           </div>
           <template v-else>
             <section
-              v-for="fact in detail.facts"
-              :key="fact.fact_id"
-              class="enterprise-initialization__fact"
-              :data-fact-state="fact.state"
-            >
-              <header>
-                <strong>{{ fact.label }}</strong>
-                <span>{{ fact.state_label }}</span>
-              </header>
-              <p>{{ displayObserved(fact.observed) }}</p>
-              <small v-if="fact.state !== 'satisfied'">{{ fact.requirement }}</small>
-            </section>
-            <section
               v-if="detail.issues.length"
               class="enterprise-initialization__issues"
-              aria-label="领域问题"
+              aria-label="待处理问题"
             >
-              <h5>需要了解的事项</h5>
-              <p
+              <h5>待处理问题</h5>
+              <article
                 v-for="issue in detail.issues"
                 :key="`${issue.code}:${issue.fact_id}`"
+                class="enterprise-initialization__issue"
+                :data-issue-fact-id="issue.fact_id"
                 :data-severity="issue.severity"
               >
-                <strong>{{ issue.severity_label }}</strong>
-                <span>{{ issue.message }}</span>
-              </p>
+                <header>
+                  <strong>{{ issue.title }}</strong>
+                  <span>{{ issue.severity_label }}</span>
+                </header>
+                <p>{{ issue.message }}</p>
+                <div v-if="issue.actions.length" class="enterprise-initialization__actions">
+                  <ScButton
+                    v-for="action in issue.actions"
+                    :key="`${issue.fact_id}:${action.key}`"
+                    type="button"
+                    size="small"
+                    variant="secondary"
+                    :data-issue-action="action.target.action_xmlid"
+                    @click="$emit('openAction', action)"
+                  >
+                    {{ action.label }}
+                  </ScButton>
+                </div>
+              </article>
+            </section>
+            <section
+              class="enterprise-initialization__facts"
+              aria-label="配置事实"
+            >
+              <h5>配置事实</h5>
+              <article
+                v-for="fact in detail.facts"
+                :key="fact.fact_id"
+                class="enterprise-initialization__fact"
+                :data-fact-state="fact.state"
+              >
+                <header>
+                  <strong>{{ fact.label }}</strong>
+                  <span>{{ fact.state_label }}</span>
+                </header>
+                <p>{{ fact.observed_label }}</p>
+                <small v-if="fact.state === 'runtime_dependent' || fact.state === 'not_applicable'">
+                  {{ fact.requirement }}
+                </small>
+              </article>
             </section>
           </template>
-          <div v-if="detail.actions.length" class="enterprise-initialization__actions">
-            <ScButton
-              v-for="action in detail.actions"
-              :key="action.key"
-              type="button"
-              size="small"
-              variant="secondary"
-              @click="$emit('openAction', action)"
-            >
-              {{ action.label }}
-            </ScButton>
-          </div>
         </template>
       </aside>
     </template>
@@ -162,10 +176,6 @@ import {
   useEnterpriseReadiness,
   type EnterpriseInitializationAction,
 } from '../../composables/useEnterpriseReadiness';
-import {
-  FIELD_VALUE_FALSE_TEXT,
-  FIELD_VALUE_TRUE_TEXT,
-} from '../../utils/fieldSemantics';
 
 defineEmits<{ (e: 'openAction', action: EnterpriseInitializationAction): void }>();
 const {
@@ -201,20 +211,6 @@ const selectedDomainName = computed(() => (
   catalog.value?.domains.find(domain => domain.domain_id === selectedDomainId.value)?.label || ''
 ));
 
-function displayObserved(value: unknown): string {
-  if (typeof value === 'number') return String(value);
-  if (typeof value === 'boolean') {
-    return value ? FIELD_VALUE_TRUE_TEXT : FIELD_VALUE_FALSE_TEXT;
-  }
-  if (typeof value === 'string') return value || '—';
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return Object.entries(value as Record<string, unknown>)
-      .map(([key, item]) => `${key}: ${String(item)}`)
-      .join(' · ') || '—';
-  }
-  return '—';
-}
-
 </script>
 
 <style scoped>
@@ -239,13 +235,15 @@ function displayObserved(value: unknown): string {
 .enterprise-initialization__header h3,
 .enterprise-initialization__group h4,
 .enterprise-initialization__detail h4,
-.enterprise-initialization__issues h5 {
+.enterprise-initialization__issues h5,
+.enterprise-initialization__facts h5 {
   margin: 0;
 }
 .enterprise-initialization__header p,
 .enterprise-initialization__summary,
 .enterprise-initialization__fact p,
-.enterprise-initialization__fact small {
+.enterprise-initialization__fact small,
+.enterprise-initialization__issue p {
   margin: 4px 0 0;
   color: var(--sc-app-text-secondary);
   line-height: 1.6;
@@ -265,8 +263,12 @@ function displayObserved(value: unknown): string {
   padding-top: 18px;
   border-top: 1px solid var(--sc-app-border);
 }
+.enterprise-initialization__facts {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
 .enterprise-initialization__fact {
-  margin-top: 10px;
   padding: 12px;
   border: 1px solid var(--sc-app-border);
   border-radius: 8px;
@@ -293,14 +295,24 @@ function displayObserved(value: unknown): string {
   gap: 8px;
   margin-top: 16px;
 }
-.enterprise-initialization__issues p {
+.enterprise-initialization__issue {
   display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 10px;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--sc-app-border);
   border-left: 3px solid var(--sc-app-border);
+  border-radius: 8px;
 }
-.enterprise-initialization__issues p[data-severity="error"] {
+.enterprise-initialization__issue header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.enterprise-initialization__issue[data-severity="error"] {
   border-left-color: var(--sc-app-danger-border);
+}
+.enterprise-initialization__issue[data-severity="warning"] {
+  border-left-color: var(--sc-app-warning-border);
 }
 </style>
