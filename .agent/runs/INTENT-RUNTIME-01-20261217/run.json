@@ -17,7 +17,13 @@
     "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-    "addons/smart_core/handlers/ui_contract_v2_authority.py"
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
+    "addons/smart_core/core/native_onchange_spec.py",
+    "addons/smart_core/core/native_relation_context.py",
+    "addons/smart_core/core/native_relation_search.py",
+    "addons/smart_core/core/relation_action_authority.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_construction_core/models/core/payment_request.py"
   ],
   "environment": {
     "kind": "offline",
@@ -62,12 +68,18 @@
         "addons/smart_core/handlers/ui_contract_v2_projection.py",
         "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/native_onchange_spec.py",
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "addons/smart_construction_core/models/core/payment_request.py"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
   "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-  "next_exact_step": "Independently review the native differential and shared fact boundaries before starting IR-10."
+  "next_exact_step": "Verify admission Regressions and IR-10A/B isolated operation facts before external review. Keep the current relation search carrier."
 }

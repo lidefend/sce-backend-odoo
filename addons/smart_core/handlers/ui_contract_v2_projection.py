@@ -783,17 +783,19 @@ def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fie
     data = contract.get("dataContract") or {}
     values = dict(data.get("mainData") or {})
 
-    pending = draft_values.keys() & write_fields & occurrences.keys()
-    accepted = set()
+    origin = values
     status = source_status
-    while pending:
+
+    def permitted_fields(names):
         projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
-        hidden = {row["containerId"] for row in status.get("containerStatus") or []
-                  if row.get("visible") is False or row.get("disabled") is True}
-        permitted = {
-            name for name in pending
+        blocked = {
+            row["containerId"] for row in status.get("containerStatus") or []
+            if row.get("visible") is False or row.get("disabled") is True or row.get("readonly") is True
+        }
+        return {
+            name for name in names
             if any(
-                not hidden.intersection(path)
+                not blocked.intersection(path)
                 and projected[widget_id].get("auth") in {"edit", "admin"}
                 and projected[widget_id].get("visible") is True
                 and projected[widget_id].get("readonly") is False
@@ -801,37 +803,52 @@ def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fie
                 for widget_id, path in occurrences[name].items() if widget_id in projected
             )
         }
-        if not permitted:
-            break
+
+    def draft_status(names):
+        effective = {**origin, **{name: draft_values[name] for name in names}}
+        different = any(
+            name not in origin or type(origin[name]) is not type(effective[name])
+            or origin[name] != effective[name] for name in names
+        )
+        return effective, (
+            _evaluate_form_draft_status(contract, source_contract, effective)
+            if different else source_status
+        )
+
+    pending = draft_values.keys() & write_fields & occurrences.keys()
+    accepted = set()
+    while permitted := permitted_fields(pending):
         pending -= permitted
         accepted |= permitted
-        changed = {name: draft_values[name] for name in permitted
-                   if name not in values or type(values[name]) is not type(draft_values[name])
-                   or values[name] != draft_values[name]}
-        if changed:
-            values.update(changed)
-            status = _evaluate_form_draft_status(contract, source_contract, values)
+        values, status = draft_status(accepted)
+
+    # An accepted controller may revoke a peer or invalidate a dependency.
+    # Retractions are monotonic, so mutually dependent inputs cannot oscillate
+    # or re-enter the request after they have lost their qualification.
+    while (remaining := permitted_fields(accepted)) != accepted:
+        accepted = remaining
+        values, status = draft_status(accepted)
     return occurrences, values, status, accepted
 
 
-def admitted_form_draft_values(contract, source_contract, draft_values, write_fields):
-    """Return only draft inputs admitted by the effective native field occurrences."""
-    _, _, _, accepted = _resolve_form_draft_facts(
-        contract, source_contract, draft_values, write_fields,
-    )
-    return {name: value for name, value in draft_values.items() if name in accepted}
+def resolve_form_draft_facts(contract, source_contract, draft_values, write_fields):
+    """Return once-per-request facts and the subset of client input admitted by them."""
+    facts = _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields)
+    return facts, {name: value for name, value in draft_values.items() if name in facts[3]}
 
 
 def project_onchange_widget_status(
-    contract, source_contract, field_names, draft_values, write_fields, native_values=None,
+    contract, source_contract, field_names, draft_values, write_fields, native_values=None, *, draft_facts=None,
 ):
-    """Project returned widget states from admitted draft values and native output."""
-    occurrences, values, status, accepted = _resolve_form_draft_facts(
-        contract, source_contract, draft_values, write_fields,
-    )
-    if native_values:
-        values.update(native_values)
-        status = _evaluate_form_draft_status(contract, source_contract, values)
+    """Project widget state from admitted client input and authoritative native output."""
+    if draft_facts is None:
+        draft_facts = _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields)
+    occurrences, values, status, accepted = draft_facts
+    if native_values and any(
+        name not in values or type(values[name]) is not type(value) or values[name] != value
+        for name, value in native_values.items()
+    ):
+        status = _evaluate_form_draft_status(contract, source_contract, {**values, **native_values})
     projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
     selected = {}
     for name in sorted(field_names):

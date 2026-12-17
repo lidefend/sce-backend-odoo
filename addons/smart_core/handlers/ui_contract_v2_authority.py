@@ -204,6 +204,18 @@ def resolve_form_operation_entry(env, context):
     return entry
 
 
+def form_has_input_policy(env, model, view_id, context):
+    """Detect published form policy before choosing the narrow native path."""
+    if "ui.form.field.policy" not in env:
+        return False
+    from ..core.request_params import parse_positive_int
+
+    action_id, _ = parse_positive_int(context.get("active_action_id"), allow_empty=True)
+    return bool(env["ui.form.field.policy"].sudo()._effective_policies(
+        model, action_id=action_id or None, view_id=view_id, user=env.user,
+    ))
+
+
 def published_relation_create_scene_key(env, action_id, menu_id, relation, *, request_context=None):
     from ..delivery.runtime_route_authority import (
         published_native_scene_rows,

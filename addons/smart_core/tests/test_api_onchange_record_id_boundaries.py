@@ -25,7 +25,7 @@ class _Model:
         return True
 
     def check_field_access_rights(self, mode, names):
-        return names
+        return list(self._fields) if names is None else names
 
     def get_view(self, view_id=None, view_type="form"):
         return {"arch": "<form>" + "".join('<field name="%s"/>' % name for name in self._fields) + "</form>"}
@@ -185,10 +185,12 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         from unittest.mock import call
 
         projection = types.ModuleType("odoo.addons.smart_core.handlers.ui_contract_v2_projection")
-        projection.project_onchange_widget_status = lambda *args: ({}, {"name"})
-        projection.admitted_form_draft_values = lambda form, source, draft, fields: {
-            name: draft[name] for name in fields & draft.keys()
-        }
+        status = Mock(return_value=({}, {"name"}))
+        facts = object()
+        projection.project_onchange_widget_status = status
+        projection.resolve_form_draft_facts = lambda form, source, draft, fields: (
+            facts, {name: draft[name] for name in fields & draft.keys()},
+        )
 
         for persisted in (False, True):
             for response_format in ({}, {"include_v2_patch": True}, {"contract_version": "2.7.0"}):
@@ -230,6 +232,37 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
                     self.assertTrue(result["ok"], result)
                     self.assertEqual("unified_page_patch_v2" in result, bool(response_format))
                     self.assertEqual(model.default_get.mock_calls, [] if persisted else [call(["line_ids"])])
+                    if response_format:
+                        self.assertIs(status.call_args.kwargs["draft_facts"], facts)
+                    else:
+                        status.assert_not_called()
+                    status.reset_mock()
+
+    def test_static_occurrence_constraints_apply_without_page_authorization(self):
+        screens = {
+            "static_readonly": '<field name="amount" readonly="1"/>',
+            "static_hidden": '<field name="amount" invisible="True"/>',
+            "parent_hidden": '<group invisible="1"><field name="amount"/></group>',
+            "parent_disabled": '<group disabled="True"><field name="amount"/></group>',
+            "static_readonly_with_unrelated_modifier": (
+                '<field name="amount" readonly="1"/><field name="mode" invisible="mode == &quot;pay&quot;"/>'
+            ),
+        }
+        for case, arch in screens.items():
+            with self.subTest(case=case):
+                model = _Model()
+                model._fields = {"amount": _Field("float"), "mode": _Field("char")}
+                model.get_view = lambda **kwargs: {"arch": f"<form>{arch}</form>"}
+                model.onchange = Mock(return_value={})
+                handler = self.module.ApiOnchangeHandler(env=_Env({"x.model": model}), params={
+                    "model": "x.model", "values": {"amount": 42}, "changed_fields": ["amount"],
+                })
+                with patch.object(handler, "_read_onchange_authorization") as get_facts:
+                    result = handler.handle()
+                self.assertTrue(result["ok"], result)
+                self.assertEqual(result["data"]["applied_fields"], [])
+                model.onchange.assert_not_called()
+                get_facts.assert_not_called()
 
     def test_invalid_native_line_identity_rejects_the_whole_response(self):
         model = _OnchangeModel()

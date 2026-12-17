@@ -215,6 +215,33 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                 else:
                     self.assertEqual(len(ordinary["native"]), 1, "expected a real native onchange")
 
+    def test_installed_relation_business_domain_matches_native_onchange(self):
+        from odoo.addons.smart_core.core.native_relation_context import (
+            NativeRelationContextError, NativeRelationDraftContextRequired,
+            resolve_relation_business_domain,
+        )
+        from odoo.addons.smart_core.core.project_context import record_in_business_scope
+
+        parent = self.env["payment.request"].with_user(self.finance)
+        for direction in ("pay", "receive"):
+            draft = {"type": direction, "project_id": self.project.id, "contract_id": False}
+            native = parent.new(draft)._onchange_type_set_contract_domain()["domain"]
+            for name in ("contract_id", "settlement_id"):
+                subset = {key: draft[key] for key in parent._relation_query_dependencies(name)}
+                actual = resolve_relation_business_domain(
+                    parent, name, subset, subset.keys(), {}, parent.env.context, record_in_business_scope,
+                )
+                self.assertEqual(actual, native[name], (direction, name))
+        with self.assertRaises(NativeRelationDraftContextRequired):
+            resolve_relation_business_domain(
+                parent, "contract_id", {"type": "receive"}, set(), {}, parent.env.context, record_in_business_scope,
+            )
+        with self.assertRaises(NativeRelationContextError):
+            resolve_relation_business_domain(
+                parent, "settlement_id", {"contract_id": True}, {"contract_id"}, {},
+                parent.env.context, record_in_business_scope,
+            )
+
     def test_installed_intent_registry_and_actor_catalog(self):
         actor = self.env["payment.request"].with_user(self.finance).env
         registry = handlers_for_env(actor)

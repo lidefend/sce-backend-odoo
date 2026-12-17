@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool, parse_positive_int
 from ..core.native_operation_proxy import NativeOperationProxy
-from ..core.native_onchange_spec import build_native_onchange_spec, normalize_native_onchange_values, initialize_native_child, onchange_native_child, NativeOnchangeSpecError
+from ..core.native_onchange_spec import build_native_onchange_spec, native_form_input_occurrences, normalize_native_onchange_values, initialize_native_child, onchange_native_child, NativeOnchangeSpecError
 from ..core.draft_feedback import (
     CAPABILITY as FEEDBACK_DRAFT_CAPABILITY,
     DraftFeedbackError,
@@ -580,41 +580,46 @@ class ApiOnchangeHandler(BaseIntentHandler):
                     return self._err(404, "record not found")
                 native_operation.require_record_access(env_model, "read")
             child_request = "child_initialization" in params or "child_onchange" in params
-            native_view = None
-            form_authorization = bool(view_id and not child_request)
-            if child_request or form_authorization:
-                fields_spec, native_view = build_native_onchange_spec(env_model, view_id=view_id or None, include_root=True)
-            else:
-                fields_spec = build_native_onchange_spec(env_model, view_id=view_id or None)
+            fields_spec, native_view, effective_view_id = build_native_onchange_spec(
+                env_model, view_id=view_id or None, include_view_id=True,
+            )
             if any(name not in fields_spec or name not in values for name in changed_fields):
                 raise NativeOnchangeSpecError("changed field absent from view or values")
             env_model.check_field_access_rights("read", list(values))
             authority = None
+            draft_facts = None
             applied_fields = changed_fields
             fields_with_modifiers = set()
-            if form_authorization:
-                from ..core.native_relation_context import relation_fields
-                from .ui_contract_v2_projection import admitted_form_draft_values, project_onchange_widget_status
+            if not child_request:
+                eligible, fields_with_modifiers = native_form_input_occurrences(native_view)
+                operation = "write" if record_id else "create"
+                native_operation.require_model_access(env_model, operation)
+                if record_id:
+                    native_operation.require_record_access(env_model, "write")
+                write_fields = set(env_model.check_field_access_rights("write", None) or ())
+                admitted = {
+                    name: value for name, value in values.items()
+                    if name in eligible and name in fields_spec and name in write_fields
+                    and name != "id" and not getattr(env_model._fields[name], "readonly", False)
+                }
+                # Policy overlays can exist even on forms with entirely static native XML.
+                from .ui_contract_v2_authority import form_has_input_policy
 
-                fields_with_modifiers = {
-                    node.get("name")
-                    for _, node in relation_fields(native_view)
-                    if any(
-                        (node.get(marker) or "").strip().lower() not in {"", "true", "false", "0", "1"}
-                        for marker in ("readonly", "invisible", "required")
-                    )
-                } & fields_spec.keys()
-                if fields_with_modifiers:
-                    authority = self._read_onchange_authorization(env_model, params, view_id)
+                if admitted and (fields_with_modifiers or form_has_input_policy(getattr(env_model, "env", self.env), model, effective_view_id, context)):
+                    if not effective_view_id:
+                        raise NativeOnchangeSpecError("effective form identity unavailable")
+                    from .ui_contract_v2_projection import resolve_form_draft_facts
+
+                    authority = self._read_onchange_authorization(env_model, params, effective_view_id)
                     form, source, write_fields = authority
-                    native_input = admitted_form_draft_values(form, source, values, write_fields)
-                    applied_fields = [name for name in changed_fields if name in native_input]
-                    if not record_id and applied_fields:
-                        # An existing native onchange initializes its untouched
-                        # fields from its origin. An unsaved record has no
-                        # origin, and a non-first call does not fetch defaults.
-                        untouched = fields_spec.keys() - native_input.keys()
-                        native_input.update(env_model.default_get(sorted(untouched)))
+                    draft_facts, admitted = resolve_form_draft_facts(form, source, admitted, write_fields)
+                applied_fields = [name for name in changed_fields if name in admitted]
+                native_input = dict(admitted)
+                if authority and not record_id and applied_fields:
+                    # The new record has no origin and a non-first onchange
+                    # does not obtain server defaults for omitted fields.
+                    untouched = fields_spec.keys() - admitted.keys()
+                    native_input.update(env_model.default_get(sorted(untouched)))
             if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")
@@ -623,11 +628,11 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 operation = initialize_native_child if "child_initialization" in params else onchange_native_child
                 block = params["child_initialization"] if "child_initialization" in params else params["child_onchange"]
                 env_model, onchange_result = operation(env_model, values, fields_spec, block, record_id, view=native_view)
-            elif authority and changed_fields and not applied_fields:
+            elif changed_fields and not applied_fields:
                 onchange_result = {}
             else:
                 onchange_result = env_model.onchange(
-                    native_input if authority else values, applied_fields, fields_spec,
+                    native_input, applied_fields, fields_spec,
                 )
         except NativeOnchangeSpecError:
             return self._onchange_error(422, "ONCHANGE_SPEC_INVALID", "字段联动声明不完整或无效")
@@ -662,25 +667,23 @@ class ApiOnchangeHandler(BaseIntentHandler):
             modifiers_patch[field_name] = prev
 
         authorized_status = None
-        if form_authorization:
+        if not child_request:
             modifiers_patch = {name: markers for name, markers in modifiers_patch.items() if name in fields_spec}
             fields_with_modifiers.update(
                 name for name, markers in modifiers_patch.items()
                 if any(marker in markers for marker in ("readonly", "invisible", "required"))
             )
-            if fields_with_modifiers:
-                try:
-                    form, source, write_fields = authority or self._read_onchange_authorization(
-                        env_model, params, view_id,
-                    )
-                    verified_facts = {
-                        name: value for name, value in patch.items() if name in fields_spec and name != "id"
-                    } if authority else None
-                    authorized_status, _ = project_onchange_widget_status(
-                        form, source, fields_with_modifiers, values, write_fields, verified_facts,
-                    )
-                except (AccessError, MissingError):
-                    return self._onchange_error(403, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE", "当前表单授权已不可用，请重新加载")
+            if authority and fields_with_modifiers and self._wants_v2_patch(params):
+                from .ui_contract_v2_projection import project_onchange_widget_status
+
+                form, source, write_fields = authority
+                verified_facts = {
+                    name: value for name, value in patch.items() if name in fields_spec and name != "id"
+                }
+                authorized_status, _ = project_onchange_widget_status(
+                    form, source, fields_with_modifiers, values, write_fields, verified_facts,
+                    draft_facts=draft_facts,
+                )
 
         response = {
             "ok": True,

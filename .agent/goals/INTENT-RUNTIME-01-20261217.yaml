@@ -4,12 +4,12 @@ goal:
   title: Decouple native onchange input admission from response formatting
   status: active
   formal_product_layer: P0
-  supporting_layers: [P4]
+  supporting_layers: [P1, P4]
   layer_target: Intent runtime admission and evidence
   module: [smart_core, smart_construction_core]
   standard_vs_user_specific: platform
   baseline:
     branch: main
     full_sha: c340c7540ccc687849346b7c46a1c4aa51f2f125
-  objective: Compare native execution and share existing entry and draft authority in the request.
-  exclusions: [relation search migration, merge, deployment, release qualification, budget changes]
+  objective: Verify shared onchange admission and native relationship operation facts.
+  exclusions: [production relation search switch, merge, deployment, release qualification, budget changes]

@@ -2757,6 +2757,27 @@ class PaymentRequest(models.Model):
             if float_compare(unpaid, 0.0, precision_rounding=rounding) == 1:
                 raise ValidationError(_("付款/收款未结清，无法完成。"))
 
+    def _contract_domain_for_payment_request(self):
+        self.ensure_one()
+        expected_type = "in" if self.type == "pay" else "out"
+        domain = [("type", "=", expected_type)]
+        if self.project_id:
+            domain.append(("project_id", "=", self.project_id.id))
+        return domain
+
+    def _relation_query_dependencies(self, field_name):
+        return {
+            "contract_id": ("type", "project_id"),
+            "settlement_id": ("type", "project_id", "contract_id"),
+        }.get(field_name, ())
+
+    def _relation_query_business_domain(self, field_name):
+        if field_name == "contract_id":
+            return self._contract_domain_for_payment_request()
+        if field_name == "settlement_id":
+            return self._settlement_domain_for_payment_request()
+        return []
+
     def _settlement_domain_for_payment_request(self):
         self.ensure_one()
         settlement_type = "in" if self.type == "receive" else "out"
@@ -2811,10 +2832,7 @@ class PaymentRequest(models.Model):
     def _onchange_type_set_contract_domain(self):
         domain = {}
         expected_contract_type = "in" if self.type == "pay" else "out"
-        contract_domain = [("type", "=", expected_contract_type)]
-        if self.project_id:
-            contract_domain.append(("project_id", "=", self.project_id.id))
-        domain["contract_id"] = contract_domain
+        domain["contract_id"] = self._contract_domain_for_payment_request()
         for record in self:
             if record.contract_id and record.contract_id.type != expected_contract_type:
                 record.contract_id = False
