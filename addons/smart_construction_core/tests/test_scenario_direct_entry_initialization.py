@@ -6635,9 +6635,6 @@ class TestScenarioDirectInitialization(TransactionCase):
         finance_user_group = self.env.ref(
             'smart_construction_core.group_sc_cap_finance_user'
         )
-        funding_read_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_project_funding_read'
-        )
         Users = self.env['res.users'].sudo().with_context(
             no_reset_password=True
         )
@@ -6662,7 +6659,6 @@ class TestScenarioDirectInitialization(TransactionCase):
                 base_group
                 | non_customer_data_group
                 | finance_user_group
-                | funding_read_group
             ).ids)],
         })
 
@@ -6835,6 +6831,70 @@ class TestScenarioDirectInitialization(TransactionCase):
                 })],
             })
             baseline.action_activate()
+            with self.assertRaises(AccessError):
+                payment.with_user(payment_actor).read(['amount'])
+            zero_payment = Payment.with_company(company).create({
+                'name': 'APPROVAL-DEFAULT-PAYMENT-ZERO',
+                'type': 'pay',
+                'project_id': payment_project.id,
+                'partner_id': partner.id,
+                'contract_id': contract.id,
+                'amount': 0.0,
+                'state': 'draft',
+            })
+            with self.assertRaises(UserError) as zero_amount_blocked:
+                zero_payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                ).action_submit()
+            self.assertNotIsInstance(
+                zero_amount_blocked.exception,
+                AccessError,
+            )
+            self.assertIn(
+                '申请金额必须大于 0。',
+                str(zero_amount_blocked.exception),
+            )
+            self.assertEqual(zero_payment.state, 'draft')
+            over_cap_payment = Payment.with_company(company).create({
+                'name': 'APPROVAL-DEFAULT-PAYMENT-OVER-CAP',
+                'type': 'pay',
+                'project_id': payment_project.id,
+                'partner_id': partner.id,
+                'contract_id': contract.id,
+                'amount': 1200.0,
+                'state': 'draft',
+            })
+            funding_advisory = next(
+                row
+                for row in over_cap_payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                )._collect_payment_advisories('submit')
+                if row['reason_code'] == 'P0_PAYMENT_FUNDING_CAP_EXCEEDED'
+            )
+            redacted_funding_message = (
+                '本次申请将超过项目资金基准上限，'
+                '请核对申请金额或项目资金安排。'
+            )
+            self.assertIn(
+                redacted_funding_message,
+                funding_advisory['message'],
+            )
+            self.assertEqual(
+                funding_advisory['reasons'],
+                [redacted_funding_message],
+            )
+            funding_feedback = json.dumps(
+                funding_advisory,
+                ensure_ascii=False,
+            )
+            self.assertNotIn('1,200', funding_feedback)
+            self.assertNotIn('1200', funding_feedback)
+            self.assertNotIn('1,000', funding_feedback)
+            self.assertNotIn('1000', funding_feedback)
             payment.with_user(
                 payment_actor
             ).with_company(company).with_context(

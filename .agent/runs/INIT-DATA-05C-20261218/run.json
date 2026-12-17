@@ -1,11 +1,12 @@
 {
   "schema_version": 2,
-  "baseline_sha": "386bc0f61668e632c991beb32de04f0282bb3efa",
+  "baseline_sha": "3cfdf15cb2862f4dfea7a88682a5f8ee755e7759",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/INIT-DATA-05C-20261218.yaml",
     ".agent/runs/INIT-DATA-05C-20261218/run.json",
     "docs/ops/iterations/init_data_05c_20261218.md",
+    "addons/smart_construction_core/models/core/payment_request.py",
     "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
@@ -70,6 +71,7 @@
       "target": "verify.product.fact_closure.orm",
       "kind": "runtime",
       "inputs": [
+        "addons/smart_construction_core/models/core/payment_request.py",
         "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
@@ -160,7 +162,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the completed INIT-DATA-05C-R1 consumer fixes, push them to PR #1286 through the governed entrypoint, and wait for the new exact-head required checks.",
+  "next_exact_step": "Commit and push the isolated payment-request submission fix to PR #1286, then wait for the new exact-head required checks and backend iteration closure.",
   "id": "INIT-DATA-05C-20261218",
   "branch": "feature/init-data-05c-diagnosis-convergence-20261218",
   "status": "verification_pending",

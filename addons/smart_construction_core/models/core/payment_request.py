@@ -3,7 +3,7 @@ import logging
 import re
 from decimal import Decimal, ROUND_HALF_UP
 
-from odoo import _, api, fields, models
+from odoo import _, SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, ValidationError, UserError
 from odoo.tools.float_utils import float_compare
 
@@ -16,6 +16,20 @@ _FUNDING_BINDING_TOKEN = object()
 _TERMINAL_CASH_SOURCE_CLAIM_TOKEN = object()
 _DETAIL_AMOUNT_SYNC_TOKEN = object()
 _AUTOMATIC_APPROVAL_TOKEN = object()
+_PAYMENT_AMOUNT_REDACTED_MESSAGES = {
+    "PAYMENT_DETAIL_AMOUNT_INCONSISTENT": (
+        "申请金额与付款申请明细合计不一致，请核对后再提交。"
+    ),
+    "P0_PAYMENT_FUNDING_CAP_EXCEEDED": (
+        "本次申请将超过项目资金基准上限，请核对申请金额或项目资金安排。"
+    ),
+    "P0_PAYMENT_OVER_BALANCE": (
+        "付款申请金额超过当前可用额度，请核对申请依据或申请金额。"
+    ),
+    "P0_MATERIAL_PAYMENT_OVER_BALANCE": (
+        "本次申请超过材料结算剩余可申请金额，请核对申请金额或结算余额。"
+    ),
+}
 
 PAYMENT_REQUEST_DOCUMENT_STATE_LABELS = {
     "-1": "已作废",
@@ -985,23 +999,36 @@ class PaymentRequest(models.Model):
 
     def _check_detail_amount_consistency(self):
         for record in self.filtered(lambda row: row.type == "pay"):
-            lines = record._active_payment_detail_lines()
+            business_record = record.sudo()
+            lines = business_record._active_payment_detail_lines()
             if not lines:
                 continue
-            record._check_payment_detail_lines_valid()
-            total = record._payment_detail_amount_total()
-            currency = record.currency_id or record.env.company.currency_id
+            business_record._check_payment_detail_lines_valid()
+            total = business_record._payment_detail_amount_total()
+            currency = (
+                business_record.currency_id
+                or business_record.env.company.currency_id
+            )
             rounding = currency.rounding if currency else 0.01
-            if float_compare(record.amount or 0.0, total, precision_rounding=rounding) != 0:
+            if float_compare(
+                business_record.amount or 0.0,
+                total,
+                precision_rounding=rounding,
+            ) != 0:
+                detailed_message = _(
+                    "申请金额 %(amount)s 必须与付款申请明细合计 %(detail)s 一致；"
+                    "请调整明细后再继续。"
+                ) % {
+                    "amount": business_record._format_detail_amount(
+                        business_record.amount
+                    ),
+                    "detail": business_record._format_detail_amount(total),
+                }
                 raise ValidationError(
-                    _(
-                        "申请金额 %(amount)s 必须与付款申请明细合计 %(detail)s 一致；"
-                        "请调整明细后再继续。"
+                    record._payment_amount_feedback_message(
+                        "PAYMENT_DETAIL_AMOUNT_INCONSISTENT",
+                        detailed_message,
                     )
-                    % {
-                        "amount": record._format_detail_amount(record.amount),
-                        "detail": record._format_detail_amount(total),
-                    }
                 )
 
     def _check_proposed_detail_amount(self, amount):
@@ -1865,12 +1892,15 @@ class PaymentRequest(models.Model):
                 "P0_PAYMENT_FUNDING_CAP_EXCEEDED",
                 f"项目[{project.display_name}]",
                 "提交付款申请",
-                reasons=[
-                    _("付款申请金额累计超出资金基准上限"),
-                    _("已提交/审批金额：%(used)s") % {"used": used},
-                    _("本次申请：%(amount)s") % {"amount": amount},
-                    _("资金上限：%(cap)s") % {"cap": cap},
-                ],
+                reasons=self._payment_amount_feedback_items(
+                    "P0_PAYMENT_FUNDING_CAP_EXCEEDED",
+                    [
+                        _("付款申请金额累计超出资金基准上限"),
+                        _("已提交/审批金额：%(used)s") % {"used": used},
+                        _("本次申请：%(amount)s") % {"amount": amount},
+                        _("资金上限：%(cap)s") % {"cap": cap},
+                    ],
+                ),
                 hints=["请调整付款金额或项目资金基准后再提交付款申请"],
             )
 
@@ -1947,7 +1977,8 @@ class PaymentRequest(models.Model):
             )
         ):
             return
-        payments = self.filtered(lambda record: record.type == "pay")
+        business_self = self.sudo()
+        payments = business_self.filtered(lambda record: record.type == "pay")
         groups = {}
         evaluation_cache = (
             evaluation_cache if isinstance(evaluation_cache, dict) else {}
@@ -2324,13 +2355,45 @@ class PaymentRequest(models.Model):
             return True
         return self._get_bool_param("sc.payment.force_block.%s" % code.lower(), False)
 
+    def _can_view_payment_amount_details(self):
+        return (
+            self.env.uid == SUPERUSER_ID
+            or self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_project_funding_read"
+            )
+        )
+
+    def _payment_amount_feedback_message(self, reason_code, detailed_message):
+        code = str(reason_code or "").strip().upper()
+        if (
+            self._can_view_payment_amount_details()
+            or code not in _PAYMENT_AMOUNT_REDACTED_MESSAGES
+        ):
+            return detailed_message
+        return _(_PAYMENT_AMOUNT_REDACTED_MESSAGES[code])
+
+    def _payment_amount_feedback_items(self, reason_code, detailed_items):
+        items = [str(item) for item in (detailed_items or []) if str(item or "").strip()]
+        code = str(reason_code or "").strip().upper()
+        if (
+            self._can_view_payment_amount_details()
+            or code not in _PAYMENT_AMOUNT_REDACTED_MESSAGES
+        ):
+            return items
+        return [_(_PAYMENT_AMOUNT_REDACTED_MESSAGES[code])] if items else []
+
     def _payment_advisory(self, reason_code, message, suggested_action="", reasons=None, hints=None):
         code = str(reason_code or "BUSINESS_RULE_FAILED").strip().upper()
         return {
             "reason_code": code,
-            "message": str(message or code),
+            "message": str(
+                self._payment_amount_feedback_message(
+                    code,
+                    str(message or code),
+                )
+            ),
             "suggested_action": str(suggested_action or ""),
-            "reasons": [str(item) for item in (reasons or []) if str(item or "").strip()],
+            "reasons": self._payment_amount_feedback_items(code, reasons),
             "hints": [str(item) for item in (hints or []) if str(item or "").strip()],
             "force_block_enabled": code in {
                 "P0_MATERIAL_SETTLEMENT_NOT_CONFIRMED",
@@ -2414,6 +2477,7 @@ class PaymentRequest(models.Model):
 
     def _collect_payment_advisories(self, action_name, evaluation_cache=None):
         self.ensure_one()
+        business_record = self.sudo()
         action_key = str(action_name or "").strip().lower()
         advisories = []
         if action_key == "submit":
@@ -2470,20 +2534,30 @@ class PaymentRequest(models.Model):
                 )
             )
         for check in (
-            lambda: self._check_project_lifecycle(self.project_id, action_key),
-            lambda: self._check_settlement_state(self.settlement_id),
-            lambda: self._check_project_funding_gate(
-                self.project_id,
-                self.amount,
+            lambda: business_record._check_project_lifecycle(
+                business_record.project_id, action_key
+            ),
+            lambda: business_record._check_settlement_state(
+                business_record.settlement_id
+            ),
+            lambda: business_record._check_project_funding_gate(
+                business_record.project_id,
+                business_record.amount,
                 exclude_ids=self.ids,
                 evaluation_cache=evaluation_cache,
             ),
-            lambda: self._check_settlement_remaining_amount(evaluation_cache=evaluation_cache),
-            self._check_material_settlement_remaining_amount,
-            self._check_material_settlement_balance_risk,
-            lambda: self._check_not_overpay_settlement(evaluation_cache=evaluation_cache),
-            self._check_settlement_consistency,
-            lambda: self._check_settlement_compliance_or_raise(strict=False),
+            lambda: business_record._check_settlement_remaining_amount(
+                evaluation_cache=evaluation_cache
+            ),
+            business_record._check_material_settlement_remaining_amount,
+            business_record._check_material_settlement_balance_risk,
+            lambda: business_record._check_not_overpay_settlement(
+                evaluation_cache=evaluation_cache
+            ),
+            business_record._check_settlement_consistency,
+            lambda: business_record._check_settlement_compliance_or_raise(
+                strict=False
+            ),
         ):
             try:
                 check()
@@ -3107,7 +3181,10 @@ class PaymentRequest(models.Model):
                     "P0_PAYMENT_OVER_BALANCE",
                     f"付款申请[{rec.display_name}]",
                     "提交/审批付款申请",
-                    reasons=[f"结算单剩余额度不足（剩余额度：{payable}）"],
+                    reasons=self._payment_amount_feedback_items(
+                        "P0_PAYMENT_OVER_BALANCE",
+                        [f"结算单剩余额度不足（剩余额度：{payable}）"],
+                    ),
                     hints=["请先调整结算金额或降低付款金额"],
                 )
             if float_compare(amount, payable, precision_rounding=precision) == 1:
@@ -3115,7 +3192,10 @@ class PaymentRequest(models.Model):
                     "P0_PAYMENT_OVER_BALANCE",
                     f"付款申请[{rec.display_name}]",
                     "提交/审批付款申请",
-                    reasons=[f"申请金额 {amount} 超过结算单剩余额度 {payable}"],
+                    reasons=self._payment_amount_feedback_items(
+                        "P0_PAYMENT_OVER_BALANCE",
+                        [f"申请金额 {amount} 超过结算单剩余额度 {payable}"],
+                    ),
                     hints=["请降低付款金额或拆分付款申请"],
                 )
 
@@ -3136,7 +3216,10 @@ class PaymentRequest(models.Model):
                         "P0_PAYMENT_OVER_BALANCE",
                         f"付款申请[{rec.display_name}]",
                         "提交/审批付款申请",
-                        reasons=[f"付款金额 {amount} 超出结算单可付余额 {payable}"],
+                        reasons=self._payment_amount_feedback_items(
+                            "P0_PAYMENT_OVER_BALANCE",
+                            [f"付款金额 {amount} 超出结算单可付余额 {payable}"],
+                        ),
                         hints=["请降低付款金额或先调整结算单余额"],
                     )
                 continue
@@ -3157,7 +3240,13 @@ class PaymentRequest(models.Model):
                         "P0_PAYMENT_OVER_BALANCE",
                         f"付款申请[{rec.display_name}]",
                         "提交/审批付款申请",
-                        reasons=[f"明细结算单[{settlement.display_name}]付款金额 {amount} 超出可付余额 {payable}"],
+                        reasons=self._payment_amount_feedback_items(
+                            "P0_PAYMENT_OVER_BALANCE",
+                            [
+                                f"明细结算单[{settlement.display_name}]付款金额 "
+                                f"{amount} 超出可付余额 {payable}"
+                            ],
+                        ),
                         hints=["请降低付款金额或先调整结算单余额"],
                     )
 
@@ -3220,7 +3309,10 @@ class PaymentRequest(models.Model):
                     "P0_MATERIAL_PAYMENT_OVER_BALANCE",
                     f"付款申请[{rec.display_name}]",
                     "提交/审批材料付款申请",
-                    reasons=[f"材料结算剩余可申请金额不足（剩余：{payable}）"],
+                    reasons=self._payment_amount_feedback_items(
+                        "P0_MATERIAL_PAYMENT_OVER_BALANCE",
+                        [f"材料结算剩余可申请金额不足（剩余：{payable}）"],
+                    ),
                     hints=[_("请先撤销多余付款申请或调整本次申请金额")],
                 )
             if float_compare(amount, payable, precision_rounding=precision) == 1:
@@ -3228,7 +3320,13 @@ class PaymentRequest(models.Model):
                     "P0_MATERIAL_PAYMENT_OVER_BALANCE",
                     f"付款申请[{rec.display_name}]",
                     "提交/审批材料付款申请",
-                    reasons=[f"本次申请金额 {amount} 超过材料结算剩余可申请金额 {payable}"],
+                    reasons=self._payment_amount_feedback_items(
+                        "P0_MATERIAL_PAYMENT_OVER_BALANCE",
+                        [
+                            f"本次申请金额 {amount} 超过材料结算剩余可申请金额 "
+                            f"{payable}"
+                        ],
+                    ),
                     hints=[_("请降低付款金额或拆分到后续付款申请")],
                 )
 
@@ -3281,10 +3379,11 @@ class PaymentRequest(models.Model):
     def _check_submission_prerequisites(self):
         """Read-only prerequisites shared by preview and the locked submit action."""
         for rec in self:
+            business_record = rec.sudo()
             # Native detail validation owns its exception class and message.
-            rec._check_detail_amount_consistency()
+            business_record._check_detail_amount_consistency()
             blocking = [
-                row for row in rec._workflow_business_blockers(
+                row for row in business_record._workflow_business_blockers(
                     {"submit"}, include_advisories=False, include_detail=False
                 )
                 if row.get("blocking") is True
@@ -3305,6 +3404,7 @@ class PaymentRequest(models.Model):
     ):
         """Model-owned availability facts shared by contract and execution."""
         self.ensure_one()
+        business_record = self.sudo()
         keys = {str(key or "").strip() for key in (action_keys or {"submit", "approve", "done"})}
         gates = []
 
@@ -3314,7 +3414,12 @@ class PaymentRequest(models.Model):
                 return
             gates.append({
                 "reasonCode": str(code or "").strip() or "PAYMENT_BUSINESS_RULE_FAILED",
-                "message": str(message or "").strip() or "付款申请当前不可执行。",
+                "message": str(
+                    self._payment_amount_feedback_message(
+                        code,
+                        str(message or "").strip() or "付款申请当前不可执行。",
+                    )
+                ),
                 "actionKeys": action_keys,
                 "blocking": bool(blocking),
                 "severity": severity,
@@ -3323,14 +3428,14 @@ class PaymentRequest(models.Model):
         if keys & {"submit", "approve"}:
             if include_detail:
                 try:
-                    self._check_detail_amount_consistency()
+                    business_record._check_detail_amount_consistency()
                 except (UserError, ValidationError) as exc:
                     add("PAYMENT_DETAIL_AMOUNT_INCONSISTENT", str(exc), {"submit", "approve"})
-            if not self.project_id:
+            if not business_record.project_id:
                 add("PAYMENT_MISSING_PROJECT", "付款/收款申请必须关联项目。", {"submit", "approve"})
-            if (self.amount or 0.0) <= 0:
+            if (business_record.amount or 0.0) <= 0:
                 add("PAYMENT_INVALID_AMOUNT", "申请金额必须大于 0。", {"submit", "approve"})
-            if not self._has_payment_basis():
+            if not business_record._has_payment_basis():
                 add(
                     "PAYMENT_MISSING_BASIS",
                     "请先选择关联合同或结算单后再提交付款/收款申请。",
@@ -3338,20 +3443,20 @@ class PaymentRequest(models.Model):
                 )
 
         if "submit" in keys:
-            if self.state not in ("draft", "rejected"):
+            if business_record.state not in ("draft", "rejected"):
                 add(
                     "PAYMENT_SUBMIT_STATE_INVALID",
                     "只有草稿或已驳回的付款/收款申请可以提交审批。",
                     {"submit"},
                 )
-            guidance = self._native_submit_action_guidance()
+            guidance = business_record._native_submit_action_guidance()
             if guidance.get("blocking"):
                 add(
                     guidance.get("reason_code") or "PAYMENT_SUBMIT_BLOCKED",
                     guidance.get("message"),
                     {"submit"},
                 )
-            canceled_settlements = self._linked_settlement_orders().filtered(
+            canceled_settlements = business_record._linked_settlement_orders().filtered(
                 lambda settlement: settlement.state == "cancel"
             )
             if canceled_settlements:
@@ -3362,10 +3467,13 @@ class PaymentRequest(models.Model):
                     ),
                     {"submit"},
                 )
-            if self.contract_id and self.contract_id.state == "cancel":
+            if (
+                business_record.contract_id
+                and business_record.contract_id.state == "cancel"
+            ):
                 add("PAYMENT_CONTRACT_CANCELLED", "关联合同已取消，不能提交付款/收款申请。", {"submit"})
             try:
-                self._check_material_settlement_remaining_amount()
+                business_record._check_material_settlement_remaining_amount()
             except (UserError, ValidationError) as exc:
                 text = str(exc)
                 matched = re.search(r"\[SC_GUARD:([A-Z0-9_]+)\]", text)
@@ -3377,7 +3485,7 @@ class PaymentRequest(models.Model):
 
         if include_advisories and keys & {"submit", "approve"} and self.type == "pay":
             for action_key in sorted(keys & {"submit", "approve"}):
-                for advisory in self._collect_payment_advisories(action_key):
+                for advisory in business_record._collect_payment_advisories(action_key):
                     add(
                         advisory.get("reason_code"),
                         advisory.get("message"),
@@ -3427,13 +3535,13 @@ class PaymentRequest(models.Model):
             evaluation_cache=funding_evaluation_cache
         )
         for rec in self:
-            before = rec._snapshot_audit_payload()
+            submitted = rec.sudo()
+            before = submitted._snapshot_audit_payload()
             # The action has already enforced submit capability, record readability,
             # business scope and all business guards.  Keep the authoritative state
             # change, audit and tier initialization in one elevated service segment;
             # sudo mode preserves the initiating uid while avoiding a post-transition
             # record-rule intersection from breaking the approved workflow action.
-            submitted = rec.sudo()
             transition_values = {"state": "submit", "reject_reason": False}
             if rec.type == "pay" and not rec.funding_baseline_id:
                 binding = rec._optional_funding_baseline_binding()
