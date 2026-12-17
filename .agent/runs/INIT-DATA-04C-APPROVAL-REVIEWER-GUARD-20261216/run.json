@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "4ed02411ca8d52acb9815d4d527372f8ee625b0b",
+  "baseline_sha": "fb9f1d9991add5466f95bdba64d96a703f807372",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216.yaml",
@@ -304,7 +304,7 @@
     "source_scope": "current dirty candidate"
   },
   "blockers": [],
-  "next_exact_step": "Push source commit ee7e40eccfe2d395b31d2652b4a70e5558ad5b05 and its metadata binding through the governed PR #1277 entry; keep main synchronization and merge blocked.",
+  "next_exact_step": "Push merged candidate 7126dd4258f8d3c66cc94ec1b1096a4fb7fdb90b through the governed PR #1277 entry, then read exact-head remote checks and merge only after all required gates succeed.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

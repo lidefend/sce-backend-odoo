@@ -559,11 +559,29 @@ INIT-DATA-04D-06 implementation and audit records are bound to source commit
 `429b8089686b5a6b7dd63638fe11915602b0e778`. Publication still runs the
 governed clean-HEAD preflight before updating PR #1277.
 
+## Mainline integration merge
+
+- Merged exact main `fb9f1d9991add5466f95bdba64d96a703f807372` into the
+  published branch with governed merge mode; merge commit
+  `7126dd4258f8d3c66cc94ec1b1096a4fb7fdb90b` preserves the original branch and
+  main as parents.
+- Conflict resolution preserved both histories. The only code conflicts were
+  the assembled-contract cache version and pin in `ui_contract_v2.py` and its
+  guard. The merged cache version advances to `v281`, with a recomputed digest
+  for the merged assembly inputs (`8c934641...`).
+- Complexity, split-plan and component-driver generated reports were regenerated
+  from the merged source. `make verify.unified_page_contract.v2.assembler` and
+  `make ci.local.iteration` passed on the merge candidate; bundle ORM receipt is
+  `.runtime/test-baseline/1797506035131584716/receipt.json`.
+
+Remote exact-head checks remain the final integration gate after pushing this
+merged candidate.
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
 | Batch acceptance | 03R retained; 04B-R2 and 04D-R corrected; 04D-05 fact-authority correction and D-01–D-12 verified on core/bundle installs; exact-head PR CI pending |
-| Mainline integration | Not started |
+| Mainline integration | Exact main `fb9f1d999` merged locally in `7126dd425`; local merged-candidate checks passed; exact-head remote checks pending |
 | Deployment | Not run |
 | User acceptance | Not started |
