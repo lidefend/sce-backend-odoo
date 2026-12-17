@@ -769,6 +769,15 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: intent_runtime_first_batch
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:local.test.test :: intent_runtime_first_batch/smart_construction_core:TestIntentRuntimeFirstBatch'
+  reason: The existing disposable ORM lane selects the class or affected methods explicitly.
+    This entry does not expand the scheduled or pull request test matrix.
+  review_by: '2026-12-31'
 - group: intent_surface_coverage_gate
   kind: odoo_tag
   status: unwired

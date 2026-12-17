@@ -1734,7 +1734,8 @@
         "addons/smart_construction_core/tests/test_intent_runtime_first_batch.py"
       ],
       "owner": "construction-product",
-      "evidence": []
+      "evidence": [],
+      "disposition": "class-selected"
     },
     {
       "group": "intent_surface_coverage_gate",
