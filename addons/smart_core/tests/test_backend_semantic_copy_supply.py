@@ -50,6 +50,18 @@ def _ensure_stub_packages():
         types.ModuleType("odoo.addons.smart_core.delivery"),
     )
     delivery_pkg.__path__ = [str(ADDONS_ROOT / "smart_core/delivery")]
+    construction_pkg = sys.modules.setdefault(
+        "odoo.addons.smart_construction_core",
+        types.ModuleType("odoo.addons.smart_construction_core"),
+    )
+    construction_pkg.__path__ = [str(ADDONS_ROOT / "smart_construction_core")]
+    construction_services = sys.modules.setdefault(
+        "odoo.addons.smart_construction_core.services",
+        types.ModuleType("odoo.addons.smart_construction_core.services"),
+    )
+    construction_services.__path__ = [
+        str(ADDONS_ROOT / "smart_construction_core/services")
+    ]
     sys.modules.setdefault("odoo.exceptions", types.ModuleType("odoo.exceptions"))
     sys.modules["odoo.exceptions"].AccessError = type("AccessError", (Exception,), {})
 
@@ -84,6 +96,10 @@ _load_module(
 PRODUCT_POLICY_CATALOG_SYNC_SERVICE = _load_module(
     "odoo.addons.smart_core.delivery.product_policy_catalog_sync_service",
     "addons/smart_core/delivery/product_policy_catalog_sync_service.py",
+)
+_load_module(
+    "odoo.addons.smart_construction_core.services.enterprise_initialization_diagnosis",
+    "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
 )
 SYSTEM_INIT_ROWS = _load_module(
     "smart_construction_core_system_init_rows_test",
@@ -318,11 +334,19 @@ class TestBackendSemanticCopySupply(unittest.TestCase):
         self.assertEqual(policy.get("scenes") or [], [])
 
     def test_enterprise_enablement_contract_supplies_status_label(self):
-        user = SimpleNamespace(company_id=SimpleNamespace(id=3, name="Demo Co"))
-        payload = SYSTEM_INIT_ROWS.build_enterprise_enablement_contract(env=None, user=user)
+        env = SimpleNamespace(company=SimpleNamespace(id=3, name="Demo Co"))
+        user = SimpleNamespace(company_id=SimpleNamespace(id=9, name="User default"))
+        payload = SYSTEM_INIT_ROWS.build_enterprise_enablement_contract(env=env, user=user)
         steps = (((payload or {}).get("mainline") or {}).get("steps")) or []
-        self.assertTrue(steps)
-        self.assertTrue(all(isinstance(row, dict) and row.get("status_label") for row in steps))
+        mainline = payload["mainline"]
+        self.assertEqual(mainline["current_company_id"], 3)
+        self.assertEqual(len(steps), 6)
+        self.assertTrue(all(
+            row.get("load_mode") == "on_demand"
+            and row.get("read_intent") == "enterprise.initialization.domain.get"
+            and "status" not in row
+            for row in steps
+        ))
 
     def test_catalog_sync_extracts_project_center_when_action_domain_is_stale(self):
         root = _FakeMenu(1, "智慧施工管理平台", xmlid="smart_construction_core.menu_sc_root")

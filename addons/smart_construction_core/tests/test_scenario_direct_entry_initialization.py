@@ -69,6 +69,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_dynamic_reviewer_eligibility()
         self._assert_approval_configuration_save_semantics()
         self._assert_approval_configuration_diagnostics()
+        self._assert_enterprise_initialization_domains()
         self._assert_consecutive_same_group_steps_coalesce()
         self._assert_consecutive_reviewers_are_distinct()
         self._assert_unified_variation_approval_coverage()
@@ -2119,6 +2120,359 @@ class TestScenarioDirectInitialization(TransactionCase):
             original_group_users,
         )
 
+    def _assert_enterprise_initialization_domains(self):
+        from ..services.enterprise_initialization_diagnosis import (
+            CONTRACT_VERSION,
+            enterprise_initialization_catalog,
+            evaluate_enterprise_initialization_domain,
+        )
+        from ..core_extension_system_init_rows import (
+            build_enterprise_enablement_contract,
+        )
+        from ..handlers.enterprise_initialization import (
+            EnterpriseInitializationCatalogGetHandler,
+            EnterpriseInitializationDomainGetHandler,
+        )
+        from odoo.addons.smart_core.core.navigation_entry_target import (
+            build_web_surface_entry_target,
+            target_route,
+        )
+
+        company = self.env.company
+        actor_env = self.env(
+            user=SUPERUSER_ID,
+            context={**self.env.context, "company_id": company.id},
+        )
+        catalog = enterprise_initialization_catalog(actor_env, company)
+        self.assertEqual(catalog["contract_version"], CONTRACT_VERSION)
+        self.assertEqual(catalog["company"]["id"], company.id)
+        self.assertEqual(
+            [row["domain_id"] for row in catalog["domains"]],
+            ["D-01", "D-02", "D-03", "D-04", "D-05", "D-06"],
+        )
+        self.assertTrue(all(
+            row["read_intent"]
+            == "enterprise.initialization.domain.get"
+            for row in catalog["domains"]
+        ))
+        self.assertFalse(any("status" in row for row in catalog["domains"]))
+
+        for domain_id in ("D-01", "D-02", "D-03", "D-04", "D-05", "D-06"):
+            result = evaluate_enterprise_initialization_domain(
+                actor_env,
+                domain_id,
+                company,
+                allowed=True,
+            )
+            self.assertEqual(result["contract_version"], CONTRACT_VERSION)
+            self.assertEqual(result["domain"]["domain_id"], domain_id)
+            self.assertIn(result["status"], {
+                "ready",
+                "not_configured",
+                "misconfigured",
+                "runtime_dependent",
+                "not_applicable",
+            })
+            payload = json.dumps(result, ensure_ascii=False)
+            self.assertNotIn('"user_ids"', payload)
+            self.assertNotIn('"reviewer_ids"', payload)
+            self.assertNotIn('"in_flight_records"', payload)
+
+        forbidden = evaluate_enterprise_initialization_domain(
+            actor_env,
+            "D-06",
+            company,
+            allowed=False,
+        )
+        self.assertEqual(forbidden["status"], "forbidden")
+        self.assertEqual(forbidden["status_label"], "当前用户无权查看")
+        self.assertEqual(forbidden["facts"], [])
+        self.assertEqual(forbidden["issues"], [])
+        self.assertEqual(forbidden["actions"], [])
+        self.assertNotIn(str(company.id), json.dumps(forbidden["facts"]))
+
+        action = self.env.ref(
+            "smart_construction_core.action_sc_enterprise_initialization"
+        )
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_enterprise_initialization"
+        )
+        target = build_web_surface_entry_target(
+            action.context,
+            menu_id=menu.id,
+            action_id=action.id,
+            model=action.res_model,
+            view_modes=["form"],
+        )
+        self.assertEqual(target["type"], "admin_surface")
+        self.assertEqual(target["surface"], "enterprise_initialization")
+        self.assertEqual(target_route(target), "/admin/enterprise-initialization")
+        self.assertEqual(
+            target["entry_target"] if "entry_target" in target else target["route"],
+            target["route"],
+        )
+
+        system_init_contract = build_enterprise_enablement_contract(
+            actor_env,
+            actor_env.user,
+        )
+        mainline = system_init_contract["mainline"]
+        self.assertEqual(mainline["version"], "v2")
+        self.assertEqual(mainline["current_company_id"], company.id)
+        self.assertEqual(len(mainline["steps"]), 6)
+        self.assertTrue(all(
+            row["load_mode"] == "on_demand"
+            and row["read_intent"] == "enterprise.initialization.domain.get"
+            and "status" not in row
+            for row in mainline["steps"]
+        ))
+
+        with self.env.cr.savepoint() as initialization_fixture:
+            try:
+                Users = self.env["res.users"].sudo().with_context(
+                    no_reset_password=True,
+                )
+                base_group = self.env.ref("base.group_user")
+                user = Users.create({
+                    "name": "企业初始化领域事实人员",
+                    "login": "init_data_04d_enterprise_domain_user",
+                    "email": "init-data-04d-user@example.invalid",
+                    "password": "Init-data-04d-test-password",
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, [company.id])],
+                    "groups_id": [(6, 0, [
+                        base_group.id,
+                    ])],
+                    "sc_runtime_user_managed": True,
+                })
+                user_env = self.env(
+                    user=user.id,
+                    context={
+                        **self.env.context,
+                        "allowed_company_ids": [company.id],
+                        "company_id": company.id,
+                    },
+                )
+                forbidden_handler = EnterpriseInitializationDomainGetHandler(
+                    user_env
+                ).handle(params={"domain_id": "D-04"})
+                self.assertTrue(forbidden_handler["ok"])
+                self.assertEqual(
+                    forbidden_handler["data"]["status"],
+                    "forbidden",
+                )
+                self.assertEqual(forbidden_handler["data"]["facts"], [])
+                config_group = self.env.ref(
+                    "smart_construction_core."
+                    "group_sc_cap_business_config_admin"
+                ).sudo()
+                config_user = Users.create({
+                    "name": "企业初始化领域配置管理员",
+                    "login": "init_data_04d_enterprise_domain_config_admin",
+                    "email": "init-data-04d-admin@example.invalid",
+                    "password": "Init-data-04d-admin-password",
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, [company.id])],
+                    "groups_id": [(6, 0, [
+                        base_group.id,
+                        config_group.id,
+                    ])],
+                    "sc_runtime_user_managed": True,
+                })
+                authorized_env = self.env(
+                    user=config_user.id,
+                    context={
+                        **self.env.context,
+                        "allowed_company_ids": [company.id],
+                        "company_id": company.id,
+                    },
+                )
+                catalog_handler = EnterpriseInitializationCatalogGetHandler(
+                    authorized_env
+                ).handle(params={})
+                self.assertTrue(catalog_handler["ok"])
+                self.assertEqual(
+                    len(catalog_handler["data"]["domains"]),
+                    6,
+                )
+                domain_handler = EnterpriseInitializationDomainGetHandler(
+                    authorized_env
+                ).handle(params={"domain_id": "D-01"})
+                self.assertTrue(domain_handler["ok"])
+                self.assertEqual(
+                    domain_handler["data"]["domain"]["domain_id"],
+                    "D-01",
+                )
+                mismatch_handler = EnterpriseInitializationDomainGetHandler(
+                    authorized_env
+                ).handle(params={
+                    "domain_id": "D-01",
+                    "company_id": company.id + 999,
+                })
+                self.assertFalse(mismatch_handler["ok"])
+                self.assertEqual(
+                    mismatch_handler["error"]["reason_code"],
+                    "COMPANY_CONTEXT_MISMATCH",
+                )
+                department = self.env["hr.department"].sudo().create({
+                    "name": "企业初始化领域部门",
+                    "company_id": company.id,
+                })
+                job = self.env["hr.job"].sudo().create({
+                    "name": "企业初始化领域岗位",
+                    "company_id": company.id,
+                    "department_id": department.id,
+                })
+                employee = self.env["hr.employee"].sudo().search([
+                    ("user_id", "=", user.id),
+                    ("company_id", "=", company.id),
+                ], limit=1)
+                if not employee:
+                    employee = self.env["hr.employee"].sudo().create({
+                        "name": user.name,
+                        "company_id": company.id,
+                        "user_id": user.id,
+                    })
+                self.assertTrue(employee.active)
+
+                Role = self.env["sc.business.role"].sudo()
+                role = Role.with_company(company).create({
+                    "name": "企业初始化诊断角色",
+                    "code": "init_data_04d_enterprise_domain_role",
+                    "company_id": company.id,
+                })
+                version = self.env[
+                    "sc.business.role.version"
+                ].sudo().with_company(company).create({
+                    "role_id": role.id,
+                    "capability_group_line_ids": [(0, 0, {
+                        "group_xmlid": (
+                            "smart_construction_core.group_sc_cap_project_read"
+                        ),
+                    })],
+                })
+                version.action_publish()
+                role.invalidate_recordset()
+                self.assertTrue(role.current_version_id)
+                Assignment = self.env[
+                    "sc.user.role.assignment"
+                ].sudo()
+                assignment = Assignment.search([
+                    ("role_id", "=", role.id),
+                    ("user_id", "=", user.id),
+                ], limit=1)
+                if not assignment:
+                    assignment = Assignment.create({
+                        "role_id": role.id,
+                        "version_id": version.id,
+                        "user_id": user.id,
+                    })
+                if assignment.state != "active":
+                    assignment._apply_activation()
+                assignment.invalidate_recordset()
+                self.assertEqual(assignment.state, "active")
+
+                executive_group = self.env.ref(
+                    "smart_construction_core."
+                    "group_sc_cap_executive_approver"
+                ).sudo()
+                original_users = set(executive_group.users.ids)
+                executive_group.write({
+                    "users": [(6, 0, [
+                        self.env.ref("base.user_admin").id,
+                        user.id,
+                    ])],
+                })
+                Policy = self.env["sc.approval.policy"].sudo()
+                existing_models = set(Policy.search([]).mapped(
+                    "target_model"
+                ))
+                target_model = next(
+                    model
+                    for model, _label in Policy.BUSINESS_MODEL_SELECTION
+                    if model not in existing_models
+                )
+                policy = Policy.create({
+                    "name": "企业初始化领域审批事实",
+                    "code": "init_data_04d_enterprise_domain_policy",
+                    "target_model": target_model,
+                    "company_id": company.id,
+                    "approval_required": True,
+                    "mode": "single",
+                    "active": True,
+                    "step_ids": [(0, 0, {
+                        "name": "企业初始化审批事实步骤",
+                        "approval_scope_key": "executive",
+                        "active": True,
+                        "sequence": 10,
+                    })],
+                })
+                self.assertTrue(policy)
+
+                expected_ready = {
+                    "D-01",
+                    "D-02",
+                    "D-03",
+                    "D-04",
+                    "D-05",
+                    "D-06",
+                }
+                actual = {
+                    domain_id: evaluate_enterprise_initialization_domain(
+                        authorized_env,
+                        domain_id,
+                        company,
+                        allowed=True,
+                    )
+                    for domain_id in expected_ready
+                }
+                self.assertEqual(
+                    {
+                        domain_id: row["status"]
+                        for domain_id, row in actual.items()
+                    },
+                    {
+                        domain_id: "ready"
+                        for domain_id in expected_ready
+                    },
+                )
+                actionless = {
+                    domain_id: row["actions"]
+                    for domain_id, row in actual.items()
+                    if not row["actions"] or not all(
+                        action["target"]["action_id"] > 0
+                        and action["target"]["action_xmlid"]
+                        for action in row["actions"]
+                    )
+                }
+                self.assertFalse(actionless, actionless)
+                approval_payload = json.dumps(
+                    actual["D-06"],
+                    ensure_ascii=False,
+                )
+                self.assertNotIn('"user_ids"', approval_payload)
+                self.assertNotIn('"records"', approval_payload)
+
+                executive_group.write({"users": [(6, 0, [])]})
+                misconfigured = evaluate_enterprise_initialization_domain(
+                    authorized_env,
+                    "D-06",
+                    company,
+                    allowed=True,
+                )
+                self.assertEqual(misconfigured["status"], "misconfigured")
+                self.assertTrue(any(
+                    issue["code"] == "INITIALIZATION_FACT_INVALID"
+                    and issue["fact_id"] == "approval_execution"
+                    for issue in misconfigured["issues"]
+                ))
+                executive_group.write({
+                    "users": [(6, 0, sorted(original_users))],
+                })
+            finally:
+                initialization_fixture.rollback()
+                self.env.invalidate_all()
+
     def _assert_consecutive_same_group_steps_coalesce(self):
         Policy = self.env['sc.approval.policy'].sudo()
         executive_group = self.env.ref(
@@ -3714,6 +4068,133 @@ class TestScenarioDirectInitialization(TransactionCase):
                         ))
                     finally:
                         coalesced_fixture.rollback()
+
+            with self.subTest(
+                approval_diagnostic_case=(
+                    'dynamic_project_owner_adjacent_chain'
+                ),
+            ):
+                with self.env.cr.savepoint() as dynamic_fixture:
+                    try:
+                        project_manager_group.write({
+                            'users': [(6, 0, [
+                                project_owner_one.id,
+                                project_owner_two.id,
+                            ])],
+                        })
+                        finance_group.write({
+                            'users': [(6, 0, [
+                                project_owner_two.id,
+                            ])],
+                        })
+                        result = diagnose([
+                            step(
+                                '项目负责人审批',
+                                'project_manager',
+                                sequence=10,
+                            ),
+                            step(
+                                '财务负责人审批',
+                                'finance_manager',
+                                sequence=20,
+                            ),
+                        ])
+                        self.assertNotIn(
+                            'ADJACENT_REVIEWER_EXHAUSTED',
+                            issue_codes(result),
+                        )
+                        self.assertIn(
+                            'ADJACENT_REVIEWER_RUNTIME_DEPENDENT',
+                            issue_codes(result),
+                        )
+                        self.assertEqual(result['counts']['blocking'], 0)
+
+                        policy = Policy.create({
+                            'name': '动态项目负责人连续审批对账',
+                            'code': (
+                                'init_data_04b_dynamic_adjacent_runtime'
+                            ),
+                            'target_model': 'project.project',
+                            'company_id': company.id,
+                            'approval_required': True,
+                            'mode': 'linear',
+                            'step_ids': [
+                                (0, 0, step(
+                                    '项目负责人审批',
+                                    'project_manager',
+                                    sequence=10,
+                                )),
+                                (0, 0, step(
+                                    '财务负责人审批',
+                                    'finance_manager',
+                                    sequence=20,
+                                )),
+                            ],
+                        })
+                        self.assertTrue(policy)
+                        working_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '动态连续审批可办理项目',
+                            'company_id': company.id,
+                            'user_id': project_owner_one.id,
+                        })
+                        working_reviews = working_project.with_context(
+                            skip_check_state_condition=True,
+                        ).request_validation().sorted('sequence')
+                        self.assertEqual(len(working_reviews), 2)
+                        self.assertEqual(
+                            working_reviews[0].reviewer_ids.ids,
+                            [project_owner_one.id],
+                        )
+                        self.assertEqual(
+                            working_reviews[1].reviewer_ids.ids,
+                            [project_owner_two.id],
+                        )
+
+                        blocked_project = self.env[
+                            'project.project'
+                        ].sudo().create({
+                            'name': '动态连续审批耗尽项目',
+                            'company_id': company.id,
+                            'user_id': project_owner_two.id,
+                        })
+                        with self.assertRaisesRegex(
+                            UserError,
+                            '没有不同于上一步的审批人',
+                        ):
+                            blocked_project.with_context(
+                                skip_check_state_condition=True,
+                            ).request_validation()
+                        self.assertFalse(blocked_project.review_ids)
+
+                        project_manager_group.write({
+                            'users': [(6, 0, [
+                                project_owner_two.id,
+                            ])],
+                        })
+                        deterministic = diagnose([
+                            step(
+                                '单负责人审批',
+                                'project_manager',
+                                sequence=10,
+                            ),
+                            step(
+                                '同一财务审批',
+                                'finance_manager',
+                                sequence=20,
+                            ),
+                        ])
+                        self.assertIn(
+                            'ADJACENT_REVIEWER_EXHAUSTED',
+                            issue_codes(deterministic),
+                        )
+                        self.assertGreater(
+                            deterministic['counts']['blocking'],
+                            0,
+                        )
+                    finally:
+                        dynamic_fixture.rollback()
 
             with self.subTest(
                 approval_diagnostic_case='amount_overlap_and_gap',

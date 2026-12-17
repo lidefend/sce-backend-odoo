@@ -1,17 +1,19 @@
 schema_version: 1
 goal:
   id: INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216
-  title: Close approval safety and configuration usability gaps and design initialization facts
+  title: Close approval configuration re-review gaps and implement initialization facts for the first six domains
   status: active
   formal_product_layer: P1
-  layer_target: Standard approval runtime safety and configuration diagnosis with paired low-code configuration consumption
+  layer_target: Standard approval configuration diagnosis and enterprise initialization read-only facts with paired low-code frontend consumption
   module:
     - smart_construction_core
     - frontend businessConfigSurface
+    - frontend enterprise initialization
+    - smart_core navigation entry target
     - init_data_04c_audit
     - init_data_04d_design
   standard_vs_user_specific: enterprise_standard_product_fact
-  objective: Preserve the closed 03R runtime safeguards, resolve the 11 reviewed 04B approval-configuration gaps through one backend diagnostic and explicit atomic rule/step application, make the paired frontend consume those facts and permit draft editing, and complete the 04D-02 read-only twelve-domain fact and contract design without implementing a status model.
+  objective: Preserve the closed 03R safeguards, correct 04B dynamic reviewer diagnosis without false blocking, close the 11 configuration gaps with one diagnostic and atomic writes, implement the four-step-to-on-demand 04D common capability, and deliver real contract plus frontend consumption for D-01 through D-06 without a status model or second configuration center.
   why_here: The guard applies to every smart_construction_core business model that uses the shared tier.validation submission path. The approval audit belongs to the existing P4 init-data audit because it records and reconciles installed behavior rather than defining product policy.
   why_not_elsewhere:
     - Odoo and OCA external module source is read-only; the industry module extends the existing tier.validation hook.
@@ -42,9 +44,15 @@ goal:
     - The paired frontend renders backend diagnostics and scope facts, permits draft step editing while approval is disabled, and sends one atomic explicit rule/step request without recalculating approval eligibility.
     - The generated configuration capability matrix closes ACFG-001 through ACFG-011 only from complete same-run isolated-install evidence, and standard installation retains 19 roles, 15 rules, 15 suggested steps, 0 enabled rules and 0 initial instances.
     - INIT-DATA-04D-02 defines all twelve read-only domains, six mutually exclusive states, env.company authority, on-demand reads, reuse of the 04B approval diagnostic and no status model, completion flag or second configuration center.
+    - A dynamic project-owner pool is not treated as a fixed assigned reviewer set: mixed executable and exhausted project/applicant contexts remain a warning, while a chain with no valid context remains blocking; real ORM proves project owner A can continue to the distinct finance reviewer and project owner B is rejected without creating reviews.
+    - Configuration capability behavior, installed facts, runtime enforcement and feedback are mutually consistent, and no generated approval report states that current diagnostics are absent.
+    - INIT-DATA-04D-03 provides a light domain catalog, one-domain-at-a-time reads, env.company authority, no company switching through arbitrary params, six states, retryable read errors, existing authorized native actions and no bulk diagnosis on page open or system.init.
+    - INIT-DATA-04D-04 exposes installed facts for enterprise identity, departments, jobs, employees/users, enterprise roles and 04B approval configuration; approval output contains no reviewer ID list or in-flight business rows, and no domain becomes a mandatory company-wide gate.
+    - The enterprise initialization action projects to its declared admin surface and the paired frontend mounts one catalog/detail consumer, resolves actions from live route authority and preserves company-switch and stale-response isolation.
   exclusions:
     - Default approval enablement, standard role or ACL changes
-    - Any enterprise initialization status model, completion flag, aggregator implementation or second configuration center
+    - Any enterprise initialization status model, completion flag or second configuration center
+    - D-07 through D-12 domain implementation before stage review
     - OCA or native Odoo source changes
     - Persistent migration, Practice, deployment, main synchronization and automatic merge
     - General Odoo ORM suites, full module ORM and browser matrices

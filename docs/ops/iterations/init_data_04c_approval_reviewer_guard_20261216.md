@@ -341,11 +341,82 @@ backend cases and 20 frontend-consumption cases.
   closed approval configuration gaps as open. No 04D product implementation,
   role/ACL change, default data or persisted business fact was introduced.
 
+## 04B-R dynamic reviewer configuration correction
+
+- Replaced the adjacent reviewer check that subtracted whole qualification
+  pools with an outcome over actual company users, the current requester and
+  the single current-project owner variable. A chain is blocking only when no
+  valid applicant/project-owner context can execute it; mixed outcomes return
+  `ADJACENT_REVIEWER_RUNTIME_DEPENDENT` as a warning, and an exhausted runtime
+  context is still blocked by the real submission guard.
+- Added real ORM reconciliation for the reviewed example: project-owner pool
+  A/B and finance reviewer B allow owner A to pass to B, while owner B is
+  rejected before any review is created. A one-owner/one-finance combination
+  with no possible context still blocks configuration enablement.
+- Extended the disposable audit with the dynamic configuration outcome and
+  runtime oracle. ACFG-007 now requires both the deterministic exhaustion and
+  dynamic-risk proofs; all 11 configuration gaps remain bound to runtime
+  evidence and close only with complete probe and rollback facts.
+- Replaced the remaining historical `configuration_feedback`,
+  `installed_fact` and `runtime_enforcement` descriptions with current
+  behavior. Generated reports, capability matrix, gap register and machine
+  matrix now agree that headcount, role provenance, amount coverage,
+  pre-enable diagnostics and structured actions are present.
+
+## 04D-03 and 04D-04 first-six-domain implementation
+
+- Added one P1 read-only domain service and two Intent handlers:
+  `enterprise.initialization.catalog.get` returns only a six-domain directory;
+  `enterprise.initialization.domain.get` evaluates exactly one requested
+  domain. Opening the page or login never bulk-evaluates approval rules.
+- Every request uses `env.company`; a supplied `company_id` must equal that
+  current company or the handler returns `COMPANY_CONTEXT_MISMATCH`. Company
+  access is checked before domain facts, and an unauthorized domain returns
+  `forbidden` with no counts, facts, issues or actions.
+- The response contract contains facts, six mutually exclusive domain states,
+  structured issues and existing native action references. Service read
+  failures remain load errors with retry and are not converted into a
+  configuration state.
+- Implemented D-01 through D-06 from current authoritative facts:
+  company identity and cost source; department scope and hierarchy;
+  company-scoped jobs; separate employee/account/link facts; enabled roles
+  versus active personnel assignments; and approval configuration.
+- D-06 invokes the existing 04B `sc.approval.configuration.diagnostic` and
+  returns only aggregate policy, reviewer, blocking, dynamic and in-flight
+  counts. It exposes no reviewer ID list or in-flight business record.
+- Replaced the four hardcoded `pending` open-company steps in
+  `build_enterprise_enablement_contract` with the same light on-demand domain
+  directory. The action now declares the `enterprise_initialization` admin
+  surface and projects `/admin/enterprise-initialization`.
+- Added the paired frontend view. It requests the catalog on entry, requests a
+  domain only after selection, rejects cross-company or stale responses,
+  re-evaluates after company-context activation and opens remediation through
+  the current user's route authority by action XMLID.
+- No initialization state model, completion percentage, manual marker, second
+  configuration center, default data, role or ACL change was added.
+
+### Validation evidence
+
+| Result | Tool / evidence | Status |
+| --- | --- | --- |
+| Product fact closure | `make ci.local.iteration` on the bundle install, sole ORM selector, receipt `.runtime/test-baseline/1797479919183073842/receipt.json`; obligations `database_installation` and `installed_facts_to_generated_contract` | PASS, 1 |
+| Approval audit unit | `make verify.init_data.approval_audit.unit` | PASS, 27 |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; dynamic fields verified, all 52 models checked, cleanup `removed` | PASS |
+| Approval audit generation | `make verify.init_data.approval_audit.static`; no stale capability feedback | PASS |
+| Frontend lifecycle and component | `make verify.frontend.workspace_scenario_lifecycle.unit`; catalog-on-demand, domain detail, company switch, stale response, unmount | PASS |
+| Route authority and bootstrap policy | `make verify.nav.pro01r.route_authority.unit`; 14 bootstrap policy cases | PASS |
+| Frontend strict typecheck | `make verify.frontend.typecheck.strict` | PASS |
+| Frontend source lint | `make verify.frontend.lint.src` | PASS, 0 errors; 4 existing unrelated warnings |
+| Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 |
+
+D-07 through D-12 remain outside this batch and are held for the next stage
+review, as requested.
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
-| Batch acceptance | 03R retained; 04B implemented and locally verified; 04D-02 read-only design delivered; exact-head PR CI pending |
+| Batch acceptance | 03R retained; 04B-R corrected and verified; 04D-03 plus D-01–D-06 implemented and verified on core and bundle installs; D-07–D-12 held for stage review; exact-head PR CI pending |
 | Mainline integration | Not started |
 | Deployment | Not run |
 | User acceptance | Not started |

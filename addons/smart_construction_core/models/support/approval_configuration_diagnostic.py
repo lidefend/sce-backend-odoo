@@ -124,6 +124,67 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
         return authority, segments
 
     @api.model
+    def _adjacent_reviewer_outcome(self, runs, company):
+        """Classify adjacent exhaustion without treating a dynamic pool as assigned.
+
+        The runtime stores every eligible reviewer for a company-scoped step,
+        but a project-owner step stores only the current project's owner and
+        every step excludes the requester.  Enumerate those context dimensions
+        so a chain is blocked only when no valid applicant/project-owner
+        combination can execute it.  Mixed outcomes remain runtime-dependent.
+        """
+        users = self.env["res.users"].sudo().with_context(
+            active_test=False,
+        ).search([
+            ("active", "=", True),
+            ("company_ids", "in", [company.id]),
+        ])
+        requester_ids = users.ids or [0]
+        dynamic_pools = sorted({
+            user_id
+            for run in runs
+            if run["resolution_mode"] == "project_owner_runtime"
+            for user_id in run["pool_ids"]
+        })
+        owner_ids = dynamic_pools or [0]
+
+        saw_success = False
+        saw_adjacent_failure = False
+        for requester_id in requester_ids:
+            for owner_id in owner_ids:
+                previous_ids = set()
+                context_valid = True
+                context_executable = True
+                for run in runs:
+                    candidates = set(run["pool_ids"])
+                    if requester_id:
+                        candidates.discard(requester_id)
+                    if run["resolution_mode"] == "project_owner_runtime":
+                        if owner_id not in candidates:
+                            context_valid = False
+                            break
+                        candidates = {owner_id}
+                    if not candidates:
+                        context_valid = False
+                        break
+                    available_ids = candidates - previous_ids
+                    if not available_ids:
+                        context_executable = False
+                        break
+                    previous_ids = available_ids
+                if not context_valid:
+                    continue
+                if context_executable:
+                    saw_success = True
+                else:
+                    saw_adjacent_failure = True
+        if saw_adjacent_failure and not saw_success:
+            return "exhausted"
+        if saw_adjacent_failure:
+            return "runtime_dependent"
+        return "safe"
+
+    @api.model
     def diagnose(
         self,
         policy,
@@ -358,25 +419,14 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                     sample,
                 )
             ]
-            previous_ids = set()
+            adjacency = self._adjacent_reviewer_outcome(matched, company)
             chain = []
+            previous_pool_ids = set()
             for run in matched:
-                available_ids = run["pool_ids"] - previous_ids
-                first_step = run["steps"][0]
-                if not available_ids:
-                    add_issue(
-                        "ADJACENT_REVIEWER_EXHAUSTED",
-                        (
-                            "审批步骤「%s」在排除上一级审批人后没有可接续人员。"
-                            % (first_step.name or first_step.index)
-                        ),
-                        step=first_step,
-                        scope_key=run["scope_key"],
-                        remediation={
-                            "kind": "review_adjacent_reviewer_pool",
-                        },
-                    )
-                previous_ids = available_ids
+                dynamic_chain = any(
+                    item["resolution_mode"] == "project_owner_runtime"
+                    for item in matched
+                )
                 chain.append({
                     "level": run["level"],
                     "step_ids": run["step_ids"],
@@ -385,9 +435,43 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                     "scope_label": run["scope_label"],
                     "resolution_mode": run["resolution_mode"],
                     "pool_count": len(run["pool_ids"]),
-                    "available_after_previous_count": len(available_ids),
+                    "available_after_previous_count": (
+                        None
+                        if dynamic_chain
+                        else len(run["pool_ids"] - previous_pool_ids)
+                    ),
                     "conditioned": run["conditioned"],
                 })
+                previous_pool_ids = run["pool_ids"]
+            if adjacency == "exhausted":
+                first_step = matched[0]["steps"][0]
+                add_issue(
+                    "ADJACENT_REVIEWER_EXHAUSTED",
+                    (
+                        "无论当前项目负责人和申请人如何取值，连续审批步骤"
+                        "在排除上一级审批人后都没有可接续人员。"
+                    ),
+                    step=first_step,
+                    scope_key=matched[0]["scope_key"],
+                    remediation={
+                        "kind": "review_adjacent_reviewer_pool",
+                    },
+                )
+            elif adjacency == "runtime_dependent":
+                first_step = matched[0]["steps"][0]
+                add_issue(
+                    "ADJACENT_REVIEWER_RUNTIME_DEPENDENT",
+                    (
+                        "连续审批步骤可能因当前项目负责人或申请人身份耗尽；"
+                        "提交时仍会严格阻断无有效审批人的组合。"
+                    ),
+                    severity="warning",
+                    step=first_step,
+                    scope_key=matched[0]["scope_key"],
+                    remediation={
+                        "kind": "review_adjacent_reviewer_pool",
+                    },
+                )
             conditioned_count = sum(
                 1 for run in matched if run["conditioned"]
             )
@@ -413,6 +497,7 @@ class ScApprovalConfigurationDiagnostic(models.AbstractModel):
                 "matched_levels": chain,
                 "gap": not matched,
                 "conditioned_overlap": conditioned_count > 1,
+                "adjacent_reviewer_outcome": adjacency,
             })
 
         if gap_labels:

@@ -1,76 +1,155 @@
 <template>
   <section
-    class="enterprise-readiness-panel"
-    data-semantic-component="EnterpriseReadinessPanel"
-    :data-state="state"
-    :data-company-id="maintenanceScope?.company_id || undefined"
+    class="enterprise-initialization"
+    data-semantic-component="EnterpriseInitializationPanel"
+    :data-state="catalogState"
   >
-    <header class="enterprise-readiness-panel__header">
+    <header class="enterprise-initialization__header">
       <div>
-        <h3>企业基础配置状态</h3>
-        <p v-if="companyName" class="enterprise-readiness-panel__scope">
-          当前企业：{{ companyName }} · 企业配置管理员维护本企业基础配置
-        </p>
+        <h3>企业初始化</h3>
+        <p v-if="catalog">当前公司：{{ catalog.company.name }} · 打开一个领域后再读取该领域的权威配置事实。</p>
       </div>
-      <ScButton size="small" variant="ghost" type="button" :disabled="busy" @click="load">
-        刷新
+      <ScButton
+        type="button"
+        size="small"
+        variant="ghost"
+        :disabled="busy"
+        @click="loadCatalog"
+      >
+        刷新目录
       </ScButton>
     </header>
 
-    <ScInlineState v-if="state === 'loading'" state="loading" label="正在读取企业配置状态…" />
-    <ScInlineState v-else-if="state === 'error'" state="error" :label="errorMessage" />
-    <ScInlineState v-else-if="!rules.length" state="empty" label="暂无企业业务配置诊断项。" />
-    <template v-else>
-      <div v-if="summary" class="enterprise-readiness-panel__summary" aria-label="企业基础配置状态汇总">
-        <span><strong>{{ summary.needs_attention_count }}</strong> 项需处理</span>
-        <span><strong>{{ summary.pending_business_validation_count }}</strong> 项待业务验证</span>
-        <span><strong>{{ summary.configured_count }}</strong> 项已配置</span>
-        <span><strong>{{ summary.verified_count }}</strong> 项已验证</span>
-      </div>
-      <p
-        v-if="summary?.pending_business_validation_count"
-        class="enterprise-readiness-panel__validation-note"
-      >
-        基础配置不会替代实际业务办理。请使用目标业务角色的账号验证工作入口和数据范围。
-      </p>
-      <p v-if="maintenanceScope" class="enterprise-readiness-panel__boundary">
-        平台管理：{{ maintenanceScope.platform_managed.join('、') }}。
-        企业维护：{{ maintenanceScope.enterprise_managed.join('、') }}。
-      </p>
+    <ScInlineState
+      v-if="catalogState === 'loading'"
+      state="loading"
+      label="正在读取企业初始化目录…"
+    />
+    <div v-else-if="catalogState === 'error'" class="enterprise-initialization__error" role="alert">
+      <span>{{ catalogError || '企业初始化目录读取失败' }}</span>
+      <ScButton type="button" size="small" variant="primary" @click="loadCatalog">重试</ScButton>
+    </div>
+    <div v-else-if="catalogState === 'forbidden'" class="enterprise-initialization__forbidden">
+      当前用户无权查看企业初始化配置；系统未返回任何企业配置数量或状态。
+    </div>
+    <template v-else-if="catalog">
       <section
-        v-for="group in groupedRules"
+        v-for="group in domainGroups"
         :key="group.key"
-        class="enterprise-readiness-panel__group"
-        :data-section-key="group.key"
+        class="enterprise-initialization__group"
       >
-        <header class="enterprise-readiness-panel__group-header">
+        <header>
           <h4>{{ group.label }}</h4>
-          <span>{{ group.rules.length }} 项</span>
+          <span>{{ group.domains.length }} 个领域</span>
         </header>
-        <ul class="enterprise-readiness-panel__list">
-          <li v-for="rule in group.rules" :key="rule.rule_key" class="enterprise-readiness-panel__row">
-            <div class="enterprise-readiness-panel__row-main">
-              <span class="enterprise-readiness-panel__label">{{ rule.label }}</span>
-              <span class="enterprise-readiness-panel__state" :class="`is-${rule.status.toLowerCase()}`">
-                {{ rule.status_label }}
-              </span>
-            </div>
-            <div class="enterprise-readiness-panel__detail">
-              <span v-if="rule.failure_reason">原因：{{ rule.failure_reason }}</span>
-              <span v-if="rule.suggested_responsible_party">建议处理：{{ rule.suggested_responsible_party }}</span>
-              <ScButton
-                v-if="rule.remediation"
-                size="small"
-                variant="ghost"
-                type="button"
-                @click="$emit('remediate', rule.remediation)"
-              >
-                {{ rule.remediation.label }}
-              </ScButton>
-            </div>
-          </li>
-        </ul>
+        <div class="enterprise-initialization__domains">
+          <ScButton
+            v-for="domain in group.domains"
+            :key="domain.domain_id"
+            type="button"
+            class="enterprise-initialization__domain"
+            :variant="selectedDomainId === domain.domain_id ? 'primary' : 'secondary'"
+            :disabled="domainBusy && selectedDomainId === domain.domain_id"
+            @click="loadDomain(domain.domain_id)"
+          >
+            {{ domain.label }}
+          </ScButton>
+        </div>
       </section>
+
+      <aside
+        v-if="selectedDomainId"
+        class="enterprise-initialization__detail"
+        aria-live="polite"
+      >
+        <header class="enterprise-initialization__detail-head">
+          <div>
+            <h4>{{ detail?.domain.label || selectedDomainName }}</h4>
+            <span v-if="detail">{{ detail.status_label }}</span>
+          </div>
+          <ScButton type="button" size="small" variant="ghost" @click="closeDomain">
+            返回领域目录
+          </ScButton>
+        </header>
+
+        <ScInlineState
+          v-if="detailState === 'loading'"
+          state="loading"
+          label="正在读取当前公司的领域事实…"
+        />
+        <div
+          v-else-if="detailState === 'error'"
+          class="enterprise-initialization__error"
+          role="alert"
+        >
+          <span>{{ detailError || '领域事实读取失败，请重试' }}</span>
+          <ScButton
+            type="button"
+            size="small"
+            variant="primary"
+            @click="loadDomain(selectedDomainId)"
+          >
+            重试
+          </ScButton>
+        </div>
+        <div
+          v-else-if="detailState === 'forbidden'"
+          class="enterprise-initialization__forbidden"
+        >
+          当前用户无权查看该领域；系统不返回数量、记录或适用性旁证。
+        </div>
+        <template v-else-if="detail">
+          <p class="enterprise-initialization__summary">{{ detail.summary }}</p>
+          <div
+            v-if="detail.status === 'forbidden'"
+            class="enterprise-initialization__forbidden"
+          >
+            当前用户无权查看该领域；系统不返回数量、记录或适用性旁证。
+          </div>
+          <template v-else>
+            <section
+              v-for="fact in detail.facts"
+              :key="fact.fact_id"
+              class="enterprise-initialization__fact"
+              :data-fact-state="fact.state"
+            >
+              <header>
+                <strong>{{ fact.label }}</strong>
+                <span>{{ fact.state_label }}</span>
+              </header>
+              <p>{{ displayObserved(fact.observed) }}</p>
+              <small v-if="fact.state !== 'satisfied'">{{ fact.requirement }}</small>
+            </section>
+            <section
+              v-if="detail.issues.length"
+              class="enterprise-initialization__issues"
+              aria-label="领域问题"
+            >
+              <h5>需要了解的事项</h5>
+              <p
+                v-for="issue in detail.issues"
+                :key="`${issue.code}:${issue.fact_id}`"
+                :data-severity="issue.severity"
+              >
+                <strong>{{ issue.severity_label }}</strong>
+                <span>{{ issue.message }}</span>
+              </p>
+            </section>
+          </template>
+          <div v-if="detail.actions.length" class="enterprise-initialization__actions">
+            <ScButton
+              v-for="action in detail.actions"
+              :key="action.key"
+              type="button"
+              size="small"
+              variant="secondary"
+              @click="$emit('openAction', action)"
+            >
+              {{ action.label }}
+            </ScButton>
+          </div>
+        </template>
+      </aside>
     </template>
   </section>
 </template>
@@ -79,104 +158,143 @@
 import { computed } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScInlineState from '../design-system/ScInlineState.vue';
-import { useEnterpriseReadiness, type ReadinessRemediation } from '../../composables/useEnterpriseReadiness';
-import { groupEnterpriseReadinessRules } from '../../app/enterpriseReadinessPresentation';
+import {
+  useEnterpriseReadiness,
+  type EnterpriseInitializationAction,
+} from '../../composables/useEnterpriseReadiness';
 
-defineEmits<{ (e: 'remediate', target: ReadinessRemediation): void }>();
+defineEmits<{ (e: 'openAction', action: EnterpriseInitializationAction): void }>();
 const {
-  rules, companyName, maintenanceScope, summary, state, errorMessage, busy, load,
+  catalog,
+  selectedDomainId,
+  detail,
+  catalogState,
+  detailState,
+  catalogError,
+  detailError,
+  busy,
+  domainBusy,
+  loadCatalog,
+  loadDomain,
+  closeDomain,
 } = useEnterpriseReadiness();
 
-const groupedRules = computed(() => groupEnterpriseReadinessRules(rules.value));
+const domainGroups = computed(() => {
+  const groups = new Map<string, { key: string; label: string; domains: NonNullable<typeof catalog.value>['domains'] }>();
+  for (const domain of catalog.value?.domains || []) {
+    const current = groups.get(domain.group_key);
+    if (current) current.domains.push(domain);
+    else groups.set(domain.group_key, {
+      key: domain.group_key,
+      label: domain.group_label,
+      domains: [domain],
+    });
+  }
+  return [...groups.values()];
+});
+
+const selectedDomainName = computed(() => (
+  catalog.value?.domains.find(domain => domain.domain_id === selectedDomainId.value)?.label || ''
+));
+
+function displayObserved(value: unknown): string {
+  if (typeof value === 'number') return String(value);
+  if (typeof value === 'boolean') return value ? '是' : '否';
+  if (typeof value === 'string') return value || '—';
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => `${key}: ${String(item)}`)
+      .join(' · ') || '—';
+  }
+  return '—';
+}
+
 </script>
 
 <style scoped>
-.enterprise-readiness-panel {
+.enterprise-initialization {
   margin-top: 20px;
   padding: 16px;
   border: 1px solid var(--sc-app-border);
   border-radius: 12px;
   background: var(--sc-app-panel);
   color: var(--sc-app-text-primary);
-  scroll-margin-top: 20px;
 }
-.enterprise-readiness-panel__header, .enterprise-readiness-panel__row-main {
+.enterprise-initialization__header,
+.enterprise-initialization__detail-head,
+.enterprise-initialization__group header,
+.enterprise-initialization__fact header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
 }
-.enterprise-readiness-panel__header h3 { margin: 0; font-size: 16px; }
-.enterprise-readiness-panel__scope {
+.enterprise-initialization__header h3,
+.enterprise-initialization__group h4,
+.enterprise-initialization__detail h4,
+.enterprise-initialization__issues h5 {
+  margin: 0;
+}
+.enterprise-initialization__header p,
+.enterprise-initialization__summary,
+.enterprise-initialization__fact p,
+.enterprise-initialization__fact small {
   margin: 4px 0 0;
   color: var(--sc-app-text-secondary);
-  font-size: 12px;
-}
-.enterprise-readiness-panel__summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-top: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--sc-app-border);
-  border-radius: 8px;
-  color: var(--sc-app-text-secondary);
-  font-size: 12px;
-}
-.enterprise-readiness-panel__summary strong {
-  color: var(--sc-app-text-primary);
-  font-size: 15px;
-}
-.enterprise-readiness-panel__validation-note,
-.enterprise-readiness-panel__boundary {
-  margin: 10px 0 0;
-  color: var(--sc-app-text-secondary);
-  font-size: 12px;
   line-height: 1.6;
 }
-.enterprise-readiness-panel__validation-note {
-  color: var(--sc-app-warning-text, var(--sc-app-text-secondary));
+.enterprise-initialization__group,
+.enterprise-initialization__detail {
+  margin-top: 18px;
 }
-.enterprise-readiness-panel__group {
-  margin-top: 16px;
+.enterprise-initialization__domains,
+.enterprise-initialization__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
 }
-.enterprise-readiness-panel__group-header {
+.enterprise-initialization__detail {
+  padding-top: 18px;
+  border-top: 1px solid var(--sc-app-border);
+}
+.enterprise-initialization__fact {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--sc-app-border);
+  border-radius: 8px;
+}
+.enterprise-initialization__fact[data-fact-state="invalid"] {
+  border-color: var(--sc-app-danger-border);
+  background: var(--sc-app-danger-bg);
+}
+.enterprise-initialization__fact[data-fact-state="missing"],
+.enterprise-initialization__fact[data-fact-state="runtime_dependent"] {
+  border-color: var(--sc-app-warning-border);
+  background: var(--sc-app-warning-bg);
+}
+.enterprise-initialization__error {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-top: 12px;
+  color: var(--sc-app-danger-text);
 }
-.enterprise-readiness-panel__group-header h4 {
-  margin: 0;
-  font-size: 14px;
-}
-.enterprise-readiness-panel__group-header span {
-  color: var(--sc-app-text-secondary);
-  font-size: 12px;
-}
-.enterprise-readiness-panel__list {
+.enterprise-initialization__issues {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 12px;
-  padding: 0;
-  margin: 16px 0 0;
-  list-style: none;
+  gap: 8px;
+  margin-top: 16px;
 }
-.enterprise-readiness-panel__row {
-  padding: 14px;
-  border: 1px solid var(--sc-app-border);
-  border-radius: 8px;
-  min-width: 0;
+.enterprise-initialization__issues p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px;
+  border-left: 3px solid var(--sc-app-border);
 }
-.enterprise-readiness-panel__row-main { margin-bottom: 8px; }
-.enterprise-readiness-panel__label, .enterprise-readiness-panel__name { font-weight: 600; }
-.enterprise-readiness-panel__state, .enterprise-readiness-panel__enabled {
-  font-size: 12px;
-  color: var(--sc-app-text-secondary);
+.enterprise-initialization__issues p[data-severity="error"] {
+  border-left-color: var(--sc-app-danger-border);
 }
-.enterprise-readiness-panel__detail { display: grid; gap: 8px; font-size: 13px; }
-.enterprise-readiness-panel__detail :deep(button) { justify-self: start; }
-.enterprise-readiness-panel__status { padding: 16px 0; color: var(--sc-app-text-secondary); }
-.enterprise-readiness-panel__status--error { color: var(--sc-app-danger-text); }
 </style>

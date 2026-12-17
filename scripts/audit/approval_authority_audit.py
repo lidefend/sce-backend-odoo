@@ -3042,7 +3042,8 @@ def build_configuration_usability_audit(
         ),
         "ACFG-007": (
             "连续步骤按实际运行时的同组同条件合并语义计算；相邻步骤排除上级"
-            "审批人后耗尽时阻断启用，不自动寻找替代人员。"
+            "审批人后确定性耗尽时阻断启用，依赖项目负责人或申请人的混合"
+            "结果标为办理时动态风险，不自动寻找替代人员。"
         ),
         "ACFG-008": (
             "同一配置诊断入口覆盖 52 个业务模型；草稿允许缺人员保存，规则"
@@ -3061,6 +3062,96 @@ def build_configuration_usability_audit(
             "启停，显式停用保留草稿步骤，已启用规则的无效变更整次拒绝。"
         ),
     }
+    feedback_by_gap = {
+        "ACFG-001": (
+            "配置 payload 返回当前公司有效人数、资格池与动态判定类型；"
+            "申请人回避作为办理时风险提示，不虚构具体申请人。"
+        ),
+        "ACFG-002": (
+            "岗位选项返回产生该资格的企业角色编码和名称，前端只展示"
+            "后端来源，不自行推导角色与岗位关系。"
+        ),
+        "ACFG-003": (
+            "项目负责人岗位返回 project_owner_runtime 和当前资格池人数，"
+            "明确具体审批人需在项目上下文判定。"
+        ),
+        "ACFG-004": (
+            "只读诊断和保存响应返回无有效步骤、空岗位及不可执行步骤；"
+            "草稿提示不阻断保存，显式启用时阻断确定性错误。"
+        ),
+        "ACFG-005": (
+            "返回金额覆盖区间、每个区间的实际命中链和重叠说明；"
+            "空洞作为阻断问题，合法逐级重叠不判错。"
+        ),
+        "ACFG-006": (
+            "岗位只有一名有效人员时返回申请人回避警告，保存响应保留"
+            "该风险；办理时继续执行真实申请人排除与自审阻断。"
+        ),
+        "ACFG-007": (
+            "连续审批返回同组合并后的实际层级；确定性耗尽阻断启用，"
+            "依赖项目负责人或申请人的组合标注办理时动态风险。"
+        ),
+        "ACFG-008": (
+            "52 个业务模型共享同一诊断入口；启用前返回阻断问题，"
+            "草稿可保存，未启用规则不写入默认审批策略。"
+        ),
+        "ACFG-009": (
+            "诊断返回受影响在途审批数量、记录标识和定义标识，"
+            "并说明旧实例保留原语义、人员资格在办理时重新裁决。"
+        ),
+        "ACFG-010": (
+            "统一返回 issues、严重级别、blocking、范围事实、金额覆盖、"
+            "在途影响和既有处理入口；前端不重新计算审批资格。"
+        ),
+        "ACFG-011": (
+            "规则状态与完整步骤在同一请求中显式校验并保存；保存步骤"
+            "不切换启停，显式停用保留草稿，无效变更零写入。"
+        ),
+    }
+    installed_by_gap = {
+        "ACFG-001": installed_scope_fact,
+        "ACFG-002": (
+            f"标准企业角色 {standard_roles if standard_roles is not None else role_count} 个；"
+            f"{role_count} 个角色产生岗位映射"
+        ),
+        "ACFG-003": (
+            f"project_manager 由标准企业角色 {project_manager_roles or '未映射'} 产生；"
+            "具体负责人只在项目记录上解析"
+        ),
+        "ACFG-004": (
+            f"标准安装 {installed_policies} 条规则、{installed_steps} 条步骤；"
+            f"默认启用 {enabled_runtime_policies} 条"
+        ),
+        "ACFG-005": (
+            f"{model_count} 个可选业务模型中，标准安装有 "
+            f"{amount_condition_steps} 条步骤配置金额条件"
+        ),
+        "ACFG-006": "标准安装没有已启用审批规则和初始审批实例。",
+        "ACFG-007": "标准安装没有已启用连续审批链。",
+        "ACFG-008": (
+            f"{model_count} 个业务模型共用配置诊断；默认启用 "
+            f"{enabled_runtime_policies} 条规则"
+        ),
+        "ACFG-009": f"标准安装初始审批实例 {installed_reviews} 条。",
+        "ACFG-010": (
+            "配置诊断随现有审批规则和审批岗位入口返回；"
+            "不新增配置中心、菜单或默认规则"
+        ),
+        "ACFG-011": "标准安装默认启用规则为 0；诊断和草稿读取不写业务事实。",
+    }
+    runtime_by_gap = {
+        "ACFG-001": "提交和办理时重新计算当前公司、启用、角色、项目与申请人资格。",
+        "ACFG-002": "运行资格只由当前角色授权、人员成员关系和公司范围裁决。",
+        "ACFG-003": "当前项目负责人必须仍具备资格组和公司资格，变化后不自动替换。",
+        "ACFG-004": "启用前诊断阻断确定性错误；提交和办理时继续执行真实资格守卫。",
+        "ACFG-005": "诊断展示金额命中链；运行时 Tier domain 继续决定实际审批层级。",
+        "ACFG-006": "实际申请人从分配中排除，直接批准和驳回均被拒绝。",
+        "ACFG-007": "确定性耗尽在启用前阻断；动态组合在提交时按实际人员再次阻断。",
+        "ACFG-008": "统一诊断阻止无效启用；提交和办理继续对未启用规则走直接办理。",
+        "ACFG-009": "规则修订保留旧实例语义；人员当前资格在每次办理时重新裁决。",
+        "ACFG-010": "前端只请求和展示诊断；处理器与运行时守卫仍是配置和办理权威。",
+        "ACFG-011": "无效变更在处理器校验阶段零写入；有效启停和步骤同事务提交。",
+    }
     verified_by_gap = {
         capability["gap_id"]: _configuration_usability_gap_verified(
             runtime,
@@ -3075,6 +3166,9 @@ def build_configuration_usability_audit(
             "SUPPORTED" if verified else "PARTIAL"
         )
         capability["current_behavior"] = behavior_by_gap[gap_id]
+        capability["installed_fact"] = installed_by_gap[gap_id]
+        capability["runtime_enforcement"] = runtime_by_gap[gap_id]
+        capability["configuration_feedback"] = feedback_by_gap[gap_id]
         capability["verification_status"] = (
             "VERIFIED" if verified else "STATIC_ONLY"
         )
@@ -4020,6 +4114,8 @@ _CONFIGURATION_USABILITY_EVIDENCE = {
     "ACFG-007": (
         "adjacent_exhaustion_blocked",
         "same_group_steps_coalesced",
+        "dynamic_project_adjacent_runtime_dependent",
+        "dynamic_project_adjacent_runtime_oracle",
     ),
     "ACFG-008": (
         "all_52_models_use_generic_precheck",
@@ -6247,6 +6343,8 @@ configuration_usability = {
     "atomic_rule_and_steps_committed": False,
     "explicit_disable_preserves_steps": False,
     "enabled_invalid_change_rejected_atomically": False,
+    "dynamic_project_adjacent_runtime_dependent": False,
+    "dynamic_project_adjacent_runtime_oracle": False,
     "adjacent_exhaustion_blocked": False,
     "same_group_steps_coalesced": False,
     "amount_overlap_reported": False,
@@ -7450,6 +7548,106 @@ try:
         )
     finally:
         project_config_scenario.rollback()
+        env.invalidate_all()
+
+    dynamic_chain_scenario = env.cr.savepoint()
+    try:
+        probe_project_manager_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+            dynamic_third_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        dynamic_result = config_diagnose([
+            config_step(
+                "Configuration dynamic project owner",
+                "project_manager",
+                sequence=10,
+            ),
+            config_step(
+                "Configuration finance after dynamic owner",
+                "finance_manager",
+                sequence=20,
+            ),
+        ])
+        configuration_usability[
+            "dynamic_project_adjacent_runtime_dependent"
+        ] = (
+            dynamic_result["counts"]["blocking"] == 0
+            and not any(
+                issue["code"] == "ADJACENT_REVIEWER_EXHAUSTED"
+                for issue in dynamic_result["issues"]
+            )
+            and any(
+                issue["code"] == "ADJACENT_REVIEWER_RUNTIME_DEPENDENT"
+                and issue["severity"] == "warning"
+                for issue in dynamic_result["issues"]
+            )
+        )
+        project_policies = ConfigPolicy.search([
+            ("target_model", "=", "project.project"),
+            ("company_id", "in", [env.company.id, False]),
+        ])
+        dynamic_policy = project_policies[:1]
+        for other_policy in project_policies - dynamic_policy:
+            other_policy.write({
+                "approval_required": False,
+                "mode": "none",
+            })
+        dynamic_policy.step_ids.write({"active": False})
+        dynamic_policy.write({
+            "active": True,
+            "approval_required": True,
+            "mode": "linear",
+            "step_ids": [
+                (5, 0, 0),
+                (0, 0, config_step(
+                    "Configuration runtime project owner",
+                    "project_manager",
+                    sequence=10,
+                )),
+                (0, 0, config_step(
+                    "Configuration runtime finance",
+                    "finance_manager",
+                    sequence=20,
+                )),
+            ],
+        })
+        working_project = env["project.project"].sudo().create({
+            "name": "Configuration executable dynamic chain",
+            "company_id": env.company.id,
+            "user_id": dynamic_third_user.id,
+        })
+        working_reviews = working_project.with_context(
+            skip_check_state_condition=True,
+        ).request_validation().sorted("sequence")
+        blocked_project = env["project.project"].sudo().create({
+            "name": "Configuration exhausted dynamic chain",
+            "company_id": env.company.id,
+            "user_id": probe_independent_user.id,
+        })
+        blocked_rejected = False
+        try:
+            blocked_project.with_context(
+                skip_check_state_condition=True,
+            ).request_validation()
+        except UserError:
+            blocked_rejected = True
+        configuration_usability[
+            "dynamic_project_adjacent_runtime_oracle"
+        ] = (
+            bool(dynamic_policy)
+            and len(working_reviews) == 2
+            and working_reviews[0].reviewer_ids.ids
+            == [dynamic_third_user.id]
+            and working_reviews[1].reviewer_ids.ids
+            == [probe_independent_user.id]
+            and blocked_rejected
+            and not blocked_project.review_ids
+        )
+    finally:
+        dynamic_chain_scenario.rollback()
         env.invalidate_all()
 
     single_config_scenario = env.cr.savepoint()

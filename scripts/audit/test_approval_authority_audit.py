@@ -38,6 +38,8 @@ CONFIGURATION_USABILITY_PROBE = {
     "atomic_rule_and_steps_committed": True,
     "explicit_disable_preserves_steps": True,
     "enabled_invalid_change_rejected_atomically": True,
+    "dynamic_project_adjacent_runtime_dependent": True,
+    "dynamic_project_adjacent_runtime_oracle": True,
     "adjacent_exhaustion_blocked": True,
     "same_group_steps_coalesced": True,
     "amount_overlap_reported": True,
@@ -1157,6 +1159,36 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             "统一 issues",
             capability_by_id["C-10"]["current_behavior"],
         )
+        self.assertIn(
+            "当前公司有效人数",
+            capability_by_id["C-01"]["configuration_feedback"],
+        )
+        self.assertIn(
+            "企业角色",
+            capability_by_id["C-02"]["configuration_feedback"],
+        )
+        self.assertIn(
+            "issues",
+            capability_by_id["C-10"]["configuration_feedback"],
+        )
+        for capability in capability_by_id.values():
+            for stale_claim in (
+                "不返回当前公司",
+                "看不到每个岗位",
+                "没有启用前诊断",
+                "不返回金额区间分析",
+            ):
+                for field_name in (
+                    "current_behavior",
+                    "installed_fact",
+                    "runtime_enforcement",
+                    "configuration_feedback",
+                ):
+                    self.assertNotIn(
+                        stale_claim,
+                        capability[field_name],
+                        (capability["capability_id"], field_name),
+                    )
         self.assertIn(
             "原子",
             capability_by_id["C-11"]["current_behavior"],

@@ -93,7 +93,11 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             "岗位管理": ("%(action_sc_product_job_management_v1)d", "job.management"),
             "员工档案": ("%(action_sc_employee_management)d", "personnel.record"),
             "用户账号": ("%(action_sc_runtime_user_management)d", "user.management"),
+            "企业角色配置": ("%(action_business_role)d", "business.role"),
+            "企业角色分配": ("%(action_user_role_assignment)d", "user.role.assignment"),
             "业务权限分配": ("%(action_sc_product_data_permission_v1)d", "data.permission,project.member.permission"),
+            "审批岗位人员": ("%(action_sc_approval_scope)d", "approval.scope"),
+            "审批策略": ("%(action_sc_approval_policy)d", "approval.policy"),
         })
         action = _record(root, "action_sc_enterprise_initialization")
         self.assertEqual(_field_text(action, "res_model"), "res.company")
@@ -108,12 +112,17 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             ".//group[@name='enterprise_role_authority']")
         self.assertIsNotNone(group)
         actions = ['action_business_role', 'action_user_role_assignment',
+                   'action_sc_product_data_permission_v1',
                    'action_business_role_change', 'action_business_role_event']
-        self.assertEqual([button.get('name') for button in group.findall('button') if not button.get('data-sc-remediation')],
+        role_actions = [
+            'action_business_role', 'action_user_role_assignment',
+            'action_business_role_change', 'action_business_role_event',
+        ]
+        self.assertEqual([button.get('name') for button in group.findall('button')],
                          ['%(' + name + ')d' for name in actions])
         self.assertTrue(all(button.get('type') == 'action' for button in group.findall('button')))
         roles = _root('views/support/business_role_views.xml')
-        for name in actions:
+        for name in role_actions:
             self.assertEqual(_record(roles, name).get('model'), 'ir.actions.act_window')
         for menu in roles.findall('menuitem'):
             self.assertEqual(menu.get('parent'), 'menu_sc_business_config_center')
