@@ -28,7 +28,7 @@
     <ScDialog
       v-if="dialogOnchangeWarning"
       :open="true"
-      :title="dialogOnchangeWarning.title || '联动提醒'"
+      :title="dialogOnchangeWarning.title ?? ''"
       :description="dialogOnchangeWarning.message || ''"
       @close="dismissOnchangeWarning(dialogOnchangeWarning)"
     />

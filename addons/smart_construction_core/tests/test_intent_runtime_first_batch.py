@@ -414,7 +414,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         edit_commands = [Command.update(detail_rows[0].id, {"current_pay_amount": 35})]
         native_edit = payment.onchange({field: deepcopy(edit_commands)}, [field], deepcopy(spec))
         self.assertEqual(native_edit["value"]["amount"], 65)
-        remove_commands = [Command.unlink(row.id) for row in detail_rows]
+        remove_commands = [Command.delete(row.id) for row in detail_rows]
         native_remove = payment.onchange({field: deepcopy(remove_commands)}, [field], deepcopy(spec))
         self.assertTrue(native_remove.get("warning"), native_remove)
 
