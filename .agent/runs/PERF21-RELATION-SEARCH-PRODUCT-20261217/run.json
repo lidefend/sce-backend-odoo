@@ -8,7 +8,8 @@
     ".github/workflows/frontend_release_gate.yml",
     "scripts/verify/payment_source_stage_audit.py",
     "docs/engineering_convergence",
-    "docs/audit/test_coverage_registry"
+    "docs/audit/test_coverage_registry",
+    "make/runtime_ops.mk"
   ],
   "environment": {
     "kind": "offline",
@@ -47,7 +48,8 @@
       "target": "verify.unified_page_contract.v2.assembler",
       "inputs": [
         ".github/workflows/frontend_release_gate.yml",
-        "scripts/verify/payment_source_stage_audit.py"
+        "scripts/verify/payment_source_stage_audit.py",
+        "make/runtime_ops.mk"
       ],
       "kind": "offline"
     }
