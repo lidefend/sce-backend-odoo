@@ -532,6 +532,10 @@ exact-head remote checks.
 | Approval audit generation | `make verify.init_data.approval_audit.static`; 11 CLOSED / 0 OPEN | PASS |
 | Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
 
+INIT-DATA-04D-06 implementation and audit records are bound to source commit
+`429b8089686b5a6b7dd63638fe11915602b0e778`. Publication still runs the
+governed clean-HEAD preflight before updating PR #1277.
+
 ## Completion status
 
 | Dimension | Status |
