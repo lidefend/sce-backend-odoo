@@ -92,7 +92,6 @@ def run_sample(registry, uid, context, defaults, *, deferred=False, search=None)
         cursor.execute("SET TRANSACTION READ ONLY")
         actor = api.Environment(cursor, uid, context, su=False)
         original_dialog = PageAssembler._build_relation_search_dialog_contract
-        original_entry = PageAssembler._build_relation_entry_for_field
         original_source = native_relation_search._load_source
         production = []
         resolved = []
@@ -106,22 +105,26 @@ def run_sample(registry, uid, context, defaults, *, deferred=False, search=None)
             production.append((round((perf_counter_ns() - started) / 1_000_000, 3), bool(result)))
             return result
 
-        def build_entry(owner, field_name, descriptor, base_entry, **options):
-            if options.get("model_name") == MODEL and field_name != search["field"]:
-                options["include_search_dialog"] = False
-            return original_entry(owner, field_name, descriptor, base_entry, **options)
-
         def load_source(handler, source, model, params, effective_context):
             result = original_source(handler, source, model, params, effective_context)
-            resolved.append(result[3]["search_dialog"])
+            _, parent, _, entry, spec = result
+            published = entry["search_dialog"]
+            if deferred and search["params"]["relation_search"]["view_token"] == spec["view_token"]:
+                # Deliberately produce the selected presentation even if the source
+                # lookup hit a warm projection containing an eager presentation.
+                rebuilt = build_dialog(PageAssembler(parent.env), model, model_name=parent._name)
+                presentation = {**rebuilt, "execution": spec}
+                if presentation["read_fields"] != search["params"]["fields"]:
+                    raise RuntimeError("selected presentation changed the query field set")
+                resolved.append(presentation)
+            else:
+                resolved.append(published)
             return result
 
         with ExitStack() as stack:
             stack.enter_context(patch.object(PageAssembler, "_build_relation_search_dialog_contract", build_dialog))
             if search:
                 stack.enter_context(patch.object(native_relation_search, "_load_source", load_source))
-                if deferred:
-                    stack.enter_context(patch.object(PageAssembler, "_build_relation_entry_for_field", build_entry))
             handler = UiContractV2Handler(actor)
             sql_before, started = cursor.sql_log_count, perf_counter_ns()
             if search:
@@ -162,7 +165,7 @@ def run_sample(registry, uid, context, defaults, *, deferred=False, search=None)
         return evidence, data
 
 
-def search_sample(registry, uid, context, field_name, candidate_entry, control_dialog, *, deferred, stale=False):
+def search_sample(registry, uid, context, candidate_entry, control_dialog, *, deferred, stale=False):
     entry, dialog = candidate_entry
     spec = dialog["execution"]
     params = {
@@ -173,7 +176,7 @@ def search_sample(registry, uid, context, field_name, candidate_entry, control_d
             "view_token": "0" * 64 if stale else spec["view_token"],
         },
     }
-    return run_sample(registry, uid, context, {}, deferred=deferred, search={"field": field_name, "params": params})[0]
+    return run_sample(registry, uid, context, {}, deferred=deferred, search={"params": params})[0]
 
 
 if env.cr.dbname != "sc_frontend_acceptance":
@@ -227,22 +230,24 @@ fields = [
 ][:2]
 for field_name in fields:
     control_dialog = search_inputs["eager"][field_name][1]
+    for mode in ("eager", "deferred"):
+        search_sample(registry, uid, context, search_inputs[mode][field_name], control_dialog, deferred=mode == "deferred")
     search_pairs[field_name] = []
     for index in range(5):
         pair = {}
         for mode in (("deferred", "eager") if index % 2 else ("eager", "deferred")):
             pair[mode] = search_sample(
-                registry, uid, context, field_name, search_inputs[mode][field_name], control_dialog,
+                registry, uid, context, search_inputs[mode][field_name], control_dialog,
                 deferred=mode == "deferred",
             )
         search_pairs[field_name].append(pair)
     search_pairs[field_name + "_stale"] = search_sample(
-        registry, uid, context, field_name, search_inputs["deferred"][field_name], control_dialog,
+        registry, uid, context, search_inputs["deferred"][field_name], control_dialog,
         deferred=True, stale=True,
     )
 
 print("PERF10_RESULT=" + json.dumps({
-    "protocol": "perf20-deferred-relation-dialog/v1",
+    "protocol": "perf20-deferred-relation-dialog/v2",
     "observations": observations,
     "first_search": search_pairs,
     "eligible_fields": {key: sorted(items) for key, items in search_inputs.items()},
