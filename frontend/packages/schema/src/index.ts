@@ -600,6 +600,7 @@ export interface ApiDataListRequest {
     source: NativeRelationContextReference & { entry: Record<string, unknown> | null };
     view_token: string;
     include_presentation?: boolean;
+    draft_value?: number;
     filters?: Array<{ id: string; periods?: string[] }>;
     group_by?: string;
     facets?: string[];

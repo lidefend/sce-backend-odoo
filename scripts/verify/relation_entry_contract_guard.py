@@ -19,6 +19,7 @@ FRONTEND_PATHS = [
     ROOT / "frontend/apps/web/src/pages/contractForm/useRecordFormFieldSchemas.ts",
     ROOT / "frontend/apps/web/src/pages/contractForm/createDefaults.ts",
     ROOT / "frontend/apps/web/src/pages/contractForm/valueUtils.ts",
+    ROOT / "frontend/apps/web/src/app/routeDefaultValue.ts",
     ROOT / "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
     ROOT / "frontend/apps/web/src/pages/contractForm/RelationCreateDialog.vue",
 ]

@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
 import {
-  bindRelationDraftCandidate, readRelationDraftPolicy, relationDraftRequired, relationSavedParentMessage,
+  bindRelationDraftCandidate, readRelationDraftCandidateId, readRelationDraftPolicy,
+  relationDraftRequired, relationSavedParentMessage,
 } from '../../../../../packages/schema/src/nativeRelationDraft';
 import type { ContractV2FieldDescriptor } from '../../app/contracts/v2';
 import type { FieldOccurrenceDecision } from './fieldOccurrenceWritability';
@@ -389,10 +390,14 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     if (!model || entry?.canRead !== true) return null;
     const nativeContext = relationContextForOccurrence(name, widgetId, descriptor);
     const fieldInfo = resolveNativeRelationField(v2ContractStore.value, name, widgetId)?.fieldInfo;
+    const policy = readRelationDraftPolicy(fieldInfo?.relationDraftPolicy, 'candidate_query');
+    const draftValue = policy?.status === 'requires_draft_values' ? formData[policy.parentField] : undefined;
     return {
       owner: relationOccurrenceOwner(name, widgetId),
       model,
       fieldInfo,
+      policy,
+      draftValue,
       dialog: relationSearchDialogContract(descriptor),
       nativeContext,
       domain: mergedRelationDomain(name, descriptor),
@@ -417,7 +422,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   async function fetchRelationSearchRows(name: string, keyword: string) {
     const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);
     if (!source) return [];
-    const { dialog, model, domain, context, nativeContext, fieldInfo } = source;
+    const { dialog, model, domain, context, nativeContext, fieldInfo, policy, draftValue } = source;
     if (nativeContext === null) {
       throw contractGapError({
         kind: 'contract_defect',
@@ -431,6 +436,9 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     relationSearchDialog.controls = controls;
     if (controls?.reasonCode === relationDraftRequired) throw new Error(relationSavedParentMessage);
     const request = controls && buildRelationSearchRequest(controls, selection);
+    const boundDomain = bindRelationDraftCandidate(policy, domain, draftValue);
+    const draftId = policy?.status === 'requires_draft_values'
+      ? readRelationDraftCandidateId(draftValue) : undefined;
     const deferred = dialog.presentation === 'deferred';
     if (deferred && !request) {
       throw contractGapError({
@@ -447,12 +455,16 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       }),
       context,
       ...(request ? {
-        relation_search: deferred ? { ...request, include_presentation: true } : request,
+        relation_search: {
+          ...request,
+          ...(deferred ? { include_presentation: true } : {}),
+          ...(draftId === undefined ? {} : { draft_value: draftId }),
+        },
         ...(request.group_by ? {
           group_offset: selection.groupOffset,
           group_page_offsets: selection.rowOffsets,
         } : {}),
-      } : { relation_context: nativeContext, domain, order: relationSearchOrder(dialog) }),
+      } : { relation_context: nativeContext, domain: boundDomain, order: relationSearchOrder(dialog) }),
       search_term: keyword.trim() || undefined,
       silentErrors: true,
     });

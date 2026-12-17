@@ -11,14 +11,15 @@ class _Replay:
     uid: int
     su: bool
     source: dict
+    compiled: dict
 
 
 _replay = ContextVar("native_relation_search_replay", default=None)
 
 
 @contextmanager
-def relation_search_replay(env, source):
-    replay = _Replay(env.cr, env.uid, env.su, source)
+def relation_search_replay(env, source, compiled):
+    replay = _Replay(env.cr, env.uid, env.su, source, compiled)
     token = _replay.set(replay)
     try:
         yield replay

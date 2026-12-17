@@ -56,16 +56,7 @@ export function isRequiredFieldEmptyByType(value: unknown, fieldType: string) {
   return isMissingRequiredValue(value, fieldType);
 }
 
-export function normalizeRouteDefault(value: unknown) {
-  const raw = Array.isArray(value) ? value[value.length - 1] : value;
-  if (typeof raw !== 'string') return raw;
-  const normalized = raw.trim();
-  if (!normalized) return '';
-  if (normalized === 'true') return true;
-  if (normalized === 'false') return false;
-  if (/^-?\d+(\.\d+)?$/.test(normalized)) return Number(normalized);
-  return normalized;
-}
+export { normalizeRouteDefault } from '../../app/routeDefaultValue';
 
 export function resolveNavigationUrl(url: string, origin: string) {
   const raw = String(url || '').trim();

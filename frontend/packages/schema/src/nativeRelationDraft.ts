@@ -29,14 +29,19 @@ export function readRelationDraftPolicy(raw: unknown, operation: 'candidate_quer
   throw new Error('关系操作缺少有效的父记录依赖声明。');
 }
 
+export function readRelationDraftCandidateId(value: unknown): number {
+  const id = Array.isArray(value) && value.length === 2 && typeof value[1] === 'string' ? value[0] : value;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) throw new Error(relationDraftInputMessage);
+  return id;
+}
+
 export function bindRelationDraftCandidate(
   policy: ReturnType<typeof readRelationDraftPolicy>, domain: unknown[] | undefined, value: unknown,
 ) {
   if (policy?.status === 'requires_saved_parent') throw new Error(relationSavedParentMessage);
   if (policy?.status === 'unresolved') throw new Error('当前字段的关系依赖暂不可用，请重新加载表单。');
   if (policy?.status !== 'requires_draft_values') return domain;
-  const id = Array.isArray(value) && value.length === 2 && typeof value[1] === 'string' ? value[0] : value;
-  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) throw new Error(relationDraftInputMessage);
+  const id = readRelationDraftCandidateId(value);
   const matches = (domain ?? []).filter((clause): clause is unknown[] => Array.isArray(clause)
     && clause[0] === policy.targetField && clause[1] === '=');
   if (matches.some(clause => clause.length !== 3 || clause[2] !== id)) throw new Error(relationDraftInputMessage);

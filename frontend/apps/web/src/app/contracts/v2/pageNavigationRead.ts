@@ -1,4 +1,5 @@
 import type { RouteLocationNormalized } from 'vue-router';
+import { readRouteCreateDefaults } from '../../routeDefaultValue';
 import { currentContextEpoch, isCurrentContextEpoch } from '../../contextEpoch';
 import { loadSceneContractV2, type ContractV2LoadOptions, type ContractV2LoadResult } from './client';
 import { normalizeScenePageViewType, resolveScenePageKey } from './pageEntry';
@@ -16,11 +17,18 @@ export function sceneNavigationOptions(query: SceneRoute['query'], sceneKey: str
     return String(Array.isArray(value) ? value[0] ?? '' : value ?? '').trim() || undefined;
   }
   const initializationScene = import.meta.env?.VITE_CREATE_INITIALIZATION_SCENE;
+  const recordId = Number(text('record_id')) || undefined;
+  const renderProfile = text('render_profile') as ContractV2LoadOptions['renderProfile'];
+  const initializeCreate = import.meta.env?.VITE_ENABLE_CREATE_INITIALIZATION === '1'
+    && Boolean(initializationScene && sceneKey === initializationScene) && !text('config_mode');
+  const context = initializeCreate && renderProfile === 'create' && !recordId
+    ? readRouteCreateDefaults(query)
+    : undefined;
   return {
-    recordId: Number(text('record_id')) || undefined,
-    initializeCreate: import.meta.env?.VITE_ENABLE_CREATE_INITIALIZATION === '1'
-      && Boolean(initializationScene && sceneKey === initializationScene) && !text('config_mode'),
-    renderProfile: text('render_profile') as ContractV2LoadOptions['renderProfile'],
+    recordId,
+    initializeCreate,
+    renderProfile,
+    context,
     viewType: normalizeScenePageViewType(query.view_mode) || undefined,
     contextRaw: text('context_raw'),
     previewToken: text('preview_token'),

@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF22-RELATION-OPERATION-AUTHORITY-20261217
+  title: Scope relation execution and retain create defaults
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Native relation search and create initialization
+  module: [smart_core, frontend]
+  standard_vs_user_specific: platform
+  baseline:
+    branch: fix/perf21-relation-search-presentation-20261217
+    full_sha: 9c8dbf705b76d3897439ef73f243b20b4df72c08
+  objective: Share relation facts with current request authority and fix supported inputs.
+  exclusions: [merge, rollout, deployment, performance budget changes]

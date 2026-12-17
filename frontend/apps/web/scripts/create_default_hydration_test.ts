@@ -1,3 +1,4 @@
+import { readRouteCreateDefaults } from '../src/app/routeDefaultValue';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { beginContextTransition } from '../src/app/contextEpoch';
@@ -79,6 +80,15 @@ const routeQuery = {
   default_title: 'Route title',
   default_archived: 'true',
 };
+
+assert.deepEqual(readRouteCreateDefaults({
+  default_project_id: '17',
+  default_contract_id: ['40', '41'],
+  default_settlement_id: '52',
+  default_project_id_label: 'display only',
+  context_raw: '{"default_amount": 0}',
+  allowed_company_ids: '2',
+}), { default_project_id: 17, default_contract_id: 41, default_settlement_id: 52 });
 
 const defaults = resolveCreateDefaults({ routeQuery, v2ContractStore });
 assert.equal(defaults.owner_id, 17, 'a route default fills an empty contract value');

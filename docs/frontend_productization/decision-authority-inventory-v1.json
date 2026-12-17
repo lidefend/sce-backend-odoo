@@ -1457,9 +1457,11 @@
       "literal": "requires_draft_values",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
       "lines": [
-        298
+        299,
+        394,
+        440
       ],
-      "occurrences": 1,
+      "occurrences": 3,
       "classification": "contract-derived",
       "evidence": "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:539",
       "ownerLayer": "P0_frontend_renderer_consumer"
@@ -1895,19 +1897,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 163,
+    "totalFindings": 165,
     "distinctDecisions": 130,
     "byRule": {
       "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 129
+      "R4_business_state_literal": 131
     },
     "byClassification": {
-      "contract-derived": 81,
+      "contract-derived": 83,
       "excluded-render-interaction": 82
     },
     "unclassified": 0,
-    "contractDerived": 81,
+    "contractDerived": 83,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 82

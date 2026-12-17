@@ -250,6 +250,27 @@ def resolve_candidate_domain(parent, field_name, raw):
     return _evaluate_domain(parent, _domain_source(parent, field_name, raw))
 
 
+def resolve_relation_search_domain(parent, field_name, raw, draft_value, *, params, context, in_scope):
+    raw_domain = _domain_source(parent, field_name, raw)
+    try:
+        domain = _evaluate_domain(parent, raw_domain)
+    except NativeRelationDraftContextRequired:
+        if parent or draft_value is None:
+            raise
+        binding = _draft_domain_binding(parent, field_name, raw_domain)
+        if not binding:
+            raise
+        # The client can provide the declared operand only. The ORM domain
+        # and the link to a readable record are established by the server.
+        values = _draft_domain_values(
+            parent, binding, [(binding["target_field"], "=", draft_value)], params, context, in_scope,
+        )
+        return _evaluate_domain(parent, raw_domain, values)
+    if draft_value is not None:
+        raise NativeRelationContextError("unexpected draft relation dependency")
+    return domain
+
+
 def _draft_domain_binding(parent, field_name, raw):
     # The already structured candidate request can carry one native Many2one
     # equality operand. Arbitrary expressions and other values need a saved row.

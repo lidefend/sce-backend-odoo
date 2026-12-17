@@ -657,6 +657,25 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             scope.assert_called_once_with(project, 7, {}, {})
             project.browse.return_value.exists.return_value.check_access_rule.assert_called_once_with("read")
 
+            for draft_id in (7, 8):
+                self.assertEqual(
+                    native.resolve_relation_search_domain(
+                        parent, "target_id", domain, draft_id, params={}, context={}, in_scope=Mock(return_value=(True, {})),
+                    ),
+                    [["project_id", "=", draft_id]],
+                )
+            with self.assertRaises(native.NativeRelationDraftContextRequired):
+                native.resolve_relation_search_domain(
+                    parent, "target_id", domain, None, params={}, context={}, in_scope=scope,
+                )
+            with self.assertRaisesRegex(native.NativeRelationContextError, "draft relation source unavailable"):
+                native.resolve_relation_search_domain(
+                    parent, "target_id", domain, 8, params={}, context={}, in_scope=Mock(return_value=(False, {})),
+                )
+            with self.assertRaisesRegex(native.NativeRelationContextError, "unexpected draft relation dependency"):
+                native.resolve_relation_search_domain(
+                    parent, "target_id", "[]", 8, params={}, context={}, in_scope=scope,
+                )
             with self.assertRaises(native.NativeRelationDraftContextRequired):
                 native.resolve_candidate_query({}, reference, "x.target", {}, {}, scope, query + [("project_id", "=", 8)])
             with self.assertRaisesRegex(native.NativeRelationContextError, "draft relation source unavailable"):
@@ -1901,6 +1920,8 @@ class TestNativeRelationSearch(unittest.TestCase):
         self.addCleanup(scope.stop)
         self.target = Mock(_name="x.target")
         self.target.env.context = {}
+        self.target.env.company.id = 1
+        self.target.env.companies.ids = [1]
         self.target._fields = {name: Mock(store=True, type=kind) for name, kind in (
             ("kind", "selection"), ("company_id", "many2one"), ("opened", "date"),
         )}
@@ -1920,6 +1941,21 @@ class TestNativeRelationSearch(unittest.TestCase):
                 <field name="kind" string="Kind" expand="1"/>
             </searchpanel>
         </search>"""}
+
+    def test_search_definition_reuses_only_identical_request_facts(self):
+        entry = {"can_open": False}
+        lookup = {}
+        with patch.object(self.search, "compile_relation_search", wraps=self.search.compile_relation_search) as compile_view:
+            original = self.search._read_search_definition(self.target, entry, lookup)
+            self.assertIs(self.search._read_search_definition(self.target, entry, lookup), original)
+            compile_view.assert_called_once()
+            self.target.env.context = {"lang": "zh_CN"}
+            self.search._read_search_definition(self.target, entry, lookup)
+            self.assertEqual(compile_view.call_count, 2)
+            self.target.env.company.id = 2
+            self.target.env.companies.ids = [2]
+            self.search._read_search_definition(self.target, entry, lookup)
+            self.assertEqual(compile_view.call_count, 3)
 
     def test_filter_combination_and_declared_dimensions(self):
         view, token, filters, groups, facets = self.search.compile_relation_search(self.target)

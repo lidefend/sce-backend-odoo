@@ -113,7 +113,14 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v280"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v281"
+
+
+def allow_partial_native_relation_replay(source, record_id, params, ui_params):
+    requested_view_id, _ = parse_positive_int(
+        params.get("view_id") or ui_params.get("view_id"), allow_empty=True,
+    )
+    return source.get("view_id") == requested_view_id and source.get("record_id") == (record_id or 0)
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1092,10 +1099,14 @@ class UiContractV2Handler(BaseIntentHandler):
                 or any(str(value or "").strip().lower() not in {"", "new"} for value in record_markers)
             ):
                 return self._err(400, "该请求与创建表单身份不一致")
-        from ..core.native_relation_search_scope import is_relation_search_replay
+        from ..core.native_relation_search_scope import replay_for_model
 
         base_ui_params = projection_base_params(ui_params)
-        relation_search_replay = is_relation_search_replay(self.env)
+        relation_replay = replay_for_model(self.env, cache_model)
+        relation_search_replay = bool(
+            relation_replay and requested_view_type == "form"
+            and allow_partial_native_relation_replay(relation_replay.source, runtime_record_id, params, ui_params)
+        )
         if initialize_create:
             # Existing create source snapshots carry defaults and authority.
             # Compute the pilot's projection and initialization together.
@@ -1868,6 +1879,10 @@ class UiContractV2Handler(BaseIntentHandler):
         # This runs after trimming and before the assembled cache write; the
         # frontend decoder remains a defensive second check, not the authority.
         validate_contract_v2_delivery_requirements(contract_v2)
+        if relation_search_replay:
+            # The nested caller consumes an authorized occurrence, with its full delivery
+            # checks already applied. The response never becomes a page or a cache entry.
+            return IntentExecutionResult(ok=True, data=contract_v2)
         if onchange_authorization:
             self._capture_onchange_authorization(contract_v2, source_contract)
             # The caller consumes the captured authorization in this request.
