@@ -41,6 +41,8 @@
     "frontend/apps/web/src/pages/KanbanPage.vue",
     "frontend/apps/web/src/services/actionRoutePolicy.ts",
     "frontend/apps/web/src/views/ActionView.vue",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+    "scripts/test/test.sh",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/verify/frontend_dev_incremental.py",
@@ -105,9 +107,10 @@
   },
   "blockers": [
     "First product slice passed the installed fact closure at 375143a2f; the read-only ledger is the next candidate slice.",
-    "The complete first-release candidate still has unresolved product and runtime deltas, maturity obligations, and report dependencies."
+    "The complete first-release candidate still has unresolved product and runtime deltas, maturity obligations, and report dependencies.",
+    "The earlier remote run omitted the product bundle from the installed fact carrier. Exact-head remote verification must confirm parity with local."
   ],
-  "next_exact_step": "Verify read-only Project Ledger progress and Scene admission responses with the current installed facts.",
+  "next_exact_step": "Use the same installed publication carrier for the sole local and remote product-fact selector, then review the updated Draft.",
   "id": "SCENE-FIRST-RELEASE-DRAFT-20261217",
   "branch": "audit/scene-first-release-draft-20261217",
   "status": "active",

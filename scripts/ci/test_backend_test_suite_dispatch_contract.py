@@ -565,6 +565,28 @@ python3() {
         self.assertIn('docker logs --tail=400', steps['Dump logs on failure']['run'])
         self.assertIn('docker rm -f "${container}"', steps['Cleanup']['run'])
 
+    def test_product_fact_closure_installs_the_bundle_without_widening_selection(self):
+        script = (ROOT / 'scripts/test/test.sh').read_text()
+        self.assertIn('-i ${INSTALL_MODULES}', script)
+        fragment = 'INSTALL_MODULES=' + script.split('INSTALL_MODULES=', 1)[1].split(
+            '# Opt-in evidence capture', 1,
+        )[0]
+        fact = '/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
+        cases = [
+            ('smart_construction_core', fact, 'smart_construction_core,smart_construction_bundle'),
+            ('smart_construction_core', '*' + fact, 'smart_construction_core,smart_construction_bundle'),
+            ('smart_construction_core', fact + ',/smart_core', 'smart_construction_core'),
+            ('smart_core', fact, 'smart_core'),
+        ]
+        for module, tags, expected in cases:
+            with self.subTest(module=module, tags=tags):
+                result = subprocess.run(
+                    ['bash', '-eu', '-c', fragment + 'printf "%s\\n%s\\n" "$INSTALL_MODULES" "$TEST_TAGS_FINAL"'],
+                    env={'PATH': os.environ['PATH'], 'MODULE': module, 'TEST_TAGS_FINAL': tags},
+                    text=True, capture_output=True, check=True,
+                )
+                self.assertEqual(result.stdout.splitlines(), [expected, tags])
+
     def test_dependency_install_failure_stops_before_odoo(self):
         script = (ROOT / 'scripts/test/test.sh').read_text()
         self.assertIn('--interactive=false', script)
