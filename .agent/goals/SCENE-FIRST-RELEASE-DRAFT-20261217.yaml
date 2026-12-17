@@ -15,7 +15,8 @@
       "Project cockpit and Role Home",
       "Native collection row navigation",
       "Existing Scene contract delivery",
-      "Read-only Project Ledger detail and the Scene entry refusal response"
+      "Read-only Project Ledger detail and the Scene entry refusal response",
+      "Payment My Work action presentation"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -26,10 +27,13 @@
       "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
       "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
       "addons/smart_construction_core/models/core/project_core.py",
+      "addons/smart_construction_core/services/payment_request_action_projection.py",
+      "addons/smart_construction_core/services/payment_request_work_item_service.py",
       "addons/smart_construction_core/static/src/config/domain_nav_map.js",
       "addons/smart_construction_core/static/src/js/sc_sidebar.js",
       "addons/smart_construction_core/static/tests/sc_sidebar_tests.js",
       "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+      "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
       "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
       "addons/smart_construction_core/views/core/project_views.xml",
       "addons/smart_construction_core/views/menu.xml",
@@ -72,7 +76,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Complete the installed fact closure on the current mainline including #1277, then continue the remaining first-release batches.",
+    "next_exact_step": "Validate payment work-item action eligibility and protected prerequisites through installed product contract facts.",
     "supporting_layers": [
       "P1",
       "P4"

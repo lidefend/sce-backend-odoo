@@ -94,10 +94,14 @@ class PaymentRequestWorkItemService:
         for spec in self._action_specs:
             if str(record.state or "") not in set(spec.get("allowed_states") or []):
                 continue
-            # Cards consume only actions available to this actor and have no
-            # handoff surface. Reuse the full action's authorization and checks.
-            action = self._action_handler._action_entry(record, spec, include_handoff=False)
-            if action.get("allowed") and action.get("actor_matches_required_role"):
+            try:
+                action = self._action_handler._action_entry(
+                    record, spec, include_handoff=False, executable_only=True,
+                )
+            except AccessError:
+                # A protected prerequisite makes this action unavailable to the actor.
+                continue
+            if action:
                 params = dict(action.get("execute_params") or {})
                 button = dict(params.get("button") or {})
                 button["source_action_key"] = "payment_%s" % action["key"]

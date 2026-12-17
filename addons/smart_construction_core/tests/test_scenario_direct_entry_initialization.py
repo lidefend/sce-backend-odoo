@@ -9288,6 +9288,7 @@ class TestScenarioDirectInitialization(TransactionCase):
     def _assert_payment_funding_advisory_projection(self):
         from ..services.baseline_readiness import build_readiness
         from ..services.payment_request_action_projection import PaymentActionProjection
+        from ..services.payment_request_work_item_service import PaymentRequestWorkItemService
 
         project = self.env['project.project'].create({
             'name': 'Payment funding advisory fact', 'company_id': self.env.company.id,
@@ -9334,6 +9335,9 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertEqual(advisory['hints'], [hint])
                 self.assertEqual(advisory['force_block_enabled'], force_block)
                 self.assertEqual(rule['allowed'], not force_block)
+                workspace = PaymentRequestWorkItemService(self.env, params={'project_id': project.id})
+                self.assertEqual([action['key'] for action in workspace._allowed_actions(payment)],
+                                 [] if force_block else ['submit'])
                 if force_block:
                     with self.assertRaisesRegex(UserError, reason_code):
                         payment.action_submit()
@@ -9342,6 +9346,33 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertIn(advisory['message'], rule['warning_message'])
                     self.assertNotIn('被拒绝', advisory['message'])
                     self.assertEqual(advisory['message'], check['message'])
+
+        groups = (
+            self.env.ref('base.group_user')
+            | self.env.ref('smart_construction_core.group_sc_cap_finance_read')
+            | self.env.ref('smart_construction_core.group_sc_cap_project_funding_read')
+        )
+        reader = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Payment work item reader fact', 'login': 'payment-work-item-reader-fact',
+            'company_id': project.company_id.id, 'company_ids': [(6, 0, project.company_id.ids)],
+            'groups_id': [(6, 0, groups.ids)],
+        })
+        project.message_subscribe(partner_ids=reader.partner_id.ids)
+        reader_workspace = PaymentRequestWorkItemService(payment.with_user(reader).env, params={'project_id': project.id})
+        self.assertIn(payment.id, reader_workspace._search([('id', '=', payment.id)]).ids)
+        with patch.object(reader_workspace._action_handler, '_evaluate_prerequisites') as prerequisites:
+            self.assertEqual(reader_workspace._todo(), [])
+        prerequisites.assert_not_called()
+
+        workspace = PaymentRequestWorkItemService(self.env, params={'project_id': project.id})
+        with patch.object(
+            workspace._action_handler, '_evaluate_prerequisites',
+            side_effect=AccessError('Protected payment prerequisite'),
+        ) as protected_prerequisite:
+            rows = workspace._initiated()
+        protected_prerequisite.assert_called_once()
+        row = next(item for item in rows if item['target']['record_id'] == payment.id)
+        self.assertEqual((row['state']['key'], row['actions']), ('draft', []))
 
     def _assert_authorized_related_field_projections(self):
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler

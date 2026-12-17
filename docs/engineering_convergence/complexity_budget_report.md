@@ -12,7 +12,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 10743 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 10774 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8219 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7688 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
@@ -306,7 +306,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 10743 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 10774 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8219 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7688 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
