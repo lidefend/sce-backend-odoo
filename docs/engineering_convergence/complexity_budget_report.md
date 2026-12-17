@@ -12,7 +12,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 10321 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 10437 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8193 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7676 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
@@ -127,11 +127,11 @@ Generated from repository source files. This report is informational during the 
 | 1426 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1422 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
+| 1405 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1381 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
-| 1365 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
@@ -305,7 +305,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 10321 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 10437 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8193 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7676 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |

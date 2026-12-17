@@ -532,6 +532,25 @@ exact-head remote checks.
 | Approval audit generation | `make verify.init_data.approval_audit.static`; 11 CLOSED / 0 OPEN | PASS |
 | Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
 
+## INIT-DATA-04D-06R 项目适用性最终修正
+
+- D-11 删除了由历史项目反推业务适用性的 `bool(projects) or`。项目适用性现在只来自
+  发布、安装、数据库绑定和公司选择交集后的有效业务范围。
+- 项目业务不适用时，D-11 在查询 `project.project`、项目阶段和项目负责人资格前直接
+  返回全 `not_applicable` 事实；历史项目不再触发初始化诊断。
+- bundle 安装态回归覆盖：发布为空但存在有效项目、仅发布财务业务但存在项目和缺失
+  阶段、项目业务停用但存在历史项目，三者均为 `not_applicable`；项目业务启用后
+  无项目为 `not_configured`，完整项目为 `ready`。
+- `enterprise_initialization_gap_register.csv` 新增 `INIT-DATA-04D-06R`。本轮不改
+  审批诊断或前端，不重新运行审批审计和前端验证。
+
+### Validation evidence
+
+| Result | Tool / evidence | Status |
+| --- | --- | --- |
+| Bundle product fact closure | `make ci.local.iteration`; receipt `.runtime/test-baseline/1797497159423608283/receipt.json` | PASS, 1 |
+| Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
+
 INIT-DATA-04D-06 implementation and audit records are bound to source commit
 `429b8089686b5a6b7dd63638fe11915602b0e778`. Publication still runs the
 governed clean-HEAD preflight before updating PR #1277.

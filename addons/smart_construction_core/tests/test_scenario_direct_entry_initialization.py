@@ -3061,6 +3061,7 @@ class TestScenarioDirectInitialization(TransactionCase):
 
         def evaluate_scene(
             *,
+            domain_id="D-12",
             installed=None,
             published=None,
             selected=(),
@@ -3109,7 +3110,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             ):
                 result = evaluate_enterprise_initialization_domain(
                     self.env,
-                    "D-12",
+                    domain_id,
                     company,
                     allowed=True,
                 )
@@ -3198,6 +3199,121 @@ class TestScenarioDirectInitialization(TransactionCase):
             empty_published_result["status"],
             "not_configured",
         )
+
+        with self.env.cr.savepoint() as project_scene_fixture:
+            try:
+                Project = self.env["project.project"].sudo()
+                Project.with_context(active_test=False).search([
+                    ("company_id", "=", company.id),
+                ]).write({"active": False})
+                project_manager_group = self.env.ref(
+                    "smart_construction_core."
+                    "group_sc_cap_project_manager"
+                ).sudo()
+                admin = self.env.ref("base.user_admin").sudo()
+                project_manager_group.write({
+                    "users": [(6, 0, [admin.id])],
+                })
+                Stage = self.env["project.project.stage"].sudo()
+                if not Stage.search([]):
+                    Stage.create({"name": "企业初始化项目阶段"})
+                project = Project.create({
+                    "name": "企业初始化历史项目",
+                    "company_id": company.id,
+                    "user_id": admin.id,
+                })
+
+                complete_project = evaluate_scene(
+                    domain_id="D-11",
+                    installed=one_scene_installed,
+                    published=one_scene_published,
+                    selected={"project.initiation"},
+                    visible_menu_ids={current_menu_id},
+                )
+                self.assertEqual(
+                    complete_project["status"],
+                    "ready",
+                )
+
+                with patch.object(
+                    type(Project),
+                    "search",
+                    side_effect=AssertionError(
+                        "D-11 must not query historical projects "
+                        "when project business is disabled"
+                    ),
+                ), patch.object(
+                    type(Stage),
+                    "search",
+                    side_effect=AssertionError(
+                        "D-11 must not query stages "
+                        "when project business is disabled"
+                    ),
+                ):
+                    disabled_project = evaluate_scene(
+                        domain_id="D-11",
+                        installed=one_scene_installed,
+                        published=one_scene_published,
+                        selected=(),
+                        visible_menu_ids={current_menu_id},
+                    )
+                self.assertEqual(
+                    disabled_project["status"],
+                    "not_applicable",
+                )
+
+                unpublished_project = evaluate_scene(
+                    domain_id="D-11",
+                    installed=one_scene_installed,
+                    published=empty_published,
+                    selected={"project.initiation"},
+                    visible_menu_ids={current_menu_id},
+                )
+                self.assertEqual(
+                    unpublished_project["status"],
+                    "not_applicable",
+                )
+
+                Stage.with_context(
+                    active_test=False,
+                ).search([]).write({"active": False})
+                non_project_published = evaluate_scene(
+                    domain_id="D-11",
+                    installed=one_scene_installed,
+                    published=published_finance_only,
+                    selected={
+                        "project.initiation",
+                        "finance.payment_approval",
+                    },
+                    visible_menu_ids={current_menu_id},
+                )
+                self.assertEqual(
+                    non_project_published["status"],
+                    "not_applicable",
+                )
+
+                Stage.with_context(
+                    active_test=False,
+                ).search([]).write({"active": True})
+                project.write({"active": False})
+                empty_project = evaluate_scene(
+                    domain_id="D-11",
+                    installed=one_scene_installed,
+                    published=one_scene_published,
+                    selected={"project.initiation"},
+                    visible_menu_ids={current_menu_id},
+                )
+                self.assertEqual(
+                    facts(empty_project)["existing_projects"]["state"],
+                    "missing",
+                )
+                self.assertEqual(
+                    empty_project["status"],
+                    "not_configured",
+                )
+            finally:
+                project_scene_fixture.rollback()
+                self.env.invalidate_all()
 
         menu_disabled = evaluate_scene(
             installed=one_scene_installed,

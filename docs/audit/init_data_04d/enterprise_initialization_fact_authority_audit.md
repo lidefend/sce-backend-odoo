@@ -1,4 +1,4 @@
-# INIT-DATA-04D-05/06 企业初始化事实权威收口
+# INIT-DATA-04D-05/06/06R 企业初始化事实权威收口
 
 ## 审计结论
 
@@ -60,7 +60,7 @@ ACL 探测异常单独进入未确认集合，不加入确定可读集合。存�
 | D-08 成本科目 | 仅成本业务场景启用时检查成本科目、公司成本来源和预算类型；阶段要求由 D-11 拥有 |
 | D-09 物资管理 | 采购/结算只要求通用物资基础；仓库和内部库位仅在库存业务启用时要求；无材料档案表达为 `missing`，不是 `not_applicable` 或 `misconfigured` |
 | D-10 财务设置 | 仅在财务、税务或会计业务启用时检查公司级币种、科目、日记账和付款条件；未适用时提前返回且不查询会计模型；具体付款账户不进入企业级初始化结论 |
-| D-11 项目管理 | 项目业务启用后，无项目表达为 `not_configured`；无阶段要求表示采用默认流程；项目经理资格按现有创建回退语义表达为办理时动态条件 |
+| D-11 项目管理 | 适用性只来自发布、安装和公司选择后的有效业务范围；历史项目不能反向启用领域。未适用时在查询项目、阶段和负责人前返回；项目业务启用后，无项目表达为 `not_configured`，无阶段要求表示采用默认流程 |
 
 “业务未启用”“基础配置缺失”“尚无业务数据”“依赖具体单据”分别使用
 `not_applicable`、`missing`、`missing`/`not_configured` 与
@@ -71,7 +71,7 @@ ACL 探测异常单独进入未确认集合，不加入确定可读集合。存�
 - 实现源码提交：`429b8089686b5a6b7dd63638fe11915602b0e778`。
 - `make verify.product.fact_closure.orm`：core 安装通过，唯一 selector。
 - `make ci.local.iteration`：bundle 安装通过，回执
-  `.runtime/test-baseline/1797494166637488154/receipt.json`。
+  `.runtime/test-baseline/1797497159423608283/receipt.json`。
 - `make verify.init_data.approval_audit.runtime`：独立安装并清理为 `removed`；
   外部账号排除、内部链外申请人动态风险、ACL 异常未确认和单步骤分类证据均为真。
 - `make verify.init_data.approval_audit.static`：审批审计 27 项生成器测试通过，

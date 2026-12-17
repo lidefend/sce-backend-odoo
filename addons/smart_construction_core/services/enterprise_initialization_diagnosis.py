@@ -1162,17 +1162,73 @@ def _finance_domain(env, company) -> dict[str, Any]:
 
 
 def _project_domain(env, company) -> dict[str, Any]:
+    scope = _business_scope(env, company)
+    applicable = _has_scene_family(
+        scope.get("scene_keys") or (),
+        prefixes=("project.",),
+    )
+    if not applicable:
+        facts = [
+            _fact(
+                "project_managers",
+                "当前公司项目经理资格",
+                "not_applicable",
+                0,
+                "当前公司未启用项目业务。",
+                "enabled project business scene",
+                action_key="project.creation",
+            ),
+            _fact(
+                "project_stages",
+                "项目阶段",
+                "not_applicable",
+                0,
+                "当前公司未启用项目业务。",
+                "enabled project business scene",
+                action_key="project.lifecycle",
+            ),
+            _fact(
+                "stage_requirements",
+                "项目阶段要求",
+                "not_applicable",
+                0,
+                "当前公司未启用项目业务。",
+                "enabled project business scene",
+                action_key="project.stage.requirements",
+            ),
+            _fact(
+                "existing_projects",
+                "已有项目",
+                "not_applicable",
+                0,
+                "当前公司未启用项目业务；历史项目不触发初始化要求。",
+                "enabled project business scene",
+                action_key="project.creation",
+            ),
+            _fact(
+                "project_manager_coverage",
+                "已有项目负责人覆盖",
+                "not_applicable",
+                {"projects": 0, "without_manager": 0},
+                "当前公司未启用项目业务。",
+                "enabled project business scene",
+                action_key="project.lifecycle",
+            ),
+        ]
+        return _domain_result(
+            env,
+            company,
+            "D-11",
+            facts,
+            "项目业务未发布或未启用，本领域不适用，且不读取历史项目、阶段或负责人资格。",
+        )
+
     Project = env["project.project"].sudo()
     Stage = env["project.project.stage"].sudo()
     projects = Project.search(_active_domain(
         Project,
         [("company_id", "=", company.id)],
     ))
-    scope = _business_scope(env, company)
-    applicable = bool(projects) or _has_scene_family(
-        scope.get("scene_keys") or (),
-        prefixes=("project.",),
-    )
     stages = Stage.search(_active_domain(Stage))
     Requirement = env["sc.project.stage.requirement.item"].sudo()
     requirements = Requirement.search(_active_domain(Requirement))
@@ -1191,11 +1247,7 @@ def _project_domain(env, company) -> dict[str, Any]:
         _fact(
             "project_managers",
             "当前公司项目经理资格",
-            (
-                "not_applicable"
-                if not applicable
-                else "satisfied" if managers else "runtime_dependent"
-            ),
+            "satisfied" if managers else "runtime_dependent",
             len(managers),
             "未配置固定项目经理时，项目创建服务仍按具体办理人资格回退，因此是办理时动态条件。",
             "res.groups + res.users.company_ids",
@@ -1204,11 +1256,7 @@ def _project_domain(env, company) -> dict[str, Any]:
         _fact(
             "project_stages",
             "项目阶段",
-            (
-                "not_applicable"
-                if not applicable
-                else "satisfied" if stages else "missing"
-            ),
+            "satisfied" if stages else "missing",
             len(stages),
             "项目模型需要至少一个可用阶段。",
             "project.project.stage",
@@ -1217,11 +1265,7 @@ def _project_domain(env, company) -> dict[str, Any]:
         _fact(
             "stage_requirements",
             "项目阶段要求",
-            (
-                "not_applicable"
-                if not applicable or not requirements
-                else "satisfied"
-            ),
+            "not_applicable" if not requirements else "satisfied",
             len(requirements),
             "没有额外阶段要求表示采用模型默认流程，不判为缺失。",
             "sc.project.stage.requirement.item",
@@ -1230,11 +1274,7 @@ def _project_domain(env, company) -> dict[str, Any]:
         _fact(
             "existing_projects",
             "已有项目",
-            (
-                "not_applicable"
-                if not applicable
-                else "missing" if not projects else "satisfied"
-            ),
+            "satisfied" if projects else "missing",
             len(projects),
             "项目业务已启用但尚无项目数据时记为尚未配置，不判为配置错误。",
             "project.project.company_id",
@@ -1245,7 +1285,7 @@ def _project_domain(env, company) -> dict[str, Any]:
             "已有项目负责人覆盖",
             (
                 "not_applicable"
-                if not applicable or not projects
+                if not projects
                 else "runtime_dependent" if projects_without_manager else "satisfied"
             ),
             {
