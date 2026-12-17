@@ -65,7 +65,7 @@ Generated from repository source files. This report is informational during the 
 | 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2022 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2014 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2019 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -355,7 +355,7 @@ Generated from repository source files. This report is informational during the 
 | 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2022 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2014 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2019 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

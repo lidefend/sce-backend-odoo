@@ -1180,3 +1180,11 @@
 - 必须：Use the same committed path occurrence metadata as the full history guard when checking a candidate exception against public refs. Keep exception matches bound to the exact path, object and size.
 - 验证：Run the history guard regression with one oversized blob at two retained paths and require the candidate guard to find the registered second path.
 - 来源：Independent review of GitHub PR #1275 at 62efe5eda and test_candidate_accepts_exception_live_in_another_public_ref
+
+### PIT-146 — 隔离浏览器写入探针需要独立工具身份
+
+- 现象：付款新建诊断在构建和登录通过后，被 delivery-hardening 的 isolated-write 策略拒绝
+- 根因：通用交付诊断工具的操作目录只授权只读与模拟写入，新增真实保存探针沿用了该身份
+- 必须：真实保存使用独立的测试 profile 工具身份与专属写入租约，保留原通用工具的操作边界
+- 验证：验证旧工具继续拒绝实际写入，专用工具仅接受 test profile 隔离写入，并绑定候选重跑
+- 来源：GitHub run 49976459559 exact e0446bf9f

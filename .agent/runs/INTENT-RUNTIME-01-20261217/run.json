@@ -53,7 +53,9 @@
     "frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts",
     "make/ci.mk",
     "scripts/dev/frontend_acceptance_operation_entry.sh",
-    "scripts/verify/frontend_delivery_hardening_runtime_ids.py"
+    "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
+    ".agent/EXECUTION_PITFALLS.md",
+    "config/frontend/acceptance_tool_matrix_v1.json"
   ],
   "environment": {
     "kind": "offline",

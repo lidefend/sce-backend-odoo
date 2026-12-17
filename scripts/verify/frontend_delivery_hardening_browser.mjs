@@ -27,9 +27,14 @@ const require = createRequire(import.meta.url);
 const axeModule = require(require.resolve('@axe-core/playwright', { paths: [path.resolve('frontend/apps/web/node_modules')] }));
 const AxeBuilder = axeModule.default || axeModule;
 const NATIVE_PAYMENT_CREATE = process.env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE === '1';
-const acceptance = resolveAcceptanceEnvironment({
-  tool: 'delivery-hardening', operation: NATIVE_PAYMENT_CREATE ? 'isolated-write' : 'read',
-});
+if (NATIVE_PAYMENT_CREATE && (process.env.GITHUB_ACTIONS !== 'true'
+  || process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || process.env.GITHUB_REF === 'refs/heads/main')) {
+  throw new Error('native payment write journey requires an isolated candidate workflow dispatch');
+}
+const acceptance = resolveAcceptanceEnvironment(NATIVE_PAYMENT_CREATE ? {
+  tool: 'native-payment-create', operation: 'isolated-write',
+  env: { ...process.env, SC_ACCEPTANCE_PROFILE: 'test' },
+} : { tool: 'delivery-hardening', operation: 'read' });
 const BASE_URL = acceptance.baseUrl;
 
 function entryBasePath() {
