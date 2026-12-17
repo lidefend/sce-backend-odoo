@@ -645,8 +645,11 @@ RULES = (
     ), ("verify.product_surface_projection.orm", "verify.intent.execution_boundary.guard")),
     # Imported sampling helper: its behavior is exercised by the existing
     # release-tools test entry, not a second executable verification surface.
-    Rule(("scripts/verify/frontend_runtime_performance_sample.mjs",),
-         ("verify.frontend.release_tools.unit",)),
+    Rule((
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "scripts/verify/frontend_performance_harness.mjs",
+        "scripts/verify/frontend_performance_harness.paths",
+    ), ("verify.frontend.release_tools.unit",)),
     Rule(("scripts/verify/list_surface_clean_guard.py",),
          ("verify.page_contract_gate_wiring.unit",)),
     Rule((

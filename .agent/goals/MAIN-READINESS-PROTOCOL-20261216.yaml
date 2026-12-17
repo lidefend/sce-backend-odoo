@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-READINESS-PROTOCOL-20261216",
+    "title": "Use one bounded readiness sampler across product revisions",
+    "status": "active",
+    "formal_product_layer": "P4 browser verification",
+    "layer_target": "Same-environment frontend performance measurement",
+    "module": [
+      "frontend release verification"
+    ],
+    "standard_vs_user_specific": "Mainline verification",
+    "objective": "Measure both product revisions with one verified harness and preserve strict comparison.",
+    "why_here": "Sampling cadence and product SHA are independent verification facts.",
+    "why_not_elsewhere": [
+      "Keep product behavior, acceptance endpoint and existing budgets."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/ci/frontend_performance_control_checkout.sh",
+        "scripts/ci/test_frontend_performance_control_checkout.py",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_performance_harness.mjs",
+        "scripts/verify/frontend_performance_harness.paths",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_decision.test.mjs",
+        "scripts/verify/frontend_performance_budget.test.mjs",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "make/ci.mk",
+        "scripts/ci/test_ci_risk_workflow_contract.py"
+      ]
+    },
+    "acceptance": [
+      "Same verified browser measurement implementation on both product SHAs.",
+      "Fail closed on readiness protocol or measurement digest mismatch."
+    ],
+    "exclusions": [
+      "Product navigation and browser readiness policies"
+    ],
+    "rollback": "Revert this browser probe change.",
+    "run": ".agent/runs/MAIN-READINESS-PROTOCOL-20261216/run.json"
+  }
+}

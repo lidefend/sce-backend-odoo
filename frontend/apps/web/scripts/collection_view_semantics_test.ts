@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
+import { initOne2manyRowsFromRelationSource } from '../src/pages/contractForm/one2manyOnchange';
 import {
   requireEmbeddedFieldDescriptor,
   collectOne2manyDraftValidationFromRows,
   createOne2manyDraftRow,
-  initOne2manyRowsFromRelationSource,
   isOne2manyEmptyValue,
   mergeOne2manyHydratedRecords,
   one2manyColumnDisplayValue,

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, nextTick, ref, type ShallowRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
+import type { ContractV2CreateInitialization } from '../../app/contracts/v2/types';
 import { projectFormReferenceDisplays, type FormRecordHydrationTarget } from './recordHydration';
 import { contractLoadProfileOptions } from './contractRenderProfile';
 import {
@@ -10,7 +11,7 @@ import {
 } from '../../app/contract/contractGap';
 import { isRecordRowVersion, type RecordWriteBaseline } from './recordWriteProtocol';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
-import { canPublishRecordReady, markStartupPhase } from '../../app/performance/startupTiming';
+import { canPublishRecordReady, markCreateTiming, markStartupPhase } from '../../app/performance/startupTiming';
 import {
   loadAuthoritativeCreateDefaults,
   resolveCreateRouteRelationLabels,
@@ -20,6 +21,7 @@ import type { TakeCreateDefaultsRead } from '../../app/runtime/contractFormDataR
 import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpoch';
 import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
 import { findActionMeta } from '../../app/menu';
+import { upsertRelationOptionRows } from './relationDescriptor';
 
 type LifecycleDependencies = Record<string, any> & {
   referenceDisplays?: ShallowRef<ReturnType<typeof projectFormReferenceDisplays> | undefined>;
@@ -84,6 +86,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     renderErrorMessage,
     renderProfile,
     initializeOnchangeFromDefaults,
+    applyCreateInitializationOnchange,
     requestedSourceMode,
     requestedSurface,
     resolveCreateDefaultsFromState,
@@ -266,7 +269,10 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       : null;
   }
 
-  async function loadContract(isCurrent = () => true, initializeRecord?: (takePreparedRead?: TakeCreateDefaultsRead) => Promise<void>) {
+  async function loadContract(
+    isCurrent = () => true,
+    initializeRecord?: (takePreparedRead?: TakeCreateDefaultsRead, initialization?: ContractV2CreateInitialization) => Promise<void>,
+  ) {
     contract.value = null;
     v2ContractStore.value = null;
     v2ContractDecodeError.value = '';
@@ -299,7 +305,9 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     const hasCore = coreFieldNames.value.length > 0;
     advancedExpanded.value = renderProfile.value !== 'create' || !hasCore;
     // Start the required data read before yielding to the queued render.
-    if (initializeRecord) await initializeRecord(scenePage ? response.takeCreateDefaultsRead : undefined);
+    if (initializeRecord) {
+      await initializeRecord(scenePage ? response.takeCreateDefaultsRead : undefined, response.snapshot.createInitialization);
+    }
     return true;
   }
 
@@ -371,12 +379,39 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     recordMissing.value = true;
   }
 
-  async function loadRecord(isCurrent = () => true, takePreparedRead?: TakeCreateDefaultsRead) {
+  const consumedInitializations = new WeakSet<object>();
+  const nativeDraftInstallations = ref(0);
+  const installingNativeDraft = computed(() => nativeDraftInstallations.value > 0);
+
+  async function loadRecord(
+    isCurrent = () => true,
+    takePreparedRead?: TakeCreateDefaultsRead,
+    initialization?: ContractV2CreateInitialization,
+  ) {
+    if (!initialization || !isCurrent()) return hydrateRecord(isCurrent, takePreparedRead, initialization);
+    nativeDraftInstallations.value += 1;
+    try {
+      await hydrateRecord(isCurrent, takePreparedRead, initialization);
+    } finally {
+      nativeDraftInstallations.value -= 1;
+    }
+    if (isCurrent()) markCreateTiming('draft_initialized');
+  }
+
+  async function hydrateRecord(
+    isCurrent = () => true,
+    takePreparedRead?: TakeCreateDefaultsRead,
+    initialization?: ContractV2CreateInitialization,
+  ) {
     if (!isCurrent()) return;
+    if (initialization) markCreateTiming('record_initializing');
     const versionPolicy = recordVersionPolicy();
     const fieldNames = [...new Set([...formDataFieldNames(), 'display_name'])]
       .filter((name) => name !== versionPolicy?.tokenField);
     const currentRecordId = recordId.value;
+    if (initialization && (consumedInitializations.has(initialization) || !shouldHydrateCreateDefaults(currentRecordId, renderProfile.value))) {
+      throw new Error('Create initialization cannot be reused or applied to an existing record');
+    }
     const fields = formFields();
     recordWriteBaseline.value = null;
     closeNativeChatterComposer();
@@ -388,16 +423,27 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     }
     resetFormData();
     if (shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)) {
-      const hydrationTarget = formHydrationTarget();
-      const baseDefaults = resolveCreateDefaultsFromState({
-        routeQuery: route.query as Record<string, unknown>,
-        v2ContractStore: v2ContractStore.value,
-      });
-      const defaults = await loadAuthoritativeCreateDefaults({
+      const deferredRows: Array<[fieldName: string, source: unknown]> = [];
+      const hydrationTarget: FormRecordHydrationTarget = initialization
+        ? {
+            formData: {},
+            relationOptions: {},
+            relationKeywords: {},
+            upsertRelationOption: (fieldName, option) => {
+              const existing = hydrationTarget.relationOptions[fieldName];
+              hydrationTarget.relationOptions[fieldName] = upsertRelationOptionRows(existing, option);
+            },
+            initOne2manyRows: (fieldName, source) => { deferredRows.push([fieldName, source]); },
+          }
+        : formHydrationTarget();
+      const defaults = initialization?.values ?? await loadAuthoritativeCreateDefaults({
         primaryDataSource: v2ContractStore.value?.primaryDataSource || {},
         model: model.value,
         fieldNames,
-        baseDefaults,
+        baseDefaults: resolveCreateDefaultsFromState({
+          routeQuery: route.query as Record<string, unknown>,
+          v2ContractStore: v2ContractStore.value,
+        }),
         fieldTypes: Object.fromEntries(fieldNames.map((name) => {
           const field = fields[name];
           return [name, String(field?.type || field?.ttype || '')];
@@ -417,7 +463,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
           target: hydrationTarget,
         });
       });
-      if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
       Object.entries(
         resolveCreateRouteRelationLabels(
           v2ContractStore.value,
@@ -426,17 +471,30 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         ),
       ).forEach(([name, label]) => {
         if (!fieldNames.includes(name)) return;
-        const id = Number(formData[name] || 0);
+        const id = Number(hydrationTarget.formData[name] || 0);
         if (!Number.isFinite(id) || id <= 0) return;
-        upsertRelationOption(name, { id, label });
-        relationKeywords[name] = label;
+        hydrationTarget.upsertRelationOption(name, { id, label });
+        hydrationTarget.relationKeywords[name] = label;
       });
-      await initializeOnchangeFromDefaults(presentFields);
+      if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
+      if (initialization) {
+        Object.assign(formData, hydrationTarget.formData);
+        Object.assign(relationKeywords, hydrationTarget.relationKeywords);
+        relationOptions.value = hydrationTarget.relationOptions;
+        for (const [name, source] of deferredRows) initOne2manyRows(name, source);
+        markCreateTiming('draft_values_applied');
+        consumedInitializations.add(initialization);
+        if (!applyCreateInitializationOnchange(initialization.onchange, initialization.changedFields)) {
+          throw new Error('Create initialization left unsettled onchange fields');
+        }
+      } else {
+        await initializeOnchangeFromDefaults(presentFields);
+      }
       if (!isCurrent()) return;
       prepareVisibleOne2manyHydration();
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
       nativeLayoutVisibilityRevision.value += 1;
-      await restoreIntakeAutosave();
+      restoreIntakeAutosave();
       return;
     }
     // Persisted values come from the record read, which enforces business scope.
@@ -513,7 +571,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       validationFieldErrors.value = {};
       showOne2manyErrors.value = false;
       try {
-        if (!await loadContract(reloadIsCurrent, (takePreparedRead) => loadRecord(reloadIsCurrent, takePreparedRead)) || !reloadIsCurrent()) return;
+        if (!await loadContract(reloadIsCurrent, (takePreparedRead, initialization) => loadRecord(reloadIsCurrent, takePreparedRead, initialization)) || !reloadIsCurrent()) return;
         applyPageStatusEvent({ kind: 'status', transaction: 'formReload', status: 'ok' });
         retainedRouteIdentity.value = formRouteIdentity();
         if (recordMissing.value) return;
@@ -610,6 +668,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     hudEntries,
     loadContract,
     loadRecord,
+    installingNativeDraft,
     applyRecordWriteProjection,
     markRecordWriteUnavailable,
     reload,

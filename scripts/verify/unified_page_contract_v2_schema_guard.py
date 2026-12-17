@@ -26,6 +26,7 @@ TOP_LEVEL_KEYS = {
     "meta",
 }
 OPTIONAL_TOP_LEVEL_KEYS = {
+    "createInitialization",
     "sceneEnvelope",
     "formStructureContract",
     "searchContract",
@@ -38,6 +39,7 @@ OPTIONAL_TOP_LEVEL_KEYS = {
 TOP_LEVEL_PROPERTIES = TOP_LEVEL_KEYS | OPTIONAL_TOP_LEVEL_KEYS
 
 REQUIRED_DEFS = {
+    "createInitialization",
     "sceneEnvelope",
     "pageInfo",
     "fieldOwnership",
@@ -97,6 +99,7 @@ REQUIRED_DEFS = {
 }
 
 REQUIRED_CLOSED_OBJECT_DEFS = {
+    "createInitialization",
     "nativeLayoutNode",
     "containerStatus",
     "widgetStatus",

@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PAYMENT-STATE-AUTHORITY-20261216
+  title: Preserve authority of the payment approval state
+  status: active
+  formal_product_layer: P1
+  supporting_layers: [P0, P4]
+  layer_target: Construction payment request native form declaration
+  module: [smart_construction_core]
+  standard_vs_user_specific: construction_industry_standard_product
+  baseline:
+    branch: main
+    full_sha: 9d6dd23da24caacbf6ffddfbbe63e273dc19f6bb
+  objective: Enforce readonly approval state for native statusbar occurrences without changing formal workflow actions.
+  exclusions: [authorization candidate, cache changes, performance budgets, deployment, full release]

@@ -1,13 +1,20 @@
 import { intentRequest, intentRequestRaw } from './intents';
 import type { FeedbackDescribeRequest, FeedbackEvaluateRequest } from '../app/contracts/onchangeFeedbackEvaluation';
 
+export type OnchangeWarning = {
+  title?: string;
+  message?: string;
+  reason_code?: string;
+  type?: 'dialog' | 'notification';
+};
+
 export type OnchangeLinePatch = {
   field: string;
   row_key?: string;
   row_id?: number;
   patch?: Record<string, unknown>;
   modifiers_patch?: Record<string, Record<string, unknown>>;
-  warnings?: Array<{ title?: string; message?: string; reason_code?: string }>;
+  warnings?: OnchangeWarning[];
   row_state?: 'create' | 'update' | 'remove' | 'keep' | string;
   command_hint?: number[];
   domain?: unknown[];
@@ -18,7 +25,7 @@ export type OnchangeResponse = {
   patch?: Record<string, unknown>;
   modifiers_patch?: Record<string, Record<string, unknown>>;
   line_patches?: OnchangeLinePatch[];
-  warnings?: Array<{ title?: string; message?: string; reason_code?: string }>;
+  warnings?: OnchangeWarning[];
   applied_fields?: string[];
   feedback_evaluation?: unknown;
   unified_page_patch_v2?: unknown;

@@ -31,7 +31,7 @@ import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { routeFailureRedirect } from '../app/routeFailure';
 import {
   buildPageRouteTarget,
-  normalizeScenePageViewType,
+  resolveSceneRendererWarmHint,
   pageContractQueryHasLegacyIdentity,
   sanitizePageContractQuery,
 } from '../app/contracts/v2/pageEntry';
@@ -312,7 +312,7 @@ router.beforeEach(async (to) => {
     if (!scenePageRouteLoaded && !routeContextNavigationPending.value) startSceneNavigationRead(to);
     // Warm the renderer while the route component downloads. The admitted
     // Page Contract still selects the renderer after the navigation commits.
-    const viewType = normalizeScenePageViewType(to.query.view_mode)
+    const viewType = resolveSceneRendererWarmHint(to.query)
       || resolvePageRouteActionMeta(to, session)?.view_modes?.[0];
     warmPageRenderer(viewType);
     return true;

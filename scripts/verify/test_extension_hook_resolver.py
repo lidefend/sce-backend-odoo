@@ -85,6 +85,28 @@ class ExtensionHookResolverTests(unittest.TestCase):
                 object(),
             )
 
+    def test_contract_source_projection_preserves_provider_isolation_and_legacy_input(self):
+        source = {"head": {"model": "payment.request"}, "layout": [{"children": []}]}
+
+        def provider(env, data, context):
+            self.assertIs(env, TEST_ENV)
+            self.assertEqual(context, {"view_type": "form"})
+            data["head"]["model"] = "other"
+            return sorted(data)
+
+        _module("provider_a", smart_core_source_content=provider)
+        ENV_MODULES[:] = ["provider_a"]
+        for declared_fields, expected in ((None, ["head", "layout"]), (("head", "missing"), ["head"])):
+            with self.subTest(declared_fields=declared_fields):
+                if declared_fields is not None:
+                    provider.contract_source_fields = declared_fields
+                result = RESOLVER.call_extension_hook_first(
+                    TEST_ENV, "smart_core_source_content", TEST_ENV, source,
+                    {"view_type": "form"}, isolated_contract_source=True,
+                )
+                self.assertEqual(result, expected)
+                self.assertEqual(source["head"]["model"], "payment.request")
+
     def test_ordered_merge_uses_declared_provider_order(self):
         seen = []
 

@@ -7,8 +7,9 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { launchChromium } from './playwright_runtime.mjs';
 import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedNavigationTargetByMenuXmlid } from './released_navigation_target.mjs';
-import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
-import { measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
+import { authenticateBrowserProbe, successfulIntentData } from './frontend_authenticated_intent.mjs';
+import { measureRuntimeSample, measureShortVisibilityWait } from './frontend_runtime_performance_sample.mjs';
+import { performanceHarnessSha256 } from './frontend_performance_harness.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
 import {
   evaluatePerformanceAttempt,
@@ -25,7 +26,15 @@ import {
 const require = createRequire(import.meta.url);
 const axeModule = require(require.resolve('@axe-core/playwright', { paths: [path.resolve('frontend/apps/web/node_modules')] }));
 const AxeBuilder = axeModule.default || axeModule;
-const acceptance = resolveAcceptanceEnvironment({ tool: 'delivery-hardening', operation: 'read' });
+const NATIVE_PAYMENT_CREATE = process.env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE === '1';
+if (NATIVE_PAYMENT_CREATE && (process.env.GITHUB_ACTIONS !== 'true'
+  || process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || process.env.GITHUB_REF === 'refs/heads/main')) {
+  throw new Error('native payment write journey requires an isolated candidate workflow dispatch');
+}
+const acceptance = resolveAcceptanceEnvironment(NATIVE_PAYMENT_CREATE ? {
+  tool: 'native-payment-create', operation: 'isolated-write',
+  env: { ...process.env, SC_ACCEPTANCE_PROFILE: 'test' },
+} : { tool: 'delivery-hardening', operation: 'read' });
 const BASE_URL = acceptance.baseUrl;
 
 function entryBasePath() {
@@ -61,6 +70,10 @@ const TARGETS = JSON.parse(process.env.FRONTEND_DELIVERY_HARDENING_TARGETS_JSON 
 const SCREENSHOTS = path.join(OUT, 'screenshots');
 const TRACES = path.join(OUT, 'traces');
 const PERF_ONLY = process.env.DELIVERY_HARDENING_PERF_ONLY === '1';
+const PAYMENT_PHASE_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC === '1';
+if (PAYMENT_PHASE_DIAGNOSTIC && (PERF_ONLY || NATIVE_PAYMENT_CREATE)) {
+  throw new Error('payment phase diagnostics require unseeded, non-qualification samples');
+}
 const SKIP_PERF = process.env.DELIVERY_HARDENING_SKIP_PERF === '1';
 const PAYMENT_REQUEST_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC === '1';
 const PERF_BASELINE_CAPTURE = process.env.DELIVERY_HARDENING_BASELINE_CAPTURE === '1';
@@ -868,10 +881,8 @@ async function measureProjectIntake(browser, role, samples) {
         let readyTiming;
         const sample = await measureRuntimeSample(page, async () => {
           await menu.click();
-          await Promise.all([
-            name.waitFor({ state: 'visible', timeout: 45000 }),
-            submit.waitFor({ state: 'visible', timeout: 45000 }),
-          ]);
+          const confirmed = await measureShortVisibilityWait([name, submit], performance.now(), 45000);
+          check(confirmed.status === 'visible', `project intake controls unavailable: ${confirmed.status}`);
           readyTiming = await page.evaluate((mark) => {
             const click = performance.getEntriesByName(mark, 'mark').at(-1);
             if (click) return {
@@ -997,10 +1008,111 @@ async function interceptNextBusiness(page, handler, expectedTarget) {
   return async () => page.unroute('**/api/v1/intent**', callback);
 }
 
+async function verifyPaymentRouteRecovery(page, runtime, errorRecovery) {
+  // J09: network, conflict and expired-session recovery use the real current request.
+  let remove = await interceptNextBusiness(page, (route) => route.abort('failed'), TARGETS.payment_request);
+  const payment = TARGETS.payment_request;
+  const reopen = () => page.goto(`${BASE_URL}${recordRoute(payment)}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  const readyPayment = () => page.locator(readyRecordSelector(payment)).waitFor({ timeout: 45000 });
+  await reopen();
+  const network = await declaredErrorSurface(page, 0);
+  check(!(await network.surface.getByText('Failed to fetch', { exact: true }).count()), 'J09 exposed raw network error');
+  await remove();
+  await network.action.click();
+  await readyPayment();
+  errorRecovery.network_retry = 'PASS';
+
+  remove = await interceptNextBusiness(page, (route) => fulfillError(route, 409, 'CONFLICT', 'stale write conflict'), TARGETS.payment_request);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const conflict = await declaredErrorSurface(page, 409);
+  await remove();
+  await conflict.action.click();
+  await readyPayment();
+  errorRecovery.conflict_refresh = 'PASS';
+
+  const expiredReturnUrl = page.url();
+  const expiredReturnPath = `${entryRelativePath(new URL(expiredReturnUrl).pathname)}${new URL(expiredReturnUrl).search}${new URL(expiredReturnUrl).hash}`;
+  const publicLoginResponse = page.waitForResponse(response => response.url().includes('/api/v1/auth/page-contracts') && response.status() === 200, { timeout: 45000 });
+  remove = await interceptNextBusiness(page, (route) => fulfillError(route, 401, 'SESSION_EXPIRED', 'expired'), TARGETS.payment_request);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForURL(/\/login\?reason=session_expired/, { timeout: 30000 });
+  check(
+    !page.url().includes('redirect=') && new URL(page.url()).pathname === entryScopedPath('/login'),
+    `expired session retained sensitive route or left entry namespace actual=${page.url()} expected=${entryScopedPath('/login')}`,
+  );
+  const publicLoginDeclaration = await (await publicLoginResponse).json();
+  const expiredNotice = publicLoginDeclaration?.data?.pages?.login?.texts?.session_expired_notice;
+  check(typeof expiredNotice === 'string' && expiredNotice.trim(), 'CONTRACT_GAP: public login session_expired_notice');
+  await page.locator('[data-session-expired-notice]').waitFor({ state: 'visible', timeout: 30000 });
+  check(
+    await page.locator('[data-session-expired-notice]').textContent() === expiredNotice,
+    'expired session explanation must be visible exactly once',
+  );
+  const retainedReturnPath = await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1'));
+  check(retainedReturnPath === expiredReturnPath, `expired session return path mismatch actual=${retainedReturnPath} expected=${expiredReturnPath}`);
+  await remove();
+  await login(page, FINANCE_LOGIN, false, true);
+  check(page.url() === expiredReturnUrl, `expired session did not restore the authorized page actual=${page.url()} expected=${expiredReturnUrl}`);
+  check(
+    await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1')) === null,
+    'expired session return path was not cleared after successful login',
+  );
+  await readyPayment();
+  errorRecovery.session_expired = 'PASS';
+  await page.waitForTimeout(300);
+  check(!runtime.pageerror.length, `J09 pageerror=${runtime.pageerror.join(' | ')}`);
+  check(runtime.console.every((line) => /Failed to load resource/i.test(line)), `J09 unexpected console=${runtime.console.join(' | ')}`);
+  check(runtime.http.every((row) => [401, 409].includes(row.status)), `J09 unexpected HTTP=${JSON.stringify(runtime.http)}`);
+  errorRecovery.expected_injected_browser_errors = { console: runtime.console.length, http: runtime.http.length };
+}
+
+async function verifyNarrowWorkKeyboard(page, journeyIdentity) {
+  // J10: narrow-screen keyboard path and native dialog focus containment/restore.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, FINANCE_LOGIN, true);
+  await page.getByRole('button', { name: '我的工作', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.product-work').waitFor({ timeout: 45000 });
+  await page.locator('.count-card[data-section-key="todo"]').press('Enter');
+  const journeyTarget = TARGETS.journey_request;
+  const card = page.locator('.work-section[data-section-key="todo"] .work-card'
+    + `[data-work-item-key="${journeyTarget.model}:${journeyTarget.record_id}"]`
+    + `[data-record-id="${journeyTarget.record_id}"]`);
+  await card.waitFor({ state: 'visible', timeout: 45000 });
+  check(await card.count() === 1, 'J10 My Work record card identity is not unique');
+  const cardButton = card.getByRole('button', { name: '打开详情', exact: true });
+  await cardButton.focus();
+  check(await cardButton.evaluate((node) => node === document.activeElement), 'J10 detail button did not receive focus');
+  const expectedJourneyUrl = new URL(recordRoute(journeyTarget), BASE_URL);
+  const [submitContractResponse] = await Promise.all([
+    waitForRecordContractResponse(page, journeyTarget),
+    page.waitForURL((url) => url.pathname === expectedJourneyUrl.pathname
+      && url.searchParams.get('record_id') === String(journeyTarget.record_id), { timeout: 45000 }),
+    page.keyboard.press('Enter'),
+  ]);
+  await page.locator(readyRecordSelector(journeyTarget)).waitFor({ state: 'visible', timeout: 45000 });
+  const detailIdentity = page.locator(`.layout-shell[data-page-identity-title="${journeyIdentity}"]`).first();
+  await detailIdentity.waitFor({ timeout: 45000 });
+  check((await page.title()).startsWith(`${journeyIdentity} - `), 'detail document title did not use the concise stable record identity');
+  const submitEvidence = normalizedSubmitEvidence(submitContractResponse, 'J10');
+  const submit = await canonicalSubmitAction(page, 'J10', submitEvidence);
+  await submit.focus(); await submit.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor({ timeout: 15000 });
+  check(await dialog.getByRole('button', { name: '取消', exact: true }).evaluate((node) => node === document.activeElement), 'dialog safe initial focus missing');
+  await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+  check(await dialog.evaluate((node) => node.contains(document.activeElement)), 'dialog focus escaped');
+  await page.keyboard.press('Escape');
+  check(await submit.evaluate((node) => node === document.activeElement), 'dialog focus did not return');
+  await assertNoOverflow(page, 'J10');
+}
+
 async function main() {
   for (const key of ['project', 'contract', 'settlement', 'payment_request', 'payment_execution', 'journey_request', 'work_settlement']) check(TARGETS[key]?.record_id > 0, `missing ${key}`);
   check(PERF_RUNS >= 5, `performance sample count must be >=5, got ${PERF_RUNS}`);
-  const acceptanceLease = await acquireAcceptanceLease({ root: acceptance.artifactRoot, mode: 'shared-read', owner: { tool: 'delivery-hardening', profile: acceptance.profile, source_sha: process.env.GIT_SHA || '' } });
+  const acceptanceLease = await acquireAcceptanceLease({ environment: acceptance,
+    mode: NATIVE_PAYMENT_CREATE ? 'exclusive-write' : 'shared-read',
+    owner: { tool: 'delivery-hardening', profile: acceptance.profile, source_sha: process.env.GIT_SHA || '' } });
   const journeyName = String(TARGETS.journey_request.display_name || '').trim();
   check(journeyName.length > 0, 'missing journey_request display_name');
   const journeyIdentity = String(TARGETS.journey_request.record_identity || '').trim();
@@ -1071,6 +1183,8 @@ async function main() {
       maximum_attempts: PERF_MAX_ATTEMPTS,
       session_id: MEASUREMENT_SESSION_ID,
       protocol: 'frontend-performance-protocol/v1',
+      readiness_protocol: 'playwright-bounded-visibility-payment-editable-v2',
+      harness_sha256: performanceHarnessSha256(),
     },
     operation_phases: {
       login_to_interactive: [],
@@ -1107,6 +1221,30 @@ async function main() {
       ['payment_request', 'journey_request'],
       await releasedNavigation.targetByMenuXmlid(TARGETS.payment_request.menu_xmlid),
     );
+    if (PAYMENT_PHASE_DIAGNOSTIC) {
+      const target = TARGETS.payment_request;
+      await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+      const warmup = await openPaymentCreateFromList(page, target, 'phase_warmup', { boundedAmountWait: true });
+      check(warmup.status === 'created', 'payment timing fixture must allow creation');
+      const samples = [];
+      for (let index = 0; index < PERF_RUNS; index += 1) {
+        await returnPaymentCreateToList(page, target, `phase_reset_${index + 1}`);
+        samples.push(await measurePaymentCreatePhases(page, target, `phase_${index + 1}`));
+      }
+      fs.writeFileSync(path.join(OUT, 'payment-create-phases.json'), `${JSON.stringify({
+        git_sha: process.env.GIT_SHA || '', samples,
+      }, null, 2)}\n`);
+      console.log('[verify.frontend.payment_request.diagnostic] payment create timings captured');
+      return;
+    }
+    if (NATIVE_PAYMENT_CREATE) {
+      if (process.env.SC_ACCEPTANCE_NATIVE_PAYMENT_PILOT_OFF === '1') {
+        await verifyPaymentCreatePilotOff(page, TARGETS.payment_request);
+      } else {
+        await verifyNativePaymentCreate(page, TARGETS.payment_request, TARGETS.native_payment_create);
+      }
+      return;
+    }
     if (PAYMENT_REQUEST_DIAGNOSTIC) {
       await openMyWorkFromRoleHome(page);
       await navigateSpa(
@@ -1114,12 +1252,19 @@ async function main() {
         recordRoute(TARGETS.payment_request),
         readyRecordSelector(TARGETS.payment_request),
       );
+      const keyboardPage = await context.newPage();
+      try {
+        await verifyNarrowWorkKeyboard(keyboardPage, journeyIdentity);
+      } finally {
+        await keyboardPage.close();
+      }
       fs.writeFileSync(
         path.join(OUT, 'payment-request-diagnostic.json'),
         `${JSON.stringify({
           schema_version: 'frontend-payment-request-diagnostic/v1',
           git_sha: process.env.GIT_SHA || '',
           result: 'PASS',
+          journeys: { J10: 'PASS' },
           route: recordRoute(TARGETS.payment_request),
           action_id: TARGETS.payment_request.action_id,
           menu_id: TARGETS.payment_request.menu_id,
@@ -1154,90 +1299,13 @@ async function main() {
     }
 
     if (!PERF_ONLY) {
-    // J09: network, conflict and expired-session recovery use the real current request.
-    let remove = await interceptNextBusiness(page, (route) => route.abort('failed'), TARGETS.payment_request);
-    await open(page, recordRoute(TARGETS.payment_request));
-    await declaredErrorSurface(page, 0);
-    await remove();
-    await (await declaredErrorSurface(page, 0)).action.click();
-    await page.locator(FORM_SURFACE_SELECTOR).waitFor({ timeout: 45000 });
-    errorRecovery.network_retry = 'PASS';
-
-    remove = await interceptNextBusiness(page, (route) => fulfillError(route, 409, 'CONFLICT', 'stale write conflict'), TARGETS.payment_request);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await declaredErrorSurface(page, 409);
-    await remove();
-    await (await declaredErrorSurface(page, 409)).action.click();
-    await page.locator(FORM_SURFACE_SELECTOR).waitFor({ timeout: 45000 });
-    errorRecovery.conflict_refresh = 'PASS';
-
-    const expiredReturnUrl = page.url();
-    const expiredReturnPath = `${entryRelativePath(new URL(expiredReturnUrl).pathname)}${new URL(expiredReturnUrl).search}${new URL(expiredReturnUrl).hash}`;
-    const publicLoginResponse = page.waitForResponse(response => response.url().includes('/api/v1/auth/page-contracts') && response.status() === 200, { timeout: 45000 });
-    remove = await interceptNextBusiness(page, (route) => fulfillError(route, 401, 'SESSION_EXPIRED', 'expired'), TARGETS.payment_request);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForURL(/\/login\?reason=session_expired/, { timeout: 30000 });
-    check(
-      !page.url().includes('redirect=') && new URL(page.url()).pathname === entryScopedPath('/login'),
-      `expired session retained sensitive route or left entry namespace actual=${page.url()} expected=${entryScopedPath('/login')}`,
-    );
-    const publicLoginDeclaration = await (await publicLoginResponse).json();
-    const expiredNotice = publicLoginDeclaration?.data?.pages?.login?.texts?.session_expired_notice;
-    check(typeof expiredNotice === 'string' && expiredNotice.trim(), 'CONTRACT_GAP: public login session_expired_notice');
-    await page.locator('[data-session-expired-notice]').waitFor({ state: 'visible', timeout: 30000 });
-    check(
-      await page.locator('[data-session-expired-notice]').textContent() === expiredNotice,
-      'expired session explanation must be visible exactly once',
-    );
-    const retainedReturnPath = await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1'));
-    check(retainedReturnPath === expiredReturnPath, `expired session return path mismatch actual=${retainedReturnPath} expected=${expiredReturnPath}`);
-    await remove();
-    await login(page, FINANCE_LOGIN, false, true);
-    check(page.url() === expiredReturnUrl, `expired session did not restore the authorized page actual=${page.url()} expected=${expiredReturnUrl}`);
-    check(
-      await page.evaluate(() => window.sessionStorage.getItem('sc.session_expired.return_path.v1')) === null,
-      'expired session return path was not cleared after successful login',
-    );
-    errorRecovery.session_expired = 'PASS';
+    await verifyPaymentRouteRecovery(page, runtime, errorRecovery);
     report.journeys.J09 = 'PASS';
-    await page.waitForTimeout(300);
-    check(!runtime.pageerror.length, `J09 pageerror=${runtime.pageerror.join(' | ')}`);
-    check(runtime.console.every((line) => /Failed to load resource/i.test(line)), `J09 unexpected console=${runtime.console.join(' | ')}`);
-    check(runtime.http.every((row) => [401, 409].includes(row.status)), `J09 unexpected HTTP=${JSON.stringify(runtime.http)}`);
-    errorRecovery.expected_injected_browser_errors = { console: runtime.console.length, http: runtime.http.length };
     await page.close();
     page = await context.newPage();
     runtime = capture(page);
 
-    // J10: narrow-screen keyboard path and native dialog focus containment/restore.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await login(page, FINANCE_LOGIN, true);
-    await page.getByRole('button', { name: '我的工作', exact: true }).focus();
-    await page.keyboard.press('Enter');
-    await page.locator('.product-work').waitFor({ timeout: 45000 });
-    await page.locator('.count-card[data-section-key="todo"]').press('Enter');
-    const cardButton = page.locator('.work-section[data-section-key="todo"] .work-card').filter({ hasText: journeyName }).getByRole('button', { name: '打开详情' }).first();
-    const workUrl = page.url();
-    await cardButton.focus(); await cardButton.press('Enter');
-    await page.waitForFunction((previous) => window.location.href !== previous, workUrl, { timeout: 45000 });
-    const expectedJourneyPath = new URL(recordRoute(TARGETS.journey_request), BASE_URL).pathname;
-    check(new URL(page.url()).pathname === expectedJourneyPath, `J10 My Work target route invalid: ${page.url()}`);
-    const detailIdentity = page.locator(`.layout-shell[data-page-identity-title="${journeyIdentity}"]`).first();
-    await detailIdentity.waitFor({ timeout: 45000 });
-    check((await page.title()).startsWith(`${journeyIdentity} - `), 'detail document title did not use the concise stable record identity');
-    const submitContractResponse = waitForRecordContractResponse(page, TARGETS.journey_request);
-    await open(page, recordRoute(TARGETS.journey_request));
-    const submitEvidence = submitContractResponse.then((response) => normalizedSubmitEvidence(response, 'J10'));
-    const submit = await canonicalSubmitAction(page, 'J10', submitEvidence);
-    await submit.focus(); await submit.press('Enter');
-    const dialog = page.getByRole('dialog');
-    await dialog.waitFor({ timeout: 15000 });
-    check(await dialog.getByRole('button', { name: '取消', exact: true }).evaluate((node) => node === document.activeElement), 'dialog safe initial focus missing');
-    await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
-    check(await dialog.evaluate((node) => node.contains(document.activeElement)), 'dialog focus escaped');
-    await page.keyboard.press('Escape');
-    check(await submit.evaluate((node) => node === document.activeElement), 'dialog focus did not return');
-    await assertNoOverflow(page, 'J10');
+    await verifyNarrowWorkKeyboard(page, journeyIdentity);
     report.journeys.J10 = 'PASS';
 
     // J11: force system.init response reordering; epoch must retain only final company B.
@@ -1535,6 +1603,7 @@ async function main() {
         performanceReport.scenarios[name] = { ...stats(samples), request_samples: requestSamples };
       }
       const formSamples = [];
+      const formInteractionSamples = [];
       const formOpenRequests = [];
       const formOpenRequestRows = new WeakMap();
       let captureFormOpenRequests = false;
@@ -1549,6 +1618,7 @@ async function main() {
           op: payload.params?.op || '',
           model: payload.params?.model || '',
           render_profile: payload.params?.render_profile || payload.params?.renderProfile || '',
+          create_initialization: payload.params?.create_initialization === true,
           conditional: Boolean(request.headers()['if-none-match']),
           started_at: Date.now(),
         };
@@ -1559,6 +1629,7 @@ async function main() {
         const row = formOpenRequestRows.get(response.request());
         if (!row || !captureFormOpenRequests) return;
         row.status = response.status();
+        row.cache_control = response.headers()['cache-control'] || '';
         row.duration_ms = Date.now() - row.started_at;
       };
       page.on('request', onFormOpenRequest);
@@ -1566,7 +1637,7 @@ async function main() {
       captureFormOpenRequests = true;
       await navigateSpa(page, listRoute(TARGETS.payment_request), READY_ACTION_LIST_SELECTOR);
       const formWarmupOffset = formOpenRequests.length;
-      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup');
+      const formWarmup = await openPaymentCreateFromList(page, TARGETS.payment_request, 'form_open_warmup', { boundedAmountWait: true });
       performanceReport.form_open_requests = {
         warmup: formOpenRequests.slice(formWarmupOffset),
         samples: [],
@@ -1581,12 +1652,14 @@ async function main() {
             page, TARGETS.payment_request, `form_open_reset_${i + 1}`,
           ));
           const requestOffset = formOpenRequests.length;
-          formSamples.push(await time(async () => {
-            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`);
-          }));
+          const sample = await measurePaymentCreateInteraction(page, TARGETS.payment_request, `form_open_${i + 1}`);
+          formSamples.push(sample.click_to_editable_ms);
+          formInteractionSamples.push(sample);
           performanceReport.form_open_requests.samples.push(formOpenRequests.slice(requestOffset));
         }
         performanceReport.scenarios.form_open = stats(formSamples);
+        performanceReport.form_open_interaction_samples = formInteractionSamples;
+        performanceReport.form_open_automation_diagnostic = stats(formInteractionSamples.map(sample => sample.automation_total_ms));
       }
       if (formWarmup.status !== 'skipped_create_disabled') {
         performanceReport.form_open_resets.push(await returnPaymentCreateToList(
@@ -1668,7 +1741,8 @@ async function main() {
         const relative = evaluateRelativePerformanceBudget({
           scenarios: performanceReport.scenarios,
           budgets: Object.fromEntries(Object.entries(performanceReport.budgets)
-            .filter(([name]) => !(performanceBudgets.absolute_only_scenarios || []).includes(name))),
+            // Historical form_open used the full automation window.
+            .filter(([name]) => name !== 'form_open' && !(performanceBudgets.absolute_only_scenarios || []).includes(name))),
           baseline,
           maximumRegressionPercent: performanceBudgets.maximum_relative_regression_percent,
         });
@@ -1780,7 +1854,296 @@ function paymentCreateControlDiagnostic(surface) {
   };
 }
 
-async function openPaymentCreateFromList(page, target, label) {
+async function verifyPaymentCreatePilotOff(page, target) {
+  await selectCompany(page, 'FE Company A');
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  const requests = [];
+  const captureRequest = (request) => {
+    if (!request.url().includes('/api/v1/intent')) return;
+    const body = request.postDataJSON();
+    if (body?.intent) requests.push(body);
+  };
+  page.on('request', captureRequest);
+  try {
+    const [defaults, opened] = await Promise.all([
+      page.waitForResponse((response) => {
+        if (!response.url().includes('/api/v1/intent')) return false;
+        const body = response.request().postDataJSON();
+        return body?.intent === 'api.data' && body.params?.op === 'default_get'
+          && body.params?.model === 'payment.request';
+      }, { timeout: 45000 }),
+      openPaymentCreateFromList(page, target, 'native_payment_create_pilot_off'),
+    ]);
+    check(opened.status === 'created', 'standard payment create action did not open');
+    successfulIntentData(defaults.status(), await defaults.json(), 'standard payment default_get');
+    const initializationRequests = requests.filter((body) => body.intent === 'ui.contract.v2'
+      && body.params?.create_initialization === true);
+    check(initializationRequests.length === 0, 'disabled pilot still requested native initialization');
+    const amount = page.locator(
+      '[data-form-model="payment.request"][data-form-record="new"]:visible [data-field-name="amount"] input:visible',
+    );
+    check(await amount.isEditable(), 'standard payment amount is not editable');
+    fs.writeFileSync(path.join(OUT, 'native-payment-create-pilot-off.json'), `${JSON.stringify({
+      schema: 'native-payment-create-pilot-off/v1', git_sha: process.env.GIT_SHA, result: 'PASS',
+      checks: ['standard_create_entry', 'default_get', 'editable_amount', 'no_create_initialization'],
+    }, null, 2)}\n`);
+  } finally {
+    page.off('request', captureRequest);
+  }
+}
+
+async function verifyNativePaymentCreate(page, target, fixture) {
+  check(process.env.GITHUB_ACTIONS === 'true' && DB_NAME === 'sc_frontend_acceptance',
+    'native payment journey is confined to the isolated acceptance workflow');
+  check(fixture?.contract_id > 0 && fixture.project_id > 0 && fixture.company_id === TARGETS.companies.a,
+    'native payment fixture identity missing');
+  const payload = (request) => {
+    if (!request.url().includes('/api/v1/intent')) return {};
+    try { return JSON.parse(request.postData() || '{}'); } catch { return {}; }
+  };
+  const relationId = (value) => Array.isArray(value) ? value[0] : value;
+  const form = page.locator('[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]:visible');
+  const details = form.locator('[data-relation-model="payment.request.line"]');
+  const amountHost = form.locator('[data-field-name="amount"]:visible');
+  const amount = amountHost.locator('input:visible');
+  const readAmount = async () => {
+    const text = await amountHost.evaluate((node) => node.querySelector('input')?.value || node.textContent || '');
+    return Number(String(text).replaceAll(',', '').match(/-?\d+(?:\.\d+)?/)?.[0]);
+  };
+  const expectAmount = async (expected) => {
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      if (await readAmount() === expected) return;
+      await page.waitForTimeout(50);
+    }
+    check(await readAmount() === expected, `native payment amount must be ${expected}`);
+  };
+  const openInitialized = async (navigate) => {
+    const requests = [];
+    const track = (request) => requests.push(payload(request));
+    page.on('request', track);
+    try {
+      const [contract] = await Promise.all([
+        page.waitForResponse((candidate) => {
+          const row = payload(candidate.request());
+          return row.intent === 'ui.contract.v2' && row.params?.create_initialization === true;
+        }, { timeout: 45000 }),
+        navigate(),
+      ]);
+      check(contract.status() === 200 && (contract.headers()['cache-control'] || '').includes('no-store'),
+        'native initialization needs an uncached HTTP 200');
+      const data = successfulIntentData(contract.status(), await contract.json(), 'native payment contract');
+      const initial = data.createInitialization;
+      const rows = initial?.values?.outflow_line_ids;
+      fs.writeFileSync(path.join(OUT, 'native-payment-create.json'), `${JSON.stringify({
+        schema: 'native-payment-create/v1', git_sha: process.env.GIT_SHA, result: 'CONTRACT_CAPTURED',
+        initialization: initial?.status,
+        commands: Array.isArray(rows) ? rows.map((item) => ({
+          operation: item[0], identity_type: typeof item[1], fields: Object.keys(item[2] || {}),
+        })) : null,
+      }, null, 2)}\n`);
+      check(initial?.status === 'complete' && initial.values.type === 'pay' && initial.values.state === 'draft'
+        && Number(relationId(initial.values.project_id)) === fixture.project_id, 'native initial payment facts differ');
+      check(rows?.length === 2 && rows[0][0] === 0 && rows[1][0] === 0
+        && rows[0][2].source_document_no === 'NR08-A' && rows[1][2].source_document_no === 'NR08-B'
+        && rows.every((row) => Number(relationId(row[2].contract_id)) === fixture.contract_id)
+        && rows[0][2].current_pay_amount === 20 && rows[1][2].current_pay_amount === 30,
+      'native initial row order, relation or value differs');
+      await form.waitFor({ state: 'visible', timeout: 45000 });
+      const defect = form.getByRole('alert').filter({ hasText: '业务契约声明缺失' });
+      check(!(await defect.isVisible()), 'native initialization contract error: ' + (await defect.allTextContents()).join(' '));
+      if (!(await details.isVisible())) {
+        await form.getByText('付款申请明细', { exact: true }).filter({ visible: true }).click();
+      }
+      await details.and(page.locator('[data-row-count="2"]')).waitFor({ state: 'visible', timeout: 45000 });
+      await expectAmount(50);
+      const initializationRequests = requests.filter((row) => row.intent === 'api.onchange'
+        || row.intent === 'api.data' && row.params?.op === 'default_get'
+        || row.intent === 'ui.contract.v2' && row.params?.render_profile === 'create');
+      check(initializationRequests.length === 1 && initializationRequests[0].params?.create_initialization === true,
+        'initial payment form sent a duplicate request');
+      return initial.values;
+    } finally {
+      page.off('request', track);
+    }
+  };
+
+  await selectCompany(page, 'FE Company A');
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  await openInitialized(() => openPaymentCreateFromList(page, target, 'native_payment_create', { waitForAmountInput: false }));
+  await returnPaymentCreateToList(page, target, 'native_payment_create_reopen');
+  const linkedRoute = pageRoute(target, { render_profile: 'create', default_contract_id: fixture.contract_id });
+  const linked = await openInitialized(() => navigateSpa(page, linkedRoute, '[data-form-record="new"][data-state="ok"]'));
+  check(Number(relationId(linked.contract_id)) === fixture.contract_id, 'linked contract URL lost the default');
+  const inputs = details.locator('input[id$="-current_pay_amount-desktop"]:visible');
+  check(await inputs.count() === 2, 'two editable native payment lines expected');
+  await inputs.nth(0).fill('35');
+  await inputs.nth(0).blur();
+  await expectAmount(65);
+
+  const remove = details.locator('.o2m-row-remove:visible');
+  check(await remove.count() === 2, 'payment line removal controls missing');
+  await remove.nth(0).click();
+  await expectAmount(30);
+  check(await remove.count() === 1, 'first payment line was not removed');
+  await remove.nth(0).click();
+  await details.and(page.locator('[data-row-count="0"]')).waitFor({ state: 'attached', timeout: 45000 });
+  const switched = page.getByRole('dialog').filter({ hasText: '已切回直接填写' });
+  if (await switched.isVisible()) await switched.getByRole('button', { name: /关闭|确定/ }).click();
+  await expectAmount(30);
+  await amount.fill('31');
+  await amount.blur();
+  await expectAmount(31);
+  const save = form.locator(
+    'button[data-action-ref="form.save"]:visible, button[data-form-draft-save="save-draft"]:visible',
+  );
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => {
+      const row = payload(candidate.request());
+      return row.intent === 'api.data' && row.params?.op === 'create' && row.params?.model === 'payment.request';
+    }, { timeout: 45000 }),
+    save.click({ timeout: 45000 }),
+  ]);
+  const submitted = payload(response.request()).params?.vals;
+  const saved = successfulIntentData(response.status(), await response.json(), 'save native payment');
+  check(submitted?.amount === 31, 'payment create request omitted the edited amount');
+  const recordId = Number(saved.id || saved.record?.id);
+  check(recordId > 0, 'payment save receipt missing record identity');
+  const read = await intentRequestFromPage(page, 'api.data', {
+    op: 'read', model: 'payment.request', ids: [recordId],
+    fields: ['id', 'type', 'state', 'amount', 'project_id', 'contract_id', 'outflow_line_ids'],
+  });
+  const readData = successfulIntentData(read.status, read.body, 'read back native payment');
+  const record = readData.records?.find((row) => Number(row.id) === recordId);
+  check(record?.state === 'draft' && record.type === 'pay' && Number(record.amount) === 31
+    && Number(relationId(record.project_id)) === fixture.project_id
+    && Number(relationId(record.contract_id)) === fixture.contract_id
+    && Array.isArray(record.outflow_line_ids) && record.outflow_line_ids.length === 0,
+  `saved native payment readback differs: ${JSON.stringify({
+    found: Boolean(record), state: record?.state, type: record?.type, amount: record?.amount,
+    project_matches: Number(relationId(record?.project_id)) === fixture.project_id,
+    contract_matches: Number(relationId(record?.contract_id)) === fixture.contract_id,
+    line_count: Array.isArray(record?.outflow_line_ids) ? record.outflow_line_ids.length : null,
+  })}`);
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  await openInitialized(() => openPaymentCreateFromList(page, target, 'native_payment_company_a', { waitForAmountInput: false }));
+  await inputs.nth(0).fill('35');
+  await inputs.nth(0).blur();
+  await expectAmount(65);
+  check(await selectCompany(page, 'FE Company B'), 'company B was already active');
+  await page.waitForFunction((selector) => ![...document.querySelectorAll(selector)]
+    .some((input) => input.getClientRects().length && Number(input.value) === 35),
+  '[data-form-model="payment.request"][data-form-record="new"] input[id$="-current_pay_amount-desktop"]',
+  { timeout: 45000 });
+
+  check(await selectCompany(page, 'FE Company A'), 'company A was already active');
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  await openInitialized(() => openPaymentCreateFromList(page, target, 'native_payment_company_a_return', { waitForAmountInput: false }));
+  check(Number(await inputs.nth(0).inputValue()) === 20, 'reopened payment reused the previous draft');
+
+  fs.writeFileSync(path.join(OUT, 'native-payment-create.json'), `${JSON.stringify({
+    schema: 'native-payment-create/v1', git_sha: process.env.GIT_SHA, result: 'PASS',
+    checks: ['list_create', 'linked_create', 'single_initialization', 'native_rows',
+      'row_edit', 'remove_last_row', 'direct_amount', 'save', 'record_readback', 'company_roundtrip_fresh_draft'],
+    amount: record.amount, state: record.state, line_count: record.outflow_line_ids.length,
+  }, null, 2)}\n`);
+}
+
+const createTimingPrefix = 'sce:create:';
+
+function paymentCreateSelector(target) {
+  return '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
+    + `[data-form-action-id="${target.action_id}"]`;
+}
+
+async function measurePaymentCreateInteraction(page, target, label) {
+  const selector = paymentCreateSelector(target);
+  try {
+    const automationTotal = await time(() => openPaymentCreateFromList(page, target, label, {
+      boundedAmountWait: true, traceSelector: selector,
+    }));
+    const measurement = await page.waitForFunction(prefix => {
+      const click = performance.getEntriesByName(prefix + 'clicked', 'mark');
+      const editable = performance.getEntriesByName(prefix + 'amount_editable', 'mark');
+      if (click.length !== 1 || editable.length !== 1) return null;
+      return { clicked: click[0].startTime, editable: editable[0].startTime };
+    }, createTimingPrefix, { timeout: 45000 });
+    const { clicked, editable } = await measurement.jsonValue();
+    await measurement.dispose();
+    check(Number.isFinite(clicked) && Number.isFinite(editable) && editable >= clicked,
+      `${label}: invalid browser click-to-editable measurement`);
+    const input = page.locator(`${selector}:visible`).locator('[data-field-name="amount"] input');
+    check(await input.count() === 1 && await input.isVisible() && await input.isEditable(),
+      `${label}: payment amount is not uniquely visible and editable`);
+    return {
+      clicked_ms: clicked,
+      editable_ms: editable,
+      click_to_editable_ms: Math.round(editable - clicked),
+      automation_total_ms: automationTotal,
+    };
+  } finally {
+    await clearPaymentCreateTiming(page);
+  }
+}
+
+async function clearPaymentCreateTiming(page) {
+  await page.evaluate(prefix => {
+    for (const entry of performance.getEntriesByType('mark')) {
+      if (entry.name.startsWith(prefix)) performance.clearMarks(entry.name);
+    }
+  }, createTimingPrefix);
+}
+
+async function measurePaymentCreatePhases(page, target, label) {
+  const selector = paymentCreateSelector(target);
+  let request;
+  const capture = (candidate) => {
+    if (!candidate.url().includes('/api/v1/intent')) return;
+    const payload = candidate.postDataJSON();
+    if (payload?.intent === 'ui.contract.v2' && payload.params?.create_initialization === true) request = candidate;
+  };
+  page.on('request', capture);
+  try {
+    const measured = await measureRuntimeSample(page, () => openPaymentCreateFromList(page, target, label, {
+      boundedAmountWait: true, traceSelector: selector, tracePhases: true,
+    }), label, new Set(['ui.contract.v2']));
+    check(request, 'payment phase sample did not issue a native initialization request');
+    const response = await request.response();
+    check(response?.status() === 200 && !(await response.finished()), 'payment phase response did not complete');
+    await page.waitForFunction(prefix => performance.getEntriesByName(prefix + 'amount_editable', 'mark').length,
+      createTimingPrefix, { timeout: 45000 });
+    const browser = await page.evaluate(prefix => {
+      const mark = (name) => performance.getEntriesByName(prefix + name, 'mark').at(-1)?.startTime;
+      const marks = Object.fromEntries(['armed', 'identity_confirmed', 'clicked', 'body_parsed', 'contract_decoded',
+        'store_built', 'draft_initialized', 'valid_frame', 'amount_editable', 'driver_confirmed']
+        .map(name => [name, mark(name)]));
+      const optional = Object.fromEntries(['renderer_loading', 'renderer_loaded', 'form_setup', 'form_mounted',
+        'record_initializing', 'draft_values_applied']
+        .map(name => [name, mark(name)]).filter(([, value]) => Number.isFinite(value)));
+      performance.clearMarks(prefix + 'armed');
+      return { marks, optional, clock_origin: performance.timeOrigin };
+    }, createTimingPrefix);
+    const timing = request.timing();
+    check(timing.responseEnd >= 0 && Object.values(browser.marks).every(Number.isFinite),
+      'payment timing sample is missing a required phase');
+    const networkStart = timing.startTime - browser.clock_origin;
+    return {
+      total_ms: measured.total_ms,
+      ...browser.marks,
+      ...browser.optional,
+      requests: measured.requests,
+      request_started: networkStart,
+      response_body_complete: networkStart + timing.responseEnd,
+    };
+  } finally {
+    page.off('request', capture);
+    await clearPaymentCreateTiming(page);
+  }
+}
+
+async function openPaymentCreateFromList(page, target, label, {
+  boundedAmountWait = false, waitForAmountInput = true, traceSelector, tracePhases = false,
+} = {}) {
+  if (tracePhases) await page.evaluate(prefix => performance.mark(prefix + 'armed'), createTimingPrefix);
   const listSurface = page.locator('[data-product-page-mode="list"] [data-list-status]:visible');
   await listSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await listSurface.count() === 1, `${label}: active payment list identity is not unique`);
@@ -1814,15 +2177,51 @@ async function openPaymentCreateFromList(page, target, label) {
   await create.waitFor({ state: 'visible', timeout: 45000 });
   check(await create.count() === 1, `${label}: create payment action identity is not unique`);
   check(await create.isEnabled(), `${label}: create payment action is disabled`);
+  if (traceSelector) {
+    await create.evaluate((button, { prefix, selector }) => {
+      performance.mark(prefix + 'identity_confirmed');
+      button.addEventListener('click', () => {
+        performance.mark(prefix + 'clicked');
+        const deadline = performance.now() + 45000;
+        function observe(frame) {
+          const surface = document.querySelector(selector);
+          if (surface?.getClientRects().length && surface.getAttribute('data-state') === 'ok') {
+            if (!performance.getEntriesByName(prefix + 'valid_frame', 'mark').length) {
+              performance.mark(prefix + 'valid_frame');
+            }
+            const inputs = surface.querySelectorAll('[data-field-name="amount"] input');
+            const amount = inputs.length === 1 ? inputs[0] : null;
+            if (amount?.getClientRects().length && !amount.readOnly && !amount.matches(':disabled')
+                && !amount.closest('[inert]') && getComputedStyle(amount).visibility === 'visible') {
+              performance.mark(prefix + 'amount_editable');
+              return;
+            }
+          }
+          if (frame < deadline) requestAnimationFrame(observe);
+        }
+        requestAnimationFrame(observe);
+      }, { capture: true, once: true });
+    }, { prefix: createTimingPrefix, selector: traceSelector });
+  }
   await create.click();
-  const paymentCreateSurface = page.locator(
-    '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
-    + `[data-form-action-id="${target.action_id}"]:visible`,
-  );
-  await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
+  const paymentCreateSurface = page.locator(`${paymentCreateSelector(target)}:visible`);
+  if (boundedAmountWait) {
+    const confirmed = await measureShortVisibilityWait([paymentCreateSurface], performance.now(), 45000);
+    check(confirmed.status === 'visible', `${label}: payment create form unavailable: ${confirmed.status}`);
+  } else {
+    await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
+  }
   check(await paymentCreateSurface.count() === 1, `${label}: payment create form identity is not unique`);
+  if (!waitForAmountInput) return { status: 'created', canCreate: true };
   try {
-    await paymentCreateSurface.locator('[data-field-name="amount"] input').waitFor({ state: 'visible', timeout: 45000 });
+    const amount = paymentCreateSurface.locator('[data-field-name="amount"] input');
+    if (boundedAmountWait) {
+      const confirmed = await measureShortVisibilityWait([amount], performance.now(), 45000);
+      check(confirmed.status === 'visible', `payment create amount field unavailable: ${confirmed.status}`);
+    } else {
+      await amount.waitFor({ state: 'visible', timeout: 45000 });
+    }
+    if (tracePhases) await page.evaluate(prefix => performance.mark(prefix + 'driver_confirmed'), createTimingPrefix);
   } catch (error) {
     const controlDiagnostic = await paymentCreateSurface.evaluate(paymentCreateControlDiagnostic);
     fs.writeFileSync(path.join(OUT, 'payment-create-failure.json'), `${JSON.stringify({

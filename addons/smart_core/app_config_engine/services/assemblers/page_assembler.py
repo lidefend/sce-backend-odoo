@@ -281,12 +281,13 @@ class PageAssembler:
         "res.groups",
     }
 
-    def __init__(self, env, su_env=None, *, include_relation_search_dialogs=True):
+    def __init__(self, env, su_env=None, *, include_relation_search_dialogs=True, requested_form_only=False):
         """
         env:  运行态环境（必须带当前用户，用于 ORM 自动应用记录规则、用户筛选等）
         su_env: 提权环境（默认 env.sudo()），用于收集模型/视图/权限等“元数据”，避免被权限阻塞
         """
         self.include_relation_search_dialogs = include_relation_search_dialogs
+        self.requested_form_only = requested_form_only
         self.env = env
         # 旧：self.su_env = su_env or env.sudo()  # 会报错：Environment 没有 sudo()
         # 新：优先使用传入的 su_env；否则用 request.env.sudo()；再不行用任意模型 sudo 后取其 env
@@ -575,11 +576,16 @@ class PageAssembler:
             if action
             else self._resolve_action_from_payload(p, model)
         )
-        view_types = self._include_configured_orchestrated_view_types(
-            p.get("view_types"),
-            model_name=model,
-            action_id=action.get("id") if isinstance(action, dict) else p.get("action_id") or p.get("actionId"),
-        )
+        if self.requested_form_only:
+            view_types = self.normalize_view_types(p.get("view_types"))
+            if view_types != ["form"]:
+                raise ValueError("create source requires an explicit form view")
+        else:
+            view_types = self._include_configured_orchestrated_view_types(
+                p.get("view_types"),
+                model_name=model,
+                action_id=action.get("id") if isinstance(action, dict) else p.get("action_id") or p.get("actionId"),
+            )
         p["view_types"] = view_types
         action_eval_context = {
             "uid": env.uid,
@@ -867,12 +873,26 @@ class PageAssembler:
 
         # 4.x) 关系字段维护入口（many2one/many2many/one2many）
         # 由后端契约提供 relation_entry，前端禁止自行猜测 action/menu。
-        self._inject_relation_entry_contract(
-            data,
-            model,
-            request_context=request_context,
-            carrier=p.get("_request_carrier"),
+        tree = data["views"].get("tree") or {}
+        collection_semantic = (tree.get("collection_presentation") or {}).get("semantic")
+        defer_create_relations = (
+            self.requested_form_only
+            and requested_view_type == "form"
+            and requested_render_profile == "create"
+            and not requested_record_id
+            and not p.get("with_data")
+            and not effective_context.get("hierarchy_levels")
+            and collection_semantic not in {"hierarchy_browser", "hierarchy_planner", "hierarchical_worksheet"}
         )
+        if defer_create_relations:
+            data["_create_relations_deferred"] = True
+        else:
+            self._inject_relation_entry_contract(
+                data,
+                model,
+                request_context=request_context,
+                carrier=p.get("_request_carrier"),
+            )
 
         # 5) 权限契约（★ 关键改造点）
         #    - 用 su_env 生成完整权限聚合
@@ -1110,6 +1130,7 @@ class PageAssembler:
             data,
             model_name=model,
             render_profile=requested_render_profile,
+            carrier=p.get("_request_carrier") if self.requested_form_only else None,
         )
         self._inject_record_version_contract(
             data,
@@ -1140,9 +1161,8 @@ class PageAssembler:
         self._sync_visible_form_required_markers(data, model_name=model)
 
         # 8.x) 访问策略（后端唯一决策点）：allow/degrade/block
-        self._apply_access_policy(data, model_name=model)
-        if isinstance(data.get("head"), dict) and isinstance(data.get("access_policy"), dict):
-            data["head"]["access_policy"] = dict(data.get("access_policy") or {})
+        if not defer_create_relations:
+            self.finalize_page_access_policy(data, model_name=model)
 
         # 9) with_data：首屏数据（列表/表单）——必须用“当前用户 env”以自动应用记录规则
         if p.get("with_data"):
@@ -2028,7 +2048,7 @@ class PageAssembler:
                 out.append(view_type)
         return out
 
-    def _inject_create_defaults(self, data, model_name="", render_profile=""):
+    def _inject_create_defaults(self, data, model_name="", render_profile="", *, carrier=None):
         if str(render_profile or "").strip().lower() != "create":
             return
         model = str(model_name or "").strip()
@@ -2044,6 +2064,8 @@ class PageAssembler:
             return
         if not isinstance(defaults, dict) or not defaults:
             return
+        if carrier is not None:
+            carrier.remember_create_defaults(Model, field_names, defaults)
         normalized = {}
         for name, value in defaults.items():
             meta = fields_map.get(name) or {}
@@ -2947,6 +2969,11 @@ class PageAssembler:
             if ttype in {"many2one", "many2many", "one2many"} and relation and bool(desc.get("required")):
                 required_relation.append(str(name or "").strip())
         return self._normalize_field_list(required_relation)
+
+    def finalize_page_access_policy(self, data, *, model_name):
+        self._apply_access_policy(data, model_name=model_name)
+        if isinstance(data.get("head"), dict) and isinstance(data.get("access_policy"), dict):
+            data["head"]["access_policy"] = dict(data["access_policy"])
 
     def _apply_access_policy(self, data, model_name=""):
         if not isinstance(data, dict):
@@ -4186,7 +4213,9 @@ class PageAssembler:
         try:
             view_config_model = self.env["app.view.config"].with_context(contract_projection_readonly=True)
             view_config = view_config_model._generate_from_fields_view_get(relation, "tree")
-            view_contract = view_config.get_contract_api(filter_runtime=True, check_model_acl=True)
+            view_contract = view_config.get_contract_api(
+                filter_runtime=True, check_model_acl=True, relation_dialog=True,
+            )
             schema_rows = view_contract.get("columns_schema") if isinstance(view_contract, dict) else []
             for row in schema_rows if isinstance(schema_rows, list) else []:
                 if not isinstance(row, dict):

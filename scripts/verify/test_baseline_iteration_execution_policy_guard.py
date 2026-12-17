@@ -15,6 +15,18 @@ import sys
 
 
 class BaselineIterationExecutionPolicyGuardTests(unittest.TestCase):
+    def test_scene_route_guard_rejects_missing_error_recovery(self) -> None:
+        source = (page_guard.ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue").read_text(
+            encoding="utf-8",
+        )
+        errors = []
+        page_guard._check_scene_page_recovery(source, "ContractPageRoute.vue", errors)
+        self.assertEqual(errors, [])
+        page_guard._check_scene_page_recovery(
+            source.replace(':on-retry="reload"', ""), "ContractPageRoute.vue", errors,
+        )
+        self.assertEqual(errors, ['ContractPageRoute.vue: missing token: :on-retry="reload"'])
+
     def fixture(self, root: Path) -> None:
         template = root / ".agent/runs/template/run.json"
         template.parent.mkdir(parents=True, exist_ok=True)

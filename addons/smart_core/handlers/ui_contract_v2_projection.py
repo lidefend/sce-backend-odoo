@@ -747,10 +747,76 @@ def sync_v2_list_widget_status_from_profile(
     set_v2_widget_status(contract, widget_status)
 
 
-def project_onchange_widget_status(
-    contract, source_contract, field_names, draft_values, write_fields, native_values=None,
-):
-    """Resolve draft input rights before applying verified native output."""
+def apply_create_initialization(contract, source_contract, initialization):
+    """Project initial dynamic state onto the authorized create delivery."""
+    values = {**contract["dataContract"]["mainData"], **initialization["values"]}
+    contract["statusContract"] = evaluate_form_draft_status(contract, source_contract, values)
+    contract["createInitialization"] = initialization
+
+
+def evaluate_form_draft_status(contract, source_contract, values):
+    source_status = contract.get("statusContract") or {}
+    layout = contract.get("layoutContract") or {}
+    data = contract.get("dataContract") or {}
+    projection = {
+        "layoutContract": layout,
+        "statusContract": deepcopy(source_status),
+        "dataContract": {**data, "mainData": values},
+    }
+    hydrate_final_layout_modifier_status(projection)
+    apply_field_policies_to_v2_status(projection, source_contract, tighten_only=True)
+    return projection["statusContract"]
+
+
+def _native_cleared_relation_predicates(model, contract, original, admitted):
+    """Read native modifier booleans after an admitted empty relation snapshot."""
+    if model is None:
+        return {}
+    fields = model._fields
+    cleared = {
+        name for name, value in admitted.items()
+        if fields[name].type in {"one2many", "many2many"}
+        and value in ([[6, 0, []]], [(6, 0, [])]) and original.get(name) != value
+    }
+    if not cleared:
+        return {}
+
+    from ..core.unified_page_contract_v2_modifier_dependencies import collect_modifier_dependency_fields
+
+    names = collect_modifier_dependency_fields(contract.get("layoutContract"), known_fields=fields)
+    readable = set(model.check_field_access_rights("read", None))
+    computed = set()
+    inputs = set()
+    for name in set(names) & readable:
+        field = fields[name]
+        if (field.type != "boolean" or not field.readonly or not field.compute
+                or field.store or field.inverse or field.related or field.compute_sudo):
+            continue
+        depends, _ = field.get_depends(model)
+        roots = {path.partition(".")[0] for path in depends}
+        if not roots <= readable or any(root not in fields for root in roots):
+            continue
+        relations = {root for root in roots if fields[root].type in {"one2many", "many2many"}}
+        if not relations or not relations <= cleared:
+            continue
+        computed.add(name)
+        inputs.update(roots)
+    if not computed:
+        return {}
+
+    effective = {**original, **admitted}
+    values = {name: effective[name] for name in cleared & inputs}
+    for name in inputs - cleared:
+        value = effective.get(name)
+        if fields[name].type == "many2one" and isinstance(value, (tuple, list)):
+            value = value[0] if value else False
+        if type(value) in {bool, int, float, str}:
+            values[name] = value
+    draft = model.new(values)
+    return {name: bool(draft[name]) for name in sorted(computed)}
+
+
+def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields, *, create_model=None):
     source_status = contract.get("statusContract") or {}
     layout = contract.get("layoutContract") or {}
     widgets_by_id = {row["widgetId"]: row for row in source_status.get("widgetStatus") or []}
@@ -772,27 +838,19 @@ def project_onchange_widget_status(
     data = contract.get("dataContract") or {}
     values = dict(data.get("mainData") or {})
 
-    def evaluate():
-        projection = {
-            "layoutContract": layout,
-            "statusContract": deepcopy(source_status),
-            "dataContract": {**data, "mainData": values},
-        }
-        hydrate_final_layout_modifier_status(projection)
-        apply_field_policies_to_v2_status(projection, source_contract, tighten_only=True)
-        return projection["statusContract"]
-
-    pending = draft_values.keys() & write_fields & occurrences.keys()
-    accepted = set()
+    origin = values
     status = source_status
-    while pending:
+
+    def permitted_fields(names):
         projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
-        hidden = {row["containerId"] for row in status.get("containerStatus") or []
-                  if row.get("visible") is False or row.get("disabled") is True}
-        permitted = {
-            name for name in pending
+        blocked = {
+            row["containerId"] for row in status.get("containerStatus") or []
+            if row.get("visible") is False or row.get("disabled") is True or row.get("readonly") is True
+        }
+        return {
+            name for name in names
             if any(
-                not hidden.intersection(path)
+                not blocked.intersection(path)
                 and projected[widget_id].get("auth") in {"edit", "admin"}
                 and projected[widget_id].get("visible") is True
                 and projected[widget_id].get("readonly") is False
@@ -800,20 +858,56 @@ def project_onchange_widget_status(
                 for widget_id, path in occurrences[name].items() if widget_id in projected
             )
         }
-        if not permitted:
-            break
+
+    def draft_status(names):
+        admitted = {name: draft_values[name] for name in names}
+        native = _native_cleared_relation_predicates(create_model, contract, origin, admitted)
+        effective = {**origin, **admitted, **native}
+        different = any(
+            name not in origin or type(origin[name]) is not type(effective[name])
+            or origin[name] != effective[name] for name in admitted.keys() | native.keys()
+        )
+        return effective, (
+            evaluate_form_draft_status(contract, source_contract, effective)
+            if different else source_status
+        )
+
+    pending = draft_values.keys() & write_fields & occurrences.keys()
+    accepted = set()
+    while permitted := permitted_fields(pending):
         pending -= permitted
         accepted |= permitted
-        changed = {name: draft_values[name] for name in permitted
-                   if name not in values or type(values[name]) is not type(draft_values[name])
-                   or values[name] != draft_values[name]}
-        if changed:
-            values.update(changed)
-            status = evaluate()
+        values, status = draft_status(accepted)
 
-    if native_values:
-        values.update(native_values)
-        status = evaluate()
+    # An accepted controller may revoke a peer or invalidate a dependency.
+    # Retractions are monotonic, so mutually dependent inputs cannot oscillate
+    # or re-enter the request after they have lost their qualification.
+    while (remaining := permitted_fields(accepted)) != accepted:
+        accepted = remaining
+        values, status = draft_status(accepted)
+    return occurrences, values, status, accepted
+
+
+def resolve_form_draft_facts(contract, source_contract, draft_values, write_fields, *, create_model=None):
+    """Return once-per-request facts and the subset of client input admitted by them."""
+    facts = _resolve_form_draft_facts(
+        contract, source_contract, draft_values, write_fields, create_model=create_model,
+    )
+    return facts, {name: value for name, value in draft_values.items() if name in facts[3]}
+
+
+def project_onchange_widget_status(
+    contract, source_contract, field_names, draft_values, write_fields, native_values=None, *, draft_facts=None,
+):
+    """Project widget state from admitted client input and authoritative native output."""
+    if draft_facts is None:
+        draft_facts = _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields)
+    occurrences, values, status, accepted = draft_facts
+    if native_values and any(
+        name not in values or type(values[name]) is not type(value) or values[name] != value
+        for name, value in native_values.items()
+    ):
+        status = evaluate_form_draft_status(contract, source_contract, {**values, **native_values})
     projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
     selected = {}
     for name in sorted(field_names):

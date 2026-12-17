@@ -2,7 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="${SC_PERFORMANCE_CONTROL_ROOT:-$(git rev-parse --show-toplevel)}"
-HARNESS_PATH="scripts/common/frontend_release_ci_identity.sh"
+HARNESS_MANIFEST="scripts/verify/frontend_performance_harness.paths"
+declare -a harness_paths
 
 require_sha() {
   local value="${1:?SHA required}"
@@ -19,34 +20,58 @@ require_candidate_object() {
     echo "DENY: performance candidate commit is missing: $candidate" >&2
     return 2
   }
-  git -C "$ROOT_DIR" cat-file -e "${candidate}:${HARNESS_PATH}" || {
-    echo "DENY: candidate performance harness is missing: $HARNESS_PATH" >&2
-    return 2
-  }
+}
+
+load_candidate_harness() {
+  local candidate="$1" manifest entry
+  require_candidate_object "$candidate"
+  manifest="$(git -C "$ROOT_DIR" show "${candidate}:${HARNESS_MANIFEST}")"
+  [[ -n "$manifest" ]]
+  mapfile -t harness_paths <<< "$manifest"
+  for entry in "${harness_paths[@]}"; do
+    if [[ "$entry" != "scripts/common/frontend_release_ci_identity.sh" &&
+      "$entry" != "config/frontend/release_performance_budgets_v1.json" &&
+      ! "$entry" =~ ^scripts/verify/(lib/)?[a-z_]+\.(mjs|sh|paths)$ ]]; then
+      echo "DENY: path is outside the frontend performance harness: $entry" >&2
+      return 2
+    fi
+    git -C "$ROOT_DIR" cat-file -e "${candidate}:${entry}"
+  done
+}
+
+verify_candidate_harness() {
+  local candidate="$1" entry actual_blob expected_blob
+  for entry in "${harness_paths[@]}"; do
+    actual_blob="$(git -C "$ROOT_DIR" hash-object "${ROOT_DIR}/${entry}")"
+    expected_blob="$(git -C "$ROOT_DIR" rev-parse "${candidate}:${entry}")"
+    [[ "$actual_blob" == "$expected_blob" ]] || {
+      echo "DENY: installed performance harness differs from candidate: $entry" >&2
+      return 2
+    }
+  done
 }
 
 restore_candidate() {
-  local candidate="${1:?candidate SHA required}" harness_blob actual_blob
-  require_candidate_object "$candidate"
-  git -C "$ROOT_DIR" restore --source="$candidate" --staged --worktree -- "$HARNESS_PATH"
+  local candidate="${1:?candidate SHA required}" entry
+  load_candidate_harness "$candidate"
+  # The overlay was staged, so this also removes entries absent from the Base.
+  for entry in "${harness_paths[@]}"; do
+    if git -C "$ROOT_DIR" ls-files --error-unmatch -- "$entry" >/dev/null 2>&1; then
+      git -C "$ROOT_DIR" restore --source=HEAD --staged --worktree -- "$entry"
+    fi
+  done
   git -C "$ROOT_DIR" switch --detach "$candidate"
   [[ "$(git -C "$ROOT_DIR" rev-parse HEAD)" == "$candidate" ]] || {
     echo "DENY: performance candidate checkout was not restored" >&2
     return 2
   }
-  harness_blob="$(git -C "$ROOT_DIR" rev-parse "${candidate}:${HARNESS_PATH}")"
-  actual_blob="$(git -C "$ROOT_DIR" hash-object "${ROOT_DIR}/${HARNESS_PATH}")"
-  [[ "$actual_blob" == "$harness_blob" ]] || {
-    echo "DENY: restored performance harness differs from candidate" >&2
-    return 2
-  }
+  verify_candidate_harness "$candidate"
   echo "[frontend_performance_control_checkout] RESTORED candidate=$candidate"
 }
 
 prepare_base_with_candidate_harness() {
   local candidate="${1:?candidate SHA required}" control="${2:?control SHA required}"
-  local harness_blob actual_blob temporary content_mode
-  require_candidate_object "$candidate"
+  load_candidate_harness "$candidate"
   require_sha "$control"
   [[ "$control" != "$candidate" ]] || {
     echo "DENY: performance control must differ from candidate" >&2
@@ -70,23 +95,9 @@ prepare_base_with_candidate_harness() {
     return 2
   }
 
-  harness_blob="$(git -C "$ROOT_DIR" rev-parse "${candidate}:${HARNESS_PATH}")"
-  temporary="$(mktemp "${ROOT_DIR}/${HARNESS_PATH}.tmp.XXXXXX")"
-  git -C "$ROOT_DIR" show "${candidate}:${HARNESS_PATH}" > "$temporary"
-  actual_blob="$(git -C "$ROOT_DIR" hash-object "$temporary")"
-  [[ "$actual_blob" == "$harness_blob" ]] || {
-    rm -f "$temporary"
-    echo "DENY: extracted candidate performance harness digest mismatch" >&2
-    return 2
-  }
-  content_mode="$(stat -c '%a' "${ROOT_DIR}/${HARNESS_PATH}")"
-  chmod "$content_mode" "$temporary"
-  mv "$temporary" "${ROOT_DIR}/${HARNESS_PATH}"
-  [[ "$(git -C "$ROOT_DIR" hash-object "${ROOT_DIR}/${HARNESS_PATH}")" == "$harness_blob" ]] || {
-    echo "DENY: installed performance harness differs from candidate" >&2
-    return 2
-  }
-  echo "[frontend_performance_control_checkout] PREPARED candidate=$candidate control=$control harness=$harness_blob"
+  git -C "$ROOT_DIR" restore --source="$candidate" --staged --worktree -- "${harness_paths[@]}"
+  verify_candidate_harness "$candidate"
+  echo "[frontend_performance_control_checkout] PREPARED candidate=$candidate control=$control"
 }
 
 command="${1:-}"

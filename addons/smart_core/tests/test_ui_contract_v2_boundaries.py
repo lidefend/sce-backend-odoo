@@ -553,6 +553,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
 
                     ns = dict(runtime_record_id=record, is_create_request=create, cache_key=key, source_token=token,
                               contract_v2=source, source_contract=source_contract, deepcopy=copy,
+                              initialize_create=False,
                               onchange_authorization=onchange, IntentExecutionResult=types.SimpleNamespace,
                               self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
@@ -1048,6 +1049,55 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 container_status=[],
                 widget_status=[],
             )
+
+    def test_runtime_assembly_retains_source_digest_without_a_provisional_contract_seal(self):
+        assembler = sys.modules["odoo.addons.smart_core.core._real_unified_page_contract_v2_assembler"]
+        from odoo.addons.smart_core.core.contract_lifecycle import seal_unified_page_contract
+
+        source = {
+            "model": "res.partner",
+            "view_type": "form",
+            "fields": {"name": {"name": "name", "type": "char", "string": "Name"}},
+            "views": {"form": {"layout": [{"type": "group", "children": [{"type": "field", "name": "name"}]}]}},
+        }
+        options = {"source_type": "ui.contract", "request_id": "request.test", "trace_id": "trace.test"}
+        standard = assembler.assemble_unified_page_contract_v2(deepcopy(source), **options)
+        digests = {}
+        single_seal = assembler.assemble_unified_page_contract_v2(deepcopy(source), runtime_source_digest=digests, **options)
+        self.assertEqual(digests, {"sourceSha256": standard["meta"]["lifecycle"]["generation"]["sourceSha256"]})
+        self.assertNotIn("lifecycle", single_seal["meta"])
+        for contract in (standard, single_seal):
+            contract["dataContract"]["mainData"] = {"name": "Changed during runtime"}
+            seal_unified_page_contract(
+                contract, source_payload=source, stage="runtime_delivery", reuse_digests=digests, **options,
+            )
+        self.assertEqual(single_seal, standard)
+
+    def test_native_layout_copies_node_payloads_without_borrowing_child_carriers(self):
+        assembler = sys.modules["odoo.addons.smart_core.core._real_unified_page_contract_v2_assembler"]
+        source = [{
+            "type": "sheet",
+            "attrs": {"class": "original-sheet"},
+            "items": [{
+                "kind": "group",
+                "attrs": {"class": "original-group"},
+                "children": [{"type": "field", "name": "name"}],
+            }],
+        }]
+        nodes = assembler._normalize_native_layout_nodes(
+            source, {"name": {"name": "name", "type": "char"}},
+            layout_type="form", container_status=[], widget_status=[],
+        )
+        root = nodes[0]
+        group = root["children"][0]
+        self.assertEqual(group["widgetList"][0]["fieldCode"], "name")
+        self.assertNotIn("items", root)
+        root["attributes"]["class"] = "changed"
+        group["attributes"]["class"] = "changed"
+        group["children"][0]["name"] = "changed"
+        self.assertEqual(source[0]["attrs"]["class"], "original-sheet")
+        self.assertEqual(source[0]["items"][0]["attrs"]["class"], "original-group")
+        self.assertEqual(source[0]["items"][0]["children"][0]["name"], "name")
 
     def test_change_set_target_role_is_distinct_from_owner(self):
         from odoo.addons.smart_core.core.form_structure_authority import assert_role_form_permissions_only

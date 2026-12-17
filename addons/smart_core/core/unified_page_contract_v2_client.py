@@ -70,11 +70,19 @@ def trim_unified_page_contract_v2(
     max_widgets: int | None = None,
     max_actions: int | None = None,
     max_containers: int | None = None,
+    reuse_request_layout: bool = False,
 ) -> dict[str, Any]:
     client = client_type if client_type in STABLE_CLIENT_TYPES else "web_pc"
     profile = delivery_profile if delivery_profile in {"full", "mobile_compact", "mobile_primary"} else resolve_delivery_profile(client)
-    out = deepcopy(_dict(contract))
     compact = client in MOBILE_CLIENT_TYPES and profile in COMPACT_DELIVERY_PROFILES
+    # A fresh initialized form is delivered once. Keep its request-owned
+    # payloads and replace the containers touched by delivery. Other callers
+    # may retain the untrimmed contract and still receive a detached projection.
+    reuse_layout = reuse_request_layout and not compact
+    out = dict(_dict(contract)) if reuse_layout else deepcopy(_dict(contract))
+    if reuse_layout and isinstance(out.get("searchContract"), dict):
+        # Runtime sealing can refresh the current user's saved filters.
+        out["searchContract"] = deepcopy(out["searchContract"])
     widget_limit = _positive_int(max_widgets, DEFAULT_MOBILE_WIDGET_LIMIT)
     action_limit = _positive_int(max_actions, DEFAULT_MOBILE_ACTION_LIMIT)
     container_limit = _positive_int(max_containers, DEFAULT_MOBILE_CONTAINER_LIMIT)
@@ -91,14 +99,14 @@ def trim_unified_page_contract_v2(
         "delivered": {},
         "omitted": {},
     }
-    page_info = _dict(out.get("pageInfo"))
+    page_info = dict(_dict(out.get("pageInfo")))
     page_info["clientType"] = client
     page_info["deliveryProfile"] = profile
     out["pageInfo"] = page_info
 
-    layout = _dict(out.get("layoutContract"))
+    layout = dict(_dict(out.get("layoutContract")))
     layout["adaptMode"] = "mobile" if client in MOBILE_CLIENT_TYPES else "pc"
-    hints = _dict(layout.get("layoutHints"))
+    hints = dict(_dict(layout.get("layoutHints")))
     # The delivery face states the information density a terminal receives
     # (``standard`` / ``compact``); the front end maps that to its own visual
     # density.  It must not name a layout grid: how many columns a renderer
@@ -110,20 +118,28 @@ def trim_unified_page_contract_v2(
         hints["maxVisibleContainers"] = container_limit
         hints["maxVisibleWidgets"] = widget_limit
     layout["layoutHints"] = hints
-    container_budget = {"containers": container_limit, "widgets": widget_limit} if compact else None
     container_rows = [row for row in _list(layout.get("containerTree")) if isinstance(row, dict)]
-    trim_meta["original"]["containers"] = _count_containers(container_rows)
-    trim_meta["original"]["widgets"] = _count_widgets(container_rows)
-    layout["containerTree"] = [_trim_container(row, client, budget=container_budget) for row in container_rows]
-    if compact:
-        layout["containerTree"] = [row for row in layout["containerTree"] if row]
-    trim_meta["delivered"]["containers"] = _count_containers(layout["containerTree"])
-    trim_meta["delivered"]["widgets"] = _count_widgets(layout["containerTree"])
+    if reuse_layout:
+        full_layout_counts = {"containers": 0, "widgets": 0}
+        delivered_widget_ids = set()
+        layout["containerTree"] = _project_full_delivery_layout(
+            container_rows, full_layout_counts, delivered_widget_ids,
+        )
+        trim_meta["original"].update(full_layout_counts)
+        trim_meta["delivered"].update(full_layout_counts)
+    else:
+        container_budget = {"containers": container_limit, "widgets": widget_limit} if compact else None
+        trim_meta["original"]["containers"] = _count_containers(container_rows)
+        trim_meta["original"]["widgets"] = _count_widgets(container_rows)
+        delivered_rows = [_trim_container(row, client, budget=container_budget) for row in container_rows]
+        layout["containerTree"] = [row for row in delivered_rows if row] if compact else delivered_rows
+        trim_meta["delivered"]["containers"] = _count_containers(layout["containerTree"])
+        trim_meta["delivered"]["widgets"] = _count_widgets(layout["containerTree"])
+        delivered_widget_ids = set(_collect_widget_ids(layout["containerTree"]))
     trim_meta["omitted"]["containers"] = max(0, trim_meta["original"]["containers"] - trim_meta["delivered"]["containers"])
     trim_meta["omitted"]["widgets"] = max(0, trim_meta["original"]["widgets"] - trim_meta["delivered"]["widgets"])
     out["layoutContract"] = layout
 
-    delivered_widget_ids = set(_collect_widget_ids(layout.get("containerTree")))
     out["statusContract"] = _trim_status_contract(_dict(out.get("statusContract")), delivered_widget_ids)
     if compact:
         out["actionContract"] = _trim_action_contract(
@@ -139,13 +155,34 @@ def trim_unified_page_contract_v2(
     # the runtime layer for the whole delivery, not per-terminal rendering
     # instructions.  The terminal projection only records which delivery
     # profile the terminal receives and leaves runtime policy untouched.
-    runtime = _dict(out.get("runtimeContract"))
+    runtime = dict(_dict(out.get("runtimeContract")))
     runtime["deliveryProfile"] = profile
     out["runtimeContract"] = runtime
 
-    meta = _dict(out.get("meta"))
+    meta = dict(_dict(out.get("meta")))
     meta["deliveryTrim"] = trim_meta
     out["meta"] = meta
+    return out
+
+
+def _project_full_delivery_layout(rows, counts, widget_ids):
+    """Normalize the full layout and collect delivery facts in the same walk."""
+    out = []
+    for row in _list(rows):
+        if not isinstance(row, dict):
+            continue
+        widgets = [widget for widget in _list(row.get("widgetList")) if isinstance(widget, dict)]
+        counts["containers"] += 1
+        counts["widgets"] += len(widgets)
+        for item in (row, *widgets):
+            widget_id = _text(item.get("widgetId"))
+            if widget_id:
+                widget_ids.add(widget_id)
+        for carrier in ("pages", "tabs", "nodes", "items"):
+            if carrier in row:
+                widget_ids.update(_collect_widget_ids(row.get(carrier)))
+        children = _project_full_delivery_layout(row.get("children"), counts, widget_ids)
+        out.append({**row, "widgetList": widgets, "children": children})
     return out
 
 

@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 252,
+    "odoo_tags": 253,
     "gated": 5,
     "on_demand": 126,
-    "unwired": 121,
-    "odoo_tag_declarations": 502,
+    "unwired": 122,
+    "odoo_tag_declarations": 503,
     "gated_declarations": 111,
-    "uncovered_declarations": 391,
+    "uncovered_declarations": 392,
     "ci_unit_scripts": 32,
     "ci_unit_scripts_wired": 32,
     "ci_unit_scripts_unwired": 0
@@ -1724,6 +1724,18 @@
       "owner": "platform-team",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "intent_runtime_first_batch",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_intent_runtime_first_batch.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [],
+      "disposition": "class-selected"
     },
     {
       "group": "intent_surface_coverage_gate",

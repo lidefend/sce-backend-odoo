@@ -1180,3 +1180,43 @@
 - 必须：Use the same committed path occurrence metadata as the full history guard when checking a candidate exception against public refs. Keep exception matches bound to the exact path, object and size.
 - 验证：Run the history guard regression with one oversized blob at two retained paths and require the candidate guard to find the registered second path.
 - 来源：Independent review of GitHub PR #1275 at 62efe5eda and test_candidate_accepts_exception_live_in_another_public_ref
+
+### PIT-146 — 隔离浏览器写入探针需要独立工具身份
+
+- 现象：付款新建诊断在构建和登录通过后，被 delivery-hardening 的 isolated-write 策略拒绝
+- 根因：通用交付诊断工具的操作目录只授权只读与模拟写入，新增真实保存探针沿用了该身份
+- 必须：真实保存使用独立的测试 profile 工具身份与专属写入租约，保留原通用工具的操作边界
+- 验证：验证旧工具继续拒绝实际写入，专用工具仅接受 test profile 隔离写入，并绑定候选重跑
+- 来源：GitHub run 49976459559 exact e0446bf9f
+
+### PIT-147 — 原生明细回放需要包含契约声明的金额辅助字段
+
+- 现象：真实付款初始化请求返回 HTTP 200 后，Vue 在 one2many_initial_snapshot 停机
+- 根因：明细命令回放只按列名校验，金额列的 currencyField 已声明为数据依赖但不是独立显示列
+- 必须：回放使用现有明细数据字段集，保留已声明技术字段参与后续计算并拒绝未声明字段，写入继续遵循原有字段权限
+- 验证：原生收据确认货币字段，回归覆盖 CREATE 和 LINK 技术字段、后续联动载体及未声明字段拒绝，待隔离浏览器重跑
+- 来源：run 49977790361 和付款原生明细收据
+
+### PIT-148 — 原生联动差分需要保留新建草稿的只读计算基线
+
+- 现象：新建付款删除最后一条明细后仍显示上次合计及只读金额，无法回到直接填写
+- 根因：自有准入过滤掉原生联动用于比较的只读非存储计算值，原生在空明细时把默认 false 和 0 视为无变化
+- 必须：已准入关系变化可携带其原生声明的只读计算基线，保留现有写入准入与审批状态保护
+- 验证：真实 ORM 对账保留和省略显示基线，修复后清空明细返回 false 和 0；现有审批状态与字段边界测试继续通过
+- 来源：GitHub run 49979110671 及本地安装态 run 1797483781044845297
+
+### PIT-149 — 浏览器真实回读先解析 Intent 响应包
+
+- 现象：付款直接填写后的创建返回新记录身份，回读却报告字段不匹配
+- 根因：浏览器已认证请求辅助函数返回 status 和 body 的响应包，断言误从外层读取 records
+- 必须：用既有 successfulIntentData 校验并解析响应包后对账，保存回读必须保留原字段断言
+- 验证：按当前浏览器验收入口重跑创建及记录回读，并保留脱敏字段差异
+- 来源：GitHub run 49980896785
+
+### PIT-150 — 动态恢复可编辑后保存使用当前正式控件状态
+
+- 现象：正式付款表单删除明细后恢复输入 31，创建与回读仍得到 0
+- 根因：正式表单无旧布局节点；补收脏字段时，初始只读描述符否决了当前可编辑的契约控件
+- 必须：正式表单的编辑与拾取已修改字段应以当前同一控件权威为准；无正式裁决时使用既有描述符，并保留后端权限
+- 验证：前端测试覆盖未授权、只读转编辑可保存 31、再次只读阻断；真实 ORM 接收 31 明细为空后保存并回读 31；浏览器增加提交金额断言
+- 来源：GitHub run 49982419669 和 ORM 1797485208845594623

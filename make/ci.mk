@@ -1394,6 +1394,10 @@ verify.owned_logic_validation.unit: guard.prod.forbid
 
 .PHONY: ci.frontend_release_gate.dispatch
 PAYMENT_REQUEST_DIAGNOSTIC ?= 0
+NATIVE_PAYMENT_CREATE_DIAGNOSTIC ?= 0
+PAYMENT_PHASE_DIAGNOSTIC ?= 0
+PERFORMANCE_DIAGNOSTIC_CONTROL_SHA ?=
+ci.frontend_release_gate.dispatch: export PERFORMANCE_DIAGNOSTIC_CONTROL_SHA := $(PERFORMANCE_DIAGNOSTIC_CONTROL_SHA)
 ci.frontend_release_gate.dispatch: guard.prod.forbid
 	@bash -c '\
 	set -euo pipefail; \
@@ -1421,7 +1425,24 @@ ci.frontend_release_gate.dispatch: guard.prod.forbid
 	fi; \
 	before_ids="$$(gh run list --workflow frontend_release_gate.yml --branch "$$branch" --event workflow_dispatch --limit 100 --json databaseId --jq ".[].databaseId")"; \
 	echo "[ci.frontend_release_gate.dispatch] repo=$$repo branch=$$branch exact_head=$$expected"; \
-	if [ "$(PAYMENT_REQUEST_DIAGNOSTIC)" = "1" ]; then \
+	control="$${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}"; \
+	if [ -n "$$control" ]; then \
+	  test "$$branch" != main; \
+	  test "$(PAYMENT_REQUEST_DIAGNOSTIC)" != 1; \
+	  test "$(NATIVE_PAYMENT_CREATE_DIAGNOSTIC)" != 1; \
+	  [[ "$$control" =~ ^[0-9a-f]{40}$$ ]]; \
+	  test "$$control" != "$$expected"; \
+	  git merge-base --is-ancestor "$$control" "$$expected"; \
+	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f "performance_diagnostic_control_sha=$$control"; \
+	elif [ "$(NATIVE_PAYMENT_CREATE_DIAGNOSTIC)" = "1" ]; then \
+	  test "$$branch" != main; \
+	  test "$(PAYMENT_REQUEST_DIAGNOSTIC)" != 1; \
+	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f native_payment_create_diagnostic=true; \
+	elif [ "$(PAYMENT_PHASE_DIAGNOSTIC)" = "1" ]; then \
+	  test "$$branch" != main; \
+	  test "$(PAYMENT_REQUEST_DIAGNOSTIC)" != 1; \
+	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f payment_phase_diagnostic=true; \
+	elif [ "$(PAYMENT_REQUEST_DIAGNOSTIC)" = "1" ]; then \
 	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f payment_request_diagnostic=true; \
 	else \
 	  gh workflow run frontend_release_gate.yml --ref "$$branch"; \
