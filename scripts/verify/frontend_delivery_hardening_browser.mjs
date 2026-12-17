@@ -1226,18 +1226,27 @@ async function main() {
     await page.keyboard.press('Enter');
     await page.locator('.product-work').waitFor({ timeout: 45000 });
     await page.locator('.count-card[data-section-key="todo"]').press('Enter');
-    const cardButton = page.locator('.work-section[data-section-key="todo"] .work-card').filter({ hasText: journeyName }).getByRole('button', { name: '打开详情' }).first();
-    const workUrl = page.url();
-    await cardButton.focus(); await cardButton.press('Enter');
-    await page.waitForFunction((previous) => window.location.href !== previous, workUrl, { timeout: 45000 });
-    const expectedJourneyPath = new URL(recordRoute(TARGETS.journey_request), BASE_URL).pathname;
-    check(new URL(page.url()).pathname === expectedJourneyPath, `J10 My Work target route invalid: ${page.url()}`);
+    const journeyTarget = TARGETS.journey_request;
+    const card = page.locator('.work-section[data-section-key="todo"] .work-card'
+      + `[data-work-item-key="${journeyTarget.model}:${journeyTarget.record_id}"]`
+      + `[data-record-id="${journeyTarget.record_id}"]`);
+    await card.waitFor({ state: 'visible', timeout: 45000 });
+    check(await card.count() === 1, 'J10 My Work record card identity is not unique');
+    const cardButton = card.getByRole('button', { name: '打开详情', exact: true });
+    await cardButton.focus();
+    check(await cardButton.evaluate((node) => node === document.activeElement), 'J10 detail button did not receive focus');
+    const expectedJourneyUrl = new URL(recordRoute(journeyTarget), BASE_URL);
+    const [submitContractResponse] = await Promise.all([
+      waitForRecordContractResponse(page, journeyTarget),
+      page.waitForURL((url) => url.pathname === expectedJourneyUrl.pathname
+        && url.searchParams.get('record_id') === String(journeyTarget.record_id), { timeout: 45000 }),
+      page.keyboard.press('Enter'),
+    ]);
+    await page.locator(readyRecordSelector(journeyTarget)).waitFor({ state: 'visible', timeout: 45000 });
     const detailIdentity = page.locator(`.layout-shell[data-page-identity-title="${journeyIdentity}"]`).first();
     await detailIdentity.waitFor({ timeout: 45000 });
     check((await page.title()).startsWith(`${journeyIdentity} - `), 'detail document title did not use the concise stable record identity');
-    const submitContractResponse = waitForRecordContractResponse(page, TARGETS.journey_request);
-    await open(page, recordRoute(TARGETS.journey_request));
-    const submitEvidence = submitContractResponse.then((response) => normalizedSubmitEvidence(response, 'J10'));
+    const submitEvidence = normalizedSubmitEvidence(submitContractResponse, 'J10');
     const submit = await canonicalSubmitAction(page, 'J10', submitEvidence);
     await submit.focus(); await submit.press('Enter');
     const dialog = page.getByRole('dialog');

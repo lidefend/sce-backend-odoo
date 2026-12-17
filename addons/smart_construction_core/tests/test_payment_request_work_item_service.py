@@ -240,6 +240,9 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         self.assertEqual(draft["target"]["action_id"], action.id)
         self.assertEqual(draft["target"]["menu_id"], menu.id)
         self.assertEqual(
+            draft["target"]["scene_key"], "entry.smart_construction_core.menu_sc_user_payment_apply",
+        )
+        self.assertEqual(
             draft["target"]["route"],
             "/r/payment.request/%s?action_id=%s&menu_id=%s" % (self.draft.id, action.id, menu.id),
         )
