@@ -281,12 +281,13 @@ class PageAssembler:
         "res.groups",
     }
 
-    def __init__(self, env, su_env=None, *, include_relation_search_dialogs=True):
+    def __init__(self, env, su_env=None, *, include_relation_search_dialogs=True, requested_form_only=False):
         """
         env:  运行态环境（必须带当前用户，用于 ORM 自动应用记录规则、用户筛选等）
         su_env: 提权环境（默认 env.sudo()），用于收集模型/视图/权限等“元数据”，避免被权限阻塞
         """
         self.include_relation_search_dialogs = include_relation_search_dialogs
+        self.requested_form_only = requested_form_only
         self.env = env
         # 旧：self.su_env = su_env or env.sudo()  # 会报错：Environment 没有 sudo()
         # 新：优先使用传入的 su_env；否则用 request.env.sudo()；再不行用任意模型 sudo 后取其 env
@@ -575,11 +576,16 @@ class PageAssembler:
             if action
             else self._resolve_action_from_payload(p, model)
         )
-        view_types = self._include_configured_orchestrated_view_types(
-            p.get("view_types"),
-            model_name=model,
-            action_id=action.get("id") if isinstance(action, dict) else p.get("action_id") or p.get("actionId"),
-        )
+        if self.requested_form_only:
+            view_types = self.normalize_view_types(p.get("view_types"))
+            if view_types != ["form"]:
+                raise ValueError("create source requires an explicit form view")
+        else:
+            view_types = self._include_configured_orchestrated_view_types(
+                p.get("view_types"),
+                model_name=model,
+                action_id=action.get("id") if isinstance(action, dict) else p.get("action_id") or p.get("actionId"),
+            )
         p["view_types"] = view_types
         action_eval_context = {
             "uid": env.uid,
@@ -1110,6 +1116,7 @@ class PageAssembler:
             data,
             model_name=model,
             render_profile=requested_render_profile,
+            carrier=p.get("_request_carrier") if self.requested_form_only else None,
         )
         self._inject_record_version_contract(
             data,
@@ -2028,7 +2035,7 @@ class PageAssembler:
                 out.append(view_type)
         return out
 
-    def _inject_create_defaults(self, data, model_name="", render_profile=""):
+    def _inject_create_defaults(self, data, model_name="", render_profile="", *, carrier=None):
         if str(render_profile or "").strip().lower() != "create":
             return
         model = str(model_name or "").strip()
@@ -2044,6 +2051,8 @@ class PageAssembler:
             return
         if not isinstance(defaults, dict) or not defaults:
             return
+        if carrier is not None:
+            carrier.remember_create_defaults(Model, field_names, defaults)
         normalized = {}
         for name, value in defaults.items():
             meta = fields_map.get(name) or {}

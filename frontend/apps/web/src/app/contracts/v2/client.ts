@@ -5,6 +5,7 @@ import { currentContextEpoch, isCurrentContextEpoch } from '../../contextEpoch';
 import { useSessionStore } from '../../../stores/session';
 import { decodeContractV2Snapshot } from './schema';
 import { createContractV2Store } from './store';
+import { markCreateTiming } from '../../performance/startupTiming';
 import { CONTRACT_V2_CLIENT_CAPABILITIES } from './clientCapabilities';
 import {
   decodeContractCarrierCapabilities,
@@ -138,7 +139,9 @@ async function loadContractV2(
   if (response.notModified) {
     return { kind: 'notModified', traceId: response.traceId, etag: response.etag };
   }
+  if (expectsInitialization) markCreateTiming('body_parsed');
   const snapshot = decodeContractV2Snapshot(response.data);
+  if (expectsInitialization) markCreateTiming('contract_decoded');
   if (expectsInitialization !== Boolean(snapshot.createInitialization)) {
     throw new Error('Create initialization response does not match the request');
   }
@@ -146,11 +149,13 @@ async function loadContractV2(
   const carrierCapabilities = negotiation
     ? decodeContractCarrierCapabilities(negotiation)
     : undefined;
+  const store = createContractV2Store(snapshot);
+  if (expectsInitialization) markCreateTiming('store_built');
   return {
     kind: 'full',
     result: {
       snapshot,
-      store: createContractV2Store(snapshot),
+      store,
       traceId: response.traceId,
       rawBody: response.rawBody,
       ...(carrierCapabilities ? { carrierCapabilities } : {}),

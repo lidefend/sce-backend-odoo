@@ -1395,6 +1395,7 @@ verify.owned_logic_validation.unit: guard.prod.forbid
 .PHONY: ci.frontend_release_gate.dispatch
 PAYMENT_REQUEST_DIAGNOSTIC ?= 0
 NATIVE_PAYMENT_CREATE_DIAGNOSTIC ?= 0
+PAYMENT_PHASE_DIAGNOSTIC ?= 0
 PERFORMANCE_DIAGNOSTIC_CONTROL_SHA ?=
 ci.frontend_release_gate.dispatch: export PERFORMANCE_DIAGNOSTIC_CONTROL_SHA := $(PERFORMANCE_DIAGNOSTIC_CONTROL_SHA)
 ci.frontend_release_gate.dispatch: guard.prod.forbid
@@ -1437,6 +1438,10 @@ ci.frontend_release_gate.dispatch: guard.prod.forbid
 	  test "$$branch" != main; \
 	  test "$(PAYMENT_REQUEST_DIAGNOSTIC)" != 1; \
 	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f native_payment_create_diagnostic=true; \
+	elif [ "$(PAYMENT_PHASE_DIAGNOSTIC)" = "1" ]; then \
+	  test "$$branch" != main; \
+	  test "$(PAYMENT_REQUEST_DIAGNOSTIC)" != 1; \
+	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f payment_phase_diagnostic=true; \
 	elif [ "$(PAYMENT_REQUEST_DIAGNOSTIC)" = "1" ]; then \
 	  gh workflow run frontend_release_gate.yml --ref "$$branch" -f payment_request_diagnostic=true; \
 	else \

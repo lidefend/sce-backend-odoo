@@ -216,6 +216,172 @@ def form_has_input_policy(env, model, view_id, context):
     ))
 
 
+def resolve_native_create_onchange_facts(record, request):
+    """Use operation-sized native facts for explicitly native create surfaces.
+
+    The caller has checked the Intent target and authenticated principal.
+    Published overlays, existing records and composite inputs still require
+    the established authority path until they can be projected independently.
+    """
+    from odoo.exceptions import AccessError
+    from odoo.tools.safe_eval import safe_eval
+
+    from ..core.draft_feedback import DraftFeedbackError, _native_layout
+    from ..core.native_action_view_set import build_action_view_set, resolve_requested_action_view
+    from ..core.request_params import parse_positive_int
+    from ..core.unified_page_contract_v2_assembler import (
+        _append_standard_form_save_action, _normalize_native_layout_nodes,
+        hydrate_final_action_modifier_status, hydrate_final_layout_modifier_status,
+        project_workflow_action_semantics,
+    )
+    from ..core.unified_page_contract_v2_modifier_dependencies import (
+        hydrate_final_modifier_dependencies,
+    )
+    from ..core.unified_page_contract_v2_status import build_status_contract_v2
+    from ..core.workflow_contract_injection import inject_workflow_contract
+    from ..delivery.runtime_route_authority import published_native_scene_rows, published_route_authority
+    from ..utils.extension_hooks import call_extension_hook_first
+    from .ui_contract_v2 import authoritative_form_role_key
+
+    if record or record.env.su:
+        return None
+    env = record.env
+    name, view_id = record._name, request["view_id"]
+    scope = request["context"]
+    action_id, action_error = parse_positive_int(request.get("action_id"), allow_empty=True)
+    menu_id, menu_error = parse_positive_int(request.get("menu_id"), allow_empty=True)
+    scene = request.get("scene_key")
+    if action_error or menu_error or not (action_id and menu_id and scene):
+        return None
+
+    authority = published_route_authority(env)
+    bindings = published_native_scene_rows(authority, scene)
+    entry = bindings.get((menu_id, action_id))
+    if not scene_native_target_admitted(authority, env.company.id, menu_id, action_id):
+        raise AccessError("ONCHANGE_FORM_AUTHORITY_UNAVAILABLE")
+    if len(bindings) != 1 or not entry or entry.get("model") != name or entry.get("context_requirements"):
+        return None
+    action = env["ir.actions.act_window"].sudo().browse(action_id).exists()
+    menu = env["ir.ui.menu"].sudo().browse(menu_id).exists()
+    if not action or action.res_model != name or not menu or menu.action != action:
+        return None
+    view_set = build_action_view_set(views=action.views, view_mode=action.view_mode)
+    decision = resolve_requested_action_view(view_set, requested_view_type="form")
+    if not decision.get("allowed") or (decision.get("view") or {}).get("viewId") != view_id:
+        return None
+
+    # The effective declaration must explicitly keep the native layout as
+    # owner. This lane has no interpreter for overlays that change input
+    # eligibility or field occurrences, so those requests use the old path.
+    configs = env["ui.business.config.contract"]._effective_view_orchestration_contracts(
+        name, view_type="form", action_id=action_id, view_id=view_id,
+        role_key=authoritative_form_role_key(env),
+    )
+    if len(configs) != 1:
+        return None
+    declaration = configs[0].contract_json
+    if not isinstance(declaration, dict) or set(declaration) != {"view_orchestration"}:
+        return None
+    orchestration = declaration.get("view_orchestration")
+    if not isinstance(orchestration, dict) or set(orchestration) - {"context", "views"}:
+        return None
+    form = (orchestration.get("views") or {}).get("form")
+    if not isinstance(form, dict) or set(form) - {"title", "composition_mode"}:
+        return None
+    if form.get("composition_mode") != "native_semantic_surface" or form_has_input_policy(env, name, view_id, scope):
+        return None
+    if env["app.view.config"].sudo().search_count([
+        ("model", "=", name), ("view_type", "=", "form"), ("fragment_ids", "!=", False),
+    ], limit=1) or env["app.view.variant"].sudo().search_count([
+        ("model", "=", name), ("view_type", "=", "form"), ("is_active", "=", True),
+    ], limit=1):
+        return None
+
+    try:
+        native_context = safe_eval(action.context or "{}", {
+            "uid": env.uid, "context": dict(env.context),
+            "active_model": name, "active_id": False, "active_ids": [],
+        })
+        if not isinstance(native_context, dict):
+            return None
+        expected_defaults = {key: value for key, value in native_context.items() if key.startswith("default_")}
+        if any(key.startswith("default_") and (key not in expected_defaults or expected_defaults[key] != value)
+               for key, value in scope.items()):
+            return None
+        model = record.with_context(**native_context)
+        model.check_access_rights("create")
+        layout, metadata = _native_layout(model, view_id)
+    except (DraftFeedbackError, TypeError, ValueError):
+        return None
+
+    # Keep only create forms without child operations in the first rollout.
+    view = model.get_view(view_id=view_id, view_type="form")
+    from lxml import etree
+    root = etree.fromstring(view["arch"].encode())
+    if root.get("create", "1").strip().lower() not in {"1", "true"} or any(
+        model._fields[node.get("name")].type in {"one2many", "many2many"}
+        for node in root.iter("field") if node.get("name") in model._fields
+    ):
+        return None
+    names = sorted({node.get("name") for node in root.iter("field")} & metadata.keys())
+    # The full form access policy can deny the whole page when a required
+    # relation target becomes unreadable. Account for every native relation
+    # here; ambiguous or dynamically scoped cases use the full authority.
+    for field_name in names:
+        field = model._fields[field_name]
+        if field.type == "many2one" and not env[field.comodel_name].check_access_rights("read", raise_exception=False):
+            return None
+
+    defaults = model.default_get(names)
+    hook_source = {
+        "model": name, "view_type": "form", "action_id": action_id, "context": dict(model.env.context),
+        "fields": metadata, "views": {"form": {"layout": layout}}, "record": defaults,
+    }
+    if call_extension_hook_first(
+        env, "smart_core_model_specific_form_contract_policy", env,
+        {"model": name, "fields": metadata, "data": hook_source},
+    ) or call_extension_hook_first(
+        env, "smart_core_source_content", env, hook_source, {"view_type": "form"},
+    ):
+        return None
+    container_status, widget_status = [], []
+    tree = _normalize_native_layout_nodes(
+        layout, metadata, layout_type="form", model=name, container_status=container_status,
+        widget_status=widget_status, context=defaults,
+    )
+    effective_context = dict(model.env.context)
+    source = {
+        "model": name, "view_type": "form", "render_profile": "create",
+        "permissions": {"rights": {"read": True, "create": True}},
+        "context": effective_context,
+    }
+    status = build_status_contract_v2(source, render_profile="create")
+    status["globalStatus"].update({
+        "effectiveRenderProfile": "create", "effectiveRecordCapabilities": {"create": True},
+    })
+    status.update(containerStatus=container_status, widgetStatus=widget_status)
+    facts = {
+        "pageInfo": {"model": name, "viewType": "form"},
+        "layoutContract": {"layoutType": "form", "containerTree": tree},
+        "statusContract": status,
+        "actionContract": {"actionRuleList": [], "dependencyGraph": {}},
+        "dataContract": {
+            "mainData": defaults, "dataMeta": {"sourceContext": {"context": effective_context, "formViewId": view_id}},
+        },
+    }
+    _append_standard_form_save_action(facts, source, source, render_profile="create", layout_type="form")
+    inject_workflow_contract(env, facts, source, model=name, view_type="form")
+    facts = project_workflow_action_semantics(facts)
+    hydrate_final_action_modifier_status(facts)
+    writable = resolve_form_write_fields(model, view_id, facts)
+    if not writable:
+        # Let the established path provide the precise deny/readonly result
+        # when the native operation does not have a usable Save action.
+        return None
+    hydrate_final_modifier_dependencies(env, facts, model=name, record_id=None, view_type="form")
+    hydrate_final_layout_modifier_status(facts)
+    return facts, source, writable
+
 def published_relation_create_scene_key(env, action_id, menu_id, relation, *, request_context=None):
     from ..delivery.runtime_route_authority import (
         published_native_scene_rows,

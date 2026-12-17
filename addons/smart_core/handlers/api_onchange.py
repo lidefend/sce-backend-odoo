@@ -110,6 +110,12 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 principal, intent_name=UiContractV2Handler.INTENT_TYPE, params=request, env=self.env,
             )
         check_intent_target_permission(self.env, UiContractV2Handler.INTENT_TYPE, request)
+        if request.get("scene_key") and not record:
+            from .ui_contract_v2_authority import resolve_native_create_onchange_facts
+
+            native_facts = resolve_native_create_onchange_facts(record, request)
+            if native_facts is not None:
+                return native_facts
         handler = UiContractV2Handler(self.env, context=scope)
         return handler.project_onchange_authorization(request, record)
 

@@ -1,6 +1,7 @@
 """Deliver the first native onchange of an authorized create Scene."""
 
 import os
+import time
 
 from odoo.exceptions import AccessError
 from odoo.tools.safe_eval import safe_eval
@@ -39,7 +40,7 @@ def verified_create_relation_defaults(model, requested, names):
     return defaults
 
 
-def initialize_created_form(actor, form, route_defaults, *, principal=None):
+def initialize_created_form(actor, form, route_defaults, *, principal=None, stages_ms=None):
     envelope = form["sceneEnvelope"]
     target = envelope["nativeTarget"]
     page = form["pageInfo"]
@@ -79,7 +80,10 @@ def initialize_created_form(actor, form, route_defaults, *, principal=None):
         raise AccessError("CREATE_INITIALIZATION_VIEW_MISMATCH")
     relation_defaults = verified_create_relation_defaults(model, route_defaults, fields_spec.keys() & writable)
     model = model.with_context(**{**action_defaults, **relation_defaults})
+    native_started_at = time.monotonic()
     result = model.onchange({}, [], fields_spec)
+    if stages_ms is not None:
+        stages_ms["create_initialization_native_onchange"] = int((time.monotonic() - native_started_at) * 1000)
     adapter = ApiOnchangeHandler(model.env)
     if not adapter._valid_native_result(result) or not isinstance(result.get("value"), dict):
         raise AccessError("CREATE_INITIALIZATION_ONCHANGE_INVALID")

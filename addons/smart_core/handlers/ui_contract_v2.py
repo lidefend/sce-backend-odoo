@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v275"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v276"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1246,6 +1246,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     projection_su_env,
                     base_ui_params or ui_params,
                     carrier=self._request_carrier,
+                    requested_form_only=initialize_create,
                 )
                 dispatch_ready_at = time.monotonic()
                 assembler_stages["source_native_dispatch"] = int((dispatch_ready_at - dispatch_started_at) * 1000)
@@ -1712,6 +1713,7 @@ class UiContractV2Handler(BaseIntentHandler):
             view_type=str(view_type or "").strip().lower(),
             logger=_logger,
             record=record_fact_record,
+            create_defaults_carrier=self._request_carrier if initialize_create else None,
         )
         modifier_dependencies_at = time.monotonic()
         model_fields = {}
@@ -1757,10 +1759,12 @@ class UiContractV2Handler(BaseIntentHandler):
             model_fields=model_fields,
             relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
+        relation_projection_started_at = time.monotonic()
         relation_search_projected = self._project_form_relation_actions(
             contract_v2, model=model, action_id=action_id, menu_id=menu_id,
             record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
         )
+        assembler_stages["post_relation_action_projection"] = int((time.monotonic() - relation_projection_started_at) * 1000)
         _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
@@ -1816,6 +1820,7 @@ class UiContractV2Handler(BaseIntentHandler):
         # This runs after trimming and before the assembled cache write; the
         # frontend decoder remains a defensive second check, not the authority.
         validate_contract_v2_delivery_requirements(contract_v2)
+        delivery_validated_at = time.monotonic()
         if onchange_authorization:
             self._capture_onchange_authorization(contract_v2, source_contract)
             # The caller consumes the captured authorization in this request.
@@ -1828,10 +1833,12 @@ class UiContractV2Handler(BaseIntentHandler):
             route_defaults = _merge_route_default_context(params.get("context"), request_context_raw)
             initialization = initialize_created_form(
                 actor, contract_v2, route_defaults, principal=getattr(self, "_execution_principal", None),
+                stages_ms=assembler_stages,
             )
             values = {**contract_v2["dataContract"]["mainData"], **initialization["values"]}
             contract_v2["statusContract"] = evaluate_form_draft_status(contract_v2, source_contract, values)
             contract_v2["createInitialization"] = initialization
+        cache_store_started_at = time.monotonic()
         # Filled from the seal result below. The stored entry references this
         # exact dict, so the next hit carries the digests this request paid for
         # without a second walk over the payload.
@@ -1925,7 +1932,9 @@ class UiContractV2Handler(BaseIntentHandler):
             "post_modifier_dependencies": int((modifier_dependencies_at - runtime_actions_projected_at) * 1000),
             "post_modifier_status": int((modifier_status_at - modifier_dependencies_at) * 1000),
             "post_trim": int((contract_trimmed_at - modifier_status_at) * 1000),
-            "post_cache_store": int((assembled_cache_stored_at - contract_trimmed_at) * 1000),
+            "post_delivery_validation": int((delivery_validated_at - contract_trimmed_at) * 1000),
+            "post_create_initialization": int((cache_store_started_at - delivery_validated_at) * 1000),
+            "post_cache_store": int((assembled_cache_stored_at - cache_store_started_at) * 1000),
             "post_runtime_seal": int((runtime_sealed_at - assembled_cache_stored_at) * 1000),
         })
 
@@ -4471,6 +4480,7 @@ class UiContractV2Handler(BaseIntentHandler):
         ui_params: dict[str, Any],
         *,
         carrier: Any | None = None,
+        requested_form_only: bool = False,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         direct_params = dict(ui_params)
         op = str(direct_params.pop("op", "") or direct_params.get("subject") or "").strip().lower()
@@ -4492,7 +4502,13 @@ class UiContractV2Handler(BaseIntentHandler):
             direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
-        result = ActionDispatcher(env, su_env).dispatch(direct_params)
+        if requested_form_only:
+            if requested_view_type != "form":
+                raise ValueError("create source requires an explicit form view")
+            dispatcher = ActionDispatcher(env, su_env, requested_form_only=True)
+        else:
+            dispatcher = ActionDispatcher(env, su_env)
+        result = dispatcher.dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
             raise ValueError("native surface projection returned an invalid source payload")
         data, versions = result

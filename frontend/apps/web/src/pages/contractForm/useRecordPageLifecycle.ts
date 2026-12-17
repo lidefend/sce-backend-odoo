@@ -11,7 +11,7 @@ import {
 } from '../../app/contract/contractGap';
 import { isRecordRowVersion, type RecordWriteBaseline } from './recordWriteProtocol';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
-import { canPublishRecordReady, markStartupPhase } from '../../app/performance/startupTiming';
+import { canPublishRecordReady, markCreateTiming, markStartupPhase } from '../../app/performance/startupTiming';
 import {
   loadAuthoritativeCreateDefaults,
   resolveCreateRouteRelationLabels,
@@ -459,6 +459,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
       nativeLayoutVisibilityRevision.value += 1;
       await restoreIntakeAutosave();
+      if (initialization && isCurrent()) markCreateTiming('draft_initialized');
       return;
     }
     // Persisted values come from the record read, which enforces business scope.

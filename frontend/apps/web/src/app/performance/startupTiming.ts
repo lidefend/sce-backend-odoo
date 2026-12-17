@@ -12,6 +12,14 @@ export type StartupTimingMarks = Partial<Record<StartupPhase, number>>;
 
 const markedPhases = new Set<StartupPhase>();
 
+// The acceptance driver arms each sample. Normal application runs do not
+// emit these per-open marks.
+export function markCreateTiming(phase: 'body_parsed' | 'contract_decoded' | 'store_built' | 'draft_initialized') {
+  if (typeof performance !== 'undefined' && performance.getEntriesByName('sce:create:armed', 'mark').length) {
+    performance.mark(`sce:create:${phase}`);
+  }
+}
+
 export function readStartupTimingMarks(): StartupTimingMarks {
   if (typeof performance === 'undefined' || typeof performance.getEntriesByName !== 'function') {
     return {};

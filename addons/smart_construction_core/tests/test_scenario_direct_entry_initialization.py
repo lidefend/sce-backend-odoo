@@ -4117,6 +4117,101 @@ class TestScenarioDirectInitialization(TransactionCase):
                               "policy": policy, "policy_sha256": sha256(serialized.encode()).hexdigest()},
         })
 
+    def test_project_intake_native_authority_avoids_parent_page(self):
+        import logging
+        from odoo.addons.smart_core.core.native_onchange_spec import build_native_onchange_spec
+        from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
+
+        self._ensure_published_scenario_fixture()
+        menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Project intake control",
+            "login": "project-intake-control-local-test",
+            "company_id": self.env.company.id,
+            "company_ids": [(6, 0, self.env.company.ids)],
+            "groups_id": [(6, 0, [self.env.ref("base.group_user").id,
+                                  self.env.ref("smart_construction_core.group_sc_role_project_manager").id])],
+        })
+        env = menu.with_user(actor).with_context(allowed_company_ids=actor.company_ids.ids).env
+        model = env["project.project"]
+        handler = UiContractV2Handler(env, su_env=self.env)
+        result = handler.handle({"source_type": "scene_contract",
+            "scene_key": "entry.smart_construction_core.menu_sc_project_initiation",
+            "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(result.ok, result.error)
+        contract = result.data
+        view_id = contract["dataContract"]["dataMeta"]["sourceContext"]["formViewId"]
+        form_context = contract["dataContract"]["dataMeta"]["sourceContext"].get("context", {})
+        scope = {**form_context, "active_action_id": menu.action.id, "active_menu_id": menu.id}
+        spec = build_native_onchange_spec(model.with_context(**scope), view_id)
+        defaults = model.with_context(**scope).default_get(list(spec))
+        onchange_rules = contract["actionContract"]["actionRuleList"]
+        onchange_fields = {
+            str(rule.get("sourceWidgetId") or rule.get("source_widget_id") or "").removeprefix("field.")
+            for rule in onchange_rules
+            if str(rule.get("dispatchMode") or rule.get("dispatch_mode") or "").startswith("server")
+        }
+        values = {key: value for key, value in defaults.items() if key in spec}
+        changed = sorted(set(values) & onchange_fields)
+        logging.getLogger(__name__).info(
+            "NR09_PROJECT_CONTROL fields=%s defaults=%s rules=%s selected=%s",
+            sorted(spec), sorted(values), sorted(onchange_fields), changed,
+        )
+
+        import json
+        from time import perf_counter_ns
+        from odoo.addons.smart_core.handlers import ui_contract_v2_authority
+
+        operation = {
+            "model": model._name, "view_id": view_id, "context": scope,
+            "values": values, "changed_fields": changed, "include_v2_patch": True,
+        }
+        for drafts in (values, {**values, "name": "Synthetic intake", "location": "Probe"}):
+            for wants_patch in (False, True):
+                request = {"params": {**operation, "values": drafts, "include_v2_patch": wants_patch}}
+                start = perf_counter_ns()
+                with patch.object(ui_contract_v2_authority, "resolve_native_create_onchange_facts", return_value=None):
+                    legacy = ApiOnchangeHandler(env).handle(request)
+                legacy_ms = (perf_counter_ns() - start) / 1e6
+                self.assertTrue(legacy["ok"], legacy.get("error"))
+                start = perf_counter_ns()
+                with patch.object(UiContractV2Handler, "project_onchange_authorization", side_effect=AssertionError(
+                    "native Scene onchange unexpectedly rebuilt the full parent form",
+                )) as full_authority:
+                    scoped = ApiOnchangeHandler(env).handle(request)
+                scoped_ms = (perf_counter_ns() - start) / 1e6
+                logging.getLogger(__name__).info("NR09_PROJECT_ONCHANGE_SWITCH patch=%s full=%s legacy_ms=%s scoped_ms=%s",
+                                                wants_patch, full_authority.call_count, legacy_ms, scoped_ms)
+                full_authority.assert_not_called()
+                self.assertTrue(scoped["ok"], scoped.get("error"))
+                self.assertEqual(type(scoped["data"]["patch"]), type(legacy["data"]["patch"]))
+                self.assertEqual(json.dumps(scoped["data"], sort_keys=True), json.dumps(legacy["data"], sort_keys=True))
+                self.assertEqual(scoped.get("unified_page_patch_v2"), legacy.get("unified_page_patch_v2"))
+
+        from odoo.exceptions import AccessError
+
+        action = menu.action.sudo()
+        original_context = action.context
+        request = {"view_id": view_id, "context": scope, "action_id": action.id,
+                   "menu_id": menu.id, "scene_key": "entry.smart_construction_core.menu_sc_project_initiation"}
+        action.context = original_context.rstrip().removesuffix("}") + ", 'no_create': True}"
+        try:
+            with patch.object(ui_contract_v2_authority, "resolve_form_write_fields", wraps=ui_contract_v2_authority.resolve_form_write_fields) as save:
+                denied = ui_contract_v2_authority.resolve_native_create_onchange_facts(model, request)
+                save.assert_called_once()
+                self.assertFalse(save.call_args.args[2]["actionContract"]["actionRuleList"])
+            self.assertIsNone(denied, "disabled native Save must fall back to authoritative admission")
+        finally:
+            action.context = original_context
+
+        with patch(
+            "odoo.addons.smart_core.delivery.runtime_route_authority.published_route_authority",
+            return_value={"principal_scope": {"company_id": env.company.id}},
+        ), self.assertRaisesRegex(AccessError, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE"):
+            ui_contract_v2_authority.resolve_native_create_onchange_facts(model, request)
+
     def _assert_installed_project_intake_scene(self):
         import logging
         from collections import Counter

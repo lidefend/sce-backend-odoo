@@ -268,6 +268,95 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertEqual(native_calls, [({}, [], self.finance.id)] * 3)
         self.assertEqual(before, self._business_snapshot())
 
+    def test_installed_create_source_form_demand_parity(self):
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.core.native_view_parsed_cache import RequestScopedCarrier
+        from time import perf_counter
+        from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
+
+        TestScenarioDirectInitialization._ensure_published_scenario_fixture(self)
+        scene_key = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        model = self.env["payment.request"].with_user(self.finance)
+        dispatch = UiContractV2Handler._dispatch_native_surface_source
+        calls = {}
+        hits = []
+        default_calls = []
+        take = RequestScopedCarrier.take_create_defaults
+        get_defaults = type(model).default_get
+
+        def traced_defaults(records, names):
+            default_calls.append(len(names))
+            return get_defaults(records, names)
+
+        def read_defaults(carrier, records, names):
+            defaults = take(carrier, records, names)
+            if defaults is not None:
+                hits.append(frozenset(names))
+            return defaults
+
+        def get_contract(scoped):
+            def traced(env, su_env, params, **kwargs):
+                queries = self.env.cr.sql_log_count
+                started = perf_counter()
+                data, meta = dispatch(env, su_env, params, **{**kwargs, "requested_form_only": scoped})
+                calls[scoped] = {
+                    "views": list(data["views"]),
+                    "sql": self.env.cr.sql_log_count - queries,
+                    "elapsed_ms": round((perf_counter() - started) * 1000, 2),
+                }
+                return data, meta
+
+            request = {
+                "source_type": "scene_contract", "scene_key": scene_key,
+                "view_type": "form", "render_profile": "create",
+                "client_type": "web_pc", "delivery_profile": "full",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                "context": {"default_contract_id": self.contract.id},
+                "create_initialization": True,
+            }
+            default_calls.clear()
+            with (
+                patch.object(UiContractV2Handler, "_dispatch_native_surface_source", staticmethod(traced)),
+                patch.object(RequestScopedCarrier, "take_create_defaults", read_defaults if scoped else lambda *args: None),
+                patch.object(type(model), "default_get", traced_defaults),
+            ):
+                result = UiContractV2Handler(model.env, su_env=self.env).handle(request)
+            self.assertTrue(result.ok, result.error)
+            calls[scoped]["defaults_fields_per_call"] = default_calls.copy()
+            return result.data
+
+        business_before = self._business_snapshot()
+        with patch.dict("os.environ", {"SC_CREATE_INITIALIZATION_SCENE": scene_key}):
+            baseline = get_contract(False)
+            scoped = get_contract(True)
+
+        def catalog(contract):
+            return [
+                {key: row.get(key) for key in ("viewType", "surfaceRole", "viewId", "viewXmlId", "selectable", "rendererStatus")}
+                for row in contract["nativeActionContract"]["viewSet"]["orderedViews"]
+            ]
+
+        facets = ("pageInfo", "sceneEnvelope", "createInitialization", "layoutContract",
+                  "statusContract", "actionContract", "dataContract")
+        mismatches = [key for key in facets if typed(baseline.get(key)) != typed(scoped.get(key))]
+        _logger.info("NR09_FORM_DEMAND=%s", json.dumps({
+            "baseline_source": calls[False], "scoped_source": calls[True],
+            "baseline_catalog": catalog(baseline), "scoped_catalog": catalog(scoped),
+            "changed_facets": mismatches,
+        }, sort_keys=True))
+        self.assertEqual(set(calls[False]["views"]) - set(calls[True]["views"]), {"tree"})
+        self.assertEqual(calls[True]["views"], [kind for kind in calls[False]["views"] if kind != "tree"])
+        self.assertEqual(len(hits), 1)
+        field_count = len(hits[0])
+        self.assertEqual(
+            calls[False]["defaults_fields_per_call"].count(field_count),
+            calls[True]["defaults_fields_per_call"].count(field_count) + 1,
+        )
+        self.assertEqual(mismatches, [])
+        self.assertEqual(catalog(baseline), catalog(scoped))
+        self.assertEqual(self._business_snapshot(), business_before)
+
     def test_installed_native_first_payment_chain(self):
         """Exercise the native path and the existing adapters on the same effective form."""
         from odoo.exceptions import AccessError
