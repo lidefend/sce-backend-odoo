@@ -175,7 +175,6 @@ Generated from repository source files. This report is informational during the 
 | 1163 | Python source | `addons/smart_core/tests/test_release_operator_surface_copy_backend.py` |
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
 | 1153 | Python source | `addons/smart_core/handlers/execute_button.py` |
-| 1153 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1153 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
@@ -184,6 +183,7 @@ Generated from repository source files. This report is informational during the 
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1129 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
+| 1117 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
 | 1103 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |

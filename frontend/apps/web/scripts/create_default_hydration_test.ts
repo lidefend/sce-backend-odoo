@@ -446,6 +446,52 @@ await identityChild.addRow('lines');
 assert.equal(identityChild.visibleRows('lines').length, 2, 'add hydrates initial defaults before appending');
 console.log('native default rows and parent collection identities: passed');
 
+const { applyIncomingFormFieldValue } = await import('../src/pages/contractForm/recordHydration');
+const initialNativeRows = [
+  [0, 'native-a', { name: 'Line A', quantity: 20, partner_id: [7, 'Partner A'] }],
+  [4, 42, { id: 42, name: 'Linked', quantity: 30, partner_id: [8, 'Partner B'] }],
+  [0, 0, { name: 'Line B', quantity: 5, partner_id: [7, 'Partner A'] }],
+];
+const initialColumns = [...identityColumns, { name: 'partner_id', label: 'Partner', ttype: 'many2one' }];
+const initialFormData: Record<string, unknown> = {};
+const initialSnapshot = { lines: initialNativeRows };
+const initializedChild = useOne2manyRuntime({
+  model: () => 'x.parent', recordId: () => null, originalValues: () => initialSnapshot,
+  parentValues: () => initialFormData, onchangeLinePatches: () => [],
+  resolveColumns: () => initialColumns, resolvePrimaryColumn: () => 'name',
+  resolveRelationOptions: () => [], markFieldChanged: () => {},
+});
+applyIncomingFormFieldValue({
+  fieldName: 'lines', descriptor: { type: 'one2many' }, incoming: initialNativeRows,
+  target: { formData: initialFormData, relationOptions: {}, relationKeywords: {},
+    upsertRelationOption: () => {}, initOne2manyRows: initializedChild.initRows },
+});
+const [nativeA, linkedDefault, nativeB] = initializedChild.visibleRows('lines');
+assert.deepEqual([nativeA?.key, linkedDefault?.id, nativeB?.values.name], ['native-a', 42, 'Line B']);
+assert.deepEqual(linkedDefault?.values.partner_id, [8, 'Partner B']);
+assert.deepEqual(linkedDefault?.dirtyFields, []);
+assert.deepEqual(initializedChild.buildCommandValue('lines', 'write'), [
+  [0, 0, { name: 'Line A', quantity: 20, partner_id: 7 }],
+  [4, 42],
+  [0, 0, { name: 'Line B', quantity: 5, partner_id: 7 }],
+]);
+initializedChild.prepareOnchangeRows('lines', [[1, 'native-a', { quantity: 35 }]])();
+assert.equal(initializedChild.visibleRows('lines')[0]?.values.quantity, 35);
+assert.deepEqual(initializedChild.buildCommandValue('lines', 'write')[0], [0, 0, { name: 'Line A', quantity: 35, partner_id: 7 }]);
+for (const malformed of [
+  [[1, 42, { quantity: 40 }]], [[2, 42]], [[4, 42, { id: 43 }]],
+  [[0, 'dup', { name: 'A' }], [0, 'dup', { name: 'B' }]],
+]) {
+  assert.throws(() => initializedChild.initRows('lines', malformed), { name: 'ContractGapError' });
+  assert.equal(initializedChild.visibleRows('lines')[0]?.values.quantity, 35);
+}
+initializedChild.removeRow('lines', linkedDefault!.key);
+assert.equal(initializedChild.buildCommandValue('lines', 'write').some(command => command[1] === 42), false);
+initializedChild.removeRow('lines', nativeA!.key);
+initializedChild.removeRow('lines', nativeB!.key);
+assert.deepEqual(initializedChild.buildCommandValue('lines', 'write'), [[6, 0, []]]);
+console.log('native initialization and delta share row replay, identifiers, and create submission: passed');
+
 const replayColumns = [
   { name: 'name', label: 'Name', ttype: 'char' },
   { name: 'quantity', label: 'Quantity', ttype: 'float' },
@@ -707,14 +753,14 @@ const relationWrite = useOne2manyRuntime({
 });
 await relationWrite.addRow('lines');
 const relationWriteRow=relationWrite.visibleRows('lines').find(row => row.isNew)!;
-assert.deepEqual((relationWrite.buildCommandValue('lines','write')[0]![2] as Record<string,unknown>).currency_id,6);
+assert.deepEqual((relationWrite.buildCommandValue('lines','write').find(command => command[0] === 0)![2] as Record<string,unknown>).currency_id,6);
 assert.deepEqual(relationWriteRow.values.currency_id,[6,'CNY'],'serializing must not mutate the displayed relation');
-assert.deepEqual((relationWrite.buildCommandValue('lines','onchange')[0]![2] as Record<string,unknown>).currency_id,[6,'CNY']);
+assert.deepEqual((relationWrite.buildCommandValue('lines','onchange').find(command => command[0] === 0)![2] as Record<string,unknown>).currency_id,[6,'CNY']);
 relationWrite.initRows('lines',[42]);
 relationWrite.prepareOnchangeRows('lines',[[1,42,{currency_id:[7,'USD']}]])();
-assert.deepEqual(relationWrite.buildCommandValue('lines','write'),[[1,42,{currency_id:7}]]);
+assert.deepEqual(relationWrite.buildCommandValue('lines','write'),[[4,42],[1,42,{currency_id:7}]]);
 relationWrite.prepareOnchangeRows('lines',[[1,42,{currency_id:false}]])();
-assert.deepEqual(relationWrite.buildCommandValue('lines','write'),[[1,42,{currency_id:false}]]);
+assert.deepEqual(relationWrite.buildCommandValue('lines','write'),[[4,42],[1,42,{currency_id:false}]]);
 for (const bad of [[6,'CNY','extra'],[0,'None'],[6,{label:'CNY'}],{},'invalid',1.2]) {
  relationWrite.fieldRows('lines')[0]!.values.currency_id=bad;
  assert.throws(()=>relationWrite.buildCommandValue('lines','write'),{name:'ContractGapError'});

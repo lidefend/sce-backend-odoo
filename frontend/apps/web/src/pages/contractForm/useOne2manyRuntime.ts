@@ -1,4 +1,4 @@
-import { replayOne2manyOnchange } from './one2manyOnchange';
+import { initOne2manyRowsFromRelationSource, replayOne2manyOnchange } from './one2manyOnchange';
 import { computed, reactive, shallowReactive } from 'vue';
 import { resolveCurrencyDisplayLabel } from '../../app/presentation/businessValuePresentation';
 import { createContextRequestOwner } from '../../app/contextEpoch';
@@ -14,7 +14,6 @@ import {
   buildOne2manyCommandValue,
   collectOne2manyDraftValidationFromRows,
   ensureOne2manyRows,
-  initOne2manyRowsFromRelationSource,
   mergeOne2manyHydratedRecords,
   matchesOne2manyLinePatch,
   one2manyDataFieldNames,
@@ -407,7 +406,15 @@ export function useOne2manyRuntime(params: {
   }
 
   function buildCommandValue(name: string, mode: 'onchange' | 'write') {
-    return buildOne2manyCommandValue(params.originalValues()[name], fieldRows(name), mode, dataColumns(name), modifierParentValues(name));
+    const original = params.originalValues()[name];
+    const persisted = Boolean(params.recordId());
+    const rows = persisted ? fieldRows(name) : visibleOne2manyRows(rowsByField, name);
+    // A new parent has no stored membership. An explicit empty set can
+    // override its defaults without issuing a delete against linked rows.
+    if (!persisted && !rows.length && Array.isArray(original) && original.length) return [[6, 0, []]];
+    return buildOne2manyCommandValue(
+      persisted ? original : undefined, rows, mode, dataColumns(name), modifierParentValues(name),
+    );
   }
 
   function collectValidation() {

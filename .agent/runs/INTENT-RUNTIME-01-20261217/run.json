@@ -45,7 +45,12 @@
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
     "addons/smart_core/handlers/create_initialization.py",
     ".github/workflows/frontend_release_gate.yml",
-    "scripts/verify/frontend_delivery_hardening_browser.mjs"
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "frontend/apps/web/scripts/create_default_hydration_test.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyOnchange.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
+    "frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -103,5 +108,5 @@
   },
   "blockers": [],
   "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-  "next_exact_step": "Validate the native first payment initialization with the existing complete-page browser journey on a candidate-bound acceptance carrier."
+  "next_exact_step": "Verify the corrected native row initialization, edit, save and readback on the disposable payment browser fixture before a formal paired measurement."
 }
