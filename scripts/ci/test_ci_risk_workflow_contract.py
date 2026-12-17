@@ -236,6 +236,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         names = [step.get("name") for step in steps]
         artifact_preparation_name = "Prepare host-owned frontend artifact roots"
         preparation_name = "Prepare isolated frontend performance environment"
+        control_name = "Measure same-environment performance control"
         performance_name = "Run bounded frontend performance gate"
         release_name = "Run the single authoritative frontend release command"
         self.assertLess(names.index(artifact_preparation_name), names.index(preparation_name))
@@ -270,14 +271,18 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertIn("SC_ACCEPTANCE_FIXTURE_PASSWORD=%s", preparation_script)
         self.assertIn(">> \"${GITHUB_ENV}\"", preparation_script)
         self.assertIn("::add-mask::${fixture_password}", preparation_script)
+        reload_command = "docker compose up -d --no-deps --force-recreate --wait odoo"
+        control_commands = [line.strip() for line in steps[names.index(control_name)]["run"].splitlines()
+                            if line.strip() and not line.lstrip().startswith("#")]
+        reload_index = control_commands.index(reload_command)
+        self.assertTrue(control_commands[reload_index - 1].endswith('prepare "${CHECKOUT_SHA}" "${control_sha}"'))
+        self.assertEqual(control_commands[reload_index + 1], "set +e")
         performance = steps[names.index(performance_name)]
         commands = [line.strip() for line in performance["run"].splitlines()
                     if line.strip() and not line.lstrip().startswith("#")]
         self.assertEqual(commands, [
             "set -euo pipefail",
-            'if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then',
-            "docker compose up -d --no-deps --force-recreate --wait odoo",
-            "fi",
+            reload_command,
             "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate",
         ])
         self.assertNotIn("always()", performance["if"])

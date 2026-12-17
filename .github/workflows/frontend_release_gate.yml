@@ -404,10 +404,8 @@ jobs:
           trap restore_candidate_checkout EXIT
           SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
-          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
-            # The isolated HTTP carrier retains the registry loaded at startup.
-            docker compose up -d --no-deps --force-recreate --wait odoo
-          fi
+          # The isolated HTTP carrier retains the registry loaded at startup.
+          docker compose up -d --no-deps --force-recreate --wait odoo
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
@@ -440,10 +438,8 @@ jobs:
           DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
         run: |
           set -euo pipefail
-          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
-            # The control checkout has been restored to candidate source.
-            docker compose up -d --no-deps --force-recreate --wait odoo
-          fi
+          # Load the restored candidate in both the performance and release journeys.
+          docker compose up -d --no-deps --force-recreate --wait odoo
           make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
 
       - name: Run the single authoritative frontend release command
