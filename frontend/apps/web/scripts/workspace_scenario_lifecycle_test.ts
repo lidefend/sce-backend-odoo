@@ -1427,13 +1427,14 @@ const domainResponse = (company: number, label = '当前组织'): EnterpriseInit
   summary: '读取当前公司组织事实。',
   facts: [{
     fact_id: 'departments', label: '部门', state: 'missing', state_label: '尚未配置',
-    observed: 0, requirement: '当前公司尚未建立部门。',
+    observed: 0, observed_label: '尚未建立部门', requirement: '当前公司尚未建立部门。',
     source_ref: 'hr.department', action_key: 'organization.department',
   }],
   issues: [{
-    code: 'INITIALIZATION_FACT_MISSING', severity: 'notice', severity_label: '说明',
+    code: 'INITIALIZATION_FACT_MISSING', title: '尚未配置部门',
+    severity: 'warning', severity_label: '提醒',
     blocking: false, message: '当前公司尚未建立部门。',
-    fact_id: 'departments', action_key: 'organization.department',
+    fact_id: 'departments', action_key: 'organization.department', actions: [],
   }],
   actions: [],
   evaluated_at: '2026-12-17 00:00:01',

@@ -70,6 +70,7 @@
     "feature/init-data-04c-02a-approval-defaults": ".agent/runs/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215/run.json",
     "feature/init-data-04c-02b-purchase-manager-role": ".agent/runs/INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215/run.json",
     "feature/init-data-approval-review-safety-20261216": ".agent/runs/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216/run.json",
+    "feature/init-data-05a-05b-enterprise-readiness-20261217": ".agent/runs/INIT-DATA-05A-05B-20261217/run.json",
     "feature/native-scene-01-p0-10-frontend-consumption-alignment-20261117": ".agent/runs/NATIVE-SCENE-01-P0-10-FRONTEND-CONSUMPTION-ALIGNMENT/run.json",
     "feature/native-scene-01-project-ledger-detail-20261117": ".agent/runs/NATIVE-SCENE-01-PROJECT-LEDGER-DETAIL-CLOSURE-20261117/run.json",
     "feature/p0-c-fix-01-action-id-chain-20261123": ".agent/runs/P0-C-FIX-01-ACTION-ID-CHAIN/run.json",

@@ -157,6 +157,24 @@ const catalogue = {
   })),
   evaluated_at: '2026-12-17 00:00:00',
 };
+const organizationAction = {
+  key: 'smart_construction_core.action_sc_organization_department',
+  label: '配置组织架构',
+  target: {
+    type: 'action',
+    action_xmlid: 'smart_construction_core.action_sc_organization_department',
+    action_id: 42,
+  },
+};
+const systemParameterAction = {
+  key: 'smart_construction_core.action_sc_product_system_parameter_v1',
+  label: '系统参数',
+  target: {
+    type: 'action',
+    action_xmlid: 'smart_construction_core.action_sc_product_system_parameter_v1',
+    action_id: 52,
+  },
+};
 const departmentDomain = {
   contract_version: 'enterprise_initialization.v1',
   company: companies,
@@ -169,30 +187,47 @@ const departmentDomain = {
     label: '部门层级与负责人归属',
     state: 'invalid',
     state_label: '配置存在问题',
-    observed: 1,
+    observed: { invalid_reference_count: 1 },
+    observed_label: '已有 1 项部门归属异常需要处理。',
     requirement: '部门上级和负责人必须属于当前公司。',
     source_ref: 'hr.department.parent_id/manager_id',
     action_key: 'organization.department',
   }],
   issues: [{
     code: 'INITIALIZATION_FACT_INVALID',
+    title: '部门负责人归属异常',
     severity: 'error',
     severity_label: '配置问题',
     blocking: false,
     message: '部门上级和负责人必须属于当前公司。',
     fact_id: 'department_structure',
     action_key: 'organization.department',
+    actions: [organizationAction],
   }],
-  actions: [{
-    key: 'smart_construction_core.action_sc_organization_department',
-    label: '组织架构',
-    target: {
-      type: 'action',
-      action_xmlid: 'smart_construction_core.action_sc_organization_department',
-      action_id: 42,
-    },
-  }],
+  actions: [organizationAction, systemParameterAction],
   evaluated_at: '2026-12-17 00:00:01',
+};
+const identityDomain = {
+  contract_version: 'enterprise_initialization.v1',
+  company: companies,
+  domain: catalogue.domains[0],
+  status: 'ready',
+  status_label: '已具备办理条件',
+  summary: '当前公司主体与必要业务参数。',
+  facts: [{
+    fact_id: 'payment_terms',
+    label: '默认付款条件',
+    state: 'satisfied',
+    state_label: '已满足',
+    observed: 'net30',
+    observed_label: '账期 30 天',
+    requirement: '默认付款条件已通过受控系统参数配置。',
+    source_ref: 'res.company.sc_default_payment_terms',
+    action_key: 'system.parameters',
+  }],
+  issues: [],
+  actions: [systemParameterAction],
+  evaluated_at: '2026-12-17 00:00:02',
 };
 
 requireEnterpriseInitializationCatalog(catalogue);
@@ -206,6 +241,13 @@ assert.throws(
     ...departmentDomain,
     status: 'forbidden',
     facts: departmentDomain.facts,
+  }, 'D-02'),
+  /企业初始化契约不完整/,
+);
+assert.throws(
+  () => requireEnterpriseInitializationDomain({
+    ...departmentDomain,
+    issues: [{ ...departmentDomain.issues[0], actions: undefined }],
   }, 'D-02'),
   /企业初始化契约不完整/,
 );
@@ -291,15 +333,42 @@ await waitFor(() => pending.length === 2, 'the selected domain request');
 assert.equal(pending[1].body.intent, 'enterprise.initialization.domain.get');
 assert.deepEqual(pending[1].body.params, { domain_id: 'D-02' });
 pending[1].resolve(departmentDomain);
-await waitFor(() => textOf(rootNode).includes('部门上级和负责人必须属于当前公司'), 'the domain response');
+await waitFor(() => textOf(rootNode).includes('部门负责人归属异常'), 'the domain response');
 assert.match(textOf(rootNode), /配置存在问题/);
 assert.match(textOf(rootNode), /配置问题/);
-buttonByText('组织架构').props.onClick();
+assert.match(textOf(rootNode), /已有 1 项部门归属异常需要处理/);
+assert.doesNotMatch(textOf(rootNode), /invalid_reference_count/);
+const actionButtons = buttons().filter(node => textOf(node).includes('配置组织架构'));
+assert.equal(actionButtons.length, 1, 'the issue owns its remediation action');
+assert.equal(
+  actionButtons[0].props['data-issue-action'],
+  'smart_construction_core.action_sc_organization_department',
+);
+actionButtons[0].props.onClick();
 assert.equal(emitted.length, 1);
 assert.equal(
   emitted[0].target.action_xmlid,
   'smart_construction_core.action_sc_organization_department',
 );
-console.log('[enterprise_readiness_component_test] PASS catalog-on-demand, domain detail, issue and action cases=5');
+const maintenanceButtons = buttons().filter(
+  node => node.props['data-maintenance-action'] === 'smart_construction_core.action_sc_product_system_parameter_v1',
+);
+assert.equal(maintenanceButtons.length, 1, 'ready-for-edit actions remain available');
+assert.match(textOf(rootNode), /日常配置维护/);
+maintenanceButtons[0].props.onClick();
+assert.equal(emitted.length, 2);
+
+buttonByText('企业基本资料').props.onClick();
+await waitFor(() => pending.length === 3, 'the second domain request');
+assert.deepEqual(pending[2].body.params, { domain_id: 'D-01' });
+pending[2].resolve(identityDomain);
+await waitFor(() => textOf(rootNode).includes('账期 30 天'), 'the ready domain response');
+assert.doesNotMatch(textOf(rootNode), /待处理问题/);
+assert.match(textOf(rootNode), /日常配置维护/);
+assert.equal(
+  buttons().filter(node => node.props['data-maintenance-action'] === 'smart_construction_core.action_sc_product_system_parameter_v1').length,
+  1,
+);
+console.log('[enterprise_readiness_component_test] PASS catalog-on-demand, readable detail, issue and maintenance actions cases=9');
 app.unmount();
 fs.rmSync(temporary, { recursive: true, force: true });
