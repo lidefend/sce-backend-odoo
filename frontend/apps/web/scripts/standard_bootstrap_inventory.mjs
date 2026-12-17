@@ -24,6 +24,14 @@ const redact = (value) => {
   if (!value || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).filter(([key]) => !/password|secret|token|session_id|cookie/i.test(key)).map(([key, item]) => [key, redact(item)]));
 };
+const intentBody = (request) => {
+  try {
+    const rawBody = request.postDataJSON() || {};
+    return rawBody?.params?.intent ? rawBody.params : rawBody;
+  } catch {
+    return {};
+  }
+};
 const registeredRoles = ['fixture_role_finance', 'fixture_role_contract_operator', 'fixture_role_config_admin'];
 const roles = process.env.BOOTSTRAP_ROLES?.split(',') || registeredRoles;
 assert.ok(roles.length && roles.every(role => registeredRoles.includes(role)), 'registered fixture role scope only');
@@ -55,7 +63,14 @@ try {
       const intent = body?.intent;
       if (intent) {
         observed.calls.push({ intent, httpStatus: response.status() });
-        if (intent === 'enterprise.readiness.diagnosis.get' || intent === 'system.init' || intent === 'scenario.activation.set' || intent === 'scenario.activation.catalog.get' || intent.startsWith('ui.contract')) {
+        if (
+          intent === 'enterprise.initialization.catalog.get'
+          || intent === 'enterprise.initialization.domain.get'
+          || intent === 'system.init'
+          || intent === 'scenario.activation.set'
+          || intent === 'scenario.activation.catalog.get'
+          || intent.startsWith('ui.contract')
+        ) {
           const result = await response.json();
           observed.contracts.push({ intent, params: redact(body.params || {}), payload: redact(result) });
         }
@@ -156,66 +171,56 @@ try {
       }
       if (process.env.BOOTSTRAP_ENTERPRISE_INITIALIZATION === '1') {
         assert.ok(managementOnly, 'initialization traversal is scoped to the config-admin journey');
-        const entries = ['企业信息', '组织架构', '岗位管理', '人员与账号', '业务权限分配'];
+        await page.goto(`${base}/admin/enterprise-initialization`);
+        const panel = page.locator('[data-semantic-component="EnterpriseInitializationPanel"][data-state="ready"]');
+        await panel.waitFor();
+        const catalogObservation = observed.contracts
+          .filter(row => row.intent === 'enterprise.initialization.catalog.get')
+          .at(-1)?.payload;
+        const initializationCatalog = catalogObservation?.data?.data
+          ?? catalogObservation?.data;
+        assert.equal(initializationCatalog?.domains?.length, 12, 'twelve initialization domains are delivered');
+        assert.equal(
+          observed.contracts.filter(row => row.intent === 'enterprise.initialization.domain.get').length,
+          0,
+          'opening the catalog must not batch-load domain facts',
+        );
         observed.initializationEntries = [];
-        for (const label of entries) {
-          await page.goto(`${base}/s/enterprise.setup`);
-          const button = page.locator('.handling-surface').getByRole('button', { name: label, exact: true });
-          await button.waitFor();
-          assert.equal(await button.isEnabled(), true, `${label} has native action authority`);
-          const offset = observed.contracts.length;
-          const diagnosis = page.locator('.enterprise-readiness-panel[data-state="ready"]');
-          await diagnosis.waitFor();
-          assert.equal(await diagnosis.locator('li').count(), 12, 'twelve actual readiness results');
-          const readiness = observed.contracts.filter(row => row.intent === 'enterprise.readiness.diagnosis.get').at(-1)?.payload?.data;
-          assert.equal(readiness?.contract_version, 'enterprise_readiness.v2');
-          assert.ok(readiness.rules.some(row => row.remediation?.label === label), `${label} has native remediation`);
-          if (label === '企业信息') {
-            await diagnosis.getByRole('button', { name: '前往场景管理', exact: true }).click();
-            await page.locator('#enterprise-scenario-activation[data-state="ready"]').waitFor();
-            assert.equal(
-              await page.locator('#enterprise-scenario-activation li').count(),
-              catalog.business_scenarios.length,
-            );
-          }
-          await diagnosis.getByRole('button', { name: label, exact: true }).first().click();
-          await page.waitForURL(url => /^\/a\/\d+/.test(url.pathname));
-          await page.locator('[data-list-composition="official-standard-list"]').waitFor();
-          await page.waitForLoadState('networkidle');
-          const contracts = observed.contracts.slice(offset).filter(row => row.intent.startsWith('ui.contract'));
-          assert.ok(contracts.some(row => row.payload.ok), `${label} consumes an actual successful contract`);
-          assert.deepEqual(await page.locator('[role="alert"]').allTextContents(), [], `${label} has no blocking alert`);
-          const entryResult = { label, route: page.url().replace(base, ''), contractCount: contracts.length };
-          observed.initializationEntries.push(entryResult);
-          if (label === '企业信息') {
-            const companyRows = page.locator('.desktop-record-table tbody tr .cell-primary-link');
-            assert.equal(await companyRows.count(), 1, 'company action returns only the current company');
-            const formOffset = observed.contracts.length;
-            await companyRows.first().click();
-            await page.locator('[data-form-composition]').waitFor();
-            await page.waitForLoadState('networkidle');
-            const save = page.getByRole('button', { name: '保存草稿', exact: true });
-            await save.waitFor();
-            assert.equal(await save.isEnabled(), true, 'configuration administrator can edit the company profile');
-            assert.ok(observed.contracts.slice(formOffset).some(row => row.intent === 'ui.contract.v2' && row.params.view_type === 'form' && row.payload.ok), 'native company form contract consumed');
-            const formContract = observed.contracts.slice(formOffset).find(row => row.intent === 'ui.contract.v2' && row.params.view_type === 'form' && row.payload.ok)?.payload.data;
-            const currencyFields = [];
-            const collectCurrency = value => {
-              if (!value || typeof value !== 'object') return;
-              if (value.fieldInfo?.name === 'currency_id') currencyFields.push(value.fieldInfo);
-              for (const child of Object.values(value)) collectCurrency(child);
-            };
-            collectCurrency(formContract.layoutContract.containerTree);
-            assert.ok(currencyFields.length && currencyFields.every(field => field.modifiers?.readonly === true), 'native currency readonly modifier survives company delegation');
-            const currencyStatus = formContract.statusContract.widgetStatus.filter(row => row.widgetId.startsWith('field.currency_id.'));
-            assert.ok(currencyStatus.length && currencyStatus.every(row => row.readonly === true && row.auth === 'read'), 'effective currency contract is readonly');
-            const currencyControl = page.locator('[data-field-name="currency_id"]');
-            await currencyControl.waitFor();
-            assert.equal(await currencyControl.locator('input:not([readonly]):not([disabled]), select:not([disabled])').count(), 0, 'currency has no editable input');
-            entryResult.formRoute = page.url().replace(base, '');
-            await page.screenshot({ path: path.join(out, `${role}-enterprise-company-form.png`) });
-          }
+        for (const domain of initializationCatalog.domains) {
+          const domainButton = panel.getByRole('button', { name: domain.label, exact: true });
+          await domainButton.waitFor();
+          const domainResponse = page.waitForResponse(response => (
+            response.url().includes('/api/v1/intent')
+            && intentBody(response.request()).intent === 'enterprise.initialization.domain.get'
+            && intentBody(response.request()).params?.domain_id === domain.domain_id
+          ));
+          await domainButton.click();
+          const domainBody = await (await domainResponse).json();
+          assert.equal(domainBody.ok, true, `${domain.domain_id} domain read failed`);
+          const detail = domainBody.data?.data ?? domainBody.data;
+          assert.equal(detail.domain.domain_id, domain.domain_id);
+          await panel.locator('.enterprise-initialization__summary').waitFor();
+          const actionButtons = panel.locator('[data-issue-action], [data-maintenance-action]');
+          const actionCount = await actionButtons.count();
+          assert.ok(
+            detail.status === 'forbidden' || actionCount === detail.actions.length,
+            `${domain.domain_id} actions must come from the domain diagnosis`,
+          );
+          observed.initializationEntries.push({
+            domain_id: domain.domain_id,
+            label: domain.label,
+            status: detail.status,
+            issue_count: detail.issues.length,
+            action_count: detail.actions.length,
+          });
         }
+        observed.initializationTraversal = {
+          mode: 'on_demand_domains',
+          catalog_domains: initializationCatalog.domains.length,
+          domain_requests: observed.contracts.filter(
+            row => row.intent === 'enterprise.initialization.domain.get',
+          ).length,
+        };
       }
       if (managementOnly) {
         await page.unrouteAll({ behavior: 'wait' });

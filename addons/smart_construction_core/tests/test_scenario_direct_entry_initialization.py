@@ -2442,14 +2442,22 @@ class TestScenarioDirectInitialization(TransactionCase):
                     "smart_construction_core.action_sc_approval_policy",
                     authorized_actions("D-06"),
                 )
-                self.assertEqual(
-                    authorized_actions("D-08"),
-                    set(),
-                    "actions owned only by not-applicable facts must not be delivered",
-                )
                 diagnosis_model = self.env[
                     "sc.enterprise.initialization.diagnosis"
                 ]
+                with patch.object(
+                    type(diagnosis_model),
+                    "_company_business_scope",
+                    return_value={
+                        "scene_keys": (),
+                        "models": (),
+                    },
+                ):
+                    self.assertEqual(
+                        authorized_actions("D-08"),
+                        set(),
+                        "actions owned only by not-applicable facts must not be delivered",
+                    )
                 with patch.object(
                     type(diagnosis_model),
                     "_company_business_scope",
@@ -2912,6 +2920,30 @@ class TestScenarioDirectInitialization(TransactionCase):
                     fact["fact_id"]: fact["observed"]
                     for fact in personnel_before["facts"]
                 }
+                employee.write({
+                    "department_id": department.id,
+                    "job_id": job.id,
+                })
+                personnel_positioned = (
+                    evaluate_enterprise_initialization_domain(
+                        authorized_env,
+                        "D-04",
+                        company,
+                        allowed=True,
+                    )
+                )
+                personnel_positioned_facts = {
+                    fact["fact_id"]: fact["observed"]
+                    for fact in personnel_positioned["facts"]
+                }
+                self.assertEqual(
+                    personnel_positioned_facts[
+                        "employee_org_position"
+                    ],
+                    personnel_facts_before[
+                        "employee_org_position"
+                    ] + 1,
+                )
                 portal_group = self.env.ref("base.group_portal")
                 shared_user = Users.create({
                     "name": "企业初始化共享账号",
@@ -2950,6 +2982,33 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertGreaterEqual(
                     personnel_facts_after["employees"],
                     personnel_facts_before["employees"] + 1,
+                )
+
+                blank_company = self.env["res.company"].sudo().create({
+                    "name": "INIT-DATA-05 无关联员工公司",
+                    "currency_id": company.currency_id.id,
+                    "country_id": (
+                        company.country_id.id
+                        or self.env.ref("base.cn").id
+                    ),
+                })
+                blank_personnel = (
+                    evaluate_enterprise_initialization_domain(
+                        authorized_env,
+                        "D-04",
+                        blank_company,
+                        allowed=True,
+                    )
+                )
+                blank_personnel_facts = {
+                    fact["fact_id"]: fact
+                    for fact in blank_personnel["facts"]
+                }
+                self.assertEqual(
+                    blank_personnel_facts[
+                        "employee_org_position"
+                    ]["state"],
+                    "not_applicable",
                 )
 
                 Role = self.env["sc.business.role"].sudo()
@@ -3567,6 +3626,10 @@ class TestScenarioDirectInitialization(TransactionCase):
                     "missing",
                 )
                 self.assertEqual(
+                    project_facts["project_member_scopes"]["state"],
+                    "not_applicable",
+                )
+                self.assertEqual(
                     project_facts["stage_requirements"]["state"],
                     "not_applicable",
                 )
@@ -3824,6 +3887,35 @@ class TestScenarioDirectInitialization(TransactionCase):
                     visible_menu_ids={current_menu_id},
                 )
                 self.assertEqual(
+                    facts(complete_project)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "missing",
+                )
+                self.assertEqual(
+                    complete_project["status"],
+                    "not_configured",
+                )
+                self.env[
+                    "sc.project.member.assignment"
+                ].sudo().create({
+                    "project_id": project.id,
+                    "user_id": admin.id,
+                })
+                complete_project = evaluate_scene(
+                    domain_id="D-11",
+                    installed=one_scene_installed,
+                    published=one_scene_published,
+                    selected={"project.initiation"},
+                    visible_menu_ids={current_menu_id},
+                )
+                self.assertEqual(
+                    facts(complete_project)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "satisfied",
+                )
+                self.assertEqual(
                     complete_project["status"],
                     "ready",
                 )
@@ -3840,6 +3932,13 @@ class TestScenarioDirectInitialization(TransactionCase):
                     "search",
                     side_effect=AssertionError(
                         "D-11 must not query stages "
+                        "when project business is disabled"
+                    ),
+                ), patch.object(
+                    type(self.env["sc.project.member.assignment"]),
+                    "search",
+                    side_effect=AssertionError(
+                        "D-11 must not query project member scopes "
                         "when project business is disabled"
                     ),
                 ):
@@ -3941,6 +4040,106 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(
             facts(resolved_identity)["authorized_scenes"]["state"],
             "satisfied",
+        )
+
+        partial_locations = []
+        partial_actions = set()
+        partial_scene_keys = set()
+        for location in installed_index.values():
+            placements = scene_model._locations(location)
+            if not placements:
+                continue
+            menu_id = int(location.get("menu_id") or 0)
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                menu_id
+            ).exists()
+            action = menu.action if menu else False
+            scene_key = placements[0].get("scenario_key")
+            if not (
+                scene_key
+                and action
+                and action.id not in partial_actions
+                and scene_key not in partial_scene_keys
+            ):
+                continue
+            partial_actions.add(action.id)
+            partial_scene_keys.add(scene_key)
+            partial_locations.append({
+                "scene_key": scene_key,
+                "menu_id": menu_id,
+                "action_id": action.id,
+                "location": {
+                    "menu_id": menu_id,
+                    "scenario_locations": [{
+                        "scenario_key": scene_key,
+                        "company_center_enabled": True,
+                        "company_menu_enabled": True,
+                    }],
+                },
+            })
+            if len(partial_locations) == 2:
+                break
+        self.assertEqual(len(partial_locations), 2)
+        renderable_action_id = partial_locations[0]["action_id"]
+        partial_keys = {
+            row["scene_key"]
+            for row in partial_locations
+        }
+        partial_scope = {
+            "installed_surface": {},
+            "published_surface": {},
+            "published_keys": partial_keys,
+            "installed_keys": partial_keys,
+            "index": {},
+            "scoped_index": {
+                row["scene_key"]: row["location"]
+                for row in partial_locations
+            },
+            "company_enabled": {},
+            "choices": {},
+            "enabled_keys": partial_keys,
+        }
+        with patch.object(
+            type(scene_model),
+            "_company_delivery_scope",
+            return_value=partial_scope,
+        ), patch.object(
+            type(scene_model),
+            "_action_renderability",
+            side_effect=lambda action: (
+                "renderable"
+                if action.id == renderable_action_id
+                else "runtime_dependent"
+            ),
+        ), patch.object(
+            type(self.env["ir.ui.menu"]),
+            "_visible_menu_ids",
+            return_value={
+                row["menu_id"]
+                for row in partial_locations
+            },
+        ):
+            partially_deliverable = (
+                scene_model._evaluate_scenario_domain(company)
+            )
+        renderable_fact = facts(
+            partially_deliverable
+        )["renderable_scenes"]
+        self.assertEqual(
+            renderable_fact["observed"],
+            {
+                "renderable": 1,
+                "runtime_dependent": 1,
+                "authorized": 2,
+            },
+        )
+        self.assertIn(
+            "部分具备交付能力",
+            renderable_fact["requirement"],
+        )
+        self.assertNotIn(
+            "均可交付",
+            renderable_fact["requirement"],
         )
 
         guard_calls = []

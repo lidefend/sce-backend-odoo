@@ -31,7 +31,6 @@ SURFACE_JSON = ROOT / "addons/smart_construction_core/data/scenario_product_surf
 ENABLEMENT_WRITERS = [
     ROOT / "addons/smart_construction_scene/handlers/scenario_activation.py",
     ROOT / "addons/smart_construction_scene/services/tenant_scene_activation.py",
-    ROOT / "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
 ]
 SCENE_DATA_DIR = ROOT / "addons/smart_construction_scene/data"
 SCENE_PROFILE_DIR = ROOT / "addons/smart_construction_scene/profiles"

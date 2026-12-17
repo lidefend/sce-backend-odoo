@@ -132,7 +132,8 @@ page.on('response', async (response) => {
   if (![
     'system.init',
     'scenario.activation.catalog.get',
-    'enterprise.readiness.diagnosis.get',
+    'enterprise.initialization.catalog.get',
+    'enterprise.initialization.domain.get',
     'ui.contract.v2',
     'execute_button',
     'api.data',

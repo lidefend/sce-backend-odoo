@@ -183,7 +183,6 @@ verify.frontend.workspace_scenario_lifecycle.unit: guard.prod.forbid verify.navi
 	@node frontend/apps/web/scripts/enterprise_readiness_component_test.mjs
 
 verify.navigation.publication_consumers.unit: guard.prod.forbid verify.nav01.native_authority.unit
-	@python3 addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py
 	@python3 addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py
 	@python3 addons/smart_construction_scene/tests/test_tenant_scene_activation.py
 	@python3 addons/smart_construction_scene/tests/test_scene_registry_yaml_asset_merge.py

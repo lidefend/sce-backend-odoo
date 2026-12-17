@@ -4343,13 +4343,13 @@ RULES = (
         "verify.business_config.approval_targets.unit",
     )),
     # Enterprise initialization facts and scene enablement share the navigation
-    # publication consumer suite. Its focused readiness contract test is
-    # registered in the same Make target as the existing tenant activation and
-    # navigation regressions.
+    # publication consumer suite. Initialization facts now derive from the
+    # canonical domain diagnosis rather than the retired readiness service.
     Rule((
-        "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
-        "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+        "scripts/ops/test_scene_internal_action_authority.py",
         "addons/smart_construction_core/views/menu_product_accounting_foundation.xml",
     ), (
         "verify.navigation.publication_consumers.unit",

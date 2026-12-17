@@ -1,0 +1,49 @@
+schema_version: 1
+goal:
+  id: INIT-DATA-05C-20261218
+  title: Unify enterprise initialization diagnosis and retire the legacy readiness path
+  status: active
+  formal_product_layer: P1
+  layer_target: Enterprise initialization diagnosis authority and consumer convergence
+  module:
+    - smart_construction_core
+    - smart_construction_scene
+    - frontend enterprise initialization
+    - enterprise initialization verification tools
+  standard_vs_user_specific: enterprise_standard_product_fact
+  objective: >-
+    Make enterprise.initialization.catalog.get and
+    enterprise.initialization.domain.get the only enterprise initialization
+    diagnosis authority, preserve unique facts from the legacy readiness rules,
+    migrate live consumers, and remove the obsolete handler, service and
+    duplicate calculations.
+  why_here:
+    - >-
+      smart_construction_core owns the canonical D-01 through D-12 fact
+      computation. smart_construction_scene contributes D-12 only through the
+      shared diagnosis extension point.
+    - >-
+      Browser and acceptance scripts are consumers of the product intent
+      contract and must follow the canonical catalog/domain calls rather than
+      maintain a parallel readiness model.
+  why_not_elsewhere:
+    - No initialization status model or manual completion marker.
+    - No second approval, role, permission or scene resolver.
+    - No login-time full-domain diagnosis or cross-request cache.
+    - No performance work, deployment, or full browser matrix expansion.
+  acceptance:
+    - Only enterprise.initialization.catalog.get and enterprise.initialization.domain.get remain as enterprise initialization diagnosis intents.
+    - The legacy enterprise.readiness.diagnosis.get handler, service, registration and dedicated contract test are removed.
+    - D-04 reports employee/account links and employees with both department and job placement.
+    - D-11 reports project member data scopes for already-existing applicable projects.
+    - D-12 retains its existing aggregate state but does not claim all authorized scenes are renderable when only some are.
+    - Live verification scripts consume the catalog/domain intents and canonical admin surface without the legacy readiness intent.
+    - No live production, test, selector, guard or configuration dependency points to the removed legacy files or intent.
+    - Existing twelve-domain capability remains intact and affected tests pass, including the sole governed product ORM selector.
+  exclusions:
+    - INIT-DATA-05D empty-enterprise browser journey
+    - INIT-DATA-06 baseline freeze
+    - Performance optimization and deployment
+    - Historical audit documents and historical branch scope records that only describe past commits
+  rollback: Revert the single 05C topic commit; no schema or persistent data migration is introduced.
+  run: .agent/runs/INIT-DATA-05C-20261218/run.json

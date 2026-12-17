@@ -718,7 +718,8 @@
         "addons/smart_construction_scene/models/product_policy.py",
         "addons/smart_construction_scene/models/scene_company_enablement.py",
         "addons/smart_construction_scene/services/business_scene_enablement.py",
-        "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
         "addons/smart_construction_scene/services/tenant_scene_activation.py"
       ],

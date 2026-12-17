@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5503`
+- Scanned files: `5500`
 - Files requiring split plan: `101`
 - Files above warning threshold: `183`
 
@@ -12,10 +12,10 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 11192 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 11391 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7682 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7683 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7667 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7381 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7124 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -68,11 +68,11 @@ Generated from repository source files. This report is informational during the 
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1940 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
-| 1871 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1840 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1838 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
@@ -306,10 +306,10 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 11192 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 11391 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7682 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7683 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7667 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7381 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7124 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -362,11 +362,11 @@ Generated from repository source files. This report is informational during the 
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1940 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
-| 1871 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1840 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1838 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |

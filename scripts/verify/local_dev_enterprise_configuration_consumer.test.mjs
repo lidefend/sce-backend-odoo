@@ -6,28 +6,12 @@ import fs from 'node:fs';
 const source = fs.readFileSync(new URL('./local_dev_enterprise_configuration_consumer.mjs', import.meta.url), 'utf8');
 const declarations = source.slice(source.indexOf('function intentBody('), source.indexOf('async function login('));
 const {
-  actionSupportsRecordForm,
   isBusinessWrite,
-  initializationBackStepLimit,
+  isRetiredInitializationIntent,
 } = new Function(
-  `${declarations}; return { actionSupportsRecordForm, isBusinessWrite, initializationBackStepLimit };`,
+  `${declarations}; return { isBusinessWrite, isRetiredInitializationIntent };`,
 )();
 const request = body => ({ postData: () => JSON.stringify(body) });
-
-test('list-only initialization entries return in no more than two back steps', () => {
-  assert.equal(initializationBackStepLimit(false), 2);
-});
-
-test('list-plus-detail initialization entries receive bounded extra depth', () => {
-  assert.equal(initializationBackStepLimit(true), 3);
-});
-
-test('record detail is checked only when the contract declares a form', () => {
-  assert.equal(actionSupportsRecordForm(['tree', 'form']), true);
-  assert.equal(actionSupportsRecordForm(['tree']), false);
-  assert.equal(actionSupportsRecordForm([]), false);
-  assert.equal(actionSupportsRecordForm(undefined), false);
-});
 
 for (const intent of ['scenario.activation.set', 'scenario.center.activation.set', 'user.role.assign', 'workflow.execute', 'release.publish', 'data.rollback']) {
   test(`read-only initialization blocks ${intent}`, () => {
@@ -45,10 +29,26 @@ for (const body of [
   { intent: 'ui.contract.v2', params: { op: 'action_open' } },
   { intent: 'api.data', params: { op: 'read' } },
   { intent: 'api.data', params: { op: 'search_read' } },
-  { intent: 'enterprise.readiness.diagnosis.get' },
+  { intent: 'enterprise.initialization.catalog.get' },
+  { intent: 'enterprise.initialization.domain.get', params: { domain_id: 'D-01' } },
   { intent: 'scenario.activation.catalog.get' },
 ]) {
   test(`read-only initialization permits ${body.intent} ${body.params?.op || ''}`, () => {
     assert.equal(isBusinessWrite(request(body)), false);
   });
 }
+
+test('the retired readiness diagnosis intent is blocked by the read-only consumer', () => {
+  assert.equal(
+    isRetiredInitializationIntent(request({
+      intent: 'enterprise.readiness.diagnosis.get',
+    })),
+    true,
+  );
+  assert.equal(
+    isRetiredInitializationIntent(request({
+      intent: 'enterprise.initialization.catalog.get',
+    })),
+    false,
+  );
+});
