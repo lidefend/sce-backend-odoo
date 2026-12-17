@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF21-INITIALIZED-BROWSER-PAIR-20261217
+  title: Compare first-open performance under matched initialization settings
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Exact browser performance pair with identical initialization settings
+  module: [frontend, smart_core]
+  standard_vs_user_specific: isolated_fixture
+  baseline:
+    branch: fix/perf21-relation-search-presentation-20261217
+    full_sha: bd91851251b391543dcec9ba37e324f968fac72c
+  objective: Isolate relation dialog presentation from the existing one-call initialization gain.
+  exclusions: [product changes, timing changes, budget changes, release, deployment]

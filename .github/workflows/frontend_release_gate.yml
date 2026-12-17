@@ -384,8 +384,10 @@ jobs:
           SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
           if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
-            # Reload Python after switching the source-mounted checkout.
-            docker compose up -d --no-deps --force-recreate --wait odoo
+            # Compare the same initialization mode on both source checkouts.
+            export VITE_ENABLE_CREATE_INITIALIZATION=1
+            export VITE_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply
+            SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}"               docker compose up -d --no-deps --force-recreate --wait odoo
           fi
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
@@ -426,6 +428,21 @@ jobs:
               docker compose up -d --no-deps --force-recreate --wait odoo
           fi
           make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            python3 - "${PERFORMANCE_CONTROL_REPORT}" artifacts/frontend-delivery-hardening/performance.json <<'PYTHON'
+          import json
+          import sys
+          for name in sys.argv[1:]:
+              with open(name) as report:
+                  samples = json.load(report)["form_open_requests"]["samples"]
+              if len(samples) != 5 or not all(
+                  len(requests) == 1 and requests[0]["intent"] == "ui.contract.v2"
+                  and requests[0]["status"] == 200
+                  for requests in samples
+              ):
+                  raise SystemExit("Both arms must use the complete one-call create initialization")
+          PYTHON
+          fi
 
       - name: Run the single authoritative frontend release command
         id: release
