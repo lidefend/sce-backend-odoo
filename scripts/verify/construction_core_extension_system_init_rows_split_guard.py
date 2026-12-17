@@ -53,6 +53,8 @@ def _install_odoo_stub() -> None:
         "odoo.addons",
         "odoo.addons.smart_core",
         "odoo.addons.smart_core.core",
+        "odoo.addons.smart_construction_core",
+        "odoo.addons.smart_construction_core.services",
     ):
         package = types.ModuleType(package_name)
         package.__path__ = []
@@ -60,6 +62,9 @@ def _install_odoo_stub() -> None:
     odoo.addons = sys.modules["odoo.addons"]
     sys.modules["odoo.addons.smart_core"].core = sys.modules["odoo.addons.smart_core.core"]
     sys.modules["odoo.addons.smart_core.core"].dictionary_scope_projection = projection
+    sys.modules["odoo.addons.smart_construction_core.services"].__path__ = [
+        str(ROOT / "addons/smart_construction_core/services"),
+    ]
 
 
 def _load(path: Path, name: str):
@@ -198,9 +203,18 @@ def main() -> int:
         rows = _load(ROWS, "construction_core_extension_system_init_rows_under_guard")
         if rows.as_text({"zh_CN": " 项目 "}) != "项目":
             errors.append("as_text must preserve localized text normalization")
-        enterprise = rows.build_enterprise_enablement_contract(_FakeEnv(), _FakeUser())
+        enterprise_env = _FakeEnv()
+        enterprise_env.company = _FakeCompany()
+        enterprise = rows.build_enterprise_enablement_contract(enterprise_env, _FakeUser())
         if enterprise.get("mainline", {}).get("current_company_id") != 7:
             errors.append("enterprise enablement rows must preserve company id")
+        steps = enterprise.get("mainline", {}).get("steps") or []
+        if not steps or any(
+            step.get("load_mode") != "on_demand"
+            or step.get("read_intent") != "enterprise.initialization.domain.get"
+            for step in steps
+        ):
+            errors.append("enterprise enablement must declare on-demand diagnosis for all domains")
         env = _FakeEnv({
             "sc.dictionary": _FakeModel(
                 {"code", "name", "value_json", "sequence", "scope_type", "scope_ref"},

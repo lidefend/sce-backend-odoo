@@ -173,13 +173,19 @@ def main() -> int:
     for token in (
         "constresponse=await(context.requestOnchange||triggerOnchange)({",
         "if(!ownsOnchangeDraft(ticket,draft))returnfalse;",
-        "normalizeOnchangeResponse(response)",
+        "returncommitOnchangeResponse(normalizeOnchangeResponse(response),changed);",
+    ):
+        if token not in onchange_apply:
+            errors.append(f"applyOnchangeRoundtrip missing behavior boundary: {token}")
+    commit_body = _compact(_function_body(form_state_runtime, "commitOnchangeResponse"))
+    for token in (
+        "context.formData[name]=normalized.value;",
         "context.onchangeWarnings.value=warnings;",
         "context.onchangeLinePatches.value=linePatches;",
         "context.applyOnchangeLinePatches(linePatches);",
     ):
-        if token not in onchange_apply:
-            errors.append(f"applyOnchangeRoundtrip missing behavior boundary: {token}")
+        if token not in commit_body:
+            errors.append(f"commitOnchangeResponse missing behavior boundary: {token}")
     failure_owner = re.search(r"catch\(error\)\{if\(ownsOnchangeDraft\(ticket,draft\)\)\{", onchange_apply)
     failure_body = _block_body(onchange_apply, failure_owner.end()) if failure_owner else ""
     if not all(token in failure_body for token in (
@@ -188,7 +194,8 @@ def main() -> int:
     )):
         errors.append("applyOnchangeRoundtrip must report the error within the current draft's failure handler")
     success_gate = onchange_apply.find("if(!ownsOnchangeDraft(ticket,draft))returnfalse;")
-    for commit in ("context.formData[", "context.onchangeWarnings.value=", "context.applyOnchangeLinePatches("):
+    for commit in ("commitOnchangeResponse(", "context.formData[", "context.onchangeWarnings.value=",
+                   "context.onchangeLinePatches.value=", "context.applyOnchangeLinePatches("):
         if 0 <= onchange_apply.find(commit) < success_gate:
             errors.append(f"applyOnchangeRoundtrip must check ownership before {commit}")
     if "busyKind.value" in onchange_dispatch or "busyKind.value" in onchange_apply:

@@ -1328,6 +1328,7 @@ async function main() {
     };
     await page.route('**/api/v1/intent**', reorder);
     await selectCompany(page, 'FE Company B');
+    check(new URL(page.url()).pathname === MY_WORK_FINAL_PATH, 'J11 must leave the company A payment form before reloading company B');
     await selectCompany(page, 'FE Company A');
     await selectCompany(page, 'FE Company B');
     await page.waitForTimeout(1800);

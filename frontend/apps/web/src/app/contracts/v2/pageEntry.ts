@@ -127,7 +127,7 @@ export function pageContractQueryHasLegacyIdentity(query: Record<string, unknown
     || (normalizeScenePageViewType(query.view_mode) !== '' && hasRecordPageRequest(query));
 }
 
-function hasRecordPageRequest(query: Record<string, unknown>): boolean {
+export function hasRecordPageRequest(query: Record<string, unknown>): boolean {
   return Boolean(text(query.record_id))
     || ['create', 'edit', 'readonly'].includes(text(query.render_profile));
 }
