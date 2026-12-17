@@ -1197,7 +1197,7 @@ class PaymentRequest(models.Model):
             if name not in requested:
                 continue
             field = self._fields[name]
-            relation, source_field = field.related
+            relation, source_field = field.related.split(".")
             source = sources[relation]
             if source:
                 value = source[source_field]
