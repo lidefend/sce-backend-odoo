@@ -69,5 +69,5 @@
   },
   "blockers": [],
   "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-  "next_exact_step": "Observe the two response formats against installed native ORM, then decouple draft admission."
+  "next_exact_step": "Independently review the native differential and shared fact boundaries before starting IR-10."
 }
