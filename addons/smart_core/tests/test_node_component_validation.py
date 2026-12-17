@@ -504,8 +504,9 @@ class NodeValidationTests(unittest.TestCase):
 
     def test_final_extension_is_validated(self):
         module, handler = self.handler()
-        def finalizer(env, hook, *args):
+        def finalizer(env, hook, *args, isolated_contract_source=False):
             if hook != 'smart_core_contract_content': return None
+            self.assertTrue(isolated_contract_source)
             self.assertNotIn('layoutContract', args[1])
             return {'schema': 'contract-content/v1', 'authority': 'fixture',
                     'layoutContract': {'containerTree': []}}

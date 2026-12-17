@@ -474,7 +474,7 @@
         "TDesignDialog"
       ],
       "officialComponent": "dialog",
-      "productionConsumerCount": 17,
+      "productionConsumerCount": 18,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "a4455a5aa8b997b9f3a81573b31edce95e7f46dfd46800a0529a40095a2c248c",
+  "inputDigest": "01a93ed608bc10deb0e5a8527f3daec0620a494b6a6bb64372f2729c3050f10e",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

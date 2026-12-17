@@ -20,6 +20,15 @@
         "simulated-write"
       ]
     },
+    "native-payment-create": {
+      "profiles": [
+        "test"
+      ],
+      "operations": [
+        "isolated-write"
+      ],
+      "fixture_required": true
+    },
     "full-product-audit": {
       "profiles": [
         "local",

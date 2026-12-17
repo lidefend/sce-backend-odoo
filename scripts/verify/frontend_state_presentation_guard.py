@@ -74,10 +74,11 @@ def validate(sources: dict[str, str] | None = None) -> list[str]:
             failures.append(f"activity tabs governed TDesign component contract missing: {marker}")
     if '<button class="activity-tab-close"' in tabs:
         failures.append("activity tablist contains a non-tab close button")
-    contract_form = values["contract_form"]
+    contract_form = re.sub(r"(?m)^\s*//[^\n]*", "", values["contract_form"])
     dirty_publication = (
-        "watch( () => [ownedActivityKey.value, hasChanges.value, isComponentActive.value] as const, "
-        "([key, dirty, active]) => { if (key && active) session.updateActivityPageDirty(key, dirty); }, "
+        "watch( () => { const key = ownedActivityKey.value; const active = isComponentActive.value; "
+        "return [key, key && active && !installingNativeDraft.value ? hasChanges.value : undefined] as const; }, "
+        "([key, dirty]) => { if (key && dirty !== undefined) session.updateActivityPageDirty(key, dirty); }, "
         "{ immediate: true, flush: 'sync' }, );"
     )
     if dirty_publication not in re.sub(r"\s+", " ", contract_form):

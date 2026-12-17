@@ -25,6 +25,13 @@
     :data-v2-shadow-value-source="v2ShadowValueSourceKind"
     :data-v2-shadow-error="v2ContractDecodeError || '-'"
   >
+    <ScDialog
+      v-if="dialogOnchangeWarning"
+      :open="true"
+      :title="dialogOnchangeWarning.title ?? ''"
+      :description="dialogOnchangeWarning.message || ''"
+      @close="dismissOnchangeWarning(dialogOnchangeWarning)"
+    />
     <h1 v-if="initialFormLoading" class="sc-visually-hidden">{{ pageDisplayTitle }}</h1>
     <ScInlineState v-if="recordId && primarySubmitAction && route.query.create_recovery === 'upload'" state="error" label="单据已保存，附件上传未完成。请在当前单据重新选择附件后提交。" />
     <ScInlineState v-else-if="recordId && primarySubmitAction && route.query.create_recovery === 'submit'" state="error" label="单据已保存，提交未完成。请在当前单据核对后重试。" />
@@ -124,8 +131,8 @@
           @focus-error="focusValidationError"
           @reload-latest="reloadLatestRecord"
         />
-        <p v-if="onchangeWarnings.length" class="validation-warn">
-          {{ onchangeWarnings.map((item) => item.message || item.title || '').filter(Boolean).join('；') }}
+        <p v-if="inlineOnchangeWarnings.length" class="validation-warn">
+          {{ inlineOnchangeWarnings.map((item) => item.message || item.title || '').filter(Boolean).join('；') }}
         </p>
         <p v-if="submissionFeedback" class="submission-feedback" :class="`submission-feedback--${submissionFeedback.kind}`">
           {{ submissionFeedback.message }}
@@ -317,9 +324,10 @@
 import { readSubmissionReadinessNotice } from '../../../../packages/schema/src/submissionReadinessWire';
 import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
+import ScDialog from '../components/design-system/ScDialog.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onMounted, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import ProductFormErrorSummary from '../components/product-record/ProductFormErrorSummary.vue';
@@ -372,7 +380,7 @@ import { currentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import type { ChatterTimelineEntry } from '../api/chatter';
 import { executeButton } from '../api/executeButton';
-import type { OnchangeLinePatch } from '../api/onchange';
+import type { OnchangeLinePatch, OnchangeWarning } from '../api/onchange';
 import type { FieldDescriptor } from '@sc/schema';
 import { resolveContractV2ModifierValues } from '../app/contracts/v2/store';
 import { bindNativeRowParentContext } from '../app/nativeModifierContext';
@@ -617,6 +625,7 @@ import {
   layoutContainsType,
 } from './contractForm/uiLabels';
 import { presentContractHeaderActions } from './contractForm/headerActionPresentation';
+import { markCreateTiming } from '../app/performance/startupTiming';
 import { buildContractFormPageIdentity } from '../app/pageIdentityAdapters';
 import { resolveBusinessActivityTitle } from '../app/activityPageTitle';
 import { usePageContract } from '../app/pageContract';
@@ -762,6 +771,9 @@ import {
   type FormContractReadiness,
 } from './contractForm/contractRuntimeVm';
 import { useOwnedPageContractActivityKey, usePageContractBootstrap, useScenePageContractReader } from '../app/contracts/v2/pageEntry';
+markCreateTiming('form_setup');
+onMounted(() => markCreateTiming('form_mounted'));
+
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
@@ -968,7 +980,12 @@ const {
   fetchRelationOptions: fetchRelationOptionsFromRuntime,
 } = useRelationRuntime();
 const onchangeModifiersPatch = ref<Record<string, Record<string, unknown>>>({});
-const onchangeWarnings = ref<Array<{ title?: string; message?: string; reason_code?: string }>>([]);
+const onchangeWarnings = ref<OnchangeWarning[]>([]);
+const dialogOnchangeWarning = computed(() => onchangeWarnings.value.find(item => item.type === 'dialog'));
+const inlineOnchangeWarnings = computed(() => onchangeWarnings.value.filter(item => item.type !== 'dialog'));
+function dismissOnchangeWarning(warning: OnchangeWarning) {
+  onchangeWarnings.value = onchangeWarnings.value.filter(item => item !== warning);
+}
 const onchangeLinePatches = ref<OnchangeLinePatch[]>([]);
 function resolveOnchangeViewId() {
   return resolveContractV2SourceContext(v2ContractStore.value).formViewId ?? route.query.view_id ?? route.query.viewId;
@@ -2291,7 +2308,7 @@ onScopeDispose(() => {
 });
 const {
   resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
-  loadRecord, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
+  loadRecord, installingNativeDraft, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
   submissionFeedback, referenceDisplays,
   clearRelationRuntime, invalidateOne2manyRequests,
@@ -2313,6 +2330,7 @@ const {
   readScenePageContract,
   markFieldChanged,
   initializeOnchangeFromDefaults: recordFormStateRuntime.initializeOnchangeFromDefaults,
+  applyCreateInitializationOnchange: recordFormStateRuntime.applyCreateInitializationOnchange,
   loadNativeChatterTimeline, menuId,
   model, nativeAttachments,
   nativeChatterActions, nativeChatterAutoLoadKey, nativeLayoutVisibilityRevision,
@@ -2411,9 +2429,15 @@ watch(() => [formRouteIdentity(), session.user?.id, session.roleSurface?.role_co
     invalidateRelationRequests();
   }, { flush: 'sync' });
 watch(
-  () => [ownedActivityKey.value, hasChanges.value, isComponentActive.value] as const,
-  ([key, dirty, active]) => {
-    if (key && active) session.updateActivityPageDirty(key, dirty);
+  () => {
+    const key = ownedActivityKey.value;
+    const active = isComponentActive.value;
+    // The authoritative baseline lands as a batch. Publish the actual draft
+    // state once it is ready, including restored edits.
+    return [key, key && active && !installingNativeDraft.value ? hasChanges.value : undefined] as const;
+  },
+  ([key, dirty]) => {
+    if (key && dirty !== undefined) session.updateActivityPageDirty(key, dirty);
   },
   { immediate: true, flush: 'sync' },
 );

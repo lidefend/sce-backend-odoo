@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: INTENT-RUNTIME-01-20261217
+  title: Decouple native onchange input admission from response formatting
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P1, P4]
+  layer_target: Intent runtime admission and evidence
+  module: [smart_core, smart_construction_core]
+  standard_vs_user_specific: platform
+  baseline:
+    branch: main
+    full_sha: c340c7540ccc687849346b7c46a1c4aa51f2f125
+  objective: Verify shared onchange admission and native relationship operation facts.
+  exclusions: [production relation search switch, merge, deployment, release qualification, budget changes]

@@ -271,11 +271,15 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertIn(">> \"${GITHUB_ENV}\"", preparation_script)
         self.assertIn("::add-mask::${fixture_password}", preparation_script)
         performance = steps[names.index(performance_name)]
-        self.assertEqual(
-            performance["run"].strip(),
-            "set -euo pipefail\n"
+        commands = [line.strip() for line in performance["run"].splitlines()
+                    if line.strip() and not line.lstrip().startswith("#")]
+        self.assertEqual(commands, [
+            "set -euo pipefail",
+            'if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then',
+            "docker compose up -d --no-deps --force-recreate --wait odoo",
+            "fi",
             "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate",
-        )
+        ])
         self.assertNotIn("always()", performance["if"])
         self.assertNotIn("continue-on-error", performance)
         release = steps[names.index(release_name)]

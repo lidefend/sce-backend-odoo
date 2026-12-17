@@ -116,7 +116,7 @@
       "literal": "ui.contract.v2",
       "path": "frontend/apps/web/src/app/contracts/v2/client.ts",
       "lines": [
-        128
+        130
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -355,7 +355,7 @@
       "literal": "/",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        92
+        99
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -690,7 +690,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1977
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -703,7 +703,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1977
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -716,7 +716,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1977
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -729,7 +729,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1665
+        1666
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -742,7 +742,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1977
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -756,7 +756,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1665
+        1666
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -770,7 +770,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1665
+        1666
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -960,7 +960,7 @@
       "literal": "ok",
       "path": "frontend/apps/web/src/app/performance/startupTiming.ts",
       "lines": [
-        81
+        93
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1175,8 +1175,8 @@
       "literal": "error",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        85,
-        91
+        92,
+        98
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -1190,9 +1190,9 @@
       "literal": "loading",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        42,
-        93,
-        95
+        49,
+        100,
+        102
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",

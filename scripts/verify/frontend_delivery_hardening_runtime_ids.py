@@ -225,5 +225,39 @@ def resolve_targets(authority):
     }
     return payload
 
+def seed_native_payment_create(targets):
+    """Only the isolated browser-journey shell may change its published fixture Action."""
+    from ast import literal_eval
+
+    if (env.cr.dbname != "sc_frontend_acceptance" or os.environ.get("SC_ENVIRONMENT") != "acceptance"
+            or os.environ.get("SC_ACCEPTANCE_NATIVE_PAYMENT_FIXTURE_AUTHORIZED") != "1"):
+        raise AssertionError("Native payment fixture requires its isolated acceptance database")
+    action = env.ref(PAYMENT_REQUEST_ACTION_XMLID)
+    contract = env.ref("smart_construction_acceptance_fixture.fe_contract_a")
+    project = env.ref("smart_construction_acceptance_fixture.fe_project_a")
+    if contract.type != "in" or contract.project_id != project or not contract.partner_id:
+        raise AssertionError("Native payment fixture contract identity does not match the expense project")
+    context = literal_eval(action.context or "{}")
+    if not isinstance(context, dict) or context.get("default_type") != "pay":
+        raise AssertionError("Native payment fixture action has a different direction")
+    fixture_rows = [("NR08-A", 10, 20), ("NR08-B", 20, 30)]
+    action.write({"context": repr({
+        **context,
+        "default_project_id": project.id,
+        "default_partner_id": contract.partner_id.id,
+        "default_outflow_line_ids": [
+            (0, 0, {"source_document_no": label, "sequence": sequence, "contract_id": contract.id,
+                    "amount": 100, "current_pay_amount": amount})
+            for label, sequence, amount in fixture_rows
+        ],
+    })})
+    env.cr.commit()
+    targets["native_payment_create"] = {"contract_id": contract.id, "project_id": project.id,
+                                        "company_id": project.company_id.id}
+
+
 payload = resolve_targets(os.environ.get("SC_ACCEPTANCE_RECORD_AUTHORITY", "fixture"))
+if (os.environ.get("SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE") == "1"
+        and os.environ.get("SC_ACCEPTANCE_NATIVE_PAYMENT_PILOT_OFF") != "1"):
+    seed_native_payment_create(payload)
 print("FRONTEND_DELIVERY_HARDENING_TARGETS_JSON=" + json.dumps(payload, ensure_ascii=True, separators=(",", ":")))

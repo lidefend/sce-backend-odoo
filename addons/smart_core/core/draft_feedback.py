@@ -227,7 +227,7 @@ class ControlledDraftProof:
         return invisible
 
 
-def _native_layout(model, view_id):
+def _native_layout(model, view_id, *, include_root=False):
     from lxml import etree
     from odoo.exceptions import AccessError
 
@@ -243,17 +243,15 @@ def _native_layout(model, view_id):
             fail("FEEDBACK_SOURCE_INVALID", "feedback_evaluation.view_id")
         arch = view_data["arch"]
         metadata = model.fields_get()
-        layout = env["app.view.parser"]._extract_form_layout_dom(
-            etree.fromstring(arch.encode() if isinstance(arch, str) else arch),
-            metadata,
-        )
+        root = etree.fromstring(arch.encode() if isinstance(arch, str) else arch)
+        layout = env["app.view.parser"]._extract_form_layout_dom(root, metadata)
     except DraftFeedbackError:
         raise
     except AccessError:
         fail("FEEDBACK_SOURCE_FORBIDDEN", "feedback_evaluation.view_id")
     except Exception as exc:
         raise DraftFeedbackError("FEEDBACK_SOURCE_INVALID", "feedback_evaluation.view_id") from exc
-    return layout, metadata
+    return (layout, metadata, root) if include_root else (layout, metadata)
 
 
 def _assemble_contract(model, view_id):

@@ -16,6 +16,18 @@ on:
         type: boolean
         default: false
 
+      native_payment_create_diagnostic:
+        description: "Verify the isolated native payment create journey"
+        required: false
+        type: boolean
+        default: false
+
+      payment_phase_diagnostic:
+        description: "Trace payment create phases on the isolated acceptance fixture"
+        required: false
+        type: boolean
+        default: false
+
       performance_diagnostic_control_sha:
         description: "Measure one exact ancestor and the branch HEAD without full release validation"
         required: false
@@ -54,7 +66,9 @@ jobs:
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
       CI_PROJECT_NAME: sc-fe-release-${{ github.run_id }}-${{ github.run_attempt }}
       CANDIDATE_REQUESTED: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
-      PAYMENT_REQUEST_DIAGNOSTIC: ${{ inputs.payment_request_diagnostic && '1' || '0' }}
+      PAYMENT_REQUEST_DIAGNOSTIC: ${{ (inputs.payment_request_diagnostic || inputs.native_payment_create_diagnostic || inputs.payment_phase_diagnostic) && '1' || '0' }}
+      SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE: ${{ inputs.native_payment_create_diagnostic && '1' || '0' }}
+      DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC: ${{ inputs.payment_phase_diagnostic && '1' || '0' }}
       PERFORMANCE_DIAGNOSTIC_CONTROL_SHA: ${{ inputs.performance_diagnostic_control_sha || '' }}
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
@@ -196,6 +210,13 @@ jobs:
             printf 'SC_ALLOW_DEMO_DATA=1\n'
             printf 'SC_FRONTEND_RELEASE_IDENTITY_FILE=%s\n' "${identity_file}"
           } >> "${GITHUB_ENV}"
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ] || [ "${SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE}" = 1 ] || [ "${DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC}" = 1 ]; then
+            {
+              printf 'SC_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
+              printf 'VITE_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
+              printf 'VITE_ENABLE_CREATE_INITIALIZATION=1\n'
+            } >> "${GITHUB_ENV}"
+          fi
 
       - name: Freeze isolated frontend release identity
         if: >-
@@ -383,6 +404,10 @@ jobs:
           trap restore_candidate_checkout EXIT
           SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            # The isolated HTTP carrier retains the registry loaded at startup.
+            docker compose up -d --no-deps --force-recreate --wait odoo
+          fi
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
@@ -415,6 +440,10 @@ jobs:
           DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
         run: |
           set -euo pipefail
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            # The control checkout has been restored to candidate source.
+            docker compose up -d --no-deps --force-recreate --wait odoo
+          fi
           make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
 
       - name: Run the single authoritative frontend release command
@@ -429,6 +458,26 @@ jobs:
           set -euo pipefail
           cd frontend/apps/web
           pnpm test:release
+
+      - name: Prepare isolated native payment diagnostics
+        if: env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE == '1' || env.DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC == '1'
+        run: |
+          set -euo pipefail
+          test "${GITHUB_EVENT_NAME}" = workflow_dispatch
+          test "${GITHUB_REF}" != refs/heads/main
+          fixture_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${fixture_password}"
+          printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\n' "${fixture_password}" >> "${GITHUB_ENV}"
+          mkdir -p artifacts/frontend-delivery-hardening
+          docker compose build odoo
+
+      - name: Verify payment creation with the initialization pilot disabled
+        if: env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE == '1'
+        env:
+          SC_ACCEPTANCE_NATIVE_PAYMENT_PILOT_OFF: '1'
+          SC_CREATE_INITIALIZATION_SCENE: ''
+          VITE_ENABLE_CREATE_INITIALIZATION: '0'
+        run: make --no-print-directory verify.frontend.payment_request.diagnostic
 
       - name: Run focused payment-request diagnostic
         id: payment_request_diagnostic
@@ -526,6 +575,8 @@ jobs:
       - name: Upload current-run non-sensitive release evidence
         if: >-
           always() && (
+            steps.performance_control.outcome == 'success' ||
+            steps.performance_control.outcome == 'failure' ||
             steps.performance.outcome != 'skipped' ||
             steps.release.outcome != 'skipped' ||
             steps.payment_request_diagnostic.outcome != 'skipped'
@@ -552,10 +603,13 @@ jobs:
             artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/responsive.json
             artifacts/frontend-delivery-hardening/error-recovery.json
+            artifacts/frontend-delivery-hardening/payment-create-phases.json
             artifacts/frontend-delivery-hardening/payment-create-failure.json
             artifacts/frontend-delivery-hardening/failure.json
             artifacts/frontend-delivery-hardening/failure-contract.json
             artifacts/frontend-delivery-hardening/payment-request-diagnostic.json
+            artifacts/frontend-delivery-hardening/native-payment-create.json
+            artifacts/frontend-delivery-hardening/native-payment-create-pilot-off.json
             artifacts/frontend-delivery-hardening/screenshots/failure.png
 
       - name: Upload current-run risk-lane evidence

@@ -78,18 +78,19 @@ def context_namespace(model, record_id, context, values, uid=None, *, fields=())
             "active_model": model, "active_id": active_id, "active_ids": request["active_ids"]}
 
 
-def relation_fields(root):
-    def walk(node, locator):
+def relation_fields(root, *, include_ancestors=False):
+    def walk(node, locator, ancestors):
         positions = {}
         for child in node:
             tag = child.tag
             positions[tag] = positions.get(tag, 0) + 1
             path = f"{locator}/{tag}[{positions[tag]}]"
             if tag == "field":
-                yield path, child
+                yield path, child, ancestors if include_ancestors else ()
             else:
-                yield from walk(child, path)
-    return walk(root, "/form[1]")
+                yield from walk(child, path, (*ancestors, child))
+    fields = walk(root, "/form[1]", (root,))
+    return fields if include_ancestors else ((path, node) for path, node, _ in fields)
 
 
 def load_relation_view(parent, view_id=None):
@@ -186,7 +187,7 @@ def record_context(parent, record_id, raw, values=None):
     return resolved
 
 
-def candidate_source(env, source, target_model, params, context, in_scope):
+def candidate_source(env, source, target_model, params, context, in_scope, *, include_ancestors=False):
     keys = {"model", "record_id", "view_id", "field", "locator"}
     if not isinstance(source, dict) or set(source) != keys:
         raise NativeRelationContextError("invalid relation context reference")
@@ -208,11 +209,63 @@ def candidate_source(env, source, target_model, params, context, in_scope):
     if field is None or field.type not in RELATION_TYPES or field.comodel_name != target_model:
         raise NativeRelationContextError("relation context target mismatch")
     parent.check_field_access_rights("read", [field_name])
-    nodes = [node for path, node in relation_fields(load_relation_view(parent, view_id))
-             if path == source["locator"] and node.get("name") == field_name]
-    if len(nodes) != 1:
+    matches = [
+        (node, ancestors)
+        for path, node, ancestors in relation_fields(load_relation_view(parent, view_id), include_ancestors=True)
+        if path == source["locator"] and node.get("name") == field_name
+    ]
+    if len(matches) != 1:
         raise NativeRelationContextError("missing native relation occurrence")
-    return parent, nodes[0]
+    node, ancestors = matches[0]
+    return (parent, node, ancestors) if include_ancestors else (parent, node)
+
+
+def resolve_relation_business_domain(parent, field_name, draft, admitted_fields, params, context, in_scope):
+    """Derive the operation's business restriction from typed, admitted dependencies."""
+    dependencies = getattr(parent, "_relation_query_dependencies", lambda name: ())(field_name)
+    if not isinstance(draft, dict) or draft.keys() - set(dependencies) or draft.keys() - admitted_fields:
+        raise NativeRelationDraftContextRequired("relation draft includes an unadmitted dependency")
+    if not dependencies:
+        return []
+    parent.check_field_access_rights("read", list(dependencies))
+    facts = parent.read(list(dependencies))[0] if parent else parent.default_get(list(dependencies))
+    facts = {name: facts[name] for name in dependencies if name in facts}
+    for name in dependencies:
+        field = parent._fields[name]
+        if name not in draft:
+            if name not in facts:
+                raise NativeRelationDraftContextRequired("missing parent draft dependency")
+            if field.type == "many2one":
+                facts[name] = _normalize_existing_relation_id(facts[name])
+            continue
+        value = draft[name]
+        if field.type == "selection":
+            if type(value) is not str or value not in field.get_values(parent.env):
+                raise NativeRelationContextError("invalid draft selection")
+        elif field.type == "many2one":
+            if value is not False:
+                if type(value) is not int or not 0 < value <= 9007199254740991:
+                    raise NativeRelationContextError("invalid draft relation identity")
+                target = parent.env[field.comodel_name]
+                target.check_access_rights("read")
+                record = target.browse(value).exists()
+                if not record or not in_scope(target, value, params, context)[0]:
+                    raise NativeRelationContextError("draft relation source unavailable")
+                record.check_access_rule("read")
+        else:
+            raise NativeRelationContextError("unsupported draft dependency type")
+        facts[name] = value
+    domain = parent.new(facts)._relation_query_business_domain(field_name)
+    if not isinstance(domain, list):
+        raise NativeRelationContextError("invalid relation business domain")
+    return domain
+
+
+def _normalize_existing_relation_id(value):
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        return value[0]
+    return value
+
 
 
 def resolve_candidate_query(env, source, target_model, params, context, in_scope, domain):
@@ -246,8 +299,8 @@ def _evaluate_domain(parent, raw, values=None):
     return raw
 
 
-def resolve_candidate_domain(parent, field_name, raw):
-    return _evaluate_domain(parent, _domain_source(parent, field_name, raw))
+def resolve_candidate_domain(parent, field_name, raw, *, values=None):
+    return _evaluate_domain(parent, _domain_source(parent, field_name, raw), values)
 
 
 def _draft_domain_binding(parent, field_name, raw):

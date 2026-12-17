@@ -5,6 +5,7 @@ import { currentContextEpoch, isCurrentContextEpoch } from '../../contextEpoch';
 import { useSessionStore } from '../../../stores/session';
 import { decodeContractV2Snapshot } from './schema';
 import { createContractV2Store } from './store';
+import { markCreateTiming } from '../../performance/startupTiming';
 import { CONTRACT_V2_CLIENT_CAPABILITIES } from './clientCapabilities';
 import {
   decodeContractCarrierCapabilities,
@@ -33,6 +34,7 @@ export interface ContractV2LoadOptions {
   contextRaw?: string;
   previewToken?: string | null;
   previewRoleKey?: string | null;
+  initializeCreate?: boolean;
 }
 
 export interface ContractV2LoadResult {
@@ -130,19 +132,30 @@ async function loadContractV2(
   }, ifNoneMatch ? {
     headers: { 'If-None-Match': ifNoneMatch },
   } : {});
+  const expectsInitialization = params.create_initialization === true;
+  if (expectsInitialization && response.status !== 200) {
+    throw new Error('Create initialization requires a complete HTTP 200 response');
+  }
   if (response.notModified) {
     return { kind: 'notModified', traceId: response.traceId, etag: response.etag };
   }
+  if (expectsInitialization) markCreateTiming('body_parsed');
   const snapshot = decodeContractV2Snapshot(response.data);
+  if (expectsInitialization) markCreateTiming('contract_decoded');
+  if (expectsInitialization !== Boolean(snapshot.createInitialization)) {
+    throw new Error('Create initialization response does not match the request');
+  }
   const negotiation = response.meta?.contract_negotiation;
   const carrierCapabilities = negotiation
     ? decodeContractCarrierCapabilities(negotiation)
     : undefined;
+  const store = createContractV2Store(snapshot);
+  if (expectsInitialization) markCreateTiming('store_built');
   return {
     kind: 'full',
     result: {
       snapshot,
-      store: createContractV2Store(snapshot),
+      store,
       traceId: response.traceId,
       rawBody: response.rawBody,
       ...(carrierCapabilities ? { carrierCapabilities } : {}),
@@ -279,11 +292,22 @@ export function loadSceneContractV2(
   }
   const params = applyCommonOptions({ source_type: 'scene_contract' }, { ...options, sceneKey: key });
   const admission = collectionAdmission(options);
-  return loadEtagContractV2(params, (snapshot) => {
+  const assertScene = (snapshot: ContractV2Snapshot) => {
     const envelope = snapshot.sceneEnvelope;
     if (envelope?.admission.mode !== 'scene' || envelope.identity.key !== key) {
       throw new Error('ui.contract.v2 returned a different Scene identity');
     }
+    return envelope;
+  };
+  if (options.initializeCreate && options.renderProfile === 'create' && !admission.recordId
+    && !admission.hasConfigurationPreview && (!admission.viewType || admission.viewType === 'form')) {
+    return requireContractV2Load({ ...params, create_initialization: true }).then((result) => {
+      assertScene(result.snapshot);
+      return result;
+    });
+  }
+  return loadEtagContractV2(params, (snapshot) => {
+    const envelope = assertScene(snapshot);
     const request = { ...admission, actionId: envelope.nativeTarget.actionId };
     return supportsContractV2SceneCreateRevalidation(snapshot, request)
       || supportsContractV2CollectionEtagRevalidation(snapshot, request);

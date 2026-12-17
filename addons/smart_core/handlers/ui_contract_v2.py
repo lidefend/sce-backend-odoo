@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v280"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -764,7 +764,10 @@ class UiContractV2Handler(BaseIntentHandler):
                 return result
             if result.ok and result.code != 304:
                 delivered_etag = str((result.data.get("meta") or {}).get("etag") or "").strip()
-                if delivered_etag and self._client_contract_etag() == delivered_etag:
+                if (
+                    "createInitialization" not in result.data
+                    and delivered_etag and self._client_contract_etag() == delivered_etag
+                ):
                     return IntentExecutionResult(
                         ok=True,
                         data=None,
@@ -812,39 +815,11 @@ class UiContractV2Handler(BaseIntentHandler):
             self._onchange_authorization_result = None
 
     def _capture_onchange_authorization(self, contract, source_contract):
-        from odoo.exceptions import AccessError
-
         record, view_id = self._onchange_authorization_request
         self._onchange_authorization_result = None
-        data = contract.get("dataContract") or {}
-        context = (data.get("dataMeta") or {}).get("sourceContext") or {}
-        page = contract.get("pageInfo") or {}
-        status = (contract.get("statusContract") or {}).get("globalStatus") or {}
-        if (
-            page.get("model") != record._name or page.get("viewType") != "form"
-            or context.get("formViewId") != view_id or status.get("pageVisible") is not True
-        ):
-            return
-        operation = "write" if record else "create"
-        write_fields = set()
-        can_save = any(
-            rule.get("actionId") == "form.save"
-            and (rule.get("actionSemantics") or {}).get("operation") == operation
-            and rule.get("allowed") is True and rule.get("disabled") is not True
-            for rule in (contract.get("actionContract") or {}).get("actionRuleList") or []
-        )
-        if can_save and status.get("pageAuth") in {"edit", "admin"}:
-            try:
-                record.check_access_rights(operation)
-                if record:
-                    record.check_access_rule("write")
-                write_fields = {
-                    name for name in record.check_field_access_rights("write", None)
-                    if name != "id" and not record._fields[name].readonly
-                }
-            except AccessError:
-                pass
-        self._onchange_authorization_result = contract, source_contract, write_fields
+        write_fields = _authority.resolve_form_write_fields(record, view_id, contract)
+        if write_fields is not None:
+            self._onchange_authorization_result = contract, source_contract, write_fields
 
     def _validate_form_record(self, model, params):
         view_type = str(params.get("view_type") or params.get("viewType") or "form").lower()
@@ -915,6 +890,11 @@ class UiContractV2Handler(BaseIntentHandler):
             result.error.update(reason_code=exc.reason_code)
             return result
         source_type = str(params.get("source_type") or params.get("sourceType") or "ui.contract").strip()
+        initialize_create = params.get("create_initialization", False)
+        if type(initialize_create) is not bool:
+            return self._err(400, "创建表单初始化标记无效")
+        if initialize_create and not scene_native_request and source_type != "scene_contract":
+            return self._err(400, "创建表单初始化需要场景入口")
         if source_type == "scene_contract" and not scene_native_request:
             return self._handle_scene_contract(
                 params,
@@ -940,7 +920,24 @@ class UiContractV2Handler(BaseIntentHandler):
             if native_form_source
             else "native_surface_projection"
         )
-        projection_context = dict(getattr(self.env, "context", {}) or {})
+        actor = self.env
+        projection_context = dict(getattr(actor, "context", {}) or {})
+        if initialize_create:
+            from .create_initialization import create_initialization_scene_allowed
+
+            projection_context = {
+                key: value for key, value in projection_context.items() if not key.startswith("default_")
+            }
+            scene_key = str(params.get("scene_key") or "").strip()
+            if not create_initialization_scene_allowed(scene_key):
+                return self._err(403, "当前场景未启用创建表单初始化")
+            if (
+                client_type != "web_pc" or delivery_profile != "full" or not native_form_source
+                or any(params.get(key) for key in ("preview_token", "previewToken", "preview_role_key", "previewRoleKey"))
+                or projection_context.get("business_config_preview_token")
+                or getattr(self, "_onchange_authorization_request", None)
+            ):
+                return self._err(400, "该请求无法初始化创建表单")
         projection_context["contract_projection_readonly"] = True
         if entry_action_id:
             projection_context["contract_action_id"] = entry_action_id
@@ -1054,7 +1051,19 @@ class UiContractV2Handler(BaseIntentHandler):
                 ui_params["render_profile"] = "create"
         is_create_request = requested_render_profile == "create" or requested_record_id == "new"
         base_ui_params = projection_base_params(ui_params)
-        if is_create_request and requested_record_id != "new":
+        if initialize_create:
+            record_markers = (
+                values.get(key) for values in (params, ui_params)
+                for key in ("record_id", "recordId", "res_id", "resId")
+            )
+            if (
+                not is_create_request or runtime_record_id or requested_view_type != "form"
+                or requested_render_profile not in {"", "create"}
+                or any(str(value or "").strip().lower() not in {"", "new"} for value in record_markers)
+            ):
+                return self._err(400, "该请求与创建表单身份不一致")
+            base_params = None
+        elif is_create_request and requested_record_id != "new":
             defaults_fingerprint = _create_defaults_fingerprint(
                 self.env,
                 cache_model,
@@ -1237,6 +1246,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     projection_su_env,
                     base_ui_params or ui_params,
                     carrier=self._request_carrier,
+                    requested_form_only=initialize_create,
                 )
                 dispatch_ready_at = time.monotonic()
                 assembler_stages["source_native_dispatch"] = int((dispatch_ready_at - dispatch_started_at) * 1000)
@@ -1582,11 +1592,12 @@ class UiContractV2Handler(BaseIntentHandler):
                 source_contract["record_identity"] = {
                     "source": "native_model_rec_name", "titleField": identity_field,
                 }
+        source_hook_started = time.monotonic()
         hook_payload = call_extension_hook_first(
             self.env,
             "smart_core_source_content",
             self.env,
-            deepcopy(source_contract),
+            source_contract,
             {
                 "view_type": str(view_type or "").strip().lower(),
                 "subject": "ui.contract.v2",
@@ -1599,7 +1610,9 @@ class UiContractV2Handler(BaseIntentHandler):
                     "ui_params": dict(ui_params),
                 },
             },
+            isolated_contract_source=True,
         )
+        assembler_stages["source_extension_hook"] = int((time.monotonic() - source_hook_started) * 1000)
         if hook_payload is not None:
             source_contract = apply_source_content(self.env, source_contract, hook_payload)
         projected_contract_hook_at = time.monotonic()
@@ -1610,6 +1623,7 @@ class UiContractV2Handler(BaseIntentHandler):
             self._refresh_native_form_projection(source_contract)
         draft_feedback_proof = controlled_draft_proof(source_contract)
         node_validation_proof = {}
+        runtime_source_digest = {} if initialize_create else None
         contract_v2 = assemble_unified_page_contract_v2(
             source_contract,
             node_actor_env=self.env,
@@ -1623,6 +1637,7 @@ class UiContractV2Handler(BaseIntentHandler):
             trace_id=trace_id,
             stage_timings=assembler_stages,
             contract_version=negotiation["contractVersion"],
+            **({"runtime_source_digest": runtime_source_digest} if initialize_create else {}),
         )
         if not requested_view_type_matches(contract_v2, requested_view_type):
             raise FormConfigurationError("REQUESTED_VIEW_TYPE_MISMATCH", "pageInfo.viewType")
@@ -1639,11 +1654,12 @@ class UiContractV2Handler(BaseIntentHandler):
         self._apply_business_config_form_groups_to_v2(contract_v2, source_contract=source_contract)
         self._enforce_business_list_config_projection(contract_v2, source_contract)
         business_config_projected_at = time.monotonic()
+        contract_hook_started = time.monotonic()
         hook_payload = call_extension_hook_first(
             self.env,
             "smart_core_contract_content",
             self.env,
-            deepcopy(source_contract),
+            source_contract,
             {
                 "requested_slots": requested_content_slots(contract_v2),
                 "view_type": str(view_type or "").strip().lower(),
@@ -1656,7 +1672,9 @@ class UiContractV2Handler(BaseIntentHandler):
                     "ui_params": dict(ui_params),
                 },
             },
+            isolated_contract_source=True,
         )
+        assembler_stages["contract_extension_hook"] = int((time.monotonic() - contract_hook_started) * 1000)
         if hook_payload is not None:
             try:
                 contract_v2 = apply_contract_content(contract_v2, hook_payload)
@@ -1703,6 +1721,7 @@ class UiContractV2Handler(BaseIntentHandler):
             view_type=str(view_type or "").strip().lower(),
             logger=_logger,
             record=record_fact_record,
+            create_defaults_carrier=self._request_carrier if initialize_create else None,
         )
         modifier_dependencies_at = time.monotonic()
         model_fields = {}
@@ -1748,10 +1767,12 @@ class UiContractV2Handler(BaseIntentHandler):
             model_fields=model_fields,
             relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
+        relation_projection_started_at = time.monotonic()
         relation_search_projected = self._project_form_relation_actions(
             contract_v2, model=model, action_id=action_id, menu_id=menu_id,
             record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
         )
+        assembler_stages["post_relation_action_projection"] = int((time.monotonic() - relation_projection_started_at) * 1000)
         _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
@@ -1796,6 +1817,7 @@ class UiContractV2Handler(BaseIntentHandler):
             contract_v2,
             client_type=client_type,
             delivery_profile=delivery_profile,
+            **({"reuse_request_layout": True} if initialize_create else {}),
             **limit_params,
         )
         contract_trimmed_at = time.monotonic()
@@ -1807,11 +1829,22 @@ class UiContractV2Handler(BaseIntentHandler):
         # This runs after trimming and before the assembled cache write; the
         # frontend decoder remains a defensive second check, not the authority.
         validate_contract_v2_delivery_requirements(contract_v2)
+        delivery_validated_at = time.monotonic()
         if onchange_authorization:
             self._capture_onchange_authorization(contract_v2, source_contract)
             # The caller consumes the captured authorization in this request.
             # It never delivers a contract, so sealing and cache writes have no consumer.
             return IntentExecutionResult(ok=True, data=contract_v2)
+        if initialize_create:
+            from .create_initialization import initialize_created_form
+
+            route_defaults = _merge_route_default_context(params.get("context"), request_context_raw)
+            initialization = initialize_created_form(
+                actor, contract_v2, route_defaults, principal=getattr(self, "_execution_principal", None),
+                stages_ms=assembler_stages,
+            )
+            _projection.apply_create_initialization(contract_v2, source_contract, initialization)
+        cache_store_started_at = time.monotonic()
         # Filled from the seal result below. The stored entry references this
         # exact dict, so the next hit carries the digests this request paid for
         # without a second walk over the payload.
@@ -1875,7 +1908,7 @@ class UiContractV2Handler(BaseIntentHandler):
             trace_id,
             client_type,
             action_id=action_id,
-            reuse_digests=(
+            reuse_digests=runtime_source_digest or (
                 {"sourceSha256": assembly_source_digest}
                 if isinstance(assembly_source_digest, str) and assembly_source_digest
                 else None
@@ -1905,7 +1938,9 @@ class UiContractV2Handler(BaseIntentHandler):
             "post_modifier_dependencies": int((modifier_dependencies_at - runtime_actions_projected_at) * 1000),
             "post_modifier_status": int((modifier_status_at - modifier_dependencies_at) * 1000),
             "post_trim": int((contract_trimmed_at - modifier_status_at) * 1000),
-            "post_cache_store": int((assembled_cache_stored_at - contract_trimmed_at) * 1000),
+            "post_delivery_validation": int((delivery_validated_at - contract_trimmed_at) * 1000),
+            "post_create_initialization": int((cache_store_started_at - delivery_validated_at) * 1000),
+            "post_cache_store": int((assembled_cache_stored_at - cache_store_started_at) * 1000),
             "post_runtime_seal": int((runtime_sealed_at - assembled_cache_stored_at) * 1000),
         })
 
@@ -2433,6 +2468,7 @@ class UiContractV2Handler(BaseIntentHandler):
     ) -> None:
         if view_type != "form" or not model:
             return
+        deferred_relations = source_contract.pop("_create_relations_deferred", False)
         started_at = time.monotonic()
         try:
             from ..app_config_engine.services.assemblers.page_assembler import PageAssembler
@@ -2522,6 +2558,8 @@ class UiContractV2Handler(BaseIntentHandler):
                 relation_cache_key=relation_cache_key,
                 carrier=getattr(self, "_request_carrier", None),
             )
+            if deferred_relations:
+                assembler.finalize_page_access_policy(source_contract, model_name=model)
             relation_contract_at = time.monotonic()
             _apply_form_view_capabilities(source_contract)
             normalized_render_profile = str(
@@ -2594,6 +2632,8 @@ class UiContractV2Handler(BaseIntentHandler):
                     "form_node_sync": int((nodes_synced_at - relation_policies_at) * 1000),
                 })
         except Exception:
+            if deferred_relations:
+                raise
             _logger.debug("ui.contract.v2 form contract context injection skipped", exc_info=True)
 
     def _inject_relation_entry_policies(self, source_contract: dict[str, Any], *, model: str) -> None:
@@ -4200,6 +4240,25 @@ class UiContractV2Handler(BaseIntentHandler):
         native_params["delivery_profile"] = delivery_profile
         native_params["source_type"] = "ui.contract"
         native_params.pop("sourceType", None)
+        if native_params.get("create_initialization"):
+            from .create_initialization import (
+                create_initialization_scene_allowed,
+                verified_create_relation_defaults,
+            )
+
+            if not create_initialization_scene_allowed(scene_key):
+                return self._err(403, "当前场景未启用创建表单初始化")
+            context = _merge_route_default_context(
+                native_params.get("context"),
+                native_params.get("context_raw") or native_params.get("contextRaw"),
+            )
+            model = self.env[native_params["model"]]
+            defaults = verified_create_relation_defaults(model, context, model._fields)
+            native_params["context"] = {
+                key: value for key, value in context.items() if not key.startswith("default_")
+            } | defaults
+            native_params.pop("context_raw", None)
+            native_params.pop("contextRaw", None)
         binding_ready_at = time.monotonic()
         result = self._handle_contract(native_params, scene_native_request=True)
         if result.ok and result.code != 304:
@@ -4432,6 +4491,7 @@ class UiContractV2Handler(BaseIntentHandler):
         ui_params: dict[str, Any],
         *,
         carrier: Any | None = None,
+        requested_form_only: bool = False,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         direct_params = dict(ui_params)
         op = str(direct_params.pop("op", "") or direct_params.get("subject") or "").strip().lower()
@@ -4453,7 +4513,13 @@ class UiContractV2Handler(BaseIntentHandler):
             direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
-        result = ActionDispatcher(env, su_env).dispatch(direct_params)
+        if requested_form_only:
+            if requested_view_type != "form":
+                raise ValueError("create source requires an explicit form view")
+            dispatcher = ActionDispatcher(env, su_env, requested_form_only=True)
+        else:
+            dispatcher = ActionDispatcher(env, su_env)
+        result = dispatcher.dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
             raise ValueError("native surface projection returned an invalid source payload")
         data, versions = result

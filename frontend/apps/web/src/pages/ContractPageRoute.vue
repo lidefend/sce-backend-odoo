@@ -38,6 +38,7 @@ import { buildStatusError, type StatusError } from '../composables/useStatus';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
 import { sceneNavigationOptions, takeSceneNavigationRead } from '../app/contracts/v2/pageNavigationRead';
 import { pageRendererLoaders } from '../app/contracts/v2/pageRenderers';
+import { markCreateTiming } from '../app/performance/startupTiming';
 import { prepareSceneCreateDefaults } from './contractForm/prepareSceneCreateDefaults';
 import {
   providePageContractBootstrap,
@@ -80,7 +81,7 @@ const pageIdentity = computed(() => {
     || activityKey.value !== ownActivityKey) {
     return null;
   }
-  const options = sceneNavigationOptions(route.query);
+  const options = sceneNavigationOptions(route.query, ownSceneKey);
   return {
     sceneKey: ownSceneKey,
     options,
@@ -117,11 +118,15 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     const requestedViewType = identity.options.viewType || '';
     const { viewType, renderKind } = resolveScenePageView(result.snapshot, requestedViewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
-    const takeCreateDefaultsRead = renderKind === 'form' && !bootstrap.value && !identity.options.recordId
+    const takeCreateDefaultsRead = renderKind === 'form' && !result.snapshot.createInitialization
+      && !bootstrap.value && !identity.options.recordId
       && !identity.options.previewToken && !identity.options.previewRoleKey && !route.query.config_mode
       ? prepareSceneCreateDefaults(result.store) : undefined;
+    const initializing = renderKind === 'form' && Boolean(result.snapshot.createInitialization);
+    if (initializing) markCreateTiming('renderer_loading');
     await pageRendererLoaders[renderKind]();
     if (!requestOwnsPage()) return null;
+    if (initializing) markCreateTiming('renderer_loaded');
     const resolved: PageContractBootstrap = {
       activityKey: ownActivityKey,
       sceneKey: identity.sceneKey,
@@ -139,7 +144,7 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     };
     bootstrap.value = resolved;
     loadedIdentity.value = identity.key;
-    reusable = true;
+    reusable = !result.snapshot.createInitialization;
     return resolved;
   }).catch((error: unknown) => {
     if (!requestOwnsPage()) return null;

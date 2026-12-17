@@ -106,6 +106,14 @@ class RequiredObjectReadTests(unittest.TestCase):
     def wrap(self, body):
         return "export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {\n" + body + "\n}"
 
+    def test_initialization_wire_keys_do_not_extend_the_root_decoder_whitelist(self):
+        source = guard.STRICT_SCHEMA.read_text(encoding="utf-8")
+        ordinary, initialization = guard._strict_decoder_snake_case_tokens(source)
+        self.assertIn("applied_fields", initialization)
+        self.assertNotIn("applied_fields", ordinary)
+        ordinary, _ = guard._strict_decoder_snake_case_tokens(source + "\nconst leaked = root.applied_fields;\n")
+        self.assertIn("applied_fields", ordinary)
+
     def test_current_source_matches_backend_required_set(self):
         expected = set(json.loads(guard.BACKEND_SCHEMA.read_text())["required"])
         self.assertEqual(expected, guard._strict_required_object_reads(guard.STRICT_SCHEMA.read_text()))
