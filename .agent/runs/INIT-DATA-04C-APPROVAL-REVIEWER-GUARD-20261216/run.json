@@ -134,10 +134,9 @@
       },
       "same_run": true,
       "candidate_binding": {
-        "source_commit": "1da06b91f09c85f191e89d836d038f445561c613",
+        "source_commit": "23d15e4a3ceba972430208bb259ffe6d80de92b6",
         "backend_check": "verify.product.fact_closure.orm",
-        "backend_receipt": ".runtime/test-baseline/1797479919183073842/receipt.json",
-        "iteration_receipt": ".runtime/frontend-dev-validation/executions/20261217T035837Z-1017359-291623324/receipt.json",
+        "backend_evidence": "governed publication preflight executes the sole product selector on the metadata head containing this source commit",
         "frontend_check": "verify.frontend.workspace_scenario_lifecycle.unit",
         "frontend_result": "passed",
         "source_scope": "same implementation bytes committed as the bound source commit"
