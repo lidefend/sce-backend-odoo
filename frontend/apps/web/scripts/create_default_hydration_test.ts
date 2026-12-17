@@ -448,11 +448,14 @@ console.log('native default rows and parent collection identities: passed');
 
 const { applyIncomingFormFieldValue } = await import('../src/pages/contractForm/recordHydration');
 const initialNativeRows = [
-  [0, 'native-a', { name: 'Line A', quantity: 20, partner_id: [7, 'Partner A'] }],
-  [4, 42, { id: 42, name: 'Linked', quantity: 30, partner_id: [8, 'Partner B'] }],
+  [0, 'native-a', { name: 'Line A', quantity: 20, partner_id: [7, 'Partner A'], currency_id: [6, 'CNY'] }],
+  [4, 42, { id: 42, name: 'Linked', quantity: 30, partner_id: [8, 'Partner B'], currency_id: [6, 'CNY'] }],
   [0, 0, { name: 'Line B', quantity: 5, partner_id: [7, 'Partner A'] }],
 ];
-const initialColumns = [...identityColumns, { name: 'partner_id', label: 'Partner', ttype: 'many2one' }];
+const initialColumns = [
+  ...identityColumns.map(column => column.name === 'quantity' ? { ...column, currencyField: 'currency_id' } : column),
+  { name: 'partner_id', label: 'Partner', ttype: 'many2one' },
+];
 const initialFormData: Record<string, unknown> = {};
 const initialSnapshot = { lines: initialNativeRows };
 const initializedChild = useOne2manyRuntime({
@@ -469,6 +472,11 @@ applyIncomingFormFieldValue({
 const [nativeA, linkedDefault, nativeB] = initializedChild.visibleRows('lines');
 assert.deepEqual([nativeA?.key, linkedDefault?.id, nativeB?.values.name], ['native-a', 42, 'Line B']);
 assert.deepEqual(linkedDefault?.values.partner_id, [8, 'Partner B']);
+assert.deepEqual(nativeA?.values.currency_id, [6, 'CNY']);
+assert.deepEqual(linkedDefault?.values.currency_id, [6, 'CNY']);
+assert.deepEqual(initializedChild.buildCommandValue('lines', 'onchange')[0], [
+  0, 'native-a', { name: 'Line A', quantity: 20, partner_id: [7, 'Partner A'], currency_id: [6, 'CNY'] },
+]);
 assert.deepEqual(linkedDefault?.dirtyFields, []);
 assert.deepEqual(initializedChild.buildCommandValue('lines', 'write'), [
   [0, 0, { name: 'Line A', quantity: 20, partner_id: 7 }],
@@ -480,6 +488,7 @@ assert.equal(initializedChild.visibleRows('lines')[0]?.values.quantity, 35);
 assert.deepEqual(initializedChild.buildCommandValue('lines', 'write')[0], [0, 0, { name: 'Line A', quantity: 35, partner_id: 7 }]);
 for (const malformed of [
   [[1, 42, { quantity: 40 }]], [[2, 42]], [[4, 42, { id: 43 }]],
+  [[0, 0, { name: 'Undeclared', fake_currency_id: [6, 'CNY'] }]],
   [[0, 'dup', { name: 'A' }], [0, 'dup', { name: 'B' }]],
 ]) {
   assert.throws(() => initializedChild.initRows('lines', malformed), { name: 'ContractGapError' });

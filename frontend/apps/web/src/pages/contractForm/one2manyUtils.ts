@@ -620,13 +620,14 @@ export function createOne2manyDraftRow(params: {
   )) {
     if (Object.hasOwn(params.defaults || {}, currencyField)) values[currencyField] = params.defaults![currencyField];
   }
+  const presentFields = new Set(one2manyDataFieldNames(params.columns));
   return {
     key: params.key,
     id: null,
     isNew: true,
     removed: false,
     dirty: true,
-    dirtyFields: Object.keys(params.defaults || {}).filter(name => params.columns.some(column => column.name === name)),
+    dirtyFields: Object.keys(params.defaults || {}).filter(name => presentFields.has(name)),
     values: { ...values, [params.primary]: values[params.primary] ?? '', id: false },
   };
 }

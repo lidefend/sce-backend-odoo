@@ -63,9 +63,9 @@ Generated from repository source files. This report is informational during the 
 | 2051 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2028 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2022 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2019 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -183,7 +183,7 @@ Generated from repository source files. This report is informational during the 
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1129 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
-| 1117 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
+| 1118 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
 | 1103 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
@@ -353,9 +353,9 @@ Generated from repository source files. This report is informational during the 
 | 2051 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2028 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2022 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2019 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1967 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

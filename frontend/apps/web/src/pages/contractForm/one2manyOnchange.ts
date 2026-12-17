@@ -1,5 +1,5 @@
 import { contractGapError } from '../../app/contract/contractGap';
-import { createOne2manyDraftRow, createOne2manyLinkedRow } from './one2manyUtils';
+import { createOne2manyDraftRow, createOne2manyLinkedRow, one2manyDataFieldNames } from './one2manyUtils';
 import type { One2ManyColumn, One2ManyInlineRow } from './types';
 
 export function initOne2manyRowsFromRelationSource(params: {
@@ -29,9 +29,10 @@ export function replayOne2manyOnchange(params: {
         requiredDeclarationLayer: 'P0:smart_core:onchange' }, '明细联动命令缺少合法身份、字段声明或当前行基线');
   };
   const id = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+  const authorizedFields = new Set(one2manyDataFieldNames(params.columns));
   const payload = (value: unknown): Record<string, unknown> => {
     if (!value || typeof value !== 'object' || Array.isArray(value)
-      || Object.keys(value).some(name => name === 'id' || !params.columns.some(column => column.name === name))) return fail();
+      || Object.keys(value).some(name => !authorizedFields.has(name))) return fail();
     return value as Record<string, unknown>;
   };
   if (!Array.isArray(params.commands)) return fail();

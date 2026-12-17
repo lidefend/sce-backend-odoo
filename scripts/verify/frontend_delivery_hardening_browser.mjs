@@ -1846,21 +1846,30 @@ async function verifyNativePaymentCreate(page, target, fixture) {
       check(contract.status() === 200 && (contract.headers()['cache-control'] || '').includes('no-store'),
         'native initialization needs an uncached HTTP 200');
       const data = successfulIntentData(contract.status(), await contract.json(), 'native payment contract');
-      await form.waitFor({ state: 'visible', timeout: 45000 });
-      if (!(await details.isVisible())) {
-        await form.getByText('付款申请明细', { exact: true }).filter({ visible: true }).click();
-      }
-      await details.and(page.locator('[data-row-count="2"]')).waitFor({ state: 'visible', timeout: 45000 });
-      await expectAmount(50);
       const initial = data.createInitialization;
+      const rows = initial?.values?.outflow_line_ids;
+      fs.writeFileSync(path.join(OUT, 'native-payment-create.json'), `${JSON.stringify({
+        schema: 'native-payment-create/v1', git_sha: process.env.GIT_SHA, result: 'CONTRACT_CAPTURED',
+        initialization: initial?.status,
+        commands: Array.isArray(rows) ? rows.map((item) => ({
+          operation: item[0], identity_type: typeof item[1], fields: Object.keys(item[2] || {}),
+        })) : null,
+      }, null, 2)}\n`);
       check(initial?.status === 'complete' && initial.values.type === 'pay' && initial.values.state === 'draft'
         && Number(relationId(initial.values.project_id)) === fixture.project_id, 'native initial payment facts differ');
-      const rows = initial.values.outflow_line_ids;
       check(rows?.length === 2 && rows[0][0] === 0 && rows[1][0] === 0
         && rows[0][2].source_document_no === 'NR08-A' && rows[1][2].source_document_no === 'NR08-B'
         && rows.every((row) => Number(relationId(row[2].contract_id)) === fixture.contract_id)
         && rows[0][2].current_pay_amount === 20 && rows[1][2].current_pay_amount === 30,
       'native initial row order, relation or value differs');
+      await form.waitFor({ state: 'visible', timeout: 45000 });
+      const defect = form.getByRole('alert').filter({ hasText: '业务契约声明缺失' });
+      check(!(await defect.isVisible()), 'native initialization contract error: ' + (await defect.allTextContents()).join(' '));
+      if (!(await details.isVisible())) {
+        await form.getByText('付款申请明细', { exact: true }).filter({ visible: true }).click();
+      }
+      await details.and(page.locator('[data-row-count="2"]')).waitFor({ state: 'visible', timeout: 45000 });
+      await expectAmount(50);
       const initializationRequests = requests.filter((row) => row.intent === 'api.onchange'
         || row.intent === 'api.data' && row.params?.op === 'default_get'
         || row.intent === 'ui.contract.v2' && row.params?.render_profile === 'create');
