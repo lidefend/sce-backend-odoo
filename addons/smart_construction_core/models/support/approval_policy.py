@@ -25,6 +25,8 @@ class ScApprovalPolicy(models.Model):
         ("project.task", "项目任务"),
         ("construction.contract", "项目合同"),
         ("sc.general.contract", "一般合同（公司）"),
+        ("sc.contract.change", "合同变更"),
+        ("sc.site.variation", "工程签证与现场变更"),
         ("sc.contract.event", "合同履约事件"),
         ("sc.plan", "计划"),
         ("sc.plan.report", "计划汇报"),
@@ -310,6 +312,7 @@ class ScApprovalPolicy(models.Model):
             return None
         if record.validation_status not in ("waiting", "pending"):
             raise UserError(_("当前审批实例不处于可批准状态。"))
+        record._assert_current_review_configuration()
         if not record.can_review:
             raise AccessError(_("当前用户不是本审批步骤的审批人。"))
         return record.validate_tier()
@@ -320,6 +323,7 @@ class ScApprovalPolicy(models.Model):
         record.ensure_one()
         if not record.review_ids or record.validation_status not in ("waiting", "pending"):
             raise UserError(_("当前用户没有可驳回的审批步骤。"))
+        record._assert_current_review_configuration()
         if not record.can_review:
             raise AccessError(_("当前用户不是本审批步骤的审批人。"))
         reason = str(reason or "").strip()
@@ -437,6 +441,8 @@ class ScApprovalPolicy(models.Model):
             "purchase.order",
             "construction.contract",
             "sc.general.contract",
+            "sc.contract.change",
+            "sc.site.variation",
             "sc.contract.event",
             "sc.plan",
             "sc.plan.report",
@@ -627,6 +633,14 @@ class ScApprovalPolicy(models.Model):
                 "smart_construction_core.server_action_general_contract_on_approved",
                 "smart_construction_core.server_action_general_contract_on_rejected",
             ),
+            "sc.contract.change": (
+                "smart_construction_core.server_action_contract_change_on_approved",
+                "smart_construction_core.server_action_contract_change_on_rejected",
+            ),
+            "sc.site.variation": (
+                "smart_construction_core.server_action_site_variation_on_approved",
+                "smart_construction_core.server_action_site_variation_on_rejected",
+            ),
             "sc.receipt.income": (
                 "smart_construction_core.server_action_receipt_income_on_approved",
                 "smart_construction_core.server_action_receipt_income_on_rejected",
@@ -757,21 +771,40 @@ class ScApprovalPolicy(models.Model):
             "message": (_("金额条件按%s判断。") % label) if amount_field else _("当前业务未设置审批金额依据，可按审批岗位和顺序配置。"),
         }
 
-    def _tier_definition_domain(self, step):
+    @api.model
+    def _tier_definition_domain_values(
+        self,
+        model,
+        amount_min,
+        amount_max,
+    ):
         domain = []
-        amount_field = self._amount_condition_authority(self.target_model)["field"]
-        if not amount_field and (step.amount_min or step.amount_max):
+        amount_field = self._amount_condition_authority(model)["field"]
+        if not amount_field and (amount_min or amount_max):
             raise ValidationError(_("该类单据尚未声明审批金额字段，不能配置金额条件。"))
-        if amount_field and step.amount_min:
-            domain.append((amount_field, ">=", step.amount_min))
-        if amount_field and step.amount_max:
-            domain.append((amount_field, "<=", step.amount_max))
+        if amount_field and amount_min:
+            domain.append((amount_field, ">=", amount_min))
+        if amount_field and amount_max:
+            domain.append((amount_field, "<=", amount_max))
         return repr(domain)
 
-    def _tier_definition_vals(self, step):
+    def _tier_definition_domain(self, step):
+        return self._tier_definition_domain_values(
+            self.target_model,
+            step.amount_min,
+            step.amount_max,
+        )
+
+    def _tier_definition_vals(self, step, tier_index=None):
         self.ensure_one()
         model = self.env["ir.model"].sudo()._get(self.target_model)
         approve_action, reject_action = self._tier_server_actions()
+        if tier_index is None:
+            tier_index = (
+                self.step_ids.sorted(
+                    lambda item: (item.sequence, item.id)
+                ).ids.index(step.id) + 1
+            )
         return {
             "name": "%s - %s" % (self.name, step.name),
             "model_id": model.id,
@@ -779,8 +812,8 @@ class ScApprovalPolicy(models.Model):
             "company_id": self.company_id.id or self.env.company.id,
             "active": bool(self.active and self.approval_required and self.mode != "none" and step.active),
             # OCA consumes definitions in descending priority. Configuration
-            # uses ascending (sequence, id), including zero and tied positions.
-            "sequence": -(self.step_ids.sorted(lambda item: (item.sequence, item.id)).ids.index(step.id) + 1),
+            # uses ascending (sequence, id). Coalesced steps form one level.
+            "sequence": -tier_index,
             "review_type": "group",
             "reviewer_group_id": step.approve_group_id.id,
             "definition_type": "domain",
@@ -790,6 +823,59 @@ class ScApprovalPolicy(models.Model):
             "rejected_server_action_id": reject_action.id if reject_action else False,
         }
 
+    def _tier_definition_semantics_changed(self, definition, vals):
+        """Return whether a sync would alter semantics of an existing definition."""
+        definition = definition.sudo()
+        for field_name, expected in vals.items():
+            if field_name == "active":
+                continue
+            actual = definition[field_name]
+            if hasattr(actual, "_name"):
+                actual = actual.id
+            if actual != expected:
+                return True
+        return False
+
+    @api.model
+    def _tier_definition_has_live_reviews(self, definition):
+        return bool(self.env["tier.review"].sudo().search([
+            ("definition_id", "=", definition.id),
+            ("status", "in", ["waiting", "pending"]),
+        ], limit=1))
+
+    @api.model
+    def _coalesced_tier_step_runs_for_model(self, model, steps):
+        runs = []
+        current_run = []
+        current_signature = None
+        for step in steps:
+            signature = (
+                step.approve_group_id.id,
+                self._tier_definition_domain_values(
+                    model,
+                    step.amount_min,
+                    step.amount_max,
+                ),
+            )
+            if current_run and signature == current_signature:
+                current_run.append(step)
+                continue
+            if current_run:
+                runs.append(current_run)
+            current_run = [step]
+            current_signature = signature
+        if current_run:
+            runs.append(current_run)
+        return runs
+
+    def _coalesced_tier_step_runs(self, steps):
+        """Group adjacent active steps that share one runtime definition."""
+        self.ensure_one()
+        return self._coalesced_tier_step_runs_for_model(
+            self.target_model,
+            steps,
+        )
+
     def sync_tier_definitions(self):
         if not self.env.su:
             self.check_access_rights("write")
@@ -797,25 +883,97 @@ class ScApprovalPolicy(models.Model):
             self._check_rule_companies()
             self._check_payment_review_chain_after_step_change()
         TierDefinition = self.env["tier.definition"].sudo()
+        Step = self.env["sc.approval.step"].sudo().with_context(
+            active_test=False,
+        )
         synced = TierDefinition.browse()
         for policy in self.sudo().with_context(active_test=False):
+            previous_definitions = TierDefinition.browse()
+            for step in Step.search([
+                ("policy_id", "=", policy.id),
+            ]):
+                if step.tier_definition_id:
+                    previous_definitions |= step.tier_definition_id
             if not policy._tier_sync_supported():
-                for step in policy.step_ids.filtered("tier_definition_id"):
-                    step.tier_definition_id.sudo().write({"active": False})
+                previous_definitions.write({"active": False})
                 continue
             if policy.runtime_state != "tier_validation":
                 policy.with_context(skip_tier_sync=True).write({"runtime_state": "tier_validation"})
-            for step in policy.step_ids:
-                if not step.approve_group_id:
-                    continue
-                vals = policy._tier_definition_vals(step)
+            steps = Step.search([
+                ("policy_id", "=", policy.id),
+            ], order="sequence, id")
+            active_steps = steps.filtered(
+                lambda step: step.active and step.approve_group_id
+            )
+            for step in steps - active_steps:
                 if step.tier_definition_id:
-                    step.tier_definition_id.sudo().write(vals)
-                    tier_def = step.tier_definition_id
+                    step.with_context(skip_tier_sync=True).write({
+                        "tier_definition_id": False,
+                    })
+
+            runs = policy._coalesced_tier_step_runs(active_steps)
+
+            selected_definitions = TierDefinition.browse()
+            for tier_index, run_steps in enumerate(runs, start=1):
+                vals = policy._tier_definition_vals(
+                    run_steps[0],
+                    tier_index=tier_index,
+                )
+                candidates = TierDefinition.browse()
+                for step in run_steps:
+                    if (
+                        step.tier_definition_id
+                        and step.tier_definition_id not in candidates
+                    ):
+                        candidates |= step.tier_definition_id
+                matching = candidates.filtered(
+                    lambda definition: not policy._tier_definition_semantics_changed(
+                        definition,
+                        vals,
+                    )
+                )
+                if matching:
+                    tier_def = matching[:1]
+                    if bool(tier_def.active) != bool(vals["active"]):
+                        tier_def.write({"active": vals["active"]})
                 else:
-                    tier_def = TierDefinition.create(vals)
-                    step.sudo().with_context(skip_tier_sync=True).write({"tier_definition_id": tier_def.id})
+                    run_ids = {step.id for step in run_steps}
+                    referencing_steps = Step.search([
+                        ("tier_definition_id", "in", candidates.ids),
+                    ]) if candidates else Step.browse()
+                    referencing_ids = {}
+                    for referencing_step in referencing_steps:
+                        referencing_ids.setdefault(
+                            referencing_step.tier_definition_id.id,
+                            set(),
+                        ).add(referencing_step.id)
+                    safe_candidates = candidates.filtered(
+                        lambda definition: (
+                            not policy._tier_definition_has_live_reviews(
+                                definition,
+                            )
+                            and referencing_ids.get(
+                                definition.id,
+                                set(),
+                            ).issubset(run_ids)
+                        )
+                    )
+                    if safe_candidates:
+                        tier_def = safe_candidates[:1]
+                        tier_def.write(vals)
+                    else:
+                        tier_def = TierDefinition.create(vals)
+                for step in run_steps:
+                    if step.tier_definition_id != tier_def:
+                        step.with_context(skip_tier_sync=True).write({
+                            "tier_definition_id": tier_def.id,
+                        })
+                selected_definitions |= tier_def
                 synced |= tier_def
+
+            for definition in previous_definitions - selected_definitions:
+                if definition.active:
+                    definition.write({"active": False})
         self._sync_tier_server_action_groups(self.sudo().mapped("target_model"))
         return synced
 
@@ -1018,7 +1176,16 @@ class ScApprovalStep(models.Model):
             raise UserError("请先停用审批步骤后再删除。")
         tier_definitions = self.mapped("tier_definition_id").sudo()
         res = super().unlink()
-        policies._check_payment_review_chain_after_step_change()
-        if tier_definitions:
+        surviving_policies = policies.exists()
+        if surviving_policies:
+            surviving_policies.sync_tier_definitions()
+            used_definitions = self.env[
+                "sc.approval.step"
+            ].sudo().with_context(active_test=False).search([
+                ("tier_definition_id", "in", tier_definitions.ids),
+            ]).mapped("tier_definition_id")
+            (tier_definitions - used_definitions).write({"active": False})
+        elif tier_definitions:
             tier_definitions.write({"active": False})
+        surviving_policies._check_payment_review_chain_after_step_change()
         return res

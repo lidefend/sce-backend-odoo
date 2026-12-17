@@ -186,20 +186,103 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec/capture.log",
-  "capture_log_sha256": "9394aac782f07f5afe7294c203ae425a3dc67b7f6feb152e4a8e166a0f8fc3d4",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_a8231635abc4",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_a8231635abc4/capture.log",
+  "capture_log_sha256": "cfb4e1fadd6950bce6b6d33d887161d8ec2ae93d4906d9cd00dd2ef5d5a1278d",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "database": "sc_init_std_659c22ac71ec",
+  "company_scoped_reviewers": {
+    "company_a_excludes_other_company": true,
+    "company_a_has_admin": true,
+    "company_b_excludes_company_a_user": true,
+    "company_b_has_other_company_user": true,
+    "rollback_verified": true
+  },
+  "configuration_usability": {
+    "adjacent_exhaustion_blocked": true,
+    "all_52_models_use_generic_precheck": true,
+    "all_invalid_contexts_not_safe": true,
+    "amount_gap_blocked": true,
+    "amount_overlap_reported": true,
+    "applicant_exhaustion_blocked": true,
+    "applicant_scope_acl_exception_unconfirmed": true,
+    "applicant_scope_excludes_external_accounts": true,
+    "applicant_scope_keeps_internal_runtime": true,
+    "atomic_rule_and_steps_committed": true,
+    "atomic_steps_do_not_toggle_enable": true,
+    "draft_without_reviewer_allowed": true,
+    "dynamic_project_adjacent_runtime_dependent": true,
+    "dynamic_project_adjacent_runtime_oracle": true,
+    "empty_scope_blocks_enable": true,
+    "enabled_invalid_change_rejected_atomically": true,
+    "explicit_disable_preserves_steps": true,
+    "generic_precheck_verified_models": 52,
+    "headcount_company_filtered": true,
+    "in_flight_impact_visible": true,
+    "project_owner_marked_dynamic": true,
+    "role_sources_present": true,
+    "rollback_verified": true,
+    "same_group_steps_coalesced": true,
+    "single_reviewer_warns": true,
+    "structured_response_diagnostics": true
+  },
+  "consecutive_reviewer_dedupe": {
+    "exhausted_rejected": true,
+    "first_step_reviewers": true,
+    "no_adjacent_overlap": true,
+    "rollback_verified": true,
+    "second_step_reviewers": true,
+    "two_reviews_created": true
+  },
+  "consecutive_same_group": {
+    "different_group_splits": true,
+    "inflight_definition_preserved": true,
+    "no_inflight_delete_preserves_remaining": true,
+    "no_inflight_disable_preserves_remaining": true,
+    "no_inflight_domain_split": true,
+    "no_inflight_group_split": true,
+    "no_inflight_sequence_preserves_order": true,
+    "repeat_sync_stable": true,
+    "rollback_verified": true,
+    "single_review_created": true,
+    "steps_share_definition": true
+  },
+  "database": "sc_init_std_a8231635abc4",
   "database_identity": {
-    "expected_database": "sc_init_std_659c22ac71ec",
+    "expected_database": "sc_init_std_a8231635abc4",
     "matched": true,
-    "observed_database": "sc_init_std_659c22ac71ec"
+    "observed_database": "sc_init_std_a8231635abc4"
   },
   "database_role": "disposable_standard",
+  "dynamic_reviewer_eligibility": {
+    "adjacent_change_blocked": true,
+    "adjacent_change_no_substitution": true,
+    "company_lost_blocked": true,
+    "company_lost_no_substitution": true,
+    "facts_preserved": true,
+    "inactive_no_substitution": true,
+    "inactive_user_blocked": true,
+    "project_owner_changed_blocked": true,
+    "project_owner_no_substitution": true,
+    "role_revoked_blocked": true,
+    "role_revoked_no_substitution": true,
+    "rollback_verified": true
+  },
   "environment_company_id": 1,
-  "install_log_sha256": "e97b06b56f4cca9a3f5aa32bc01177ed4f2649acaa8ad1673aa983a8cb01cad3",
+  "in_flight_definition": {
+    "new_definition_active": true,
+    "new_reviewer_group_changed": true,
+    "new_submission_uses_revision": true,
+    "old_definition_deactivated": true,
+    "old_semantics_preserved": true,
+    "pending_review_definition_preserved": true,
+    "pending_review_group_preserved": true,
+    "pending_reviewer_preserved": true,
+    "revision_created": true,
+    "rollback_verified": true,
+    "step_points_to_revision": true
+  },
+  "install_log_sha256": "aa0b42eaad9326b453c91b0baa0859bc24e4bce3af3c86d76fda289d5c171254",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1298,7 +1381,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
+  "installed_source_digest": "3e7198f740bc275548dcc9840788f624553274c34226c43d232205b932913546",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -1794,7 +1877,34 @@
       "xmlid": "smart_construction_core.approval_policy_settlement_adjustment"
     }
   ],
-  "schema": "sce.init_data_04c.approval_runtime_evidence.v2",
+  "project_owner_approval": {
+    "owner_assigned": true,
+    "peer_manager_excluded": true,
+    "rollback_verified": true,
+    "unowned_rejected": true,
+    "unqualified_owner_rejected": true
+  },
+  "reviewer_guard": {
+    "active_reviewer_accepted": true,
+    "active_reviewer_active_count": 1,
+    "active_reviewer_count": 1,
+    "empty_group_error": "审批步骤「Approval reviewer guard runtime probe - Approval reviewer guard step」没有启用状态的审批人，无法提交，请先配置审批岗位人员。",
+    "empty_group_rejected": true,
+    "empty_group_review_count": 0,
+    "rollback_verified": true
+  },
+  "schema": "sce.init_data_04c.approval_runtime_evidence.v6",
+  "self_approval": {
+    "approve_blocked": true,
+    "independent_can_review": true,
+    "independent_reviewer_assigned": true,
+    "reject_blocked": true,
+    "requester_excluded": true,
+    "review_created": true,
+    "rollback_verified": true,
+    "self_only_rejected": true,
+    "self_only_review_count": 0
+  },
   "summary": {
     "active_tier_definition_count": 0,
     "all_tier_definition_count": 15,
@@ -2086,5 +2196,14 @@
       "server_action_xmlid": "smart_construction_core.server_action_treasury_reconciliation_on_approved"
     }
   ],
+  "unified_variation_approval": {
+    "contract_change_effective": true,
+    "contract_change_review": true,
+    "contract_change_submitted": true,
+    "rollback_verified": true,
+    "site_variation_confirmed": true,
+    "site_variation_review": true,
+    "site_variation_submitted": true
+  },
   "verification_status": "VERIFIED"
 }

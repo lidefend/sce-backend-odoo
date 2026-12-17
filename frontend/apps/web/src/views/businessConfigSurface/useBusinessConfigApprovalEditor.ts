@@ -9,9 +9,10 @@ import {
 } from '../../app/contextEpoch';
 import type { BusinessConfigEditorIntentOwner } from './useBusinessConfigEditorIntent';
 import {
+  diagnoseApprovalPolicyConfig,
   loadApprovalPolicyConfig,
-  saveApprovalPolicyConfig,
   saveApprovalPolicySteps,
+  type ApprovalConfigurationDiagnostic,
   type ApprovalPolicyConfigPayload,
 } from '../../api/businessConfig';
 
@@ -52,6 +53,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
   const approvalLoading = ref(false);
   const approvalTargetModel = ref('');
   const approvalAudit = ref<ApprovalPolicyConfigPayload | null>(null);
+  const approvalDiagnostics = ref<ApprovalConfigurationDiagnostic | null>(null);
   const approvalPanelOpen = ref(false);
   const approvalAuditParentModel = ref('');
   const approvalForm = ref({ approval_required: false, mode: 'none', manager_scope_key: '' });
@@ -70,6 +72,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
     loadedApprovalIdentity = '';
     loadedEditorIntent = null;
     approvalAudit.value = null;
+    approvalDiagnostics.value = null;
     approvalTargetModel.value = '';
     approvalAuditParentModel.value = '';
     approvalPanelOpen.value = false;
@@ -115,6 +118,25 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
   const approvalAmountSupported = computed(() => approvalAmountCondition.value?.supported === true);
   const approvalAmountMessage = computed(() => approvalAmountCondition.value?.message || '金额条件能力尚未读取。');
   const approvalScopeOptions = computed(() => approvalAudit.value?.scope_options || []);
+  const approvalScopeFacts = computed(() => {
+    const diagnostics = approvalDiagnostics.value;
+    if (!diagnostics) return [];
+    const scopes = new Set(
+      approvalSteps.value
+        .map((step) => String(step.approval_scope_key || '').trim())
+        .filter(Boolean),
+    );
+    return (diagnostics.scope_facts || []).filter((fact) => scopes.has(fact.scope_key));
+  });
+  const approvalDiagnosticIssues = computed(() => approvalDiagnostics.value?.issues || []);
+  const approvalDiagnosticSummaryText = computed(() => {
+    const counts = approvalDiagnostics.value?.counts;
+    if (!counts) return '保存前将按当前审批事实诊断。';
+    if (counts.blocking) return `存在 ${counts.blocking} 个阻断项，必须处理后才能启用。`;
+    if (counts.warnings) return `存在 ${counts.warnings} 个提醒项。`;
+    if (counts.notices) return `配置检查完成，有 ${counts.notices} 个说明项。`;
+    return '配置检查通过。';
+  });
   const approvalPolicyLabel = computed(() => {
     const policy = approvalAudit.value?.policy;
     const target = policy?.target_model_label || options.selectedPageLabel.value || options.currentModel.value || '当前业务';
@@ -188,6 +210,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
 
   function applyApprovalAudit(result: ApprovalPolicyConfigPayload) {
     approvalAudit.value = result;
+    approvalDiagnostics.value = result.diagnostics || null;
     approvalAuditParentModel.value = options.currentModel.value;
     const policy = result.policy;
     const form = {
@@ -208,10 +231,12 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
     const steps = approvalAudit.value?.policy.steps || [];
     approvalSteps.value = steps.filter((step) => step.active !== false).map((step) => approvalStepFromPayload(step));
     approvalStepsBaseJson.value = approvalStepsJson.value;
+    approvalDiagnostics.value = approvalAudit.value?.diagnostics || null;
     options.setMessage('已放弃审批设置调整');
   }
 
   function updateApprovalFormField(field: keyof typeof approvalForm.value, value: string | boolean) {
+    approvalDiagnostics.value = null;
     if (field === 'approval_required') {
       approvalForm.value.approval_required = Boolean(value);
       return;
@@ -220,6 +245,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
   }
 
   function onApprovalRequiredChange() {
+    approvalDiagnostics.value = null;
     if (!approvalForm.value.approval_required) {
       approvalForm.value.mode = 'none';
       return;
@@ -329,7 +355,6 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
     options.error.value = '';
     options.clearMessage();
     try {
-      const stepDraftChanged = approvalStepsJson.value !== approvalStepsBaseJson.value;
       const stepPayload: Parameters<typeof saveApprovalPolicySteps>[0]['steps'] = approvalSteps.value.map((step) => ({
         id: step.id > 0 ? step.id : undefined,
         name: String(step.name || '').trim(),
@@ -343,20 +368,30 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
       const nextMode = approvalForm.value.approval_required
         ? String(approvalForm.value.mode || 'single')
         : 'none';
-      let result = await saveApprovalPolicyConfig({
-        model,
+      const rulePayload = {
         approval_required: approvalForm.value.approval_required,
         mode: nextMode,
         manager_scope_key: approvalForm.value.manager_scope_key || '',
+      };
+      const preview = await diagnoseApprovalPolicyConfig({
+        model,
+        ...rulePayload,
+        steps: stepPayload,
       });
       if (!requestOwner.isCurrent(request) || parentModel !== options.currentModel.value
         || !hasCurrentApprovalReadContext(model)) return false;
-      if (stepDraftChanged) {
-        result = await saveApprovalPolicySteps({
-          model,
-          steps: approvalForm.value.approval_required ? stepPayload : [],
-        });
+      const previewDiagnostics = preview.diagnostics || null;
+      approvalDiagnostics.value = previewDiagnostics;
+      if (previewDiagnostics?.counts?.blocking) {
+        const blocking = (previewDiagnostics.issues || []).find((issue) => issue.blocking);
+        options.error.value = blocking?.message || '审批配置存在阻断项，请先处理后再启用。';
+        return false;
       }
+      const result = await saveApprovalPolicySteps({
+        model,
+        ...rulePayload,
+        steps: stepPayload,
+      });
       if (!requestOwner.isCurrent(request) || parentModel !== options.currentModel.value
         || !hasCurrentApprovalReadContext(model)) return false;
       applyApprovalAudit(result);
@@ -405,6 +440,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
   }
 
   function addApprovalStep() {
+    approvalDiagnostics.value = null;
     approvalSteps.value.push({
       key: `new-step-${approvalStepTempId += 1}`,
       id: 0,
@@ -419,6 +455,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
   }
 
   function removeApprovalStep(index: number) {
+    approvalDiagnostics.value = null;
     approvalSteps.value.splice(index, 1);
   }
 
@@ -429,6 +466,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
     const [item] = next.splice(index, 1);
     next.splice(targetIndex, 0, item);
     approvalSteps.value = next;
+    approvalDiagnostics.value = null;
   }
 
   function startApprovalStepDrag(index: number, event: DragEvent) {
@@ -450,6 +488,7 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
     const [item] = next.splice(from, 1);
     next.splice(index, 0, item);
     approvalSteps.value = next;
+    approvalDiagnostics.value = null;
     clearApprovalStepDrag();
   }
 
@@ -462,6 +501,10 @@ export function useBusinessConfigApprovalEditor(options: UseBusinessConfigApprov
     approvalTargetModel,
     approvalLoading,
     approvalAudit,
+    approvalDiagnostics,
+    approvalDiagnosticIssues,
+    approvalDiagnosticSummaryText,
+    approvalScopeFacts,
     approvalPanelOpen,
     approvalForm,
     approvalSteps,

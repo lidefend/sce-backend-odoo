@@ -4,145 +4,384 @@ import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch'
 import { contractGapError } from '../app/contract/contractGap';
 import { useSessionStore } from '../stores/session';
 
-export type ReadinessRemediation = { kind: 'handling_entry' | 'anchor'; key: string; label: string };
-export type ReadinessRule = {
-  rule_key: string; label: string; section_key: string; section_label: string; section_sequence: number;
-  applicability: boolean; status: string; status_label: string; failure_reason: string;
-  suggested_responsible_party: string; remediation: ReadinessRemediation | null;
-};
-export type ReadinessSummary = {
-  rule_count: number;
-  applicable_count: number;
-  verified_count: number;
-  configured_count: number;
-  needs_attention_count: number;
-  pending_business_validation_count: number;
-  not_applicable_count: number;
-};
-export type ReadinessMaintenanceScope = {
-  kind: 'enterprise_configuration';
-  company_id: number;
-  company_name: string;
-  enterprise_managed: string[];
-  platform_managed: string[];
-  business_validation_required: string[];
-};
-type ReadinessEnvelope = {
-  contract_version: string;
-  company_id: number;
-  company_name: string;
-  maintenance_scope: ReadinessMaintenanceScope;
-  summary: ReadinessSummary;
-  rules: ReadinessRule[];
+export const ENTERPRISE_INITIALIZATION_CONTRACT = 'enterprise_initialization.v1';
+
+export type EnterpriseInitializationStatus =
+  | 'ready'
+  | 'not_configured'
+  | 'misconfigured'
+  | 'runtime_dependent'
+  | 'not_applicable'
+  | 'forbidden';
+
+export type EnterpriseInitializationAction = {
+  key: string;
+  label: string;
+  target: {
+    type: 'action';
+    action_xmlid: string;
+    action_id: number;
+  };
 };
 
-const summaryKeys: Array<keyof ReadinessSummary> = [
-  'rule_count', 'applicable_count', 'verified_count', 'configured_count',
-  'needs_attention_count', 'pending_business_validation_count', 'not_applicable_count',
+export type EnterpriseInitializationFact = {
+  fact_id: string;
+  label: string;
+  state: 'satisfied' | 'missing' | 'invalid' | 'runtime_dependent' | 'not_applicable';
+  state_label: string;
+  observed: unknown;
+  requirement: string;
+  source_ref: string;
+  action_key: string;
+};
+
+export type EnterpriseInitializationIssue = {
+  code: string;
+  severity: 'error' | 'notice' | 'warning';
+  severity_label: string;
+  blocking: false;
+  message: string;
+  fact_id: string;
+  action_key: string;
+};
+
+export type EnterpriseInitializationCompany = {
+  id: number;
+  name: string;
+};
+
+export type EnterpriseInitializationDomainRef = {
+  domain_id: string;
+  key: string;
+  label: string;
+  group_key: string;
+  group_label: string;
+  sequence: number;
+  read_intent: string;
+};
+
+export type EnterpriseInitializationCatalog = {
+  contract_version: typeof ENTERPRISE_INITIALIZATION_CONTRACT;
+  company: EnterpriseInitializationCompany;
+  domains: EnterpriseInitializationDomainRef[];
+  evaluated_at: string;
+};
+
+export type EnterpriseInitializationDomain = {
+  contract_version: typeof ENTERPRISE_INITIALIZATION_CONTRACT;
+  company: EnterpriseInitializationCompany;
+  domain: Omit<EnterpriseInitializationDomainRef, 'read_intent'>;
+  status: EnterpriseInitializationStatus;
+  status_label: string;
+  summary: string;
+  facts: EnterpriseInitializationFact[];
+  issues: EnterpriseInitializationIssue[];
+  actions: EnterpriseInitializationAction[];
+  evaluated_at: string;
+};
+
+const STATUSES: EnterpriseInitializationStatus[] = [
+  'ready', 'not_configured', 'misconfigured',
+  'runtime_dependent', 'not_applicable', 'forbidden',
+];
+const FACT_STATES: EnterpriseInitializationFact['state'][] = [
+  'satisfied', 'missing', 'invalid', 'runtime_dependent', 'not_applicable',
 ];
 
-function textList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(item => typeof item === 'string' && Boolean(item.trim()));
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('企业初始化契约对象无效');
+  }
+  return value as Record<string, unknown>;
 }
 
-export function requireReadiness(value: ReadinessEnvelope): ReadinessEnvelope {
-  const summary = value?.summary;
-  const scope = value?.maintenance_scope;
-  if (!value || value.contract_version !== 'enterprise_readiness.v2' || !Number.isInteger(value.company_id)
-    || value.company_id <= 0 || !Array.isArray(value.rules) || value.rules.some(row => !row
-      || typeof row.rule_key !== 'string' || !row.rule_key || typeof row.label !== 'string' || !row.label
-      || typeof row.section_key !== 'string' || !row.section_key
-      || typeof row.section_label !== 'string' || !row.section_label
-      || !Number.isInteger(row.section_sequence) || row.section_sequence <= 0
-      || typeof row.status_label !== 'string' || !row.status_label || typeof row.status !== 'string'
-      || typeof row.applicability !== 'boolean' || typeof row.failure_reason !== 'string'
-      || typeof row.suggested_responsible_party !== 'string'
-      || (row.remediation !== null && (!row.remediation || !['handling_entry', 'anchor'].includes(row.remediation.kind)
-        || typeof row.remediation.key !== 'string' || !row.remediation.key
-        || typeof row.remediation.label !== 'string' || !row.remediation.label)))
-    || typeof value.company_name !== 'string' || !value.company_name.trim()
-    || !scope || scope.kind !== 'enterprise_configuration'
-    || scope.company_id !== value.company_id || scope.company_name !== value.company_name
-    || !textList(scope.enterprise_managed) || !textList(scope.platform_managed)
-    || !textList(scope.business_validation_required)
-    || !summary || summaryKeys.some(key => !Number.isInteger(summary[key]) || summary[key] < 0)
-    || summary.rule_count !== value.rules.length
-    || summary.applicable_count !== summary.verified_count + summary.configured_count
-      + summary.needs_attention_count + summary.pending_business_validation_count
-    || summary.rule_count !== summary.applicable_count + summary.not_applicable_count) {
-    throw contractGapError({ kind: 'contract_defect', missing: 'enterprise_readiness.v2',
-      requiredDeclarationLayer: 'P1:smart_construction_scene:enterprise.readiness.diagnosis.get' }, '企业配置诊断契约不完整');
+function text(value: unknown): string {
+  const result = typeof value === 'string' ? value.trim() : '';
+  if (!result) throw new Error('企业初始化契约缺少文本');
+  return result;
+}
+
+function integer(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new Error('企业初始化契约标识无效');
   }
   return value;
 }
 
+function company(value: unknown): EnterpriseInitializationCompany {
+  const row = record(value);
+  return { id: integer(row.id), name: text(row.name) };
+}
+
+function gap(missing: string): never {
+  throw contractGapError({
+    kind: 'contract_defect',
+    missing,
+    requiredDeclarationLayer: 'P1:smart_construction_core:enterprise.initialization',
+  }, '企业初始化契约不完整');
+}
+
+export function requireEnterpriseInitializationCatalog(
+  value: unknown,
+): EnterpriseInitializationCatalog {
+  const root = record(value);
+  if (root.contract_version !== ENTERPRISE_INITIALIZATION_CONTRACT) {
+    gap('enterprise_initialization.catalog.contract_version');
+  }
+  const rows = Array.isArray(root.domains) ? root.domains : gap('enterprise_initialization.catalog.domains');
+  const domains = rows.map((raw) => {
+    const row = record(raw);
+    return {
+      domain_id: text(row.domain_id),
+      key: text(row.key),
+      label: text(row.label),
+      group_key: text(row.group_key),
+      group_label: text(row.group_label),
+      sequence: integer(row.sequence),
+      read_intent: text(row.read_intent),
+    };
+  });
+  if (!domains.length || new Set(domains.map(row => row.domain_id)).size !== domains.length) {
+    gap('enterprise_initialization.catalog.domains');
+  }
+  return {
+    contract_version: ENTERPRISE_INITIALIZATION_CONTRACT,
+    company: company(root.company),
+    domains,
+    evaluated_at: text(root.evaluated_at),
+  };
+}
+
+export function requireEnterpriseInitializationDomain(
+  value: unknown,
+  expectedDomainId = '',
+): EnterpriseInitializationDomain {
+  const root = record(value);
+  if (root.contract_version !== ENTERPRISE_INITIALIZATION_CONTRACT) {
+    gap('enterprise_initialization.domain.contract_version');
+  }
+  const status = text(root.status) as EnterpriseInitializationStatus;
+  if (!STATUSES.includes(status)) gap('enterprise_initialization.domain.status');
+  const domain = record(root.domain);
+  const facts = (Array.isArray(root.facts) ? root.facts : gap('enterprise_initialization.domain.facts'))
+    .map((raw) => {
+      const row = record(raw);
+      const state = text(row.state) as EnterpriseInitializationFact['state'];
+      if (!FACT_STATES.includes(state)) gap('enterprise_initialization.domain.facts.state');
+      return {
+        fact_id: text(row.fact_id),
+        label: text(row.label),
+        state,
+        state_label: text(row.state_label),
+        observed: row.observed,
+        requirement: text(row.requirement),
+        source_ref: text(row.source_ref),
+        action_key: typeof row.action_key === 'string' ? row.action_key : '',
+      };
+    });
+  const issues = (Array.isArray(root.issues) ? root.issues : gap('enterprise_initialization.domain.issues'))
+    .map((raw) => {
+      const row = record(raw);
+      return {
+        code: text(row.code),
+        severity: text(row.severity) as EnterpriseInitializationIssue['severity'],
+        severity_label: text(row.severity_label),
+        blocking: false as const,
+        message: text(row.message),
+        fact_id: text(row.fact_id),
+        action_key: typeof row.action_key === 'string' ? row.action_key : '',
+      };
+    });
+  const actions = (Array.isArray(root.actions) ? root.actions : gap('enterprise_initialization.domain.actions'))
+    .map((raw) => {
+      const row = record(raw);
+      const target = record(row.target);
+      if (target.type !== 'action') gap('enterprise_initialization.domain.actions.target');
+      return {
+        key: text(row.key),
+        label: text(row.label),
+        target: {
+          type: 'action' as const,
+          action_xmlid: text(target.action_xmlid),
+          action_id: integer(target.action_id),
+        },
+      };
+    });
+  const domainId = text(domain.domain_id);
+  const expected = String(expectedDomainId || '').trim();
+  if (expected && domainId !== expected) {
+    gap('enterprise_initialization.domain.identity');
+  }
+  if (status === 'forbidden' && (facts.length || issues.length || actions.length)) {
+    gap('enterprise_initialization.domain.forbidden_payload');
+  }
+  if (status !== 'forbidden' && !facts.length) {
+    gap('enterprise_initialization.domain.facts');
+  }
+  return {
+    contract_version: ENTERPRISE_INITIALIZATION_CONTRACT,
+    company: company(root.company),
+    domain: {
+      domain_id: domainId,
+      key: text(domain.key),
+      label: text(domain.label),
+      group_key: text(domain.group_key),
+      group_label: text(domain.group_label),
+      sequence: integer(domain.sequence),
+    },
+    status,
+    status_label: text(root.status_label),
+    summary: text(root.summary),
+    facts,
+    issues,
+    actions,
+    evaluated_at: text(root.evaluated_at),
+  };
+}
+
 export function useEnterpriseReadiness() {
   const session = useSessionStore();
-  const rules = ref<ReadinessRule[]>([]);
-  const companyName = ref('');
-  const maintenanceScope = ref<ReadinessMaintenanceScope | null>(null);
-  const summary = ref<ReadinessSummary | null>(null);
-  const state = ref<'loading' | 'ready' | 'error'>('loading');
-  const errorMessage = ref('');
+  const catalog = ref<EnterpriseInitializationCatalog | null>(null);
+  const selectedDomainId = ref('');
+  const detail = ref<EnterpriseInitializationDomain | null>(null);
+  const catalogState = ref<'loading' | 'ready' | 'error' | 'forbidden'>('loading');
+  const detailState = ref<'idle' | 'loading' | 'ready' | 'error' | 'forbidden'>('idle');
+  const catalogError = ref('');
+  const detailError = ref('');
   const busy = ref(false);
-  let sequence = 0;
+  const domainBusy = ref(false);
+  let catalogSequence = 0;
+  let detailSequence = 0;
   let disposed = false;
   let deactivated = false;
-  const contextKey = () => JSON.stringify([session.token, session.recordContext?.company_id,
-    session.recordContext?.selected?.company_id]);
+  const contextKey = () => JSON.stringify([
+    session.token,
+    session.recordContext?.company_id,
+    session.recordContext?.selected?.company_id,
+  ]);
 
-  async function load() {
-    const request = ++sequence;
+  function current(key: string, epoch: number, request: number, domain = false) {
+    return !disposed && !deactivated
+      && key === contextKey() && isCurrentContextEpoch(epoch)
+      && session.initStatus === 'ready'
+      && (domain ? request === detailSequence : request === catalogSequence);
+  }
+
+  async function loadCatalog() {
+    const request = ++catalogSequence;
     const key = contextKey();
     const epoch = currentContextEpoch();
-    const current = () => !disposed && !deactivated && request === sequence
-      && key === contextKey() && isCurrentContextEpoch(epoch) && session.initStatus === 'ready';
-    rules.value = [];
-    companyName.value = '';
-    maintenanceScope.value = null;
-    summary.value = null;
-    state.value = 'loading';
-    busy.value = false;
-    errorMessage.value = '';
+    catalog.value = null;
+    catalogError.value = '';
+    catalogState.value = 'loading';
     if (!session.token || deactivated) return;
     if (session.initStatus === 'error') {
-      state.value = 'error';
-      errorMessage.value = session.initError || '会话初始化失败，请刷新重试';
+      catalogState.value = 'error';
+      catalogError.value = session.initError || '会话初始化失败，请刷新重试';
       return;
     }
     if (session.initStatus !== 'ready') return;
-    const company = session.recordContext?.company_id ?? session.recordContext?.selected?.company_id;
     busy.value = true;
     try {
-      const result = await intentRequest<ReadinessEnvelope>({ intent: 'enterprise.readiness.diagnosis.get',
-        params: company ? { company_id: company } : {} });
-      if (!current()) return;
-      const data = requireReadiness(result);
-      if (company && data.company_id !== company) throw new Error('诊断公司与当前上下文不一致');
-      rules.value = data.rules;
-      companyName.value = data.company_name;
-      maintenanceScope.value = data.maintenance_scope;
-      summary.value = data.summary;
-      state.value = 'ready';
+      const result = await intentRequest<unknown>({
+        intent: 'enterprise.initialization.catalog.get',
+        params: {},
+      });
+      if (!current(key, epoch, request)) return;
+      const data = requireEnterpriseInitializationCatalog(result);
+      const contextCompany = session.recordContext?.company_id
+        ?? session.recordContext?.selected?.company_id;
+      if (contextCompany && data.company.id !== contextCompany) {
+        throw new Error('企业初始化目录公司与当前上下文不一致');
+      }
+      catalog.value = data;
+      catalogState.value = 'ready';
     } catch (error) {
-      if (!current()) return;
-      state.value = 'error';
-      errorMessage.value = error instanceof Error ? error.message : '诊断读取失败';
+      if (!current(key, epoch, request)) return;
+      const status = Number((error as { status?: unknown })?.status || 0);
+      catalogState.value = status === 403 ? 'forbidden' : 'error';
+      catalogError.value = error instanceof Error ? error.message : '企业初始化目录读取失败';
     } finally {
-      if (request === sequence) busy.value = false;
+      if (request === catalogSequence) busy.value = false;
     }
   }
-  watch(() => [contextKey(), session.initStatus], () => { void load(); }, { immediate: true });
+
+  async function loadDomain(domainId = selectedDomainId.value) {
+    if (!domainId) return;
+    const request = ++detailSequence;
+    const key = contextKey();
+    const epoch = currentContextEpoch();
+    selectedDomainId.value = domainId;
+    detail.value = null;
+    detailError.value = '';
+    detailState.value = 'loading';
+    if (!session.token || deactivated || session.initStatus !== 'ready') return;
+    domainBusy.value = true;
+    try {
+      const result = await intentRequest<unknown>({
+        intent: 'enterprise.initialization.domain.get',
+        params: { domain_id: domainId },
+      });
+      if (!current(key, epoch, request, true)) return;
+      const data = requireEnterpriseInitializationDomain(result, domainId);
+      if (catalog.value && data.company.id !== catalog.value.company.id) {
+        throw new Error('企业初始化领域公司与当前目录不一致');
+      }
+      detail.value = data;
+      detailState.value = 'ready';
+    } catch (error) {
+      if (!current(key, epoch, request, true)) return;
+      const status = Number((error as { status?: unknown })?.status || 0);
+      detailState.value = status === 403 ? 'forbidden' : 'error';
+      detailError.value = error instanceof Error ? error.message : '企业初始化领域读取失败，请重试';
+    } finally {
+      if (request === detailSequence) domainBusy.value = false;
+    }
+  }
+
+  function closeDomain() {
+    detailSequence += 1;
+    selectedDomainId.value = '';
+    detail.value = null;
+    detailState.value = 'idle';
+    detailError.value = '';
+    domainBusy.value = false;
+  }
+
+  watch(() => [contextKey(), session.initStatus], () => {
+    closeDomain();
+    void loadCatalog();
+  }, { immediate: true });
   onDeactivated(() => {
     deactivated = true;
-    sequence += 1;
-    rules.value = [];
-    companyName.value = '';
-    maintenanceScope.value = null;
-    summary.value = null;
-    busy.value = false;
+    catalogSequence += 1;
+    detailSequence += 1;
+    catalog.value = null;
+    detail.value = null;
   });
-  onActivated(() => { if (deactivated) { deactivated = false; void load(); } });
-  onScopeDispose(() => { disposed = true; sequence += 1; });
-  return { rules, companyName, maintenanceScope, summary, state, errorMessage, busy, load };
+  onActivated(() => {
+    if (!deactivated) return;
+    deactivated = false;
+    void loadCatalog();
+    if (selectedDomainId.value) void loadDomain(selectedDomainId.value);
+  });
+  onScopeDispose(() => {
+    disposed = true;
+    catalogSequence += 1;
+    detailSequence += 1;
+  });
+  return {
+    catalog,
+    selectedDomainId,
+    detail,
+    catalogState,
+    detailState,
+    catalogError,
+    detailError,
+    busy,
+    domainBusy,
+    loadCatalog,
+    loadDomain,
+    closeDomain,
+  };
 }

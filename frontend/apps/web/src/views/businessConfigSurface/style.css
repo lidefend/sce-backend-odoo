@@ -890,7 +890,8 @@ h1 {
 }
 
 .approval-guide,
-.approval-impact-summary {
+.approval-impact-summary,
+.approval-diagnostic-summary {
   display: grid;
   gap: 4px;
   padding: 10px;
@@ -902,9 +903,39 @@ h1 {
 }
 
 .approval-guide strong,
-.approval-impact-summary strong {
+.approval-impact-summary strong,
+.approval-diagnostic-summary strong {
   color: var(--sc-app-text-primary);
   font-size: 13px;
+}
+
+.approval-scope-facts,
+.approval-diagnostic-issues {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.approval-scope-fact,
+.approval-diagnostic-issue {
+  display: grid;
+  gap: 3px;
+  border: 1px solid var(--sc-app-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--sc-app-panel-muted);
+}
+
+.approval-diagnostic-issue--error {
+  border-color: var(--sc-app-danger-border);
+  background: var(--sc-app-danger-bg);
+  color: var(--sc-app-danger-text);
+}
+
+.approval-diagnostic-issue--warning {
+  border-color: var(--sc-app-warning-border);
+  background: var(--sc-app-warning-bg);
+  color: var(--sc-app-warning-text);
 }
 
 .approval-rule-head {

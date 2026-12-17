@@ -57,6 +57,10 @@ def get_intent_handler_contributions():
             ApprovalPolicyConfigSetHandler,
             ApprovalPolicyStepsSetHandler,
         )
+        from odoo.addons.smart_construction_core.handlers.enterprise_initialization import (
+            EnterpriseInitializationCatalogGetHandler,
+            EnterpriseInitializationDomainGetHandler,
+        )
         from odoo.addons.smart_construction_core.handlers.project_dashboard import (
             ProjectDashboardHandler,
         )
@@ -216,6 +220,8 @@ def get_intent_handler_contributions():
         (APPROVAL_POLICY_INTENTS["config_get"], ApprovalPolicyConfigGetHandler),
         (APPROVAL_POLICY_INTENTS["config_set"], ApprovalPolicyConfigSetHandler),
         (APPROVAL_POLICY_INTENTS["steps_set"], ApprovalPolicyStepsSetHandler),
+        ("enterprise.initialization.catalog.get", EnterpriseInitializationCatalogGetHandler),
+        ("enterprise.initialization.domain.get", EnterpriseInitializationDomainGetHandler),
         ("project.dashboard", ProjectDashboardHandler),
         ("project.capabilities", ProjectCapabilitiesIntentHandler),
         ("project.insight", ProjectInsightIntentHandler),

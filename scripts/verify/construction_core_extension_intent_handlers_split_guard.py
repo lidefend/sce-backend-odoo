@@ -46,6 +46,10 @@ HANDLER_MODULES = {
         "ApprovalPolicyConfigSetHandler",
         "ApprovalPolicyStepsSetHandler",
     ],
+    "odoo.addons.smart_construction_core.handlers.enterprise_initialization": [
+        "EnterpriseInitializationCatalogGetHandler",
+        "EnterpriseInitializationDomainGetHandler",
+    ],
     "odoo.addons.smart_construction_core.handlers.project_dashboard": ["ProjectDashboardHandler"],
     "odoo.addons.smart_construction_core.handlers.product_surface_projection": [
         "CapabilityMatrixIntentHandler",
@@ -206,6 +210,8 @@ def main() -> int:
             "approval.policy.config.get",
             "approval.policy.config.set",
             "approval.policy.steps.set",
+            "enterprise.initialization.catalog.get",
+            "enterprise.initialization.domain.get",
             "project.entry.context.options",
             "cost.tracking.record.create",
             "workspace.home.enter",

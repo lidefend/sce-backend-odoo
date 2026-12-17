@@ -1552,8 +1552,8 @@
       "literal": "ready",
       "path": "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",
       "lines": [
-        384,
-        389
+        387,
+        392
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",

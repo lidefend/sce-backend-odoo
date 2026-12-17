@@ -183,6 +183,7 @@ def main() -> int:
         "ApiKeyManagementView.vue",
         "AccessDeniedView.vue",
         "BusinessConfigSurfaceView.vue",
+        "EnterpriseInitializationView.vue",
         "HomeView.vue",
         "LoginView.vue",
         "MenuConfigView.vue",
@@ -284,6 +285,9 @@ def main() -> int:
         "MyCapabilitiesView.vue",
         "PlatformDutyView.vue",
         "RouteErrorView.vue",
+        # Admin surface backed by dedicated read-only Intent contracts and
+        # route authority, not a product Page Contract V2 instance.
+        "EnterpriseInitializationView.vue",
     }
 
     # A view may keep its extracted parts in a companion module directory of the
@@ -323,6 +327,12 @@ def main() -> int:
             _check_forbidden(text, ["listRecords("], rel, errors)
 
     per_view_required = {
+        "EnterpriseInitializationView.vue": [
+            "import EnterpriseReadinessPanel from '../components/scene/EnterpriseReadinessPanel.vue';",
+            "<EnterpriseReadinessPanel @open-action=\"openAction\" />",
+            "findAuthorizedActionByXmlid(",
+            "openAuthorizedAction(",
+        ],
         "MyCapabilitiesView.vue": [
             "import { useMyCapabilities } from '../composables/myCapabilities/useMyCapabilities';",
             "= useMyCapabilities();",
