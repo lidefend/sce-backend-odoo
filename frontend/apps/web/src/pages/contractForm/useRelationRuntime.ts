@@ -297,7 +297,9 @@ export function useRelationRuntime() {
   }
 
   async function runRelationSearch(params: {
-    fetchRows: (fieldName: string, keyword: string) => Promise<RelationSearchRow[] | RelationSearchResult>;
+    fetchRows: (fieldName: string, keyword: string) => Promise<
+      RelationSearchRow[] | (RelationSearchResult & { presentationColumns?: RelationSearchColumn[] })
+    >;
     sanitizeError: (error: unknown, fallback: string) => string;
   }) {
     const { fieldName, keyword } = relationSearchDialog;
@@ -322,6 +324,9 @@ export function useRelationRuntime() {
       }
       const result = await params.fetchRows(fieldName, keyword);
       if (!isCurrent()) return;
+      if (!Array.isArray(result) && result.presentationColumns) {
+        relationSearchDialog.columns = result.presentationColumns;
+      }
       relationSearchDialog.scopeChanged = false;
       if (readSearchCreateMode) relationSearchDialog.createMode = readSearchCreateMode();
       relationSearchDialog.result = Array.isArray(result) ? undefined : result;

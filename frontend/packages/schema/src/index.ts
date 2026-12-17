@@ -462,6 +462,11 @@ export interface ApiDataListAggregateEntry {
 }
 
 export interface ApiDataListResult {
+  relation_presentation?: {
+    columns: Array<{ name: string; label: string }>;
+    read_fields: string[];
+    limit: number;
+  };
   relation_facets?: Array<{
     id: string;
     status: 'available' | 'unavailable';
@@ -594,6 +599,7 @@ export interface ApiDataListRequest {
   relation_search?: {
     source: NativeRelationContextReference & { entry: Record<string, unknown> | null };
     view_token: string;
+    include_presentation?: boolean;
     filters?: Array<{ id: string; periods?: string[] }>;
     group_by?: string;
     facets?: string[];

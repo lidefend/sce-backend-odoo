@@ -296,7 +296,9 @@ export function loadSceneContractV2(
   };
   if (options.initializeCreate && options.renderProfile === 'create' && !admission.recordId
     && !admission.hasConfigurationPreview && (!admission.viewType || admission.viewType === 'form')) {
-    return requireContractV2Load({ ...params, create_initialization: true }).then((result) => {
+    return requireContractV2Load({
+      ...params, create_initialization: true, defer_relation_search_presentation: true,
+    }).then((result) => {
       assertScene(result.snapshot);
       return result;
     });

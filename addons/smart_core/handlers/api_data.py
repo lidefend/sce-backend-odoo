@@ -2110,6 +2110,7 @@ class ApiDataHandler(BaseIntentHandler):
         search_term = ""
 
         relation_search = self._dig(p, "relation_search")
+        relation_presentation = None
         relation_context = self._dig(p, "relation_context")
         facets = []
         draft_candidate_domain = []
@@ -2123,7 +2124,9 @@ class ApiDataHandler(BaseIntentHandler):
             if sudo or relation_context is not None or context_raw or domain_raw or group_by is not None:
                 return self._err(400, "RELATION_SEARCH_CONFLICT", "RELATION_SEARCH_CONFLICT")
             try:
-                target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
+                target, preset_domain, group, facets, relation_presentation = prepare_relation_search(
+                    self, model, relation_search, p, ctx,
+                )
             except NativeRelationDraftContextRequired:
                 return self._err(422, "关系候选需要新建父记录的草稿字段", RELATION_DRAFT_CONTEXT_REQUIRED)
             except (AccessError, NativeRelationContextError):
@@ -2135,6 +2138,9 @@ class ApiDataHandler(BaseIntentHandler):
             domain = AND([preset_domain, domain])
             group_by = group
             order = ""
+            if relation_presentation is not None:
+                fields = relation_presentation["read_fields"]
+                limit = relation_presentation["limit"]
         elif relation_context is not None:
             from ..core.native_relation_context import (
                 RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
@@ -2193,6 +2199,10 @@ class ApiDataHandler(BaseIntentHandler):
 
         # 先按 groups 过滤一遍，避免 AccessError
         fields_safe = self._filter_readable_fields(env_model, fields or ["id", "name"])
+        if relation_presentation is not None and any(
+            column["name"] not in fields_safe for column in relation_presentation["columns"]
+        ):
+            return self._err(422, "RELATION_SEARCH_PRESENTATION_UNAVAILABLE", "RELATION_SEARCH_PRESENTATION_UNAVAILABLE")
         field_semantics = self._normalize_list_field_semantics(
             env_model,
             self._dig(p, "field_semantics", []),
@@ -2215,6 +2225,8 @@ class ApiDataHandler(BaseIntentHandler):
             if order_error:
                 return order_error
         except AccessError as ae:
+            if relation_presentation is not None:
+                return self._err(403, "RELATION_SEARCH_SOURCE_DENIED", "RELATION_SEARCH_SOURCE_DENIED")
             # 兜底：仍然被 field-level 权限阻断时，退回最小安全字段集
             _logger.warning("read() AccessError on %s, fallback to minimal fields. err=%s", model, ae)
             fallback_fields = ["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"]
@@ -2339,6 +2351,8 @@ class ApiDataHandler(BaseIntentHandler):
             from ..core.native_relation_search import facet_results
 
             data["relation_facets"] = facet_results(env_model, facets, domain)
+            if relation_presentation is not None:
+                data["relation_presentation"] = {**relation_presentation, "read_fields": fields_safe}
             # Group paging is requested by window and group key. The ORM domains
             # used for samples can contain nonpublic scope and policy operands.
             for group in group_summary + grouped_rows:

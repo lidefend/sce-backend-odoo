@@ -42,9 +42,9 @@ def main() -> int:
     errors: list[str] = []
 
     backend_required = [
-        "def _safe_can_read(model_name):",
+        "def _safe_can(model_name, operation):",
         'check_access_rights("read", raise_exception=False)',
-        '"can_read": _safe_can_read(relation)',
+        '"can_read": _safe_can(relation, "read")',
         'reason_code = reason_code or "RELATION_READ_FORBIDDEN"',
         '"can_read": can_read',
         "def _apply_access_policy(self, data, model_name=\"\"):",

@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v277"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v278"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -919,6 +919,11 @@ class UiContractV2Handler(BaseIntentHandler):
             return result
         source_type = str(params.get("source_type") or params.get("sourceType") or "ui.contract").strip()
         initialize_create = params.get("create_initialization", False)
+        defer_relation_search_presentation = params.get("defer_relation_search_presentation", False)
+        if type(defer_relation_search_presentation) is not bool or (
+            defer_relation_search_presentation and initialize_create is not True
+        ):
+            return self._err(400, "关系搜索展示延后仅适用于已启用初始化的创建表单")
         if type(initialize_create) is not bool:
             return self._err(400, "创建表单初始化标记无效")
         if initialize_create and not scene_native_request and source_type != "scene_contract":
@@ -1086,7 +1091,10 @@ class UiContractV2Handler(BaseIntentHandler):
                 or any(str(value or "").strip().lower() not in {"", "new"} for value in record_markers)
             ):
                 return self._err(400, "该请求与创建表单身份不一致")
+        from ..core.native_relation_search_scope import is_relation_search_replay
+
         base_ui_params = projection_base_params(ui_params)
+        relation_search_replay = is_relation_search_replay(self.env)
         if initialize_create:
             # Existing create source snapshots carry defaults and authority.
             # Compute the pilot's projection and initialization together.
@@ -1167,6 +1175,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 and not scene_native_request
                 and not runtime_record_id
                 and not onchange_authorization
+                and not relation_search_replay
                 and cache_key
                 and source_token
                 and client_contract_etag
@@ -1189,7 +1198,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 )
             if cache_key and source_token:
                 cached_source = None
-                if not runtime_record_id and not onchange_authorization and (
+                if not runtime_record_id and not onchange_authorization and not relation_search_replay and (
                     not is_create_request
                     or bool(str((base_params or {}).get("_create_defaults_fingerprint") or "").strip())
                 ):
@@ -1293,7 +1302,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 _logger.exception("native projection failed")
                 return self._err(500, "native projection failed")
             ui_meta = source_meta_for_identity(ui_meta)
-            if cache_key and source_token and not onchange_authorization:
+            if cache_key and source_token and not onchange_authorization and not relation_search_replay:
                 if source_asset_role is None:
                     source_asset_role = projection_role_code(self.env)
                 # The hot cache copies on put and the repository serializes
@@ -1573,6 +1582,7 @@ class UiContractV2Handler(BaseIntentHandler):
             model=str(model or "").strip(),
             view_type=str(view_type or "").strip().lower(),
             stage_timings=assembler_stages,
+            defer_relation_search_presentation=defer_relation_search_presentation,
             relation_cache_key=(
                 f"{cache_key}:{source_token}"
                 if cache_key and source_token
@@ -1792,6 +1802,14 @@ class UiContractV2Handler(BaseIntentHandler):
             contract_v2, model=model, action_id=action_id, menu_id=menu_id,
             record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
         )
+        if defer_relation_search_presentation:
+            from ..app_config_engine.services.assemblers.page_assembler import PageAssembler
+            from ..core.native_relation_search import restore_eager_relation_presentations
+
+            assembler = PageAssembler(self.env, self.su_env)
+            restore_eager_relation_presentations(
+                contract_v2, model=model, build=assembler._build_relation_search_dialog_contract,
+            )
         _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
@@ -1866,7 +1884,10 @@ class UiContractV2Handler(BaseIntentHandler):
         assembled_digest_slot: dict[str, str] = {}
         runtime_etag_slot: dict[str, str] = {}
         # Target Search Views can change independently of the parent source token.
-        if not runtime_record_id and cache_key and source_token and not relation_search_projected:
+        if (
+            not runtime_record_id and cache_key and source_token
+            and not relation_search_projected and not relation_search_replay
+        ):
             # ``source_contract`` is the assembly-time shallow copy of ``ui_data``,
             # so the two object graphs still share every subtree the normalizers
             # did not replace. Deep-copying them under one shared memo stores each
@@ -2478,6 +2499,7 @@ class UiContractV2Handler(BaseIntentHandler):
         view_type: str,
         stage_timings: dict[str, int] | None = None,
         relation_cache_key: str = "",
+        defer_relation_search_presentation: bool = False,
     ) -> None:
         if view_type != "form" or not model:
             return
@@ -2570,6 +2592,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 stage_timings=stage_timings,
                 relation_cache_key=relation_cache_key,
                 carrier=getattr(self, "_request_carrier", None),
+                defer_relation_search_presentation=defer_relation_search_presentation,
             )
             if deferred_relations:
                 assembler.finalize_page_access_policy(source_contract, model_name=model)

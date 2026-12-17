@@ -2016,7 +2016,13 @@ class TestNativeRelationSearch(unittest.TestCase):
         target.with_context.side_effect = lambda context: setattr(target.env, "context", context) or target
         self.search._search_scope.side_effect = lambda current: {"context": current.env.context}
         source = {"model": "x.parent", "field": "target_id", "record_id": 7, "view_id": 4, "locator": "/form[1]/field[1]"}
-        info = {"relationContext": source, "relation_entry": {"can_read": True, "model": "x.target", "search_dialog": {}}}
+        dialog = {
+            "columns": [{"name": "kind", "label": "Kind"}],
+            "read_fields": ["id", "kind"],
+            "limit": 40,
+            "source_trace": {"view_orchestration": {"action_id": 12}},
+        }
+        info = {"relationContext": source, "relation_entry": {"can_read": True, "model": "x.target", "search_dialog": dialog}}
         raw = "{'search_mode': 'customer'}"
         node = {"type": "field", "fieldInfo": info, "attributes": {"context": raw}}
         contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [node]},
@@ -2029,11 +2035,39 @@ class TestNativeRelationSearch(unittest.TestCase):
         params = {"source": spec["source"], "view_token": spec["view_token"], "filters": [{"id": "/search/0"}]}
         handler = self.module.ApiDataHandler()
         with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)):
-            returned, *_ = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
+            returned, *_, presentation = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
             self.assertEqual(returned.env.context["search_mode"], "customer")
+            self.assertIsNone(presentation)
+            with_presentation = {**params, "include_presentation": True}
+            *_, presentation = self.search.prepare_relation_search(handler, "x.target", with_presentation, {}, {})
+            self.assertEqual(presentation, {**dialog, "execution": spec})
+            with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_INVALID"):
+                self.search.prepare_relation_search(
+                    handler, "x.target", {**params, "include_presentation": 1}, {}, {},
+                )
             native.set("context", "{'search_mode': 'supplier'}")
             with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
-                self.search.prepare_relation_search(handler, "x.target", params, {}, {})
+                self.search.prepare_relation_search(handler, "x.target", with_presentation, {}, {})
+
+    def test_only_executable_occurrences_keep_deferred_presentation(self):
+        eligible = {
+            "relation_model": "x.target",
+            "search_dialog": {"presentation": "deferred", "execution": {"available": True}},
+        }
+        unavailable = {
+            "relation_model": "x.target",
+            "search_dialog": {"presentation": "deferred", "execution": {"available": False}},
+        }
+        unprojected = {"relation_model": "x.target", "search_dialog": {"presentation": "deferred"}}
+        columns = [{"name": "display_name", "label": "Name"}]
+        build = Mock(return_value={"columns": columns})
+        self.search.restore_eager_relation_presentations(
+            {"fields": [eligible, unavailable, unprojected]}, model="x.parent", build=build,
+        )
+        build.assert_called_once_with("x.target", model_name="x.parent")
+        self.assertEqual(eligible["search_dialog"]["presentation"], "deferred")
+        self.assertEqual(unavailable["search_dialog"], {"columns": columns, "execution": {"available": False}})
+        self.assertEqual(unprojected["search_dialog"], {"columns": columns})
 
     def test_search_declares_a_native_domain_that_needs_a_saved_parent(self):
         target = self.target

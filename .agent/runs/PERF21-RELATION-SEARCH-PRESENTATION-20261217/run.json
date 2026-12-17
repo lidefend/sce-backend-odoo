@@ -1,0 +1,81 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2e899fd671d2565d8f3bc3f142743a7164135e55",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PERF21-RELATION-SEARCH-PRESENTATION-20261217.yaml",
+    ".agent/runs/PERF21-RELATION-SEARCH-PRESENTATION-20261217/run.json",
+    "addons/smart_core/core/native_relation_search.py",
+    "addons/smart_core/handlers/api_data.py",
+    "frontend/packages/schema/src/index.ts",
+    "scripts/verify",
+    "addons/smart_core/tests",
+    "docs/engineering_convergence",
+    "docs/audit/test_coverage_registry",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+    "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
+    "addons/smart_core/core/native_relation_search_scope.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/relation_read_closure_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "targeted repository tests; runtime separately in isolated acceptance"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Targeted native onchange, wire integrity and initialization scope."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Scoped parity and five-sample no-profiler comparison, after the parity gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/handlers/api_data.py",
+        "frontend/packages/schema/src/index.ts",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+        "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
+        "addons/smart_core/core/native_relation_search_scope.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Compare the product candidate with its parent using the existing paired browser performance workflow.",
+  "id": "PERF21-RELATION-SEARCH-PRESENTATION-20261217",
+  "branch": "fix/perf21-relation-search-presentation-20261217",
+  "status": "active",
+  "goal": ".agent/goals/PERF21-RELATION-SEARCH-PRESENTATION-20261217.yaml",
+  "record": "docs/ops/iterations/CREATE-INITIALIZATION-PRODUCT-20261216.md"
+}

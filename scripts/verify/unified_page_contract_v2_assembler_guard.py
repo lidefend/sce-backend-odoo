@@ -31,11 +31,12 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v277"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v278"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/core/relation_action_authority.py",
+    "addons/smart_core/core/native_relation_search_scope.py",
     "addons/smart_core/core/relation_quick_create.py",
     "addons/smart_construction_core/models/support/account_tax_contract_rate.py",
     "addons/smart_construction_core/core_extension_relation_entry_policy.py",
@@ -137,7 +138,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = '5ce0a41815ce184afd2d2329a8e9f39965d8bc143802d73b7752322c2f1cf071'
+ASSEMBLED_CACHE_INPUTS_SHA256 = '596c8a199a235d4697ab47252af26e7693ca6443a3d22a7e0b31f2f7331e0ae8'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -356,7 +357,10 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
             f"{leaked} in {ASSEMBLED_CACHE_HANDLER}; compute record and permission "
             "state per request and reuse static structure only",
         )
-    expected_gate = "not runtime_record_id and cache_key and source_token and (not relation_search_projected)"
+    expected_gate = (
+        "not runtime_record_id and cache_key and source_token and "
+        "(not relation_search_projected) and (not relation_search_replay)"
+    )
     store_nodes = [
         node
         for node in ast.walk(tree)
@@ -384,7 +388,8 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
     if not shared_read_nodes:
         fail(errors, "the handler no longer performs the shared assembled-cache read")
     expected_read_gate = (
-        "not runtime_record_id and (not onchange_authorization) and (not is_create_request or "
+        "not runtime_record_id and (not onchange_authorization) and (not relation_search_replay) "
+        "and (not is_create_request or "
         "bool(str((base_params or {}).get('_create_defaults_fingerprint') or '').strip()))"
     )
     for node in shared_read_nodes:

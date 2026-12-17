@@ -16,6 +16,7 @@ from .native_relation_context import (
     RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
     SCOPE_KEYS, record_context, resolve_candidate_domain,
 )
+from .native_relation_search_scope import relation_search_replay, replay_for_model
 from .relation_action_authority import _entry_source, _relation_fields
 
 
@@ -265,6 +266,7 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         route = None
     primary = route[0] if route else None
     compiled = {}
+    replay = replay_for_model(parent.env, parent._name)
     for node in _relation_fields(contract):
         info = node.get("fieldInfo") or {}
         entry = info.get("relation_entry") or info.get("relationEntry") or {}
@@ -276,6 +278,9 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         model = entry.get("relation_model") or entry.get("model")
         if not native or native.comodel_name != model:
             continue
+        reference = {**source, "entry": primary}
+        if replay and reference != replay.source:
+            continue
         projected = True
         if action_id and primary is None:
             entry_key = "relation_entry" if "relation_entry" in info else "relationEntry"
@@ -283,7 +288,6 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
                 **dialog, "execution": {"available": False, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"},
             }}
             continue
-        reference = {**source, "entry": primary}
         spec = {"available": False, "reason_code": "RELATION_SEARCH_VIEW_UNAVAILABLE", "source": reference}
         try:
             raw_context = (node.get("attributes") or {}).get("context") or info.get("contextRaw")
@@ -311,10 +315,35 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
     return projected
 
 
+def restore_eager_relation_presentations(contract, *, model, build):
+    """Keep eager display for occurrences without a usable native search declaration."""
+    pending = [contract]
+    built = {}
+    while pending:
+        value = pending.pop()
+        if isinstance(value, list):
+            pending.extend(value)
+            continue
+        if not isinstance(value, dict):
+            continue
+        dialog = value.get("search_dialog")
+        if isinstance(dialog, dict) and dialog.get("presentation") == "deferred":
+            execution = dialog.get("execution") or {}
+            if execution.get("available") is not True:
+                target = value.get("relation_model") or value.get("model")
+                if target not in built:
+                    built[target] = build(target, model_name=model)
+                value["search_dialog"] = {**built[target], **({"execution": execution} if execution else {})}
+        pending.extend(value.values())
+
+
 def _request_spec(search):
-    if not isinstance(search, dict) or set(search) - {"source", "view_token", "filters", "group_by", "facets", "facet_values"}:
+    if not isinstance(search, dict) or set(search) - {
+        "source", "view_token", "filters", "group_by", "facets", "facet_values", "include_presentation",
+    }:
         raise RelationSearchError("RELATION_SEARCH_INVALID")
-    if not isinstance(search.get("source"), dict) or not isinstance(search.get("view_token"), str):
+    if (not isinstance(search.get("source"), dict) or not isinstance(search.get("view_token"), str)
+            or type(search.get("include_presentation", False)) is not bool):
         raise RelationSearchError("RELATION_SEARCH_INVALID")
     filters = search.get("filters", [])
     facets = search.get("facets", [])
@@ -358,7 +387,7 @@ def _select_filters(target, requested, definitions):
     return AND([OR(domains) for domains in groups.values()])
 
 
-def _load_source(handler, source, target_model, params, context):
+def _load_source(handler, source, target_model, params, context, *, include_presentation=False):
     from .native_relation_context import candidate_source
     from .project_context import record_in_business_scope
 
@@ -387,7 +416,11 @@ def _load_source(handler, source, target_model, params, context):
             if type(action) is not int or action < 1 or type(menu) is not int or menu < 0:
                 raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
             query.update(action_id=action, menu_id=menu, scene_key=native_relation_scene_key(handler.env, action, menu))
-    result = handler.execute_intent("ui.contract.v2", payload={"params": query}, context=context)
+    if include_presentation:
+        with relation_search_replay(handler.env, source):
+            result = handler.execute_intent("ui.contract.v2", payload={"params": query}, context=context)
+    else:
+        result = handler.execute_intent("ui.contract.v2", payload={"params": query}, context=context)
     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
     if isinstance(envelope, dict) and envelope.get("ok") is True:
         contract = envelope.get("data") or {}
@@ -402,7 +435,9 @@ def _load_source(handler, source, target_model, params, context):
 
 def prepare_relation_search(handler, model, search, params, context):
     filters, group, facet_ids, facet_values = _request_spec(search)
-    contract, parent, node, entry, spec = _load_source(handler, search["source"], model, params, context)
+    contract, parent, node, entry, spec = _load_source(
+        handler, search["source"], model, params, context, include_presentation=search.get("include_presentation", False),
+    )
     if spec.get("reason_code") == RELATION_DRAFT_CONTEXT_REQUIRED:
         raise NativeRelationDraftContextRequired("missing parent draft field values")
     if search["view_token"] != spec.get("view_token"):
@@ -418,7 +453,24 @@ def prepare_relation_search(handler, model, search, params, context):
     domain = AND([resolve_candidate_domain(parent, search["source"]["field"], node.get("domain")),
                   entry.get("domain") or [], _select_filters(target, filters, definitions),
                   _select_facets(target, facets, facet_values)])
-    return target, domain, groups[group]["field"] if group else None, [facets[key] for key in facet_ids]
+    presentation = None
+    if search.get("include_presentation"):
+        dialog = entry.get("search_dialog") or {}
+        columns, fields, limit = (dialog.get(key) for key in ("columns", "read_fields", "limit"))
+        if (
+            not isinstance(columns, list) or not columns
+            or not isinstance(fields, list) or "id" not in fields
+            or not all(isinstance(name, str) and name.strip() == name and name for name in fields)
+            or not all(
+                isinstance(column, dict) and column.get("name") in fields
+                and isinstance(column.get("label"), str) and column["label"].strip()
+                for column in columns
+            )
+            or type(limit) is not int or limit < 1
+        ):
+            raise RelationSearchError("RELATION_SEARCH_PRESENTATION_UNAVAILABLE")
+        presentation = dialog
+    return target, domain, groups[group]["field"] if group else None, [facets[key] for key in facet_ids], presentation
 
 
 def _select_facets(target, facets, selected):

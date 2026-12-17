@@ -3362,6 +3362,7 @@ class PageAssembler:
         relation_cache_key="",
         request_context=None,
         carrier=None,
+        defer_relation_search_presentation=False,
     ):
         fields = data.get("fields") if isinstance(data, dict) else None
         if not isinstance(fields, dict) or not fields:
@@ -3403,6 +3404,11 @@ class PageAssembler:
             layout_relation_overrides=layout_relation_overrides,
         )
         dialog_required_fields = demand_declaration["dialog_required_fields"]
+        from odoo.addons.smart_core.core.native_relation_search_scope import relation_search_replay_field
+
+        replay_field = relation_search_replay_field(self.env, model_name)
+        if replay_field is not None:
+            dialog_required_fields = dialog_required_fields & {replay_field}
         relation_demand_ready_at = time.monotonic()
         relation_facts = carrier.relation_facts(self.env) if carrier is not None else None
         model_access, inline_creates = relation_facts or (None, None)
@@ -3454,6 +3460,11 @@ class PageAssembler:
                     model_access=model_access,
                     inline_creates=inline_creates,
                     scene_rows=scene_rows,
+                    defer_search_presentation=(
+                        defer_relation_search_presentation
+                        and desc.get("type") == "many2one"
+                        and str(field_name) not in hierarchy_dialog_fields
+                    ),
                     include_search_dialog=(
                         str(field_name) in hierarchy_dialog_fields
                         or (
@@ -3710,6 +3721,7 @@ class PageAssembler:
         inline_creates=None,
         scene_rows=None,
         include_search_dialog=True,
+        defer_search_presentation=False,
     ):
         entry = dict(base_entry or {})
         relation = str(descriptor.get("relation") or "").strip()
@@ -3924,7 +3936,9 @@ class PageAssembler:
         # 不可读的关系目标没有可消费的搜索弹窗：前端在打开弹窗前先判 can_read，
         # 层级策略也在 can_read 为假时直接跳过；依旧不下发空结构蒙混通过。
         search_dialog = None
-        if include_search_dialog and can_read:
+        if include_search_dialog and can_read and defer_search_presentation:
+            search_dialog = {"presentation": "deferred"}
+        elif include_search_dialog and can_read:
             search_dialog_cache_key = ("search_dialog", relation, model_name)
             search_dialog = projection_cache.get(search_dialog_cache_key)
             if not isinstance(search_dialog, dict):

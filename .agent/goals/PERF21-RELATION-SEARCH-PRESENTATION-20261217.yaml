@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF21-RELATION-SEARCH-PRESENTATION-20261217
+  title: Deliver relation presentation and records under the same live authorization
+  status: active
+  formal_product_layer: P0
+  supporting_layers: [P4]
+  layer_target: Native relation search protocol and consumption
+  module: [smart_core, frontend]
+  standard_vs_user_specific: platform
+  baseline:
+    branch: fix/perf19-full-contract-delivery-pass-20261217
+    full_sha: 2e899fd671d2565d8f3bc3f142743a7164135e55
+  objective: Return the authorized presentation and its first search rows in one call.
+  exclusions: [full release, merge, deployment, gate changes]

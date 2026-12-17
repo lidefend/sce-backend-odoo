@@ -431,14 +431,23 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     relationSearchDialog.controls = controls;
     if (controls?.reasonCode === relationDraftRequired) throw new Error(relationSavedParentMessage);
     const request = controls && buildRelationSearchRequest(controls, selection);
-    const limit = relationSearchLimit(dialog);
+    const deferred = dialog.presentation === 'deferred';
+    if (deferred && !request) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'relation_entry.search_dialog.execution',
+        requiredDeclarationLayer: 'P0:smart_core:native_relation_search',
+      }, '延后交付的关系弹窗缺少已声明的搜索能力。');
+    }
     const listed = await listContractFormRecords({
       model,
-      fields: relationSearchReadFields(columns, dialog),
-      limit,
+      ...(deferred ? {} : {
+        fields: relationSearchReadFields(columns, dialog),
+        limit: relationSearchLimit(dialog),
+      }),
       context,
       ...(request ? {
-        relation_search: request,
+        relation_search: deferred ? { ...request, include_presentation: true } : request,
         ...(request.group_by ? {
           group_offset: selection.groupOffset,
           group_page_offsets: selection.rowOffsets,
@@ -447,6 +456,15 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       search_term: keyword.trim() || undefined,
       silentErrors: true,
     });
+    if (deferred) {
+      const presentation = listed.relation_presentation || {};
+      const resolvedColumns = relationSearchColumnsFromContract(presentation);
+      relationSearchReadFields(resolvedColumns, presentation);
+      return {
+        ...readRelationSearchResult(listed, resolvedColumns, Boolean(request?.group_by), controls),
+        presentationColumns: resolvedColumns,
+      };
+    }
     return readRelationSearchResult(listed, columns, Boolean(request?.group_by), controls);
   }
 
@@ -475,7 +493,8 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       readCreateMode: searchCreateMode,
       loadColumns: async () => {
         const source = relationSearchSource(fieldName, occurrenceKey);
-        return source ? relationSearchColumnsFromContract(source.dialog) : [];
+        if (!source || source.dialog.presentation === 'deferred') return [];
+        return relationSearchColumnsFromContract(source.dialog);
       },
       runSearch: runRelationSearch,
     });
