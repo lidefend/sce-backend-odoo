@@ -15,6 +15,7 @@ import {
   pageContractQueryHasLegacyIdentity,
   resolvePageContractRenderKind,
   resolveScenePageKey,
+  resolveSceneRendererWarmHint,
   sanitizePageContractQuery,
   sceneContractActionIdentity,
   type PageContractBootstrap,
@@ -47,6 +48,17 @@ assert.equal(resolveScenePageKey('/p/projects.list?x=1'), 'projects.list');
 assert.equal(resolvePageContractRenderKind('form'), 'form');
 assert.equal(resolvePageContractRenderKind('tree'), 'collection');
 assert.equal(resolvePageContractRenderKind('unsupported'), null);
+assert.equal(resolveSceneRendererWarmHint(buildPageRouteTarget('projects.list', {
+  render_profile: 'create', view_mode: 'tree',
+}).query), 'form', 'a new record warms Form after stripping inherited collection preferences');
+for (const render_profile of ['create', 'edit', 'readonly']) {
+  assert.equal(resolveSceneRendererWarmHint({ render_profile, view_mode: 'tree' }), 'form');
+}
+assert.equal(resolveSceneRendererWarmHint({ record_id: 'new', render_profile: ['create'] }), 'form');
+assert.equal(resolveSceneRendererWarmHint({ record_id: '7', view_mode: 'list' }), 'form');
+assert.equal(resolvePageContractRenderKind(resolveSceneRendererWarmHint({ view_mode: 'list' })), 'collection');
+assert.equal(resolvePageContractRenderKind(resolveSceneRendererWarmHint({ view_mode: 'kanban' })), 'collection');
+assert.equal(resolvePageContractRenderKind(resolveSceneRendererWarmHint({})), null);
 assert.deepEqual(
   buildPageRouteTarget('projects.list', {
     record_id: '7',
