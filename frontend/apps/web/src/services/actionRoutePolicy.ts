@@ -54,8 +54,7 @@ export function isAuthorizedSceneSurfaceRoute(
   route: { path: string; meta: { sceneKey?: unknown } },
 ): boolean {
   const declared = declaredEntryTarget(action);
-  return action.action_id === 0
-    && declared?.type === 'scene'
+  return declared?.type === 'scene'
     && declared.route === route.path
     && typeof declared.scene_key === 'string'
     && declared.scene_key === route.meta.sceneKey;

@@ -43,6 +43,7 @@ import {
   matrixSucceeded,
   negativePlanByCandidate,
   observedContractIdentity,
+  releasedEntryMatchesUrl,
   runtimeRoleSceneTarget,
   sceneNavigationMatchesUrl,
   sceneBehaviour,
@@ -607,11 +608,10 @@ async function navigateEntry(page, navTarget) {
     await toggle.click();
     await child.waitFor({ state: 'visible', timeout: 5000 });
   }
-  await leaf.waitFor({ state: 'visible', timeout: 5000 });
-  await leaf.click();
-  await page.waitForURL((url) => url.href === target.href || url.pathname === target.pathname, {
-    timeout: 10000,
-  }).catch(() => {});
+  await leaf.locator('.navigation-node__label').click({ timeout: 5000 });
+  const matchesTarget = (url) => releasedEntryMatchesUrl(navTarget, target, url);
+  await page.waitForURL(matchesTarget, { timeout: 10000 });
+  return matchesTarget;
 }
 
 async function awaitEntrySurface(page) {
@@ -907,7 +907,7 @@ async function runEntry(page, state, row, behaviour, sessionCompany) {
     };
   }
   const assertions = {
-    entry_navigation: 'passed',
+    entry_navigation: 'not_run',
     presentation: 'not_run',
     collection: 'not_run',
     detail: 'not_run',
@@ -918,9 +918,13 @@ async function runEntry(page, state, row, behaviour, sessionCompany) {
   const contractBaseline = state.contracts.length;
   const responseBaseline = state.responseFailures.length;
   trace('entry-navigate', { entry: entryKey, route: navTarget.route });
-  await navigateEntry(page, navTarget);
+  const matchesTarget = await navigateEntry(page, navTarget);
   trace('entry-navigation-loaded', { entry: entryKey, url: page.url() });
   const settled = await awaitEntrySurface(page);
+  if (!matchesTarget(new URL(page.url()))) {
+    throw new Error(`${entryKey}: navigation settled on ${new URL(page.url()).pathname} instead of ${navTarget.route}`);
+  }
+  assertions.entry_navigation = 'passed';
   trace('entry-surface-settled', {
     entry: entryKey,
     presentation: settled.detected?.presentation || null,

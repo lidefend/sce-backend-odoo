@@ -84,6 +84,7 @@
       "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
       "docs/ops/iterations/scene_first_release_commit_inventory_20261217.csv",
       "docs/ops/iterations/scene_first_release_integration_20261217.md",
+      "docs/product/frontend_business_entry_acceptance_v1.csv",
       "docs/product/product_scenario_organization_v1.md",
       "frontend/apps/web/scripts/action_surface_renderer_registry_test.ts",
       "frontend/apps/web/scripts/admin_close_01_management_browser.mjs",
@@ -104,6 +105,9 @@
       "scripts/test/test.sh",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+      "scripts/verify/business_entry_matrix_browser.mjs",
+      "scripts/verify/business_entry_matrix_model.mjs",
+      "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
       "scripts/verify/business_entry_ownership_guard.py",
       "scripts/verify/capability_maturity_evidence.py",
       "scripts/verify/data_scope_declarations.json",
@@ -124,7 +128,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Verify the descriptor baseline with published Scene facts and complete exact-head Draft integration checks; edition maturity and Practice evidence remain separate.",
+    "next_exact_step": "Verify the designed Scene entry and exact published navigation matrix on the current Draft. First-release Practice and edition maturity still require runtime evidence.",
     "supporting_layers": [
       "P1",
       "P4"

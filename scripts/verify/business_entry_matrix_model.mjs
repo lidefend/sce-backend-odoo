@@ -229,6 +229,23 @@ export function declaredRowSceneNavigation(contracts, actionId, rowId) {
   return null;
 }
 
+export function releasedEntryMatchesUrl(navigation, target, url) {
+  const sceneKey = String(navigation.scene_key || '').trim();
+  const sceneSuffix = `/s/${encodeURIComponent(sceneKey)}`;
+  const pagePath = navigation.entry_target_type === 'scene'
+    && sceneKey
+    && target.pathname.endsWith(sceneSuffix)
+    ? `${target.pathname.slice(0, -sceneSuffix.length)}/p/${encodeURIComponent(sceneKey)}`
+    : null;
+  return url.origin === target.origin
+    && (url.pathname === target.pathname || url.pathname === pagePath)
+    && [...new Set(target.searchParams.keys())].every((name) => {
+      const expected = target.searchParams.getAll(name);
+      const actual = url.searchParams.getAll(name);
+      return expected.length === actual.length && expected.every((value, index) => actual[index] === value);
+    });
+}
+
 export function sceneNavigationMatchesUrl(navigation, rawUrl, baseUrl = '') {
   try {
     const url = new URL(rawUrl);

@@ -452,7 +452,10 @@ const homeSurface = { path: '/s/workspace.home', meta: { sceneKey: 'workspace.ho
 assert.equal(isAuthorizedSceneSurfaceRoute(roleHome, homeSurface), true);
 assert.equal(isAuthorizedSceneSurfaceRoute(roleHome, { ...homeSurface, meta: {} }), false);
 assert.equal(isAuthorizedSceneSurfaceRoute(roleHome, { ...homeSurface, path: '/s/my_work.workspace' }), false);
-assert.equal(isAuthorizedSceneSurfaceRoute({ ...roleHome, action_id: 679 }, homeSurface), false);
+const actionBackedHome = { ...roleHome, action_id: 679 };
+assert.equal(isAuthorizedSceneSurfaceRoute(actionBackedHome, homeSurface), true);
+assert.equal(isAuthorizedSceneSurfaceRoute(actionBackedHome, { ...homeSurface, meta: {} }), false);
+assert.equal(isAuthorizedSceneSurfaceRoute(actionBackedHome, { ...homeSurface, path: '/s/my_work.workspace' }), false);
 
 // An actionless role-home row without any declared target stays rejected, so the
 // admission cannot be widened into "any menu id is authorized".

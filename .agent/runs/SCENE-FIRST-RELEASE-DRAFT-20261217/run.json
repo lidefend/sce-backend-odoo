@@ -57,6 +57,7 @@
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "docs/ops/iterations/scene_first_release_commit_inventory_20261217.csv",
     "docs/ops/iterations/scene_first_release_integration_20261217.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
     "docs/product/product_scenario_organization_v1.md",
     "frontend/apps/web/scripts/action_surface_renderer_registry_test.ts",
     "frontend/apps/web/scripts/admin_close_01_management_browser.mjs",
@@ -77,6 +78,9 @@
     "scripts/test/test.sh",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/business_entry_matrix_browser.mjs",
+    "scripts/verify/business_entry_matrix_model.mjs",
+    "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
     "scripts/verify/business_entry_ownership_guard.py",
     "scripts/verify/capability_maturity_evidence.py",
     "scripts/verify/data_scope_declarations.json",
@@ -92,8 +96,8 @@
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
-    "kind": "runtime",
-    "authority": "Disposable worktree-scoped local.test.test via the registered descriptor conformance target; published Scene snapshots are synthetic fixtures."
+    "kind": "offline",
+    "authority": "Existing frontend authority and business-entry matrix unit targets; no application server or database."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -182,13 +186,33 @@
         "make/frontend.mk"
       ],
       "kind": "runtime"
+    },
+    "released_scene_entry_matrix": {
+      "target": "verify.frontend.business_entry.evidence_scope.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "scripts/verify/business_entry_matrix_browser.mjs",
+        "scripts/verify/business_entry_matrix_model.mjs",
+        "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+        "make/frontend.mk"
+      ]
+    },
+    "designed_scene_entry": {
+      "target": "verify.nav.pro01r.route_authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/apps/web/scripts/route_authority_guard_test.ts",
+        "make/runtime_ops.mk"
+      ]
     }
   },
   "blockers": [
     "Batch eight passed installed facts and related frontend type and semantic checks at f938ce107.",
     "Edition maturity still needs controlled business evidence and the existing runtime release gates."
   ],
-  "next_exact_step": "Verify the descriptor baseline with published Scene facts and complete exact-head Draft integration checks; edition maturity and Practice evidence remain separate.",
+  "next_exact_step": "Verify the designed Scene entry and exact published navigation matrix on the current Draft. First-release Practice and edition maturity still require runtime evidence.",
   "id": "SCENE-FIRST-RELEASE-DRAFT-20261217",
   "branch": "audit/scene-first-release-draft-20261217",
   "status": "active",
