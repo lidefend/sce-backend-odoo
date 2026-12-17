@@ -47,6 +47,7 @@
     "frontend/apps/web/scripts/bootstrap_inventory_policy_test.mjs",
     "scripts/audit/approval_authority_audit.py",
     "scripts/audit/test_approval_authority_audit.py",
+    "scripts/ci/personal_data_false_positives.json",
     "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
