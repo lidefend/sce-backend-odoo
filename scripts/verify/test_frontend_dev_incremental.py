@@ -3263,6 +3263,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                      "verify.unified_page_contract.v2.stable_projection"],
                 )
 
+    def test_workbench_guard_maps_to_its_existing_executor(self) -> None:
+        targets = incremental.select_iteration_targets(
+            ["scripts/verify/product_workbench_wave1_guard.py"],
+        )
+        self.assertIn("verify.product.workbench.wave1.guard", targets)
+
     def test_backend_security_guard_selects_its_own_tests(self) -> None:
         for path in ("scripts/verify/github_actions_security_guard.py",
                      "scripts/verify/test_github_actions_security_guard.py"):
@@ -4497,6 +4503,27 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/ops/test_pr_review_submit.py"]),
             ["verify.pr.review.unit"],
         )
+
+    def test_release_acceptance_evidence_uses_the_existing_maturity_suite(self) -> None:
+        for path in (
+            "addons/smart_construction_core/data/capability_acceptance_contracts_v1.json",
+            "scripts/verify/capability_maturity_evidence.py",
+            "scripts/verify/test_capability_maturity_evidence.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), ["verify.capability.maturity.unit"])
+
+    def test_release_readiness_files_select_their_own_checks(self) -> None:
+        for path, target in (
+            ("docs/architecture/backend_business_model_ownership_specs_v1.json",
+             "verify.product.business_entry.ownership.guard"),
+            ("scripts/verify/test_business_entry_ownership_guard.py",
+             "verify.product.business_entry.ownership.guard"),
+            ("scripts/verify/product_cost_center_wave1_guard.py", "verify.product.cost_center.wave1.guard"),
+            ("scripts/verify/product_project_center_wave1_guard.py", "verify.product.project_center.wave1.guard"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), [target])
 
     def test_path_ownership_and_agent_files_route_to_their_own_checks(self) -> None:
         self.assertEqual(

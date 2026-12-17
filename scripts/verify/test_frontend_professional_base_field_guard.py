@@ -120,6 +120,16 @@ class ProfessionalBaseFieldGuardTest(unittest.TestCase):
 
         self.assertTrue(any("professional text field does not pass through" in failure for failure in validate(source)))
 
+    def test_input_required_must_reach_the_native_control(self):
+        def source(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("ProfessionalBaseFieldControl.vue"):
+                prefix, branch = value.split("<ScInput", 1)
+                return prefix + "<ScInput" + branch.replace(':required="field.required"', ':aria-required="field.required"', 1)
+            return value
+
+        self.assertTrue(any("native control" in failure for failure in validate(source)))
+
     def test_number_field_branch_must_pass_error_association(self):
         def source(path):
             value = (ROOT / path).read_text(encoding="utf-8")

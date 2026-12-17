@@ -56,7 +56,7 @@ function equal(actual, expected, label) {
 }
 
 function verifyCollectionContextNavigation() {
-  const { collectionRouteAfterContextChange, holdRouteForContextNavigation, routeContextNavigationPending } =
+  const { collectionRouteAfterContextChange, holdRouteForContextNavigation, routeContextNavigationPending, routeRequiresScopeExit } =
     loadTs('./routeContextNavigation');
   const collection = {
     name: 'page', path: '/p/list', hash: '#records',
@@ -72,6 +72,11 @@ function verifyCollectionContextNavigation() {
     'context pagination reset does not replace a record route');
   equal(collectionRouteAfterContextChange({ ...collection, query: { render_profile: 'create' } }), undefined,
     'context pagination reset does not replace a create draft route');
+  equal(routeRequiresScopeExit(collection), false, 'collection stays open on company change');
+  for (const query of [{ record_id: '41' }, { render_profile: 'create' }, { render_profile: 'edit' },
+    { render_profile: 'readonly' }, { view_mode: 'form' }]) {
+    equal(routeRequiresScopeExit({ ...collection, query }), true, 'form leaves before company or operation scope changes');
+  }
   const first = holdRouteForContextNavigation();
   const second = holdRouteForContextNavigation();
   first();

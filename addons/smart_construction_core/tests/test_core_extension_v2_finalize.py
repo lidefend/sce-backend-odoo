@@ -430,7 +430,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
         self.assertTrue(default_arch.xpath("//field[@name='contract_ids']"))
         self.assertTrue(default_arch.xpath("//field[@name='document_ids']"))
 
-    def test_project_dashboard_keeps_aggregates_under_readonly_form_capabilities(self):
+    def test_project_dashboard_keeps_aggregates_with_permission_based_editing(self):
         action = self.env.ref("smart_construction_core.action_project_dashboard")
         dashboard_kanban = self.env.ref(
             "smart_construction_core.view_project_project_kanban_dashboard"
@@ -452,13 +452,12 @@ class TestCoreExtensionV2Finalize(TransactionCase):
         arch = dashboard_form._get_combined_arch()
         if isinstance(arch, (str, bytes)):
             arch = etree.fromstring(arch)
-        # The presentation view must stay capability-neutral: the dashboard's
-        # read-only intent is declared on the entry and consumed from there.
+        # The view stays capability-neutral and record editing follows permissions.
         for attribute in ("create", "edit", "delete", "duplicate"):
             self.assertNotIn(arch.get(attribute), ("0", "false", "False"), attribute)
         denial = safe_eval(action.context or "{}", {"context": {}})
         self.assertIs(denial.get("create"), False)
-        self.assertIs(denial.get("edit"), False)
+        self.assertNotIn("edit", denial)
         self.assertIs(denial.get("delete"), False)
         self.assertIs(denial.get("no_duplicate"), True)
         for field_name in ("tender_bid_ids", "contract_ids", "document_ids"):
@@ -495,25 +494,20 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             {**params, "subject": "action"},
         )
         self.assertEqual(source["view_id"], dashboard_form.id, source.get("view_ids_by_type"))
-        # The dashboard's read-only capability is owned by the entry declaration
-        # (asserted above) and consumed into the effective projection; the
-        # presentation view stays capability-neutral, so its own view-level
-        # defaults are deliberately not asserted as the authority here.
         result = handler.handle(params)
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         self.assertTrue(envelope.get("ok", True), envelope)
         contract = envelope["data"]
         global_status = contract["statusContract"]["globalStatus"]
-        self.assertEqual(global_status["effectiveRenderProfile"], "readonly", global_status)
-        self.assertEqual(global_status["pageAuth"], "read", global_status)
-        # The declared entry denies every mutating operation and the consumed
-        # effective projection follows it, which is the read-only authority the
-        # presentation view must not be.
+        self.assertEqual(global_status["effectiveRenderProfile"], "edit", global_status)
+        self.assertEqual(global_status["pageAuth"], "edit", global_status)
         entry_capabilities = global_status["entryCapabilities"]
-        for operation in ("create", "write", "unlink", "duplicate"):
+        for operation in ("create", "unlink", "duplicate"):
             self.assertIs(entry_capabilities[operation], False, (operation, entry_capabilities))
             self.assertIs(global_status["effectiveRecordCapabilities"][operation], False,
                           (operation, global_status["effectiveRecordCapabilities"]))
+        self.assertIs(entry_capabilities["write"], True, entry_capabilities)
+        self.assertIs(global_status["effectiveRecordCapabilities"]["write"], True, global_status)
 
         projected_subviews = set()
 
@@ -538,7 +532,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             <= projected_subviews,
             projected_subviews,
         )
-        self.assertNotIn(
+        self.assertIn(
             "form.save",
             {
                 row.get("actionId")

@@ -333,7 +333,9 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             "menu_id": 42,
         })
         readonly_source = deepcopy(source)
-        readonly_source["views"]["form"]["capabilities"]["modelRights"]["write"] = False
+        # The current collection authority denies write even though the
+        # supplied form model capabilities still declare it.
+        readonly_source["permissions"]["write"] = False
         readonly_contract = assembler.assemble_unified_page_contract_v2(
             readonly_source,
             source_type="ui.contract",
@@ -345,6 +347,9 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             for row in readonly_contract["actionContract"]["actionRuleList"]
             if row.get("sourceWidgetId") == "page.row"
         )
+        global_status = readonly_contract["statusContract"]["globalStatus"]
+        self.assertIs(global_status["modelRights"]["write"], True)
+        self.assertIs(global_status["effectiveRecordCapabilities"]["write"], False)
         self.assertIs(readonly_target["record_entry"]["model_write_authority"], False)
 
         for wire in (contract, readonly_contract):

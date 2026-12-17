@@ -65,6 +65,7 @@
               :primary-facts="cardFacts(row, primaryMetaFields)"
               :secondary-facts="cardFacts(row, secondaryMetaFields)"
               open-label="打开记录"
+              :disabled="recordOpenAvailable === false"
               @open="handleCard(row)"
             />
         </CollectionKanbanLane>
@@ -125,6 +126,7 @@ const props = defineProps<{
   titleField: string;
   onReload: () => void;
   onCardClick: (row: Record<string, unknown>) => void;
+  recordOpenAvailable?: boolean;
   subtitle: string;
   statusLabel: string;
   pageMode?: string;

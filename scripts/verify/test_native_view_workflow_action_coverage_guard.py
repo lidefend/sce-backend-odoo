@@ -831,19 +831,29 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
     def test_project_actions_keep_approval_and_lifecycle_separate(self):
         for approved, pending, reviewer, expected in (
             (False, False, False, {'action_sc_submit', 'action_sc_close'}),
-            (True, False, False, {'action_sc_start', 'action_sc_close'}),
+            (True, False, False, {'action_sc_start', 'action_sc_pause', 'action_sc_close'}),
             (False, True, False, {'action_sc_close'}),
             (False, True, True, {'validate_tier', 'reject_tier', 'action_sc_close'}),
         ):
+            # This fixture invokes the action projection directly. Supply the
+            # native lifecycle blocker that describe_record normally collects.
+            pause_blocker = {
+                'blocking': True,
+                'actionKeys': ['pause'],
+                'reasonCode': 'PROJECT_INITIATION_NOT_APPROVED',
+                'message': '项目立项尚未审批通过',
+            }
             actions = self._general_contract_actions('draft', model='project.project',
+                evidence_gate=[] if approved else [pause_blocker],
                 approval_phase='pending' if pending else 'none', can_review=reviewer,
                 record_fields={'sc_approval_state': 'approved' if approved else 'draft', 'validation_status': 'pending' if pending else 'no'})
             self.assertEqual({a['method'] for a in actions if a['enabled']}, expected)
             disabled = {row['key']: row for row in actions if not row['enabled']}
-            expected_disabled = ({'activate'} if not approved else set()) | ({'submit'} if approved or pending else set())
+            expected_disabled = ({'activate', 'pause'} if not approved else set()) | ({'submit'} if approved or pending else set())
             self.assertEqual(set(disabled), expected_disabled)
             for key, row in disabled.items():
-                denial = load_profiles()['project.project']['action_domain_denials'][key]
+                denial = (pause_blocker if key == 'pause' else
+                          load_profiles()['project.project']['action_domain_denials'][key])
                 self.assertEqual(row['reason_code'], denial['reasonCode'])
                 self.assertEqual(row['blocked_message'], denial['message'])
                 self.assertEqual(row['action_semantics']['executor'], 'contract.action')

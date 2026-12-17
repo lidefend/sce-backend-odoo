@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v281"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v284"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -4223,6 +4223,10 @@ class UiContractV2Handler(BaseIntentHandler):
             return self._err(400, f"{limit_error} 无效")
         entry_timings: dict[str, float] = {}
         declaration = self._scene_declaration(scene_key, entry_timings)
+        if not declaration:
+            denied = self._err(403, "当前发布范围未授权该场景")
+            denied.error.update(reason_code=REASON_SCENE_TARGET_NOT_AUTHORIZED)
+            return denied
         declaration_ready_at = time.monotonic()
         native_params, target_error = self._resolve_scene_native_request(
             declaration,
@@ -4513,12 +4517,9 @@ class UiContractV2Handler(BaseIntentHandler):
             direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
-        if requested_form_only:
-            if requested_view_type != "form":
-                raise ValueError("create source requires an explicit form view")
-            dispatcher = ActionDispatcher(env, su_env, requested_form_only=True)
-        else:
-            dispatcher = ActionDispatcher(env, su_env)
+        if requested_form_only and requested_view_type != "form":
+            raise ValueError("create source requires an explicit form view")
+        dispatcher = ActionDispatcher(env, su_env, requested_form_only=requested_form_only)
         result = dispatcher.dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
             raise ValueError("native surface projection returned an invalid source payload")

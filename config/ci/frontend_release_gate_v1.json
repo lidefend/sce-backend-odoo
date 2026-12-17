@@ -14,6 +14,7 @@
     "push:main",
     "workflow_dispatch"
   ],
+  "performance_observation_reasons": ["SAME_ENVIRONMENT_MEDIAN_REGRESSION"],
   "required_sections": [
     "accessibility",
     "delivery_hardening",

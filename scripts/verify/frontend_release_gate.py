@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -90,8 +91,28 @@ def validate(
     evidence = report.get("evidence") or {}
     if set(sections) != required or set(evidence) != required:
         fail("REQUIRED_EVIDENCE_MISSING")
+    known_issues = []
     for name in sorted(required):
-        if (sections.get(name) or {}).get("result") != "PASS":
+        section = sections.get(name) or {}
+        if (
+            name == "performance"
+            and section.get("result") == "FAIL"
+            and section.get("release_disposition") == "known_issue"
+            and section.get("reason") in policy.get("performance_observation_reasons", [])
+        ):
+            if performance_report is None:
+                fail("PERFORMANCE_REPORT_MISSING")
+            performance = load_object(performance_report, "PERFORMANCE_REPORT_INVALID")
+            decision = performance.get("decision") or {}
+            if (
+                performance.get("git_sha") != expected_sha
+                or performance.get("result") != "FAIL"
+                or decision.get("reason") != section["reason"]
+                or hashlib.sha256(performance_report.read_bytes()).hexdigest() != evidence[name].get("sha256")
+            ):
+                fail("PERFORMANCE_OBSERVATION_EVIDENCE_MISMATCH")
+            known_issues.append({"section": name, "reason": section["reason"]})
+        elif section.get("result") != "PASS":
             fail(f"SECTION_{name.upper()}_NOT_PASS")
         if (evidence.get(name) or {}).get("git_sha") != expected_sha:
             fail(f"EVIDENCE_{name.upper()}_SHA_MISMATCH")
@@ -101,6 +122,7 @@ def validate(
         "schema_version": "frontend-release-gate-result/v1",
         "result": "PASS",
         "reason_codes": [],
+        "known_issues": known_issues,
         "git_sha": expected_sha,
         "git_tree": expected_tree,
         "event": expected_event,

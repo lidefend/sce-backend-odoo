@@ -428,7 +428,7 @@
     </record>
 
     <record id="action_project_dashboard" model="ir.actions.act_window">
-        <field name="name">项目驾驶舱</field>
+        <field name="name">项目驾驶仓</field>
         <field name="res_model">project.project</field>
         <field name="view_mode">kanban,tree,form</field>
         <field name="view_id" ref="view_project_project_kanban_dashboard"/>

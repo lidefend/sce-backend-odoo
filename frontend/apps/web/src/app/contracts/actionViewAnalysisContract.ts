@@ -5,6 +5,7 @@ type Dict = Record<string, unknown>;
 export type AnalysisViewType = 'pivot' | 'graph';
 export type AnalysisField = { name: string; label: string; axis: string; fieldType: string; selection: unknown };
 export type AnalysisRow = Dict & { __key: string; __label: string };
+type AnalysisRecordScope = { total: number | null; offset: number };
 
 export type AnalysisSurfaceModel = {
   ok: boolean;
@@ -70,6 +71,7 @@ export function resolveAnalysisSurfaceModelFromProfile(
   profileRaw: unknown,
   viewType: AnalysisViewType,
   records: Dict[],
+  scope: AnalysisRecordScope,
 ): AnalysisSurfaceModel {
   const profile = asDict(profileRaw);
   const authority = asDict(profile.sourceAuthority);
@@ -87,9 +89,13 @@ export function resolveAnalysisSurfaceModelFromProfile(
   const metadataOk = [...dimensions, ...measures].every(validMetadata)
     && Array.isArray(profile.dimensions) && dimensions.length === profile.dimensions.length
     && Array.isArray(profile.measures) && measures.length === profile.measures.length;
+  const scopeComplete = scope.offset === 0 && scope.total === records.length;
+  const expectedFields = [...dimensions, ...measures].map(field => field.name);
+  const recordsComplete = records.every(record => expectedFields.every(field => Object.hasOwn(record, field)));
   let valuesOk = true;
   const grouped = new Map<string, AnalysisRow>();
-  records.forEach((record) => {
+  const completeRecords = scopeComplete && recordsComplete ? records : [];
+  completeRecords.forEach((record) => {
     const dimensionValues = dimensions.map((field) => displayValue(record[field.name], field));
     if (dimensionValues.some((value) => value === '')) valuesOk = false;
     const key = JSON.stringify(dimensions.map((field) => {
@@ -106,14 +112,17 @@ export function resolveAnalysisSurfaceModelFromProfile(
     grouped.set(key, current);
   });
   const profilePresent = Object.keys(profile).length > 0;
-  const ok = profilePresent && authorityOk && dimensions.length > 0 && metadataOk && valuesOk;
+  const ok = profilePresent && authorityOk && dimensions.length > 0 && metadataOk
+    && scopeComplete && recordsComplete && valuesOk;
   return {
     ok,
     reasonCode: !profilePresent ? 'ANALYSIS_PROFILE_MISSING'
       : !authorityOk ? 'ANALYSIS_SOURCE_AUTHORITY_MISSING'
         : !dimensions.length ? 'ANALYSIS_DIMENSIONS_MISSING'
           : !metadataOk ? 'ANALYSIS_FIELD_METADATA_INVALID'
-            : !valuesOk ? 'ANALYSIS_SELECTION_VALUE_UNDECLARED' : '',
+            : !scopeComplete ? 'ANALYSIS_DATA_INCOMPLETE'
+              : !recordsComplete ? 'ANALYSIS_RECORD_FIELDS_MISSING'
+                : !valuesOk ? 'ANALYSIS_SELECTION_VALUE_UNDECLARED' : '',
     viewType,
     measures,
     dimensions,
@@ -127,11 +136,13 @@ export function resolveAnalysisSurfaceModel(
   contract: unknown,
   viewType: AnalysisViewType,
   records: Dict[],
+  scope: AnalysisRecordScope,
 ): AnalysisSurfaceModel {
   const v2 = resolveUnifiedPageContractV2(contract);
   return resolveAnalysisSurfaceModelFromProfile(
     viewType === 'pivot' ? v2?.layoutContract?.pivotProfile : v2?.layoutContract?.graphProfile,
     viewType,
     records,
+    scope,
   );
 }

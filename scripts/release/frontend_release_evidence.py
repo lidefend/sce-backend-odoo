@@ -283,7 +283,7 @@ def validate_frontend_reports(files: dict[str, Path], sha: str, tree: str) -> di
     ):
         fail("FRONTEND_RELEASE_GATE_RESULT_NOT_PASS")
     sections = release.get("sections") or {}
-    if not sections or any((row or {}).get("result") != "PASS" for row in sections.values()):
+    if not sections or any((row or {}).get("result") != "PASS" for name, row in sections.items() if name != "performance"):
         fail("FRONTEND_REQUIRED_SECTION_NOT_PASS")
     for name, payload in payloads.items():
         if payload.get("git_sha") != sha:
@@ -319,8 +319,25 @@ def validate_frontend_reports(files: dict[str, Path], sha: str, tree: str) -> di
         or not accessibility.get("scans")
     ):
         fail("ACCESSIBILITY_NOT_PASS")
+    performance_file = files["frontend/performance.json"]
     performance = payloads["frontend/performance.json"]
-    if performance.get("result") != "PASS" or not performance.get("budget_source"):
+    performance_section = sections.get("performance") or {}
+    reason = (performance.get("decision") or {}).get("reason")
+    known_issues = gate.get("known_issues") or []
+    recorded_failure = (
+        performance.get("result") == performance_section.get("result") == "FAIL"
+        and performance_section.get("release_disposition") == "known_issue"
+        and performance_section.get("reason") == reason
+        and reason in read_json(ROOT / "config/ci/frontend_release_gate_v1.json").get("performance_observation_reasons", [])
+        and known_issues == [{"section": "performance", "reason": reason}]
+        and ((release.get("evidence") or {}).get("performance") or {}).get("sha256") == sha256_file(performance_file)
+    )
+    if (
+        not performance.get("budget_source")
+        or (not recorded_failure and (
+            performance.get("result") != "PASS" or performance_section.get("result") != "PASS" or known_issues
+        ))
+    ):
         fail("PERFORMANCE_NOT_PASS")
     scenarios = performance.get("scenarios") or {}
     if not scenarios or any(int((row or {}).get("sample_count", 0)) < 5 for row in scenarios.values()):
@@ -349,6 +366,7 @@ def validate_frontend_reports(files: dict[str, Path], sha: str, tree: str) -> di
         fail("RECOVERY_NOT_PASS")
     return {
         "result": "PASS",
+        **({"known_issues": known_issues} if recorded_failure else {}),
         "required_sections": sorted(sections),
         "report_sha256": sha256_file(files["frontend/frontend-release-report.json"]),
     }

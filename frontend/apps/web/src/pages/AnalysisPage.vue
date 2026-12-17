@@ -2,8 +2,9 @@
   <section
     class="analysis-page"
     :data-analysis-view="model.viewType"
-    :data-analysis-state="model.ok ? 'ready' : 'unavailable'"
-    :data-analysis-reason="model.reasonCode"
+    :data-analysis-state="loading ? 'loading' : model.ok ? 'ready' : 'unavailable'"
+    :data-analysis-reason="loading ? undefined : model.reasonCode"
+    :aria-busy="loading || undefined"
   >
     <slot name="toolbar" />
     <header class="analysis-head">
@@ -11,9 +12,11 @@
         <p class="analysis-eyebrow">{{ model.viewType === 'pivot' ? labels.pivotEyebrow : labels.graphEyebrow }}</p>
         <h2>{{ title }}</h2>
       </div>
-      <p class="analysis-count">{{ model.rows.length }} {{ labels.groupSuffix }}</p>
+      <p v-if="!loading && model.ok" class="analysis-count">{{ model.rows.length }} {{ labels.groupSuffix }}</p>
     </header>
-    <ScInlineState v-if="!model.ok" state="error" :label="`${labels.unavailable}：${model.reasonCode}`" />
+    <ScInlineState v-if="loading" state="loading" :label="labels.loading" />
+    <ScInlineState v-else-if="!model.ok" state="error"
+      :label="model.reasonCode === 'ANALYSIS_DATA_INCOMPLETE' ? labels.incomplete : `${labels.unavailable}：${model.reasonCode}`" />
     <ScEmptyState v-else-if="!model.rows.length" :title="labels.emptyTitle" :description="labels.emptyHint" />
     <ScTable
       v-else-if="model.viewType === 'pivot'"
@@ -44,9 +47,11 @@ import type { AnalysisSurfaceModel } from '../app/contracts/actionViewAnalysisCo
 const props = defineProps<{
   title: string;
   model: AnalysisSurfaceModel;
+  loading: boolean;
   labels: {
     pivotEyebrow: string; graphEyebrow: string; groupSuffix: string;
     unavailable: string; emptyTitle: string; emptyHint: string;
+    loading: string; incomplete: string;
   };
 }>();
 

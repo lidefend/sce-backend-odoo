@@ -8,6 +8,7 @@ class ScOfficeAsset(models.Model):
     _description = "办公资产"
     _inherit = ["mail.thread", "mail.activity.mixin", "sc.delete.guard.mixin"]
     _order = "asset_code, id"
+    _check_company_auto = True
 
     asset_code = fields.Char(string="资产编号", required=True, index=True, tracking=True)
     name = fields.Char(string="资产名称", required=True, index=True, tracking=True)
@@ -15,8 +16,8 @@ class ScOfficeAsset(models.Model):
     specification = fields.Char(string="规格型号")
     serial_no = fields.Char(string="序列号", index=True)
     company_id = fields.Many2one("res.company", string="所属公司", required=True, default=lambda self: self.env.company, index=True)
-    department_id = fields.Many2one("hr.department", string="使用部门", index=True)
-    custodian_id = fields.Many2one("hr.employee", string="保管人", index=True, tracking=True)
+    department_id = fields.Many2one("hr.department", string="使用部门", check_company=True, index=True)
+    custodian_id = fields.Many2one("hr.employee", string="保管人", check_company=True, index=True, tracking=True)
     location = fields.Char(string="存放地点")
     purchase_date = fields.Date(string="购置日期")
     purchase_value = fields.Monetary(string="购置原值", currency_field="currency_id")

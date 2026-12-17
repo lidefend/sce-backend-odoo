@@ -153,10 +153,10 @@
     },
     {
       "model": "sc.document.admin.document",
-      "anchor": "project_id.company_id",
+      "anchor": "company_id",
       "class": "root",
       "unsetOwner": "unknown",
-      "reason": "the project is this fact model's only ownership path and it is optional, so an unset project is incomplete attribution rather than shared reference data; the written/projected fact must not become public"
+      "reason": "company documents carry their own company; project assignment is optional and legacy documents with unresolved ownership remain private"
     },
     {
       "model": "sc.equipment.price",
