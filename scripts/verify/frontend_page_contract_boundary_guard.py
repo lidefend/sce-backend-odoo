@@ -53,6 +53,33 @@ def _check_forbidden(text: str, tokens: list[str], scope: str, errors: list[str]
             errors.append(f"{scope}: forbidden token present: {token}")
 
 
+def _check_scene_page_recovery(text: str, scope: str, errors: list[str]) -> None:
+    _check_required(
+        text,
+        [
+            "loadSceneContractV2(identity.sceneKey, identity.options)",
+            "buildStatusError(error,",
+            "if (!bootstrap.value) routeError.value = facts;",
+        ],
+        scope,
+        errors,
+    )
+    panel = re.search(r"<StatusPanel\b[^>]*>", text)
+    _check_required(
+        panel.group() if panel else "",
+        [
+            'v-else-if="routeError"',
+            'variant="error"',
+            ':error-code="routeError.code"',
+            ':reason-code="routeError.reasonCode"',
+            ':retryable="routeError.retryable"',
+            ':on-retry="reload"',
+        ],
+        scope,
+        errors,
+    )
+
+
 def _check_single_product_page_ingress(errors: list[str]) -> None:
     for path in sorted(FRONTEND_SRC.rglob("*")):
         if not path.is_file() or path.suffix not in {".ts", ".vue"}:
@@ -541,9 +568,8 @@ def main() -> int:
         )
 
     scene_page = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
-    _check_required(
+    _check_scene_page_recovery(
         _read(scene_page),
-        ["loadSceneContractV2(identity.sceneKey, identity.options)", "<ScErrorState", "errorMessage.value = errorText(error);"],
         scene_page.relative_to(ROOT).as_posix(),
         errors,
     )

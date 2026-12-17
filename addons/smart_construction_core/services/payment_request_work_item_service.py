@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from odoo.exceptions import AccessError
 from odoo.addons.smart_core.delivery.runtime_route_authority import build_runtime_route_authority
+from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
 
 from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
     PaymentActionProjection,
@@ -149,6 +150,10 @@ class PaymentRequestWorkItemService:
         return {
             "kind": "record",
             "model": self.MODEL,
+            "scene_key": (
+                native_delegate_scene_key(menu_xmlid=self.MENU_XMLID)
+                if action_id and menu_id else ""
+            ),
             "record_id": int(record.id),
             "action_ref": self.ACTION_XMLID,
             "action_xmlid": self.ACTION_XMLID,
