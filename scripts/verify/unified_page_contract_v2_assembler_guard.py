@@ -31,7 +31,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v281"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v282"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -138,7 +138,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = '14d4fa895a80828ea6e1de5f581bb7d58a7f523732157c451e25f2a8fd7c3517'
+ASSEMBLED_CACHE_INPUTS_SHA256 = '7250dbbaeb97ee7e23f1abd4dc990310b9cf479b877357f0ff4e49c63c9f7735'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -359,7 +359,7 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
         )
     expected_gate = (
         "not runtime_record_id and cache_key and source_token and "
-        "(not relation_search_projected) and (not relation_search_replay)"
+        "(not relation_search_projected) and (not relation_search_operation)"
     )
     store_nodes = [
         node
@@ -388,7 +388,7 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
     if not shared_read_nodes:
         fail(errors, "the handler no longer performs the shared assembled-cache read")
     expected_read_gate = (
-        "not runtime_record_id and (not onchange_authorization) and (not relation_search_replay) "
+        "not runtime_record_id and (not onchange_authorization) and (not relation_search_operation) "
         "and (not is_create_request or "
         "bool(str((base_params or {}).get('_create_defaults_fingerprint') or '').strip()))"
     )

@@ -1744,6 +1744,7 @@ def _assemble_unified_page_contract_v2(
     contract_version: str = CONTRACT_VERSION,
     scene_envelope: dict[str, Any] | None = None,
     runtime_delivery_digests: dict[str, str] | None = None,
+    form_operation_facts: bool = False,
 ) -> dict[str, Any]:
     started_at = time.monotonic()
     source = _dict(source_contract)
@@ -1823,7 +1824,7 @@ def _assemble_unified_page_contract_v2(
         # Runtime delivery still needs the digest of the exact assembly input
         # after advisory projection, even when it seals the final page itself.
         runtime_delivery_digests["sourceSha256"] = payload_sha256(strip_request_transport_identity(seal_source))
-    else:
+    elif not form_operation_facts:
         projected_contract = seal_unified_page_contract(
             projected_contract,
             source_payload=seal_source,
