@@ -271,6 +271,30 @@ class ApiOnchangeHandler(BaseIntentHandler):
             out.append(name)
         return out
 
+    @staticmethod
+    def _native_computed_baseline(model, values, fields_spec, changed_fields, applied_fields):
+        """Retain native readonly display baselines when a new draft changes its relations."""
+        relations = {
+            name for name in applied_fields
+            if model._fields[name].type in {"one2many", "many2many"}
+        }
+        if not relations:
+            return {}
+        baseline = {}
+        for name, value in values.items():
+            if name not in fields_spec or name in changed_fields or type(value) not in {bool, int, float}:
+                continue
+            field = model._fields[name]
+            if not field.readonly or not field.compute or field.store or field.inverse or field.related or field.compute_sudo:
+                continue
+            numeric = field.type in {"integer", "float", "monetary"} and type(value) in {int, float}
+            if not numeric and not (field.type == "boolean" and type(value) is bool):
+                continue
+            dependencies, _ = field.get_depends(model)
+            if any(dependency.partition(".")[0] in relations for dependency in dependencies):
+                baseline[name] = value
+        return baseline
+
     def _normalize_patch(self, env_model, patch_raw: Any) -> Dict[str, Any]:
         if not isinstance(patch_raw, dict):
             return {}
@@ -614,6 +638,10 @@ class ApiOnchangeHandler(BaseIntentHandler):
                     # does not obtain server defaults for omitted fields.
                     untouched = fields_spec.keys() - admitted.keys()
                     native_input.update(env_model.default_get(sorted(untouched)))
+                if not record_id:
+                    native_input.update(self._native_computed_baseline(
+                        env_model, values, fields_spec, changed_fields, applied_fields,
+                    ))
             if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")

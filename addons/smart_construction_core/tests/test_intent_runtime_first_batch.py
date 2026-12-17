@@ -479,6 +479,26 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
 
         edit = roundtrip(edit_commands)
         remove = roundtrip(remove_commands)
+        new_values = {"type": "pay", "project_id": self.project.id, "contract_id": self.contract.id,
+                      "amount": 30, "currency_id": model.env.company.currency_id.id,
+                      field: [Command.set([])], "amount_uses_details": True, "detail_amount_total": 30}
+        raw_clear = model.onchange(deepcopy(new_values), [field], deepcopy(spec))["value"]
+        cleared = normalize_result_shape(UiContractV2Handler(model.env).execute_intent(
+            "api.onchange", payload={"params": {
+                "model": model._name, "view_id": view_id, "values": new_values | {"state": "approved"},
+                "context": {"active_action_id": action.id, "default_type": "pay"},
+                "changed_fields": [field], "include_v2_patch": True,
+            }},
+        ))
+        self.assertTrue(cleared["ok"], cleared.get("error"))
+        self.assertEqual(cleared["data"]["applied_fields"], [field])
+        patch = cleared["data"]["patch"]
+        self.assertIs(patch["amount_uses_details"], False)
+        self.assertEqual(patch["detail_amount_total"], 0.0)
+        for name in ("amount_uses_details", "detail_amount_total"):
+            self.assertEqual(patch[name], raw_clear[name])
+        self.assertNotIn("amount", patch)
+        self.assertNotEqual(patch.get("state"), "approved")
         self.assertEqual(self._business_snapshot(), before)
         self.assertEqual(detail_snapshot(), rows_before)
         _logger.info("NR08_PAYMENT_CASCADE=%s", json.dumps({
