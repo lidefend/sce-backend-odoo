@@ -38,6 +38,8 @@ class ScDocumentAdminDocument(models.Model):
             if not self.env.su and company_id not in self.env.companies.ids:
                 raise AccessError(_("无权在该公司建立资料。"))
             values["company_id"] = company_id
+            if "currency_id" not in values:
+                values["currency_id"] = self.env["res.company"].browse(company_id).currency_id.id
         return super().create(vals_list)
 
     def write(self, vals):

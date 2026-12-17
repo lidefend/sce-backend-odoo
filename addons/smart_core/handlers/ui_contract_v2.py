@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v283"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v284"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -4517,12 +4517,9 @@ class UiContractV2Handler(BaseIntentHandler):
             direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
-        if requested_form_only:
-            if requested_view_type != "form":
-                raise ValueError("create source requires an explicit form view")
-            dispatcher = ActionDispatcher(env, su_env, requested_form_only=True)
-        else:
-            dispatcher = ActionDispatcher(env, su_env)
+        if requested_form_only and requested_view_type != "form":
+            raise ValueError("create source requires an explicit form view")
+        dispatcher = ActionDispatcher(env, su_env, requested_form_only=requested_form_only)
         result = dispatcher.dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
             raise ValueError("native surface projection returned an invalid source payload")

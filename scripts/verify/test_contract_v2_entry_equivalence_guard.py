@@ -93,8 +93,8 @@ class ContractV2EntryEquivalenceGuardTest(unittest.TestCase):
     def test_a_second_dispatcher_is_rejected(self):
         mutated = self.mutate(
             self.handler,
-            "        result = ActionDispatcher(env, su_env).dispatch(direct_params)",
-            "        result = ActionDispatcher(env, su_env).dispatch(direct_params)\n"
+            "        result = dispatcher.dispatch(direct_params)",
+            "        result = dispatcher.dispatch(direct_params)\n"
             "        second = ActionDispatcher(env, su_env).dispatch(direct_params)",
         )
         errors = self.probe(handler_py=mutated)

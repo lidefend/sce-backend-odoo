@@ -2456,14 +2456,24 @@ class TestScenarioDirectInitialization(TransactionCase):
                     "smart_construction_core.action_sc_approval_policy",
                     authorized_actions("D-06"),
                 )
-                self.assertEqual(
-                    authorized_actions("D-08"),
-                    set(),
-                    "actions owned only by not-applicable facts must not be delivered",
-                )
                 diagnosis_model = self.env[
                     "sc.enterprise.initialization.diagnosis"
                 ]
+                # Installed editions can enable cost by default. Exercise
+                # both applicability states without assuming a seed default.
+                for scene_keys, expected_actions in (
+                    ((), set()),
+                    (("cost.budgeting",), {
+                        "smart_construction_core.action_project_cost_code",
+                        "smart_construction_core.action_sc_product_system_parameter_v1",
+                    }),
+                ):
+                    with self.subTest(cost_scenes=scene_keys), patch.object(
+                        type(diagnosis_model),
+                        "_company_business_scope",
+                        return_value={"scene_keys": scene_keys, "models": ()},
+                    ):
+                        self.assertEqual(authorized_actions("D-08"), expected_actions)
                 with patch.object(
                     type(diagnosis_model),
                     "_company_business_scope",
@@ -9272,7 +9282,12 @@ class TestScenarioDirectInitialization(TransactionCase):
         company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
             tenant_key="office-asset-release", purpose="test", company_name="Office asset test",
         ).company_id
-        foreign_company = self.env["res.company"].create({"name": "Office asset other company"})
+        other_currency = self.env.ref("base.USD")
+        if other_currency == self.env.company.currency_id:
+            other_currency = self.env.ref("base.EUR")
+        foreign_company = self.env["res.company"].create({
+            "name": "Office asset other company", "currency_id": other_currency.id,
+        })
         custodian, foreign_custodian = self.env["hr.employee"].create([
             {"name": "Office asset custodian", "company_id": company.id},
             {"name": "Other company custodian", "company_id": foreign_company.id},
@@ -9382,6 +9397,9 @@ class TestScenarioDirectInitialization(TransactionCase):
             "document_title": "Synthetic foreign policy",
         })
         self.assertEqual(policy.company_id.id, manager_env.company.id)
+        self.assertEqual(policy.currency_id, manager_env.company.currency_id)
+        self.assertNotEqual(foreign_company.currency_id, self.env.company.currency_id)
+        self.assertEqual(foreign.currency_id, foreign_company.currency_id)
         self.assertFalse(policy.project_id)
         listing = ApiDataHandler(manager_env).run(payload={"params": {
             "op": "list", "model": documents._name, "fields": ["id", "fact_type"],

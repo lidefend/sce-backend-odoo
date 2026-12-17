@@ -218,7 +218,7 @@ def _load_handler():
     _install_module("odoo.addons.smart_core.handlers.ui_contract", UiContractHandler=_UiContractHandler)
 
     class _ActionDispatcher:
-        def __init__(self, env, su_env):
+        def __init__(self, env, su_env, *, requested_form_only=False):
             self.env = env
             self.su_env = su_env
 
@@ -971,7 +971,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
     def test_native_form_source_preserves_sparse_view_field_requirements(self):
         class Dispatcher:
-            def __init__(self, env, su_env):
+            def __init__(self, env, su_env, *, requested_form_only=False):
                 pass
             def dispatch(self, payload):
                 del payload
