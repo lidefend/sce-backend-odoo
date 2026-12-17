@@ -280,6 +280,8 @@ function deferred<T>() {
   const writable = ref(true);
   const recordId = ref(1);
   const badLocator = ref(false);
+  const nativeSearch = ref(false);
+  const direction = ref('pay');
   const lines = [{ name: 'name', label: 'Supplier name' }, { name: 'vat', label: 'VAT' }];
   const publishColumns = ref(true);
   const readFields = ref(['id', 'display_name', 'name', 'vat']);
@@ -300,6 +302,16 @@ function deferred<T>() {
     fieldInfo: {
       relationContext: { model: 'x.parent', record_id: recordId.value, view_id: 6, field: 'partner_id',
         locator: badLocator.value ? '/form[1]/field[9]' : locator },
+      ...(nativeSearch.value ? {
+        relation_entry: { search_dialog: { execution: {
+          available: true, intent: 'api.data', operation: 'list', parameter: 'relation_search',
+          scope: 'effective_relation_candidates', facets_result: 'relation_facets',
+          filter_combination: 'or_within_group_and_across_groups',
+          source: { model: 'x.parent', record_id: recordId.value, view_id: 6, field: 'partner_id',
+            locator, entry: null },
+          view_token: 'search-proof', filters: [], facets: [], group_by: [],
+        } } },
+      } : {}),
     },
   });
   const store = computed(() => {
@@ -320,8 +332,8 @@ function deferred<T>() {
       ]),
     };
   });
-  const requests: Array<{ params: { model: string; domain: unknown[]; fields: string[]; search_term?: string; relation_context?: unknown };
-    complete: ReturnType<typeof deferred<{ records: Record<string, unknown>[] }>> }> = [];
+  const requests: Array<{ params: { model: string; domain: unknown[]; fields: string[]; search_term?: string; relation_context?: unknown; relation_search?: { view_token: string } };
+    complete: ReturnType<typeof deferred<{ records: Record<string, unknown>[]; relation_facets?: [] }>> }> = [];
   const selected: Array<[number, string | undefined]> = [];
   const dialogs: Array<{ ownsSelection: () => boolean; occurrenceKey?: string }> = [];
   const relationships = useRecordRelationships({
@@ -332,7 +344,7 @@ function deferred<T>() {
     relationModelFromDescriptor: relationDescriptor.relationModel,
     pickContractNavQuery, ApiError: Error, fieldModifierMap: ref({}), onchangeModifiersPatch: ref({}),
     dynamicRelationDomainFromDescriptor: () => [['company_id', '=', company.value]],
-    runtimeRelationDomainFromModifiers: () => [],
+    runtimeRelationDomainFromModifiers: () => nativeSearch.value ? [['type', '=', direction.value]] : [],
     openRelationSearchFromRuntime: runtime.openRelationSearch,
     queryRelationOptionsFromRuntime: runtime.queryRelationOptions,
     relationOptionsForFieldFromRuntime: runtime.relationOptionsForField,
@@ -349,7 +361,7 @@ function deferred<T>() {
     openRelationCreateDialog: (dialog: (typeof dialogs)[number]) => dialogs.push(dialog),
     router: { resolve: () => ({ href: '/p/entry.partner' }) },
     listContractFormRecords: (params: (typeof requests)[number]['params']) => {
-      const complete = deferred<{ records: Record<string, unknown>[] }>();
+      const complete = deferred<{ records: Record<string, unknown>[]; relation_facets?: [] }>();
       requests.push({ params, complete });
       return complete.promise;
     },
@@ -525,6 +537,28 @@ function deferred<T>() {
   schedule('first-partner', 'Customer');
   assert.ok(runtime.relationQueryTimers[leftKey], 'the same input can be retried after a failed read');
   runtime.clearRelationFieldCandidates('partner_id');
+  writable.value = true;
+  nativeSearch.value = true;
+  const native = relationships.openRelationSearchDialog('partner_id', 'second-partner');
+  await Promise.resolve();
+  const oldNative = requests.at(-1)!;
+  assert.equal(oldNative.params.relation_search?.view_token, 'search-proof');
+  assert.equal(oldNative.params.relation_context, undefined);
+  assert.deepEqual(oldNative.params.domain, [['company_id', '=', 14], ['type', '=', 'pay']]);
+  direction.value = 'receive';
+  oldNative.complete.resolve({ records: [{ id: 15, name: 'Old native scope' }], relation_facets: [] });
+  await native;
+  assert.deepEqual(runtime.relationSearchDialog.rows, []);
+  assert.equal(runtime.relationSearchDialog.scopeChanged, true);
+  const currentNative = relationships.runRelationSearch();
+  await Promise.resolve();
+  const nextNative = requests.at(-1)!;
+  assert.notEqual(nextNative, oldNative);
+  assert.deepEqual(nextNative.params.domain, [['company_id', '=', 14], ['type', '=', 'receive']]);
+  nextNative.complete.resolve({ records: [{ id: 16, name: 'Current native scope' }], relation_facets: [] });
+  await currentNative;
+  assert.deepEqual(runtime.relationSearchDialog.rows.map(row => row.id), [16]);
+  runtime.closeRelationSearchDialog();
   console.log('[professional_relation_lifecycle_model_test] PASS inline-candidate-occurrence-and-context=5');
   console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=11');
 }

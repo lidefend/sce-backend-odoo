@@ -21,7 +21,8 @@
     "scripts/verify/relation_entry_contract_guard.py",
     "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
     "addons/smart_core/core/intent_router.py",
-    "addons/smart_core/core/unified_page_contract_v2_assembler.py"
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -75,13 +76,14 @@
         "scripts/verify/relation_entry_contract_guard.py",
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
         "addons/smart_core/core/intent_router.py",
-        "addons/smart_core/core/unified_page_contract_v2_assembler.py"
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify relation occurrence authority, record identity parity and SQL counts on an installed fixture.",
+  "next_exact_step": "Separate effective form facts from parent V2 assembly and verify the current native business domain independently of supplemental list filters.",
   "id": "PERF22-RELATION-OPERATION-AUTHORITY-20261217",
   "branch": "fix/perf22-relation-operation-authority-20261217",
   "status": "active",
