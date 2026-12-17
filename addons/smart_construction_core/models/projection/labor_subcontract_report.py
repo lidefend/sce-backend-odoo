@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from odoo import _, fields, models, tools
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
+
+from odoo.addons.smart_core.core.published_record_navigation import published_form_record_target
 
 
 class ScLaborSubcontractReport(models.Model):
@@ -46,7 +48,18 @@ class ScLaborSubcontractReport(models.Model):
             raise UserError(_("来源单据已不存在。"))
         record.check_access_rights("read")
         record.check_access_rule("read")
-        return {"type": "ir.actions.act_window", "name": self.document_name, "res_model": self.source_model, "res_id": record.id, "view_mode": "form", "target": "current"}
+        target = published_form_record_target(record)
+        if not target:
+            raise AccessError(_("当前企业没有可以打开该来源单据的发布场景。"))
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.document_name,
+            "res_model": self.source_model,
+            "res_id": record.id,
+            "view_mode": "form",
+            "target": "current",
+            "entry_target": target,
+        }
 
     def init(self):
         tools.drop_view_if_exists(self._cr, self._table)

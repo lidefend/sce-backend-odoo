@@ -1427,6 +1427,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         with self.env.cr.savepoint() as board_fixture:
             self._assert_installed_project_board_card_entry()
             board_fixture.rollback()
+        with self.env.cr.savepoint() as report_fixture:
+            self._assert_installed_labor_report_source_navigation()
+            report_fixture.rollback()
         with self.env.cr.savepoint() as intake_fixture:
             self._assert_installed_project_intake_scene()
             intake_fixture.rollback()
@@ -8562,6 +8565,100 @@ class TestScenarioDirectInitialization(TransactionCase):
             "perm_unlink": False,
         })
         assert_record_write(False)
+
+    def _assert_installed_labor_report_source_navigation(self):
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+
+        self._ensure_published_scenario_fixture()
+        company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
+            tenant_key="labor-report-source", purpose="test", company_name="Labor report source test",
+        ).company_id
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Labor report project manager",
+            "login": "labor-report-project-manager",
+            "company_id": company.id,
+            "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, [self.env.ref(xmlid).id for xmlid in (
+                "base.group_user",
+                "smart_core.group_smart_core_non_customer_data_user",
+                "smart_construction_core.group_sc_role_project_manager",
+                "smart_construction_core.group_sc_cap_labor_user",
+                "smart_construction_core.group_sc_cap_subcontract_user",
+            )])],
+        })
+        fixture_env = self.env(context={**self.env.context, "allowed_company_ids": company.ids})
+        project = fixture_env["project.project"].create({
+            "name": "Labor report fact project", "company_id": company.id, "user_id": actor.id,
+            "operation_strategy": "direct", "privacy_visibility": "employees",
+        })
+        partner = fixture_env["res.partner"].create({"name": "Labor report contractor"})
+        usage = fixture_env["sc.labor.usage"].create({
+            "project_id": project.id, "usage_type": "casual", "labor_team": "Timber team",
+            "work_content": "Formwork", "worker_qty": 2, "work_hours": 8, "price_unit": 50,
+        })
+        register = fixture_env["sc.subcontract.register"].create({
+            "project_id": project.id, "subcontractor_id": partner.id, "subcontract_scope": "Formwork",
+            "line_ids": [(0, 0, {"work_scope": "Formwork", "contract_qty": 1, "registered_amount": 1200})],
+        })
+        settlement = fixture_env["sc.subcontract.settlement"].create({
+            "project_id": project.id, "subcontractor_id": partner.id,
+            "line_ids": [(0, 0, {"work_scope": "Formwork", "qty": 1, "unit_price": 900})],
+        })
+        fixture_env.flush_all()
+        report = fixture_env["sc.labor.subcontract.report"].with_user(actor)
+        env = report.env
+        menu = env.ref("smart_construction_core.menu_sc_product_labor_subcontract_report_v1")
+        action_id = menu.action.id
+        report_scene = native_relation_scene_key(env, action_id, menu.id)
+
+        def read_form(scene_key, record_id):
+            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract", "scene_key": scene_key,
+                    "record_id": record_id, "render_profile": "readonly", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                },
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), (scene_key, result.get("error")))
+            self.assertEqual(result["data"]["pageInfo"]["viewType"], "form")
+            self.assertEqual(result["data"]["dataContract"]["mainData"]["id"], record_id)
+            return result["data"]
+
+        for record, source_menu, measure, expected in (
+            (usage, "menu_sc_product_labor_cost_v1", "labor_amount", 800),
+            (register, "menu_sc_product_subcontract_cost_v1", "subcontract_registered_amount", 1200),
+            (settlement, "menu_sc_subcontract_settlement", "subcontract_settled_amount", 900),
+        ):
+            with self.subTest(source=record._name):
+                row = report.search([("source_model", "=", record._name), ("source_res_id", "=", record.id)])
+                self.assertEqual(len(row), 1)
+                data = read_form(report_scene, row.id)
+                self.assertEqual(data["dataContract"]["mainData"][measure], expected)
+                [rule] = [
+                    rule for rule in data["actionContract"]["actionRuleList"]
+                    if (rule.get("button") or {}).get("name") == "action_open_source"
+                ]
+                result = ExecuteButtonHandler(env).run(payload={
+                    "meta": {"scene_key": report_scene, "action_id": action_id, "menu_id": menu.id},
+                    "params": {"model": report._name, "res_id": row.id, "button": {
+                        "name": "action_open_source", "type": "object", "execution_scope": "record",
+                        "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
+                        "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
+                    }},
+                })
+                self.assertTrue(result.get("ok"), result)
+                target = result["data"]["result"]["entry_target"]
+                source_entry = target["record_entry"]
+                destination = env.ref(f"smart_construction_core.{source_menu}")
+                self.assertEqual(
+                    (source_entry["model"], source_entry["record_id"], source_entry["menu_id"], source_entry["action_id"]),
+                    (record._name, record.id, destination.id, destination.action.id),
+                )
+                read_form(target["scene_key"], record.id)
 
     def _assert_installed_project_intake_scene(self):
         import logging

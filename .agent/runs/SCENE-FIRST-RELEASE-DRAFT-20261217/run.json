@@ -10,6 +10,7 @@
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
     "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/projection/labor_subcontract_report.py",
     "addons/smart_construction_core/models/support/mail_notification_product.py",
     "addons/smart_construction_core/services/payment_request_action_projection.py",
     "addons/smart_construction_core/services/payment_request_work_item_service.py",
@@ -113,11 +114,10 @@
     }
   },
   "blockers": [
-    "Project cockpit and read-only ledger passed the installed fact closure at e14052f1b.",
-    "The complete first-release candidate still has unresolved product and runtime deltas, maturity obligations, and report dependencies.",
-    "Main now includes #1277. The merged candidate must pass the same installed product-fact selector and fresh remote integration checks."
+    "Notification-source navigation passed installed facts at 06bc37344; exact-head remote integration remains independent.",
+    "The full first-release candidate still has unresolved business slices and release maturity obligations."
   ],
-  "next_exact_step": "Validate published notification-source navigation and unread preservation through installed product contract facts.",
+  "next_exact_step": "Validate the installed labor and subcontract report form and its three published source-document types.",
   "id": "SCENE-FIRST-RELEASE-DRAFT-20261217",
   "branch": "audit/scene-first-release-draft-20261217",
   "status": "active",
