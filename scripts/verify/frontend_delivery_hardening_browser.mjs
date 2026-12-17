@@ -1183,7 +1183,7 @@ async function main() {
       maximum_attempts: PERF_MAX_ATTEMPTS,
       session_id: MEASUREMENT_SESSION_ID,
       protocol: 'frontend-performance-protocol/v1',
-      readiness_protocol: 'playwright-bounded-visibility-v1',
+      readiness_protocol: 'playwright-bounded-visibility-payment-editable-v2',
       harness_sha256: performanceHarnessSha256(),
     },
     operation_phases: {
@@ -1603,6 +1603,7 @@ async function main() {
         performanceReport.scenarios[name] = { ...stats(samples), request_samples: requestSamples };
       }
       const formSamples = [];
+      const formInteractionSamples = [];
       const formOpenRequests = [];
       const formOpenRequestRows = new WeakMap();
       let captureFormOpenRequests = false;
@@ -1651,12 +1652,14 @@ async function main() {
             page, TARGETS.payment_request, `form_open_reset_${i + 1}`,
           ));
           const requestOffset = formOpenRequests.length;
-          formSamples.push(await time(async () => {
-            await openPaymentCreateFromList(page, TARGETS.payment_request, `form_open_${i + 1}`, { boundedAmountWait: true });
-          }));
+          const sample = await measurePaymentCreateInteraction(page, TARGETS.payment_request, `form_open_${i + 1}`);
+          formSamples.push(sample.click_to_editable_ms);
+          formInteractionSamples.push(sample);
           performanceReport.form_open_requests.samples.push(formOpenRequests.slice(requestOffset));
         }
         performanceReport.scenarios.form_open = stats(formSamples);
+        performanceReport.form_open_interaction_samples = formInteractionSamples;
+        performanceReport.form_open_automation_diagnostic = stats(formInteractionSamples.map(sample => sample.automation_total_ms));
       }
       if (formWarmup.status !== 'skipped_create_disabled') {
         performanceReport.form_open_resets.push(await returnPaymentCreateToList(
@@ -1738,7 +1741,8 @@ async function main() {
         const relative = evaluateRelativePerformanceBudget({
           scenarios: performanceReport.scenarios,
           budgets: Object.fromEntries(Object.entries(performanceReport.budgets)
-            .filter(([name]) => !(performanceBudgets.absolute_only_scenarios || []).includes(name))),
+            // Historical form_open used the full automation window.
+            .filter(([name]) => name !== 'form_open' && !(performanceBudgets.absolute_only_scenarios || []).includes(name))),
           baseline,
           maximumRegressionPercent: performanceBudgets.maximum_relative_regression_percent,
         });
@@ -2046,9 +2050,51 @@ async function verifyNativePaymentCreate(page, target, fixture) {
 
 const createTimingPrefix = 'sce:create:';
 
-async function measurePaymentCreatePhases(page, target, label) {
-  const selector = '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
+function paymentCreateSelector(target) {
+  return '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
     + `[data-form-action-id="${target.action_id}"]`;
+}
+
+async function measurePaymentCreateInteraction(page, target, label) {
+  const selector = paymentCreateSelector(target);
+  try {
+    const automationTotal = await time(() => openPaymentCreateFromList(page, target, label, {
+      boundedAmountWait: true, traceSelector: selector,
+    }));
+    const measurement = await page.waitForFunction(prefix => {
+      const click = performance.getEntriesByName(prefix + 'clicked', 'mark');
+      const editable = performance.getEntriesByName(prefix + 'amount_editable', 'mark');
+      if (click.length !== 1 || editable.length !== 1) return null;
+      return { clicked: click[0].startTime, editable: editable[0].startTime };
+    }, createTimingPrefix, { timeout: 45000 });
+    const { clicked, editable } = await measurement.jsonValue();
+    await measurement.dispose();
+    check(Number.isFinite(clicked) && Number.isFinite(editable) && editable >= clicked,
+      `${label}: invalid browser click-to-editable measurement`);
+    const input = page.locator(`${selector}:visible`).locator('[data-field-name="amount"] input');
+    check(await input.count() === 1 && await input.isVisible() && await input.isEditable(),
+      `${label}: payment amount is not uniquely visible and editable`);
+    return {
+      clicked_ms: clicked,
+      editable_ms: editable,
+      click_to_editable_ms: Math.round(editable - clicked),
+      automation_total_ms: automationTotal,
+    };
+  } finally {
+    await clearPaymentCreateTiming(page);
+  }
+}
+
+async function clearPaymentCreateTiming(page) {
+  await page.evaluate(prefix => {
+    for (const entry of performance.getEntriesByType('mark')) {
+      if (entry.name.startsWith(prefix)) performance.clearMarks(entry.name);
+    }
+  }, createTimingPrefix);
+}
+
+async function measurePaymentCreatePhases(page, target, label) {
+  const selector = paymentCreateSelector(target);
   let request;
   const capture = (candidate) => {
     if (!candidate.url().includes('/api/v1/intent')) return;
@@ -2058,7 +2104,7 @@ async function measurePaymentCreatePhases(page, target, label) {
   page.on('request', capture);
   try {
     const measured = await measureRuntimeSample(page, () => openPaymentCreateFromList(page, target, label, {
-      boundedAmountWait: true, traceSelector: selector,
+      boundedAmountWait: true, traceSelector: selector, tracePhases: true,
     }), label, new Set(['ui.contract.v2']));
     check(request, 'payment phase sample did not issue a native initialization request');
     const response = await request.response();
@@ -2090,18 +2136,14 @@ async function measurePaymentCreatePhases(page, target, label) {
     };
   } finally {
     page.off('request', capture);
-    await page.evaluate(prefix => {
-      for (const entry of performance.getEntriesByType('mark')) {
-        if (entry.name.startsWith(prefix)) performance.clearMarks(entry.name);
-      }
-    }, createTimingPrefix);
+    await clearPaymentCreateTiming(page);
   }
 }
 
 async function openPaymentCreateFromList(page, target, label, {
-  boundedAmountWait = false, waitForAmountInput = true, traceSelector,
+  boundedAmountWait = false, waitForAmountInput = true, traceSelector, tracePhases = false,
 } = {}) {
-  if (traceSelector) await page.evaluate(prefix => performance.mark(prefix + 'armed'), createTimingPrefix);
+  if (tracePhases) await page.evaluate(prefix => performance.mark(prefix + 'armed'), createTimingPrefix);
   const listSurface = page.locator('[data-product-page-mode="list"] [data-list-status]:visible');
   await listSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await listSurface.count() === 1, `${label}: active payment list identity is not unique`);
@@ -2147,9 +2189,10 @@ async function openPaymentCreateFromList(page, target, label, {
             if (!performance.getEntriesByName(prefix + 'valid_frame', 'mark').length) {
               performance.mark(prefix + 'valid_frame');
             }
-            const amount = surface.querySelector('[data-field-name="amount"] input');
-            if (amount?.getClientRects().length && !amount.readOnly && !amount.disabled
-                && getComputedStyle(amount).visibility === 'visible') {
+            const inputs = surface.querySelectorAll('[data-field-name="amount"] input');
+            const amount = inputs.length === 1 ? inputs[0] : null;
+            if (amount?.getClientRects().length && !amount.readOnly && !amount.matches(':disabled')
+                && !amount.closest('[inert]') && getComputedStyle(amount).visibility === 'visible') {
               performance.mark(prefix + 'amount_editable');
               return;
             }
@@ -2161,10 +2204,7 @@ async function openPaymentCreateFromList(page, target, label, {
     }, { prefix: createTimingPrefix, selector: traceSelector });
   }
   await create.click();
-  const paymentCreateSurface = page.locator(
-    '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
-    + `[data-form-action-id="${target.action_id}"]:visible`,
-  );
+  const paymentCreateSurface = page.locator(`${paymentCreateSelector(target)}:visible`);
   if (boundedAmountWait) {
     const confirmed = await measureShortVisibilityWait([paymentCreateSurface], performance.now(), 45000);
     check(confirmed.status === 'visible', `${label}: payment create form unavailable: ${confirmed.status}`);
@@ -2181,7 +2221,7 @@ async function openPaymentCreateFromList(page, target, label, {
     } else {
       await amount.waitFor({ state: 'visible', timeout: 45000 });
     }
-    if (traceSelector) await page.evaluate(prefix => performance.mark(prefix + 'driver_confirmed'), createTimingPrefix);
+    if (tracePhases) await page.evaluate(prefix => performance.mark(prefix + 'driver_confirmed'), createTimingPrefix);
   } catch (error) {
     const controlDiagnostic = await paymentCreateSurface.evaluate(paymentCreateControlDiagnostic);
     fs.writeFileSync(path.join(OUT, 'payment-create-failure.json'), `${JSON.stringify({

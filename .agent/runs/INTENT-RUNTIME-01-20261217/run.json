@@ -83,7 +83,8 @@
     "addons/smart_core/app_config_engine/models/app_view_config.py",
     "addons/smart_core/model/ui_business_config_contract.py",
     "addons/smart_core/utils/extension_hooks.py",
-    "scripts/verify/test_extension_hook_resolver.py"
+    "scripts/verify/test_extension_hook_resolver.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -141,5 +142,5 @@
   },
   "blockers": [],
   "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-  "next_exact_step": "Verify NR-13 operation-scoped authorization and relation-dialog delivery in the installed fixture, then run one formal same-environment performance pair against protected main."
+  "next_exact_step": "Freeze NR-13 product code, verify click-to-editable measurement in one same-environment acceptance run, and submit any project-intake deviation for independent review."
 }

@@ -392,6 +392,48 @@ process.stdout.write(JSON.stringify(diagnose(surface)));
         self.assertFalse(fields[1]["inputs"][0]["visible"])
         self.assertTrue(fields[2]["inputs"][0]["visible"])
 
+    def test_form_open_budget_uses_browser_marks_and_requires_editability(self):
+        source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text()
+        helper = source.split("async function measurePaymentCreateInteraction(", 1)[1].split(
+            "async function clearPaymentCreateTiming(", 1
+        )[0]
+        program = "async function measurePaymentCreateInteraction(" + helper + r'''
+const createTimingPrefix = 'sce:create:';
+const paymentCreateSelector = () => '#payment';
+const openPaymentCreateFromList = async () => {};
+const time = async run => { await run(); return 1900; };
+const check = (value, reason) => { if (!value) throw new Error(reason); };
+let cleaned = 0;
+const clearPaymentCreateTiming = async () => { cleaned += 1; };
+let editable = true;
+const input = {
+  count: async () => 1,
+  isVisible: async () => true,
+  isEditable: async () => editable,
+};
+const page = {
+  locator: () => ({locator: () => input}),
+  waitForFunction: async (fn, prefix) => {
+    globalThis.performance = {
+      getEntriesByName: name => [{startTime: name === 'sce:create:clicked' ? 100 : 1675.2}],
+    };
+    return {jsonValue: async () => fn(prefix), dispose: async () => {}};
+  },
+};
+(async () => {
+  const assert = require('node:assert/strict');
+  const result = await measurePaymentCreateInteraction(page, {}, 'payment');
+  assert.equal(result.click_to_editable_ms, 1575);
+  assert.equal(result.automation_total_ms, 1900);
+  editable = false;
+  await assert.rejects(() => measurePaymentCreateInteraction(page, {}, 'payment'), /uniquely visible and editable/);
+  assert.equal(cleaned, 2);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'''
+        subprocess.run(["node", "-e", program], cwd=ROOT, text=True, capture_output=True, check=True)
+        self.assertIn("formSamples.push(sample.click_to_editable_ms)", source)
+        self.assertIn("performanceReport.form_open_automation_diagnostic", source)
+
     def test_failure_evidence_is_uploaded_and_input_requirement_is_preserved(self):
         source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text()
         workflow = (ROOT / ".github/workflows/frontend_release_gate.yml").read_text()
