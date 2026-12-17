@@ -595,6 +595,11 @@ def smart_core_contract_content(env, source, context):
     return content
 
 
+smart_core_contract_content.contract_source_fields = (
+    "model", "view_type", "head", "context", "ui", "record_id", "recordId", "res_id",
+)
+
+
 def _sc_field_name(node: Any) -> str:
     return _contract_helpers.sc_field_name(node)
 
@@ -1574,6 +1579,11 @@ def smart_core_source_content(env, data, context):
         content["formal_list"] = {"column_value_bindings": bindings,
             "preferences": {"allow_visibility": False, "allow_order": False, "allow_width": False}}
     return content if len(content) > 2 else None
+
+
+smart_core_source_content.contract_source_fields = (
+    "model", "view_type", "action_id", "head", "record",
+)
 
 
 def smart_core_scene_package_service_class(env):

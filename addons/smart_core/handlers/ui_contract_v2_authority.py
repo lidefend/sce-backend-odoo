@@ -275,7 +275,7 @@ def resolve_native_create_onchange_facts(record, request):
     # eligibility or field occurrences, so those requests use the old path.
     configs = env["ui.business.config.contract"]._effective_view_orchestration_contracts(
         name, view_type="form", action_id=action_id, view_id=view_id,
-        role_key=authoritative_form_role_key(env),
+        role_key=lambda: authoritative_form_role_key(env),
     )
     if len(configs) != 1:
         return None

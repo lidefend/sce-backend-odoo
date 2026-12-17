@@ -4168,9 +4168,26 @@ class TestScenarioDirectInitialization(TransactionCase):
             draft_feedback, unified_page_contract_v2_assembler, unified_page_contract_v2_modifier_dependencies,
             unified_page_contract_v2_status, workflow_contract_injection,
         )
-        from odoo.addons.smart_core.handlers import ui_contract_v2_authority
+        from odoo.addons.smart_core.handlers import api_onchange, ui_contract_v2_authority, ui_contract_v2_projection
+        from odoo.addons.smart_core.delivery import runtime_route_authority
+        from odoo.addons.smart_core.security import intent_permission
+        from odoo.addons.smart_core.handlers import ui_contract_v2
+        from odoo.addons.smart_core.utils import extension_hooks
 
         stages = (
+            (api_onchange, "build_native_onchange_spec"),
+            (ApiOnchangeHandler, "_read_onchange_authorization"),
+            (ui_contract_v2_authority, "resolve_form_operation_entry"),
+            (ui_contract_v2_authority, "resolve_native_create_onchange_facts"),
+            (ui_contract_v2, "authoritative_form_role_key"),
+            (extension_hooks, "call_extension_hook_first"),
+            (ui_contract_v2_authority, "form_has_input_policy"),
+            (ui_contract_v2_authority, "resolve_form_write_fields"),
+            (ui_contract_v2_projection, "resolve_form_draft_facts"),
+            (ui_contract_v2_projection, "evaluate_form_draft_status"),
+            (runtime_route_authority, "published_route_authority"),
+            (intent_permission, "check_intent_target_permission"),
+            (type(env["ui.business.config.contract"]), "_effective_view_orchestration_contracts"),
             (type(model), "get_view"),
             (type(model), "default_get"),
             (draft_feedback, "_native_layout"),
@@ -4226,10 +4243,11 @@ class TestScenarioDirectInitialization(TransactionCase):
                     scoped = ApiOnchangeHandler(env).handle(request)
                 scoped_ms = (perf_counter_ns() - start) / 1e6
                 logging.getLogger(__name__).info(
-                    "NR10_PROJECT_ONCHANGE_STAGES=%s",
+                    "NR13_PROJECT_ONCHANGE_STAGES=%s",
                     json.dumps({"calls": dict(counts), "inclusive_ms": dict(timings), "patch": wants_patch}, sort_keys=True),
                 )
                 self.assertEqual(counts["_native_layout"], 1)
+                self.assertEqual(counts["authoritative_form_role_key"], 0)
                 self.assertEqual(counts["get_view"], 2)
                 logging.getLogger(__name__).info("NR09_PROJECT_ONCHANGE_SWITCH patch=%s full=%s legacy_ms=%s scoped_ms=%s",
                                                 wants_patch, full_authority.call_count, legacy_ms, scoped_ms)

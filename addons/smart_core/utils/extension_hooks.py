@@ -189,17 +189,28 @@ def _resolve_contract(env, hook_name: str):
     )
 
 
-def call_extension_hook_first(env, hook_name: str, *args, **kwargs) -> Any:
+def call_extension_hook_first(
+    env, hook_name: str, *args, isolated_contract_source: bool = False, **kwargs,
+) -> Any:
     """Resolve a hook through its declared contract.
 
     The historical function name is retained for call-site compatibility.
     Invocation is no longer decided by module configuration order.
     """
     contract, providers = _resolve_contract(env, hook_name)
+    if isolated_contract_source and contract.mode != "single_owner":
+        raise ExtensionHookAuthorityError("isolated contract source requires a single owner")
     if contract.mode == "single_owner":
         if not providers:
             return None
         module_name, hook = providers[0]
+        if isolated_contract_source:
+            provider_env, source, context = args
+            fields = getattr(hook, "contract_source_fields", None)
+            source_input = source if fields is None else {
+                name: source[name] for name in fields if name in source
+            }
+            args = (provider_env, deepcopy(source_input), context)
         return _call_provider(module_name, hook, args, kwargs)
     values = []
     for module_name, hook in providers:

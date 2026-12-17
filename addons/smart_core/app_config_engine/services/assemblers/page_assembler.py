@@ -4213,7 +4213,9 @@ class PageAssembler:
         try:
             view_config_model = self.env["app.view.config"].with_context(contract_projection_readonly=True)
             view_config = view_config_model._generate_from_fields_view_get(relation, "tree")
-            view_contract = view_config.get_contract_api(filter_runtime=True, check_model_acl=True)
+            view_contract = view_config.get_contract_api(
+                filter_runtime=True, check_model_acl=True, relation_dialog=True,
+            )
             schema_rows = view_contract.get("columns_schema") if isinstance(view_contract, dict) else []
             for row in schema_rows if isinstance(schema_rows, list) else []:
                 if not isinstance(row, dict):

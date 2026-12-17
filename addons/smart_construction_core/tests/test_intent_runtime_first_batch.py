@@ -287,6 +287,27 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         get_defaults = type(model).default_get
         inject_relations = PageAssembler._inject_relation_entry_contract
         build_dialog = PageAssembler._build_relation_search_dialog_contract
+        get_view_contract = type(self.env["app.view.config"]).get_contract_api
+        relation_views = {}
+
+        def compared_view_contract(config, *args, **kwargs):
+            if not kwargs.get("relation_dialog"):
+                return get_view_contract(config, *args, **kwargs)
+            queries = self.env.cr.sql_log_count
+            started = perf_counter()
+            projected = get_view_contract(config, *args, **kwargs)
+            projected_ms = (perf_counter() - started) * 1000
+            projected_sql = self.env.cr.sql_log_count - queries
+            queries = self.env.cr.sql_log_count
+            started = perf_counter()
+            complete = get_view_contract(config, *args, **{**kwargs, "relation_dialog": False})
+            complete_ms = (perf_counter() - started) * 1000
+            self.assertEqual(typed(projected), typed({key: complete[key] for key in projected}))
+            relation_views[config.model] = {
+                "projected_ms": projected_ms, "complete_ms": complete_ms,
+                "projected_sql": projected_sql, "complete_sql": self.env.cr.sql_log_count - queries,
+            }
+            return projected
 
         def traced_defaults(records, names):
             default_calls.append(len(names))
@@ -298,7 +319,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                 hits.append(frozenset(names))
             return defaults
 
-        def get_contract(scoped):
+        def get_contract(scoped, *, compare_dialogs=False):
             relation_calls = Counter()
             dialog_calls = Counter()
 
@@ -346,6 +367,10 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                 patch.object(type(model), "default_get", traced_defaults),
                 patch.object(PageAssembler, "_inject_relation_entry_contract", traced_relations),
                 patch.object(PageAssembler, "_build_relation_search_dialog_contract", traced_dialog),
+                patch.object(
+                    type(self.env["app.view.config"]), "get_contract_api",
+                    compared_view_contract if compare_dialogs else get_view_contract,
+                ),
             ):
                 result = UiContractV2Handler(model.env, su_env=self.env).handle(request)
             self.assertTrue(result.ok, result.error)
@@ -358,6 +383,11 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         with patch.dict("os.environ", {"SC_CREATE_INITIALIZATION_SCENE": scene_key}):
             baseline = get_contract(False)
             scoped = get_contract(True)
+            original_scoped_stats = calls[True]
+            compared = get_contract(True, compare_dialogs=True)
+            calls[True] = original_scoped_stats
+        self.assertEqual(len(relation_views), 15)
+        _logger.info("NR13_RELATION_DIALOG_PARITY=%s", json.dumps(relation_views, sort_keys=True))
 
         def catalog(contract):
             return [
@@ -377,13 +407,18 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertEqual(calls[True]["views"], [kind for kind in calls[False]["views"] if kind != "tree"])
         self.assertEqual(calls[False]["relation_passes"], 2)
         self.assertEqual(calls[True]["relation_passes"], 1)
-        self.assertEqual(len(hits), 1)
+        self.assertEqual(len(hits), 2)
+        self.assertEqual(hits[0], hits[1])
         field_count = len(hits[0])
         self.assertEqual(
             calls[False]["defaults_fields_per_call"].count(field_count),
             calls[True]["defaults_fields_per_call"].count(field_count) + 1,
         )
         self.assertEqual(mismatches, [])
+        self.assertEqual(
+            [key for key in facets if typed(scoped.get(key)) != typed(compared.get(key))],
+            [],
+        )
         self.assertEqual(catalog(baseline), catalog(scoped))
         self.assertEqual(self._business_snapshot(), business_before)
 

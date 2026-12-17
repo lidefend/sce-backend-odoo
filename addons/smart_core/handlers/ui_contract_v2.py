@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v278"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v279"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1592,14 +1592,12 @@ class UiContractV2Handler(BaseIntentHandler):
                 source_contract["record_identity"] = {
                     "source": "native_model_rec_name", "titleField": identity_field,
                 }
-        source_hook_copy_started = time.monotonic()
-        source_hook_source = deepcopy(source_contract)
-        assembler_stages["source_extension_input_copy"] = int((time.monotonic() - source_hook_copy_started) * 1000)
+        source_hook_started = time.monotonic()
         hook_payload = call_extension_hook_first(
             self.env,
             "smart_core_source_content",
             self.env,
-            source_hook_source,
+            source_contract,
             {
                 "view_type": str(view_type or "").strip().lower(),
                 "subject": "ui.contract.v2",
@@ -1612,8 +1610,9 @@ class UiContractV2Handler(BaseIntentHandler):
                     "ui_params": dict(ui_params),
                 },
             },
+            isolated_contract_source=True,
         )
-        del source_hook_source
+        assembler_stages["source_extension_hook"] = int((time.monotonic() - source_hook_started) * 1000)
         if hook_payload is not None:
             source_contract = apply_source_content(self.env, source_contract, hook_payload)
         projected_contract_hook_at = time.monotonic()
@@ -1655,14 +1654,12 @@ class UiContractV2Handler(BaseIntentHandler):
         self._apply_business_config_form_groups_to_v2(contract_v2, source_contract=source_contract)
         self._enforce_business_list_config_projection(contract_v2, source_contract)
         business_config_projected_at = time.monotonic()
-        contract_hook_copy_started = time.monotonic()
-        contract_hook_source = deepcopy(source_contract)
-        assembler_stages["contract_extension_input_copy"] = int((time.monotonic() - contract_hook_copy_started) * 1000)
+        contract_hook_started = time.monotonic()
         hook_payload = call_extension_hook_first(
             self.env,
             "smart_core_contract_content",
             self.env,
-            contract_hook_source,
+            source_contract,
             {
                 "requested_slots": requested_content_slots(contract_v2),
                 "view_type": str(view_type or "").strip().lower(),
@@ -1675,8 +1672,9 @@ class UiContractV2Handler(BaseIntentHandler):
                     "ui_params": dict(ui_params),
                 },
             },
+            isolated_contract_source=True,
         )
-        del contract_hook_source
+        assembler_stages["contract_extension_hook"] = int((time.monotonic() - contract_hook_started) * 1000)
         if hook_payload is not None:
             try:
                 contract_v2 = apply_contract_content(contract_v2, hook_payload)

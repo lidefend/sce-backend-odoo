@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import logging
-from typing import Any
+from typing import Any, Callable
 
 from lxml import etree as ET
 
@@ -711,7 +711,7 @@ class UIBusinessConfigContract(models.Model):
         view_type: str | None = None,
         action_id: int | None = None,
         view_id: int | None = None,
-        role_key: str | None = None,
+        role_key: str | Callable[[], str] | None = None,
     ):
         if not model_name:
             return []
@@ -725,9 +725,11 @@ class UIBusinessConfigContract(models.Model):
             ("company_id", "=", self.env.company.id),
         ]
         records = self.sudo().search(domain, order="priority, version_no, id")
-        role_key = str(role_key or "").strip()
+        resolve_role = role_key if callable(role_key) else None
+        resolved_role = None if resolve_role else str(role_key or "").strip()
 
         def applies(contract) -> bool:
+            nonlocal resolved_role
             if normalized_view_type and not self.contract_contributes_view(contract, normalized_view_type):
                 return False
             contract_action = int(contract.action_id.id or 0)
@@ -737,8 +739,11 @@ class UIBusinessConfigContract(models.Model):
                 return False
             if contract_view and contract_view != int(view_id or 0):
                 return False
-            if contract_role and contract_role != role_key:
-                return False
+            if contract_role:
+                if resolved_role is None:
+                    resolved_role = str(resolve_role() or "").strip()
+                if contract_role != resolved_role:
+                    return False
             return True
 
         effective = []
