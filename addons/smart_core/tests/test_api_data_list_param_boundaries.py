@@ -2049,29 +2049,42 @@ class TestNativeRelationSearch(unittest.TestCase):
             with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
                 self.search.prepare_relation_search(handler, "x.target", with_presentation, {}, {})
 
-    def test_only_executable_occurrences_keep_deferred_presentation(self):
-        eligible = {
-            "relation_model": "x.target",
-            "search_dialog": {"presentation": "deferred", "execution": {"available": True}},
+    def test_only_executable_occurrences_and_their_mirrors_keep_deferred_presentation(self):
+        def relation(execution=None):
+            dialog = {"presentation": "deferred"}
+            if execution is not None:
+                dialog["execution"] = {"available": execution}
+            return {"relation_model": "x.target", "search_dialog": dialog}
+
+        def entries(node):
+            info = node.get("fieldInfo", {})
+            if info:
+                yield info, "relation_entry", info["relation_entry"]
+            for widget in node.get("widgetList", []):
+                config = widget["componentConfig"]
+                yield config, "relationEntry", config["relationEntry"]
+
+        eligible, mirror = relation(True), relation()
+        unavailable, other_occurrence = relation(False), relation()
+        node = {
+            "type": "field", "widgetId": "widget-1", "containerId": "field-1",
+            "fieldInfo": {"relation_entry": eligible},
         }
-        unavailable = {
-            "relation_model": "x.target",
-            "search_dialog": {"presentation": "deferred", "execution": {"available": False}},
-        }
-        unprojected = {"relation_model": "x.target", "search_dialog": {"presentation": "deferred"}}
-        sibling_carrier = {"relation_model": "x.target", "search_dialog": {"presentation": "deferred"}}
-        node = {"type": "field", "fieldInfo": {"relation_entry": eligible}}
+        container = {"type": "group", "children": [node], "widgetList": [
+            {"widgetId": "widget-1", "ownerContainerId": "field-1", "componentConfig": {"relationEntry": mirror}},
+            {"widgetId": "widget-1", "ownerContainerId": "field-2", "componentConfig": {"relationEntry": other_occurrence}},
+        ]}
         columns = [{"name": "display_name", "label": "Name"}]
         build = Mock(return_value={"columns": columns})
         self.search.restore_eager_relation_presentations(
-            {"layoutContract": {"containerTree": [node]}, "fields": [sibling_carrier, unavailable, unprojected]},
-            model="x.parent", build=build, entry_owners=lambda _node: [(node, "relation_entry", sibling_carrier)],
+            {"layoutContract": {"containerTree": [container]}, "fields": [unavailable]},
+            model="x.parent", build=build, entry_owners=entries,
         )
         build.assert_called_once_with("x.target", model_name="x.parent")
         self.assertEqual(eligible["search_dialog"]["presentation"], "deferred")
-        self.assertEqual(sibling_carrier["search_dialog"], {"presentation": "deferred"})
+        self.assertEqual(mirror["search_dialog"], {"presentation": "deferred"})
         self.assertEqual(unavailable["search_dialog"], {"columns": columns, "execution": {"available": False}})
-        self.assertEqual(unprojected["search_dialog"], {"columns": columns})
+        self.assertEqual(other_occurrence["search_dialog"], {"columns": columns})
 
     def test_search_declares_a_native_domain_that_needs_a_saved_parent(self):
         target = self.target

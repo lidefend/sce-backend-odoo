@@ -361,7 +361,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
-          git diff --quiet cb98d98abf8bf2ecada663d83a047a362da4b65a HEAD -- addons frontend
+          git diff --quiet 9c8dbf705b76d3897439ef73f243b20b4df72c08 HEAD -- addons frontend
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
 
@@ -787,7 +787,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
-          git diff --quiet cb98d98abf8bf2ecada663d83a047a362da4b65a HEAD -- addons frontend
+          git diff --quiet 9c8dbf705b76d3897439ef73f243b20b4df72c08 HEAD -- addons frontend
           export DB_PASSWORD="$(openssl rand -hex 16)"
           export ADMIN_PASSWD="$(openssl rand -hex 16)"
           export JWT_SECRET="$(openssl rand -hex 24)"

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "cb98d98abf8bf2ecada663d83a047a362da4b65a",
+  "baseline_sha": "9c8dbf705b76d3897439ef73f243b20b4df72c08",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PERF21-RELATION-CARRIERS-20261217.yaml",

@@ -10,6 +10,6 @@ goal:
   standard_vs_user_specific: isolated_fixture
   baseline:
     branch: fix/perf21-relation-search-presentation-20261217
-    full_sha: cb98d98abf8bf2ecada663d83a047a362da4b65a
+    full_sha: 9c8dbf705b76d3897439ef73f243b20b4df72c08
   objective: Verify normal product dispatch for first search and installed product facts.
   exclusions: [product changes, merge, deployment, release]
