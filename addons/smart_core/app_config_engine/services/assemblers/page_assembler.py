@@ -873,12 +873,26 @@ class PageAssembler:
 
         # 4.x) 关系字段维护入口（many2one/many2many/one2many）
         # 由后端契约提供 relation_entry，前端禁止自行猜测 action/menu。
-        self._inject_relation_entry_contract(
-            data,
-            model,
-            request_context=request_context,
-            carrier=p.get("_request_carrier"),
+        tree = data["views"].get("tree") or {}
+        collection_semantic = (tree.get("collection_presentation") or {}).get("semantic")
+        defer_create_relations = (
+            self.requested_form_only
+            and requested_view_type == "form"
+            and requested_render_profile == "create"
+            and not requested_record_id
+            and not p.get("with_data")
+            and not effective_context.get("hierarchy_levels")
+            and collection_semantic not in {"hierarchy_browser", "hierarchy_planner", "hierarchical_worksheet"}
         )
+        if defer_create_relations:
+            data["_create_relations_deferred"] = True
+        else:
+            self._inject_relation_entry_contract(
+                data,
+                model,
+                request_context=request_context,
+                carrier=p.get("_request_carrier"),
+            )
 
         # 5) 权限契约（★ 关键改造点）
         #    - 用 su_env 生成完整权限聚合
@@ -1147,9 +1161,8 @@ class PageAssembler:
         self._sync_visible_form_required_markers(data, model_name=model)
 
         # 8.x) 访问策略（后端唯一决策点）：allow/degrade/block
-        self._apply_access_policy(data, model_name=model)
-        if isinstance(data.get("head"), dict) and isinstance(data.get("access_policy"), dict):
-            data["head"]["access_policy"] = dict(data.get("access_policy") or {})
+        if not defer_create_relations:
+            self.finalize_page_access_policy(data, model_name=model)
 
         # 9) with_data：首屏数据（列表/表单）——必须用“当前用户 env”以自动应用记录规则
         if p.get("with_data"):
@@ -2956,6 +2969,11 @@ class PageAssembler:
             if ttype in {"many2one", "many2many", "one2many"} and relation and bool(desc.get("required")):
                 required_relation.append(str(name or "").strip())
         return self._normalize_field_list(required_relation)
+
+    def finalize_page_access_policy(self, data, *, model_name):
+        self._apply_access_policy(data, model_name=model_name)
+        if isinstance(data.get("head"), dict) and isinstance(data.get("access_policy"), dict):
+            data["head"]["access_policy"] = dict(data["access_policy"])
 
     def _apply_access_policy(self, data, model_name=""):
         if not isinstance(data, dict):

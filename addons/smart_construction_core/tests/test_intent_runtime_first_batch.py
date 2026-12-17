@@ -269,6 +269,8 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertEqual(before, self._business_snapshot())
 
     def test_installed_create_source_form_demand_parity(self):
+        from collections import Counter
+        from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
         from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from odoo.addons.smart_core.core.native_view_parsed_cache import RequestScopedCarrier
         from time import perf_counter
@@ -283,6 +285,8 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         default_calls = []
         take = RequestScopedCarrier.take_create_defaults
         get_defaults = type(model).default_get
+        inject_relations = PageAssembler._inject_relation_entry_contract
+        build_dialog = PageAssembler._build_relation_search_dialog_contract
 
         def traced_defaults(records, names):
             default_calls.append(len(names))
@@ -295,6 +299,26 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             return defaults
 
         def get_contract(scoped):
+            relation_calls = Counter()
+            dialog_calls = Counter()
+
+            def traced_relations(assembler, data, model_name, **kwargs):
+                if model_name == model._name:
+                    relation_calls["calls"] += 1
+                return inject_relations(assembler, data, model_name, **kwargs)
+
+            def traced_dialog(assembler, relation, model_name=""):
+                if model_name != model._name:
+                    return build_dialog(assembler, relation, model_name=model_name)
+                queries = self.env.cr.sql_log_count
+                started = perf_counter()
+                try:
+                    return build_dialog(assembler, relation, model_name=model_name)
+                finally:
+                    dialog_calls["calls"] += 1
+                    dialog_calls["ms"] += (perf_counter() - started) * 1000
+                    dialog_calls["sql"] += self.env.cr.sql_log_count - queries
+
             def traced(env, su_env, params, **kwargs):
                 queries = self.env.cr.sql_log_count
                 started = perf_counter()
@@ -320,10 +344,14 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                 patch.object(UiContractV2Handler, "_dispatch_native_surface_source", staticmethod(traced)),
                 patch.object(RequestScopedCarrier, "take_create_defaults", read_defaults if scoped else lambda *args: None),
                 patch.object(type(model), "default_get", traced_defaults),
+                patch.object(PageAssembler, "_inject_relation_entry_contract", traced_relations),
+                patch.object(PageAssembler, "_build_relation_search_dialog_contract", traced_dialog),
             ):
                 result = UiContractV2Handler(model.env, su_env=self.env).handle(request)
             self.assertTrue(result.ok, result.error)
             calls[scoped]["defaults_fields_per_call"] = default_calls.copy()
+            calls[scoped]["relation_passes"] = relation_calls["calls"]
+            calls[scoped]["relation_dialogs"] = dict(dialog_calls)
             return result.data
 
         business_before = self._business_snapshot()
@@ -347,6 +375,8 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         }, sort_keys=True))
         self.assertEqual(set(calls[False]["views"]) - set(calls[True]["views"]), {"tree"})
         self.assertEqual(calls[True]["views"], [kind for kind in calls[False]["views"] if kind != "tree"])
+        self.assertEqual(calls[False]["relation_passes"], 2)
+        self.assertEqual(calls[True]["relation_passes"], 1)
         self.assertEqual(len(hits), 1)
         field_count = len(hits[0])
         self.assertEqual(

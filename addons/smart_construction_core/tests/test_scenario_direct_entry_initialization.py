@@ -4161,8 +4161,45 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
 
         import json
+        from collections import Counter
+        from contextlib import ExitStack
         from time import perf_counter_ns
+        from odoo.addons.smart_core.core import (
+            draft_feedback, unified_page_contract_v2_assembler, unified_page_contract_v2_modifier_dependencies,
+            unified_page_contract_v2_status, workflow_contract_injection,
+        )
         from odoo.addons.smart_core.handlers import ui_contract_v2_authority
+
+        stages = (
+            (type(model), "get_view"),
+            (type(model), "default_get"),
+            (draft_feedback, "_native_layout"),
+            (unified_page_contract_v2_assembler, "_normalize_native_layout_nodes"),
+            (unified_page_contract_v2_assembler, "_append_standard_form_save_action"),
+            (workflow_contract_injection, "inject_workflow_contract"),
+            (unified_page_contract_v2_assembler, "project_workflow_action_semantics"),
+            (unified_page_contract_v2_status, "build_status_contract_v2"),
+            (unified_page_contract_v2_modifier_dependencies, "hydrate_final_modifier_dependencies"),
+            (unified_page_contract_v2_assembler, "hydrate_final_layout_modifier_status"),
+        )
+
+        def stage_wrapper(owner, name, counts, timings):
+            original = getattr(owner, name)
+            depth = 0
+
+            def measured(*args, **kwargs):
+                nonlocal depth
+                started = perf_counter_ns()
+                depth += 1
+                try:
+                    return original(*args, **kwargs)
+                finally:
+                    depth -= 1
+                    counts[name] += 1
+                    if depth == 0:
+                        timings[name] += (perf_counter_ns() - started) / 1e6
+
+            return measured
 
         operation = {
             "model": model._name, "view_id": view_id, "context": scope,
@@ -4177,11 +4214,23 @@ class TestScenarioDirectInitialization(TransactionCase):
                 legacy_ms = (perf_counter_ns() - start) / 1e6
                 self.assertTrue(legacy["ok"], legacy.get("error"))
                 start = perf_counter_ns()
-                with patch.object(UiContractV2Handler, "project_onchange_authorization", side_effect=AssertionError(
-                    "native Scene onchange unexpectedly rebuilt the full parent form",
-                )) as full_authority:
+                counts, timings = Counter(), Counter()
+                with ExitStack() as trace:
+                    for owner, name in stages:
+                        trace.enter_context(patch.object(owner, name, stage_wrapper(owner, name, counts, timings)))
+                    full_authority = trace.enter_context(patch.object(
+                        UiContractV2Handler, "project_onchange_authorization", side_effect=AssertionError(
+                            "native Scene onchange unexpectedly rebuilt the full parent form",
+                        ),
+                    ))
                     scoped = ApiOnchangeHandler(env).handle(request)
                 scoped_ms = (perf_counter_ns() - start) / 1e6
+                logging.getLogger(__name__).info(
+                    "NR10_PROJECT_ONCHANGE_STAGES=%s",
+                    json.dumps({"calls": dict(counts), "inclusive_ms": dict(timings), "patch": wants_patch}, sort_keys=True),
+                )
+                self.assertEqual(counts["_native_layout"], 1)
+                self.assertEqual(counts["get_view"], 2)
                 logging.getLogger(__name__).info("NR09_PROJECT_ONCHANGE_SWITCH patch=%s full=%s legacy_ms=%s scoped_ms=%s",
                                                 wants_patch, full_authority.call_count, legacy_ms, scoped_ms)
                 full_authority.assert_not_called()

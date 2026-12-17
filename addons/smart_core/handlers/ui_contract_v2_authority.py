@@ -310,27 +310,29 @@ def resolve_native_create_onchange_facts(record, request):
             return None
         model = record.with_context(**native_context)
         model.check_access_rights("create")
-        layout, metadata = _native_layout(model, view_id)
+        layout, metadata, root = _native_layout(model, view_id, include_root=True)
     except (DraftFeedbackError, TypeError, ValueError):
         return None
 
     # Keep only create forms without child operations in the first rollout.
-    view = model.get_view(view_id=view_id, view_type="form")
-    from lxml import etree
-    root = etree.fromstring(view["arch"].encode())
+    xml_fields = {node.get("name") for node in root.iter("field")}
+    native_fields = model._fields
     if root.get("create", "1").strip().lower() not in {"1", "true"} or any(
-        model._fields[node.get("name")].type in {"one2many", "many2many"}
-        for node in root.iter("field") if node.get("name") in model._fields
+        native_fields[name].type in {"one2many", "many2many"}
+        for name in xml_fields & native_fields.keys()
     ):
         return None
-    names = sorted({node.get("name") for node in root.iter("field")} & metadata.keys())
+    names = sorted(xml_fields & metadata.keys())
     # The full form access policy can deny the whole page when a required
     # relation target becomes unreadable. Account for every native relation
     # here; ambiguous or dynamically scoped cases use the full authority.
-    for field_name in names:
-        field = model._fields[field_name]
-        if field.type == "many2one" and not env[field.comodel_name].check_access_rights("read", raise_exception=False):
-            return None
+    relation_models = {
+        native_fields[field_name].comodel_name
+        for field_name in names
+        if native_fields[field_name].type == "many2one"
+    }
+    if any(not env[target].check_access_rights("read", raise_exception=False) for target in relation_models):
+        return None
 
     defaults = model.default_get(names)
     hook_source = {
