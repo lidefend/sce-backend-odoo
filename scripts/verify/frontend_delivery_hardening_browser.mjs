@@ -1906,6 +1906,7 @@ async function verifyNativePaymentCreate(page, target, fixture) {
   await expectAmount(30);
   await amount.fill('31');
   await amount.blur();
+  await expectAmount(31);
   const save = form.locator(
     'button[data-action-ref="form.save"]:visible, button[data-form-draft-save="save-draft"]:visible',
   );
@@ -1916,7 +1917,9 @@ async function verifyNativePaymentCreate(page, target, fixture) {
     }, { timeout: 45000 }),
     save.click({ timeout: 45000 }),
   ]);
+  const submitted = payload(response.request()).params?.vals;
   const saved = successfulIntentData(response.status(), await response.json(), 'save native payment');
+  check(submitted?.amount === 31, 'payment create request omitted the edited amount');
   const recordId = Number(saved.id || saved.record?.id);
   check(recordId > 0, 'payment save receipt missing record identity');
   const read = await intentRequestFromPage(page, 'api.data', {

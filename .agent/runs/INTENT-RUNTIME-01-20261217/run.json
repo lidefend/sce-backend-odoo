@@ -56,7 +56,8 @@
     "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
     ".agent/EXECUTION_PITFALLS.md",
     "config/frontend/acceptance_tool_matrix_v1.json",
-    "config/ci/path_ownership_v1.json"
+    "config/ci/path_ownership_v1.json",
+    "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts"
   ],
   "environment": {
     "kind": "offline",

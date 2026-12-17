@@ -100,6 +100,28 @@ function harness(options: {
   };
 }
 
+// A formal field's native readonly expression can change after initialization.
+{
+  const writable = ref(false);
+  const h = harness({
+    fields: { amount: { type: 'monetary', readonly: true } },
+    formData: { amount: 30 },
+    originalValues: { amount: 30 },
+    fieldOccurrenceDecision: (_name, key) => writable.value && key === 'field.amount' ? 'writable' : 'blocked',
+  });
+  const context = { ...h.context, recordId: ref(null),
+    canonicalFieldWritable: () => writable.value, layoutNodes: computed(() => []) };
+  const form = useRecordFormState(context);
+  form.setTextField('amount', '31', 'field.amount');
+  assert.deepEqual(form.collectWritableValues(), {});
+  writable.value = true;
+  form.setTextField('amount', '31', 'field.amount');
+  assert.equal(context.formData.amount, '31');
+  assert.deepEqual(form.collectWritableValues(), { amount: 31 });
+  writable.value = false;
+  assert.deepEqual(form.collectWritableValues(), {});
+}
+
 // 1. A relation write-back that repeats the loaded value is not a change.
 {
   const h = harness({

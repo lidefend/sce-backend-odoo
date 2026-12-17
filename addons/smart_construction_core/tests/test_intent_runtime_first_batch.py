@@ -526,6 +526,22 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertEqual(remove["data"]["warnings"][0]["message"], native_remove["warning"]["message"])
         self.assertEqual(remove["data"]["warnings"][0]["type"], native_remove["warning"]["type"])
 
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        saved = normalize_result_shape(ApiDataHandler(model.env).run(
+            payload={"params": {
+                "op": "create", "model": model._name, "vals": {
+                    "type": "pay", "project_id": self.project.id, "contract_id": self.contract.id,
+                    "partner_id": self.partner.id, "currency_id": self.contract.currency_id.id,
+                    "amount": 31, field: [Command.set([])],
+                },
+            }},
+        ))
+        self.assertTrue(saved["ok"], saved.get("error"))
+        saved_record = model.browse(saved["data"]["id"])
+        self.assertEqual(saved_record.amount, 31)
+        self.assertFalse(saved_record[field])
+
     def test_installed_relation_business_domain_matches_native_onchange(self):
         from odoo.addons.smart_core.core.native_relation_context import (
             NativeRelationContextError, NativeRelationDraftContextRequired,

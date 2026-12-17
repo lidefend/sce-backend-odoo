@@ -465,7 +465,17 @@ export function useRecordFormState(context: {
     // Binary field's `filename`) and onchange-updated technical values.  If the
     // UI explicitly changed such a field, persist it even though it has no
     // visible layout node; the native model/ACL remains the write authority.
-    for(const name of context.dirtyFieldSet){if(name in values||context.canonicalFieldWritable?.(name)===false)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
+    for (const name of context.dirtyFieldSet) {
+      if (name in values) continue;
+      const descriptor = context.formFields.value[name];
+      if (!descriptor) continue;
+      // Formal forms have no legacy layout nodes. Their live canonical
+      // occurrence verdict owns editability after an onchange transition.
+      const writable = context.canonicalFieldWritable?.(name) ?? (descriptor.readonly !== true);
+      if (!writable) continue;
+      const value = normalizeFieldValue(name, context.formData[name]);
+      if (shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor})) values[name] = value;
+    }
     const status=context.nativeStatusbar.value.field;if(context.recordId.value&&status&&context.dirtyFieldSet.has(status)&&!context.nativeStatusbar.value.readonly&&status in context.formFields.value&&!(status in values))values[status]=normalizeFieldValue(status,context.formData[status]);return values;};
   return {initializeOnchangeFromDefaults, applyCreateInitializationOnchange, runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
 }
