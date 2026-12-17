@@ -101,7 +101,7 @@ class PaymentRequestWorkItemService:
             except AccessError:
                 # A protected prerequisite makes this action unavailable to the actor.
                 continue
-            if action:
+            if action and action.get("allowed") and action.get("actor_matches_required_role"):
                 params = dict(action.get("execute_params") or {})
                 button = dict(params.get("button") or {})
                 button["source_action_key"] = "payment_%s" % action["key"]

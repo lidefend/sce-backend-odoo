@@ -16,7 +16,8 @@
       "Native collection row navigation",
       "Existing Scene contract delivery",
       "Read-only Project Ledger detail and the Scene entry refusal response",
-      "Payment My Work action presentation"
+      "Payment My Work action presentation",
+      "My Work and role-home payment amounts"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -57,6 +58,7 @@
       "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
       "frontend/apps/web/scripts/route_authority_guard_test.ts",
       "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+      "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
       "frontend/apps/web/src/layouts/AppShell.vue",
       "frontend/apps/web/src/pages/KanbanPage.vue",
       "frontend/apps/web/src/services/actionRoutePolicy.ts",
@@ -65,6 +67,7 @@
       "scripts/test/test.sh",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+      "scripts/verify/fe_polish_b1_presentation_test.ts",
       "scripts/verify/frontend_dev_incremental.py",
       "scripts/verify/product_workbench_wave1_guard.py",
       "scripts/verify/test_frontend_dev_incremental.py",
