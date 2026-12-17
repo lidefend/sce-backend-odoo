@@ -48,7 +48,7 @@ Generated from repository source files. This report is informational during the 
 | 2468 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2304 | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2263 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2272 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2231 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
@@ -342,7 +342,7 @@ Generated from repository source files. This report is informational during the 
 | 2468 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2304 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2263 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2272 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2231 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |

@@ -151,4 +151,8 @@ Draft 基线为 `fb9f1d9991add5466f95bdba64d96a703f807372`。整理范围为 `6d
 
 [整版失败回执](https://github.com/lidefend/sce-backend-odoo/actions/runs/50103401149) · [性能原始回执](https://github.com/lidefend/sce-backend-odoo/actions/runs/50103401110)
 
+复验 `74abb51ae` 的同环境相对门禁通过，付款新建绝对判定仍为 FAIL。候选中位数 3,817 ms，P95 与最大值均为 3,947 ms。此项继续登记为已知问题。 [复验原始回执](https://github.com/lidefend/sce-backend-odoo/actions/runs/50108341130)
+
 复验推进后补齐后端剩余阻断。企业初始化 D-08 将成本启用及未启用作为两个明确用例，防止把首发配置的默认启用状态当作测试前置条件。移动端只读条目继续以有效记录权限裁决。表单专用参数和通用原生入口汇入同一个 ActionDispatcher 构造点，并重新生成契约缓存版本及 G1 验收指纹。新建资料默认取其归属公司的币种，保留已明确提供的币种，存量数据无迁移。
+
+整包安装态产品事实验收在 `58f100ba2` 通过。浏览器错误验收以实际 Scene、记录和结果对账。项目成员打开付款必须取得 403，财务用户打开不存在的记录必须取得同一 Scene 的 `RECORD_NOT_FOUND`，并核对后端声明的安全返回动作。
