@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: PERF20-DEFERRED-RELATION-DIALOG-20261217
+  title: Compare eager relation dialog delivery with first-interaction production
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Disposable relation search projection audit
+  module: [smart_core]
+  standard_vs_user_specific: isolated_fixture
+  baseline:
+    branch: audit/perf19-full-contract-delivery-pair-20261217
+    full_sha: a300b16c77ed15a0e92e885e29484fa1a8c2bf28
+  objective: Preserve current occurrence permission and search execution while moving display to first interaction.
+  exclusions: [product rollout, formal timing changes, full release, merge, deployment]

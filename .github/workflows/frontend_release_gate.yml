@@ -61,7 +61,7 @@ jobs:
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
       PERF08_OPT_IN_CONTROL: 3c39bc42f4bdecf92254d86a78d0ad068e3aca13
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
-      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf19-full-contract-delivery-pair-20261217' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf20-deferred-relation-dialog-20261217' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -365,7 +365,7 @@ jobs:
           make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
           make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
 
-      - name: Compare full Form V2 delivery ownership and stages
+      - name: Compare eager and deferred relation dialog delivery
         id: perf09_handler
         if: env.PERF09_RELATION_AUDIT == '1'
         run: make --no-print-directory verify.frontend.payment_source_stage.audit
@@ -768,45 +768,3 @@ jobs:
           # Select the existing isolated-resource cleanup, not browser execution.
           FRONTEND_MODE: full
         run: bash scripts/ci/self_hosted_runner_cleanup.sh
-
-  payment_create_fact_closure:
-    if: >-
-      github.repository == 'lidefend/sce-backend-odoo' &&
-      github.event_name == 'workflow_dispatch' &&
-      github.actor == github.repository_owner &&
-      github.ref == 'refs/heads/audit/perf19-full-contract-delivery-pair-20261217'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - name: Checkout the exact product candidate
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Build the disposable local test image
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
-          git diff --quiet 2e899fd671d2565d8f3bc3f142743a7164135e55 HEAD -- addons frontend
-          export DB_PASSWORD="$(openssl rand -hex 16)"
-          export ADMIN_PASSWD="$(openssl rand -hex 16)"
-          export JWT_SECRET="$(openssl rand -hex 24)"
-          for credential in "$DB_PASSWORD" "$ADMIN_PASSWD" "$JWT_SECRET"; do
-            echo "::add-mask::$credential"
-          done
-          profile="${RUNNER_TEMP}/local-test-profile.env"
-          python3 scripts/ci/prepare_local_test_profile.py --output "$profile"
-          mkdir -p artifacts
-          docker compose --env-file "$profile" build odoo
-      - name: Verify installed product facts against the contract
-        run: |
-          make --no-print-directory verify.product.fact_closure.orm \
-            LOCAL_TEST_ENV_FILE="${RUNNER_TEMP}/local-test-profile.env" LOCAL_TEST_REUSE_DATABASE=0
-      - name: Upload exact-head fact closure receipt
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: payment-create-fact-closure-${{ github.sha }}
-          path: .runtime/test-baseline/*/receipt.json
-          include-hidden-files: true
-          if-no-files-found: warn

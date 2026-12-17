@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "a300b16c77ed15a0e92e885e29484fa1a8c2bf28",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PERF20-DEFERRED-RELATION-DIALOG-20261217.yaml",
+    ".agent/runs/PERF20-DEFERRED-RELATION-DIALOG-20261217/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "scripts/verify/payment_source_stage_audit.py",
+    "docs/engineering_convergence",
+    "docs/audit/test_coverage_registry"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "targeted repository tests; runtime separately in isolated acceptance"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Targeted native onchange, wire integrity and initialization scope."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Scoped parity and five-sample no-profiler comparison, after the parity gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/verify/payment_source_stage_audit.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Compare create output, current authorized first-search results and stale Search View rejection.",
+  "id": "PERF20-DEFERRED-RELATION-DIALOG-20261217",
+  "branch": "audit/perf20-deferred-relation-dialog-20261217",
+  "status": "active",
+  "goal": ".agent/goals/PERF20-DEFERRED-RELATION-DIALOG-20261217.yaml",
+  "record": "docs/ops/iterations/CREATE-INITIALIZATION-PRODUCT-20261216.md"
+}
