@@ -747,7 +747,7 @@ def sync_v2_list_widget_status_from_profile(
     set_v2_widget_status(contract, widget_status)
 
 
-def _evaluate_form_draft_status(contract, source_contract, values):
+def evaluate_form_draft_status(contract, source_contract, values):
     source_status = contract.get("statusContract") or {}
     layout = contract.get("layoutContract") or {}
     data = contract.get("dataContract") or {}
@@ -811,7 +811,7 @@ def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fie
             or origin[name] != effective[name] for name in names
         )
         return effective, (
-            _evaluate_form_draft_status(contract, source_contract, effective)
+            evaluate_form_draft_status(contract, source_contract, effective)
             if different else source_status
         )
 
@@ -848,7 +848,7 @@ def project_onchange_widget_status(
         name not in values or type(values[name]) is not type(value) or values[name] != value
         for name, value in native_values.items()
     ):
-        status = _evaluate_form_draft_status(contract, source_contract, {**values, **native_values})
+        status = evaluate_form_draft_status(contract, source_contract, {**values, **native_values})
     projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
     selected = {}
     for name in sorted(field_names):

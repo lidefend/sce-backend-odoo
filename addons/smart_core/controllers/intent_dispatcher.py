@@ -430,7 +430,10 @@ class IntentDispatcher(http.Controller):
             if isinstance(result, dict):
                 status = result_http_status(result)
                 etag = (result.get("meta") or {}).get("etag")
-                if etag:
+                data = result.get("data")
+                if intent_name == "ui.contract.v2" and isinstance(data, dict) and "createInitialization" in data:
+                    headers["Cache-Control"] = "no-store"
+                elif etag:
                     headers["ETag"] = f'"{etag}"'
 
                 meta = result.setdefault("meta", {})

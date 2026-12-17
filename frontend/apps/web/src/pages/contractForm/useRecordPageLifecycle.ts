@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, nextTick, ref, type ShallowRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
+import type { ContractV2CreateInitialization } from '../../app/contracts/v2/types';
 import { projectFormReferenceDisplays, type FormRecordHydrationTarget } from './recordHydration';
 import { contractLoadProfileOptions } from './contractRenderProfile';
 import {
@@ -84,6 +85,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     renderErrorMessage,
     renderProfile,
     initializeOnchangeFromDefaults,
+    applyCreateInitializationOnchange,
     requestedSourceMode,
     requestedSurface,
     resolveCreateDefaultsFromState,
@@ -266,7 +268,10 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       : null;
   }
 
-  async function loadContract(isCurrent = () => true, initializeRecord?: (takePreparedRead?: TakeCreateDefaultsRead) => Promise<void>) {
+  async function loadContract(
+    isCurrent = () => true,
+    initializeRecord?: (takePreparedRead?: TakeCreateDefaultsRead, initialization?: ContractV2CreateInitialization) => Promise<void>,
+  ) {
     contract.value = null;
     v2ContractStore.value = null;
     v2ContractDecodeError.value = '';
@@ -299,7 +304,9 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     const hasCore = coreFieldNames.value.length > 0;
     advancedExpanded.value = renderProfile.value !== 'create' || !hasCore;
     // Start the required data read before yielding to the queued render.
-    if (initializeRecord) await initializeRecord(scenePage ? response.takeCreateDefaultsRead : undefined);
+    if (initializeRecord) {
+      await initializeRecord(scenePage ? response.takeCreateDefaultsRead : undefined, response.snapshot.createInitialization);
+    }
     return true;
   }
 
@@ -371,12 +378,21 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     recordMissing.value = true;
   }
 
-  async function loadRecord(isCurrent = () => true, takePreparedRead?: TakeCreateDefaultsRead) {
+  const consumedInitializations = new WeakSet<object>();
+
+  async function loadRecord(
+    isCurrent = () => true,
+    takePreparedRead?: TakeCreateDefaultsRead,
+    initialization?: ContractV2CreateInitialization,
+  ) {
     if (!isCurrent()) return;
     const versionPolicy = recordVersionPolicy();
     const fieldNames = [...new Set([...formDataFieldNames(), 'display_name'])]
       .filter((name) => name !== versionPolicy?.tokenField);
     const currentRecordId = recordId.value;
+    if (initialization && (consumedInitializations.has(initialization) || !shouldHydrateCreateDefaults(currentRecordId, renderProfile.value))) {
+      throw new Error('Create initialization cannot be reused or applied to an existing record');
+    }
     const fields = formFields();
     recordWriteBaseline.value = null;
     closeNativeChatterComposer();
@@ -389,15 +405,14 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     resetFormData();
     if (shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)) {
       const hydrationTarget = formHydrationTarget();
-      const baseDefaults = resolveCreateDefaultsFromState({
-        routeQuery: route.query as Record<string, unknown>,
-        v2ContractStore: v2ContractStore.value,
-      });
-      const defaults = await loadAuthoritativeCreateDefaults({
+      const defaults = initialization?.values ?? await loadAuthoritativeCreateDefaults({
         primaryDataSource: v2ContractStore.value?.primaryDataSource || {},
         model: model.value,
         fieldNames,
-        baseDefaults,
+        baseDefaults: resolveCreateDefaultsFromState({
+          routeQuery: route.query as Record<string, unknown>,
+          v2ContractStore: v2ContractStore.value,
+        }),
         fieldTypes: Object.fromEntries(fieldNames.map((name) => {
           const field = fields[name];
           return [name, String(field?.type || field?.ttype || '')];
@@ -431,7 +446,14 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         upsertRelationOption(name, { id, label });
         relationKeywords[name] = label;
       });
-      await initializeOnchangeFromDefaults(presentFields);
+      if (initialization) {
+        consumedInitializations.add(initialization);
+        if (!applyCreateInitializationOnchange(initialization.onchange, initialization.changedFields)) {
+          throw new Error('Create initialization left unsettled onchange fields');
+        }
+      } else {
+        await initializeOnchangeFromDefaults(presentFields);
+      }
       if (!isCurrent()) return;
       prepareVisibleOne2manyHydration();
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
@@ -513,7 +535,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       validationFieldErrors.value = {};
       showOne2manyErrors.value = false;
       try {
-        if (!await loadContract(reloadIsCurrent, (takePreparedRead) => loadRecord(reloadIsCurrent, takePreparedRead)) || !reloadIsCurrent()) return;
+        if (!await loadContract(reloadIsCurrent, (takePreparedRead, initialization) => loadRecord(reloadIsCurrent, takePreparedRead, initialization)) || !reloadIsCurrent()) return;
         applyPageStatusEvent({ kind: 'status', transaction: 'formReload', status: 'ok' });
         retainedRouteIdentity.value = formRouteIdentity();
         if (recordMissing.value) return;

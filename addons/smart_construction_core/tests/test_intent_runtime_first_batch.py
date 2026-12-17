@@ -215,6 +215,58 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                 else:
                     self.assertEqual(len(ordinary["native"]), 1, "expected a real native onchange")
 
+    def test_installed_create_scene_uses_native_first_onchange(self):
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
+
+        TestScenarioDirectInitialization._ensure_published_scenario_fixture(self)
+        menu = self.env.ref("smart_construction_core.menu_sc_user_payment_apply")
+        scene_key = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        model = self.env["payment.request"].with_user(self.finance)
+        env = model.env
+        native_calls = []
+        original = type(model).onchange
+
+        def traced_onchange(records, values, field_names, fields_spec):
+            native_calls.append((deepcopy(values), list(field_names), records.env.uid))
+            return original(records, values, field_names, fields_spec)
+
+        request = {
+            "source_type": "scene_contract", "scene_key": scene_key,
+            "view_type": "form", "render_profile": "create",
+            "client_type": "web_pc", "delivery_profile": "full",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            "create_initialization": True,
+        }
+        before = self._business_snapshot()
+        with patch.dict("os.environ", {"SC_CREATE_INITIALIZATION_SCENE": scene_key}), patch.object(
+            type(model), "onchange", traced_onchange,
+        ):
+            for options, expected_contract in (
+                ({}, False),
+                ({"context": {"default_contract_id": str(self.contract.id), "default_state": "approved",
+                              "default_type": "receive"}}, self.contract.id),
+                ({"context_raw": json.dumps({"default_contract_id": self.contract.id})}, self.contract.id),
+            ):
+                with self.subTest(options=options):
+                    result = UiContractV2Handler(env, su_env=self.env).handle({**request, **options})
+                    self.assertTrue(result.ok, result.error)
+                    self.assertNotEqual(result.code, 304)
+                    self.assertEqual(result.data["sceneEnvelope"]["nativeTarget"]["menuId"], menu.id)
+                    initial = result.data["createInitialization"]
+                    self.assertEqual(initial["status"], "complete")
+                    self.assertEqual(initial["values"]["state"], "draft")
+                    self.assertEqual(initial["values"]["type"], "pay")
+                    self.assertEqual(initial["values"]["amount"], 0.0)
+                    if expected_contract:
+                        self.assertEqual(initial["values"]["contract_id"][0], expected_contract)
+                        self.assertEqual(initial["values"]["project_id"][0], self.project.id)
+                    else:
+                        self.assertIs(initial["values"]["contract_id"], False)
+        self.assertEqual(native_calls, [({}, [], self.finance.id)] * 3)
+        self.assertEqual(before, self._business_snapshot())
+
     def test_installed_native_first_payment_chain(self):
         """Exercise the native path and the existing adapters on the same effective form."""
         from odoo.exceptions import AccessError

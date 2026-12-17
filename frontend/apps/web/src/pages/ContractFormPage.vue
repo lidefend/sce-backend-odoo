@@ -2326,6 +2326,7 @@ const {
   readScenePageContract,
   markFieldChanged,
   initializeOnchangeFromDefaults: recordFormStateRuntime.initializeOnchangeFromDefaults,
+  applyCreateInitializationOnchange: recordFormStateRuntime.applyCreateInitializationOnchange,
   loadNativeChatterTimeline, menuId,
   model, nativeAttachments,
   nativeChatterActions, nativeChatterAutoLoadKey, nativeLayoutVisibilityRevision,

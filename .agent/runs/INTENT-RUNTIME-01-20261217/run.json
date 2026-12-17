@@ -26,7 +26,24 @@
     "addons/smart_construction_core/models/core/payment_request.py",
     "frontend/apps/web/src/api/onchange.ts",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
-    "frontend/apps/web/src/pages/contractForm/onchangeNormalization.ts"
+    "frontend/apps/web/src/pages/contractForm/onchangeNormalization.ts",
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "docker-compose.yml",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "frontend/apps/web/src/api/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "addons/smart_core/handlers/create_initialization.py"
   ],
   "environment": {
     "kind": "offline",
@@ -84,5 +101,5 @@
   },
   "blockers": [],
   "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-  "next_exact_step": "Review the nonempty payment cascade, native warning delivery, and isolated Chromium replay before wiring the first native initialization path."
+  "next_exact_step": "Validate the native first payment initialization with the existing complete-page browser journey on a candidate-bound acceptance carrier."
 }
