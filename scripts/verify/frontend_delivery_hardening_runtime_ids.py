@@ -257,6 +257,7 @@ def seed_native_payment_create(targets):
 
 
 payload = resolve_targets(os.environ.get("SC_ACCEPTANCE_RECORD_AUTHORITY", "fixture"))
-if os.environ.get("SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE") == "1":
+if (os.environ.get("SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE") == "1"
+        and os.environ.get("SC_ACCEPTANCE_NATIVE_PAYMENT_PILOT_OFF") != "1"):
     seed_native_payment_create(payload)
 print("FRONTEND_DELIVERY_HARDENING_TARGETS_JSON=" + json.dumps(payload, ensure_ascii=True, separators=(",", ":")))

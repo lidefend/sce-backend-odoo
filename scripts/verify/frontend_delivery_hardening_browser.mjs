@@ -1177,7 +1177,11 @@ async function main() {
       await releasedNavigation.targetByMenuXmlid(TARGETS.payment_request.menu_xmlid),
     );
     if (NATIVE_PAYMENT_CREATE) {
-      await verifyNativePaymentCreate(page, TARGETS.payment_request, TARGETS.native_payment_create);
+      if (process.env.SC_ACCEPTANCE_NATIVE_PAYMENT_PILOT_OFF === '1') {
+        await verifyPaymentCreatePilotOff(page, TARGETS.payment_request);
+      } else {
+        await verifyNativePaymentCreate(page, TARGETS.payment_request, TARGETS.native_payment_create);
+      }
       return;
     }
     if (PAYMENT_REQUEST_DIAGNOSTIC) {
@@ -1806,6 +1810,44 @@ function paymentCreateControlDiagnostic(surface) {
   };
 }
 
+async function verifyPaymentCreatePilotOff(page, target) {
+  await selectCompany(page, 'FE Company A');
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  const requests = [];
+  const captureRequest = (request) => {
+    if (!request.url().includes('/api/v1/intent')) return;
+    const body = request.postDataJSON();
+    if (body?.intent) requests.push(body);
+  };
+  page.on('request', captureRequest);
+  try {
+    const [defaults, opened] = await Promise.all([
+      page.waitForResponse((response) => {
+        if (!response.url().includes('/api/v1/intent')) return false;
+        const body = response.request().postDataJSON();
+        return body?.intent === 'api.data' && body.params?.op === 'default_get'
+          && body.params?.model === 'payment.request';
+      }, { timeout: 45000 }),
+      openPaymentCreateFromList(page, target, 'native_payment_create_pilot_off'),
+    ]);
+    check(opened.status === 'created', 'standard payment create action did not open');
+    successfulIntentData(defaults.status(), await defaults.json(), 'standard payment default_get');
+    const initializationRequests = requests.filter((body) => body.intent === 'ui.contract.v2'
+      && body.params?.create_initialization === true);
+    check(initializationRequests.length === 0, 'disabled pilot still requested native initialization');
+    const amount = page.locator(
+      '[data-form-model="payment.request"][data-form-record="new"]:visible [data-field-name="amount"] input:visible',
+    );
+    check(await amount.isEditable(), 'standard payment amount is not editable');
+    fs.writeFileSync(path.join(OUT, 'native-payment-create-pilot-off.json'), `${JSON.stringify({
+      schema: 'native-payment-create-pilot-off/v1', git_sha: process.env.GIT_SHA, result: 'PASS',
+      checks: ['standard_create_entry', 'default_get', 'editable_amount', 'no_create_initialization'],
+    }, null, 2)}\n`);
+  } finally {
+    page.off('request', captureRequest);
+  }
+}
+
 async function verifyNativePaymentCreate(page, target, fixture) {
   check(process.env.GITHUB_ACTIONS === 'true' && DB_NAME === 'sc_frontend_acceptance',
     'native payment journey is confined to the isolated acceptance workflow');
@@ -1938,10 +1980,26 @@ async function verifyNativePaymentCreate(page, target, fixture) {
     contract_matches: Number(relationId(record?.contract_id)) === fixture.contract_id,
     line_count: Array.isArray(record?.outflow_line_ids) ? record.outflow_line_ids.length : null,
   })}`);
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  await openInitialized(() => openPaymentCreateFromList(page, target, 'native_payment_company_a', { waitForAmountInput: false }));
+  await inputs.nth(0).fill('35');
+  await inputs.nth(0).blur();
+  await expectAmount(65);
+  check(await selectCompany(page, 'FE Company B'), 'company B was already active');
+  await page.waitForFunction((selector) => ![...document.querySelectorAll(selector)]
+    .some((input) => input.getClientRects().length && Number(input.value) === 35),
+  '[data-form-model="payment.request"][data-form-record="new"] input[id$="-current_pay_amount-desktop"]',
+  { timeout: 45000 });
+
+  check(await selectCompany(page, 'FE Company A'), 'company A was already active');
+  await navigateSpa(page, listRoute(target), READY_ACTION_LIST_SELECTOR);
+  await openInitialized(() => openPaymentCreateFromList(page, target, 'native_payment_company_a_return', { waitForAmountInput: false }));
+  check(Number(await inputs.nth(0).inputValue()) === 20, 'reopened payment reused the previous draft');
+
   fs.writeFileSync(path.join(OUT, 'native-payment-create.json'), `${JSON.stringify({
     schema: 'native-payment-create/v1', git_sha: process.env.GIT_SHA, result: 'PASS',
     checks: ['list_create', 'linked_create', 'single_initialization', 'native_rows',
-      'row_edit', 'remove_last_row', 'direct_amount', 'save', 'record_readback'],
+      'row_edit', 'remove_last_row', 'direct_amount', 'save', 'record_readback', 'company_roundtrip_fresh_draft'],
     amount: record.amount, state: record.state, line_count: record.outflow_line_ids.length,
   }, null, 2)}\n`);
 }

@@ -456,6 +456,14 @@ jobs:
           mkdir -p artifacts/frontend-delivery-hardening
           docker compose build odoo
 
+      - name: Verify payment creation with the initialization pilot disabled
+        if: env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE == '1'
+        env:
+          SC_ACCEPTANCE_NATIVE_PAYMENT_PILOT_OFF: '1'
+          SC_CREATE_INITIALIZATION_SCENE: ''
+          VITE_ENABLE_CREATE_INITIALIZATION: '0'
+        run: make --no-print-directory verify.frontend.payment_request.diagnostic
+
       - name: Run focused payment-request diagnostic
         id: payment_request_diagnostic
         if: >-
@@ -583,6 +591,7 @@ jobs:
             artifacts/frontend-delivery-hardening/failure-contract.json
             artifacts/frontend-delivery-hardening/payment-request-diagnostic.json
             artifacts/frontend-delivery-hardening/native-payment-create.json
+            artifacts/frontend-delivery-hardening/native-payment-create-pilot-off.json
             artifacts/frontend-delivery-hardening/screenshots/failure.png
 
       - name: Upload current-run risk-lane evidence
