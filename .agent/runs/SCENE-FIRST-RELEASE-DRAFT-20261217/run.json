@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "7ce579f1a4c3b98ad5226d2429549fc46d54ef2e",
+  "baseline_sha": "386bc0f61668e632c991beb32de04f0282bb3efa",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/SCENE-FIRST-RELEASE-DRAFT-20261217.yaml",
@@ -95,11 +95,13 @@
     "scripts/verify/test_business_entry_ownership_guard.py",
     "scripts/verify/test_capability_maturity_evidence.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "runtime",
-    "authority": "Existing worktree-scoped disposable product fact closure template with one installed-facts selector."
+    "authority": "Disposable bundled product fact closure and one exact-head GitHub candidate audit."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -214,7 +216,7 @@
     "Batch eight passed installed facts and related frontend type and semantic checks at f938ce107.",
     "Edition maturity still needs controlled business evidence and the existing runtime release gates."
   ],
-  "next_exact_step": "Validate the installed project lifecycle and plan-report transition facts with the existing product selector, then publish the Draft for exact-head CI.",
+  "next_exact_step": "Validate the synchronized Draft in one full candidate run. Keep measured payment absolute overage as a known issue and retain paired relative qualification.",
   "id": "SCENE-FIRST-RELEASE-DRAFT-20261217",
   "branch": "audit/scene-first-release-draft-20261217",
   "status": "active",

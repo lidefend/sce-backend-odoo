@@ -5,7 +5,7 @@
     "title": "Scene first-release integration inventory",
     "status": "active",
     "kind": "governed_delivery",
-    "baseline_sha": "7ce579f1a4c3b98ad5226d2429549fc46d54ef2e",
+    "baseline_sha": "386bc0f61668e632c991beb32de04f0282bb3efa",
     "formal_product_layer": "P0",
     "layer_target": "Native Scene workbench and project cockpit entry",
     "module": "smart_core, smart_construction_core, frontend/apps/web",
@@ -122,6 +122,8 @@
       "scripts/verify/test_business_entry_ownership_guard.py",
       "scripts/verify/test_capability_maturity_evidence.py",
       "scripts/verify/test_frontend_dev_incremental.py",
+      "scripts/verify/test_frontend_release_local_entry.py",
+      "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
       "scripts/verify/unified_page_contract_v2_assembler_guard.py"
     ],
     "exclusions": [
@@ -130,7 +132,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Validate the installed project lifecycle and plan-report transition facts with the existing product selector, then publish the Draft for exact-head CI.",
+    "next_exact_step": "Validate the synchronized Draft in one full candidate run. Keep measured payment absolute overage as a known issue and retain paired relative qualification.",
     "supporting_layers": [
       "P1",
       "P4"
