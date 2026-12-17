@@ -20,7 +20,8 @@
       "My Work and role-home payment amounts",
       "Message notification source-document navigation",
       "Labor and subcontract report source-document navigation",
-      "Office asset entry and native assignment lifecycle"
+      "Office asset entry and native assignment lifecycle",
+      "Offline office asset acceptance declaration and native menu evidence admission"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -28,6 +29,7 @@
       ".agent/runs/SCENE-FIRST-RELEASE-DRAFT-20261217/run.json",
       "addons/smart_construction_core/actions/project_native_action_overrides.xml",
       "addons/smart_construction_core/core_extension.py",
+      "addons/smart_construction_core/data/capability_acceptance_contracts_v1.json",
       "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
       "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
       "addons/smart_construction_core/models/core/project_core.py",
@@ -77,10 +79,12 @@
       "scripts/test/test.sh",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+      "scripts/verify/capability_maturity_evidence.py",
       "scripts/verify/fe_polish_b1_presentation_test.ts",
       "scripts/verify/frontend_dev_incremental.py",
       "scripts/verify/product_administration_center_wave1_guard.py",
       "scripts/verify/product_workbench_wave1_guard.py",
+      "scripts/verify/test_capability_maturity_evidence.py",
       "scripts/verify/test_frontend_dev_incremental.py",
       "scripts/verify/unified_page_contract_v2_assembler_guard.py"
     ],
@@ -90,7 +94,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Validate published office-asset assignment and return, including company boundaries and the separate business configuration audience.",
+    "next_exact_step": "Validate office asset acceptance metadata against the exact native office-asset menu and action for preview and standard without issuing qualification receipts.",
     "supporting_layers": [
       "P1",
       "P4"

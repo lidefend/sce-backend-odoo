@@ -3,6 +3,65 @@
   "product_layer": "P1",
   "authority": "Industry acceptance expectations only; runtime authorization remains native groups, ACL, record rules and operation policy. Evidence is not granted by declaration.",
   "capabilities": {
+    "construction.menu.smart_construction_core_menu_sc_product_office_asset_v1": {
+      "label": "办公资产",
+      "publication_entries": {
+        "smart_construction_core.menu_sc_product_office_asset_v1": "smart_construction_core.action_sc_product_office_asset_v1"
+      },
+      "product_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_construction_core/data/office_asset_contract.xml",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/views/support/office_asset_views.xml",
+        "addons/smart_construction_core/models/support/office_asset.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+        "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "authorization_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_core/delivery/runtime_route_authority.py"
+      ],
+      "product_criteria": {
+        "preview": {
+          "published_office_asset_operation": [
+            "company_scoped_asset_list",
+            "asset_form_by_scene",
+            "cross_company_custodian_denied",
+            "business_config_role_denied",
+            "assign_refresh",
+            "assign_and_return"
+          ]
+        },
+        "standard": {
+          "published_office_asset_operation": [
+            "company_scoped_asset_list",
+            "asset_form_by_scene",
+            "cross_company_custodian_denied",
+            "business_config_role_denied",
+            "assign_refresh",
+            "assign_and_return"
+          ]
+        }
+      }
+    },
     "project.list.open": {
       "label": "项目列表查询",
       "product_dependencies": [
