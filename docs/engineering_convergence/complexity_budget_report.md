@@ -52,7 +52,7 @@ Generated from repository source files. This report is informational during the 
 | 2231 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2205 | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2194 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2199 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2146 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2133 | Python source | `scripts/ci/test_backend_suite_plan.py` |
@@ -342,7 +342,7 @@ Generated from repository source files. This report is informational during the 
 | 2231 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2205 | split_plan_required | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
-| 2194 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2199 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2146 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2133 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |

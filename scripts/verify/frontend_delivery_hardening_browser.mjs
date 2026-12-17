@@ -2141,7 +2141,12 @@ async function openPaymentCreateFromList(page, target, label, {
     '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
     + `[data-form-action-id="${target.action_id}"]:visible`,
   );
-  await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
+  if (boundedAmountWait) {
+    const confirmed = await measureShortVisibilityWait([paymentCreateSurface], performance.now(), 45000);
+    check(confirmed.status === 'visible', `${label}: payment create form unavailable: ${confirmed.status}`);
+  } else {
+    await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
+  }
   check(await paymentCreateSurface.count() === 1, `${label}: payment create form identity is not unique`);
   if (!waitForAmountInput) return { status: 'created', canCreate: true };
   try {
