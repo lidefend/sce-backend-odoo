@@ -2308,7 +2308,7 @@ onScopeDispose(() => {
 });
 const {
   resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
-  loadRecord, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
+  loadRecord, installingNativeDraft, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
   submissionFeedback, referenceDisplays,
   clearRelationRuntime, invalidateOne2manyRequests,
@@ -2429,9 +2429,15 @@ watch(() => [formRouteIdentity(), session.user?.id, session.roleSurface?.role_co
     invalidateRelationRequests();
   }, { flush: 'sync' });
 watch(
-  () => [ownedActivityKey.value, hasChanges.value, isComponentActive.value] as const,
-  ([key, dirty, active]) => {
-    if (key && active) session.updateActivityPageDirty(key, dirty);
+  () => {
+    const key = ownedActivityKey.value;
+    const active = isComponentActive.value;
+    // The authoritative baseline lands as a batch. Publish the actual draft
+    // state once it is ready, including restored edits.
+    return [key, key && active && !installingNativeDraft.value ? hasChanges.value : undefined] as const;
+  },
+  ([key, dirty]) => {
+    if (key && dirty !== undefined) session.updateActivityPageDirty(key, dirty);
   },
   { immediate: true, flush: 'sync' },
 );

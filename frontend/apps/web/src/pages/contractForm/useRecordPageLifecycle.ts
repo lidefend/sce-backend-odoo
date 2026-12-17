@@ -380,8 +380,25 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
   }
 
   const consumedInitializations = new WeakSet<object>();
+  const nativeDraftInstallations = ref(0);
+  const installingNativeDraft = computed(() => nativeDraftInstallations.value > 0);
 
   async function loadRecord(
+    isCurrent = () => true,
+    takePreparedRead?: TakeCreateDefaultsRead,
+    initialization?: ContractV2CreateInitialization,
+  ) {
+    if (!initialization || !isCurrent()) return hydrateRecord(isCurrent, takePreparedRead, initialization);
+    nativeDraftInstallations.value += 1;
+    try {
+      await hydrateRecord(isCurrent, takePreparedRead, initialization);
+    } finally {
+      nativeDraftInstallations.value -= 1;
+    }
+    if (isCurrent()) markCreateTiming('draft_initialized');
+  }
+
+  async function hydrateRecord(
     isCurrent = () => true,
     takePreparedRead?: TakeCreateDefaultsRead,
     initialization?: ContractV2CreateInitialization,
@@ -478,7 +495,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
       nativeLayoutVisibilityRevision.value += 1;
       restoreIntakeAutosave();
-      if (initialization && isCurrent()) markCreateTiming('draft_initialized');
       return;
     }
     // Persisted values come from the record read, which enforces business scope.
@@ -652,6 +668,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     hudEntries,
     loadContract,
     loadRecord,
+    installingNativeDraft,
     applyRecordWriteProjection,
     markRecordWriteUnavailable,
     reload,

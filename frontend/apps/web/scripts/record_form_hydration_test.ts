@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ref, shallowRef, watch } from 'vue';
+import { reactive, ref, shallowRef, watch } from 'vue';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
 import { applyIncomingFormFieldValue, projectFormReferenceDisplays, snapshotOriginalFormValues } from '../src/pages/contractForm/recordHydration';
 import type { ContractV2CreateInitialization } from '../src/app/contracts/v2/types';
@@ -141,7 +141,7 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
 }
 
 {
-  const formData: Row = { obsolete: 13 };
+  const formData = reactive<Row>({ obsolete: 13 });
   const relationOptions = ref({});
   const relationKeywords: Record<string, string> = {};
   const originalValues = ref({});
@@ -179,6 +179,14 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
       status.push('restore');
     },
   });
+  const publishedDraftStates: boolean[] = [];
+  const stopDirty = watch(
+    () => form.lifecycle.installingNativeDraft.value
+      ? undefined
+      : JSON.stringify(formData) !== JSON.stringify(originalValues.value),
+    (dirty) => { if (dirty !== undefined) publishedDraftStates.push(dirty); },
+    { flush: 'sync' },
+  );
   const initialization = {
     status: 'complete',
     values: { partner_id: 7, project_id: [11, 'Authorized project'], line_ids: source,
@@ -198,7 +206,12 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
   assert.deepEqual([...form.feedbackDependencyPresence.value], ['partner_id', 'project_id', 'line_ids', 'amount', 'null_value', 'flag']);
   assert.equal(dirtyFieldSet.size, 0);
   assert.deepEqual(status, ['rows', 'onchange', 'restore']);
+  assert.deepEqual(publishedDraftStates, [false], 'publish only the settled authoritative baseline');
+  formData.amount = 31;
+  assert.deepEqual(publishedDraftStates, [false, true], 'later edits publish immediately');
+  stopDirty();
   await assert.rejects(form.lifecycle.loadRecord(undefined, undefined, initialization), /cannot be reused/);
+  assert.equal(form.lifecycle.installingNativeDraft.value, false, 'release the draft transaction after a failure');
   unwatch();
 }
 
