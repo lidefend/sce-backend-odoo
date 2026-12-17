@@ -585,11 +585,21 @@ class PageAssembler:
             if action
             else self._resolve_action_from_payload(p, model)
         )
-        view_types = self._include_configured_orchestrated_view_types(
-            p.get("view_types"),
-            model_name=model,
-            action_id=action.get("id") if isinstance(action, dict) else p.get("action_id") or p.get("actionId"),
-        )
+        from odoo.addons.smart_core.core.native_relation_search_scope import relation_search_operation
+
+        search_operation = relation_search_operation(self.env, model)
+        if (
+            search_operation is not None and p.get("view_type") == "form"
+            and str(p.get("view_id") or "") == str(search_operation.source["view_id"])
+        ):
+            # Keep the Action's native view set for identity and admission.
+            view_types = ["form"]
+        else:
+            view_types = self._include_configured_orchestrated_view_types(
+                p.get("view_types"),
+                model_name=model,
+                action_id=action.get("id") if isinstance(action, dict) else p.get("action_id") or p.get("actionId"),
+            )
         p["view_types"] = view_types
         action_eval_context = {
             "uid": env.uid,
@@ -3404,11 +3414,11 @@ class PageAssembler:
             layout_relation_overrides=layout_relation_overrides,
         )
         dialog_required_fields = demand_declaration["dialog_required_fields"]
-        from odoo.addons.smart_core.core.native_relation_search_scope import relation_search_replay_field
+        from odoo.addons.smart_core.core.native_relation_search_scope import relation_search_operation
 
-        replay_field = relation_search_replay_field(self.env, model_name)
-        if replay_field is not None:
-            dialog_required_fields = dialog_required_fields & {replay_field}
+        search_operation = relation_search_operation(self.env, model_name)
+        if search_operation is not None:
+            dialog_required_fields = dialog_required_fields & {search_operation.source["field"]}
         relation_demand_ready_at = time.monotonic()
         relation_facts = carrier.relation_facts(self.env) if carrier is not None else None
         model_access, inline_creates = relation_facts or (None, None)
@@ -3460,9 +3470,12 @@ class PageAssembler:
                     model_access=model_access,
                     inline_creates=inline_creates,
                     scene_rows=scene_rows,
+                    **({"include_inline_create": False} if search_operation is not None else {}),
                     defer_search_presentation=(
-                        defer_relation_search_presentation
-                        and desc.get("type") == "many2one"
+                        (
+                            search_operation is not None and not search_operation.include_presentation
+                            or defer_relation_search_presentation and desc.get("type") == "many2one"
+                        )
                         and str(field_name) not in hierarchy_dialog_fields
                     ),
                     include_search_dialog=(
@@ -3722,6 +3735,7 @@ class PageAssembler:
         scene_rows=None,
         include_search_dialog=True,
         defer_search_presentation=False,
+        include_inline_create=True,
     ):
         entry = dict(base_entry or {})
         relation = str(descriptor.get("relation") or "").strip()
@@ -3899,39 +3913,41 @@ class PageAssembler:
                 can_open = can_open and bool(entry["action_id"])
         if create_scene_error or override_authority_error:
             can_create = False
-        inline_cache_key = (
-            "inline_create",
-            relation,
-            can_read,
-            can_create,
-            json.dumps(default_vals, sort_keys=True, separators=(",", ":"), default=str),
-        )
-        inline_create = projection_cache.get(inline_cache_key)
-        if not isinstance(inline_create, dict) and inline_creates is not None:
-            inline_create = inline_creates.get(inline_cache_key)
-        shared_inline_key = ("inline_create", str(relation_cache_key or "").strip(), *inline_cache_key[1:])
-        if not isinstance(inline_create, dict) and relation_cache_key:
-            shared_inline = _RELATION_SEARCH_DIALOG_HOT_CACHE.get(shared_inline_key)
-            if isinstance(shared_inline, dict):
-                inline_create = deepcopy(shared_inline)
-        if not isinstance(inline_create, dict):
-            inline_options = {}
-            if inline_creates is not None:
-                inline_options["request_entry"] = (inline_creates, inline_cache_key)
-            inline_create = self._build_relation_inline_create_contract(
+        inline_create = None
+        if include_inline_create:
+            inline_cache_key = (
+                "inline_create",
                 relation,
-                can_read=can_read,
-                can_create=can_create,
-                default_vals=default_vals,
-                **inline_options,
+                can_read,
+                can_create,
+                json.dumps(default_vals, sort_keys=True, separators=(",", ":"), default=str),
             )
-            projection_cache[inline_cache_key] = deepcopy(inline_create)
-            if relation_cache_key:
-                if len(_RELATION_SEARCH_DIALOG_HOT_CACHE) >= _RELATION_SEARCH_DIALOG_HOT_CACHE_MAX:
-                    _RELATION_SEARCH_DIALOG_HOT_CACHE.pop(next(iter(_RELATION_SEARCH_DIALOG_HOT_CACHE)))
-                _RELATION_SEARCH_DIALOG_HOT_CACHE[shared_inline_key] = deepcopy(inline_create)
-        else:
-            inline_create = deepcopy(inline_create)
+            inline_create = projection_cache.get(inline_cache_key)
+            if not isinstance(inline_create, dict) and inline_creates is not None:
+                inline_create = inline_creates.get(inline_cache_key)
+            shared_inline_key = ("inline_create", str(relation_cache_key or "").strip(), *inline_cache_key[1:])
+            if not isinstance(inline_create, dict) and relation_cache_key:
+                shared_inline = _RELATION_SEARCH_DIALOG_HOT_CACHE.get(shared_inline_key)
+                if isinstance(shared_inline, dict):
+                    inline_create = deepcopy(shared_inline)
+            if not isinstance(inline_create, dict):
+                inline_options = {}
+                if inline_creates is not None:
+                    inline_options["request_entry"] = (inline_creates, inline_cache_key)
+                inline_create = self._build_relation_inline_create_contract(
+                    relation,
+                    can_read=can_read,
+                    can_create=can_create,
+                    default_vals=default_vals,
+                    **inline_options,
+                )
+                projection_cache[inline_cache_key] = deepcopy(inline_create)
+                if relation_cache_key:
+                    if len(_RELATION_SEARCH_DIALOG_HOT_CACHE) >= _RELATION_SEARCH_DIALOG_HOT_CACHE_MAX:
+                        _RELATION_SEARCH_DIALOG_HOT_CACHE.pop(next(iter(_RELATION_SEARCH_DIALOG_HOT_CACHE)))
+                    _RELATION_SEARCH_DIALOG_HOT_CACHE[shared_inline_key] = deepcopy(inline_create)
+            else:
+                inline_create = deepcopy(inline_create)
 
         # 不可读的关系目标没有可消费的搜索弹窗：前端在打开弹窗前先判 can_read，
         # 层级策略也在 can_read 为假时直接跳过；依旧不下发空结构蒙混通过。
@@ -3992,7 +4008,7 @@ class PageAssembler:
                 "relation_model": relation,
                 **({"source_authority": native_relation["source_authority"]} if native_relation.get("source_authority") else {}),
                 "reason_code": reason_code,
-                "inline_create": inline_create,
+                **({"inline_create": inline_create} if include_inline_create else {}),
                 # P0 声明：关系字段候选取数规模（空关键字 / 有关键字）。
                 # 前端只消费，不再自行选择 relation option 的取数条数。
                 "options_limit": 80,

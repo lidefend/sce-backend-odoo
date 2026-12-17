@@ -1,6 +1,7 @@
 """Search controls and execution identity for native relation candidate lists."""
 
 import json
+from dataclasses import dataclass
 from datetime import datetime, time, timezone
 from hashlib import sha256
 from xml.etree import ElementTree
@@ -16,7 +17,7 @@ from .native_relation_context import (
     RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
     SCOPE_KEYS, candidate_dependency_status, record_context, resolve_relation_search_domain,
 )
-from .native_relation_search_scope import relation_search_replay, replay_for_model
+from .native_relation_search_scope import RelationSearchOperation, bind_relation_search_operation
 from .relation_action_authority import _entry_source, _relation_fields
 
 
@@ -225,14 +226,14 @@ _PROTOCOL = {
     "stale": "RELATION_SEARCH_CHANGED",
     "draft_dependency": RELATION_DRAFT_CONTEXT_REQUIRED,
 }
-_REPLAY_SCOPE_KEYS = SCOPE_KEYS - {"context", "uid", "su", "force_company"}
+_ACTOR_SCOPE_KEYS = SCOPE_KEYS - {"context", "uid", "su", "force_company"}
 
 
 def _effective_candidate_target(contract, parent, target_model, raw_context):
     source = ((contract.get("dataContract") or {}).get("dataMeta") or {}).get("sourceContext") or {}
     parent_context = {
         **parent.env.context, **(source.get("context") or {}),
-        **{key: val for key, val in parent.env.context.items() if key in _REPLAY_SCOPE_KEYS},
+        **{key: val for key, val in parent.env.context.items() if key in _ACTOR_SCOPE_KEYS},
     }
     parent = parent.with_context(parent_context)
     record_id = parent.id if parent else 0
@@ -265,21 +266,22 @@ def _read_search_definition(target, entry, compiled):
     return compiled[key]
 
 
-def project_relation_search(contract, parent, *, action_id, menu_id, published_entries):
-    projected = False
-    page = contract.get("pageInfo") or {}
-    capabilities = ((contract.get("statusContract") or {}).get("globalStatus") or {}).get(
+def _searchable_occurrences(form, parent, *, action_id, menu_id, published_entries):
+    """Read relation authority from the effective form facts shared by both consumers."""
+    page = form.get("pageInfo") or {}
+    capabilities = ((form.get("statusContract") or {}).get("globalStatus") or {}).get(
         "effectiveRecordCapabilities") or {}
-    if page.get("viewType") != "form" or not capabilities.get("read" if parent else "create"):
-        return projected
+    if (
+        page.get("model") != parent._name or page.get("viewType") != "form"
+        or capabilities.get("read" if parent else "create") is not True
+    ):
+        return
     try:
-        route = _entry_source(contract, action_id, menu_id, parent, published_entries)
+        route = _entry_source(form, action_id, menu_id, parent, published_entries)
     except AccessError:
         route = None
     primary = route[0] if route else None
-    replay = replay_for_model(parent.env, parent._name)
-    compiled = replay.compiled if replay else {}
-    for node in _relation_fields(contract):
+    for node in _relation_fields(form):
         info = node.get("fieldInfo") or {}
         entry = info.get("relation_entry") or info.get("relationEntry") or {}
         source = info.get("relationContext")
@@ -291,42 +293,81 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         if not native or native.comodel_name != model:
             continue
         reference = {**source, "entry": primary}
-        if replay and reference != replay.source:
-            continue
+        raw_context = (node.get("attributes") or {}).get("context") or info.get("contextRaw")
+        yield reference, model, entry, info, raw_context, (node.get("attributes") or {}).get("domain")
+
+
+def _search_target(form, parent, field_name, model, raw_context, raw_domain):
+    candidate_parent, target = _effective_candidate_target(form, parent, model, raw_context)
+    if not candidate_parent:
+        dependency, _binding = candidate_dependency_status(
+            candidate_parent, 0, field_name, raw_context, raw_domain,
+        )
+        if dependency == "unresolved":
+            raise NativeRelationContextError("unresolved relation dependency")
+        if dependency == "requires_saved_parent":
+            raise NativeRelationDraftContextRequired("missing parent draft field values")
+    return candidate_parent, target
+
+
+def _search_spec(source, definition):
+    view_id, token, filters, groups, facets = definition
+    return {
+        **_PROTOCOL, "available": True, "source": source,
+        "view_id": view_id, "view_token": token,
+        "filters": [item[0] for item in filters.values()],
+        "group_by": list(groups.values()),
+        "facets": list(facets.values()),
+    }
+
+
+def project_relation_search(contract, parent, *, action_id, menu_id, published_entries):
+    projected = False
+    compiled = {}
+    for source, model, entry, info, raw_context, raw_domain in _searchable_occurrences(
+        contract, parent, action_id=action_id, menu_id=menu_id, published_entries=published_entries,
+    ):
         projected = True
-        if action_id and primary is None:
-            entry_key = "relation_entry" if "relation_entry" in info else "relationEntry"
-            info[entry_key] = {**entry, "search_dialog": {
-                **dialog, "execution": {"available": False, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"},
-            }}
-            continue
-        spec = {"available": False, "reason_code": "RELATION_SEARCH_VIEW_UNAVAILABLE", "source": reference}
-        try:
-            raw_context = (node.get("attributes") or {}).get("context") or info.get("contextRaw")
-            candidate_parent, target = _effective_candidate_target(contract, parent, model, raw_context)
-            if not candidate_parent:
-                dependency, _binding = candidate_dependency_status(
-                    candidate_parent, 0, source["field"], raw_context, (node.get("attributes") or {}).get("domain"),
-                )
-                if dependency == "unresolved":
-                    raise NativeRelationContextError("unresolved relation dependency")
-                if dependency == "requires_saved_parent":
-                    raise NativeRelationDraftContextRequired("missing parent draft field values")
-            view_id, token, filters, groups, facets = _read_search_definition(target, entry, compiled)
-            spec = {
-                **_PROTOCOL, "available": True, "source": reference,
-                "view_id": view_id, "view_token": token,
-                "filters": [item[0] for item in filters.values()],
-                "group_by": list(groups.values()),
-                "facets": list(facets.values()),
-            }
-        except NativeRelationDraftContextRequired:
-            spec["reason_code"] = RELATION_DRAFT_CONTEXT_REQUIRED
-        except (AccessError, NativeRelationContextError, RelationSearchError):
-            pass
+        spec = {"available": False, "reason_code": "RELATION_SEARCH_VIEW_UNAVAILABLE", "source": source}
+        if action_id and source["entry"] is None:
+            spec = {"available": False, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"}
+        else:
+            try:
+                _, target = _search_target(contract, parent, source["field"], model, raw_context, raw_domain)
+                spec = _search_spec(source, _read_search_definition(target, entry, compiled))
+            except NativeRelationDraftContextRequired:
+                spec["reason_code"] = RELATION_DRAFT_CONTEXT_REQUIRED
+            except (AccessError, NativeRelationContextError, RelationSearchError):
+                pass
         entry_key = "relation_entry" if "relation_entry" in info else "relationEntry"
-        info[entry_key] = {**entry, "search_dialog": {**dialog, "execution": spec}}
+        info[entry_key] = {**entry, "search_dialog": {**entry["search_dialog"], "execution": spec}}
     return projected
+
+
+@dataclass(frozen=True)
+class RelationSearchAuthority:
+    parent: object
+    target: object
+    entry: dict
+    raw_domain: str | None
+
+
+def resolve_relation_search_authority(form, operation, *, action_id, menu_id, published_entries):
+    matches = [
+        entry for source, model, entry, _, _, _ in _searchable_occurrences(
+            form, operation.parent, action_id=action_id, menu_id=menu_id,
+            published_entries=published_entries,
+        )
+        if source == operation.source and model == operation.model and (not action_id or source["entry"])
+    ]
+    if len(matches) != 1:
+        raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+    raw_domain = operation.native_node.get("domain")
+    parent, target = _search_target(
+        form, operation.parent, operation.source["field"], operation.model,
+        operation.native_node.get("context"), raw_domain,
+    )
+    return RelationSearchAuthority(parent, target, matches[0], raw_domain)
 
 
 def restore_eager_relation_presentations(contract, *, model, build, entry_owners):
@@ -426,12 +467,13 @@ def _select_filters(target, requested, definitions):
     return AND([OR(domains) for domains in groups.values()])
 
 
-def _load_source(handler, source, target_model, params, context, *, compiled):
+def _load_source(handler, source, target_model, params, context, *, include_presentation):
+    from .intent_router import execute_nested_intent
     from .native_relation_context import candidate_source
     from .project_context import record_in_business_scope
 
     native_source = {key: val for key, val in source.items() if key != "entry"}
-    context = {**handler.env.context, **{key: val for key, val in context.items() if key in _REPLAY_SCOPE_KEYS}}
+    context = {**handler.env.context, **{key: val for key, val in context.items() if key in _ACTOR_SCOPE_KEYS}}
     parent, native_node = candidate_source(
         handler.env, native_source, target_model, params, context, record_in_business_scope,
     )
@@ -455,17 +497,14 @@ def _load_source(handler, source, target_model, params, context, *, compiled):
             if type(action) is not int or action < 1 or type(menu) is not int or menu < 0:
                 raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
             query.update(action_id=action, menu_id=menu, scene_key=native_relation_scene_key(handler.env, action, menu))
-    with relation_search_replay(handler.env, source, compiled):
-        result = handler.execute_intent("ui.contract.v2", payload={"params": query}, context=context)
-    envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
-    if isinstance(envelope, dict) and envelope.get("ok") is True:
-        contract = envelope.get("data") or {}
-        for node in _relation_fields(contract):
-            info = node.get("fieldInfo") or {}
-            entry = info.get("relation_entry") or info.get("relationEntry") or {}
-            spec = ((entry.get("search_dialog") or {}).get("execution") or {})
-            if spec.get("source") == source and entry.get("can_read") is True:
-                return contract, parent, native_node, entry, spec
+    operation = RelationSearchOperation(source, parent, native_node, target_model, include_presentation)
+    result = execute_nested_intent(
+        handler, "ui.contract.v2", payload={"params": query}, context=context,
+        handler_scope=lambda child: bind_relation_search_operation(child, operation),
+    )
+    authority = getattr(result, "data", None)
+    if getattr(result, "ok", False) is True and isinstance(authority, RelationSearchAuthority):
+        return authority
     raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
 
 
@@ -473,24 +512,22 @@ def prepare_relation_search(handler, model, search, params, context):
     from .project_context import record_in_business_scope
 
     filters, group, facet_ids, facet_values = _request_spec(search)
-    compiled = {}
-    contract, parent, node, entry, spec = _load_source(
-        handler, search["source"], model, params, context, compiled=compiled,
+    authority = _load_source(
+        handler, search["source"], model, params, context,
+        include_presentation=search.get("include_presentation", False),
     )
-    if spec.get("reason_code") == RELATION_DRAFT_CONTEXT_REQUIRED:
-        raise NativeRelationDraftContextRequired("missing parent draft field values")
-    if search["view_token"] != spec.get("view_token"):
+    parent, target, entry = authority.parent, authority.target, authority.entry
+    definition = compile_relation_search(target, _target_search_view(target, entry))
+    _, token, definitions, groups, facets = definition
+    if search["view_token"] != token:
         raise RelationSearchError("RELATION_SEARCH_CHANGED")
-    parent, target = _effective_candidate_target(contract, parent, model, node.get("context"))
-    _, token, definitions, groups, facets = _read_search_definition(target, entry, compiled)
-    if token != spec["view_token"]:
-        raise RelationSearchError("RELATION_SEARCH_CHANGED")
+
     if group is not None and group not in groups:
         raise RelationSearchError("RELATION_SEARCH_GROUP_UNAVAILABLE")
     if any(key not in facets or not facets[key]["available"] for key in facet_ids):
         raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
     native_domain = resolve_relation_search_domain(
-        parent, search["source"]["field"], node.get("domain"), search.get("draft_value"),
+        parent, search["source"]["field"], authority.raw_domain, search.get("draft_value"),
         params=params, context=dict(parent.env.context), in_scope=record_in_business_scope,
     )
     domain = AND([native_domain, entry.get("domain") or [],
@@ -511,7 +548,7 @@ def prepare_relation_search(handler, model, search, params, context):
             or type(limit) is not int or limit < 1
         ):
             raise RelationSearchError("RELATION_SEARCH_PRESENTATION_UNAVAILABLE")
-        presentation = dialog
+        presentation = {**dialog, "execution": _search_spec(search["source"], definition)}
     return target, domain, groups[group]["field"] if group else None, [facets[key] for key in facet_ids], presentation
 
 

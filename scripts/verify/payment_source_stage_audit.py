@@ -8,6 +8,8 @@ from time import perf_counter_ns
 from unittest.mock import patch
 
 from odoo import api
+from odoo.osv.expression import AND
+from odoo.addons.smart_core.handlers import ui_contract_v2
 from odoo.addons.smart_core.core import native_relation_search
 from odoo.addons.smart_core.core.http_result_policy import normalize_result_shape
 from odoo.addons.smart_core.core.contract_lifecycle import contract_semantic_payload
@@ -116,22 +118,50 @@ def draft_search_observations(registry, uid, context, first_project, search_inpu
                 "source": spec["source"], "view_token": spec["view_token"], "draft_value": project_id,
             }}
             standard, standard_data = run_sample(registry, uid, context, {}, search=ordinary)
-            compile_calls = []
-            compile_view = native_relation_search.compile_relation_search
+            popup, popup_data = run_sample(registry, uid, context, {}, search=search)
+            with (
+                patch.object(native_relation_search, "compile_relation_search",
+                             wraps=native_relation_search.compile_relation_search) as compile_view,
+                patch.object(ui_contract_v2, "trim_unified_page_contract_v2",
+                             wraps=ui_contract_v2.trim_unified_page_contract_v2) as parent_delivery,
+            ):
+                run_sample(registry, uid, context, {}, search=search)
 
-            def observe_compile(*args, **kwargs):
-                compile_calls.append(True)
-                return compile_view(*args, **kwargs)
-
-            with patch.object(native_relation_search, "compile_relation_search", observe_compile):
-                popup, popup_data = run_sample(registry, uid, context, {}, search=search)
+            native_comparisons = {}
+            with registry.cursor() as cursor:
+                cursor.execute("SET TRANSACTION READ ONLY")
+                actor = api.Environment(cursor, uid, context, su=False)
+                Target = actor[target_model]
+                for payment_type in ("pay", "receive"):
+                    contracts = actor[MODEL]._fields["contract_id"].comodel_name
+                    linked = actor[contracts].search([
+                        ("project_id", "=", project_id),
+                        ("type", "=", "in" if payment_type == "pay" else "out"),
+                    ], limit=1) if field_name == "settlement_id" else None
+                    values = {"project_id": project_id, "type": payment_type}
+                    if linked:
+                        values["contract_id"] = linked.id
+                    draft = actor[MODEL].new(values)
+                    domain = draft._onchange_type_set_contract_domain()["domain"][field_name]
+                    approved_ids = set(Target.search(AND([domain, entry.get("domain") or []])).ids)
+                    popup_ids = {row["id"] for row in popup_data.get("records", [])}
+                    native_comparisons[payment_type] = {
+                        "native_count": len(approved_ids),
+                        "popup_rows_outside_native_domain": len(popup_ids - approved_ids),
+                        "contract_dependency_exercised": bool(linked),
+                    }
+                cursor.rollback()
 
             def project_value(record):
                 value = record.get("project_id")
                 return value[0] if isinstance(value, (tuple, list)) and value else value
 
             samples.append({
-                "candidate": standard, "popup": popup, "compiled_search_views": len(compile_calls),
+                "candidate": standard, "popup": popup, "compiled_search_views": compile_view.call_count,
+                "parent_page_delivery_count": parent_delivery.call_count,
+                "same_record_ids": {row["id"] for row in standard_data.get("records", [])}
+                == {row["id"] for row in popup_data.get("records", [])},
+                "native_business_domain": native_comparisons,
                 "equal_total": standard_data.get("total") == popup_data.get("total"),
                 "all_rows_use_selected_project": all(
                     project_value(row) == project_id for row in popup_data.get("records", [])

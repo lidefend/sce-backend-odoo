@@ -113,10 +113,10 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v281"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v282"
 
 
-def allow_partial_native_relation_replay(source, record_id, params, ui_params):
+def relation_search_source_matches_form(source, record_id, params, ui_params):
     requested_view_id, _ = parse_positive_int(
         params.get("view_id") or ui_params.get("view_id"), allow_empty=True,
     )
@@ -768,7 +768,7 @@ class UiContractV2Handler(BaseIntentHandler):
     def handle(self, payload: Optional[Dict[str, Any]] = None, ctx: Optional[Dict[str, Any]] = None):
         try:
             result = self._handle_contract(payload, ctx)
-            if getattr(self, "_onchange_authorization_request", None):
+            if getattr(self, "_onchange_authorization_request", None) or getattr(self, "_relation_search_operation", None):
                 return result
             if result.ok and result.code != 304:
                 delivered_etag = str((result.data.get("meta") or {}).get("etag") or "").strip()
@@ -1099,15 +1099,18 @@ class UiContractV2Handler(BaseIntentHandler):
                 or any(str(value or "").strip().lower() not in {"", "new"} for value in record_markers)
             ):
                 return self._err(400, "该请求与创建表单身份不一致")
-        from ..core.native_relation_search_scope import replay_for_model
-
+        relation_search_operation = getattr(self, "_relation_search_operation", None)
+        if relation_search_operation is not None and (
+            requested_view_type != "form" or cache_model != relation_search_operation.source["model"]
+            or not relation_search_source_matches_form(
+                relation_search_operation.source, runtime_record_id, params, ui_params,
+            )
+        ):
+            return self._err(403, "RELATION_SEARCH_SOURCE_DENIED")
         base_ui_params = projection_base_params(ui_params)
-        relation_replay = replay_for_model(self.env, cache_model)
-        relation_search_replay = bool(
-            relation_replay and requested_view_type == "form"
-            and allow_partial_native_relation_replay(relation_replay.source, runtime_record_id, params, ui_params)
-        )
-        if initialize_create:
+        if relation_search_operation is not None:
+            base_params = None
+        elif initialize_create:
             # Existing create source snapshots carry defaults and authority.
             # Compute the pilot's projection and initialization together.
             base_params = None
@@ -1187,7 +1190,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 and not scene_native_request
                 and not runtime_record_id
                 and not onchange_authorization
-                and not relation_search_replay
+                and not relation_search_operation
                 and cache_key
                 and source_token
                 and client_contract_etag
@@ -1210,7 +1213,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 )
             if cache_key and source_token:
                 cached_source = None
-                if not runtime_record_id and not onchange_authorization and not relation_search_replay and (
+                if not runtime_record_id and not onchange_authorization and not relation_search_operation and (
                     not is_create_request
                     or bool(str((base_params or {}).get("_create_defaults_fingerprint") or "").strip())
                 ):
@@ -1314,7 +1317,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 _logger.exception("native projection failed")
                 return self._err(500, "native projection failed")
             ui_meta = source_meta_for_identity(ui_meta)
-            if cache_key and source_token and not onchange_authorization and not relation_search_replay:
+            if cache_key and source_token and not onchange_authorization and not relation_search_operation:
                 if source_asset_role is None:
                     source_asset_role = projection_role_code(self.env)
                 # The hot cache copies on put and the repository serializes
@@ -1685,6 +1688,7 @@ class UiContractV2Handler(BaseIntentHandler):
             stage_timings=assembler_stages,
             contract_version=negotiation["contractVersion"],
             **({"runtime_delivery_digests": runtime_delivery_digests} if initialize_create else {}),
+            **({"form_operation_facts": True} if relation_search_operation is not None else {}),
         )
         if not requested_view_type_matches(contract_v2, requested_view_type):
             raise FormConfigurationError("REQUESTED_VIEW_TYPE_MISMATCH", "pageInfo.viewType")
@@ -1810,10 +1814,12 @@ class UiContractV2Handler(BaseIntentHandler):
             model_fields=model_fields,
             relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
-        relation_search_projected = self._project_form_relation_actions(
-            contract_v2, model=model, action_id=action_id, menu_id=menu_id,
-            record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
-        )
+        relation_search_projected = False
+        if relation_search_operation is None:
+            relation_search_projected = self._project_form_relation_actions(
+                contract_v2, model=model, action_id=action_id, menu_id=menu_id,
+                record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
+            )
         if defer_relation_search_presentation:
             from ..app_config_engine.services.assemblers.page_assembler import PageAssembler
             from ..core.native_relation_search import restore_eager_relation_presentations
@@ -1861,6 +1867,17 @@ class UiContractV2Handler(BaseIntentHandler):
             parsed_view=parsed_form_view,
             validation_proof=locals().get("node_validation_proof") or {},
         )
+        if relation_search_operation is not None:
+            from ..core.native_relation_search import resolve_relation_search_authority
+
+            entries = tuple(_runtime_route_authority.iter_published_entries(
+                published_route_authority(self.env)
+            )) if action_id else ()
+            authority = resolve_relation_search_authority(
+                contract_v2, relation_search_operation, action_id=action_id or 0,
+                menu_id=menu_id or 0, published_entries=entries,
+            )
+            return IntentExecutionResult(ok=True, data=authority)
         from ..core.node_component_capabilities import validate_component_capabilities
         validate_component_capabilities(contract_v2, params)
         contract_v2 = trim_unified_page_contract_v2(
@@ -1879,10 +1896,6 @@ class UiContractV2Handler(BaseIntentHandler):
         # This runs after trimming and before the assembled cache write; the
         # frontend decoder remains a defensive second check, not the authority.
         validate_contract_v2_delivery_requirements(contract_v2)
-        if relation_search_replay:
-            # The nested caller consumes an authorized occurrence, with its full delivery
-            # checks already applied. The response never becomes a page or a cache entry.
-            return IntentExecutionResult(ok=True, data=contract_v2)
         if onchange_authorization:
             self._capture_onchange_authorization(contract_v2, source_contract)
             # The caller consumes the captured authorization in this request.
@@ -1903,7 +1916,7 @@ class UiContractV2Handler(BaseIntentHandler):
         # Target Search Views can change independently of the parent source token.
         if (
             not runtime_record_id and cache_key and source_token
-            and not relation_search_projected and not relation_search_replay
+            and not relation_search_projected and not relation_search_operation
         ):
             # ``source_contract`` is the assembly-time shallow copy of ``ui_data``,
             # so the two object graphs still share every subtree the normalizers

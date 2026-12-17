@@ -2061,7 +2061,7 @@ class TestNativeRelationSearch(unittest.TestCase):
         info = {"relationContext": source, "relation_entry": {"can_read": True, "model": "x.target", "search_dialog": dialog}}
         raw = "{'search_mode': 'customer'}"
         node = {"type": "field", "fieldInfo": info, "attributes": {"context": raw}}
-        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [node]},
+        contract = {"pageInfo": {"model": "x.parent", "viewType": "form"}, "layoutContract": {"containerTree": [node]},
                     "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"read": True}}}}
         self.assertTrue(self.search.project_relation_search(contract, parent, action_id=0, menu_id=0, published_entries=[]))
         entry = info["relation_entry"]
@@ -2070,8 +2070,16 @@ class TestNativeRelationSearch(unittest.TestCase):
         native = ElementTree.Element("field", {"context": raw, "domain": "[]"})
         params = {"source": spec["source"], "view_token": spec["view_token"], "filters": [{"id": "/search/0"}]}
         handler = self.module.ApiDataHandler()
-        with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)):
-            returned, *_, presentation = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
+        operation = self.search.RelationSearchOperation(spec["source"], parent, native, "x.target", True)
+        route = {"action_id": 0, "menu_id": 0, "published_entries": []}
+
+        def authorize(*args, **kwargs):
+            return self.search.resolve_relation_search_authority(contract, operation, **route)
+
+        with patch.object(self.search, "_load_source", side_effect=authorize):
+            with patch.object(self.search, "compile_relation_search", wraps=self.search.compile_relation_search) as compile_view:
+                returned, *_, presentation = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
+                compile_view.assert_called_once()
             self.assertEqual(returned.env.context["search_mode"], "customer")
             self.assertIsNone(presentation)
             with_presentation = {**params, "include_presentation": True}
@@ -2084,6 +2092,16 @@ class TestNativeRelationSearch(unittest.TestCase):
             native.set("context", "{'search_mode': 'supplier'}")
             with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
                 self.search.prepare_relation_search(handler, "x.target", with_presentation, {}, {})
+
+        # Another occurrence of the same field cannot authorize a hidden occurrence.
+        alternate_source = {**source, "locator": "/form[1]/field[2]"}
+        other = {**node, "fieldInfo": {**info, "relationContext": alternate_source}}
+        contract["layoutContract"]["containerTree"] = [
+            {"type": "group", "containerId": "hidden", "children": [node]}, other,
+        ]
+        contract["statusContract"]["containerStatus"] = [{"containerId": "hidden", "visible": False}]
+        with self.assertRaisesRegex(sys.modules["odoo.exceptions"].AccessError, "RELATION_SEARCH_SOURCE_DENIED"):
+            authorize()
 
     def test_only_executable_occurrences_and_their_mirrors_keep_deferred_presentation(self):
         def relation(execution=None):
@@ -2136,7 +2154,7 @@ class TestNativeRelationSearch(unittest.TestCase):
         source = {"model": "x.parent", "field": "target_id", "record_id": 0, "view_id": 4, "locator": "/form[1]/field[1]"}
         info = {"relationContext": source, "relation_entry": {"can_read": True, "model": "x.target", "search_dialog": {}}}
         node = {"type": "field", "fieldInfo": info, "attributes": {"domain": "[('company_id', '=', company_id)]"}}
-        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [node]},
+        contract = {"pageInfo": {"model": "x.parent", "viewType": "form"}, "layoutContract": {"containerTree": [node]},
                     "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"create": True}}}}
         self.assertTrue(self.search.project_relation_search(contract, parent, action_id=0, menu_id=0, published_entries=[]))
         spec = info["relation_entry"]["search_dialog"]["execution"]

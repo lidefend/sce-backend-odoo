@@ -1,45 +1,38 @@
-"""Request-local selected relation while replaying its authoritative form."""
+"""Bind a server-selected relation operation to the actor and transaction."""
 
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
 
-@dataclass
-class _Replay:
-    cursor: object
-    uid: int
-    su: bool
+@dataclass(frozen=True)
+class RelationSearchOperation:
     source: dict
-    compiled: dict
+    parent: object
+    native_node: object
+    model: str
+    include_presentation: bool
 
 
-_replay = ContextVar("native_relation_search_replay", default=None)
+_operation = ContextVar("native_relation_search_operation", default=None)
 
 
 @contextmanager
-def relation_search_replay(env, source, compiled):
-    replay = _Replay(env.cr, env.uid, env.su, source, compiled)
-    token = _replay.set(replay)
+def bind_relation_search_operation(handler, operation):
+    env = handler.env
+    handler._relation_search_operation = operation
+    token = _operation.set((env.cr, env.uid, env.su, operation))
     try:
-        yield replay
+        yield
     finally:
-        _replay.reset(token)
+        _operation.reset(token)
+        handler._relation_search_operation = None
 
 
-def is_relation_search_replay(env):
-    replay = _replay.get()
-    return bool(replay and env.cr is replay.cursor and env.uid == replay.uid and env.su == replay.su)
-
-
-def replay_for_model(env, model):
-    if is_relation_search_replay(env):
-        replay = _replay.get()
-        if replay.source.get("model") == model:
-            return replay
+def relation_search_operation(env, model):
+    active = _operation.get()
+    if active:
+        cursor, uid, su, operation = active
+        if env.cr is cursor and env.uid == uid and env.su == su and operation.source["model"] == model:
+            return operation
     return None
-
-
-def relation_search_replay_field(env, model):
-    replay = replay_for_model(env, model)
-    return replay.source["field"] if replay else None

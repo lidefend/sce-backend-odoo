@@ -234,12 +234,15 @@ class _NestedIntentRejected(Exception):
         super().__init__("nested intent returned failure")
 
 
-def execute_nested_intent(parent, intent, *, payload=None, context=None):
+def execute_nested_intent(parent, intent, *, payload=None, context=None, handler_scope=None):
     """Execute an internal command without a second transport or transaction.
 
     Payload cannot supply authentication, replace the actor or select a database.
     Child failure rolls back its savepoint even when the caller returns a result.
+    A server-side handler scope can choose an internal consumer of admitted facts.
     """
+    from contextlib import nullcontext
+
     from odoo.exceptions import AccessError
     from ..security.intent_permission import check_intent_target_permission
     from ..security.credential_service import assert_principal_scope
@@ -279,7 +282,8 @@ def execute_nested_intent(parent, intent, *, payload=None, context=None):
             handler = handler_cls(env=env, request=parent.request,
                                   context=child_context, payload=envelope)
             handler._execution_principal = principal
-            result = handler.run(payload=envelope, ctx=child_context)
+            with handler_scope(handler) if handler_scope is not None else nullcontext():
+                result = handler.run(payload=envelope, ctx=child_context)
             if not execution_result_succeeded(result):
                 raise _NestedIntentRejected(result)
             return result
