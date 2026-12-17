@@ -82,7 +82,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
         from ..security.intent_permission import check_intent_target_permission
         from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from .ui_contract_v2 import UiContractV2Handler
-        from .ui_contract_v2_authority import native_relation_scene_key
+        from .ui_contract_v2_authority import resolve_form_operation_entry
 
         scope = self._request_context(params)
         request = {
@@ -101,12 +101,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
             request["record_id"] = record.id
         # The field onchange action_id is a contract rule ID. Its native
         # form entry authority comes from the established page context.
-        for key, context_key in (("action_id", "active_action_id"), ("menu_id", "active_menu_id")):
-            if scope.get(context_key):
-                request[key] = scope[context_key]
-        if action_id := parse_positive_int(request.get("action_id"), allow_empty=True)[0]:
-            menu_id, _ = parse_positive_int(request.get("menu_id"), allow_empty=True)
-            request["scene_key"] = native_relation_scene_key(self.env, action_id, menu_id or 0)
+        request.update(resolve_form_operation_entry(self.env, scope))
         principal = getattr(self, "_execution_principal", None)
         if principal:
             from ..security.credential_service import assert_principal_scope
@@ -586,8 +581,8 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 native_operation.require_record_access(env_model, "read")
             child_request = "child_initialization" in params or "child_onchange" in params
             native_view = None
-            report_authorization = bool(view_id and not child_request and self._wants_v2_patch(params))
-            if child_request or report_authorization:
+            form_authorization = bool(view_id and not child_request)
+            if child_request or form_authorization:
                 fields_spec, native_view = build_native_onchange_spec(env_model, view_id=view_id or None, include_root=True)
             else:
                 fields_spec = build_native_onchange_spec(env_model, view_id=view_id or None)
@@ -597,9 +592,9 @@ class ApiOnchangeHandler(BaseIntentHandler):
             authority = None
             applied_fields = changed_fields
             fields_with_modifiers = set()
-            if report_authorization:
+            if form_authorization:
                 from ..core.native_relation_context import relation_fields
-                from .ui_contract_v2_projection import project_onchange_widget_status
+                from .ui_contract_v2_projection import admitted_form_draft_values, project_onchange_widget_status
 
                 fields_with_modifiers = {
                     node.get("name")
@@ -612,9 +607,8 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 if fields_with_modifiers:
                     authority = self._read_onchange_authorization(env_model, params, view_id)
                     form, source, write_fields = authority
-                    _, editable = project_onchange_widget_status(form, source, (), values, write_fields)
-                    native_input = {name: value for name, value in values.items() if name in editable}
-                    applied_fields = [name for name in changed_fields if name in editable]
+                    native_input = admitted_form_draft_values(form, source, values, write_fields)
+                    applied_fields = [name for name in changed_fields if name in native_input]
                     if not record_id and applied_fields:
                         # An existing native onchange initializes its untouched
                         # fields from its origin. An unsaved record has no
@@ -668,7 +662,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
             modifiers_patch[field_name] = prev
 
         authorized_status = None
-        if report_authorization:
+        if form_authorization:
             modifiers_patch = {name: markers for name, markers in modifiers_patch.items() if name in fields_spec}
             fields_with_modifiers.update(
                 name for name, markers in modifiers_patch.items()

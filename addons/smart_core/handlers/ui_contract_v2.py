@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v271"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -812,39 +812,11 @@ class UiContractV2Handler(BaseIntentHandler):
             self._onchange_authorization_result = None
 
     def _capture_onchange_authorization(self, contract, source_contract):
-        from odoo.exceptions import AccessError
-
         record, view_id = self._onchange_authorization_request
         self._onchange_authorization_result = None
-        data = contract.get("dataContract") or {}
-        context = (data.get("dataMeta") or {}).get("sourceContext") or {}
-        page = contract.get("pageInfo") or {}
-        status = (contract.get("statusContract") or {}).get("globalStatus") or {}
-        if (
-            page.get("model") != record._name or page.get("viewType") != "form"
-            or context.get("formViewId") != view_id or status.get("pageVisible") is not True
-        ):
-            return
-        operation = "write" if record else "create"
-        write_fields = set()
-        can_save = any(
-            rule.get("actionId") == "form.save"
-            and (rule.get("actionSemantics") or {}).get("operation") == operation
-            and rule.get("allowed") is True and rule.get("disabled") is not True
-            for rule in (contract.get("actionContract") or {}).get("actionRuleList") or []
-        )
-        if can_save and status.get("pageAuth") in {"edit", "admin"}:
-            try:
-                record.check_access_rights(operation)
-                if record:
-                    record.check_access_rule("write")
-                write_fields = {
-                    name for name in record.check_field_access_rights("write", None)
-                    if name != "id" and not record._fields[name].readonly
-                }
-            except AccessError:
-                pass
-        self._onchange_authorization_result = contract, source_contract, write_fields
+        write_fields = _authority.resolve_form_write_fields(record, view_id, contract)
+        if write_fields is not None:
+            self._onchange_authorization_result = contract, source_contract, write_fields
 
     def _validate_form_record(self, model, params):
         view_type = str(params.get("view_type") or params.get("viewType") or "form").lower()

@@ -35,6 +35,41 @@ REASON_SCENE_TARGET_INVALID = "SCENE_NATIVE_TARGET_INVALID"
 REASON_SCENE_RECORD_CONTEXT_INVALID = "SCENE_RECORD_CONTEXT_INVALID"
 
 
+def resolve_form_write_fields(record, view_id, form_facts):
+    """Resolve current create or write authority for the requested native form."""
+    from odoo.exceptions import AccessError
+
+    data = form_facts.get("dataContract") or {}
+    context = (data.get("dataMeta") or {}).get("sourceContext") or {}
+    page = form_facts.get("pageInfo") or {}
+    status = (form_facts.get("statusContract") or {}).get("globalStatus") or {}
+    if (
+        page.get("model") != record._name or page.get("viewType") != "form"
+        or context.get("formViewId") != view_id or status.get("pageVisible") is not True
+    ):
+        return None
+    operation = "write" if record else "create"
+    write_fields = set()
+    can_save = any(
+        rule.get("actionId") == "form.save"
+        and (rule.get("actionSemantics") or {}).get("operation") == operation
+        and rule.get("allowed") is True and rule.get("disabled") is not True
+        for rule in (form_facts.get("actionContract") or {}).get("actionRuleList") or []
+    )
+    if can_save and status.get("pageAuth") in {"edit", "admin"}:
+        try:
+            record.check_access_rights(operation)
+            if record:
+                record.check_access_rule("write")
+            write_fields = {
+                name for name in record.check_field_access_rights("write", None)
+                if name != "id" and not record._fields[name].readonly
+            }
+        except AccessError:
+            pass
+    return write_fields
+
+
 def project_action_group_entitlements(env, source_contract: dict[str, Any], logger) -> None:
     """Resolve backend group constraints into final client-safe button status."""
     policies = source_contract.get("action_policies")
@@ -151,6 +186,22 @@ def native_relation_scene_key(env, action_id, menu_id):
         action_xmlid=_external_id(env, "ir.actions.act_window", action_id),
     )
 
+
+
+def resolve_form_operation_entry(env, context):
+    """Resolve the native route named by the established form context."""
+    from ..core.request_params import parse_positive_int
+
+    entry = {
+        key: context[context_key]
+        for key, context_key in (("action_id", "active_action_id"), ("menu_id", "active_menu_id"))
+        if context.get(context_key)
+    }
+    action_id, _ = parse_positive_int(entry.get("action_id"), allow_empty=True)
+    if action_id:
+        menu_id, _ = parse_positive_int(entry.get("menu_id"), allow_empty=True)
+        entry["scene_key"] = native_relation_scene_key(env, action_id, menu_id or 0)
+    return entry
 
 
 def published_relation_create_scene_key(env, action_id, menu_id, relation, *, request_context=None):

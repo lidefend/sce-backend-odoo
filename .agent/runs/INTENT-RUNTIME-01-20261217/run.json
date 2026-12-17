@@ -16,7 +16,8 @@
     "addons/smart_core/handlers/ui_contract_v2_projection.py",
     "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-    "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md"
+    "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py"
   ],
   "environment": {
     "kind": "offline",
@@ -60,7 +61,8 @@
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/handlers/ui_contract_v2_projection.py",
         "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
-        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py"
       ],
       "kind": "offline"
     }

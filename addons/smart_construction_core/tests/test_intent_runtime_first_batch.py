@@ -172,6 +172,22 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                 [row["requested_patch"] for row in result[case].values()], [False, True, True],
             )
         _logger.info("IR06_DIFFERENTIAL=%s", json.dumps(result, ensure_ascii=False, sort_keys=True))
+        comparable = ("native", "defaults", "authorizations", "ok", "error", "business_result")
+        for case, formats in result.items():
+            with self.subTest(case=case):
+                ordinary = formats["ordinary"]
+                self.assertTrue(ordinary["ok"], ordinary["error"])
+                for name in ("patch_flag", "version_2"):
+                    actual = formats[name]
+                    for dimension in comparable:
+                        self.assertEqual(actual[dimension], ordinary[dimension], (name, dimension))
+                    self.assertTrue(actual["returned_patch"], name)
+                self.assertFalse(ordinary["returned_patch"])
+                self.assertEqual(formats["patch_flag"]["widget_status"], formats["version_2"]["widget_status"])
+                if case in {"dynamic_readonly", "dynamic_hidden", "state_bar_create", "state_bar_edit"}:
+                    self.assertFalse(ordinary["native"], "ineligible input reached native onchange")
+                else:
+                    self.assertEqual(len(ordinary["native"]), 1, "expected a real native onchange")
 
     def test_installed_intent_registry_and_actor_catalog(self):
         actor = self.env["payment.request"].with_user(self.finance).env
@@ -213,5 +229,6 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         _logger.info("IR01_REGISTRY=%s", json.dumps({
             "database": actor.cr.dbname, "extensions": resolve_extension_modules(actor),
             "configured_extensions": self.env["ir.config_parameter"].sudo().get_param("sc.core.extension_modules", ""),
+            "installed_modules": self.env["ir.module.module"].sudo().search([("state", "=", "installed")]).mapped("name"),
             "registry": installed, "actors": catalogs, "policies": strategies,
         }, ensure_ascii=False, sort_keys=True))

@@ -747,10 +747,21 @@ def sync_v2_list_widget_status_from_profile(
     set_v2_widget_status(contract, widget_status)
 
 
-def project_onchange_widget_status(
-    contract, source_contract, field_names, draft_values, write_fields, native_values=None,
-):
-    """Resolve draft input rights before applying verified native output."""
+def _evaluate_form_draft_status(contract, source_contract, values):
+    source_status = contract.get("statusContract") or {}
+    layout = contract.get("layoutContract") or {}
+    data = contract.get("dataContract") or {}
+    projection = {
+        "layoutContract": layout,
+        "statusContract": deepcopy(source_status),
+        "dataContract": {**data, "mainData": values},
+    }
+    hydrate_final_layout_modifier_status(projection)
+    apply_field_policies_to_v2_status(projection, source_contract, tighten_only=True)
+    return projection["statusContract"]
+
+
+def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields):
     source_status = contract.get("statusContract") or {}
     layout = contract.get("layoutContract") or {}
     widgets_by_id = {row["widgetId"]: row for row in source_status.get("widgetStatus") or []}
@@ -771,16 +782,6 @@ def project_onchange_widget_status(
     visit(layout.get("containerTree"))
     data = contract.get("dataContract") or {}
     values = dict(data.get("mainData") or {})
-
-    def evaluate():
-        projection = {
-            "layoutContract": layout,
-            "statusContract": deepcopy(source_status),
-            "dataContract": {**data, "mainData": values},
-        }
-        hydrate_final_layout_modifier_status(projection)
-        apply_field_policies_to_v2_status(projection, source_contract, tighten_only=True)
-        return projection["statusContract"]
 
     pending = draft_values.keys() & write_fields & occurrences.keys()
     accepted = set()
@@ -809,11 +810,28 @@ def project_onchange_widget_status(
                    or values[name] != draft_values[name]}
         if changed:
             values.update(changed)
-            status = evaluate()
+            status = _evaluate_form_draft_status(contract, source_contract, values)
+    return occurrences, values, status, accepted
 
+
+def admitted_form_draft_values(contract, source_contract, draft_values, write_fields):
+    """Return only draft inputs admitted by the effective native field occurrences."""
+    _, _, _, accepted = _resolve_form_draft_facts(
+        contract, source_contract, draft_values, write_fields,
+    )
+    return {name: value for name, value in draft_values.items() if name in accepted}
+
+
+def project_onchange_widget_status(
+    contract, source_contract, field_names, draft_values, write_fields, native_values=None,
+):
+    """Project returned widget states from admitted draft values and native output."""
+    occurrences, values, status, accepted = _resolve_form_draft_facts(
+        contract, source_contract, draft_values, write_fields,
+    )
     if native_values:
         values.update(native_values)
-        status = evaluate()
+        status = _evaluate_form_draft_status(contract, source_contract, values)
     projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
     selected = {}
     for name in sorted(field_names):
