@@ -95,6 +95,7 @@ def run_sample(registry, uid, context, defaults, *, deferred=False, search=None)
         original_source = native_relation_search._load_source
         production = []
         resolved = []
+        presentation_differences = []
 
         def build_dialog(owner, relation, model_name=""):
             started = perf_counter_ns()
@@ -117,6 +118,14 @@ def run_sample(registry, uid, context, defaults, *, deferred=False, search=None)
                 if presentation["read_fields"] != search["params"]["fields"]:
                     raise RuntimeError("selected presentation changed the query field set")
                 resolved.append(presentation)
+                presentation_differences.append({
+                    "relative_to_current_source": different_paths(published, presentation),
+                    "relative_to_initial_eager_delivery": different_paths(search["eager_dialog"], presentation),
+                    "display": different_paths(
+                        {name: published.get(name) for name in ("columns", "read_fields", "order", "limit", "search")},
+                        {name: presentation.get(name) for name in ("columns", "read_fields", "order", "limit", "search")},
+                    ),
+                })
             else:
                 resolved.append(published)
             return result
@@ -149,6 +158,7 @@ def run_sample(registry, uid, context, defaults, *, deferred=False, search=None)
             evidence.update(
                 response_sha256=digest(contract_semantic_payload(data)),
                 live_dialog_sha256=[digest(item) for item in resolved],
+                presentation_differences=presentation_differences,
                 rows=len(data.get("records") or []),
             )
         elif wire.get("ok") and (data.get("createInitialization") or {}).get("status") == "complete":
@@ -176,7 +186,7 @@ def search_sample(registry, uid, context, candidate_entry, control_dialog, *, de
             "view_token": "0" * 64 if stale else spec["view_token"],
         },
     }
-    return run_sample(registry, uid, context, {}, deferred=deferred, search={"params": params})[0]
+    return run_sample(registry, uid, context, {}, deferred=deferred, search={"params": params, "eager_dialog": control_dialog})[0]
 
 
 if env.cr.dbname != "sc_frontend_acceptance":
@@ -247,7 +257,7 @@ for field_name in fields:
     )
 
 print("PERF10_RESULT=" + json.dumps({
-    "protocol": "perf20-deferred-relation-dialog/v2",
+    "protocol": "perf20-deferred-relation-dialog/v3",
     "observations": observations,
     "first_search": search_pairs,
     "eligible_fields": {key: sorted(items) for key, items in search_inputs.items()},
