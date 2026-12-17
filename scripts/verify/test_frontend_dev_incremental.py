@@ -2533,6 +2533,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("process.env.C02_SCENARIO_ONLY", script)
         self.assertIn("scenario_only", script)
 
+    def test_initialization_consumer_contract_selects_both_consumers(self) -> None:
+        self.assertEqual(
+            set(select_targets([
+                "scripts/verify/"
+                "enterprise_initialization_consumer_contract.mjs",
+            ])),
+            {
+                "verify.enterprise.reconstruction.unit",
+                "verify.local.dev.enterprise_configuration.consumer.unit",
+            },
+        )
+
     def test_menu_metadata_batch_selects_its_executable_suite(self) -> None:
         self.assertEqual(select_targets(['scripts/verify/test_menu_metadata_batch.py']),
                          ['verify.product.menu.metadata_batch.unit'])
@@ -5116,7 +5128,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "scripts/dev/local_clean_finance_pages_probe.mjs",
             "scripts/dev/local_clean_quality_tax_pages_probe.mjs",
-            "scripts/dev/local_clean_enterprise_setup_probe.mjs",
             "scripts/dev/local_clean_finance_approval_configure_probe.mjs",
             "scripts/dev/local_clean_finance_approval_journey_probe.mjs",
             "scripts/dev/local_clean_finance_data_permission_probe.mjs",
@@ -5126,6 +5137,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), expected)
+        self.assertEqual(
+            set(select_targets([
+                "scripts/dev/local_clean_enterprise_setup_probe.mjs",
+            ])),
+            {
+                "verify.frontend.playwright_vendor_coupling.guard",
+                "verify.local.dev.enterprise_configuration.consumer.unit",
+                "verify.local.development_lifecycle.unit",
+            },
+        )
         self.assertNotIn(
             "verify.frontend.playwright_vendor_coupling.guard",
             select_targets(["scripts/dev/local_test_runner.py"]),

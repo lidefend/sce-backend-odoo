@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5500`
+- Scanned files: `5501`
 - Files requiring split plan: `101`
 - Files above warning threshold: `183`
 
@@ -15,8 +15,8 @@ Generated from repository source files. This report is informational during the 
 | 11391 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7683 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7667 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7704 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7672 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7381 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7124 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
@@ -309,8 +309,8 @@ Generated from repository source files. This report is informational during the 
 | 11391 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8209 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7683 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7667 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7704 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7672 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7381 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7124 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |

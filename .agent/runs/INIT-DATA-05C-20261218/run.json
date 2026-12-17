@@ -20,6 +20,7 @@
     "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
     "scripts/dev/local_clean_enterprise_setup_probe.mjs",
     "scripts/verify/enterprise_reconstruction_browser.mjs",
+    "scripts/verify/enterprise_initialization_consumer_contract.mjs",
     "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
     "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
     "scripts/verify/frontend_dev_incremental.py",
@@ -124,7 +125,11 @@
       "kind": "offline",
       "inputs": [
         "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
-        "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs"
+        "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs",
+        "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
+        "scripts/verify/enterprise_reconstruction_browser.mjs",
+        "scripts/dev/local_clean_enterprise_setup_probe.mjs"
       ]
     },
     "enterprise_reconstruction_checks": {
@@ -132,7 +137,8 @@
       "kind": "offline",
       "inputs": [
         "scripts/verify/enterprise_reconstruction_browser.mjs",
-        "scripts/verify/test_enterprise_reconstruction.py"
+        "scripts/verify/test_enterprise_reconstruction.py",
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs"
       ]
     }
   },
@@ -154,7 +160,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Review the completed 05C dirty scope, commit it on the existing feature branch, publish the candidate through the governed PR entrypoint, and inspect exact-head required checks before requesting review.",
+  "next_exact_step": "Commit the completed INIT-DATA-05C-R1 consumer fixes, push them to PR #1286 through the governed entrypoint, and wait for the new exact-head required checks.",
   "id": "INIT-DATA-05C-20261218",
   "branch": "feature/init-data-05c-diagnosis-convergence-20261218",
   "status": "verification_pending",

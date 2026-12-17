@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { launchChromium } from '../../../../scripts/verify/playwright_runtime.mjs';
+import { assertInitializationActionProjection } from '../../../../scripts/verify/enterprise_initialization_consumer_contract.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const base = 'http://127.0.0.1:5180';
 const candidateStartup = process.env.BOOTSTRAP_SCOPE === 'candidate-startup';
@@ -200,11 +201,22 @@ try {
           const detail = domainBody.data?.data ?? domainBody.data;
           assert.equal(detail.domain.domain_id, domain.domain_id);
           await panel.locator('.enterprise-initialization__summary').waitFor();
-          const actionButtons = panel.locator('[data-issue-action], [data-maintenance-action]');
-          const actionCount = await actionButtons.count();
-          assert.ok(
-            detail.status === 'forbidden' || actionCount === detail.actions.length,
-            `${domain.domain_id} actions must come from the domain diagnosis`,
+          const issueActionXmlids = await panel.locator(
+            '[data-issue-action]',
+          ).evaluateAll(nodes => nodes.map(
+            node => node.getAttribute('data-issue-action'),
+          ));
+          const maintenanceActionXmlids = await panel.locator(
+            '[data-maintenance-action]',
+          ).evaluateAll(nodes => nodes.map(
+            node => node.getAttribute('data-maintenance-action'),
+          ));
+          assertInitializationActionProjection(
+            detail,
+            {
+              issueActionXmlids,
+              maintenanceActionXmlids,
+            },
           );
           observed.initializationEntries.push({
             domain_id: domain.domain_id,
@@ -212,6 +224,10 @@ try {
             status: detail.status,
             issue_count: detail.issues.length,
             action_count: detail.actions.length,
+            rendered_issue_action_count: issueActionXmlids.length,
+            rendered_maintenance_action_count: maintenanceActionXmlids.length,
+            issue_action_xmlids: issueActionXmlids,
+            maintenance_action_xmlids: maintenanceActionXmlids,
           });
         }
         observed.initializationTraversal = {

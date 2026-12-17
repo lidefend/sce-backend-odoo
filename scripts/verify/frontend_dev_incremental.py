@@ -2420,6 +2420,7 @@ RULES = (
         "addons/smart_core/tests/test_api_data_import_mapping.py",
     ), ("verify.smart_core.api_data_import.unit",)),
     Rule((
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs",
         "scripts/dev/enterprise_reconstruction.py",
         "scripts/verify/enterprise_reconstruction_browser.mjs",
         "scripts/verify/enterprise_reconstruction_import_browser.mjs",
@@ -2428,9 +2429,13 @@ RULES = (
         "verify.enterprise.reconstruction.unit",
     )),
     Rule((
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs",
         "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
         "scripts/verify/local_dev_enterprise_configuration_consumer.sh",
         "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+        "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
+        "scripts/verify/enterprise_reconstruction_browser.mjs",
+        "scripts/dev/local_clean_enterprise_setup_probe.mjs",
     ), (
         "verify.local.dev.enterprise_configuration.consumer.unit",
     )),

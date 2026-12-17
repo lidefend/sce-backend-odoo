@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from './playwright_runtime.mjs';
+import { assertInitializationActionProjection } from './enterprise_initialization_consumer_contract.mjs';
 
 const BASE_URL = String(process.env.FRONTEND_URL || '');
 const LOGIN = String(process.env.CONFIG_ADMIN_LOGIN || '');
@@ -344,20 +345,24 @@ async function walkInitializationReadOnly(page) {
     );
     const detail = domainPayload?.data?.data ?? domainPayload?.data;
     await panel.locator('.enterprise-initialization__summary').waitFor({ timeout: 30000 });
-    const actionButtons = panel.locator(
-      '[data-issue-action], [data-maintenance-action]',
+    const issueActionXmlids = await panel.locator(
+      '[data-issue-action]',
+    ).evaluateAll(nodes => nodes.map(
+      node => node.getAttribute('data-issue-action'),
+    ));
+    const maintenanceActionXmlids = await panel.locator(
+      '[data-maintenance-action]',
+    ).evaluateAll(nodes => nodes.map(
+      node => node.getAttribute('data-maintenance-action'),
+    ));
+    assertInitializationActionProjection(
+      detail,
+      {
+        issueActionXmlids,
+        maintenanceActionXmlids,
+      },
     );
-    const renderedActions = new Set(
-      await actionButtons.evaluateAll(nodes => nodes.map(node => (
-        node.getAttribute('data-issue-action')
-        || node.getAttribute('data-maintenance-action')
-      ))),
-    );
-    const declaredActions = new Set(
-      detail.actions.map(action => action.target.action_xmlid),
-    );
-    assert.deepEqual(renderedActions, declaredActions);
-    if (!declaredActions.size) continue;
+    if (!detail.actions.length) continue;
     const firstAction = detail.actions[0];
     const actionButton = panel.locator(
       `[data-issue-action="${firstAction.target.action_xmlid}"], `
