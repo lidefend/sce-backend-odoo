@@ -45,6 +45,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         cls.manager = cls._actor("project_manager", "smart_construction_core.group_sc_role_project_manager")
         cls.finance_manager = cls._actor("finance_manager", "smart_construction_core.group_sc_role_finance_manager")
         cls.project = cls.env["project.project"].create({"name": "IR synthetic project", "company_id": cls.env.company.id})
+        cls.project.message_subscribe(partner_ids=cls.finance.partner_id.ids)
         cls.partner = cls.env["res.partner"].create({"name": "IR synthetic supplier", "supplier_rank": 1})
         cls.contract = cls.env["construction.contract"].create({
             "subject": "IR synthetic contract", "type": "in",
@@ -58,6 +59,10 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         cls.journal = cls.env["account.journal"].create({
             "name": "IR synthetic journal", "code": "IR01", "type": "general",
             "company_id": cls.env.company.id,
+        })
+        cls.account = cls.env["account.account"].create({
+            "name": "IR synthetic child amount", "code": "IR0191",
+            "account_type": "asset_current", "company_id": cls.env.company.id,
         })
 
     @classmethod
@@ -133,13 +138,17 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         edit = {**root, "res_id": self.payment.id}
         context_default = {"default_project_id": self.project.id, "default_type": "pay"}
         amount = {"values": {"amount": 103.25}, "changed_fields": ["amount"]}
+        child_values = {
+            "account_id": self.account.id, "currency_id": self.env.company.currency_id.id,
+            "debit": 21.5, "credit": 0.0, "balance": 0.0, "amount_currency": 0.0,
+        }
         child = {
             "model": "account.move",
             "values": {"move_type": "entry", "journal_id": self.journal.id,
                        "company_id": self.env.company.id, "currency_id": self.env.company.currency_id.id},
             "changed_fields": [],
-            "child_onchange": {"field": "line_ids", "fields": ["debit", "credit", "amount_currency"],
-                               "values": {"debit": 21.5, "credit": 0.0, "amount_currency": 0.0},
+            "child_onchange": {"field": "line_ids", "fields": list(child_values),
+                               "values": child_values,
                                "changed_fields": ["debit"], "record_id": 0},
         }
         samples = {
