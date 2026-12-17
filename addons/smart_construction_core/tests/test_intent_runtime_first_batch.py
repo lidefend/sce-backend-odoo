@@ -65,6 +65,30 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             "account_type": "asset_current", "company_id": cls.env.company.id,
         })
 
+        cls.journal_view = cls.env["ir.ui.view"].create({
+            "name": "IR synthetic account move form",
+            "model": "account.move",
+            "type": "form",
+            "arch": """
+                <form>
+                    <field name="move_type"/>
+                    <field name="journal_id"/>
+                    <field name="company_id"/>
+                    <field name="currency_id"/>
+                    <field name="line_ids">
+                        <tree editable="bottom">
+                            <field name="account_id"/>
+                            <field name="currency_id"/>
+                            <field name="debit"/>
+                            <field name="credit"/>
+                            <field name="balance"/>
+                            <field name="amount_currency"/>
+                        </tree>
+                    </field>
+                </form>
+            """,
+        })
+
     @classmethod
     def _actor(cls, suffix, *groups):
         return cls.env["res.users"].with_context(no_reset_password=True).create({
@@ -143,7 +167,7 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
             "debit": 21.5, "credit": 0.0, "balance": 0.0, "amount_currency": 0.0,
         }
         child = {
-            "model": "account.move",
+            "model": "account.move", "view_id": self.journal_view.id,
             "values": {"move_type": "entry", "journal_id": self.journal.id,
                        "company_id": self.env.company.id, "currency_id": self.env.company.currency_id.id},
             "changed_fields": [],
