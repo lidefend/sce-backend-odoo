@@ -188,7 +188,7 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         status = Mock(return_value=({}, {"name"}))
         facts = object()
         projection.project_onchange_widget_status = status
-        projection.resolve_form_draft_facts = lambda form, source, draft, fields: (
+        projection.resolve_form_draft_facts = lambda form, source, draft, fields, **options: (
             facts, {name: draft[name] for name in fields & draft.keys()},
         )
 

@@ -1,5 +1,6 @@
 """Opt-in P4 evidence for the shared Intent runtime on an installed synthetic database."""
 
+from ast import literal_eval
 from contextlib import ExitStack
 from copy import deepcopy
 import json
@@ -525,6 +526,39 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
         self.assertEqual(edit["data"]["patch"]["amount"], native_edit["value"]["amount"])
         self.assertEqual(remove["data"]["warnings"][0]["message"], native_remove["warning"]["message"])
         self.assertEqual(remove["data"]["warnings"][0]["type"], native_remove["warning"]["type"])
+
+        # The next request reloads the Action's original defaults. It must
+        # evaluate modifiers against the admitted empty native rows instead.
+        action_context = literal_eval(action.context or "{}")
+        action_context["default_outflow_line_ids"] = init_model.env.context["default_outflow_line_ids"]
+        action.context = repr(action_context)
+        context = {
+            **action_context, "active_action_id": action.id,
+            "active_menu_id": self.env.ref("smart_construction_core.menu_sc_user_payment_apply").id,
+            "allowed_company_ids": [self.contract.company_id.id],
+            "default_project_id": self.project.id, "default_contract_id": self.contract.id,
+        }
+        draft_model = model.with_context(**context)
+        handler = ApiOnchangeHandler(draft_model.env, context=context)
+        params = {
+            "model": model._name, "view_id": view_id, "context": context,
+            "changed_fields": ["amount"], "include_v2_patch": True,
+        }
+        form, _, _ = handler._read_onchange_authorization(draft_model, params, view_id)
+        self.assertIs(form["dataContract"]["mainData"]["amount_uses_details"], True)
+        followup_values = {**new_values, **patch, "amount": 31}
+
+        def edit_amount(values):
+            return normalize_result_shape(handler.run(payload={"params": {**params, "values": values}}))
+
+        accepted = edit_amount(followup_values)
+        self.assertTrue(accepted["ok"], accepted.get("error"))
+        self.assertEqual(accepted["data"]["applied_fields"], ["amount"])
+        self.assertIn("amount_uppercase", accepted["data"]["patch"])
+
+        forged = edit_amount({**followup_values, field: init_model.env.context["default_outflow_line_ids"]})
+        self.assertTrue(forged["ok"], forged.get("error"))
+        self.assertEqual(forged["data"]["applied_fields"], [])
 
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 

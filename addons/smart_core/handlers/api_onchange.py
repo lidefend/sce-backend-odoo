@@ -630,7 +630,9 @@ class ApiOnchangeHandler(BaseIntentHandler):
 
                     authority = self._read_onchange_authorization(env_model, params, effective_view_id)
                     form, source, write_fields = authority
-                    draft_facts, admitted = resolve_form_draft_facts(form, source, admitted, write_fields)
+                    draft_facts, admitted = resolve_form_draft_facts(
+                        form, source, admitted, write_fields, create_model=None if record_id else env_model,
+                    )
                 applied_fields = [name for name in changed_fields if name in admitted]
                 native_input = dict(admitted)
                 if authority and not record_id and applied_fields:

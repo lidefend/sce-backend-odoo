@@ -761,7 +761,55 @@ def evaluate_form_draft_status(contract, source_contract, values):
     return projection["statusContract"]
 
 
-def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields):
+def _native_cleared_relation_predicates(model, contract, original, admitted):
+    """Read native modifier booleans after an admitted empty relation snapshot."""
+    if model is None:
+        return {}
+    fields = model._fields
+    cleared = {
+        name for name, value in admitted.items()
+        if fields[name].type in {"one2many", "many2many"}
+        and value in ([[6, 0, []]], [(6, 0, [])]) and original.get(name) != value
+    }
+    if not cleared:
+        return {}
+
+    from ..core.unified_page_contract_v2_modifier_dependencies import collect_modifier_dependency_fields
+
+    names = collect_modifier_dependency_fields(contract.get("layoutContract"), known_fields=fields)
+    readable = set(model.check_field_access_rights("read", None))
+    computed = set()
+    inputs = set()
+    for name in set(names) & readable:
+        field = fields[name]
+        if (field.type != "boolean" or not field.readonly or not field.compute
+                or field.store or field.inverse or field.related or field.compute_sudo):
+            continue
+        depends, _ = field.get_depends(model)
+        roots = {path.partition(".")[0] for path in depends}
+        if not roots <= readable or any(root not in fields for root in roots):
+            continue
+        relations = {root for root in roots if fields[root].type in {"one2many", "many2many"}}
+        if not relations or not relations <= cleared:
+            continue
+        computed.add(name)
+        inputs.update(roots)
+    if not computed:
+        return {}
+
+    effective = {**original, **admitted}
+    values = {name: effective[name] for name in cleared & inputs}
+    for name in inputs - cleared:
+        value = effective.get(name)
+        if fields[name].type == "many2one" and isinstance(value, (tuple, list)):
+            value = value[0] if value else False
+        if type(value) in {bool, int, float, str}:
+            values[name] = value
+    draft = model.new(values)
+    return {name: bool(draft[name]) for name in sorted(computed)}
+
+
+def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields, *, create_model=None):
     source_status = contract.get("statusContract") or {}
     layout = contract.get("layoutContract") or {}
     widgets_by_id = {row["widgetId"]: row for row in source_status.get("widgetStatus") or []}
@@ -805,10 +853,12 @@ def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fie
         }
 
     def draft_status(names):
-        effective = {**origin, **{name: draft_values[name] for name in names}}
+        admitted = {name: draft_values[name] for name in names}
+        native = _native_cleared_relation_predicates(create_model, contract, origin, admitted)
+        effective = {**origin, **admitted, **native}
         different = any(
             name not in origin or type(origin[name]) is not type(effective[name])
-            or origin[name] != effective[name] for name in names
+            or origin[name] != effective[name] for name in admitted.keys() | native.keys()
         )
         return effective, (
             evaluate_form_draft_status(contract, source_contract, effective)
@@ -831,9 +881,11 @@ def _resolve_form_draft_facts(contract, source_contract, draft_values, write_fie
     return occurrences, values, status, accepted
 
 
-def resolve_form_draft_facts(contract, source_contract, draft_values, write_fields):
+def resolve_form_draft_facts(contract, source_contract, draft_values, write_fields, *, create_model=None):
     """Return once-per-request facts and the subset of client input admitted by them."""
-    facts = _resolve_form_draft_facts(contract, source_contract, draft_values, write_fields)
+    facts = _resolve_form_draft_facts(
+        contract, source_contract, draft_values, write_fields, create_model=create_model,
+    )
     return facts, {name: value for name, value in draft_values.items() if name in facts[3]}
 
 
