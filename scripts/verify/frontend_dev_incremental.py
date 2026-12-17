@@ -1307,6 +1307,13 @@ RULES = (
         "verify.acceptance.runtime.tooling.unit",
     )),
     Rule((
+        "addons/smart_construction_core/data/capability_acceptance_contracts_v1.json",
+        "scripts/verify/capability_maturity_evidence.py",
+        "scripts/verify/test_capability_maturity_evidence.py",
+    ), (
+        "verify.capability.maturity.unit",
+    )),
+    Rule((
         "scripts/ops/validation_delivery_plan.py",
         "scripts/verify/test_validation_delivery_plan.py",
     ), (

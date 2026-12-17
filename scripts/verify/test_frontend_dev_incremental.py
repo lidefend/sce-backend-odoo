@@ -4504,6 +4504,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ["verify.pr.review.unit"],
         )
 
+    def test_release_acceptance_evidence_uses_the_existing_maturity_suite(self) -> None:
+        for path in (
+            "addons/smart_construction_core/data/capability_acceptance_contracts_v1.json",
+            "scripts/verify/capability_maturity_evidence.py",
+            "scripts/verify/test_capability_maturity_evidence.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), ["verify.capability.maturity.unit"])
+
     def test_path_ownership_and_agent_files_route_to_their_own_checks(self) -> None:
         self.assertEqual(
             select_targets(["config/ci/path_ownership_v1.json"]),

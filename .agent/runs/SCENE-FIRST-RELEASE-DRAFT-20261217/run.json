@@ -53,6 +53,7 @@
     "frontend/apps/web/src/pages/KanbanPage.vue",
     "frontend/apps/web/src/services/actionRoutePolicy.ts",
     "frontend/apps/web/src/views/ActionView.vue",
+    "scripts/audit/verification_lane_dispositions.json",
     "scripts/ci/test_backend_test_suite_dispatch_contract.py",
     "scripts/test/test.sh",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
@@ -128,7 +129,9 @@
         "scripts/verify/capability_maturity_evidence.py",
         "scripts/verify/test_capability_maturity_evidence.py",
         "addons/smart_core/core/capability_maturity.py",
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "kind": "offline"
     }
