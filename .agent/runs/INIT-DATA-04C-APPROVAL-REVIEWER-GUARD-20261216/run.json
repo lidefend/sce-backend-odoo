@@ -138,9 +138,10 @@
       },
       "same_run": true,
       "candidate_binding": {
-        "source_commit": "23d15e4a3ceba972430208bb259ffe6d80de92b6",
+        "source_commit": "6b9dc72ba06ab87d56192a83c00fa87e070e4cae",
         "backend_check": "verify.product.fact_closure.orm",
         "backend_evidence": "governed publication preflight executes the sole product selector on the metadata head containing this source commit",
+        "approval_evidence": "verify.init_data.approval_audit.runtime; 11 CLOSED / 0 OPEN; isolated database cleanup removed",
         "frontend_check": "verify.frontend.workspace_scenario_lifecycle.unit",
         "frontend_result": "passed",
         "source_scope": "same implementation bytes committed as the bound source commit"
@@ -159,6 +160,7 @@
         "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
         "addons/smart_construction_core/models/support/approval_policy.py",
         "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/models/support/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_core/handlers/approval_policy_configuration.py",
         "addons/smart_construction_core/handlers/enterprise_initialization.py",
         "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
@@ -170,6 +172,7 @@
         "addons/smart_construction_core/models/support/variation_change.py",
         "addons/smart_construction_core/data/finance_document_tier_actions.xml",
         "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
       ],
       "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
@@ -299,7 +302,7 @@
     "source_scope": "current dirty candidate"
   },
   "blockers": [],
-  "next_exact_step": "Commit the 04B-R and enterprise-initialization implementation, bind the exact source commit to the paired backend/frontend tasks, and push PR #1277 through the governed entry; keep main synchronization and merge blocked.",
+  "next_exact_step": "Push source commit 6b9dc72ba06ab87d56192a83c00fa87e070e4cae and its metadata binding through the governed PR #1277 entry; keep main synchronization and merge blocked.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

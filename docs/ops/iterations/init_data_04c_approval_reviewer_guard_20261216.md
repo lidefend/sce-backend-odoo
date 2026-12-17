@@ -460,6 +460,10 @@ that source commit; the paired frontend lifecycle target remains
 | Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
 | Incremental iteration | `make ci.local.iteration`; bundle ORM target and all guards | PASS |
 
+The implementation and generated evidence above are bound to source commit
+`6b9dc72ba06ab87d56192a83c00fa87e070e4cae`. Publication still runs the
+governed exact candidate preflight before updating the original PR.
+
 ## Completion status
 
 | Dimension | Status |
