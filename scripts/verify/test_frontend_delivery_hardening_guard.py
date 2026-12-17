@@ -352,11 +352,11 @@ class MissingRecordResponseTest(unittest.TestCase):
         function = source.split("function isExpectedMissingRecordResponse(row, expected) {", 1)[1].split("\nfunction capture", 1)[0]
         program = "const accepts = function(row, expected) {" + function + r"""
 const assert = require('node:assert/strict');
-const expected = {recordId: 73, actionId: 8};
-const valid = {status:404,intent:'ui.contract.v2',op:'action_open',reason_code:'RECORD_NOT_FOUND',res_id:73,action_id:8};
+const expected = {recordId: 73, sceneKey: 'entry.payment'};
+const valid = {status:404,intent:'ui.contract.v2',source_type:'scene_contract',scene_key:'entry.payment',reason_code:'RECORD_NOT_FOUND',res_id:73};
 assert.equal(accepts(valid,expected),true);
 for (const patch of [{status:409},{status:403},{status:500},{reason_code:'CONFIG_TARGET_STALE'},
- {reason_code:undefined},{op:'model'},{intent:'api.data'},{res_id:74},{action_id:9}]) {
+ {reason_code:undefined},{source_type:'ui.contract'},{intent:'api.data'},{res_id:74},{scene_key:'entry.project'}]) {
  assert.equal(accepts({...valid,...patch},expected),false,JSON.stringify(patch));
 }
 """

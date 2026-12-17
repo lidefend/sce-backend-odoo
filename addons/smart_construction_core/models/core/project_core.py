@@ -9,7 +9,7 @@ from odoo.tools.float_utils import float_compare
 
 from ..support.state_guard import raise_guard
 from ..support.state_machine import ScStateMachine
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -1404,30 +1404,43 @@ class ProjectProject(models.Model):
             project.sc_overview_task_count = stats.get("task", {}).get("count", 0)
             project.sc_overview_task_in_progress_count = stats.get("task", {}).get("in_progress", 0)
 
+    def _sc_required_stage_items(self):
+        # Requirement definitions are product configuration. Only those
+        # definitions are elevated; project values stay in the caller's env.
+        return self.env["sc.project.stage.requirement.item"].sudo().search([
+            ("active", "=", True),
+            ("required", "=", True),
+            ("lifecycle_state", "in", self.mapped("lifecycle_state")),
+        ])
+
+    @api.depends_context("uid", "company")
     def _compute_stage_progress(self):
-        Item = self.env["sc.project.stage.requirement.item"]
+        items_by_stage = defaultdict(list)
+        for item in self._sc_required_stage_items():
+            items_by_stage[item.lifecycle_state].append(item)
         for project in self:
-            items = Item.search([
-                ("active", "=", True),
-                ("lifecycle_state", "=", project.lifecycle_state),
-                ("required", "=", True),
-            ], order="sequence, id")
-            total = 0
-            done = 0
-            for item in items:
-                total += 1
-                if project._sc_is_requirement_done(item):
-                    done += 1
-            project.sc_stage_required_total = total
-            project.sc_stage_required_done = done
+            items = items_by_stage[project.lifecycle_state]
+            project.sc_stage_required_total = len(items)
+            project.sc_stage_required_done = sum(project._sc_is_requirement_done(item) for item in items)
 
     def _sc_is_requirement_done(self, item):
         target_field = (item.target_field or "").strip()
         if not target_field:
             return True
         if target_field == "manager_or_user":
-            return bool(self.user_id or self.manager_id)
-        return bool(getattr(self, target_field, False))
+            fields_to_check = ("user_id", "manager_id")
+        else:
+            fields_to_check = (target_field,)
+        for name in fields_to_check:
+            if name not in self._fields:
+                continue
+            try:
+                self.check_field_access_rights("read", [name])
+                if self[name]:
+                    return True
+            except AccessError:
+                continue
+        return False
 
     # ========== Action 打开各种子模块 ==========
     def action_open_project_budget(self):

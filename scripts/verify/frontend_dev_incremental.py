@@ -430,6 +430,7 @@ FRONTEND_GUARD_TARGETS = {
     "group_summary_runtime_guard.py": "verify.frontend.group_summary_runtime.guard",
     "hierarchy_browser_architecture_guard.py": "verify.frontend.hierarchy_browser.architecture.guard",
     "page_orchestration_target_completion_guard.py": "verify.page_orchestration.target_completion.guard",
+    "product_workbench_wave1_guard.py": "verify.product.workbench.wave1.guard",
     "scene_orchestration_provider_shape_guard.py": "verify.scene_orchestration.provider_shape.guard",
     "search_groupby_savedfilters_guard.py": "verify.frontend.search_groupby_savedfilters.guard",
     "unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py":
@@ -1304,6 +1305,13 @@ RULES = (
         "scripts/verify/test_frontend_acceptance_carrier_discard.py",
     ), (
         "verify.acceptance.runtime.tooling.unit",
+    )),
+    Rule((
+        "addons/smart_construction_core/data/capability_acceptance_contracts_v1.json",
+        "scripts/verify/capability_maturity_evidence.py",
+        "scripts/verify/test_capability_maturity_evidence.py",
+    ), (
+        "verify.capability.maturity.unit",
     )),
     Rule((
         "scripts/ops/validation_delivery_plan.py",
@@ -3027,6 +3035,25 @@ RULES = (
         "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     ), (
         "verify.product.menu.contract_v1.guard",
+    )),
+    Rule((
+        "docs/architecture/backend_business_model_ownership_specs_v1.json",
+        "scripts/verify/business_entry_ownership_guard.py",
+        "scripts/verify/test_business_entry_ownership_guard.py",
+    ), (
+        "verify.product.business_entry.ownership.guard",
+    )),
+    Rule((
+        "scripts/verify/product_cost_center_wave1_guard.py",
+        "scripts/verify/test_product_cost_center_wave1_guard.py",
+    ), (
+        "verify.product.cost_center.wave1.guard",
+    )),
+    Rule((
+        "scripts/verify/product_project_center_wave1_guard.py",
+        "scripts/verify/test_product_project_center_wave1_guard.py",
+    ), (
+        "verify.product.project_center.wave1.guard",
     )),
     Rule((
         "addons/smart_construction_core/views/menu_product_administration_wave1.xml",

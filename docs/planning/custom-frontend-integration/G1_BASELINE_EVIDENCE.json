@@ -1,7 +1,7 @@
 {
   "schema": "frontend_acceptance_evidence_contract.v1",
   "baseline": {
-    "baseline_sha": "e6335f9ed1153762a98e7ef1ec862b1aaf597285",
+    "baseline_sha": "386bc0f61668e632c991beb32de04f0282bb3efa",
     "baseline_sha_source": "G1 branch cut point (main HEAD when the G1 acceptance baseline was frozen); traceable to origin/main via git merge-base --is-ancestor",
     "capability_inventory_path": "docs/planning/custom-frontend-integration/G1_CAPABILITY_INVENTORY.md"
   },
@@ -21,7 +21,7 @@
       },
       {
         "path": "config/frontend/acceptance_tool_matrix_v1.json",
-        "sha256": "fa25bc03558734a207afd41c04725b246fdad9fe3c9a8d88c7fa7f25afc5c210"
+        "sha256": "99c965fd77c889121ceea59afae74a6876b5bbb80e660f0a6968c75ab3762820"
       },
       {
         "path": "config/frontend/acceptance_evidence_contract_v1.schema.json",
@@ -33,7 +33,7 @@
     "python": "3.12.3",
     "git": "2.43.0"
   },
-  "collected_at": "2026-12-02T03:07:11Z",
+  "collected_at": "2026-12-17T17:30:46Z",
   "browser_evidence_contract": {
     "required_fields": [
       "browser_full_version",

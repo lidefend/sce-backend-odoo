@@ -8,6 +8,7 @@ class ScBusinessFactMixin(models.AbstractModel):
     _name = "sc.business.fact.mixin"
     _description = "业务事实通用字段"
     _order = "business_date desc, id desc"
+    _sc_scope_fact_type_changes = False
 
     name = fields.Char(string="名称", required=True, default="新建", tracking=True)
     document_no = fields.Char(string="业务编号", copy=False, readonly=True, index=True)
@@ -99,6 +100,18 @@ class ScBusinessFactMixin(models.AbstractModel):
                 vals["name"] = type_labels.get(fact_type) or self.env.context.get("default_name") or "新建"
             vals.setdefault("document_no", self._next_document_no(fact_type))
         return super().create(vals_list)
+
+    def write(self, vals):
+        if self._sc_scope_fact_type_changes and not self.env.su and "fact_type" in vals:
+            reclassified = self.filtered(lambda record: record.fact_type != vals["fact_type"])
+            if reclassified:
+                # Native write checks the source fact. The destination must
+                # also remain within the caller's native record rules.
+                with self.env.cr.savepoint():
+                    result = super().write(vals)
+                    reclassified.check_access_rule("write")
+                return result
+        return super().write(vals)
 
     def _next_document_no(self, fact_type):
         token = (fact_type or self._name).upper().replace(".", "_").replace("-", "_")

@@ -1570,9 +1570,29 @@ class OnchangeFailureGuardTest(unittest.TestCase):
             'matchesOnchangeDraft(draft, onchangeDraftFields(), comparableDraftValue)',
             'if (!ownsOnchangeDraft(ticket, draft)) return false;',
             'if (ownsOnchangeDraft(ticket, draft)) {',
+            'context.onchangeWarnings.value = warnings;',
+            'context.onchangeLinePatches.value = linePatches;',
+            'context.applyOnchangeLinePatches(linePatches);',
         ):
             self.assertIn(token, original)
             with self.subTest(token=token), patch.dict(namespace, {'_read': lambda path: original.replace(token, '') if path == namespace['FORM_STATE_RUNTIME'] else original_read(path)}), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(), 1)
+
+    def test_shared_commit_must_follow_request_ownership(self):
+        import contextlib
+        import io
+        import runpy
+        main = runpy.run_path('scripts/verify/contract_form_side_effect_regression_guard.py')['main']
+        namespace = main.__globals__
+        original_read = namespace['_read']
+        original = original_read(namespace['FORM_STATE_RUNTIME'])
+        gate = 'if (!ownsOnchangeDraft(ticket, draft)) return false;'
+        commit = 'return commitOnchangeResponse(normalizeOnchangeResponse(response), changed);'
+        self.assertIn(f'{gate}\n      {commit}', original)
+        reordered = original.replace(f'{gate}\n      {commit}', f'{commit}\n      {gate}', 1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(), 0)
+            with patch.dict(namespace, {'_read': lambda path: reordered if path == namespace['FORM_STATE_RUNTIME'] else original_read(path)}):
                 self.assertEqual(main(), 1)
 
 

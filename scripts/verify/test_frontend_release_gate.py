@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import tempfile
 import unittest
@@ -168,6 +169,22 @@ class FrontendReleaseGateFailClosedTests(unittest.TestCase):
 
     def test_always_aggregator_cannot_turn_failure_into_success(self):
         self.assert_reason("AUTHORITATIVE_COMMAND_FAILURE", command_outcome="failure")
+
+    def test_verified_performance_issue_does_not_waive_functional_sections(self):
+        reason = "SAME_ENVIRONMENT_MEDIAN_REGRESSION"
+        payload = report()
+        payload["sections"]["performance"] = {"result": "FAIL", "release_disposition": "known_issue", "reason": reason}
+        with tempfile.TemporaryDirectory() as directory:
+            performance = Path(directory) / "performance.json"
+            performance.write_text(json.dumps({"git_sha": SHA, "result": "FAIL", "decision": {"reason": reason}}))
+            payload["evidence"]["performance"]["sha256"] = hashlib.sha256(performance.read_bytes()).hexdigest()
+            result = self.run_fixture(payload, performance_report=performance)
+            self.assertEqual(result["known_issues"], [{"section": "performance", "reason": reason}])
+            payload["sections"]["delivery_hardening"]["result"] = "FAIL"
+            self.assert_reason("SECTION_DELIVERY_HARDENING_NOT_PASS", payload, performance_report=performance)
+            payload["sections"]["delivery_hardening"]["result"] = "PASS"
+            performance.write_text(performance.read_text() + "\n")
+            self.assert_reason("PERFORMANCE_OBSERVATION_EVIDENCE_MISMATCH", payload, performance_report=performance)
 
     def test_performance_inconclusive_and_budget_failure_keep_distinct_reasons(self):
         with tempfile.TemporaryDirectory() as directory:

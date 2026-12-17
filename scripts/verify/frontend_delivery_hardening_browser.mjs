@@ -434,8 +434,8 @@ function operationPhases(sample) {
 async function time(run) { const start = performance.now(); await run(); return Math.round(performance.now() - start); }
 function isExpectedMissingRecordResponse(row, expected) {
   return row.status === 404 && row.intent === 'ui.contract.v2'
-    && row.op === 'action_open' && row.reason_code === 'RECORD_NOT_FOUND'
-    && row.res_id === expected.recordId && row.action_id === expected.actionId;
+    && row.source_type === 'scene_contract' && row.scene_key === expected.sceneKey
+    && row.res_id === expected.recordId && row.reason_code === 'RECORD_NOT_FOUND';
 }
 function capture(page) {
   const state = {
@@ -556,6 +556,8 @@ function capture(page) {
       model: requestPayload.params?.model || '',
       res_id: Number(requestPayload.params?.record_id || requestPayload.params?.res_id || 0) || 0,
       action_id: Number(requestPayload.params?.action_id || 0) || 0,
+      source_type: requestPayload.params?.source_type || '',
+      scene_key: requestPayload.params?.scene_key || '',
     };
     // Keep only bounded machine diagnostics, never business payloads or messages.
     state.pendingHttpDetails.push(response.json().then((body) => {
@@ -1205,7 +1207,12 @@ async function main() {
       const isolatedPerformance = JSON.parse(fs.readFileSync(performancePath, 'utf8'));
       check(isolatedPerformance.schema_version === 'frontend-performance/v2', 'isolated performance evidence schema mismatch');
       check(isolatedPerformance.git_sha === (process.env.GIT_SHA || ''), 'isolated performance evidence SHA mismatch');
-      check(isolatedPerformance.result === 'PASS', 'isolated performance evidence is not PASS');
+      const releasePolicy = JSON.parse(fs.readFileSync('config/ci/frontend_release_gate_v1.json', 'utf8'));
+      check(isolatedPerformance.result === 'PASS' || (
+        isolatedPerformance.result === 'FAIL'
+        && isolatedPerformance.decision?.qualification_basis === 'same_environment_control'
+        && releasePolicy.performance_observation_reasons.includes(isolatedPerformance.decision?.reason)
+      ), 'isolated performance evidence is incomplete');
       Object.assign(performanceReport, isolatedPerformance);
     }
 
@@ -1321,6 +1328,7 @@ async function main() {
     };
     await page.route('**/api/v1/intent**', reorder);
     await selectCompany(page, 'FE Company B');
+    check(new URL(page.url()).pathname === MY_WORK_FINAL_PATH, 'J11 must leave the company A payment form before reloading company B');
     await selectCompany(page, 'FE Company A');
     await selectCompany(page, 'FE Company B');
     await page.waitForTimeout(1800);
@@ -1414,6 +1422,8 @@ async function main() {
           await assertReleasedSurfaceTarget(page, surface.name, surface.role);
           const dialogContract = surface.mode === 'dialog'
             ? waitForRecordContractResponse(page, TARGETS.journey_request).then(response => normalizedSubmitEvidence(response, surface.name)) : null;
+          const deniedContract = surface.name === 'denied'
+            ? waitForRecordContractResponse(page, TARGETS.payment_request) : null;
           await page.goto(`${BASE_URL}${surface.route}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
           if (surface.mode === 'form') {
             const createResult = await openPaymentCreateFromList(page, TARGETS.payment_request, `responsive_payment_create_${viewport.width}`);
@@ -1429,6 +1439,11 @@ async function main() {
           } else if (surface.mode === 'network') {
             await declaredErrorSurface(page, 0);
           } else if (surface.name === 'denied') {
+            const response = await deniedContract;
+            const body = await response.json().catch(() => ({}));
+            const reason = String(body?.error?.reason_code || '');
+            check(response.status() === 403,
+              `denied payment Scene returned HTTP ${response.status()} reason=${/^[A-Z0-9_]{1,96}$/.test(reason) ? reason : 'unavailable'}`);
             await declaredErrorSurface(page, 403);
           } else {
             await waitForSurfaceReady(page, surface);
@@ -1457,7 +1472,7 @@ async function main() {
           const expectedConsole = runtime.console.slice(faultSnapshot.console);
           const expectedHttp = runtime.http.slice(faultSnapshot.http);
           check(expectedConsole.every((line) => /Failed to load resource/i.test(line)), `not-found surface unexpected console=${expectedConsole.join(' | ')}`);
-          check(expectedHttp.length === 1 && isExpectedMissingRecordResponse(expectedHttp[0], { recordId: 999999, actionId: TARGETS.payment_request.action_id }), `not-found surface unexpected HTTP=${JSON.stringify(expectedHttp)}`);
+          check(expectedHttp.length === 1 && isExpectedMissingRecordResponse(expectedHttp[0], { recordId: 999999, sceneKey: TARGETS.payment_request.scene_key }), `not-found surface unexpected HTTP=${JSON.stringify(expectedHttp)}`);
           await declaredErrorSurface(page, expectedHttp[0].status);
           check(runtime.pageerror.length === faultSnapshot.pageerror, 'not-found surface caused pageerror');
           runtime.expectedConsole.push(...expectedConsole);

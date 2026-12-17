@@ -1423,10 +1423,20 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
         self._assert_installed_collection_favorite_contract()
         self._assert_installed_relation_origin_contract()
-        # The intake probe publishes a temporary snapshot even on a leaf install.
+        # Keep temporary publication facts out of the following independent checks.
+        with self.env.cr.savepoint() as board_fixture:
+            self._assert_installed_project_board_card_entry()
+            board_fixture.rollback()
+        with self.env.cr.savepoint() as report_fixture:
+            self._assert_installed_labor_report_source_navigation()
+            report_fixture.rollback()
+        with self.env.cr.savepoint() as administration_fixture:
+            self._assert_installed_office_asset_lifecycle()
+            administration_fixture.rollback()
         with self.env.cr.savepoint() as intake_fixture:
             self._assert_installed_project_intake_scene()
             intake_fixture.rollback()
+        self._assert_installed_quality_and_labor_actions()
         self._assert_installed_tax_quick_create_contract()
         self._assert_attachment_upload_parent_receipt()
         self._assert_authorized_related_field_projections()
@@ -1436,6 +1446,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         business_company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
             tenant_key="business-workflow-feedback", purpose="test", company_name="Business workflow test",
         ).company_id
+        with self.env.cr.savepoint() as lifecycle_fixture:
+            self._assert_installed_project_workflow_transitions(business_company)
+            lifecycle_fixture.rollback()
         self._assert_project_manager_payment_form_authority(business_company)
         self._assert_supplier_uses_native_payable_default(business_company)
         self._assert_practice_configuration_contracts()
@@ -1466,6 +1479,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'relation_search_controls': 'matched',
             'relation_delivery_boundaries': 'matched',
             'mobile_row_entry_delivery': 'matched',
+            'project_board_card_entry': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -2445,6 +2459,21 @@ class TestScenarioDirectInitialization(TransactionCase):
                 diagnosis_model = self.env[
                     "sc.enterprise.initialization.diagnosis"
                 ]
+                # Installed editions can enable cost by default. Exercise
+                # both applicability states without assuming a seed default.
+                for scene_keys, expected_actions in (
+                    ((), set()),
+                    (("cost.budgeting",), {
+                        "smart_construction_core.action_project_cost_code",
+                        "smart_construction_core.action_sc_product_system_parameter_v1",
+                    }),
+                ):
+                    with self.subTest(cost_scenes=scene_keys), patch.object(
+                        type(diagnosis_model),
+                        "_company_business_scope",
+                        return_value={"scene_keys": scene_keys, "models": ()},
+                    ):
+                        self.assertEqual(authorized_actions("D-08"), expected_actions)
                 with patch.object(
                     type(diagnosis_model),
                     "_company_business_scope",
@@ -9205,6 +9234,529 @@ class TestScenarioDirectInitialization(TransactionCase):
         ), self.assertRaisesRegex(AccessError, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE"):
             ui_contract_v2_authority.resolve_native_create_onchange_facts(model, request)
 
+    def _assert_installed_project_board_card_entry(self):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            ROUTE_AUTHORITY_BUCKETS,
+            published_native_scene_rows,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+
+        self._ensure_published_scenario_fixture()
+        menu = self.env.ref("smart_construction_core.menu_sc_project_kanban")
+        action = menu.action
+        self.assertEqual((menu.name, action.name), ("项目驾驶仓", "项目驾驶仓"))
+        form = action.view_ids.filtered(lambda row: row.view_mode == "form").view_id
+        self.assertEqual(form, self.env.ref("smart_construction_core.view_project_dashboard_readonly_form"))
+        self.assertNotIn("edit", ast.literal_eval(action.context))
+
+        def make_actor(login, group):
+            return self.env["res.users"].with_context(no_reset_password=True).create({
+                "name": login,
+                "login": login,
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, self.env.company.ids)],
+                "groups_id": [(6, 0, [
+                    self.env.ref("base.group_user").id,
+                    self.env.ref(f"smart_construction_core.{group}").id,
+                ])],
+            })
+
+        editor = make_actor("project-dashboard-editor", "group_sc_role_project_manager")
+        config_admin = make_actor("project-dashboard-config-admin", "group_sc_role_business_admin")
+        project = self.env[action.res_model].with_context(tracking_disable=True).create({
+            "name": "Project dashboard contract fact", "user_id": editor.id,
+            "company_id": editor.company_id.id, "operation_strategy": "direct",
+            "privacy_visibility": "employees",
+        })
+        scene_key = native_relation_scene_key(project.with_user(editor).env, action.id, menu.id)
+        params = {
+            "source_type": "scene_contract",
+            "scene_key": scene_key,
+            "client_type": "web_pc",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+
+        def read(actor, **options):
+            env = project.with_user(actor).env
+            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
+                "params": {**params, **options},
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), (actor.login, result.get("error")))
+            return result["data"]
+
+        editor_authority = published_route_authority(project.with_user(editor).env)
+        config_authority = published_route_authority(project.with_user(config_admin).env)
+        self.assertIn((menu.id, action.id), published_native_scene_rows(editor_authority, scene_key))
+        self.assertFalse(published_native_scene_rows(config_authority, scene_key))
+
+        board = read(editor)
+        self.assertEqual(board["pageInfo"]["viewType"], "kanban")
+        self.assertEqual(board["pageInfo"]["pageName"], menu.name)
+        (card,) = [
+            row for row in board["actionContract"]["actionRuleList"]
+            if row.get("sourceWidgetId") == "page.row" and row.get("intent") in {"open", "open_scene"}
+        ]
+        self.assertIs(card.get("allowed"), True, card)
+        self.assertIs(card.get("enabled"), True, card)
+        target = card["target"]
+        entry = target["record_entry"]
+        self.assertEqual(entry["record_id"], "${id}")
+        self.assertEqual(entry["entry_intent"], "open")
+        self.assertIs(entry["model_write_authority"], True)
+        self.assertEqual((entry["model"], entry["menu_id"], entry["action_id"]),
+                         (action.res_model, menu.id, action.id))
+
+        def assert_record_write(can_write):
+            detail = read(
+                editor,
+                scene_key=target.get("scene_key") or board["sceneEnvelope"]["identity"]["key"],
+                record_id=project.id,
+                render_profile="edit",
+            )
+            self.assertEqual(detail["pageInfo"]["viewType"], "form")
+            self.assertEqual(detail["dataContract"]["mainData"]["id"], project.id)
+            self.assertEqual(detail["dataContract"]["dataMeta"]["sourceContext"]["formViewId"], form.id)
+            status = detail["statusContract"]["globalStatus"]
+            self.assertIs(status["entryCapabilities"]["write"], True)
+            self.assertIs(status["effectiveRecordCapabilities"]["write"], can_write)
+            self.assertEqual(status["pageAuth"], "edit" if can_write else "read")
+
+        message = self.env["mail.message"].create({
+            "model": project._name,
+            "res_id": project.id,
+            "message_type": "notification",
+            "body": "Project notification source fact",
+        })
+        notification = self.env["mail.notification"].create({
+            "mail_message_id": message.id,
+            "res_partner_id": editor.partner_id.id,
+            "notification_type": "inbox",
+            "notification_status": "sent",
+            "is_read": False,
+        }).with_user(editor)
+        blocked_authority = dict(editor_authority)
+        for bucket in ROUTE_AUTHORITY_BUCKETS:
+            blocked_authority[bucket] = [
+                {**row, "domain": [("id", "!=", project.id)]}
+                if row.get("model") == project._name else row
+                for row in editor_authority.get(bucket, [])
+            ]
+        with patch(
+            "odoo.addons.smart_core.core.published_record_navigation.published_route_authority",
+            return_value=blocked_authority,
+        ):
+            with self.assertRaises(AccessError):
+                notification.action_sc_open_source()
+        self.assertFalse(notification.is_read)
+
+        notification_target = notification.action_sc_open_source()["entry_target"]
+        self.assertTrue(notification.is_read)
+        record_entry = notification_target["record_entry"]
+        self.assertEqual((record_entry["model"], record_entry["record_id"]), (project._name, project.id))
+        notification_scene = notification_target["scene_key"]
+        self.assertIn(
+            (record_entry.get("menu_id") or 0, record_entry["action_id"]),
+            published_native_scene_rows(editor_authority, notification_scene),
+        )
+        notification_detail = read(editor, scene_key=notification_scene, record_id=project.id, render_profile="edit")
+        self.assertEqual(notification_detail["pageInfo"]["viewType"], "form")
+        self.assertEqual(notification_detail["dataContract"]["mainData"]["id"], project.id)
+
+        assert_record_write(True)
+        # Vary the record permission while keeping the actor, Action, View,
+        # and requested render profile identical.
+        self.env["ir.rule"].sudo().create({
+            "name": "Project dashboard contract fact write restriction",
+            "model_id": self.env["ir.model"]._get(action.res_model).id,
+            "domain_force": repr([("id", "!=", project.id)]),
+            "perm_read": False,
+            "perm_write": True,
+            "perm_create": False,
+            "perm_unlink": False,
+        })
+        assert_record_write(False)
+
+    def _assert_installed_labor_report_source_navigation(self):
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+
+        self._ensure_published_scenario_fixture()
+        company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
+            tenant_key="labor-report-source", purpose="test", company_name="Labor report source test",
+        ).company_id
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Labor report project manager",
+            "login": "labor-report-project-manager",
+            "company_id": company.id,
+            "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, [self.env.ref(xmlid).id for xmlid in (
+                "base.group_user",
+                "smart_core.group_smart_core_non_customer_data_user",
+                "smart_construction_core.group_sc_role_project_manager",
+                "smart_construction_core.group_sc_cap_labor_user",
+                "smart_construction_core.group_sc_cap_subcontract_user",
+            )])],
+        })
+        fixture_env = self.env(context={**self.env.context, "allowed_company_ids": company.ids})
+        project = fixture_env["project.project"].create({
+            "name": "Labor report fact project", "company_id": company.id, "user_id": actor.id,
+            "operation_strategy": "direct", "privacy_visibility": "employees",
+        })
+        partner = fixture_env["res.partner"].create({"name": "Labor report contractor"})
+        usage = fixture_env["sc.labor.usage"].create({
+            "project_id": project.id, "usage_type": "casual", "labor_team": "Timber team",
+            "work_content": "Formwork", "worker_qty": 2, "work_hours": 8, "price_unit": 50,
+        })
+        register = fixture_env["sc.subcontract.register"].create({
+            "project_id": project.id, "subcontractor_id": partner.id, "subcontract_scope": "Formwork",
+            "line_ids": [(0, 0, {"work_scope": "Formwork", "contract_qty": 1, "registered_amount": 1200})],
+        })
+        settlement = fixture_env["sc.subcontract.settlement"].create({
+            "project_id": project.id, "subcontractor_id": partner.id,
+            "line_ids": [(0, 0, {"work_scope": "Formwork", "qty": 1, "unit_price": 900})],
+        })
+        fixture_env.flush_all()
+        report = fixture_env["sc.labor.subcontract.report"].with_user(actor)
+        env = report.env
+        menu = env.ref("smart_construction_core.menu_sc_product_labor_subcontract_report_v1")
+        action_id = menu.action.id
+        report_scene = native_relation_scene_key(env, action_id, menu.id)
+
+        def read_form(scene_key, record_id):
+            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract", "scene_key": scene_key,
+                    "record_id": record_id, "render_profile": "readonly", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                },
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), (scene_key, result.get("error")))
+            self.assertEqual(result["data"]["pageInfo"]["viewType"], "form")
+            self.assertEqual(result["data"]["dataContract"]["mainData"]["id"], record_id)
+            return result["data"]
+
+        for record, source_menu, measure, expected in (
+            (usage, "menu_sc_product_labor_cost_v1", "labor_amount", 800),
+            (register, "menu_sc_product_subcontract_cost_v1", "subcontract_registered_amount", 1200),
+            (settlement, "menu_sc_subcontract_settlement", "subcontract_settled_amount", 900),
+        ):
+            with self.subTest(source=record._name):
+                row = report.search([("source_model", "=", record._name), ("source_res_id", "=", record.id)])
+                self.assertEqual(len(row), 1)
+                data = read_form(report_scene, row.id)
+                self.assertEqual(data["dataContract"]["mainData"][measure], expected)
+                [rule] = [
+                    rule for rule in data["actionContract"]["actionRuleList"]
+                    if (rule.get("button") or {}).get("name") == "action_open_source"
+                ]
+                result = ExecuteButtonHandler(env).run(payload={
+                    "meta": {"scene_key": report_scene, "action_id": action_id, "menu_id": menu.id},
+                    "params": {"model": report._name, "res_id": row.id, "button": {
+                        "name": "action_open_source", "type": "object", "execution_scope": "record",
+                        "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
+                        "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
+                    }},
+                })
+                self.assertTrue(result.get("ok"), result)
+                target = result["data"]["result"]["entry_target"]
+                source_entry = target["record_entry"]
+                destination = env.ref(f"smart_construction_core.{source_menu}")
+                self.assertEqual(
+                    (source_entry["model"], source_entry["record_id"], source_entry["menu_id"], source_entry["action_id"]),
+                    (record._name, record.id, destination.id, destination.action.id),
+                )
+                read_form(target["scene_key"], record.id)
+
+    def _assert_installed_office_asset_lifecycle(self):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_native_scene_rows,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+
+        self._ensure_published_scenario_fixture()
+        company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
+            tenant_key="office-asset-release", purpose="test", company_name="Office asset test",
+        ).company_id
+        other_currency = self.env.ref("base.USD")
+        if other_currency == self.env.company.currency_id:
+            other_currency = self.env.ref("base.EUR")
+        foreign_company = self.env["res.company"].create({
+            "name": "Office asset other company", "currency_id": other_currency.id,
+        })
+        custodian, foreign_custodian = self.env["hr.employee"].create([
+            {"name": "Office asset custodian", "company_id": company.id},
+            {"name": "Other company custodian", "company_id": foreign_company.id},
+        ])
+        assets = self.env["sc.office.asset"].with_context(tracking_disable=True)
+        asset, foreign_asset = assets.create([
+            {"name": "Company laptop", "asset_code": "OFFICE-LAPTOP", "company_id": company.id,
+             "custodian_id": custodian.id},
+            {"name": "Other company laptop", "asset_code": "OFFICE-LAPTOP", "company_id": foreign_company.id},
+        ])
+        users = self.env["res.users"].with_context(no_reset_password=True)
+        reader_groups = ("base.group_user", "smart_core.group_smart_core_non_customer_data_user")
+        actors = {}
+        for name, capability_group in (
+            ("office-asset-manager", "group_sc_cap_config_admin"),
+            ("office-config-admin", "group_sc_cap_business_config_admin"),
+        ):
+            actors[name] = users.create({
+                "name": name, "login": name, "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, [self.env.ref(xmlid).id for xmlid in (
+                    *reader_groups, f"smart_construction_core.{capability_group}",
+                )])],
+            })
+        manager_env = self.env(
+            user=actors["office-asset-manager"].id, su=False, context={"allowed_company_ids": company.ids},
+        )
+        config_env = self.env(
+            user=actors["office-config-admin"].id, su=False, context={"allowed_company_ids": company.ids},
+        )
+        menu_xmlid = "smart_construction_core.menu_sc_product_office_asset_v1"
+        menu = self.env.ref(menu_xmlid)
+        action_id = menu.action.id
+        scene_key = f"entry.{menu_xmlid}"
+        self.assertIn((menu.id, action_id), published_native_scene_rows(published_route_authority(manager_env), scene_key))
+        self.assertFalse(published_native_scene_rows(published_route_authority(config_env), scene_key))
+
+        listing = ApiDataHandler(manager_env).run(payload={"params": {
+            "op": "list", "model": asset._name, "fields": ["id", "asset_code"],
+            "domain": [("id", "in", [asset.id, foreign_asset.id])],
+        }})
+        self.assertIsInstance(listing, tuple, listing)
+        self.assertEqual([row["id"] for row in listing[0]["records"]], [asset.id])
+
+        def read():
+            result = UiContractV2Handler(manager_env, su_env=self.env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract", "scene_key": scene_key, "record_id": asset.id,
+                    "render_profile": "edit", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                },
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), result.get("error"))
+            self.assertEqual(result["data"]["dataContract"]["mainData"]["id"], asset.id)
+            return result["data"]
+
+        for name, previous, expected in (
+            ("action_assign", "available", "in_use"),
+            ("action_return", "in_use", "available"),
+        ):
+            contract = read()
+            self.assertEqual(contract["dataContract"]["mainData"]["status"], previous)
+            [rule] = [
+                rule for rule in contract["actionContract"]["actionRuleList"]
+                if (rule.get("button") or {}).get("name") == name
+            ]
+            result = ExecuteButtonHandler(manager_env).run(payload={
+                "meta": {"scene_key": scene_key, "action_id": action_id, "menu_id": menu.id},
+                "params": {"model": asset._name, "res_id": asset.id, "button": {
+                    "name": name, "type": "object", "execution_scope": "record",
+                    "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
+                    "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
+                }},
+            })
+            self.assertTrue(result.get("ok"), result)
+            self.assertEqual(asset.status, expected)
+
+        self.assertFalse(asset.custodian_id)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            manager_env[asset._name].browse(asset.id).write({"custodian_id": foreign_custodian.id})
+        self.assertFalse(asset.custodian_id)
+        self.assertEqual(read()["dataContract"]["mainData"]["status"], "available")
+        self._assert_installed_social_fund_scope(manager_env, config_env, foreign_company)
+        self._assert_installed_policy_document_scope(manager_env, config_env, foreign_company)
+
+    def _assert_installed_policy_document_scope(self, manager_env, config_env, foreign_company):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_native_scene_rows,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        documents = manager_env["sc.document.admin.document"]
+        policy = documents.create({
+            "fact_type": "policy_document", "document_title": "Synthetic operating procedure",
+            "policy_version": "V1",
+        })
+        archive = self.env[documents._name].create({
+            "fact_type": "company_document_archive", "company_id": manager_env.company.id,
+            "document_title": "Synthetic company archive",
+        })
+        foreign = self.env[documents._name].create({
+            "fact_type": "policy_document", "company_id": foreign_company.id,
+            "document_title": "Synthetic foreign policy",
+        })
+        self.assertEqual(policy.company_id.id, manager_env.company.id)
+        self.assertEqual(policy.currency_id, manager_env.company.currency_id)
+        self.assertNotEqual(foreign_company.currency_id, self.env.company.currency_id)
+        self.assertEqual(foreign.currency_id, foreign_company.currency_id)
+        self.assertFalse(policy.project_id)
+        listing = ApiDataHandler(manager_env).run(payload={"params": {
+            "op": "list", "model": documents._name, "fields": ["id", "fact_type"],
+            "domain": [("id", "in", [policy.id, archive.id, foreign.id])],
+        }})
+        self.assertIsInstance(listing, tuple, listing)
+        self.assertEqual([row["id"] for row in listing[0]["records"]], [policy.id])
+
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            policy.write({"fact_type": "company_document_archive"})
+        self.assertEqual(policy.fact_type, "policy_document")
+        menu_xmlid = "smart_construction_core.menu_sc_product_policy_document_v1"
+        menu = self.env.ref(menu_xmlid)
+        scene_key = f"entry.{menu_xmlid}"
+        self.assertIn(
+            (menu.id, menu.action.id),
+            published_native_scene_rows(published_route_authority(manager_env), scene_key),
+        )
+        self.assertFalse(published_native_scene_rows(published_route_authority(config_env), scene_key))
+        result = UiContractV2Handler(manager_env, su_env=self.env["ir.model"].sudo().env).handle({
+            "params": {
+                "source_type": "scene_contract", "scene_key": scene_key, "record_id": policy.id,
+                "render_profile": "edit", "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            },
+        })
+        if hasattr(result, "to_legacy_dict"):
+            result = result.to_legacy_dict()
+        self.assertTrue(result.get("ok", True), result.get("error"))
+        record = result["data"]["dataContract"]["mainData"]
+        self.assertEqual((record["id"], record["fact_type"], record["policy_version"]),
+                         (policy.id, "policy_document", "V1"))
+
+        project = self.env["project.project"].with_context(tracking_disable=True).create({
+            "name": "Known historical document project", "company_id": manager_env.company.id,
+        })
+        linked = self.env[documents._name].create({
+            "fact_type": "company_document_archive", "project_id": project.id,
+        })
+        unknown = self.env[documents._name].create({
+            "fact_type": "company_document_archive", "company_id": manager_env.company.id,
+        })
+        legacy = linked | unknown
+        legacy.flush_recordset(["company_id", "project_id"])
+        self.env.cr.execute(
+            "UPDATE sc_document_admin_document SET company_id = NULL WHERE id IN %s", (tuple(legacy.ids),),
+        )
+        migration = Path(__file__).resolve().parents[1] / "migrations/17.0.0.195/post-migrate.py"
+        runpy.run_path(str(migration))["migrate"](self.env.cr, "17.0.0.194")
+        legacy.invalidate_recordset(["company_id"])
+        self.assertEqual(linked.company_id.id, manager_env.company.id)
+        self.assertFalse(unknown.company_id)
+
+
+    def _assert_installed_social_fund_scope(self, manager_env, config_env, foreign_company):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            published_native_scene_rows,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+
+        payroll = manager_env["sc.hr.payroll.document"]
+        contributions = payroll.create([
+            {"fact_type": "social_person_registration", "employee_name": "Synthetic enrollment"},
+            {"fact_type": "social_registration"},
+            {"fact_type": "provident_fund_registration", "employee_name": "Synthetic contributor",
+             "period_year": 2026, "period_month": 10, "payer_unit": "Synthetic payer",
+             "provident_fund_account": "FUND-TEST", "provident_fund_base": 5000},
+        ])
+        provident = contributions.filtered(lambda record: record.fact_type == "provident_fund_registration")
+        salary = self.env[payroll._name].create({
+            "fact_type": "salary_registration", "company_id": manager_env.company.id,
+        })
+        foreign = self.env[payroll._name].create({
+            "fact_type": "provident_fund_registration", "company_id": foreign_company.id,
+        })
+        listing = ApiDataHandler(manager_env).run(payload={"params": {
+            "op": "list", "model": payroll._name, "fields": ["id", "fact_type"],
+            "domain": [("id", "in", [*contributions.ids, salary.id, foreign.id])],
+        }})
+        self.assertIsInstance(listing, tuple, listing)
+        self.assertEqual({row["id"] for row in listing[0]["records"]}, set(contributions.ids))
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            payroll.create({"fact_type": "salary_registration"})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            provident.write({"fact_type": "salary_registration"})
+        self.assertEqual(provident.fact_type, "provident_fund_registration")
+
+        menu_xmlid = "smart_construction_core.menu_sc_product_social_fund_v1"
+        menu = self.env.ref(menu_xmlid)
+        action_id = menu.action.id
+        scene_key = f"entry.{menu_xmlid}"
+        self.assertIn((menu.id, action_id), published_native_scene_rows(published_route_authority(manager_env), scene_key))
+        self.assertFalse(published_native_scene_rows(published_route_authority(config_env), scene_key))
+
+        def read():
+            result = UiContractV2Handler(manager_env, su_env=self.env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract", "scene_key": scene_key, "record_id": provident.id,
+                    "render_profile": "edit", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                },
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), result.get("error"))
+            self.assertEqual(result["data"]["dataContract"]["mainData"]["id"], provident.id)
+            return result["data"]
+
+        for name, previous, expected in (
+            ("action_submit", "draft", "in_progress"),
+            ("action_done", "in_progress", "done"),
+        ):
+            contract = read()
+            self.assertEqual(contract["dataContract"]["mainData"]["state"], previous)
+            [rule] = [
+                rule for rule in contract["actionContract"]["actionRuleList"]
+                if (rule.get("button") or {}).get("name") == name
+            ]
+            result = ExecuteButtonHandler(manager_env).run(payload={
+                "meta": {"scene_key": scene_key, "action_id": action_id, "menu_id": menu.id},
+                "params": {"model": payroll._name, "res_id": provident.id, "button": {
+                    "name": name, "type": "object", "execution_scope": "record",
+                    "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
+                    "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
+                }},
+            })
+            self.assertTrue(result.get("ok"), result)
+            self.assertEqual(provident.state, expected)
+        self.assertEqual(read()["dataContract"]["mainData"]["state"], "done")
+
+    def _assert_installed_quality_and_labor_actions(self):
+        for scope, actions in (
+            ("quality", ("action_sc_check_standard", "action_sc_check_standard_item")),
+            ("labor", ("action_sc_product_labor_realname_v1", "action_sc_product_labor_cost_v1",
+                       "action_sc_product_labor_deduction_v1")),
+        ):
+            groups = self.env["res.groups"]
+            for level in ("read", "user", "manager"):
+                groups |= self.env.ref(f"smart_construction_core.group_sc_cap_{scope}_{level}")
+            for xmlid in actions:
+                with self.subTest(action=xmlid):
+                    action = self.env.ref(f"smart_construction_core.{xmlid}")
+                    self.assertEqual(set(action.groups_id.ids), set(groups.ids))
+                    model = self.env["ir.model"]._get(action.res_model)
+                    access = self.env["ir.model.access"].search([
+                        ("model_id", "=", model.id), ("perm_read", "=", True), ("group_id", "in", groups.ids),
+                    ])
+                    self.assertEqual(set(access.group_id.ids), set(groups.ids))
+
     def _assert_installed_project_intake_scene(self):
         import logging
         from collections import Counter
@@ -9853,6 +10405,47 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertTrue(cascade.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
         return 'published_scene_create_available'
 
+    def _assert_installed_project_workflow_transitions(self, company):
+        from odoo.tools.safe_eval import safe_eval
+
+        view = self.env.ref('smart_construction_core.view_sc_product_project_lifecycle_form_v1')
+        pause_button = ElementTree.fromstring(view.arch_db).find(".//button[@name='action_sc_pause']")
+        self.assertIsNotNone(pause_button)
+        project = self.env['project.project'].with_company(company).create({
+            'name': 'Installed lifecycle and plan workflow fact', 'company_id': company.id,
+        })
+        workflow = project.env['sc.workflow.contract.service']
+
+        for approved in (False, True):
+            if approved:
+                project.action_sc_submit()
+            self.assertEqual(project.lifecycle_state, 'draft')
+            self.assertEqual(project.sc_approval_state, 'approved' if approved else 'draft')
+            self.assertEqual(safe_eval(pause_button.attrib['invisible'], {
+                'lifecycle_state': project.lifecycle_state,
+                'sc_approval_state': project.sc_approval_state,
+            }), not approved)
+            pause = next(action for action in workflow.describe_record(project)['availableActions']
+                         if action['key'] == 'pause')
+            self.assertEqual(pause['method'], 'action_sc_pause')
+            self.assertEqual(pause['enabled'], approved)
+            if not approved:
+                self.assertEqual(pause['reason_code'], 'PROJECT_INITIATION_NOT_APPROVED')
+                with self.assertRaises(UserError):
+                    project.action_sc_pause()
+
+        plan = project.env['sc.plan'].create({'name': 'First release plan', 'project_id': project.id})
+        report = project.env['sc.plan.report'].create({'plan_id': plan.id, 'progress_rate': 30})
+        self.assertTrue(report.action_submit())
+        self.assertEqual(report.state, 'accepted')
+        self.assertTrue(report.approved_date)
+        with self.assertRaises(UserError) as rejected:
+            report.action_submit()
+        self.assertEqual(rejected.exception.sc_guard_details['code'], 'PLAN_REPORT_INVALID_TRANSITION')
+        self.assertEqual((report.state, report.progress_rate), ('accepted', 30))
+        project.action_sc_pause()
+        self.assertEqual(project.lifecycle_state, 'paused')
+
     def _assert_project_manager_payment_form_authority(self, company):
         menu_key = 'smart_construction_core.menu_sc_user_payment_apply'
         menu = self.env.ref(menu_key)
@@ -9972,6 +10565,7 @@ class TestScenarioDirectInitialization(TransactionCase):
     def _assert_payment_funding_advisory_projection(self):
         from ..services.baseline_readiness import build_readiness
         from ..services.payment_request_action_projection import PaymentActionProjection
+        from ..services.payment_request_work_item_service import PaymentRequestWorkItemService
 
         project = self.env['project.project'].create({
             'name': 'Payment funding advisory fact', 'company_id': self.env.company.id,
@@ -10018,6 +10612,9 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertEqual(advisory['hints'], [hint])
                 self.assertEqual(advisory['force_block_enabled'], force_block)
                 self.assertEqual(rule['allowed'], not force_block)
+                workspace = PaymentRequestWorkItemService(self.env, params={'project_id': project.id})
+                self.assertEqual([action['key'] for action in workspace._allowed_actions(payment)],
+                                 [] if force_block else ['submit'])
                 if force_block:
                     with self.assertRaisesRegex(UserError, reason_code):
                         payment.action_submit()
@@ -10026,6 +10623,46 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertIn(advisory['message'], rule['warning_message'])
                     self.assertNotIn('被拒绝', advisory['message'])
                     self.assertEqual(advisory['message'], check['message'])
+
+        company = self.env['sc.tenant.company.registration']._create_non_customer_space(
+            tenant_key='payment-work-item-eligibility', purpose='test', company_name='Payment work item eligibility',
+        ).company_id
+        reader_project = self.env['project.project'].with_company(company).create({
+            'name': 'Payment work item eligibility project', 'company_id': company.id,
+        })
+        reader_payment = self.env['payment.request'].with_company(company).create({
+            'name': 'Payment work item eligibility draft', 'type': 'pay',
+            'project_id': reader_project.id, 'partner_id': partner.id, 'amount': 100,
+        })
+        groups = (
+            self.env.ref('base.group_user')
+            | self.env.ref('smart_construction_core.group_sc_role_executive')
+            | self.env.ref('smart_core.group_smart_core_non_customer_data_user')
+        )
+        reviewer = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Payment work item reviewer fact', 'login': 'payment-work-item-reviewer-fact',
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, groups.ids)],
+        })
+        reviewer_payment = reader_payment.with_user(reviewer).with_context(allowed_company_ids=company.ids)
+        self.assertFalse(reviewer_payment._has_submit_access())
+        reader_workspace = PaymentRequestWorkItemService(
+            reviewer_payment.env, params={'project_id': reader_project.id},
+        )
+        self.assertIn(reader_payment.id, reader_workspace._search([('id', '=', reader_payment.id)]).ids)
+        with patch.object(reader_workspace._action_handler, '_evaluate_prerequisites') as prerequisites:
+            self.assertEqual(reader_workspace._todo(), [])
+        prerequisites.assert_not_called()
+
+        workspace = PaymentRequestWorkItemService(self.env, params={'project_id': project.id})
+        with patch.object(
+            workspace._action_handler, '_evaluate_prerequisites',
+            side_effect=AccessError('Protected payment prerequisite'),
+        ) as protected_prerequisite:
+            rows = workspace._initiated()
+        protected_prerequisite.assert_called_once()
+        row = next(item for item in rows if item['target']['record_id'] == payment.id)
+        self.assertEqual((row['state']['key'], row['actions']), ('draft', []))
 
     def _assert_authorized_related_field_projections(self):
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
@@ -10443,22 +11080,58 @@ class TestScenarioDirectInitialization(TransactionCase):
         project = self.env[action.res_model].with_context(tracking_disable=True).create({
             'name': 'Relation origin fact', 'partner_id': partner.id, 'user_id': actor.id,
             'company_id': actor.company_id.id, 'operation_strategy': 'direct',
-            'privacy_visibility': 'employees',
+            'privacy_visibility': 'employees', 'owner_id': False, 'location': 'Ledger fixture',
         })
         self.assertEqual(project._fields['partner_id'].comodel_name, partner._name)
         scene_key = 'entry.smart_construction_core.menu_sc_project_project'
         actor_env = project.with_user(actor).env
-        result = UiContractV2Handler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle({
+        request = {
             'op': 'action_open', 'model': action.res_model, 'action_id': action.id, 'menu_id': menu.id,
             'scene_key': scene_key, 'view_type': 'form', 'render_profile': 'readonly',
             'record_id': project.id, 'client_type': 'web_pc', 'delivery_profile': 'full',
             'accepted_contract_versions': ['2.7.x'],
             'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
+        }
+        result = UiContractV2Handler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle(request)
         if hasattr(result, 'to_legacy_dict'):
             result = result.to_legacy_dict()
         self.assertTrue(result.get('ok', True), result.get('error'))
         contract = result['data']
+
+        member_groups = (
+            self.env.ref('base.group_user')
+            | self.env.ref('smart_construction_core.group_sc_cap_project_read')
+            | self.env.ref('smart_construction_core.group_sc_cap_business_initiator')
+        )
+        member = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Project ledger detail fact', 'login': 'project-ledger-detail-fact',
+            'company_id': project.company_id.id, 'company_ids': [(6, 0, project.company_id.ids)],
+            'groups_id': [(6, 0, member_groups.ids)],
+        })
+        project.message_subscribe(partner_ids=member.partner_id.ids)
+        member_env = project.with_user(member).env
+        detail = UiContractV2Handler(member_env, su_env=member_env['ir.model'].sudo().env).handle(request)
+        if hasattr(detail, 'to_legacy_dict'):
+            detail = detail.to_legacy_dict()
+        self.assertTrue(detail.get('ok', True), detail.get('error'))
+        data = detail['data']
+        self.assertEqual(data['statusContract']['globalStatus']['pageAuth'], 'read')
+        main_data = data['dataContract']['mainData']
+        self.assertEqual(main_data['id'], project.id)
+        expected_targets = {
+            'sc_stage_req_draft_owner': ('owner_id', False),
+            'sc_stage_req_draft_location': ('location', True),
+            'sc_stage_req_draft_manager': ('manager_or_user', True),
+        }
+        for xmlid, (field, _completed) in expected_targets.items():
+            requirement = self.env.ref(f'smart_construction_core.{xmlid}')
+            self.assertEqual(
+                (requirement.active, requirement.required, requirement.lifecycle_state, requirement.target_field),
+                (True, True, project.lifecycle_state, field),
+            )
+        self.assertEqual(main_data['sc_stage_required_total'], len(expected_targets))
+        self.assertEqual(main_data['sc_stage_required_done'], sum(done for _, done in expected_targets.values()))
+
         nodes = list(contract['layoutContract']['containerTree'])
         occurrences = []
         candidates = []

@@ -12,9 +12,42 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ACCEPTANCE_CONTRACTS = Path("addons/smart_construction_core/data/capability_acceptance_contracts_v1.json")
+PRODUCT_MENU_POLICY = Path("addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json")
 _spec = importlib.util.spec_from_file_location("maturity", ROOT / "addons/smart_core/core/capability_maturity.py")
 gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
+
+
+def verify_publication_entries(repository, *, key, contract, edition):
+    """Bind native menu acceptance to the requested edition's formal policy."""
+    if "publication_entries" not in contract and not key.startswith("construction.menu."):
+        return
+    bindings = contract.get("publication_entries")
+    if (not isinstance(bindings, dict) or not bindings
+            or any(not isinstance(menu, str) or not menu.strip()
+                   or not isinstance(action, str) or not action.strip() for menu, action in bindings.items())):
+        raise ValueError("INVALID_PUBLICATION_ENTRY_BINDINGS:" + key)
+    if str(PRODUCT_MENU_POLICY) not in (contract.get("product_dependencies") or []):
+        raise ValueError("PUBLICATION_POLICY_DEPENDENCY_REQUIRED:" + key)
+    policy_path = (repository / PRODUCT_MENU_POLICY).resolve()
+    if not policy_path.is_relative_to(repository):
+        raise ValueError("PUBLICATION_POLICY_OUTSIDE_REPOSITORY")
+    policy = json.loads(policy_path.read_bytes())
+    editions = [
+        row for row in policy["products"]
+        if row.get("edition_key") == edition and row.get("active") is True
+    ]
+    if len(editions) != 1:
+        raise ValueError("PUBLICATION_EDITION_UNAVAILABLE:" + edition)
+    product = editions[0]
+    supported_states = set(product["included_release_states"])
+    published = {
+        (menu.get("capability_key"), menu.get("menu_xmlid"), menu.get("action_xmlid"))
+        for group in product["menu_groups"] for menu in group["menus"]
+        if menu.get("enabled") is True and menu.get("release_state") in supported_states
+    }
+    if any((key, menu, action) not in published for menu, action in bindings.items()):
+        raise ValueError("PUBLICATION_ENTRY_BINDING_MISMATCH:" + key)
 
 
 def verify_bundle(path, *, edition, repository=ROOT):
@@ -82,6 +115,7 @@ def verify_bundle(path, *, edition, repository=ROOT):
             raise ValueError("PRODUCT_DEPENDENCY_SCOPE_MISMATCH:" + key)
         if capability.get("criteria") != contract.get("product_criteria"):
             raise ValueError("PRODUCT_ACCEPTANCE_CRITERIA_MISMATCH:" + key)
+        verify_publication_entries(repository, key=key, contract=contract, edition=edition)
         verify_dependencies(dependencies)
         result = gate.evaluate_maturity(
             capability_key=key, dependencies=dependencies,
@@ -140,7 +174,7 @@ def main():
     args = parser.parse_args()
     try:
         report = verify_bundle(args.bundle, edition=args.edition)
-    except (ValueError, OSError, TypeError) as exc:
+    except (ValueError, OSError, TypeError, KeyError, AttributeError) as exc:
         report = {"schema": "capability.maturity.report.v2", "status": "blocked",
                   "error": str(exc), "publication_performed": False}
     output = Path(args.report)

@@ -121,9 +121,23 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
         assembler = PageAssembler(actor_env, actor_env['ir.model'].sudo().env)
         self.assertTrue(assembler._safe_model_can_read('hr.employee'))
         self.assertEqual(actor_env['hr.employee'].browse(employee.id).read(['name'])[0]['name'], employee.name)
-        asset = actor_env['sc.office.asset'].create({
+        self.assertFalse(actor_env['sc.office.asset'].check_access_rights('read', raise_exception=False))
+        company = self.env['sc.tenant.company.registration']._create_non_customer_space(
+            tenant_key='asset-custodian-test', purpose='test', company_name='Asset custodian test',
+        ).company_id
+        employee = self.env['hr.employee'].create({'name': 'Asset custodian', 'company_id': company.id})
+        admin.write({
+            'company_id': company.id,
+            'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(4, self.env.ref(xmlid).id) for xmlid in (
+                'smart_construction_core.group_sc_cap_config_admin',
+                'smart_core.group_smart_core_non_customer_data_user',
+            )],
+        })
+        asset_env = actor_env(context={'allowed_company_ids': company.ids})
+        asset = asset_env['sc.office.asset'].create({
             'name': 'Synthetic Configuration Asset', 'asset_code': 'CONFIG-CUSTODIAN',
-            'custodian_id': employee.id, 'company_id': self.env.company.id,
+            'custodian_id': employee.id, 'company_id': company.id,
         })
         asset.action_assign()
         self.assertEqual(asset.status, 'in_use')

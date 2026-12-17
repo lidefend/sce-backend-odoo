@@ -87,9 +87,8 @@ export const PINNED_ENTRIES = [
   },
   {
     key: "dashboard",
-    name: "项目看板",
     icon: "B",
-    menu_xmlid: "smart_construction_core.menu_sc_project_dashboard",
+    menu_xmlid: "smart_construction_core.menu_sc_project_kanban",
     tag: "常用",
   },
   {

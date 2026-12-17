@@ -427,7 +427,7 @@ import { buildRuntimeNavigationRegistry } from '../app/navigationRegistry';
 import { mergeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import { clearPageIdentity, usePageIdentityRuntime } from '../app/pageIdentityRuntime';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
-import { collectionRouteAfterContextChange, holdRouteForContextNavigation } from '../app/routeContextNavigation';
+import { collectionRouteAfterContextChange, holdRouteForContextNavigation, routeRequiresScopeExit } from '../app/routeContextNavigation';
 import {
   applyTheme,
   nextTheme,
@@ -442,7 +442,7 @@ import {
 import { config } from '../config';
 import { openAction } from '../services/action_service';
 import { routeAuthorityContextAllowed, routeAuthorityEntries } from '../app/routeAuthority';
-import { isRecordWorkItemNavigation, resolveActionWebRoute } from '../services/actionRoutePolicy';
+import { isAuthorizedSceneSurfaceRoute, isRecordWorkItemNavigation, resolveActionWebRoute } from '../services/actionRoutePolicy';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { contractGapError } from '../app/contract/contractGap';
 import type { BusinessScopeOperationOption, CanonicalNavigationNode, NavNode, RecordContextOption } from '@sc/schema';
@@ -959,15 +959,11 @@ async function applyContextAndResetCollectionRoute(apply: () => Promise<boolean 
   }
 }
 
-function scopeSensitiveRoute(): boolean {
-  return ['record', 'model-form', 'action', 'scene'].includes(String(route.name || ''));
-}
-
-async function leaveScopeSensitiveRoute(): Promise<string> {
-  if (!scopeSensitiveRoute()) return '';
+async function leaveScopeSensitiveRoute(): Promise<string | null> {
+  if (!routeRequiresScopeExit(route)) return '';
   const previousRoute = route.fullPath;
   await router.replace('/my-work');
-  return previousRoute;
+  return routeRequiresScopeExit(router.currentRoute.value) ? null : previousRoute;
 }
 
 async function selectCompanyScope(companyIdValue: number) {
@@ -979,6 +975,7 @@ async function selectCompanyScope(companyIdValue: number) {
   }
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const previousRoute = await leaveScopeSensitiveRoute();
+  if (previousRoute === null) return;
   const applied = await applyContextAndResetCollectionRoute(() => session.selectBusinessScope({
     company_id: companyId,
     operation_strategy: selectedOperationStrategy.value,
@@ -998,6 +995,7 @@ async function changeOperationScope(operationStrategy: string) {
   if (normalized === selectedOperationStrategy.value) return;
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const previousRoute = await leaveScopeSensitiveRoute();
+  if (previousRoute === null) return;
   const applied = await applyContextAndResetCollectionRoute(() => session.selectBusinessScope({
     company_id: selectedCompanyId.value || null,
     operation_strategy: normalized,
@@ -1528,7 +1526,9 @@ function handleCanonicalSelect(node: CanonicalNavigationNode) {
       }, `产品入口与管理面授权的路由不一致：${node.label}`);
     }
   } else if (sceneKey) {
-    nextTarget = buildPageRouteTarget(sceneKey, target.query) as never;
+    if (!isAuthorizedSceneSurfaceRoute(selection.authority, target)) {
+      nextTarget = buildPageRouteTarget(sceneKey, target.query) as never;
+    }
   } else if (node.actionId && !target.path.startsWith('/admin/')) {
     throw contractGapError({
       kind: 'contract_defect',

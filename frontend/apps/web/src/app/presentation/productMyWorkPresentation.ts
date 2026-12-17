@@ -54,8 +54,16 @@ export function productMyWorkIdentityDisplay(
   const amountDisplay = formatProductMyWorkFact(amount, timeZone).trim();
   if (!amountDisplay || amountDisplay === FIELD_VALUE_EMPTY_TEXT) return identity;
   const segments = identity.split(/\s+\/\s+/);
-  if (!segments.includes(amountDisplay)) return identity;
-  return segments.filter((segment) => segment !== amountDisplay).join(' / ').trim() || identity;
+  const money = amount.money;
+  // The native record label uses the declared symbol before a grouped number.
+  // Intl may present the same CNY amount as CN¥ in the amount chip.
+  const symbol = money?.currency_symbol?.trim();
+  const nativeAmount = symbol && money
+    ? symbol + formatMonetaryDisplayValue(money.value, normalizedDigits(money.digits), '', 'en-US')
+    : '';
+  const visibleSegments = segments.filter(segment => segment !== amountDisplay && segment !== nativeAmount);
+  if (visibleSegments.length === segments.length) return identity;
+  return visibleSegments.join(' / ').trim() || identity;
 }
 
 export function productMyWorkTaskFacts(

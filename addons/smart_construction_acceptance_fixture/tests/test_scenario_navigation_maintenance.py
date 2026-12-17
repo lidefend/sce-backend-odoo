@@ -8,7 +8,6 @@ from .test_business_scene_lifecycle import (
     publish_scenarios,
 )
 
-from copy import deepcopy
 import runpy
 import json
 from pathlib import Path
@@ -41,16 +40,6 @@ class TestScenarioNavigationMaintenance(TransactionCase):
         ensure_acceptance_fixture_for_local_test(cls.env)
         cls.env["ir.config_parameter"].sudo().set_param(
             "smart_core.release_operator.catalog_source_db", cls.env.cr.dbname)
-        from odoo.addons.smart_core.delivery.product_policy_catalog_sync_service import ProductPolicyCatalogSyncService
-        catalog = ProductPolicyCatalogSyncService(cls.env).build_catalog_policy_payload(
-            product_key="construction.standard")
-        rows = [row for group in catalog["menu_groups"] for row in group["menus"]
-                if row.get("menu_xmlid") == "smart_construction_core.menu_sc_enterprise_initialization"]
-        if len(rows) != 1:
-            raise AssertionError("setup fixture requires one real catalog declaration")
-        # Only immutable declaration data is shared. Every test still produces
-        # its own maintained policy, snapshot and role-dependent runtime result.
-        cls.setup_declaration = deepcopy(rows[0])
 
     def setUp(self):
         super().setUp()
@@ -64,7 +53,6 @@ class TestScenarioNavigationMaintenance(TransactionCase):
         self.account_menu = self.env.ref("account.menu_action_move_journal_line_form")
         self.account_center = self.env.ref("smart_construction_core.menu_sc_accounting_center")
         # Establish the released policy fixture inside this rollback-only test.
-        # The candidate currently carries empty maintained policy records.
         policy = self.env["sc.product.policy"].sudo()
         policy.search([("product_key", "in", ["construction.standard", "construction.preview"])]).unlink()
         convert_file(
@@ -76,19 +64,6 @@ class TestScenarioNavigationMaintenance(TransactionCase):
             noupdate=False,
             kind="data",
         )
-        # Discovery grants no publication. Declare the positive fixture before
-        # testing its consumption by both allowed and denied roles.
-        setup = deepcopy(self.setup_declaration)
-        setup_xmlid = setup["menu_xmlid"]
-        setup.update(enabled=True, release_state="released", access_level="public")
-        standard = policy.search([("product_key", "=", "construction.standard")], limit=1)
-        self.assertTrue(standard)
-        groups = deepcopy(standard.menu_groups)
-        for group in groups:
-            group["menus"] = [row for row in group.get("menus") or []
-                              if row.get("menu_xmlid") != setup_xmlid]
-        groups.append({"group_key": "acceptance_setup", "group_label": "Setup", "menus": [setup]})
-        standard.menu_groups = groups
         publish_scenarios(self.env)
 
     def _upgrade_seed(self):
@@ -321,38 +296,55 @@ class TestScenarioNavigationMaintenance(TransactionCase):
         xmlid = menu.get_external_id()[menu.id]
         return center_identity(xmlid)["stable_key"]
 
-    def test_deleted_binding_stays_deleted_on_upgrade(self):
-        self._binding(self.project_menu).unlink()
-        self._upgrade_seed()
+    def test_deleted_product_binding_is_restored_on_upgrade(self):
+        original = self._binding(self.project_menu)
+        scenario = original.scenario_id
+        sequence = original.sequence
+        original.unlink()
         self.assertFalse(self.Entry.search([("menu_id", "=", self.project_menu.id)]))
+        self._upgrade_seed()
+        restored = self._binding(self.project_menu)
+        self.assertEqual(restored.scenario_id, scenario)
+        self.assertEqual(restored.sequence, sequence)
 
-    def test_rebound_entry_keeps_scenario_and_sequence_on_upgrade(self):
+    def test_upgrade_restores_product_binding_and_keeps_custom_rebound_entry(self):
         entry = self._binding(self.project_menu)
+        product = entry.scenario_id
+        sequence = entry.sequence
         replacement = self.Scenario.create({"code": "test.review810", "name": "Maintained scenario"})
         entry.write({"scenario_id": replacement.id, "sequence": 0})
         self._upgrade_seed()
-        self.assertEqual(self._binding(self.project_menu), entry)
-        self.assertEqual(entry.scenario_id, replacement)
+        entries = self.Entry.search([("menu_id", "=", self.project_menu.id)])
+        self.assertEqual(set(entries.mapped("scenario_id").ids), {product.id, replacement.id})
+        self.assertEqual(entries.filtered(lambda row: row.scenario_id == replacement), entry)
         self.assertEqual(entry.sequence, 0)
+        self.assertEqual(entries.filtered(lambda row: row.scenario_id == product).sequence, sequence)
 
-    def test_archived_scenario_and_empty_configuration_survive_upgrade(self):
+    def test_upgrade_keeps_archived_scenario_and_recovers_empty_product_configuration(self):
         scenario = self._binding(self.project_menu).scenario_id
+        code = scenario.code
+        expected_codes = set(self.Scenario.search([]).mapped("code"))
         scenario.active = False
         self._upgrade_seed()
         self.assertFalse(scenario.active)
-        self.assertEqual(self.Scenario.search_count([("code", "=", scenario.code)]), 1)
+        self.assertEqual(self.Scenario.search_count([("code", "=", code)]), 1)
         self.Scenario.search([]).unlink()
         self._upgrade_seed()
-        self.assertFalse(self.Scenario.search([]))
+        self.assertEqual(set(self.Scenario.search([]).mapped("code")), expected_codes)
+        self.assertEqual(self._binding(self.project_menu).scenario_id.code, code)
 
-    def test_legacy_migration_adopts_deletions_before_seed_reload(self):
-        self._binding(self.project_menu).unlink()
+    def test_legacy_migration_leaves_deletions_for_product_source_to_reconcile(self):
+        entry = self._binding(self.project_menu)
+        scenario = entry.scenario_id
+        entry.unlink()
         self.Param.set_param(product_scenario.SCENARIO_SEED_KEY, False)
         migration = Path(product_scenario.__file__).parents[2] / "migrations/17.0.0.174/pre-migrate.py"
         runpy.run_path(str(migration))["migrate"](self.cr, "17.0.0.173")
         self.env.registry.clear_cache()
-        self._upgrade_seed()
+        self.assertEqual(self.Param.get_param(product_scenario.SCENARIO_SEED_KEY), "1")
         self.assertFalse(self.Entry.search([("menu_id", "=", self.project_menu.id)]))
+        self._upgrade_seed()
+        self.assertEqual(self._binding(self.project_menu).scenario_id, scenario)
 
     def test_first_initialization_and_missing_marker_keep_archived_rebound_rows(self):
         self.Scenario.search([]).unlink()
@@ -373,6 +365,7 @@ class TestScenarioNavigationMaintenance(TransactionCase):
         self.assertFalse(archived.active)
 
     def test_system_init_uses_moved_native_parent_despite_old_policy(self):
+        self.actor = self.env.ref("smart_construction_acceptance_fixture.fe_user_pm")
         before = self._locations(self._navigation_surface())
         self.assertIn(self.project_menu.id, set(before))
         self.project_menu.parent_id = self.contract_center
@@ -404,7 +397,6 @@ class TestScenarioNavigationMaintenance(TransactionCase):
         before = self._locations(self._navigation_surface())
         self.assertIn(self.account_menu.id, set(before))
         binding.unlink()
-        self._upgrade_seed()
         with self.assertRaisesRegex(
             ValueError,
             "RELEASE_PREFLIGHT_BLOCKED:business_scene_composition"
@@ -419,6 +411,9 @@ class TestScenarioNavigationMaintenance(TransactionCase):
             "\\[BUSINESS_SCENE_PAGE_UNASSIGNED",
         ):
             self._navigation_surface()
+
+        self._upgrade_seed()
+        self.assertIn(self.account_menu.id, self._locations(self._navigation_surface()))
 
     def test_system_init_consumes_entry_and_direct_sequence(self):
         self.actor = self.env.ref("smart_construction_acceptance_fixture.fe_user_activity_accounting")

@@ -218,7 +218,7 @@ def _load_handler():
     _install_module("odoo.addons.smart_core.handlers.ui_contract", UiContractHandler=_UiContractHandler)
 
     class _ActionDispatcher:
-        def __init__(self, env, su_env):
+        def __init__(self, env, su_env, *, requested_form_only=False):
             self.env = env
             self.su_env = su_env
 
@@ -971,7 +971,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
     def test_native_form_source_preserves_sparse_view_field_requirements(self):
         class Dispatcher:
-            def __init__(self, env, su_env):
+            def __init__(self, env, su_env, *, requested_form_only=False):
                 pass
             def dispatch(self, payload):
                 del payload
@@ -3336,6 +3336,18 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             [widget["fieldCode"] for widget in widgets],
             ["legacy_visible_02", "legacy_visible_01", "legacy_visible_03"],
         )
+
+    def test_scene_contract_distinguishes_no_admission_from_a_malformed_declaration(self):
+        handler = self.module.UiContractV2Handler(env=object())
+        params = {"scene_key": "entry.smart_construction_core.menu_sc_project_project"}
+        with patch.object(handler, "_scene_declaration", side_effect=[{}, {"code": params["scene_key"]}]):
+            denied = handler._handle_scene_contract(params, client_type="web_pc", delivery_profile="full")
+            malformed = handler._handle_scene_contract(params, client_type="web_pc", delivery_profile="full")
+
+        self.assertEqual(denied.code, 403)
+        self.assertEqual(denied.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
+        self.assertEqual(malformed.code, 409)
+        self.assertIn("SCENE_NATIVE_TARGET_INVALID", malformed.error["message"])
 
     def test_scene_contract_rejects_invalid_trim_limit(self):
         handler = self.module.UiContractV2Handler(env=object())

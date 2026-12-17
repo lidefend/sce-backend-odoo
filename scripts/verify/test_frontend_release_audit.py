@@ -12,6 +12,7 @@ from pathlib import Path
 from frontend_release_audit import (
     EvidenceError,
     InconclusiveEvidenceError,
+    RELEASE_POLICY,
     read_json,
     validate_accessibility,
     validate_navigation,
@@ -154,6 +155,39 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
         }
         with self.assertRaises(InconclusiveEvidenceError):
             validate_performance(report, SHA)
+
+    def test_known_relative_regression_requires_replay_and_keeps_the_failed_result(self):
+        reason = "SAME_ENVIRONMENT_MEDIAN_REGRESSION"
+        budget = {"median_ms": 20, "p95_ms": 30, "max_ms": 30}
+        report = {
+            "git_sha": SHA, "result": "FAIL", "budget_source": "config.json",
+            "scenarios": {"home": {**budget, "samples_ms": [20, 20, 20, 30, 30], "sample_count": 5}},
+            "budgets": {"home": budget},
+            "decision": {"status": "FAIL", "reason": reason, "qualification_basis": "same_environment_control",
+                         "absolute_status": "PASS", "retry_eligible": False, "attempts": [{
+                             "execution": {"status": "completed", "valid": True},
+                             "decision": {"status": "PASS"},
+                         }]},
+            "same_environment_regression": {"status": "FAIL", "reason": reason,
+                                            "scenarios": {"home": {"status": "FAIL"}}},
+        }
+        def policy(path):
+            if path == RELEASE_POLICY:
+                return {"performance_observation_reasons": [reason]}
+            return {"minimum_sample_count": 5, "scenarios": {"home": budget}}
+        with patch("frontend_release_audit.read_json", side_effect=policy), patch(
+            "frontend_release_audit.replay_same_environment_performance",
+        ) as replay:
+            options = {"evidence_dir": Path("fixture"), "control_sha": "b" * 40, "session_id": "current"}
+            result = validate_performance(report, SHA, **options)
+            self.assertEqual((result["result"], result["release_disposition"]), ("FAIL", "known_issue"))
+            replay.assert_called_once()
+            replay.side_effect = EvidenceError("PERFORMANCE_CONTROL_REPLAY_MISMATCH")
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_REPLAY_MISMATCH"):
+                validate_performance(report, SHA, **options)
+            report["same_environment_regression"]["scenarios"]["home"]["status"] = "INCONCLUSIVE"
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_OBSERVATION_COMPARISON_INCOMPLETE"):
+                validate_performance(report, SHA, **options)
 
     @patch('frontend_release_audit.read_json', return_value={
         'minimum_sample_count': 5,

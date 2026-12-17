@@ -325,9 +325,9 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         calls = []
         original = service._action_handler._action_entry
 
-        def counted(record, spec):
+        def counted(record, spec, **kwargs):
             calls.append(str(spec.get("key") or ""))
-            return original(record, spec)
+            return original(record, spec, **kwargs)
 
         service._action_handler._action_entry = counted
         first = service._allowed_actions(self.draft)

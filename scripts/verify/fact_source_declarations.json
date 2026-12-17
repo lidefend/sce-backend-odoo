@@ -60,14 +60,13 @@
   "caller_context_currency": {
     "issue": "CURRENCY-OWNER-ALIGNMENT-01",
     "owner_module": "smart_construction_core",
-    "reason": "These models take their money fact from the caller's environment company while their owning company is not that caller, so a document created in one company context while pointing at another company's object can start with a currency that does not belong to its owning company. The divergence appears in three shapes and the list carries all three: (a) company_id is a related field derived from an owning relation (project/plan/contract), (b) the model has no company_id column at all and therefore no company of its own to own the currency (project.settlement, sc.business.fact.mixin and the two material line models), and (c) the model inherits the caller-context currency from the sc.business.fact.mixin carrier without declaring its own currency_id (sc.dashboard.cockpit.fact, sc.workbench.item, sc.document.admin.document, sc.office.admin.document, sc.hr.payroll.document). sc.treasury.ledger is listed because its readonly company_id is written by the projection, so the row company can differ from the caller. The single source for the money fact is the owning company's currency; the per-model migration changes which value an existing record carries, so it is recorded here for a product decision instead of being silently rewritten.",
+    "reason": "These models take their money fact from the caller's environment company while their owning company is not that caller, so a document created in one company context while pointing at another company's object can start with a currency that does not belong to its owning company. The divergence appears in three shapes and the list carries all three: (a) company_id is a related field derived from an owning relation (project/plan/contract), (b) the model has no company_id column at all and therefore no company of its own to own the currency (project.settlement, sc.business.fact.mixin and the two material line models), and (c) the model inherits the caller-context currency from the sc.business.fact.mixin carrier without declaring its own currency_id (sc.dashboard.cockpit.fact, sc.workbench.item, sc.office.admin.document, sc.hr.payroll.document). sc.treasury.ledger is listed because its readonly company_id is written by the projection, so the row company can differ from the caller. The single source for the money fact is the owning company's currency; the per-model migration changes which value an existing record carries, so it is recorded here for a product decision instead of being silently rewritten.",
     "models": [
       "project.budget",
       "project.settlement",
       "sc.business.fact.mixin",
       "sc.contract.event",
       "sc.dashboard.cockpit.fact",
-      "sc.document.admin.document",
       "sc.equipment.price",
       "sc.equipment.request",
       "sc.equipment.settlement",

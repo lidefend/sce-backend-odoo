@@ -1,4 +1,4 @@
-import type { Ref } from 'vue';
+import { computed, type Ref } from 'vue';
 import { materializeRowTargetValue } from '../../../../../packages/schema/src/recordEntryWire';
 import { contractGapError } from '../contract/contractGap';
 import { pickContractNavQuery } from '../navigationContext';
@@ -6,6 +6,7 @@ import { readWorkspaceContext } from '../workspaceContext';
 import { buildEntryTargetRouteTarget } from '../routeQuery';
 import { decodeFormalRecordEntry, resolveRecordOpenTarget } from '../runtime/recordEntryContract';
 import { resolveRowClickPushState } from '../runtime/actionViewNavigationApplyRuntime';
+import { declaredActionAuthorityDenial } from '../contracts/v2/actionRuleAuthority';
 import {
   resolveContractV2ActionRules,
 } from '../contracts/v2/store';
@@ -190,11 +191,19 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
     if (!['list', 'tree', 'kanban', 'calendar', 'hierarchy', 'activity'].includes(v2ViewType)) return undefined;
     const rows = resolveContractV2ActionRules(store);
     const rowAction = rows.find((action) => isRowNavigationAction(action));
-    return rowAction ? (rowAction as unknown as Dict) : undefined;
+    if (!rowAction || rowAction.allowed === false
+      || rowAction.enabled === false || rowAction.disabled === true
+      || declaredActionAuthorityDenial(rowAction)) return undefined;
+    const status = store.buttonStatusById.get(`btn.${rowAction.actionId}`)
+      ?? store.buttonStatusById.get(rowAction.actionId);
+    if (status?.visible === false || status?.disabled === true) return undefined;
+    return rowAction as unknown as Dict;
   }
 
+  const rowOpenAction = computed(resolveRowOpenAction);
+
   function handleRowClick(row: Dict) {
-    const rowAction = resolveRowOpenAction();
+    const rowAction = rowOpenAction.value;
     if (!rowAction) return;
     const contractTarget = buildContractRowClickTarget(rowAction, row);
     if (contractTarget) {
@@ -217,5 +226,6 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
     resolveCarryQuery,
     resolveWorkbenchQuery,
     handleRowClick,
+    rowOpenAvailable: computed(() => Boolean(rowOpenAction.value)),
   };
 }

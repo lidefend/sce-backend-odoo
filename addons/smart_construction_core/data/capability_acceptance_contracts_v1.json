@@ -3,6 +3,65 @@
   "product_layer": "P1",
   "authority": "Industry acceptance expectations only; runtime authorization remains native groups, ACL, record rules and operation policy. Evidence is not granted by declaration.",
   "capabilities": {
+    "construction.menu.smart_construction_core_menu_sc_product_office_asset_v1": {
+      "label": "办公资产",
+      "publication_entries": {
+        "smart_construction_core.menu_sc_product_office_asset_v1": "smart_construction_core.action_sc_product_office_asset_v1"
+      },
+      "product_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_construction_core/data/office_asset_contract.xml",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/views/support/office_asset_views.xml",
+        "addons/smart_construction_core/models/support/office_asset.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+        "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "authorization_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_core/delivery/runtime_route_authority.py"
+      ],
+      "product_criteria": {
+        "preview": {
+          "published_office_asset_operation": [
+            "company_scoped_asset_list",
+            "asset_form_by_scene",
+            "cross_company_custodian_denied",
+            "business_config_role_denied",
+            "assign_refresh",
+            "assign_and_return"
+          ]
+        },
+        "standard": {
+          "published_office_asset_operation": [
+            "company_scoped_asset_list",
+            "asset_form_by_scene",
+            "cross_company_custodian_denied",
+            "business_config_role_denied",
+            "assign_refresh",
+            "assign_and_return"
+          ]
+        }
+      }
+    },
     "project.list.open": {
       "label": "项目列表查询",
       "product_dependencies": [
@@ -278,6 +337,8 @@
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/models/support/state_machine.py",
         "addons/smart_construction_core/models/core/project_initiation_approval.py",
+        "addons/smart_construction_core/models/support/workflow_contract_service.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
       ],
       "product_criteria": {
@@ -312,6 +373,8 @@
       "label": "计划汇报",
       "product_dependencies": [
         "addons/smart_construction_core/models/core/plan_management.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/views/core/plan_management_views.xml"
       ],
       "product_criteria": {
@@ -456,6 +519,202 @@
         "addons/smart_core/identity/identity_resolver.py",
         "addons/smart_construction_core/core_extension_policy_maps.py"
       ]
+    },
+    "construction.menu.smart_construction_core_menu_sc_product_policy_document_v1": {
+      "label": "制度文件",
+      "publication_entries": {
+        "smart_construction_core.menu_sc_product_policy_document_v1": "smart_construction_core.action_sc_product_policy_document_v1"
+      },
+      "product_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_construction_core/models/core/business_menu_facts.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+        "addons/smart_construction_core/models/core/document_admin_document.py",
+        "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+        "addons/smart_construction_core/data/policy_document_contract.xml",
+        "addons/smart_construction_core/migrations/17.0.0.195/post-migrate.py"
+      ],
+      "authorization_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_construction_core/models/core/business_menu_facts.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_construction_core/models/core/document_admin_document.py",
+        "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+        "addons/smart_construction_core/data/policy_document_contract.xml"
+      ],
+      "product_criteria": {
+        "preview": {
+          "published_policy_document_operation": [
+            "scoped_policy_list",
+            "policy_form_by_scene",
+            "company_policy_without_project",
+            "native_role_created_record",
+            "native_destination_type_denied",
+            "business_config_role_denied",
+            "submit_and_complete"
+          ]
+        },
+        "standard": {
+          "published_policy_document_operation": [
+            "scoped_policy_list",
+            "policy_form_by_scene",
+            "company_policy_without_project",
+            "native_role_created_record",
+            "native_destination_type_denied",
+            "business_config_role_denied",
+            "submit_and_complete"
+          ]
+        }
+      }
+    },
+    "construction.menu.smart_construction_core_menu_sc_product_social_fund_v1": {
+      "label": "社保公积",
+      "publication_entries": {
+        "smart_construction_core.menu_sc_product_social_fund_v1": "smart_construction_core.action_sc_product_social_fund_v1"
+      },
+      "product_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_construction_core/models/core/business_menu_facts.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+        "addons/smart_construction_core/models/core/hr_payroll_document.py",
+        "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
+        "addons/smart_construction_core/data/social_fund_contract.xml"
+      ],
+      "authorization_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_construction_core/models/core/business_menu_facts.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_construction_core/models/core/hr_payroll_document.py",
+        "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
+        "addons/smart_construction_core/data/social_fund_contract.xml"
+      ],
+      "product_criteria": {
+        "preview": {
+          "published_social_fund_operation": [
+            "scoped_contribution_list",
+            "contribution_form_by_scene",
+            "native_role_created_record",
+            "native_destination_type_denied",
+            "business_config_role_denied",
+            "submit_and_complete"
+          ]
+        },
+        "standard": {
+          "published_social_fund_operation": [
+            "scoped_contribution_list",
+            "contribution_form_by_scene",
+            "native_role_created_record",
+            "native_destination_type_denied",
+            "business_config_role_denied",
+            "submit_and_complete"
+          ]
+        }
+      }
+    },
+    "construction.menu.smart_construction_core_menu_sc_product_message_notification_v1": {
+      "label": "消息通知",
+      "publication_entries": {
+        "smart_construction_core.menu_sc_product_message_notification_v1": "smart_construction_core.action_sc_product_message_notification_v1"
+      },
+      "product_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_construction_core/models/support/mail_notification_product.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/core/published_record_navigation.py",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_construction_core/data/mail_notification_product_contract.xml",
+        "addons/smart_construction_core/views/support/mail_notification_product_views.xml",
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "frontend/apps/web/src/api/executeButton.ts",
+        "frontend/apps/web/src/app/sceneActionTarget.ts",
+        "frontend/apps/web/src/pages/ContractFormPage.vue"
+      ],
+      "authorization_dependencies": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+        "addons/smart_construction_core/models/support/mail_notification_product.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/core/published_record_navigation.py",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/execute_button.py"
+      ],
+      "product_criteria": {
+        "preview": {
+          "published_notification_handling": [
+            "recipient_list_and_readonly",
+            "native_notification_read_cycle",
+            "published_project_handoff",
+            "foreign_project_handoff_denied"
+          ]
+        },
+        "standard": {
+          "published_notification_handling": [
+            "recipient_list_and_readonly",
+            "native_notification_read_cycle",
+            "published_project_handoff",
+            "foreign_project_handoff_denied"
+          ]
+        }
+      }
     }
   }
 }

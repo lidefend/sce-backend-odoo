@@ -56,15 +56,19 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         "boolean": component.split('<ScCheckbox', 1)[1].split('/>', 1)[0] if '<ScCheckbox' in component else '',
         "text": component.split('<ScTextarea', 1)[1].split('/>', 1)[0] if '<ScTextarea' in component else '',
         "number": component.split('<ScNumberInput', 1)[1].split('/>', 1)[0] if '<ScNumberInput' in component else '',
+        "input": component.split('<ScInput', 1)[1].split('/>', 1)[0] if '<ScInput' in component else '',
     }
     for field_type, markers in {
         "boolean": (':id="controlId"', ':required="field.required"', ':invalid="field.invalid"', ':described-by="describedBy"'),
         "text": (':id="controlId"', ':required="field.required"', ':status="field.invalid ? \'error\' : \'default\'"', ':described-by="describedBy"'),
         "number": (':id="controlId"', ':required="field.required"', ':invalid="field.invalid"', ':described-by="describedBy"'),
+        "input": (':id="controlId"', ':required="field.required"', ':described-by="describedBy"'),
     }.items():
         for marker in markers:
             if marker not in field_branches[field_type]:
                 failures.append(f"professional {field_type} field does not pass through {marker}")
+    if ":aria-required=" in field_branches["input"]:
+        failures.append("professional input must declare required through the native control")
     for marker in (
         ':id="id"', 'role="textbox"', 'aria-multiline="true"',
         ':aria-required="required ? \'true\' : undefined"',

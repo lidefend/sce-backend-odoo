@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.addons.smart_core.core.published_record_navigation import published_form_record_target
 
 
 class MailNotificationProduct(models.Model):
@@ -62,6 +63,9 @@ class MailNotificationProduct(models.Model):
             raise UserError(_("关联单据已不存在。"))
         record.check_access_rights("read")
         record.check_access_rule("read")
+        target = published_form_record_target(record)
+        if not target:
+            raise AccessError(_("当前企业没有可以打开该关联单据的发布场景。"))
         self.action_sc_mark_read()
         return {
             "type": "ir.actions.act_window",
@@ -70,4 +74,5 @@ class MailNotificationProduct(models.Model):
             "res_id": record.id,
             "view_mode": "form",
             "target": "current",
+            "entry_target": target,
         }

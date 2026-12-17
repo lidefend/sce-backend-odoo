@@ -169,7 +169,8 @@ export function mergeRequestContext(options: {
 
 export function readTotalFromListResult(payload: unknown): number | null {
   if (!payload || typeof payload !== 'object') return null;
-  const raw = Number((payload as Dict).total);
-  if (!Number.isFinite(raw) || raw < 0) return null;
-  return Math.trunc(raw);
+  const value = (payload as Dict).total;
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const raw = Number(value);
+  return Number.isSafeInteger(raw) && raw >= 0 ? raw : null;
 }
