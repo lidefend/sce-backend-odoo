@@ -131,7 +131,7 @@
       "backend": {
         "layer": "P1",
         "owner": "smart_construction_core",
-        "task": "修正动态审批资格诊断并实现六领域企业初始化只读事实"
+        "task": "修正审批申请人范围和场景/业务事实来源，并收口 D-07～D-12 企业初始化只读诊断"
       },
       "frontend": {
         "layer": "P3",
@@ -140,7 +140,7 @@
       },
       "same_run": true,
       "candidate_binding": {
-        "source_commit": "6b9dc72ba06ab87d56192a83c00fa87e070e4cae",
+        "source_commit": "5a17a0a64db0815bf926b9b061b77fe7ddde7579",
         "backend_check": "verify.product.fact_closure.orm",
         "backend_evidence": "governed publication preflight executes the sole product selector on the metadata head containing this source commit",
         "approval_evidence": "verify.init_data.approval_audit.runtime; 11 CLOSED / 0 OPEN; isolated database cleanup removed",
@@ -304,7 +304,7 @@
     "source_scope": "current dirty candidate"
   },
   "blockers": [],
-  "next_exact_step": "Push source commit 6b9dc72ba06ab87d56192a83c00fa87e070e4cae and its metadata binding through the governed PR #1277 entry; keep main synchronization and merge blocked.",
+  "next_exact_step": "Push source commit 5a17a0a64db0815bf926b9b061b77fe7ddde7579 and its metadata binding through the governed PR #1277 entry; keep main synchronization and merge blocked.",
   "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
   "branch": "feature/init-data-approval-review-safety-20261216",
   "status": "active",

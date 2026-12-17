@@ -498,6 +498,11 @@ governed exact candidate preflight before updating the original PR.
 | Approval audit generation | `make verify.init_data.approval_audit.static`; ACFG remains 11 CLOSED / 0 OPEN | PASS |
 | Generated evidence | `make ci.generated_evidence.preflight` | PASS, 18 checks |
 
+INIT-DATA-04D-05 source and audit materials are bound to commit
+`5a17a0a64db0815bf926b9b061b77fe7ddde7579`. The bundle receipt binds the same
+implementation bytes; PR integration remains subject to the separate
+exact-head remote checks.
+
 ## Completion status
 
 | Dimension | Status |
