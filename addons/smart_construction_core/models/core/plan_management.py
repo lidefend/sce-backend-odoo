@@ -2,6 +2,8 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
+from ..support.state_guard import raise_guard
+
 
 _DOCUMENT_STATE_TOKEN = object()
 
@@ -562,7 +564,12 @@ class ScPlanReport(models.Model):
     def action_submit(self):
         for rec in self:
             if rec.state not in ("draft", "rejected"):
-                raise UserError(_("只有草稿或已退回的计划汇报可以提交。"))
+                raise_guard(
+                    "PLAN_REPORT_INVALID_TRANSITION",
+                    rec.display_name,
+                    _("提交计划汇报"),
+                    reasons=[_("只有草稿或已退回的计划汇报可以提交。")],
+                )
             rec._check_plan_anchor()
             rec._write_document_state({"state": "submitted", "reject_reason": False, "approver_id": False, "approved_date": False})
             if not self.env["sc.approval.policy"]._start_submission_review(rec):

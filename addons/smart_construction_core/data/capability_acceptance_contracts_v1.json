@@ -337,6 +337,8 @@
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/models/support/state_machine.py",
         "addons/smart_construction_core/models/core/project_initiation_approval.py",
+        "addons/smart_construction_core/models/support/workflow_contract_service.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
       ],
       "product_criteria": {
@@ -371,6 +373,8 @@
       "label": "计划汇报",
       "product_dependencies": [
         "addons/smart_construction_core/models/core/plan_management.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/views/core/plan_management_views.xml"
       ],
       "product_criteria": {

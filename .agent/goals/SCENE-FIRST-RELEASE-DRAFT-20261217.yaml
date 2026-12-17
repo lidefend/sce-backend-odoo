@@ -42,10 +42,12 @@
       "addons/smart_construction_core/models/core/business_menu_facts.py",
       "addons/smart_construction_core/models/core/document_admin_document.py",
       "addons/smart_construction_core/models/core/hr_payroll_document.py",
+      "addons/smart_construction_core/models/core/plan_management.py",
       "addons/smart_construction_core/models/core/project_core.py",
       "addons/smart_construction_core/models/projection/labor_subcontract_report.py",
       "addons/smart_construction_core/models/support/mail_notification_product.py",
       "addons/smart_construction_core/models/support/office_asset.py",
+      "addons/smart_construction_core/models/support/workflow_contract_service.py",
       "addons/smart_construction_core/security/action_groups_patch.xml",
       "addons/smart_construction_core/security/ir.model.access.csv",
       "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
@@ -128,7 +130,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Verify the designed Scene entry and exact published navigation matrix on the current Draft. First-release Practice and edition maturity still require runtime evidence.",
+    "next_exact_step": "Validate the installed project lifecycle and plan-report transition facts with the existing product selector, then publish the Draft for exact-head CI.",
     "supporting_layers": [
       "P1",
       "P4"

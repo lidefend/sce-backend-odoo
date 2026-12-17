@@ -1446,6 +1446,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         business_company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
             tenant_key="business-workflow-feedback", purpose="test", company_name="Business workflow test",
         ).company_id
+        with self.env.cr.savepoint() as lifecycle_fixture:
+            self._assert_installed_project_workflow_transitions(business_company)
+            lifecycle_fixture.rollback()
         self._assert_project_manager_payment_form_authority(business_company)
         self._assert_supplier_uses_native_payable_default(business_company)
         self._assert_practice_configuration_contracts()
@@ -9586,6 +9589,47 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(cascade.data['pageInfo']['model'], action.res_model)
         self.assertTrue(cascade.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
         return 'published_scene_create_available'
+
+    def _assert_installed_project_workflow_transitions(self, company):
+        from odoo.tools.safe_eval import safe_eval
+
+        view = self.env.ref('smart_construction_core.view_sc_product_project_lifecycle_form_v1')
+        pause_button = ElementTree.fromstring(view.arch_db).find(".//button[@name='action_sc_pause']")
+        self.assertIsNotNone(pause_button)
+        project = self.env['project.project'].with_company(company).create({
+            'name': 'Installed lifecycle and plan workflow fact', 'company_id': company.id,
+        })
+        workflow = project.env['sc.workflow.contract.service']
+
+        for approved in (False, True):
+            if approved:
+                project.action_sc_submit()
+            self.assertEqual(project.lifecycle_state, 'draft')
+            self.assertEqual(project.sc_approval_state, 'approved' if approved else 'draft')
+            self.assertEqual(safe_eval(pause_button.attrib['invisible'], {
+                'lifecycle_state': project.lifecycle_state,
+                'sc_approval_state': project.sc_approval_state,
+            }), not approved)
+            pause = next(action for action in workflow.describe_record(project)['availableActions']
+                         if action['key'] == 'pause')
+            self.assertEqual(pause['method'], 'action_sc_pause')
+            self.assertEqual(pause['enabled'], approved)
+            if not approved:
+                self.assertEqual(pause['reason_code'], 'PROJECT_INITIATION_NOT_APPROVED')
+                with self.assertRaises(UserError):
+                    project.action_sc_pause()
+
+        plan = project.env['sc.plan'].create({'name': 'First release plan', 'project_id': project.id})
+        report = project.env['sc.plan.report'].create({'plan_id': plan.id, 'progress_rate': 30})
+        self.assertTrue(report.action_submit())
+        self.assertEqual(report.state, 'accepted')
+        self.assertTrue(report.approved_date)
+        with self.assertRaises(UserError) as rejected:
+            report.action_submit()
+        self.assertEqual(rejected.exception.sc_guard_details['code'], 'PLAN_REPORT_INVALID_TRANSITION')
+        self.assertEqual((report.state, report.progress_rate), ('accepted', 30))
+        project.action_sc_pause()
+        self.assertEqual(project.lifecycle_state, 'paused')
 
     def _assert_project_manager_payment_form_authority(self, company):
         menu_key = 'smart_construction_core.menu_sc_user_payment_apply'

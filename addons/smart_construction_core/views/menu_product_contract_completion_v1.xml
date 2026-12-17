@@ -303,7 +303,7 @@
                     invisible="lifecycle_state != 'draft' or sc_approval_state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
             <button name="action_sc_pause" type="object" string="暂停项目"
                     groups="smart_construction_core.group_sc_cap_project_manager"
-                    invisible="lifecycle_state != 'in_progress'"/>
+                    invisible="lifecycle_state not in ('draft', 'in_progress') or (lifecycle_state == 'draft' and sc_approval_state != 'approved')"/>
             <button name="action_sc_resume" type="object" string="恢复项目" class="btn-primary"
                     groups="smart_construction_core.group_sc_cap_project_manager"
                     invisible="lifecycle_state != 'paused'"/>
