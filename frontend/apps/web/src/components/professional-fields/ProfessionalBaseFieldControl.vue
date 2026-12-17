@@ -110,7 +110,7 @@
       :status="field.invalid ? 'error' : 'default'"
       :described-by="describedBy"
       :placeholder="placeholder"
-      :aria-required="field.required || undefined"
+      :required="field.required"
       @update:model-value="emitValue"
     />
   </div>

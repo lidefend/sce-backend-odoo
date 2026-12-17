@@ -543,7 +543,7 @@
 .headline-subtitle {
   font: var(--sc-font-body-small);
   margin: 2px 0 0;
-  color: var(--sc-semantic-text-muted);
+  color: var(--sc-semantic-text-secondary);
 }
 
 .router-host {
