@@ -215,6 +215,115 @@ class TestIntentRuntimeFirstBatch(BusinessTransactionCase):
                 else:
                     self.assertEqual(len(ordinary["native"]), 1, "expected a real native onchange")
 
+    def test_installed_native_first_payment_chain(self):
+        """Exercise the native path and the existing adapters on the same effective form."""
+        from odoo.addons.smart_core.core.native_onchange_spec import (
+            NativeOnchangeSpecError, build_native_onchange_spec, normalize_native_onchange_values,
+        )
+
+        action = self.env.ref("smart_construction_core.action_payment_request_user_payment_apply")
+        self.assertEqual(action.res_model, "payment.request")
+        action_form = next(view_id for view_id, kind in action.views if kind == "form")
+        model = self.env["payment.request"].with_user(self.finance)
+        scope = dict(model.env.context, default_type="pay", default_project_id=self.project.id)
+        model = model.with_context(scope)
+        spec, _, view_id = build_native_onchange_spec(
+            model, view_id=action_form or None, include_view_id=True,
+        )
+        self.assertTrue(view_id)
+        before = self._business_snapshot()
+        fields = ("state", "type", "amount", "currency_id", "project_id",
+                  "partner_id", "contract_id", "settlement_id", "detail_ids")
+        self.assertTrue(set(fields[:8]) <= spec.keys())
+
+        tracked_defaults = []
+        original = type(model).default_get
+
+        def traced_default_get(records, names):
+            tracked_defaults.append(tuple(names))
+            return original(records, names)
+
+        with patch.object(type(model), "default_get", traced_default_get):
+            raw = model.onchange({}, [], deepcopy(spec))
+        values = raw["value"]
+        adapted = normalize_native_onchange_values(model, values)
+        self.assertTrue(tracked_defaults and tracked_defaults[0])
+        self.assertEqual(set(tracked_defaults[0]), set(spec))
+        self.assertEqual(adapted["state"], "draft")
+        self.assertEqual(adapted["type"], "pay")
+        self.assertEqual(adapted["project_id"][0], self.project.id)
+        self.assertIs(type(adapted["amount"]), float)
+        self.assertEqual(adapted["amount"], 0.0)
+        self.assertIs(adapted["contract_id"], False)
+
+        legacy = UiContractV2Handler(model.env).execute_intent("api.onchange", payload={"params": {
+            "model": model._name, "view_id": view_id, "values": {}, "changed_fields": [],
+            "context": scope, "include_v2_patch": True,
+        }})
+        legacy = normalize_result_shape(legacy)
+        self.assertTrue(legacy["ok"], legacy)
+        self.assertEqual(legacy["data"]["patch"], {})
+
+        # The shared adapter only accepts relation objects with the requested label.
+        # Capture the ID-only shape independently of the full-form spec.
+        thin_spec = deepcopy(spec)
+        thin_spec["currency_id"] = {}
+        thin = model.onchange({}, [], thin_spec)["value"]
+        thin_currency = thin["currency_id"]
+        thin_adapted = True
+        try:
+            normalize_native_onchange_values(model, thin)
+        except NativeOnchangeSpecError:
+            thin_adapted = False
+        self.assertTrue(thin_currency)
+        thin_id = thin_currency.get("id") if isinstance(thin_currency, dict) else thin_currency
+        self.assertEqual(thin_id, adapted["currency_id"][0])
+
+        # In this isolated adapter only the business-owned field is constrained.
+        # Native defaults supply the new record's state. The persisted origin
+        # supplies the edited record's state. Unrelated readonly facts can flow.
+        unguarded = model.onchange({"state": "approved"}, [], deepcopy(spec))["value"]
+        protected_seed = {"state": "approved"}
+        protected_seed.pop("state")
+        protected_create = model.onchange(protected_seed, [], deepcopy(spec))["value"]
+        self.assertEqual(typed(protected_create), typed(values))
+
+        payment = model.browse(self.payment.id)
+        payment.check_access_rule("read")
+        origin_state = payment.state
+        followup = {"amount": 125.0, "state": "approved"}
+        followup["state"] = origin_state
+        native_followup = payment.onchange(deepcopy(followup), ["amount"], deepcopy(spec))
+        control = payment.onchange({"amount": 125.0}, ["amount"], deepcopy(spec))
+        self.assertEqual(typed(native_followup), typed(control))
+        self.assertEqual(self._business_snapshot(), before)
+
+        def selected(row):
+            return {name: row[name] for name in fields if name in row}
+
+        _logger.info("NR08_NATIVE_FIRST=%s", json.dumps({
+            "action": "smart_construction_core.action_payment_request_user_payment_apply",
+            "view_id": view_id,
+            "same_user_company_context": True,
+            "field_spec_count": len(spec),
+            "field_types": {name: model._fields[name].type for name in fields if name in spec},
+            "native_default_get_calls": len(tracked_defaults),
+            "raw_native": selected(values),
+            "adapted": selected(adapted),
+            "legacy_empty_patch_fields": sorted(legacy["data"]["patch"]),
+            "thin_currency": thin_currency,
+            "thin_adapter_accepts": thin_adapted,
+            "unprotected_new_state": unguarded.get("state"),
+            "protected_new_state": protected_create.get("state"),
+            "protected_existing_state": origin_state,
+            "followup_patch_equivalent": True,
+            "native_output_keys": sorted(raw),
+            "native_result_field_count": len(values),
+            "native_warning_count": int(bool(raw.get("warning"))),
+            "native_line_patch_count": len(raw.get("line_patches") or []),
+            "persisted_business_changes": 0,
+        }, ensure_ascii=False, sort_keys=True))
+
     def test_installed_relation_business_domain_matches_native_onchange(self):
         from odoo.addons.smart_core.core.native_relation_context import (
             NativeRelationContextError, NativeRelationDraftContextRequired,

@@ -81,5 +81,5 @@
   },
   "blockers": [],
   "record": "docs/ops/iterations/INTENT-RUNTIME-01-20261217.md",
-  "next_exact_step": "Verify admission Regressions and IR-10A/B isolated operation facts before external review. Keep the current relation search carrier."
+  "next_exact_step": "INTENT-RUNTIME-02: independently review the native first-onchange parity, hydration and payment-state evidence. IR-09B/C and IR-10 remain frozen."
 }
