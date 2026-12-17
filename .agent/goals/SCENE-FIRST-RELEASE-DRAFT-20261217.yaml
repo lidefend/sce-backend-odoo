@@ -25,7 +25,8 @@
       "Social contribution and provident fund records on the payroll model",
       "Policy document company ownership",
       "Quality and labor Action admission",
-      "Analysis display requires full row scope"
+      "Analysis display requires full row scope",
+      "Offline release readiness checks for tax, project budget and project/supply-chain menus"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -75,6 +76,7 @@
       "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
       "config/product_menu_contract_v1.json",
       "config/product_scenario_organization_v1.json",
+      "docs/architecture/backend_business_model_ownership_specs_v1.json",
       "docs/engineering_convergence/complexity_budget_report.md",
       "docs/engineering_convergence/split_plan_queue.md",
       "docs/frontend_productization/decision-authority-inventory-v1.json",
@@ -101,12 +103,16 @@
       "scripts/test/test.sh",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+      "scripts/verify/business_entry_ownership_guard.py",
       "scripts/verify/capability_maturity_evidence.py",
       "scripts/verify/data_scope_declarations.json",
       "scripts/verify/fe_polish_b1_presentation_test.ts",
       "scripts/verify/frontend_dev_incremental.py",
       "scripts/verify/product_administration_center_wave1_guard.py",
+      "scripts/verify/product_cost_center_wave1_guard.py",
+      "scripts/verify/product_project_center_wave1_guard.py",
       "scripts/verify/product_workbench_wave1_guard.py",
+      "scripts/verify/test_business_entry_ownership_guard.py",
       "scripts/verify/test_capability_maturity_evidence.py",
       "scripts/verify/test_frontend_dev_incremental.py",
       "scripts/verify/unified_page_contract_v2_assembler_guard.py"
@@ -117,7 +123,7 @@
       "approval or permission-policy expansion",
       "deployment and merge"
     ],
-    "next_exact_step": "Validate the combined first-release administration, quality, labor and report truthfulness candidate with one installed facts selector and its affected static and frontend checks.",
+    "next_exact_step": "Run the offline release readiness guards on the consolidated candidate and compare with the previous failures without additional ORM tests.",
     "supporting_layers": [
       "P1",
       "P4"

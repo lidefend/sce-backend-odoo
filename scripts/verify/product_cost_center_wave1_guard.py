@@ -9,7 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WAVE_PATH = REPO_ROOT / "addons/smart_construction_core/views/menu_product_cost_wave1.xml"
 MANIFEST_PATH = REPO_ROOT / "addons/smart_construction_core/__manifest__.py"
 EXPECTED = {
-    "menu_sc_p1_project_budget": ("项目预算", "smart_construction_core.action_project_budget", "10", "smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager"),
+    "menu_sc_p1_project_budget": ("项目预算", "smart_construction_core.action_project_budget", "10", "smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager"),
     "menu_sc_p1_cost_plan": ("成本计划编制", "smart_construction_core.action_project_cost_plan", "20", "smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager"),
     "menu_sc_p1_cost_ledger": ("成本归集", "smart_construction_core.action_project_cost_ledger", "30", "smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager"),
     "menu_sc_p1_profit_analysis": ("项目盈亏分析", "smart_construction_core.action_project_profit_compare", "40", "smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager"),

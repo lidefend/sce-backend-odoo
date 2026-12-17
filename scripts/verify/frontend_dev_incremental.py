@@ -3032,6 +3032,25 @@ RULES = (
         "verify.product.menu.contract_v1.guard",
     )),
     Rule((
+        "docs/architecture/backend_business_model_ownership_specs_v1.json",
+        "scripts/verify/business_entry_ownership_guard.py",
+        "scripts/verify/test_business_entry_ownership_guard.py",
+    ), (
+        "verify.product.business_entry.ownership.guard",
+    )),
+    Rule((
+        "scripts/verify/product_cost_center_wave1_guard.py",
+        "scripts/verify/test_product_cost_center_wave1_guard.py",
+    ), (
+        "verify.product.cost_center.wave1.guard",
+    )),
+    Rule((
+        "scripts/verify/product_project_center_wave1_guard.py",
+        "scripts/verify/test_product_project_center_wave1_guard.py",
+    ), (
+        "verify.product.project_center.wave1.guard",
+    )),
+    Rule((
         "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
         "scripts/verify/product_administration_center_wave1_guard.py",
         "scripts/verify/test_product_administration_center_wave1_guard.py",

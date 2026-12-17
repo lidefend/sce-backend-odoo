@@ -4513,6 +4513,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), ["verify.capability.maturity.unit"])
 
+    def test_release_readiness_files_select_their_own_checks(self) -> None:
+        for path, target in (
+            ("docs/architecture/backend_business_model_ownership_specs_v1.json",
+             "verify.product.business_entry.ownership.guard"),
+            ("scripts/verify/test_business_entry_ownership_guard.py",
+             "verify.product.business_entry.ownership.guard"),
+            ("scripts/verify/product_cost_center_wave1_guard.py", "verify.product.cost_center.wave1.guard"),
+            ("scripts/verify/product_project_center_wave1_guard.py", "verify.product.project_center.wave1.guard"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), [target])
+
     def test_path_ownership_and_agent_files_route_to_their_own_checks(self) -> None:
         self.assertEqual(
             select_targets(["config/ci/path_ownership_v1.json"]),
