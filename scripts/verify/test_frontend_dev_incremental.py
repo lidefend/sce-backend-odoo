@@ -2551,6 +2551,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("process.env.C02_SCENARIO_ONLY", script)
         self.assertIn("scenario_only", script)
 
+    def test_initialization_consumer_contract_selects_both_consumers(self) -> None:
+        self.assertEqual(
+            set(select_targets([
+                "scripts/verify/"
+                "enterprise_initialization_consumer_contract.mjs",
+            ])),
+            {
+                "verify.enterprise.reconstruction.unit",
+                "verify.local.dev.enterprise_configuration.consumer.unit",
+            },
+        )
+
     def test_menu_metadata_batch_selects_its_executable_suite(self) -> None:
         self.assertEqual(select_targets(['scripts/verify/test_menu_metadata_batch.py']),
                          ['verify.product.menu.metadata_batch.unit'])
@@ -3973,11 +3985,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("verify.business_config.unit", shared_context_targets)
         self.assertIn("verify.business_config.approval_targets.unit", shared_context_targets)
 
-    def test_enterprise_readiness_contract_routes_to_navigation_consumers(self) -> None:
+    def test_enterprise_initialization_diagnosis_routes_to_navigation_consumers(self) -> None:
         for path in (
-            "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+            "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+            "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
             "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
-            "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+            "scripts/ops/test_scene_internal_action_authority.py",
         ):
             with self.subTest(path=path):
                 targets = set(select_targets([path]))
@@ -5159,7 +5172,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "scripts/dev/local_clean_finance_pages_probe.mjs",
             "scripts/dev/local_clean_quality_tax_pages_probe.mjs",
-            "scripts/dev/local_clean_enterprise_setup_probe.mjs",
             "scripts/dev/local_clean_finance_approval_configure_probe.mjs",
             "scripts/dev/local_clean_finance_approval_journey_probe.mjs",
             "scripts/dev/local_clean_finance_data_permission_probe.mjs",
@@ -5169,6 +5181,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), expected)
+        self.assertEqual(
+            set(select_targets([
+                "scripts/dev/local_clean_enterprise_setup_probe.mjs",
+            ])),
+            {
+                "verify.frontend.playwright_vendor_coupling.guard",
+                "verify.local.dev.enterprise_configuration.consumer.unit",
+                "verify.local.development_lifecycle.unit",
+            },
+        )
         self.assertNotIn(
             "verify.frontend.playwright_vendor_coupling.guard",
             select_targets(["scripts/dev/local_test_runner.py"]),

@@ -6,7 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
@@ -269,6 +269,8 @@ class TestScenarioDirectInitialization(
             load_role_surface_contract(self.env)["roles"],
             expected_landings,
         )
+        self._assert_enterprise_initialization_convergence()
+        self._assert_payment_amount_permission_safety()
 
         print(
             "CONFIG_FACT_ALIGNMENT="
@@ -295,6 +297,542 @@ class TestScenarioDirectInitialization(
                 sort_keys=True,
             )
         )
+
+    def _assert_enterprise_initialization_convergence(self):
+        from ..services.enterprise_initialization_diagnosis import (
+            evaluate_enterprise_initialization_domain,
+        )
+
+        company = self.env.company
+        diagnosis_model = self.env[
+            "sc.enterprise.initialization.diagnosis"
+        ]
+
+        def facts(result):
+            return {
+                row["fact_id"]: row
+                for row in result["facts"]
+            }
+
+        with patch.object(
+            type(diagnosis_model),
+            "_company_business_scope",
+            return_value={"scene_keys": (), "models": ()},
+        ):
+            cost_disabled = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-08",
+                company,
+                allowed=True,
+            )
+        self.assertEqual(cost_disabled["status"], "not_applicable")
+        self.assertEqual(cost_disabled["actions"], [])
+
+        personnel_fixture = self.env.cr.savepoint()
+        try:
+            employee_company = self.env["res.company"].sudo().create({
+                "name": "INIT-DATA-05 人员归属公司",
+                "currency_id": company.currency_id.id,
+                "country_id": (
+                    company.country_id.id
+                    or self.env.ref("base.cn").id
+                ),
+            })
+            employee_user = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "INIT-DATA-05 内部用户",
+                "login": "init.data.05c.internal.user",
+                "company_id": employee_company.id,
+                "company_ids": [(6, 0, employee_company.ids)],
+                "groups_id": [(6, 0, [
+                    self.env.ref("base.group_user").id,
+                ])],
+            })
+            employee = self.env["hr.employee"].sudo().create({
+                "name": employee_user.name,
+                "company_id": employee_company.id,
+                "user_id": employee_user.id,
+            })
+            employee.write({
+                "department_id": False,
+                "job_id": False,
+            })
+            personnel_before = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-04",
+                employee_company,
+                allowed=True,
+            )
+            before_count = facts(personnel_before)[
+                "employee_org_position"
+            ]["observed"]
+            department = self.env["hr.department"].sudo().create({
+                "name": "企业初始化结论核对部门",
+                "company_id": employee_company.id,
+            })
+            job = self.env["hr.job"].sudo().create({
+                "name": "企业初始化结论核对岗位",
+                "company_id": employee_company.id,
+                "department_id": department.id,
+            })
+            employee.write({
+                "department_id": department.id,
+                "job_id": job.id,
+            })
+            personnel_after = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-04",
+                employee_company,
+                allowed=True,
+            )
+            self.assertEqual(
+                facts(personnel_after)["employee_org_position"][
+                    "observed"
+                ],
+                before_count + 1,
+            )
+            blank_company = self.env["res.company"].sudo().create({
+                "name": "INIT-DATA-05 无关联员工公司",
+                "currency_id": company.currency_id.id,
+                "country_id": (
+                    company.country_id.id
+                    or self.env.ref("base.cn").id
+                ),
+            })
+            blank_personnel = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-04",
+                blank_company,
+                allowed=True,
+            )
+            self.assertEqual(
+                facts(blank_personnel)["employee_org_position"]["state"],
+                "not_applicable",
+            )
+        finally:
+            personnel_fixture.rollback()
+            self.env.invalidate_all()
+
+        project_fixture = self.env.cr.savepoint()
+        try:
+            Project = self.env["project.project"].sudo()
+            Stage = self.env["project.project.stage"].sudo()
+            Requirement = self.env[
+                "sc.project.stage.requirement.item"
+            ].sudo()
+            MemberAssignment = self.env[
+                "sc.project.member.assignment"
+            ].sudo()
+            project_scope = {
+                "scene_keys": ("project.initiation",),
+                "models": ("project.project",),
+            }
+            with patch.object(
+                type(diagnosis_model),
+                "_company_business_scope",
+                return_value={"scene_keys": (), "models": ()},
+            ), patch.object(
+                type(Project),
+                "search",
+                side_effect=AssertionError(
+                    "D-11 must not query projects when disabled"
+                ),
+            ), patch.object(
+                type(Stage),
+                "search",
+                side_effect=AssertionError(
+                    "D-11 must not query stages when disabled"
+                ),
+            ), patch.object(
+                type(MemberAssignment),
+                "search",
+                side_effect=AssertionError(
+                    "D-11 must not query member scopes when disabled"
+                ),
+            ):
+                project_disabled = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+            self.assertEqual(
+                project_disabled["status"],
+                "not_applicable",
+            )
+
+            Project.with_context(active_test=False).search([
+                ("company_id", "=", company.id),
+            ]).write({"active": False})
+            Requirement.with_context(active_test=False).search([]).write({
+                "active": False,
+            })
+            Stage.with_context(active_test=False).search([]).write({
+                "active": True,
+            })
+            if not Stage.search([]):
+                Stage.create({"name": "企业初始化核对阶段"})
+            manager_group = self.env.ref(
+                "smart_construction_core.group_sc_cap_project_manager"
+            ).sudo()
+            actor = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "INIT-DATA-05 项目经理资格用户",
+                "login": "init.data.05c.project.manager",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, (
+                    self.env.ref("base.group_user")
+                    | manager_group
+                ).ids)],
+            })
+
+            with patch.object(
+                type(diagnosis_model),
+                "_company_business_scope",
+                return_value=project_scope,
+            ):
+                empty_project = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+                self.assertEqual(
+                    facts(empty_project)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "not_applicable",
+                )
+                project = Project.create({
+                    "name": "企业初始化成员范围核对项目",
+                    "company_id": company.id,
+                    "user_id": actor.id,
+                })
+                missing_scope = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+                self.assertEqual(
+                    facts(missing_scope)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "missing",
+                )
+                self.assertEqual(
+                    missing_scope["status"],
+                    "not_configured",
+                )
+                MemberAssignment.create({
+                    "project_id": project.id,
+                    "user_id": actor.id,
+                })
+                satisfied_scope = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+                self.assertEqual(
+                    facts(satisfied_scope)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "satisfied",
+                )
+                self.assertEqual(
+                    satisfied_scope["status"],
+                    "ready",
+                )
+        finally:
+            project_fixture.rollback()
+            self.env.invalidate_all()
+
+        if "sc.scene.company.enablement" not in self.env:
+            return
+
+        installed_surface = load_maintained_runtime_surface(self.env)
+        installed_index, _by_id, _by_action = runtime_menu_scope(
+            self.env,
+            installed_surface,
+        )
+        partial_locations = []
+        partial_actions = set()
+        partial_scene_keys = set()
+        for location in installed_index.values():
+            placements = diagnosis_model._locations(location)
+            if not placements:
+                continue
+            menu_id = int(location.get("menu_id") or 0)
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                menu_id
+            ).exists()
+            action = menu.action if menu else False
+            scene_key = placements[0].get("scenario_key")
+            if not (
+                scene_key
+                and action
+                and action.id not in partial_actions
+                and scene_key not in partial_scene_keys
+            ):
+                continue
+            partial_actions.add(action.id)
+            partial_scene_keys.add(scene_key)
+            partial_locations.append({
+                "scene_key": scene_key,
+                "menu_id": menu_id,
+                "action_id": action.id,
+                "location": {
+                    "menu_id": menu_id,
+                    "scenario_locations": [{
+                        "scenario_key": scene_key,
+                        "company_center_enabled": True,
+                        "company_menu_enabled": True,
+                    }],
+                },
+            })
+            if len(partial_locations) == 2:
+                break
+        self.assertEqual(len(partial_locations), 2)
+        partial_keys = {
+            row["scene_key"]
+            for row in partial_locations
+        }
+        renderable_action_id = partial_locations[0]["action_id"]
+        partial_scope = {
+            "installed_surface": {},
+            "published_surface": {},
+            "published_keys": partial_keys,
+            "installed_keys": partial_keys,
+            "index": {},
+            "scoped_index": {
+                row["scene_key"]: row["location"]
+                for row in partial_locations
+            },
+            "company_enabled": {},
+            "choices": {},
+            "enabled_keys": partial_keys,
+        }
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=partial_scope,
+        ), patch.object(
+            type(diagnosis_model),
+            "_action_renderability",
+            side_effect=lambda action: (
+                "renderable"
+                if action.id == renderable_action_id
+                else "runtime_dependent"
+            ),
+        ), patch.object(
+            type(self.env["ir.ui.menu"]),
+            "_visible_menu_ids",
+            return_value={
+                row["menu_id"]
+                for row in partial_locations
+            },
+        ):
+            partially_deliverable = (
+                diagnosis_model._evaluate_scenario_domain(company)
+            )
+        renderable_fact = facts(partially_deliverable)[
+            "renderable_scenes"
+        ]
+        self.assertEqual(
+            renderable_fact["observed"],
+            {
+                "renderable": 1,
+                "runtime_dependent": 1,
+                "authorized": 2,
+            },
+        )
+        self.assertIn(
+            "部分具备交付能力",
+            renderable_fact["requirement"],
+        )
+        self.assertNotIn(
+            "均可交付",
+            renderable_fact["requirement"],
+        )
+
+    def _assert_payment_amount_permission_safety(self):
+        fixture = self.env.cr.savepoint()
+        try:
+            company = self.env[
+                "sc.tenant.company.registration"
+            ].sudo()._create_non_customer_space(
+                tenant_key="init-data-05c-payment-permission",
+                purpose="test",
+                company_name="INIT-DATA-05C 付款权限边界",
+            ).company_id
+            base_group = self.env.ref("base.group_user")
+            project_group = self.env.ref("project.group_project_user")
+            non_customer_group = self.env.ref(
+                "smart_core.group_smart_core_non_customer_data_user"
+            )
+            finance_group = self.env.ref(
+                "smart_construction_core.group_sc_cap_finance_user"
+            )
+            payment_actor = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "INIT-DATA-05C payment actor",
+                "login": "init.data.05c.payment.actor",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, (
+                    base_group
+                    | project_group
+                    | non_customer_group
+                    | finance_group
+                ).ids)],
+            })
+            policy = self.env.ref(
+                "smart_construction_core."
+                "approval_policy_payment_request"
+            ).sudo()
+            policy.write({"company_id": company.id})
+            self.assertFalse(policy.approval_required)
+            self.assertFalse(
+                self.env["sc.approval.policy"].sudo().is_approval_required(
+                    "payment.request",
+                    company=company,
+                )
+            )
+            project = self.env["project.project"].sudo().with_company(
+                company
+            ).create({
+                "name": "INIT-DATA-05C 付款权限项目",
+                "company_id": company.id,
+                "funding_enabled": True,
+                "user_id": payment_actor.id,
+            })
+            partner = self.env["res.partner"].sudo().create({
+                "name": "INIT-DATA-05C 付款相对方",
+            })
+            contract = self.env["construction.contract"].sudo().with_company(
+                company
+            ).create({
+                "subject": "INIT-DATA-05C 付款依据",
+                "type": "in",
+                "project_id": project.id,
+                "partner_id": partner.id,
+            })
+            Payment = self.env["payment.request"].sudo()
+            payment = Payment.with_company(company).create({
+                "name": "INIT-DATA-05C-PAYMENT-VALID",
+                "type": "pay",
+                "project_id": project.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "amount": 100.0,
+                "state": "draft",
+            })
+            self.env["payment.request.line"].sudo().with_company(
+                company
+            ).create({
+                "request_id": payment.id,
+                "legacy_line_id": "INIT-DATA-05C-LINE",
+                "legacy_parent_id": "INIT-DATA-05C-PARENT",
+                "contract_id": contract.id,
+                "amount": payment.amount,
+                "current_pay_amount": payment.amount,
+            })
+            baseline = self.env["project.funding.baseline"].sudo().with_company(
+                company
+            ).create({
+                "project_id": project.id,
+                "total_amount": 1000.0,
+                "period_start": "2026-01-01",
+                "period_end": "2026-12-31",
+                "line_ids": [(0, 0, {
+                    "name": "INIT-DATA-05C 资金计划",
+                    "planned_amount": 1000.0,
+                })],
+            })
+            baseline.action_activate()
+            with self.assertRaises(AccessError):
+                payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                ).read(["amount"])
+
+            zero_payment = Payment.with_company(company).create({
+                "name": "INIT-DATA-05C-PAYMENT-ZERO",
+                "type": "pay",
+                "project_id": project.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "amount": 0.0,
+                "state": "draft",
+            })
+            with self.assertRaises(UserError) as blocked:
+                zero_payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                ).action_submit()
+            self.assertNotIsInstance(blocked.exception, AccessError)
+            self.assertIn("申请金额必须大于 0。", str(blocked.exception))
+            self.assertEqual(zero_payment.state, "draft")
+
+            over_cap_payment = Payment.with_company(company).create({
+                "name": "INIT-DATA-05C-PAYMENT-OVER-CAP",
+                "type": "pay",
+                "project_id": project.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "amount": 1200.0,
+                "state": "draft",
+            })
+            funding_advisory = next(
+                row
+                for row in over_cap_payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                )._collect_payment_advisories("submit")
+                if row["reason_code"]
+                == "P0_PAYMENT_FUNDING_CAP_EXCEEDED"
+            )
+            message = (
+                "本次申请将超过项目资金基准上限，"
+                "请核对申请金额或项目资金安排。"
+            )
+            self.assertIn(message, funding_advisory["message"])
+            self.assertEqual(funding_advisory["reasons"], [message])
+            feedback = json.dumps(
+                funding_advisory,
+                ensure_ascii=False,
+            )
+            for amount in ("1,200", "1200", "1,000", "1000"):
+                self.assertNotIn(amount, feedback)
+
+            payment.with_user(
+                payment_actor
+            ).with_company(company).with_context(
+                allowed_company_ids=company.ids
+            ).action_submit()
+            payment.invalidate_recordset()
+            self.assertEqual(payment.state, "approved")
+            self.assertEqual(payment.validation_status, "no")
+            self.assertFalse(payment.review_ids)
+        finally:
+            fixture.rollback()
+            self.env.invalidate_all()
 
     def _ensure_published_scenario_fixture(self):
         from hashlib import sha256

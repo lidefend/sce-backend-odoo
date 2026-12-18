@@ -620,6 +620,9 @@ def _personnel_domain(env, company) -> dict[str, Any]:
         lambda row: row.user_id
         and row.user_id.id in internal_user_ids
     )
+    positioned = linked.filtered(
+        lambda row: row.department_id and row.job_id
+    )
     facts = [
         _fact(
             "employees",
@@ -657,13 +660,38 @@ def _personnel_domain(env, company) -> dict[str, Any]:
             "hr.employee.user_id",
             action_key="personnel.record",
         ),
+        _fact(
+            "employee_org_position",
+            "员工部门与岗位归属",
+            (
+                "not_applicable"
+                if not linked
+                else "satisfied" if positioned else "missing"
+            ),
+            len(positioned),
+            {
+                "satisfied": "已有已关联内部账号的员工同时配置部门和岗位。",
+                "missing": (
+                    "已关联内部账号的员工尚未同时配置部门和岗位。"
+                ),
+                "not_applicable": (
+                    "尚无已关联内部账号的员工，暂不需要核对部门和岗位。"
+                ),
+            },
+            "hr.employee.department_id/job_id",
+            action_key="personnel.record",
+            observed_label=(
+                "已完成部门与岗位配置的员工 %s 名" % len(positioned)
+            ),
+            issue_title="员工部门或岗位未配置",
+        ),
     ]
     return _domain_result(
         env,
         company,
         "D-04",
         facts,
-        "员工、启用账号及其身份关联分别来自现有事实。",
+        "员工、启用账号、身份关联及部门岗位归属分别来自现有事实。",
     )
 
 
@@ -1631,6 +1659,15 @@ def _project_domain(env, company) -> dict[str, Any]:
                 "enabled project business scene",
                 action_key="project.lifecycle",
             ),
+            _fact(
+                "project_member_scopes",
+                "项目成员数据范围",
+                "not_applicable",
+                0,
+                "当前公司未启用项目业务。",
+                "sc.project.member.assignment.company_id/active",
+                action_key="project.member.permission",
+            ),
         ]
         return _domain_result(
             env,
@@ -1660,6 +1697,12 @@ def _project_domain(env, company) -> dict[str, Any]:
     projects_without_manager = projects.filtered(
         lambda project: not project.manager_id and not project.user_id
     )
+    MemberAssignment = env["sc.project.member.assignment"].sudo()
+    member_scopes = MemberAssignment.search([
+        ("company_id", "=", company.id),
+        ("active", "=", True),
+        ("project_id.active", "=", True),
+    ])
     facts = [
         _fact(
             "project_managers",
@@ -1741,13 +1784,39 @@ def _project_domain(env, company) -> dict[str, Any]:
             "project.project.manager_id/user_id",
             action_key="project.lifecycle",
         ),
+        _fact(
+            "project_member_scopes",
+            "项目成员数据范围",
+            (
+                "not_applicable"
+                if not projects
+                else "satisfied" if member_scopes else "missing"
+            ),
+            len(member_scopes),
+            {
+                "satisfied": "已有项目已配置项目成员数据范围。",
+                "missing": (
+                    "已有项目尚未配置项目成员数据范围；"
+                    "需要按项目维护成员授权。"
+                ),
+                "not_applicable": (
+                    "当前尚无项目，暂不需要配置项目成员数据范围。"
+                ),
+            },
+            "sc.project.member.assignment.company_id/active",
+            action_key="project.member.permission",
+            observed_label="有效项目成员数据范围 %s 条" % len(
+                member_scopes
+            ),
+            issue_title="项目成员数据范围未配置",
+        ),
     ]
     return _domain_result(
         env,
         company,
         "D-11",
         facts,
-        "项目业务启用但尚无项目时记为尚未配置；区分项目数据与办理时负责人条件，不把空项目判为配置错误。",
+        "项目业务启用但尚无项目时记为尚未配置；区分项目数据、负责人和成员数据范围，不把空项目判为配置错误。",
     )
 
 

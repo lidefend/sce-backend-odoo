@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from './playwright_runtime.mjs';
+import { assertInitializationActionProjection } from './enterprise_initialization_consumer_contract.mjs';
 
 const BASE_URL = String(process.env.FRONTEND_URL || '');
 const LOGIN = String(process.env.CONFIG_ADMIN_LOGIN || '');
@@ -25,6 +26,8 @@ const ENTERPRISE_MENU_XMLID =
   'smart_construction_core.menu_sc_enterprise_initialization';
 const ENTERPRISE_INITIALIZATION_SCENE_KEY =
   'entry.smart_construction_core.menu_sc_enterprise_initialization';
+const ENTERPRISE_INITIALIZATION_PATH =
+  '/admin/enterprise-initialization';
 const OUTPUT = path.resolve(
   process.env.ARTIFACT_DIR
     || '.runtime/agent-runs/SCENE-PRODUCT-02-ENTERPRISE-CONFIG-JOURNEY-20261120/enterprise-configuration-consumer',
@@ -79,13 +82,9 @@ function isBusinessWrite(request) {
     && ['create', 'write', 'unlink'].includes(String(body?.params?.op || ''));
 }
 
-function initializationBackStepLimit(detailOpened) {
-  return detailOpened ? 3 : 2;
-}
-
-function actionSupportsRecordForm(viewModes) {
-  return Array.isArray(viewModes)
-    && viewModes.some(mode => String(mode || '').trim().toLowerCase() === 'form');
+function isRetiredInitializationIntent(request) {
+  return intentBody(request).intent
+    === 'enterprise.readiness.diagnosis.get';
 }
 
 function findMenuNode(value, menuXmlid) {
@@ -130,30 +129,36 @@ async function login(page) {
   const systemInitResponse = await systemInitResponsePromise;
   const systemInitPayload = await systemInitResponse.json();
   const enterpriseSetupNode = findMenuNode(systemInitPayload, ENTERPRISE_MENU_XMLID);
-  enterpriseSetupRoute = String(enterpriseSetupNode?.route || '');
-  assert.ok(enterpriseSetupRoute.startsWith('/s/'), 'enterprise initialization route is required');
-  enterpriseSetupPath = new URL(`${BASE_URL}${enterpriseSetupRoute}`).pathname;
+  enterpriseSetupRoute = ENTERPRISE_INITIALIZATION_PATH;
+  enterpriseSetupPath = ENTERPRISE_INITIALIZATION_PATH;
   report.enterprise_setup_route = enterpriseSetupRoute;
+  report.enterprise_setup_navigation_route = String(
+    enterpriseSetupNode?.route || '',
+  );
   report.enterprise_setup_meta = enterpriseSetupNode?.meta || enterpriseSetupNode;
   await page.waitForFunction(() => !location.pathname.includes('/login'), null, { timeout: 60000 });
 }
 
 async function openEnterpriseSetup(page) {
-  const nav = page.getByRole('complementary', { name: '主导航' });
-  await nav.waitFor({ timeout: 30000 });
-  await nav.getByText('产品配置', { exact: true }).click();
-  const setupLabels = nav.getByText('企业初始化', { exact: true });
-  if (await setupLabels.first().getAttribute('data-navigation-toggle') !== null) {
-    await setupLabels.first().click();
-  }
-  await setupLabels.last().click();
-  await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
+  const catalogResponsePromise = page.waitForResponse(response => (
+    response.url().includes('/api/v1/intent')
+    && intentBody(response.request()).intent
+      === 'enterprise.initialization.catalog.get'
+  ), { timeout: 45000 });
+  await page.goto(`${BASE_URL}${ENTERPRISE_INITIALIZATION_PATH}`, {
+    waitUntil: 'domcontentloaded',
+    timeout: 45000,
+  });
+  const panel = page.locator(
+    '[data-semantic-component="EnterpriseInitializationPanel"][data-state="ready"]',
+  );
+  await panel.waitFor({ timeout: 45000 });
+  const catalogResponse = await catalogResponsePromise;
+  const catalog = await catalogBodyFrom(catalogResponse);
   enterpriseSetupUrl = page.url();
   enterpriseSetupPath = new URL(enterpriseSetupUrl).pathname;
-  assert.ok(
-    enterpriseSetupPath.includes('/p/'),
-    `enterprise initialization must use the canonical page route: ${enterpriseSetupPath}`,
-  );
+  assert.equal(enterpriseSetupPath, ENTERPRISE_INITIALIZATION_PATH);
+  return { catalog, panel };
 }
 
 async function catalogBodyFrom(response) {
@@ -265,9 +270,10 @@ async function returnToEnterpriseSetup(page, listLocation) {
     listLocation,
     { timeout: 30000 },
   );
-  const diagnosisResponsePromise = page.waitForResponse(
+  const catalogResponsePromise = page.waitForResponse(
     response => response.url().includes('/api/v1/intent')
-      && intentBody(response.request()).intent === 'enterprise.readiness.diagnosis.get',
+      && intentBody(response.request()).intent
+        === 'enterprise.initialization.catalog.get',
     { timeout: 45000 },
   );
   const setupTab = page.locator('button[aria-label="切换至企业初始化"]:visible');
@@ -279,109 +285,135 @@ async function returnToEnterpriseSetup(page, listLocation) {
     { timeout: 30000 },
   );
   await page.getByRole('heading', { name: '企业初始化' }).waitFor({ timeout: 30000 });
-  const diagnosisResponse = await diagnosisResponsePromise;
-  const diagnosisBody = await diagnosisResponse.json();
-  assert.equal(diagnosisResponse.status(), 200);
-  assert.equal(diagnosisBody?.ok, true, JSON.stringify(diagnosisBody?.error || {}));
-  const diagnosis = diagnosisBody?.data?.data ?? diagnosisBody?.data;
-  assert.equal(diagnosis.company_id, COMPANY_ID);
-  assert.equal(diagnosis.contract_version, 'enterprise_readiness.v2');
-  return { url: page.url(), diagnosis };
+  const catalog = await catalogBodyFrom(await catalogResponsePromise);
+  assert.equal(catalog.company.id, COMPANY_ID);
+  const domain = catalog.domains.find(row => row.domain_id === 'D-01');
+  assert.ok(domain, 'D-01 must be present in the initialization catalog');
+  const domainResponsePromise = page.waitForResponse(
+    response => response.url().includes('/api/v1/intent')
+      && intentBody(response.request()).intent
+        === 'enterprise.initialization.domain.get',
+    { timeout: 45000 },
+  );
+  await page.locator(
+    '[data-semantic-component="EnterpriseInitializationPanel"][data-state="ready"]',
+  ).getByRole('button', { name: domain.label, exact: true }).click();
+  const domainResponse = await domainResponsePromise;
+  const domainBody = await domainResponse.json();
+  assert.equal(domainResponse.status(), 200);
+  assert.equal(domainBody?.ok, true, JSON.stringify(domainBody?.error || {}));
+  const diagnosis = domainBody?.data?.data ?? domainBody?.data;
+  assert.equal(diagnosis.company.id, COMPANY_ID);
+  assert.equal(diagnosis.domain.domain_id, 'D-01');
+  assert.equal(diagnosis.contract_version, 'enterprise_initialization.v1');
+  return { url: page.url(), catalog, diagnosis };
 }
 
 async function walkInitializationReadOnly(page) {
-  await openEnterpriseSetup(page);
-  const form = page.locator('[data-semantic-component="ContractFormPage"][data-state="ok"]:visible');
-  await form.waitFor({ timeout: 45000 });
-  assert.equal(await form.getAttribute('data-form-model'), 'res.company');
-  assert.equal(await form.getAttribute('data-form-record'), 'new');
-  const buttons = form.locator('.native-form-tree button[data-action-ref]');
-  await buttons.first().waitFor({ state: 'visible' });
-  const entries = await buttons.evaluateAll(nodes => nodes.map(node => ({
-    action_ref: node.getAttribute('data-action-ref'),
-    backend_identity: node.getAttribute('data-backend-identity'),
-    label: node.innerText.trim(),
-    disabled: Boolean(node.disabled),
-  })));
-  for (const label of ['企业信息', '组织架构', '岗位管理', '人员与账号', '业务权限分配']) {
-    assert.ok(entries.some(entry => entry.label.includes(label)), `missing initialization entry: ${label}`);
-  }
-  assert.equal(entries.length >= 15, true, 'enterprise initialization must expose its complete atomic action surface');
-  assert.equal(
-    entries.every(entry => entry.disabled === false),
-    true,
-    'every authorized enterprise initialization action must be enabled for the configuration administrator',
-  );
+  const opened = await openEnterpriseSetup(page);
+  const { catalog } = opened;
+  let { panel } = opened;
+  assert.equal(catalog.company.id, COMPANY_ID);
+  assert.equal(catalog.domains.length, 12);
   report.scenario_catalog = {
-    mode: 'atomic_action_composition',
+    mode: 'canonical_initialization_catalog',
     business_scenario_count: 0,
-    action_count: entries.length,
-    enabled_action_count: entries.filter(entry => entry.disabled === false).length,
+    domain_count: catalog.domains.length,
     writes: 'not_run',
   };
   report.initialization_entries = [];
-  const initializationContract = responses.find(response => (
-    response.ok === true
-    && response.scene_key === ENTERPRISE_INITIALIZATION_SCENE_KEY
-  ))?.contract_payload;
-  const actionViewModes = new Map(
-    (initializationContract?.actionContract?.actionRuleList || [])
-      .filter(rule => String(rule?.intent || '') === 'execute_button')
-      .map(rule => [
-        String(rule.actionId || ''),
-        Array.isArray(rule?.target?.view_modes) ? rule.target.view_modes : [],
-      ]),
-  );
   await page.screenshot({ path: path.join(OUTPUT, 'initialization.png'), fullPage: true });
-  for (const [index, entry] of entries.entries()) {
-    await form.locator(`button[data-action-ref="${entry.action_ref}"]`).click();
+  for (const domain of catalog.domains) {
+    const domainResponsePromise = page.waitForResponse(response => (
+      response.url().includes('/api/v1/intent')
+      && intentBody(response.request()).intent
+        === 'enterprise.initialization.domain.get'
+      && intentBody(response.request()).params?.domain_id
+        === domain.domain_id
+    ), { timeout: 30000 });
+    await panel.getByRole('button', {
+      name: domain.label,
+      exact: true,
+    }).click();
+    const domainResponse = await domainResponsePromise;
+    const domainPayload = await domainResponse.json();
+    assert.equal(domainResponse.status(), 200);
+    assert.equal(
+      domainPayload?.ok,
+      true,
+      JSON.stringify(domainPayload?.error || {}),
+    );
+    const detail = domainPayload?.data?.data ?? domainPayload?.data;
+    await panel.locator('.enterprise-initialization__summary').waitFor({ timeout: 30000 });
+    const issueActionXmlids = await panel.locator(
+      '[data-issue-action]',
+    ).evaluateAll(nodes => nodes.map(
+      node => node.getAttribute('data-issue-action'),
+    ));
+    const maintenanceActionXmlids = await panel.locator(
+      '[data-maintenance-action]',
+    ).evaluateAll(nodes => nodes.map(
+      node => node.getAttribute('data-maintenance-action'),
+    ));
+    assertInitializationActionProjection(
+      detail,
+      {
+        issueActionXmlids,
+        maintenanceActionXmlids,
+      },
+    );
+    if (!detail.actions.length) continue;
+    const firstAction = detail.actions[0];
+    const actionButton = panel.locator(
+      `[data-issue-action="${firstAction.target.action_xmlid}"], `
+      + `[data-maintenance-action="${firstAction.target.action_xmlid}"]`,
+    ).first();
+    await actionButton.click();
     await page.waitForFunction(
       expected => location.pathname !== expected,
       enterpriseSetupPath,
       { timeout: 30000 },
     );
-    assert.ok(!page.url().includes('/access-denied'), `${entry.label}: entry denied`);
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-semantic-component="ActionView"], [data-semantic-component="ContractFormPage"]')]
-      .some(node => node.getClientRects().length && ['ok', 'empty', 'ready'].includes(
-        node.getAttribute('data-collection-state') || node.getAttribute('data-state'))), null, { timeout: 45000 });
-    assert.equal(await page.locator('[data-contract-gap]:visible').count(), 0);
-    const row = { ...entry, url: page.url(), status: 'passed', detail: 'not_available' };
-    const viewModes = actionViewModes.get(entry.action_ref) || [];
-    row.view_modes = viewModes;
-    const primary = page.locator('tr[data-record-key] button[data-semantic-cell-kind="primary"]:visible').first();
-    if (await primary.count() && actionSupportsRecordForm(viewModes)) {
-      await primary.click();
-      const form = page.locator('[data-semantic-component="ContractFormPage"][data-state="ok"]:visible');
-      await form.waitFor({ timeout: 45000 });
-      row.detail = 'passed';
-      row.model = await form.getAttribute('data-form-model');
-    }
-    await page.screenshot({ path: path.join(OUTPUT, `initialization-entry-${index + 1}.png`), fullPage: true });
-    report.initialization_entries.push(row);
-    for (
-      let attempt = 0;
-      attempt < initializationBackStepLimit(row.detail === 'passed');
-      attempt += 1
-    ) {
-      const before = new URL(page.url()).pathname;
-      if (before === enterpriseSetupPath) break;
-      await page.goBack({ waitUntil: 'domcontentloaded', timeout: 30000 });
-      await page.waitForTimeout(300);
-    }
-    if (new URL(page.url()).pathname !== enterpriseSetupPath) {
-      await page.goto(enterpriseSetupUrl, {
-        waitUntil: 'domcontentloaded',
-        timeout: 45000,
-      });
-    }
-    await page.waitForFunction(
-      expected => location.pathname === expected,
-      enterpriseSetupPath,
-      { timeout: 30000 },
+    assert.ok(
+      !page.url().includes('/access-denied'),
+      `${firstAction.label}: entry denied`,
     );
-    await buttons.first().waitFor({ state: 'visible', timeout: 30000 });
+    await page.waitForFunction(() => [
+      ...document.querySelectorAll(
+        '[data-semantic-component="ActionView"], '
+        + '[data-semantic-component="ContractFormPage"]',
+      ),
+    ].some(node => (
+      node.getClientRects().length
+      && ['ok', 'empty', 'ready'].includes(
+        node.getAttribute('data-collection-state')
+        || node.getAttribute('data-state'),
+      )
+    )), null, { timeout: 45000 });
+    assert.equal(await page.locator('[data-contract-gap]:visible').count(), 0);
+    report.initialization_entries.push({
+      domain_id: domain.domain_id,
+      label: domain.label,
+      action_key: firstAction.key,
+      action_xmlid: firstAction.target.action_xmlid,
+      url: page.url(),
+      status: 'passed',
+    });
+    await page.goto(enterpriseSetupUrl, {
+      waitUntil: 'domcontentloaded',
+      timeout: 45000,
+    });
+    const refreshedPanel = page.locator(
+      '[data-semantic-component="EnterpriseInitializationPanel"]'
+      + '[data-state="ready"]',
+    );
+    await refreshedPanel.waitFor({ timeout: 45000 });
+    panel = refreshedPanel;
   }
-  report.entry_feedback = { kind: 'read_only_initialization_entries', count: entries.length };
+  report.entry_feedback = {
+    kind: 'condensed_read_only_initialization_domains',
+    count: report.initialization_entries.length,
+  };
 }
 
 const browser = await launchChromium({ headless: true });
@@ -397,7 +429,10 @@ try {
     assert.equal(report.runtime.source_revision, CANDIDATE_SHA);
     assert.equal(report.runtime.database, EXPECTED_DATABASE);
     assert.match(report.runtime.frontend_build_sha256, /^[0-9a-f]{64}$/);
-    await context.route('**/api/v1/intent', route => isBusinessWrite(route.request())
+    await context.route('**/api/v1/intent', route => (
+      isBusinessWrite(route.request())
+      || isRetiredInitializationIntent(route.request())
+    )
       ? route.abort('blockedbyclient') : route.continue());
   }
   page = await context.newPage();
@@ -437,66 +472,83 @@ try {
     await walkInitializationReadOnly(page);
     assert.equal(requests.filter(isBusinessWrite).length, 0, 'read-only walkthrough must not attempt business writes');
   } else {
-  const catalogResponsePromise = page.waitForResponse((response) => (
-    response.url().includes('/api/v1/intent')
-    && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
-  ), { timeout: 45000 });
+  let initializationOpened = null;
   if (COMPANY_ONLY) {
-    await openEnterpriseSetup(page);
+    initializationOpened = await openEnterpriseSetup(page);
+    report.scenario_catalog = {
+      contract_version: '',
+      row_count: 0,
+      business_scenario_count: 0,
+      actionable_count: 0,
+      blocker_counts: {},
+      panel_text: '',
+      mode: 'not_run_company_only',
+      company_only_skip: true,
+    };
+    report.initialization_catalog = {
+      contract_version: initializationOpened.catalog.contract_version,
+      company: initializationOpened.catalog.company,
+      domains: initializationOpened.catalog.domains.map(
+        domain => domain.domain_id,
+      ),
+    };
   } else {
-    await page.goto(`${BASE_URL}${enterpriseSetupRoute}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-  }
-  let catalog = await catalogBodyFrom(await catalogResponsePromise);
-  await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
-  assert.equal(catalog.company_id, COMPANY_ID);
-  assert.equal(catalog.actor.user_id, USER_ID);
-  assert.equal(catalog.actor.login, LOGIN);
-  assert.equal(catalog.actor.platform_admin, false);
-  assert.equal(catalog.target_scope.company_id, COMPANY_ID);
-  assert.equal(catalog.target_scope.is_global_product_release, false);
+    const catalogResponsePromise = page.waitForResponse((response) => (
+      response.url().includes('/api/v1/intent')
+      && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
+    ), { timeout: 45000 });
+    await page.goto(`${BASE_URL}/s/enterprise.setup`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 45000,
+    });
+    let catalog = await catalogBodyFrom(await catalogResponsePromise);
+    await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
+    assert.equal(catalog.company_id, COMPANY_ID);
+    assert.equal(catalog.actor.user_id, USER_ID);
+    assert.equal(catalog.actor.login, LOGIN);
+    assert.equal(catalog.actor.platform_admin, false);
+    assert.equal(catalog.target_scope.company_id, COMPANY_ID);
+    assert.equal(catalog.target_scope.is_global_product_release, false);
 
-  const panel = page.locator('#enterprise-scenario-activation[data-state="ready"]');
-  await panel.waitFor({ timeout: 30000 });
-  const catalogRows = Array.isArray(catalog.rows) ? catalog.rows : [];
-  const businessRows = Array.isArray(catalog.business_scenarios) ? catalog.business_scenarios : [];
-  const actionable = businessRows.find((row) => Array.isArray(row.actions) && row.actions.length);
-  const blockerCounts = {};
-  for (const row of catalogRows) {
-    for (const blocker of row.enablement_blockers || []) {
-      blockerCounts[blocker] = (blockerCounts[blocker] || 0) + 1;
+    const panel = page.locator('#enterprise-scenario-activation[data-state="ready"]');
+    await panel.waitFor({ timeout: 30000 });
+    const catalogRows = Array.isArray(catalog.rows) ? catalog.rows : [];
+    const businessRows = Array.isArray(catalog.business_scenarios) ? catalog.business_scenarios : [];
+    const actionable = businessRows.find((row) => Array.isArray(row.actions) && row.actions.length);
+    const blockerCounts = {};
+    for (const row of catalogRows) {
+      for (const blocker of row.enablement_blockers || []) {
+        blockerCounts[blocker] = (blockerCounts[blocker] || 0) + 1;
+      }
     }
-  }
-  report.scenario_catalog = {
-    contract_version: catalog.contract_version,
-    row_count: catalog.row_count,
-    business_scenario_count: businessRows.length,
-    actionable_count: businessRows.filter((row) => Array.isArray(row.actions) && row.actions.length).length,
-    blocker_counts: blockerCounts,
-    panel_text: await panel.innerText(),
-    mode: COMPANY_ONLY
-      ? 'not_run_company_only'
-      : actionable
+    report.scenario_catalog = {
+      contract_version: catalog.contract_version,
+      row_count: catalog.row_count,
+      business_scenario_count: businessRows.length,
+      actionable_count: businessRows.filter((row) => Array.isArray(row.actions) && row.actions.length).length,
+      blocker_counts: blockerCounts,
+      panel_text: await panel.innerText(),
+      mode: actionable
         ? 'executed'
         : 'blocked_by_declared_qualification',
-  };
-  if (COMPANY_ONLY) {
-    report.scenario_catalog.company_only_skip = true;
-  } else if (!actionable) {
-    assert.ok(catalogRows.length > 0, 'blocked scenario catalog must expose its source rows');
-    assert.ok(Object.keys(blockerCounts).length > 0, 'blocked scenario catalog must expose reasons');
-    assert.match(await panel.innerText(), new RegExp(`场景目录共 ${catalog.row_count} 项`));
-    for (const blocker of Object.keys(blockerCounts)) {
-      assert.ok((await panel.innerText()).includes(blocker));
+    };
+    if (!actionable) {
+      assert.ok(catalogRows.length > 0, 'blocked scenario catalog must expose its source rows');
+      assert.ok(Object.keys(blockerCounts).length > 0, 'blocked scenario catalog must expose reasons');
+      assert.match(await panel.innerText(), new RegExp(`场景目录共 ${catalog.row_count} 项`));
+      for (const blocker of Object.keys(blockerCounts)) {
+        assert.ok((await panel.innerText()).includes(blocker));
+      }
+    } else {
+      const selected = actionable.scene_key;
+      const first = await toggleScenario(page, catalog, selected);
+      catalog = first.refreshed;
+      const restored = await toggleScenario(page, catalog, selected);
+      assert.equal(restored.action.enabled, first.before.tenant_enabled);
+      assert.equal(restored.readback.readback.enabled, first.before.tenant_enabled);
+      report.scenario_catalog.selection_readback = first.readback;
+      report.scenario_catalog.restore_readback = restored.readback;
     }
-  } else {
-    const selected = actionable.scene_key;
-    const first = await toggleScenario(page, catalog, selected);
-    catalog = first.refreshed;
-    const restored = await toggleScenario(page, catalog, selected);
-    assert.equal(restored.action.enabled, first.before.tenant_enabled);
-    assert.equal(restored.readback.readback.enabled, first.before.tenant_enabled);
-    report.scenario_catalog.selection_readback = first.readback;
-    report.scenario_catalog.restore_readback = restored.readback;
   }
 
   if (SCENARIO_ONLY) {
@@ -505,48 +557,70 @@ try {
     assert.ok(report.scenario_catalog.restore_readback);
     report.entry_feedback = { kind: 'not_run', reason: 'scenario_only' };
   } else {
+    initializationOpened ||= await openEnterpriseSetup(page);
+    const initializationCatalog = initializationOpened.catalog;
+    let initializationPanel = initializationOpened.panel;
+    assert.equal(initializationCatalog.company.id, COMPANY_ID);
+    assert.equal(initializationCatalog.domains.length, 12);
+    const companyDomain = initializationCatalog.domains.find(
+      row => row.domain_id === 'D-01',
+    );
+    assert.ok(companyDomain, 'D-01 must be present in the initialization catalog');
+    const companyDomainResponsePromise = page.waitForResponse((response) => (
+      response.url().includes('/api/v1/intent')
+      && intentBody(response.request()).intent
+        === 'enterprise.initialization.domain.get'
+      && intentBody(response.request()).params?.domain_id === 'D-01'
+    ), { timeout: 30000 });
+    await initializationPanel.getByRole('button', {
+      name: companyDomain.label,
+      exact: true,
+    }).click();
+    const companyDomainResponse = await companyDomainResponsePromise;
+    const companyDomainPayload = await companyDomainResponse.json();
+    assert.equal(companyDomainResponse.status(), 200);
+    assert.equal(
+      companyDomainPayload?.ok,
+      true,
+      JSON.stringify(companyDomainPayload?.error || {}),
+    );
+    const companyDiagnosis = (
+      companyDomainPayload?.data?.data ?? companyDomainPayload?.data
+    );
+    assert.equal(companyDiagnosis.domain.domain_id, 'D-01');
+    await initializationPanel.locator('.enterprise-initialization__summary').waitFor({ timeout: 30000 });
     const businessWritesBeforeEntry = requests.filter(isBusinessWrite).length;
-    const entry = page.locator(
-      `button.handling-item[data-action-xmlid="${ENTERPRISE_COMPANY_ACTION_XMLID}"]`,
+    const entry = initializationPanel.locator(
+      `[data-issue-action="${ENTERPRISE_COMPANY_ACTION_XMLID}"], `
+      + `[data-maintenance-action="${ENTERPRISE_COMPANY_ACTION_XMLID}"]`,
     ).first();
     await entry.waitFor({ timeout: 30000 });
     const urlBefore = page.url();
     await entry.click();
     await page.waitForFunction(
-      expected => location.pathname !== expected || document.querySelector('[data-contract-gap]') !== null,
+      expected => location.pathname !== expected,
       enterpriseSetupPath,
-      { timeout: 10000 },
+      { timeout: 30000 },
     );
-    const gap = page.locator('[data-contract-gap]').first();
-    const gapCount = await gap.count();
-    if (gapCount) {
-      const missing = await gap.getAttribute('data-contract-gap');
-      const layer = await gap.getAttribute('data-contract-gap-layer');
-      assert.equal(page.url(), urlBefore, 'a contract gap must not navigate to a guessed target');
-      assert.equal(
-        missing,
-        `scene_ready_contract.scene_internal_actions.enterprise.setup:${ENTERPRISE_COMPANY_ACTION_XMLID}`,
-      );
-      assert.equal(layer, 'P0:smart_core:system_init_scene_runtime_surface_builder');
-      assert.match(await gap.innerText(), /页面执行契约暂不可用/);
-      assert.match(await gap.innerText(), /ContractGapError/);
-      assert.doesNotMatch(await page.locator('body').innerText(), /无权访问/);
-      assert.equal(
-        requests.filter(isBusinessWrite).length,
-        businessWritesBeforeEntry,
-        'a blocked entry must not issue an additional business write',
-      );
-      report.entry_feedback = { kind: 'contract_gap', missing, layer, path: page.url() };
-    } else {
-      assert.notEqual(new URL(page.url()).pathname, '/access-denied');
-      assert.match(new URL(page.url()).pathname, /^\/a\/\d+$/);
-      report.entry_feedback = { kind: 'resolved_target', path: page.url() };
-      const companyName = catalog.target_scope?.company_name || '';
-      assert.ok(companyName, 'resolved company entry must expose the target company name');
-      const listLocation = {
-        pathname: new URL(page.url()).pathname,
-        search: new URL(page.url()).search,
-      };
+    assert.notEqual(
+      new URL(page.url()).pathname,
+      new URL(urlBefore).pathname,
+      'diagnosis action must leave the initialization page',
+    );
+    assert.equal(
+      requests.filter(isBusinessWrite).length,
+      businessWritesBeforeEntry,
+      'opening a configuration entry must not issue a business write',
+    );
+    assert.notEqual(new URL(page.url()).pathname, '/access-denied');
+    assert.match(new URL(page.url()).pathname, /^\/a\/\d+$/);
+    report.entry_feedback = { kind: 'resolved_target', path: page.url() };
+    const companyName = initializationCatalog.company.name || '';
+    assert.ok(companyName, 'resolved company entry must expose the target company name');
+    const listLocation = {
+      pathname: new URL(page.url()).pathname,
+      search: new URL(page.url()).search,
+    };
       await page.locator(
         'tr[data-record-key] button[data-semantic-cell-kind="primary"]:visible',
       ).first().click();
@@ -580,24 +654,27 @@ try {
       report.c02_01.return_url = returned.url;
       report.c02_01.diagnosis = {
         contract_version: returned.diagnosis.contract_version,
-        company_id: returned.diagnosis.company_id,
-        company_name: returned.diagnosis.company_name,
+        company_id: returned.diagnosis.company.id,
+        company_name: returned.diagnosis.company.name,
+        status: returned.diagnosis.status,
         summary: returned.diagnosis.summary,
-        enterprise_identity: (returned.diagnosis.rules || []).find(
-          row => row.label === '企业身份',
-        ) || null,
+        facts: returned.diagnosis.facts,
       };
       assert.equal(
         report.c02_01.restore.record.street2,
         originalStreet2,
         'C02-01 must restore the original company detail address',
       );
-    }
   }
 
   }
 
   report.writes = requests.filter(isBusinessWrite).map((request) => intentBody(request));
+  assert.equal(
+    requests.filter(isRetiredInitializationIntent).length,
+    0,
+    'enterprise initialization must not consume the retired readiness intent',
+  );
   if (SCENARIO_ONLY) {
     assert.ok(
       report.writes.some((body) => body?.intent === 'scenario.activation.set'),

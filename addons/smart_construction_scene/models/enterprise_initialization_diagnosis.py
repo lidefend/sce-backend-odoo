@@ -190,6 +190,12 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             for key, status in renderability_by_key.items()
             if status == "runtime_dependent"
         }
+        renderable_requirement = (
+            "当前用户已授权的场景均可交付。"
+            if authorized_keys
+            and len(renderable_keys) == len(authorized_keys)
+            else "当前用户已授权的场景中有部分具备交付能力，其余仍需核对。"
+        )
         installed_business_keys = scope["installed_keys"]
         facts = [
             self._initialization_fact(
@@ -274,7 +280,7 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     "authorized": len(authorized_keys),
                 },
                 {
-                    "satisfied": "当前用户已授权的场景均可交付。",
+                    "satisfied": renderable_requirement,
                     "invalid": (
                         "已授权场景没有可渲染的有效 Action View。"
                     ),

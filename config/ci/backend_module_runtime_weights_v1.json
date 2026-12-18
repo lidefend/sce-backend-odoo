@@ -314,7 +314,8 @@
         "path": "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
         "target": "verify.enterprise.initialization.journey.orm",
         "runtime_inputs": [
-          "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+          "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+          "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
           "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py"
         ]
       },

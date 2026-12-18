@@ -2435,6 +2435,7 @@ RULES = (
         "addons/smart_core/tests/test_api_data_import_mapping.py",
     ), ("verify.smart_core.api_data_import.unit",)),
     Rule((
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs",
         "scripts/dev/enterprise_reconstruction.py",
         "scripts/verify/enterprise_reconstruction_browser.mjs",
         "scripts/verify/enterprise_reconstruction_import_browser.mjs",
@@ -2443,9 +2444,13 @@ RULES = (
         "verify.enterprise.reconstruction.unit",
     )),
     Rule((
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs",
         "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
         "scripts/verify/local_dev_enterprise_configuration_consumer.sh",
         "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+        "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
+        "scripts/verify/enterprise_reconstruction_browser.mjs",
+        "scripts/dev/local_clean_enterprise_setup_probe.mjs",
     ), (
         "verify.local.dev.enterprise_configuration.consumer.unit",
     )),
@@ -4377,13 +4382,13 @@ RULES = (
         "verify.business_config.approval_targets.unit",
     )),
     # Enterprise initialization facts and scene enablement share the navigation
-    # publication consumer suite. Its focused readiness contract test is
-    # registered in the same Make target as the existing tenant activation and
-    # navigation regressions.
+    # publication consumer suite. Initialization facts now derive from the
+    # canonical domain diagnosis rather than the retired readiness service.
     Rule((
-        "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
         "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
-        "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+        "scripts/ops/test_scene_internal_action_authority.py",
         "addons/smart_construction_core/views/menu_product_accounting_foundation.xml",
     ), (
         "verify.navigation.publication_consumers.unit",
