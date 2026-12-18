@@ -45,7 +45,7 @@ class TestMaterialFormSceneAdmission(BusinessTransactionCase):
         declarations = UiContractV2Handler(
             self.env,
             su_env=self.env["ir.model"].sudo().env,
-        )._scene_declarations()
+        )._scene_declarations("")
         self.assertFalse(
             any(
                 str(row.get("code") or row.get("key") or "") == "material.inbound"

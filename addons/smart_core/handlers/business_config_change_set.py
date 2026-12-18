@@ -202,7 +202,7 @@ class _ChangeSetBase(BaseIntentHandler):
         declarations = UiContractV2Handler(
             self.env,
             su_env=self.env["ir.model"].sudo().env,
-        )._scene_declarations()
+        )._scene_declarations("")
         scene_targets = {}
         for declaration in declarations or []:
             if not isinstance(declaration, dict):

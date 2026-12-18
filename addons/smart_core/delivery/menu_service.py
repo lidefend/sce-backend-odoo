@@ -19,6 +19,7 @@ from odoo.addons.smart_core.core.navigation_entry_target import (
 from odoo.addons.smart_core.delivery.menu_delivery_convergence_service import MenuDeliveryConvergenceService
 from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
 from odoo.addons.smart_core.delivery.native_config_menu_projection import native_config_delivery_groups
+from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
 from odoo.addons.smart_core.utils.backend_contract_boundaries import MENU_CONFIG_POLICY_MODEL
 from odoo.addons.smart_core.utils.extension_hooks import call_extension_hook_first
 from odoo.addons.smart_core.security.platform_admin import can_discover_platform_capabilities
@@ -535,6 +536,12 @@ class MenuService:
         action_key = (action_model, action_id)
         action_xmlid = (action_xmlids[action_key] if action_xmlids is not None and action_key in action_xmlids
                         else self._record_xmlid(action))
+        scene_key = str(row.get("scene_key") or "").strip() or native_delegate_scene_key(
+            menu_id=menu_id,
+            action_id=action_id,
+            menu_xmlid=str(row.get("menu_xmlid") or "").strip(),
+            action_xmlid=action_xmlid,
+        )
         entry = {
             "action_xmlid": action_xmlid,
             "action_model": str(action._name),
@@ -542,6 +549,7 @@ class MenuService:
             "menu_id": menu_id,
             "menu_xmlid": str(row.get("menu_xmlid") or "").strip(),
             "action_id": action_id,
+            "scene_key": scene_key,
             "name": str(row.get("name") or "").strip(),
             "action_name": str(action.name or "").strip(),
             "model": model_name,
@@ -591,6 +599,7 @@ class MenuService:
         menu_id = self._positive_int(row.get("menu_id")) or (
             int(menu.id) if menu and str(getattr(menu, "_name", "")) == "ir.ui.menu" else 0
         )
+        menu_carries_action = True
         if menu_xmlid or menu_id:
             if menu_xmlid and not menu:
                 return None
@@ -601,6 +610,7 @@ class MenuService:
                 return None
             carrier_action = menu.sudo().action
             if carrier_action != action:
+                menu_carries_action = False
                 # Only trusted role declarations may bind a contextual target
                 # to another native menu. Both ends still require native access.
                 if not allow_declared_carrier or not carrier_action:
@@ -611,6 +621,14 @@ class MenuService:
                 if not self._action_is_runtime_allowed(carrier_action, "read"):
                     return None
         view_modes = [item.strip() for item in str(action.view_mode or "").split(",") if item.strip()]
+        scene_key = str(row.get("scene_key") or "").strip()
+        if not scene_key and menu_carries_action:
+            scene_key = native_delegate_scene_key(
+                menu_id=menu_id,
+                action_id=int(action.id),
+                menu_xmlid=menu_xmlid if menu_id else "",
+                action_xmlid=action_xmlid,
+            )
         entry = {
             "action_xmlid": action_xmlid,
             "action_model": str(action._name),
@@ -618,6 +636,7 @@ class MenuService:
             "menu_id": menu_id,
             "menu_xmlid": menu_xmlid if menu_id else "",
             "action_id": int(action.id),
+            **({"scene_key": scene_key} if scene_key else {}),
             "name": str(action.name or "").strip(),
             "action_name": str(action.name or "").strip(),
             "model": str(action.res_model or "").strip(),

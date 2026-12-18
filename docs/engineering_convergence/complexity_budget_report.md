@@ -14,7 +14,7 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 11860 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8219 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8221 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7709 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7694 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7386 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -22,7 +22,7 @@ Generated from repository source files. This report is informational during the 
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4908 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4912 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4885 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4602 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4579 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
@@ -33,8 +33,8 @@ Generated from repository source files. This report is informational during the 
 | 3625 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3510 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
+| 3428 | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3416 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
-| 3409 | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3183 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3118 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3049 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
@@ -122,7 +122,7 @@ Generated from repository source files. This report is informational during the 
 | 1487 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
 | 1471 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
-| 1459 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
+| 1464 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1448 | Python source | `addons/smart_core/utils/contract_governance.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1426 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
@@ -308,7 +308,7 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- | --- |
 | 11860 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8219 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8221 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7709 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7694 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7386 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -316,7 +316,7 @@ Generated from repository source files. This report is informational during the 
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4908 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4912 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4885 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4602 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4579 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
@@ -327,8 +327,8 @@ Generated from repository source files. This report is informational during the 
 | 3625 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3510 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
+| 3428 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3416 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
-| 3409 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3183 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3118 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3049 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
