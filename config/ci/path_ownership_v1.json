@@ -1365,6 +1365,7 @@
     {
       "id": "nginx_namespace_verification",
       "patterns": [
+        "config/nginx/local.routes.map.conf",
         "scripts/verify/nginx_proxy_db_authority_guard.py",
         "scripts/verify/test_nginx_proxy_db_authority_guard.py"
       ],

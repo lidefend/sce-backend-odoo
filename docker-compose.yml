@@ -156,6 +156,7 @@ services:
       NGINX_ENVSUBST_FILTER: '^SC_(PROXY_(DEFAULT_UPSTREAM|PLATFORM_UPSTREAM|DEFAULT_NAMESPACE)|ENTRY_(ROUTE_VERSION|SHARED_SECRET|PLATFORM_STRIP)|DECLARED_NAMESPACE_ALIASES)$'
     volumes:
       - ./config/nginx/templates:/etc/nginx/templates:ro
+      - ./config/nginx/local.routes.map.conf:/etc/nginx/sc-routes/routes.map.conf:ro
       - ${FRONTEND_DIST_DIR:-./frontend/apps/web/dist}:/usr/share/nginx/html:ro
     ports:
       - "${NGINX_PORT:-18080}:80"

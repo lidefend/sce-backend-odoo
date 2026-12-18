@@ -30,12 +30,14 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
         self.template = TEMPLATE.read_text(encoding="utf-8")
         self.compose = COMPOSE.read_text(encoding="utf-8")
         self.renderer = RENDERER.read_text(encoding="utf-8")
+        self.local_route_map = self.guard.LOCAL_ROUTE_MAP.read_text(encoding="utf-8")
 
     def probe(self, **overrides):
         return self.guard.probe(
             template=overrides.get("template", self.template),
             compose=overrides.get("compose", self.compose),
             renderer=overrides.get("renderer", self.renderer),
+            local_route_map=overrides.get("local_route_map", self.local_route_map),
             legacy_conf_exists=False,
             route_maps=overrides.get("route_maps"),
             duty_stack=overrides.get("duty_stack"),
@@ -86,6 +88,19 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
                 mutated = stack.replace(mount, replacement, 1)
                 self.assertNotEqual(stack, mutated)
                 self.assertTrue(any(self.guard.ROUTE_MAP_MOUNT in item for item in self.probe(duty_stack=mutated)))
+
+    def test_dropping_the_local_route_map_mount_is_refused(self):
+        mount = f"      - {self.guard.LOCAL_ROUTE_MAP_MOUNT}\n"
+        self.assertEqual(self.compose.count(mount), 1)
+        mutated = self.compose.replace(mount, "", 1)
+        errors = self.probe(compose=mutated)
+        self.assertTrue(any(self.guard.LOCAL_ROUTE_MAP_MOUNT in item for item in errors), errors)
+
+    def test_local_route_map_keeps_the_clean_alias(self):
+        mutated = self.local_route_map.replace('  "clean" "clean";\n', "", 1)
+        self.assertNotEqual(mutated, self.local_route_map)
+        errors = self.probe(local_route_map=mutated)
+        self.assertTrue(any("declared-alias whitelist differs" in item for item in errors), errors)
 
     def test_nginx_owns_the_route_mount_and_cookie_environment(self):
         source = self.guard.DUTY_STACK.read_text(encoding="utf-8")
