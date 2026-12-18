@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v286"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v288"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -394,7 +394,7 @@ class UiContractV2Handler(BaseIntentHandler):
     def _project_action_group_entitlements(self, source_contract: dict[str, Any]) -> None:
         _authority.project_action_group_entitlements(self.env, source_contract, _logger)
 
-    def _scene_declarations(self, scene_key: str = "") -> list[dict[str, Any]]:
+    def _scene_declarations(self, scene_key: str) -> list[dict[str, Any]]:
         """Load the effective Scene declarations once for admission."""
         declaration_env = getattr(self, "su_env", None) or self.env
         declarations = call_extension_hook_first_compatible(

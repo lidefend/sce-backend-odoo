@@ -91,6 +91,40 @@ def selected_test_scope_environment():
     ]
 
 
+def normalized_test_scope(env_name: str, label: str):
+    raw = os.environ.get(env_name, '')
+    if not raw.strip() or raw.strip() == 'null':
+        return None
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(label + ' is invalid JSON') from exc
+    if value is not None and not isinstance(value, dict):
+        raise ValueError(label + ' must be an object or null')
+    return value
+
+
+def test_scope_receipt_values():
+    configuration = normalized_test_scope(
+        'SC_CONFIGURATION_FACT_SCOPE',
+        'configuration fact scope',
+    )
+    native_field = normalized_test_scope(
+        'SC_NATIVE_FIELD_SCOPE',
+        'native field scope',
+    )
+    identity = json.dumps(
+        {
+            'configuration_fact_scope': configuration,
+            'native_field_scope': native_field,
+        },
+        ensure_ascii=True,
+        sort_keys=True,
+        separators=(',', ':'),
+    ).encode('utf-8')
+    return configuration, native_field, hashlib.sha256(identity).hexdigest()
+
+
 IDENTITY = test_identity(ROOT)
 
 
@@ -484,6 +518,11 @@ def main(argv=None):
         template_module = module
         template_database = ''
         if args.action == 'test':
+            (
+                configuration_fact_scope,
+                native_field_scope,
+                scope_sha256,
+            ) = test_scope_receipt_values()
             template_module = str(
                 os.environ.get("LOCAL_TEST_TEMPLATE_MODULE") or module
             ).strip()
@@ -739,7 +778,10 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 cases = []
             receipt = dict(schema='local-test-execution/v1', head=head_before, source_fingerprint=source_before, source_unchanged=source_before == source_after, cleanup=cleanup,
                 dirty=command(['git','status','--porcelain'],env).stdout, profile=identity, purpose='test',
-                attempt_database=database, configuration_fact_scope=os.environ.get('SC_CONFIGURATION_FACT_SCOPE', ''),
+                attempt_database=database,
+                configuration_fact_scope=configuration_fact_scope,
+                native_field_scope=native_field_scope,
+                scope_sha256=scope_sha256,
                 test_surface_fingerprint=test_surface_before,
                 test_surface_unchanged=test_surface_before == test_surface_after,
                 profile_sha256=profile_sha, profile_unchanged=profile_unchanged, image_id=image_id, image_unchanged=image_id == image_after, module=module, tags=tags, order=args.order, seed=20261026, execution_order=[f'{m}:{case}' for db,m,case in START.findall(text) if db == database], packages_sha256=(re.findall(r'^LOCAL_TEST_PACKAGES=([a-f0-9]{64})$',text,re.M) or ['missing'])[0], fresh_database=True, transient_application_state=True,

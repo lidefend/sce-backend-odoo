@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import json
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from scripts.ops.owned_logic_validation import baseline_targets
+from scripts.ops.owned_logic_validation import baseline_targets, offline_targets
 
 from scripts.ci import owned_logic_validation_plan as planner
 
@@ -46,6 +50,10 @@ class OwnedLogicValidationPlanTests(unittest.TestCase):
             baseline["target_contracts"][target]["kind"] != "runtime"
             for target in plan["targets"]
         ))
+        self.assertEqual(
+            plan["targets"],
+            offline_targets("backend", payload=baseline),
+        )
         self.assertNotIn("product_fact_closure", plan)
         self.assertRegex(plan["plan_sha256"], r"^[0-9a-f]{64}$")
 
@@ -85,6 +93,96 @@ class OwnedLogicValidationPlanTests(unittest.TestCase):
         with mock.patch.object(planner.subprocess, "run", return_value=completed):
             with self.assertRaisesRegex(ValueError, "differs"):
                 planner.build_plan(base=BASE, head=HEAD, channel="frontend")
+
+    def test_cli_publishes_product_fact_closure_requirement(self) -> None:
+        configuration = {"paths": ["views/a.xml"]}
+        native_field = {"modules": [{"module": "smart_construction_core"}]}
+        for closure, expected in (
+            (None, "false"),
+            (
+                {
+                    "target": "verify.product.fact_closure.orm",
+                    "configuration_fact_scope": configuration,
+                    "native_field_scope": native_field,
+                    "product_fact_only": True,
+                },
+                "true",
+            ),
+        ):
+            with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                output = root / "plan.json"
+                github_output = root / "github-output.txt"
+                plan = {
+                    "targets": ["verify.ci.workflow.contract"],
+                    "plan_sha256": "a" * 64,
+                }
+                if closure:
+                    plan["product_fact_closure"] = closure
+                with (
+                    mock.patch.object(
+                        sys,
+                        "argv",
+                        [
+                            "owned_logic_validation_plan.py",
+                            "--head",
+                            HEAD,
+                            "--channel",
+                            "backend",
+                            "--output",
+                            str(output),
+                            "--github-output",
+                            str(github_output),
+                        ],
+                    ),
+                    mock.patch.object(
+                        planner,
+                        "build_plan",
+                        return_value=plan,
+                    ),
+                ):
+                    self.assertEqual(planner.main(), 0)
+                self.assertEqual(
+                    json.loads(output.read_text(encoding="utf-8")),
+                    plan,
+                )
+                published = github_output.read_text(encoding="utf-8")
+                self.assertIn(
+                    f"product_fact_closure_required={expected}\n",
+                    published,
+                )
+                self.assertIn(
+                    "configuration_fact_scope_json="
+                    + (
+                        "null\n"
+                        if closure is None
+                        else json.dumps(
+                            configuration,
+                            separators=(",", ":"),
+                        )
+                        + "\n"
+                    ),
+                    published,
+                )
+                self.assertIn(
+                    "native_field_scope_json="
+                    + (
+                        "null\n"
+                        if closure is None
+                        else json.dumps(
+                            native_field,
+                            separators=(",", ":"),
+                        )
+                        + "\n"
+                    ),
+                    published,
+                )
+                self.assertIn(
+                    "product_fact_only="
+                    + ("true" if closure else "false")
+                    + "\n",
+                    published,
+                )
 
 
 if __name__ == "__main__":

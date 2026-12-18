@@ -68,17 +68,17 @@ Remote entries consume exact base/head identities:
 
 Scheduled release is a separate identity from both the local lanes and the
 ordinary PR integration lane. It runs on the same scheduled slot against exact
-`main` head/tree: public guard full history scan, professional full, nested
-backend full all modules and tests, frontend full release, merge-policy aggregation and
-the release-condition artifact. Its result is candidate-build eligibility
-only (`deployment_ready=false`); it cannot be reused as a PR's exact-head
-integration result, and a local candidate audit cannot be reused as the
-scheduled result.
+`main` head/tree: public guard, owned-logic backend/tooling plus the sole
+product-fact closure ORM, owned-logic frontend plus production build, and the
+release-condition artifact. It does not run the full candidate process matrix
+or duplicate the PR merge aggregator. Its result is candidate-build
+eligibility only (`deployment_ready=false`); it cannot be reused as a PR's
+exact-head integration result.
 
-An authorized owner can run the same full main release set outside cron through
+An authorized owner can run the same main release core outside cron through
 `make release.main_full EXPECTED_MAIN=<exact-sha>`. The target dispatches all
-five workflows, rejects adopted/old runs, reads back the newly created
-`workflow_dispatch` run for each workflow, and waits until all five succeed.
+four workflows, rejects adopted/old runs, reads back the newly created
+`workflow_dispatch` run for each workflow, and waits until all four succeed.
 This is `operator_full_audit`, not `scheduled_mainline`; both remain distinct
 from PR integration and deployment authority.
 

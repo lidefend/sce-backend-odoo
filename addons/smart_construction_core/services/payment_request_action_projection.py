@@ -359,14 +359,24 @@ class PaymentActionProjection:
         advisories = []
         precheck_ok = False
         precheck_reason = REASON_BUSINESS_RULE_FAILED
-        if method_ok and state_ok:
-            advisories = self._advisories_for_action(record, action_key)
-            precheck_ok, precheck_reason = self._evaluate_prerequisites(
-                record,
-                action_key,
-                advisories=advisories,
-            )
-        business_available = bool(method_ok and state_ok and precheck_ok)
+        if method_ok and state_ok and authorization_allowed:
+            try:
+                advisories = self._advisories_for_action(record, action_key)
+                precheck_ok, precheck_reason = self._evaluate_prerequisites(
+                    record,
+                    action_key,
+                    advisories=advisories,
+                )
+            except AccessError:
+                # Protected business fields must not turn an unavailable action
+                # into a 500 or leak prerequisite details to an unauthorized actor.
+                authorization_allowed = False
+                advisories = []
+                precheck_ok = False
+                precheck_reason = REASON_PERMISSION_DENIED
+        business_available = bool(
+            method_ok and state_ok and (precheck_ok or not authorization_allowed)
+        )
         allowed = bool(business_available and authorization_allowed)
         if executable_only and not allowed:
             return None

@@ -315,6 +315,8 @@
       "patterns": [
         "scripts/ci/contract_mechanism_impact.py",
         "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
         "config/ci/contract_mechanism_impact_v1.json",
         "config/ci/contract_generation_mechanisms_v1.json"
       ],
@@ -324,7 +326,8 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.contract.mechanism_impact.unit"
+        "verify.contract.mechanism_impact.unit",
+        "verify.ci.workflow.contract"
       ],
       "local_targeted": true
     },
@@ -773,7 +776,6 @@
       "control_plane": true,
       "backend_tooling": false,
       "tool_checks": [
-        "verify.backend_iteration_lanes.unit",
         "verify.ci.workflow.contract"
       ],
       "local_targeted": true
@@ -1487,7 +1489,6 @@
       "id": "backend_ci_harness",
       "patterns": [
         ".github/workflows/backend_test_suite.yml",
-        ".github/workflows/auxiliary_backend_suite.yml",
         "scripts/ci/backend_*",
         "scripts/ci/test_backend_*",
         "scripts/ci/self_hosted_runner_cleanup.sh",
@@ -1501,7 +1502,6 @@
       "control_plane": true,
       "backend_tooling": true,
       "tool_checks": [
-        "verify.backend_iteration_lanes.unit",
         "verify.ci.workflow.contract",
         "verify.ci.scheduled_gates",
         "verify.github_actions.security"

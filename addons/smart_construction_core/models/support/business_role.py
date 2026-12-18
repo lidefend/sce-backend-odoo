@@ -1068,8 +1068,13 @@ class BusinessRoleCapability(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
-        if set(vals) - {'capability_key'}:
+        extra = set(vals) - {'capability_key', 'version_id'}
+        if extra:
             raise AccessError(_('产品办理能力行只能调整能力身份。'))
+        if 'version_id' in vals:
+            target_version_id = int(vals.get('version_id') or 0)
+            if any(int(row.version_id.id or 0) != target_version_id for row in self):
+                raise AccessError(_('产品办理能力行不能改绑到其他角色版本。'))
         self.version_id._check_edit()
         from ...services.handling_capability_catalog import (
             selectable_handling_capability_keys,

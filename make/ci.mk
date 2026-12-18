@@ -1083,6 +1083,8 @@ verify.ci.frontend_performance_control_checkout.unit: guard.prod.forbid
 	@python3 scripts/ci/test_frontend_performance_control_checkout.py
 
 verify.ci.workflow.contract: guard.prod.forbid verify.ci.orm_selection.unit verify.ci.path_ownership.unit verify.test.dependency_baseline.unit
+	@python3 -m py_compile scripts/ci/product_fact_closure_evidence.py scripts/ci/test_product_fact_closure_evidence.py
+	@PYTHONPATH=. python3 scripts/ci/test_product_fact_closure_evidence.py
 	@python3 -m py_compile scripts/ci/test_self_hosted_runner_cleanup.py
 	@python3 -m unittest scripts.ci.test_self_hosted_runner_cleanup
 	@python3 scripts/ci/test_contract_only_scope.py
@@ -1246,33 +1248,7 @@ ci.tenant.pro03.demo.dispatch: guard.prod.forbid
 	@branch="$$(git rev-parse --abbrev-ref HEAD)"; \
 	gh workflow run demo-ci.yml --ref "$$branch"
 
-BACKEND_SUITE ?= product
-BACKEND_ITERATION_TIMEOUT_SECONDS ?= 7200
-BACKEND_ITERATION_DISCOVERY_SECONDS ?= 900
-BACKEND_ITERATION_PROFESSIONAL_WAIT_SECONDS ?= 1200
-BACKEND_ITERATION_POLL_SECONDS ?= 15
-BACKEND_ITERATION_RECEIPT ?= .runtime/backend-iteration/$(EXPECTED_HEAD).json
-
-.PHONY: verify.backend_iteration_lanes.unit ci.backend.iteration.close
-verify.backend_iteration_lanes.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/ci/backend_iteration_lanes.py scripts/ci/test_backend_iteration_lanes.py
-	@python3 scripts/ci/test_backend_iteration_lanes.py
-
-ci.backend.iteration.close: guard.prod.forbid
-	@bash -c '\
-	set -euo pipefail; \
-	test -n "$${EXPECTED_HEAD:-}" || { echo "[DENY] ci.backend.iteration.close: EXPECTED_HEAD is required"; exit 2; }; \
-	branch="$$(git branch --show-current)"; \
-	python3 scripts/ci/backend_iteration_lanes.py close \
-	  --branch "$$branch" \
-	  --expected-head "$${EXPECTED_HEAD}" \
-	  --output "$(BACKEND_ITERATION_RECEIPT)" \
-	  --timeout-seconds "$(BACKEND_ITERATION_TIMEOUT_SECONDS)" \
-	  --discovery-seconds "$(BACKEND_ITERATION_DISCOVERY_SECONDS)" \
-	  --professional-wait-seconds "$(BACKEND_ITERATION_PROFESSIONAL_WAIT_SECONDS)" \
-	  --poll-seconds "$(BACKEND_ITERATION_POLL_SECONDS)" \
-	'
-
+BACKEND_SUITE ?= demo
 .PHONY: ci.backend_test_suite.dispatch
 ci.backend_test_suite.dispatch: guard.prod.forbid
 	@bash -lc '\
@@ -1285,8 +1261,8 @@ ci.backend_test_suite.dispatch: guard.prod.forbid
 	  echo "[DENY] ci.backend_test_suite.dispatch: production context is forbidden"; exit 3; \
 	fi; \
 	suite="$(BACKEND_SUITE)"; \
-	case "$$suite" in product|demo|acceptance) ;; *) \
-	  echo "[DENY] ci.backend_test_suite.dispatch: BACKEND_SUITE must be product, demo or acceptance"; exit 4; \
+	case "$$suite" in demo|acceptance) ;; *) \
+	  echo "[DENY] ci.backend_test_suite.dispatch: product iterations use verify.product.fact_closure.orm; BACKEND_SUITE must be demo or acceptance"; exit 4; \
 	esac; \
 	expected="$${EXPECTED_HEAD:-}"; \
 	if ! [[ "$$expected" =~ ^[0-9a-f]{40}$$ ]]; then \
@@ -1314,45 +1290,6 @@ ci.backend_test_suite.dispatch: guard.prod.forbid
 	echo "[ci.backend_test_suite.dispatch] repo=$$repo branch=$$branch exact_head=$$expected suite=$$suite"; \
 	gh workflow run backend_test_suite.yml --ref "$$branch" -f "head_ref=$$branch" -f "head_sha=$$expected" -f "suite=$$suite"; \
 	echo "[ci.backend_test_suite.dispatch] dispatched $$suite backend suite for exact_head=$$expected"; \
-	'
-
-.PHONY: ci.auxiliary_backend_suite.dispatch
-ci.auxiliary_backend_suite.dispatch: guard.prod.forbid
-	@bash -lc '\
-	set -euo pipefail; \
-	branch="$$(git branch --show-current)"; \
-	if ! echo "$$branch" | grep -Eq "$(CODEX_ALLOWED_WRITE_BRANCH_REGEX)"; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: branch not allowed: $$branch"; exit 2; \
-	fi; \
-	if [ "$${ENV:-dev}" = "prod" ] || [ -n "$${PROD_DANGER:-}" ]; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: production context is forbidden"; exit 3; \
-	fi; \
-	expected="$${EXPECTED_HEAD:-}"; \
-	if ! [[ "$$expected" =~ ^[0-9a-f]{40}$$ ]]; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: EXPECTED_HEAD must be a full 40-character lowercase commit SHA"; exit 4; \
-	fi; \
-	if [ -n "$$(git status --porcelain)" ]; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: worktree must be clean"; exit 5; \
-	fi; \
-	local_head="$$(git rev-parse HEAD)"; \
-	if [ "$$local_head" != "$$expected" ]; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: local HEAD $$local_head does not match EXPECTED_HEAD $$expected"; exit 6; \
-	fi; \
-	repo="$$(gh repo view --json nameWithOwner --jq .nameWithOwner)"; \
-	if [ "$$repo" != "lidefend/sce-backend-odoo" ]; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: unexpected GitHub repository $$repo"; exit 7; \
-	fi; \
-	remote_head="$$(git ls-remote --heads origin "refs/heads/$$branch" | cut -f1)"; \
-	if [ "$$remote_head" != "$$expected" ]; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: remote branch HEAD $$remote_head does not match EXPECTED_HEAD $$expected"; exit 8; \
-	fi; \
-	pr_head="$$(gh pr view --json headRefOid --jq .headRefOid)"; \
-	if [ "$$pr_head" != "$$expected" ]; then \
-	  echo "[DENY] ci.auxiliary_backend_suite.dispatch: open PR HEAD $$pr_head does not match EXPECTED_HEAD $$expected"; exit 9; \
-	fi; \
-	echo "[ci.auxiliary_backend_suite.dispatch] repo=$$repo branch=$$branch exact_head=$$expected"; \
-	gh workflow run auxiliary_backend_suite.yml --ref "$$branch"; \
-	echo "[ci.auxiliary_backend_suite.dispatch] dispatched demo and acceptance suites for exact_head=$$expected"; \
 	'
 
 MAIN_FULL_RELEASE_EXPECTED_MAIN ?= $(EXPECTED_MAIN)
@@ -2052,21 +1989,15 @@ verify.contract.mechanism_impact.unit: guard.prod.forbid
 
 verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
 
-.PHONY: verify.configuration.fact_validity.orm
-verify.configuration.fact_validity.orm: guard.prod.forbid
-	@python3 scripts/ci/contract_mechanism_impact.py --configuration-test
-
 # Sole product-iteration proof: installation plus direct fact/contract reconciliation.
-.PHONY: verify.product.fact_closure.orm verify.configuration.database_facts
+.PHONY: verify.product.fact_closure.orm
 verify.product.fact_closure.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract
-
-verify.configuration.database_facts: verify.product.fact_closure.orm
+	@python3 scripts/ci/product_fact_closure_evidence.py run
 
 # The selection logic changed; verify its decisions without booting Odoo.
 .PHONY: verify.ci.precise_selection.unit
 verify.ci.precise_selection.unit: guard.prod.forbid
-	@PYTHONPATH=scripts/ci python3 -m unittest scripts/ci/test_backend_iteration_lanes.py scripts/ci/test_backend_suite_plan.py scripts/ci/test_ci_risk_classifier.py scripts/ci/test_contract_mechanism_impact.py scripts/ci/test_ci_risk_workflow_contract.py
+	@PYTHONPATH=scripts/ci python3 -m unittest scripts/ci/test_backend_suite_plan.py scripts/ci/test_ci_risk_classifier.py scripts/ci/test_contract_mechanism_impact.py scripts/ci/test_ci_risk_workflow_contract.py
 
 BACKEND_PLAN_BASE ?= $(shell git merge-base origin/main HEAD)
 BACKEND_PLAN_HEAD ?= $(shell git rev-parse HEAD)

@@ -64,11 +64,12 @@ class Classification:
     backend_test_paths: tuple[str, ...] = ()
     configuration_fact_scope: dict | None = None
     native_field_scope: dict | None = None
+    product_fact_only: bool = False
     generation_baseline_scope: dict | None = None
 
     @property
     def frontend_mode(self) -> str:
-        if self.configuration_fact_scope and self.lane != "RELEASE":
+        if self.product_fact_only and self.lane != "RELEASE":
             return "skip"
         if self.lane == "RELEASE":
             return "full"
@@ -91,7 +92,7 @@ class Classification:
     def professional_mode(self) -> str:
         if self.generation_baseline_scope and self.lane != "RELEASE":
             return "generation_baseline"
-        if self.configuration_fact_scope and self.lane != "RELEASE":
+        if self.product_fact_only and self.lane != "RELEASE":
             return "configuration"
         if self.lane in {"HIGH_RISK", "RELEASE"}:
             return "full"
@@ -108,7 +109,7 @@ class Classification:
     def orm_scopes(self) -> tuple[str, ...]:
         if not self.orm_required:
             return ()
-        if self.configuration_fact_scope and self.lane != "RELEASE":
+        if self.product_fact_only and self.lane != "RELEASE":
             return ()
         if self.lane != 'RELEASE':
             # PR plans own exact fact/changed-mechanism evidence. Filename
@@ -134,7 +135,14 @@ class Classification:
             "lane": self.lane,
             "python310_tools": " ".join(self.python310_tools),
             "generation_baseline_required": str(bool(self.generation_baseline_scope) and self.lane != "RELEASE").lower(),
-            "configuration_fact_only": str(bool(self.configuration_fact_scope) and self.lane != "RELEASE").lower(),
+            "configuration_fact_only": str(
+                self.product_fact_only
+                and bool(self.configuration_fact_scope)
+                and self.lane != "RELEASE"
+            ).lower(),
+            "product_fact_only": str(
+                self.product_fact_only and self.lane != "RELEASE"
+            ).lower(),
             "configuration_fact_scope_json": json.dumps(self.configuration_fact_scope, separators=(",", ":")),
             "native_field_scope_json": json.dumps(self.native_field_scope, separators=(",", ":")),
             "contract_mechanism_changed": str(self.frontend_contract_release_required).lower(),
@@ -445,10 +453,6 @@ verify.contract.mechanism_impact.unit: guard.prod.forbid
 	@PYTHONPATH=. python3 scripts/ci/test_contract_mechanism_impact.py
 
 verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
-
-.PHONY: verify.configuration.fact_validity.orm
-verify.configuration.fact_validity.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity
 """
 P4_ARTIFACT_DECLARATION = (
     '# CI checks the real CI output root; local tool verification uses its own writable worktree output.\n'
@@ -539,48 +543,95 @@ def classify(paths: Iterable[str], **kwargs) -> Classification:
             if not remaining.invalid_paths and not remaining.unknown_paths:
                 result = replace(result, backend_runtime_changed=remaining.backend_runtime_changed,
                                  reasons=(*result.reasons, 'proven_backend_test_inputs'))
+    product_closure = None
     configuration = None
-    if kwargs.get("event_name") == "pull_request" and result.lane != "RELEASE":
-        configuration = contract_mechanism_impact.native_configuration_scope(
-            paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""))
-    if configuration:
-        result = replace(result, orm_required=False, frontend_full_required=False,
-                         backend_changed=True, backend_runtime_changed=False)
-    field_declarations = None
     field_scope = None
+    product_fact_only = False
     if kwargs.get("event_name") == "pull_request" and result.lane != "RELEASE":
-        field_declarations = contract_mechanism_impact.native_model_field_declaration_only(
+        product_closure = contract_mechanism_impact.product_fact_closure_scope(
             paths,
             root=ROOT,
             base=kwargs.get("base", ""),
             head=kwargs.get("head", ""),
         )
-    if field_declarations:
-        result = replace(
-            result,
-            orm_required=False,
-            backend_changed=True,
-            backend_runtime_changed=False,
-            reasons=(*result.reasons, "native_model_field_declaration_only"),
-        )
-        field_scope = contract_mechanism_impact.native_model_field_scope(
-            paths,
-            root=ROOT,
-            base=kwargs.get("base", ""),
-            head=kwargs.get("head", ""),
-        )
-        if field_scope and field_scope.get("mapping_status") != "ready":
-            result = replace(
-                result,
-                reasons=(
-                    *result.reasons,
-                    "native_model_field_projection_mapping_required",
-                ),
+        if product_closure:
+            configuration = product_closure.get("configuration_fact_scope")
+            field_scope = product_closure.get("native_field_scope")
+            product_fact_only = (
+                (
+                    product_closure.get("product_fact_only") is True
+                    or (
+                        result.lane == "FAST"
+                        and "native_view_string_labels_only"
+                        in result.reasons
+                        and configuration is not None
+                    )
+                )
+                and not result.frontend_runtime_changed
+                and not result.backend_test_paths
+                and not product_closure.get("test_paths")
             )
+            if product_fact_only:
+                fact_reasons = [
+                    reason
+                    for reason, present in (
+                        (
+                            "native_configuration_fact_only",
+                            configuration is not None,
+                        ),
+                        (
+                            "native_model_field_declaration_only",
+                            field_scope is not None
+                            and field_scope.get("mapping_status") == "ready",
+                        ),
+                    )
+                    if present
+                ]
+                if (
+                    result.lane == "FAST"
+                    and "native_view_string_labels_only"
+                    in result.reasons
+                ):
+                    fact_reasons = []
+                    fact_only_reason = ()
+                else:
+                    fact_only_reason = ("product_fact_only",)
+                result = replace(
+                    result,
+                    orm_required=False,
+                    frontend_full_required=False,
+                    backend_changed=True,
+                    backend_runtime_changed=False,
+                    product_fact_only=True,
+                    reasons=(
+                        *result.reasons,
+                        *fact_reasons,
+                        *fact_only_reason,
+                    ),
+                )
+            else:
+                result = replace(
+                    result,
+                    product_fact_only=False,
+                    reasons=(
+                        *result.reasons,
+                        "product_fact_closure_with_residual_runtime",
+                    ),
+                )
+            if field_scope and field_scope.get("mapping_status") != "ready":
+                result = replace(
+                    result,
+                    product_fact_only=False,
+                    reasons=(
+                        *result.reasons,
+                        "native_model_field_projection_mapping_required",
+                    ),
+                )
     baseline = contract_mechanism_impact.reviewed_generation_baseline(
         root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", "")) if kwargs.get("event_name") == "pull_request" else None
     return replace(result, mechanism_impact=impact, backend_test_paths=test_paths,
                    configuration_fact_scope=configuration, native_field_scope=field_scope,
+                   product_fact_only=product_fact_only,
                    generation_baseline_scope=baseline)
 
 

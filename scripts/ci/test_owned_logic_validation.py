@@ -28,6 +28,19 @@ class OwnedLogicValidationTests(unittest.TestCase):
         )
         self.assertIn("verify.ui_contract.v2.revalidation.orm", backend)
         self.assertIn("verify.frontend.contract_v2_runtime_policy.unit", frontend)
+        offline_backend = validation.offline_targets("backend", payload=payload)
+        offline_frontend = validation.offline_targets("frontend", payload=payload)
+        offline_tooling = validation.offline_targets("tooling", payload=payload)
+        self.assertEqual(len(offline_backend), 8)
+        self.assertEqual(len(offline_frontend), 6)
+        self.assertEqual(len(offline_tooling), 3)
+        self.assertEqual(
+            set(offline_backend),
+            set(backend) - {
+                "verify.p0_contract_producer.p0a.descriptor_conformance",
+                "verify.ui_contract.v2.revalidation.orm",
+            },
+        )
         validation.validate_make_targets(payload)
 
     def test_every_change_category_has_owned_and_impact_responsibility(self) -> None:

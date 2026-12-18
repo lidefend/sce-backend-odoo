@@ -27,7 +27,6 @@ WORKFLOWS = (
     "public_guard.yml",
     "professional_quality_gate.yml",
     "frontend_release_gate.yml",
-    "merge_policy_gate.yml",
     "release_candidate_gate.yml",
 )
 RUN_FIELDS = (

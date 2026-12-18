@@ -593,9 +593,6 @@ class BackendRecipeScopeTests(unittest.TestCase):
             after + 'export CI_HOST_ARTIFACT_ROOT\n',
             after + 'shared:\n\t@echo $(CI_HOST_ARTIFACT_ROOT)\n',
             after.replace('verify.ci.scheduled_gates: guard', 'verify.ci.scheduled_gates: other'),
-            after.replace('MODULE=smart_construction_core', 'MODULE=smart_core'),
-            after.replace('TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity', 'TEST_TAGS=/smart_construction_core'),
-            after.replace('verify.configuration.fact_validity.orm: guard.prod.forbid', 'verify.configuration.fact_validity.orm:'),
             after + '\t@echo extra\n',
             after.replace('@new-all', '@$(eval SHARED := changed)'),
             after.replace('@new-all', '@$(shell echo changed)'),
@@ -606,9 +603,7 @@ class BackendRecipeScopeTests(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertFalse(ci_risk_classifier.verification_recipe_only(before, changed))
 
-    def test_combined_scope_binds_exact_git_and_backend_closure(self):
-        with patch.object(sys, "path", [str(Path(__file__).resolve().parent), *sys.path]):
-            import backend_iteration_lanes as lanes
+    def test_combined_scope_binds_exact_git_and_verification_recipe(self):
         before, after = self.verification_pair()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -622,14 +617,10 @@ class BackendRecipeScopeTests(unittest.TestCase):
             git('add', '.'); git('commit', '-qm', 'base'); base = git('rev-parse', 'HEAD')
             path.write_text(after); git('add', '.'); git('commit', '-qm', 'tools')
             head = git('rev-parse', 'HEAD')
-            with patch.object(ci_risk_classifier, 'ROOT', root), patch.object(lanes, 'ci_risk_classifier', ci_risk_classifier):
+            with patch.object(ci_risk_classifier, 'ROOT', root):
                 self.assertTrue(ci_risk_classifier.git_verification_recipe_only(base, head))
-                self.assertFalse(lanes.required_for_paths(['make/ci.mk'], base=base, head=head))
                 result = classify(['make/ci.mk'], event_name='pull_request', base=base, head=head)
                 self.assertEqual('skip', result.frontend_mode)
-                for runtime in ('scripts/test/test.sh', 'scripts/test/dependency_baseline.py',
-                                '.github/workflows/backend_test_suite.yml'):
-                    self.assertFalse(lanes.required_for_paths(['make/ci.mk', runtime], base=base, head=head))
                 path.write_text(after + 'SHARED := changed\n')
                 self.assertTrue(ci_risk_classifier.git_verification_recipe_only(base, head))
                 git('add', '.'); git('commit', '-qm', 'runtime')

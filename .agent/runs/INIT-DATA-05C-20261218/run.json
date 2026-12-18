@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "3cfdf15cb2862f4dfea7a88682a5f8ee755e7759",
+  "baseline_sha": "e9f78ab744ad0c5048cce1d4e55a035e48c01246",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/INIT-DATA-05C-20261218.yaml",
@@ -163,7 +163,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and push the smart_core scene declaration compatibility fix to PR #1286, then rerun required checks and all three exact-head backend suites.",
+  "next_exact_step": "Complete the governed main-sync merge for PR #1286, rerun affected validation on the exact merged head, push, and wait for all four required checks.",
   "id": "INIT-DATA-05C-20261218",
   "branch": "feature/init-data-05c-diagnosis-convergence-20261218",
   "status": "verification_pending",

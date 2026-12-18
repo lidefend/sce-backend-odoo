@@ -107,7 +107,7 @@ stop_heartbeat
         authorization = workflow['jobs']['professional_authorization']
         self.assertEqual(
             authorization['outputs']['tool_checks'],
-            '${{ steps.backend_impact.outputs.tool_checks }}',
+            '${{ steps.partition_tool_checks.outputs.tool_checks }}',
         )
         checks = workflow['jobs']['professional_quality_checks']
         self.assertEqual(checks['outputs']['tool_checks_ran'],
@@ -215,7 +215,7 @@ python3() {
         self.assertNotIn('continue-on-error', suite)
         self.assertIn('${{ matrix.index }}', suite['env']['COMPOSE_PROJECT_NAME'])
 
-    def test_ordinary_pr_uses_focused_scope_with_bounded_module_execution(self):
+    def test_explicit_diagnostics_do_not_replace_the_product_closure(self):
         workflow = yaml.safe_load(
             (ROOT / '.github/workflows/backend_test_suite.yml').read_text()
         )
@@ -224,21 +224,22 @@ python3() {
         )
         events = workflow.get('on', workflow.get(True))
         self.assertEqual(events['workflow_call']['inputs']['scope_mode']['default'], 'full')
-        self.assertEqual(events['workflow_call']['inputs']['suite']['default'], 'product')
-        self.assertEqual(
-            professional['jobs']['backend_impact_suite']['with']['suite'],
-            'product',
-        )
-        self.assertEqual(
-            professional['jobs']['backend_impact_suite']['with']['scope_mode'],
-            "focused",
+        self.assertEqual(events['workflow_call']['inputs']['suite']['default'], 'demo')
+        self.assertNotIn('backend_impact_suite', professional['jobs'])
+        self.assertNotIn(
+            'backend_iteration_lanes.py plan',
+            (ROOT / '.github/workflows/professional_quality_gate.yml').read_text(),
         )
         plan = workflow['jobs']['plan']
         self.assertEqual('${{ steps.scope.outputs.scope_mode }}', plan['outputs']['scope_mode'])
         self.assertEqual('${{ steps.scope.outputs.suite }}', plan['outputs']['suite'])
         scope = next(s for s in plan['steps'] if s.get('id') == 'scope')
         self.assertEqual("${{ inputs.scope_mode || 'full' }}", scope['env']['SCOPE_MODE'])
-        self.assertEqual("${{ inputs.suite || 'product' }}", scope['env']['SUITE_NAME'])
+        self.assertEqual("${{ inputs.suite || 'demo' }}", scope['env']['SUITE_NAME'])
+        self.assertEqual(
+            ['demo', 'acceptance'],
+            events['workflow_dispatch']['inputs']['suite']['options'],
+        )
         self.assertIn('--suite "${SUITE_NAME}"', scope['run'])
         self.assertIn('focused_args=(--focused)', scope['run'])
         self.assertIn('scope_mode=${plan_mode}', scope['run'])
@@ -290,40 +291,28 @@ python3() {
         )
 
     def test_auxiliary_suites_are_manual_diagnostics_not_release_evidence(self):
-        workflow = yaml.safe_load(
-            (ROOT / '.github/workflows/auxiliary_backend_suite.yml').read_text()
+        self.assertFalse(
+            (ROOT / '.github/workflows/auxiliary_backend_suite.yml').exists()
         )
-        events = workflow.get('on', workflow.get(True))
-        self.assertEqual(set(events), {'workflow_dispatch'})
-        self.assertEqual(set(workflow['jobs']), {'demo', 'acceptance'})
-        for name, suite in (('demo', 'demo'), ('acceptance', 'acceptance')):
-            job = workflow['jobs'][name]
-            self.assertEqual(job['uses'], './.github/workflows/backend_test_suite.yml')
-            self.assertEqual(job['with']['suite'], suite)
-            self.assertEqual(job['with']['scope_mode'], 'full')
-            self.assertEqual(job['with']['base_sha'], '')
-        product = yaml.safe_load(
-            (ROOT / '.github/workflows/professional_quality_gate.yml').read_text()
+        workflow = (ROOT / '.github/workflows/backend_test_suite.yml').read_text(
+            encoding='utf-8'
         )
-        self.assertEqual(
-            product['jobs']['backend_impact_suite']['with']['suite'],
-            'product',
-        )
-        release_condition = (
-            ROOT / 'scripts/ci/release_condition.py'
-        ).read_text(encoding='utf-8')
-        self.assertNotIn('auxiliary_backend_suite.yml', release_condition)
+        self.assertIn('options: [demo, acceptance]', workflow)
+        self.assertNotIn('options: [product, demo, acceptance]', workflow)
+        self.assertIn('product iterations use verify.product.fact_closure.orm', workflow)
         makefile = (ROOT / 'make/ci.mk').read_text(encoding='utf-8')
-        target = makefile.split('ci.auxiliary_backend_suite.dispatch:', 1)[1].split(
-            '\n.PHONY:',
-            1,
+        self.assertNotIn('ci.auxiliary_backend_suite.dispatch:', makefile)
+        target = makefile.split('ci.backend_test_suite.dispatch:', 1)[1].split(
+            '\n.PHONY:', 1
         )[0]
         for required in (
             'EXPECTED_HEAD',
             'git status --porcelain',
             'git ls-remote --heads origin',
             'gh pr view --json headRefOid',
-            'gh workflow run auxiliary_backend_suite.yml --ref',
+            'gh workflow run backend_test_suite.yml --ref',
+            'product iterations use verify.product.fact_closure.orm',
+            'case "$$suite" in demo|acceptance)',
         ):
             self.assertIn(required, target)
         backend = yaml.safe_load(
@@ -749,7 +738,7 @@ python3() {
         workflow = (ROOT / ".github/workflows/backend_test_suite.yml").read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn(
-            "run-name: backend_test_suite (${{ inputs.suite || 'product' }}) "
+            "run-name: backend_test_suite (${{ inputs.suite || 'demo' }}) "
             "${{ inputs.head_sha || github.sha }}",
             workflow,
         )
@@ -776,23 +765,21 @@ python3() {
             scope['run'],
         )
 
-    def test_backend_iteration_close_and_merge_gate_are_registered(self):
+    def test_historical_three_suite_close_is_retired(self):
         makefile = (ROOT / 'make/ci.mk').read_text(encoding='utf-8')
         codex = (ROOT / 'make/codex.mk').read_text(encoding='utf-8')
-        close = makefile.split('ci.backend.iteration.close:', 1)[1].split(
-            '\n.PHONY:', 1
-        )[0]
-        for required in (
-            'backend_iteration_lanes.py close',
-            '--expected-head',
-            '--timeout-seconds',
-            'BACKEND_ITERATION_RECEIPT',
-        ):
-            self.assertIn(required, close)
+        self.assertNotIn('ci.backend.iteration.close:', makefile)
+        self.assertNotIn('backend_iteration_lanes.py', makefile)
+        self.assertFalse(
+            (ROOT / 'scripts/ci/backend_iteration_lanes.py').exists()
+        )
+        self.assertFalse(
+            (ROOT / 'scripts/ci/test_backend_iteration_lanes.py').exists()
+        )
         merge = codex.split('pr.merge.preflight:', 1)[1].split(
             '\n.PHONY:', 1
         )[0]
-        self.assertIn(
+        self.assertNotIn(
             'backend_iteration_lanes.py verify-merge',
             merge,
         )
@@ -805,7 +792,7 @@ python3() {
         upload_plan = next(step for step in plan["steps"] if step.get("name") == "Upload stable execution plan")
         self.assertEqual(
             upload_plan["with"]["name"],
-            "backend-plan-${{ github.run_id }}-${{ inputs.suite || 'product' }}",
+            "backend-plan-${{ github.run_id }}-${{ inputs.suite || 'demo' }}",
         )
         self.assertTrue(upload_plan["with"]["overwrite"])
 

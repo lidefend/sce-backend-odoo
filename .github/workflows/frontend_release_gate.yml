@@ -65,7 +65,8 @@ jobs:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
       CI_PROJECT_NAME: sc-fe-release-${{ github.run_id }}-${{ github.run_attempt }}
-      CANDIDATE_REQUESTED: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
+      CANDIDATE_REQUESTED: ${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') }}
+      MAINLINE_RELEASE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'true' || 'false' }}
       PAYMENT_REQUEST_DIAGNOSTIC: ${{ (inputs.payment_request_diagnostic || inputs.native_payment_create_diagnostic || inputs.payment_phase_diagnostic) && '1' || '0' }}
       SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE: ${{ inputs.native_payment_create_diagnostic && '1' || '0' }}
       DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC: ${{ inputs.payment_phase_diagnostic && '1' || '0' }}
@@ -131,7 +132,10 @@ jobs:
           fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
-          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
+          if [ "${MAINLINE_RELEASE:-false}" = "true" ]; then
+            mode='mainline_release'
+            contract_diagnostic='false'
+          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
             [ "${CANDIDATE_REQUESTED}" = "true" ]; then
             mode='full'
           elif [ "${CANDIDATE_REQUESTED}" != "true" ] && [ "${mode}" = "full" ]; then
@@ -311,6 +315,11 @@ jobs:
           path: ${{ runner.temp }}/owned-logic-frontend-plan.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Run mainline frontend build
+        id: mainline_build
+        if: steps.effective_lane.outputs.frontend_mode == 'mainline_release'
+        run: pnpm -C frontend/apps/web build
 
       - name: Run standard frontend checks in parallel
         id: standard
@@ -531,6 +540,7 @@ jobs:
           RUN_CONTRACT_DIAGNOSTIC: ${{ steps.effective_lane.outputs.run_contract_diagnostic }}
           PAYMENT_REQUEST_DIAGNOSTIC: ${{ env.PAYMENT_REQUEST_DIAGNOSTIC }}
           STANDARD_OUTCOME: ${{ steps.standard.outcome }}
+          MAINLINE_BUILD_OUTCOME: ${{ steps.mainline_build.outcome }}
           OWNED_LOGIC_OUTCOME: ${{ steps.owned_logic_baseline.outcome }}
           PAYMENT_REQUEST_DIAGNOSTIC_OUTCOME: ${{ steps.payment_request_diagnostic.outcome }}
           RISK_LANE: ${{ steps.risk.outputs.lane }}
@@ -540,6 +550,8 @@ jobs:
           test "${OWNED_LOGIC_OUTCOME}" = success
           if [ "${FRONTEND_MODE}" = "standard" ]; then
             test "${STANDARD_OUTCOME}" = "success"
+          elif [ "${FRONTEND_MODE}" = "mainline_release" ]; then
+            test "${MAINLINE_BUILD_OUTCOME}" = "success"
           elif [ "${FRONTEND_MODE}" = "skip" ]; then
             :
           else

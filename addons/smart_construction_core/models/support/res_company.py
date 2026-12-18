@@ -63,6 +63,11 @@ class ResCompany(models.Model):
                 raise AccessError(_("企业初始化仅允许维护企业基本资料。"))
             if any(company != self.env.company for company in self):
                 raise AccessError(_("只能维护当前公司的企业资料，请先切换公司。"))
+            # Odoo stores several company profile fields on the company partner.
+            # The business-configuration role owns this bounded profile update,
+            # but not a general partner-management ACL. Complete the already
+            # authorized company write in the same command scope.
+            return super(ResCompany, self.sudo()).write(vals)
         parameter_fields = {
             "sc_default_payment_terms", "sc_cost_from_account_move",
             "sc_cost_from_purchase", "sc_cost_from_stock",

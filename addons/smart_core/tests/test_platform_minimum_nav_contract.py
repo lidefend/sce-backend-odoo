@@ -74,6 +74,10 @@ def _install_stubs():
         native_config_delivery_groups=lambda *args, **kwargs: [],
     )
     _install_module(
+        "odoo.addons.smart_core.delivery.scene_identity",
+        native_delegate_scene_key=lambda **kwargs: "entry.test.scene",
+    )
+    _install_module(
         "odoo.addons.smart_core.security.platform_admin",
         user_is_platform_control_admin=lambda user, **_kwargs: False,
         can_discover_platform_capabilities=lambda user: False,
