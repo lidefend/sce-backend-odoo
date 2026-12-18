@@ -1,0 +1,131 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8ba263c31ad27e79d7a005eda9573e46cec50875",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/context.yaml",
+    ".agent/goals/MAIN-RELEASE-CORE-20261218.yaml",
+    ".agent/runs/MAIN-RELEASE-CORE-20261218/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    ".github/workflows/frontend_release_gate.yml",
+    ".github/workflows/merge_policy_gate.yml",
+    ".github/workflows/release_candidate_gate.yml",
+    ".github/workflows/auxiliary_backend_suite.yml",
+    ".github/workflows/backend_test_suite.yml",
+    "addons/smart_core/tests/native_model_field_reconciliation.py",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_configuration_fact_validity.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "config/ci/path_ownership_v1.json",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/codex_execution_allowlist.md",
+    "docs/ops/codex_workspace_execution_rules.md",
+    "docs/ops/dual_lane_fast_iteration_v1.md",
+    "docs/ops/iteration_validation_responsibility_v1.md",
+    "docs/ops/iterations/main_release_core_20261218.md",
+    "docs/ops/validation_delivery_protocol.md",
+    "make/ci.mk",
+    "make/codex.mk",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/main_full_release_dispatch.py",
+    "scripts/ci/main_full_release_evidence.py",
+    "scripts/ci/owned_logic_validation_plan.py",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/release_condition.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
+    "scripts/ci/test_backend_impact_plan.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/ci/test_ci_risk_classifier.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ci/test_main_full_release_dispatch.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ci/test_owned_logic_validation.py",
+    "scripts/ci/test_owned_logic_validation_plan.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
+    "scripts/ci/test_release_candidate_gate.py",
+    "scripts/ci/test_release_condition.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_validation_delivery_plan.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/github_actions_security_guard.py",
+    "scripts/verify/test_github_actions_security_guard.py"
+    ,"scripts/ops/owned_logic_validation.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing governed P4 tests plus disposable worktree-scoped local.test; no persistent database, service or deployment mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate affected P4 scheduling, product-fact evidence and the sole installed-fact reconciliation in disposable local.test."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P4 candidate against current main and the protected PR gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The converged mainline release qualifier runs after this P4 carrier is integrated; PR checks cannot substitute for that post-merge observation."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "This task changes CI release mechanics only; the shared contract flag stays schema-complete while the existing owned-logic channel plan determines affected targets."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "release_contracts": {
+      "target": "verify.ci.scheduled_gates",
+      "inputs": [
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/release_candidate_gate.yml",
+        "make/ci.mk",
+        "scripts/ci/main_full_release_dispatch.py",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/release_condition.py",
+        "scripts/ci/test_main_full_release_dispatch.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
+        "scripts/ci/test_release_candidate_gate.py",
+        "scripts/ci/test_release_condition.py",
+        "scripts/ci/select_authoritative_workflow_run.py",
+        "scripts/ops/owned_logic_validation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and push the validated TEST-CLOSE-R3 candidate to PR #1288, wait for exact-head required checks, then request independent final review.",
+  "id": "MAIN-RELEASE-CORE-20261218",
+  "branch": "fix/main-release-core-20261218",
+  "status": "verification_pending",
+  "goal": ".agent/goals/MAIN-RELEASE-CORE-20261218.yaml",
+  "record": "docs/ops/iterations/main_release_core_20261218.md"
+}

@@ -619,7 +619,6 @@ DELIVERY_MERGE_PREFLIGHT_REPORT ?= .runtime/validation-delivery/merge-preflight.
 pr.merge.preflight: guard.prod.forbid
 	@case "$(PR_STACK)" in 0|1) ;; *) echo "[DENY] pr.merge.preflight: PR_STACK must be 0 or 1"; exit 2 ;; esac
 	@python3 scripts/ops/validation_delivery_plan.py --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --expected-base "$(PR_BASE)" --manifest "$(ACCEPTANCE_EVOLUTION_EVIDENCE)" --output "$(DELIVERY_MERGE_PREFLIGHT_REPORT)" --require-ready
-	@$(if $(filter 1,$(PR_STACK)),echo "[pr.merge.preflight] stack=1 base=$(PR_BASE): backend main closure not applicable",python3 scripts/ci/backend_iteration_lanes.py verify-merge --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --receipt "$(BACKEND_ITERATION_RECEIPT)")
 
 # Read-only preparation: existing affected evidence/identity and live
 # PR readiness checks. Never route this name to pr.merge.prep (remote POST).
@@ -633,7 +632,6 @@ pr.merge.prepare: pr.merge.preflight
 pr.merge: guard.prod.forbid pr.merge.preflight
 	@python3 scripts/ops/integration_cycle.py merge-readiness --pr "$(PR)" $(if $(filter 1,$(PR_STACK)),--stack --expected-base "$(PR_BASE)",)
 	@python3 scripts/ops/validation_delivery_plan.py --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --expected-base "$(PR_BASE)" --manifest "$(ACCEPTANCE_EVOLUTION_EVIDENCE)" --output "$(DELIVERY_MERGE_PREFLIGHT_REPORT)" --verify-pr-identity
-	@$(if $(filter 1,$(PR_STACK)),echo "[pr.merge] stack=1 base=$(PR_BASE): backend main closure not applicable",python3 scripts/ci/backend_iteration_lanes.py verify-merge --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --receipt "$(BACKEND_ITERATION_RECEIPT)")
 	@bash -c '\
 	set -euo pipefail; \
 	BR="$$(git rev-parse --abbrev-ref HEAD)"; \

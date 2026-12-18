@@ -397,46 +397,19 @@ def test_input(payload=(ROOT / "docs" / "default.json").read_text()):
                 plan = planner.select(paths, planner.snapshot(base), planner.snapshot(head))
             self.assertEqual(plan['modules'], ['consumer', 'new'])
 
-    def test_required_check_executes_failure_truth_table(self):
+    def test_product_changes_use_one_fact_closure_and_no_candidate_full_job(self):
         text = (planner.ROOT / '.github/workflows/professional_quality_gate.yml').read_text()
-        block = text.split('- name: Enforce affected backend execution', 1)[1].split('- name:', 1)[0]
-        script = textwrap.dedent(block.split('run: |', 1)[1])
-        for event, runtime, configuration, required, result, expected in (
-            ('pull_request', 'false', 'false', 'true', 'skipped', 0),
-            ('pull_request', 'false', 'false', 'false', 'skipped', 0),
-            ('pull_request', 'false', 'false', 'false', 'success', 1),
-            ('pull_request', 'true', 'false', 'true', 'success', 0),
-            ('pull_request', 'true', 'false', 'true', 'failure', 1),
-            ('pull_request', 'true', 'false', 'true', 'cancelled', 1),
-            ('pull_request', 'true', 'false', 'true', 'skipped', 1),
-            ('pull_request', 'true', 'true', 'true', 'skipped', 0),
-            ('pull_request', 'false', 'false', '', 'skipped', 1),
-            ('schedule', 'true', 'false', 'false', 'skipped', 0),
-            ('schedule', 'true', 'false', 'false', 'success', 1),
-            ('workflow_dispatch', 'true', 'false', 'false', 'skipped', 0),
-            ('workflow_dispatch', 'true', 'false', 'false', 'failure', 1),
-        ):
-            with self.subTest(
-                event=event,
-                runtime=runtime,
-                configuration=configuration,
-                required=required,
-                result=result,
-            ):
-                outcome = subprocess.run(['bash', '-c', script], env={**os.environ,
-                    'AUTHORIZATION_RESULT': 'success',
-                    'BACKEND_RUNTIME_CHANGED': runtime,
-                    'CONFIGURATION_FACT_ONLY': configuration,
-                    'IMPACT_REQUIRED': required, 'IMPACT_RESULT': result,
-                    'EVENT_NAME': event})
-                self.assertEqual(outcome.returncode, expected)
-        unauthorized = subprocess.run(['bash', '-c', script], env={**os.environ,
-            'AUTHORIZATION_RESULT': 'failure',
-            'BACKEND_RUNTIME_CHANGED': 'false',
-            'CONFIGURATION_FACT_ONLY': 'false',
-            'IMPACT_REQUIRED': '', 'IMPACT_RESULT': 'skipped',
-            'EVENT_NAME': 'pull_request'})
-        self.assertEqual(1, unauthorized.returncode)
+        self.assertNotIn('backend_impact_suite', text)
+        self.assertNotIn('Enforce affected backend execution', text)
+        self.assertNotIn('backend_iteration_lanes.py plan', text)
+        self.assertIn(
+            'make --no-print-directory verify.product.fact_closure.orm',
+            text,
+        )
+        self.assertIn(
+            'PRODUCT_FACT_CLOSURE_REQUIRED',
+            text,
+        )
 
     def test_control_plane_tool_checks_are_enforced_by_final_gate(self):
         text = (planner.ROOT / '.github/workflows/professional_quality_gate.yml').read_text()
@@ -488,18 +461,16 @@ def test_input(payload=(ROOT / "docs" / "default.json").read_text()):
         text = (planner.ROOT / '.github/workflows/professional_quality_gate.yml').read_text()
         job = text.split('  professional_quality_gate:\n', 1)[1]
         self.assertIn(
-            'needs: [professional_authorization, owned_logic_checks, contract_checks, backend_impact_suite, professional_quality_checks, python310_runtime_compatibility]',
+            'needs: [professional_authorization, owned_logic_checks, contract_checks, professional_quality_checks, python310_runtime_compatibility]',
             job,
         )
         self.assertIn('always() &&', job)
         condition = job.split('runs-on:', 1)[0]
         self.assertNotIn("needs.professional_authorization.result == 'success'", condition)
-        self.assertIn('test "${AUTHORIZATION_RESULT}" = success', job)
-        self.assertIn('test "${IMPACT_REQUIRED}" = true || test "${IMPACT_REQUIRED}" = false', job)
-        self.assertIn('test "${IMPACT_RESULT}" = success', job)
-        self.assertIn('test "${IMPACT_RESULT}" = skipped', job)
         self.assertIn('Enforce owned-logic validation', job)
         self.assertIn('Enforce contract-only execution', job)
+        self.assertIn('PRODUCT_FACT_ONLY', job)
+        self.assertNotIn('backend_impact_suite', text)
         suite = (planner.ROOT / '.github/workflows/backend_test_suite.yml').read_text()
         self.assertIn('workflow_call:', suite)
         self.assertIn('--base "${IMPACT_BASE}"', suite)

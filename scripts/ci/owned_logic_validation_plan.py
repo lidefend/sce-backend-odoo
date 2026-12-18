@@ -16,7 +16,7 @@ from scripts.ci.contract_mechanism_impact import (
     assert_product_fact_closure_selectors,
     product_fact_closure_scope,
 )
-from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
+from scripts.ops.owned_logic_validation import load_baseline, offline_targets
 
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -42,10 +42,7 @@ def build_plan(*, base: str, head: str, channel: str, root: Path = ROOT) -> dict
     if current != head:
         raise ValueError("planned head differs from checked-out HEAD")
     baseline = load_baseline()
-    target_list = [
-        target for target in baseline_targets(channel)
-        if baseline["target_contracts"][target]["kind"] != "runtime"
-    ]
+    target_list = offline_targets(channel, payload=baseline)
     if not target_list:
         raise ValueError("owned-logic channel has no offline validation target")
     if any(
@@ -101,6 +98,39 @@ def main() -> int:
         with Path(args.github_output).open("a", encoding="utf-8") as handle:
             handle.write(f"owned_logic_targets_json={flat}\n")
             handle.write(f"owned_logic_plan_sha256={plan['plan_sha256']}\n")
+            closure = plan.get("product_fact_closure") or {}
+            configuration_scope = closure.get("configuration_fact_scope")
+            native_field_scope = closure.get("native_field_scope")
+            handle.write(
+                "configuration_fact_scope_json="
+                + json.dumps(
+                    configuration_scope,
+                    ensure_ascii=True,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+                + "\n"
+            )
+            handle.write(
+                "native_field_scope_json="
+                + json.dumps(
+                    native_field_scope,
+                    ensure_ascii=True,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+                + "\n"
+            )
+            handle.write(
+                "product_fact_only="
+                + str(closure.get("product_fact_only") is True).lower()
+                + "\n"
+            )
+            handle.write(
+                "product_fact_closure_required="
+                + ("true" if closure else "false")
+                + "\n"
+            )
     print(json.dumps(plan, indent=2, sort_keys=True))
     return 0
 

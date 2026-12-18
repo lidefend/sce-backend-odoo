@@ -569,7 +569,15 @@ RULES = (
         "frontend/apps/web/scripts/relation_quick_create_test.ts",
     ), ("verify.frontend.relation_quick_create.unit",), exact_paths=True),
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
-    Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
+    Rule((
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+    ), ("verify.contract.mechanism_impact.unit",)),
+    Rule((
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
+    ), ("verify.ci.workflow.contract",)),
     Rule((
         "addons/smart_core/core/contract_content_extensions.py",
         "addons/smart_core/core/contract_source_extensions.py",
@@ -2332,7 +2340,6 @@ RULES = (
         "scripts/ci/test_backend_iteration_lanes.py",
         "scripts/ci/test_backend_test_suite_dispatch_contract.py",
     ), (
-        "verify.backend_iteration_lanes.unit",
         "verify.ci.workflow.contract",
     )),
     Rule((
@@ -5223,6 +5230,46 @@ def select_targets(paths: list[str]) -> list[str]:
     return targets
 
 
+def product_fact_closure_scope_for_iteration(
+    paths: list[str],
+    *,
+    root: Path = ROOT,
+    source_head: str = "WORKTREE",
+) -> dict | None:
+    """Resolve one exact product-fact scope for planning and execution."""
+    base = ""
+    scoped_paths = paths
+    try:
+        selected = resolve_run(root)
+        if selected is not None:
+            base = selected[1]["baseline_sha"]
+            complete = (
+                _paths_since(root, base)
+                if source_head == "WORKTREE"
+                else _git_paths(
+                    root,
+                    "diff",
+                    "--name-only",
+                    "--no-renames",
+                    "-z",
+                    base,
+                    source_head,
+                )
+            )
+            scoped_paths = complete if set(paths).issubset(complete) else paths
+    except (RunError, ValueError, OSError, subprocess.CalledProcessError):
+        pass
+    try:
+        return contract_mechanism_impact.product_fact_closure_scope(
+            scoped_paths,
+            root=root,
+            base=base,
+            head=source_head,
+        )
+    except (ValueError, OSError, subprocess.CalledProcessError):
+        return None
+
+
 def product_fact_closure_targets_for_iteration(
     paths: list[str],
     *,
@@ -5230,33 +5277,37 @@ def product_fact_closure_targets_for_iteration(
     source_head: str = "WORKTREE",
 ) -> list[str] | None:
     """Return the sole product iteration gate when a product path changed."""
-    scope = contract_mechanism_impact.product_fact_closure_scope(
+    scope = product_fact_closure_scope_for_iteration(
         paths,
         root=root,
-        head=source_head,
+        source_head=source_head,
     )
     return [scope["target"]] if scope else None
 
 
 def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
     root = ROOT if root is None else root
-    if not any(p == "addons/smart_construction_core/__manifest__.py" or re.fullmatch(r"addons/smart_construction_core/(views|data|security)/.+\.(?:xml|json|csv)", p) for p in paths):
-        return None
-    try:
-        selected = resolve_run(root)
-        if selected is None:
-            return None
-        base = selected[1]["baseline_sha"]
-        if source_head == "WORKTREE":
-            complete_paths = _paths_since(root, base)
-        else:
-            complete_paths = _git_paths(root, "diff", "--name-only", "--no-renames", "-z", base, source_head)
-        if not set(paths).issubset(complete_paths):
-            return None
-        return contract_mechanism_impact.native_configuration_scope(
-            complete_paths, root=root, base=base, head=source_head)
-    except (RunError, ValueError, OSError, subprocess.CalledProcessError):
-        return None
+    scope = product_fact_closure_scope_for_iteration(
+        paths,
+        root=root,
+        source_head=source_head,
+    )
+    return scope.get("configuration_fact_scope") if scope else None
+
+
+def native_field_scope_for_iteration(
+    paths,
+    *,
+    root=None,
+    source_head="WORKTREE",
+):
+    root = ROOT if root is None else root
+    scope = product_fact_closure_scope_for_iteration(
+        paths,
+        root=root,
+        source_head=source_head,
+    )
+    return scope.get("native_field_scope") if scope else None
 
 
 def generation_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
@@ -5314,33 +5365,68 @@ def generation_iteration_targets(paths):
 
 
 _CONFIGURATION_SCOPE_UNSET = object()
+_PRODUCT_FACT_SCOPE_UNSET = object()
 
 
 def iteration_path_targets(paths, *, source_head="WORKTREE", root=ROOT):
     # One frozen configuration decision per plan, not one Git/XML scan per path.
+    product_fact_scope = product_fact_closure_scope_for_iteration(
+        paths,
+        root=root,
+        source_head=source_head,
+    )
     scope = configuration_scope_for_iteration(paths, source_head=source_head)
     generation = generation_scope_for_iteration(paths, source_head=source_head)
     return {path: set(select_iteration_targets([path], source_head=source_head, root=root,
-                                              configuration_scope=scope, generation_scope=generation)) for path in paths}
+                                              configuration_scope=scope,
+                                              generation_scope=generation,
+                                              product_fact_scope=(
+                                                  product_fact_scope
+                                                  if product_fact_scope
+                                                  and path in product_fact_scope.get("paths", [])
+                                                  else None
+                                              ))) for path in paths}
 
 
 def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
                              root: Path = ROOT,
                              configuration_scope=_CONFIGURATION_SCOPE_UNSET,
-                             generation_scope=_CONFIGURATION_SCOPE_UNSET) -> list[str]:
+                             generation_scope=_CONFIGURATION_SCOPE_UNSET,
+                             product_fact_scope=_PRODUCT_FACT_SCOPE_UNSET) -> list[str]:
     """Select affected checks for a local iteration.
 
     Tests with a focused ORM owner keep that owner. Bare test files otherwise
     run only their changed classes. A production change in the same module
     retains the owning-module baseline.
     """
-    closure = product_fact_closure_targets_for_iteration(
-        paths,
-        root=root,
-        source_head=source_head,
+    closure = (
+        product_fact_closure_scope_for_iteration(
+            paths,
+            root=root,
+            source_head=source_head,
+        )
+        if product_fact_scope is _PRODUCT_FACT_SCOPE_UNSET
+        else product_fact_scope
     )
     if closure:
-        return closure
+        selected = {
+            target
+            for target in select_targets(paths)
+            if not (
+                target.endswith(".orm")
+                or ".module_baseline" in target
+                or target == "verify.changed_tests.orm"
+            )
+        }
+        selected.add(closure["target"])
+        if any(is_registry_audit_input(path) for path in paths):
+            selected.add(REGISTRY_AUDIT_TARGET)
+        if any(
+            path.replace("\\", "/").startswith(VERIFICATION_SURFACE_PREFIXES)
+            for path in paths
+        ):
+            selected.add(LANE_COVERAGE_TARGET)
+        return sorted(selected)
     generation = (generation_scope_for_iteration(paths, root=root, source_head=source_head)
                   if generation_scope is _CONFIGURATION_SCOPE_UNSET else generation_scope)
     if generation:
@@ -6167,9 +6253,16 @@ def selected_iteration_targets(
     *,
     root: Path = ROOT,
 ) -> set[str]:
-    closure = product_fact_closure_targets_for_iteration(paths, root=root)
-    if closure:
-        return set(closure)
+    product_scope = product_fact_closure_scope_for_iteration(
+        paths,
+        root=root,
+    )
+    if product_scope:
+        return set(select_iteration_targets(
+            paths,
+            root=root,
+            product_fact_scope=product_scope,
+        ))
     included = validation_inclusion_targets(run)
     selected = set(select_iteration_targets(paths, root=root))
     if included is not None:
@@ -6217,11 +6310,18 @@ def print_plan(
     included_targets: set[str] | None = None,
 ) -> int:
     excluded_targets = excluded_targets or set()
-    closure_targets = product_fact_closure_targets_for_iteration(
+    product_scope = product_fact_closure_scope_for_iteration(
         paths,
         root=root,
     )
-    full_affected = set(select_iteration_targets(paths, root=root))
+    closure_targets = (
+        [product_scope["target"]] if product_scope else None
+    )
+    full_affected = set(select_iteration_targets(
+        paths,
+        root=root,
+        product_fact_scope=product_scope,
+    ))
     if included_targets is not None and not closure_targets:
         full_affected |= set(included_targets)
     full_affected -= excluded_targets
@@ -6280,7 +6380,28 @@ def print_plan(
         "requiredTargets": sorted(required_targets),
         "deferredRemoteTargets": sorted(deferred_remote),
         "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_baseline_sha, head="WORKTREE"),
-        "configurationFactScope": configuration_scope_for_iteration(paths),
+        "productFactScope": (
+            {
+                "target": product_scope["target"],
+                "scopeSha256": product_scope["scope_sha256"],
+                "residualRuntimePaths": product_scope[
+                    "residual_runtime_paths"
+                ],
+                "productFactOnly": product_scope["product_fact_only"],
+            }
+            if product_scope
+            else None
+        ),
+        "configurationFactScope": (
+            product_scope.get("configuration_fact_scope")
+            if product_scope
+            else None
+        ),
+        "nativeFieldScope": (
+            product_scope.get("native_field_scope")
+            if product_scope
+            else None
+        ),
         "generationBaselineScope": generation_scope_for_iteration(paths),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": sorted(channel_affected),
@@ -6731,8 +6852,15 @@ def completed_make_prerequisites(root: Path, target: str, completed: dict[str, d
     return sorted(candidates - unsafe)
 
 
-def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prerequisites: list[str] | None = None,
-                     make_variables: dict[str, str] | None = None) -> dict:
+def _run_make_target(
+    target: str,
+    root: Path,
+    log_path: Path,
+    *,
+    satisfied_prerequisites: list[str] | None = None,
+    make_variables: dict[str, str] | None = None,
+    environment: dict[str, str] | None = None,
+) -> dict:
     # Make recipes must propagate each unexpected runner/pipeline failure.
     # Command-line assignments also reach recursive Make; do not inspect log
     # words because explicitly handled negative tests may legitimately fail.
@@ -6753,7 +6881,11 @@ def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prere
         # Incremental ORM targets share the profile-selected schema-bound test
         # template and clone a fresh database per target. A caller may select a
         # declared superset module; otherwise bundle is the narrow default.
-        env = dict(os.environ, LOCAL_TEST_REUSE_DATABASE="1")
+        env = dict(
+            os.environ,
+            LOCAL_TEST_REUSE_DATABASE="1",
+            **(environment or {}),
+        )
         if not str(env.get("LOCAL_TEST_TEMPLATE_MODULE") or "").strip():
             env["LOCAL_TEST_TEMPLATE_MODULE"] = "smart_construction_bundle"
         result = subprocess.run(
@@ -6960,8 +7092,21 @@ def execute_targets(
     verify_unified_candidate()
     paths = sorted(set(paths))
     excluded_targets = excluded_targets or set()
+    product_scope = product_fact_closure_scope_for_iteration(
+        paths,
+        root=root,
+    )
     full_affected = [
-        target for target in (select_iteration_targets(paths, root=root) if prepared_targets is None else prepared_targets)
+        target
+        for target in (
+            select_iteration_targets(
+                paths,
+                root=root,
+                product_fact_scope=product_scope,
+            )
+            if prepared_targets is None
+            else prepared_targets
+        )
         if target not in excluded_targets
     ]
     unified_targets = set((unified_consumption or {}).get("targets", []))
@@ -7001,6 +7146,11 @@ def execute_targets(
     reusable = sorted(
         (set(required_targets) & (reusable_targets or set())) - set(blocked)
     )
+    if product_scope and product_scope["target"] in reusable:
+        reusable = [
+            target for target in reusable
+            if target != product_scope["target"]
+        ]
     reusable_results = {
         target: dict(row)
         for target, row in (reusable_results or {}).items()
@@ -7074,7 +7224,28 @@ def execute_targets(
         },
         "deferredRemoteTargets": sorted(deferred_remote),
         "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_checkpoint_sha, head="WORKTREE"),
-        "configurationFactScope": configuration_scope_for_iteration(paths, root=root),
+        "productFactScope": (
+            {
+                "target": product_scope["target"],
+                "scopeSha256": product_scope["scope_sha256"],
+                "residualRuntimePaths": product_scope[
+                    "residual_runtime_paths"
+                ],
+                "productFactOnly": product_scope["product_fact_only"],
+            }
+            if product_scope
+            else None
+        ),
+        "configurationFactScope": (
+            product_scope.get("configuration_fact_scope")
+            if product_scope
+            else None
+        ),
+        "nativeFieldScope": (
+            product_scope.get("native_field_scope")
+            if product_scope
+            else None
+        ),
         "generationBaselineScope": generation_scope_for_iteration(paths, root=root),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": channel_affected,
@@ -7242,6 +7413,17 @@ def execute_targets(
             run_id=None if channel == CHANNEL_ALL else run_id,
         )
     )
+    if source_receipt is not None and product_scope:
+        source_payload = json.loads(
+            source_receipt.read_text(encoding="utf-8")
+        )
+        if (
+            (source_payload.get("productFactScope") or {}).get(
+                "scopeSha256"
+            )
+            != product_scope["scope_sha256"]
+        ):
+            source_receipt = None
     resume_receipt, _, carried_results = (
         resumable_receipt_results(
             root,
@@ -7259,6 +7441,11 @@ def execute_targets(
             target: row
             for target, row in carried_results.items()
             if target not in (non_reusable_targets or set())
+            and (
+                not product_scope
+                or target != product_scope["target"]
+                or row.get("scopeSha256") == product_scope["scope_sha256"]
+            )
         }
     receipt_directory = _execution_directory(root, receipt_dir)
     if source_receipt is not None:
@@ -7347,15 +7534,68 @@ def execute_targets(
         variables = next((check.get("make_variables", {})
                           for check in (unified_consumption or {}).get("checks", [])
                           if check["target"] == target), {})
+        target_environment = {}
+        if product_scope and target == product_scope["target"]:
+            target_environment = {
+                "SC_CONFIGURATION_FACT_SCOPE": json.dumps(
+                    product_scope.get("configuration_fact_scope"),
+                    ensure_ascii=True,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ),
+                "SC_NATIVE_FIELD_SCOPE": json.dumps(
+                    product_scope.get("native_field_scope"),
+                    ensure_ascii=True,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ),
+            }
         if variables:
             # A prerequisite executed under another Make variable context is
             # not certified for this invocation, even within the same process.
             satisfied = []
             result = _run_make_target(target, root, log_path, satisfied_prerequisites=satisfied,
-                                      make_variables=variables)
+                                      make_variables=variables,
+                                      **( {"environment": target_environment} if target_environment else {} ))
         else:
-            result = (_run_make_target(target, root, log_path, satisfied_prerequisites=satisfied)
-                      if satisfied else _run_make_target(target, root, log_path))
+            target_kwargs = (
+                {"environment": target_environment}
+                if target_environment
+                else {}
+            )
+            result = (
+                _run_make_target(
+                    target,
+                    root,
+                    log_path,
+                    satisfied_prerequisites=satisfied,
+                    **target_kwargs,
+                )
+                if satisfied
+                else _run_make_target(
+                    target,
+                    root,
+                    log_path,
+                    **target_kwargs,
+                )
+            )
+        if (
+            product_scope
+            and target == product_scope["target"]
+            and result["status"] == "passed"
+        ):
+            observed = re.findall(
+                r"\[product\.fact\.closure\] VERIFIED "
+                r"selector=\S+ scope_sha256=([0-9a-f]{64})",
+                log_path.read_text(encoding="utf-8"),
+            )
+            if observed != [product_scope["scope_sha256"]]:
+                result["status"] = "failed"
+                result["reason"] = (
+                    "product fact closure scope differs from plan"
+                )
+            else:
+                result["scopeSha256"] = product_scope["scope_sha256"]
         if satisfied:
             result["satisfiedPrerequisites"] = satisfied
             result["prerequisiteEvidence"] = {name: {
