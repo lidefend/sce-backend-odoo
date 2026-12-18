@@ -4,13 +4,13 @@
   "counts": {
     "odoo_tags": 253,
     "gated": 5,
-    "on_demand": 126,
-    "unwired": 122,
+    "on_demand": 124,
+    "unwired": 124,
     "odoo_tag_declarations": 503,
     "gated_declarations": 111,
     "uncovered_declarations": 392,
-    "ci_unit_scripts": 32,
-    "ci_unit_scripts_wired": 32,
+    "ci_unit_scripts": 31,
+    "ci_unit_scripts_wired": 31,
     "ci_unit_scripts_unwired": 0
   },
   "odoo_tags": [
@@ -1119,17 +1119,14 @@
     },
     {
       "group": "configuration_fact_validity",
-      "status": "on-demand",
+      "status": "unwired",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_configuration_fact_validity.py"
       ],
       "owner": "construction-product",
-      "evidence": [
-        "scripts/ci/ci_risk_classifier.py :: /TestConfigurationFactValidity (class selection)",
-        "scripts/ci/test_ci_risk_classifier.py :: /TestConfigurationFactValidity (class selection)"
-      ],
+      "evidence": [],
       "disposition": "class-selected"
     },
     {
@@ -1937,16 +1934,14 @@
     },
     {
       "group": "native_model_field_projection_evidence",
-      "status": "on-demand",
+      "status": "unwired",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py"
       ],
       "owner": "platform-team",
-      "evidence": [
-        "scripts/ci/test_contract_mechanism_impact.py :: /TestNativeModelFieldProjectionEvidence (class selection)"
-      ],
+      "evidence": [],
       "disposition": "class-selected"
     },
     {
@@ -3561,19 +3556,6 @@
       "declarations": 1,
       "files": [
         "scripts/ci/test_backend_impact_plan.py"
-      ],
-      "owner": "platform-team",
-      "evidence": [
-        "make/ci.mk"
-      ]
-    },
-    {
-      "group": "scripts/ci/test_backend_iteration_lanes.py",
-      "status": "gated",
-      "kind": "ci_unit_script",
-      "declarations": 1,
-      "files": [
-        "scripts/ci/test_backend_iteration_lanes.py"
       ],
       "owner": "platform-team",
       "evidence": [

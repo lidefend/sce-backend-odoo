@@ -24,13 +24,15 @@ try:
     from scripts.ci import backend_test_receipt as receipts
     from scripts.ci.release_condition import build_condition
     from scripts.ci.select_authoritative_workflow_run import select_latest_run
-    from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
+    from scripts.dev import local_test_runner
+    from scripts.ops.owned_logic_validation import load_baseline, offline_targets
 except ModuleNotFoundError:
     import backend_suite_plan as plans
     import backend_test_receipt as receipts
     from release_condition import build_condition
     from select_authoritative_workflow_run import select_latest_run
-    from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
+    from scripts.dev import local_test_runner
+    from scripts.ops.owned_logic_validation import load_baseline, offline_targets
 
 REPOSITORY = receipts.REPOSITORY
 REQUIRED_JOBS = {
@@ -169,7 +171,7 @@ def verify_owned_logic_plan(
         reader.artifact(run, artifacts, artifact_name, jobs),
         filename,
     )
-    expected_targets = baseline_targets(channel)
+    expected_targets = offline_targets(channel, payload=baseline)
     semantic = {
         'schema_version': 'owned-logic-validation-plan/v1',
         'baseline_id': baseline['id'],
@@ -189,6 +191,175 @@ def verify_owned_logic_plan(
         'channel': channel,
         'plan_sha256': expected_sha,
         'targets': expected_targets,
+    }
+
+
+def load_product_fact_closure_policy():
+    payload = json.loads(
+        (SCRIPT_ROOT / 'config/ci/contract_mechanism_impact_v1.json').read_text(
+            encoding='utf-8'
+        )
+    )
+    closure = payload.get('product_fact_closure')
+    if (
+        not isinstance(closure, dict)
+        or closure.get('schema') != 'product-fact-closure/v1'
+        or closure.get('target') != 'verify.product.fact_closure.orm'
+        or not isinstance(closure.get('module'), str)
+        or not isinstance(closure.get('selector'), str)
+        or not isinstance(closure.get('test_path'), str)
+        or not isinstance(closure.get('evidence_obligations'), list)
+    ):
+        raise ValueError('invalid product fact closure policy')
+    return closure
+
+
+def product_fact_closure_identity():
+    closure = load_product_fact_closure_policy()
+    module = closure['module']
+    selector = closure['selector']
+    prefix = f'*/{module}:'
+    if not selector.startswith(prefix):
+        raise ValueError('product fact closure selector is invalid')
+    class_and_method = selector[len(prefix):]
+    if class_and_method.count('.') != 1:
+        raise ValueError('product fact closure selector is invalid')
+    class_name, method_name = class_and_method.split('.', 1)
+    stem = Path(closure['test_path']).stem
+    case = f'{module}.tests.{stem}:{class_name}.{method_name}'
+    return {
+        'module': module,
+        'selector': selector,
+        'tag': '/' + selector.removeprefix('*/'),
+        'case': case,
+        'obligations': closure['evidence_obligations'],
+    }
+
+
+def _unique_member(members, name, *, label):
+    matches = [
+        value
+        for path, value in members.items()
+        if Path(path).name == name
+    ]
+    if len(matches) != 1:
+        raise ValueError(
+            f'{label} missing or ambiguous: {name}'
+        )
+    return matches[0]
+
+
+def verify_product_fact_closure(members, *, head):
+    identity = product_fact_closure_identity()
+    receipt_bytes = _unique_member(
+        members,
+        'receipt.json',
+        label='product fact closure receipt',
+    )
+    log_bytes = _unique_member(
+        members,
+        'execution.log',
+        label='product fact closure execution log',
+    )
+    try:
+        receipt = json.loads(receipt_bytes)
+    except (TypeError, ValueError) as exc:
+        raise ValueError('product fact closure receipt is invalid') from exc
+    if not isinstance(receipt, dict):
+        raise ValueError('product fact closure receipt is invalid')
+    required = {
+        'schema': 'local-test-execution/v1',
+        'status': 'passed',
+        'head': head,
+        'module': identity['module'],
+        'tags': identity['tag'],
+        'count': 1,
+        'cases': [identity['case']],
+        'execution_order': [identity['case']],
+        'source_unchanged': True,
+        'test_surface_unchanged': True,
+        'profile_unchanged': True,
+        'image_unchanged': True,
+        'fresh_database': True,
+    }
+    if any(receipt.get(key) != value for key, value in required.items()):
+        raise ValueError('product fact closure receipt identity mismatch')
+    if receipt.get('dirty') or receipt.get('cleanup') not in {
+        'removed_exact_carrier',
+        'absent',
+    }:
+        raise ValueError('product fact closure receipt is not clean')
+    database = str(receipt.get('attempt_database') or '')
+    if not local_test_runner.ATTEMPT_DATABASE_RE.fullmatch(database):
+        raise ValueError('product fact closure database identity mismatch')
+    if receipt.get('log_sha256') != hashlib.sha256(log_bytes).hexdigest():
+        raise ValueError('product fact closure log digest mismatch')
+    log_text = log_bytes.decode('utf-8', errors='replace')
+    try:
+        cases = local_test_runner.outcome(
+            log_text,
+            identity['module'],
+            database,
+        )
+    except ValueError as exc:
+        raise ValueError(
+            'product fact closure method/count evidence invalid: ' + str(exc)
+        ) from exc
+    if cases != [identity['case']]:
+        raise ValueError('product fact closure method/count mismatch')
+    plain_log = re.sub(r'\x1b\[[0-9;]*m', '', log_text)
+    summaries = re.findall(
+        r'odoo\.tests\.result:\s+(\d+) failed,\s+(\d+) error\(s\) of (\d+) tests',
+        plain_log,
+        re.M,
+    )
+    if summaries != [('0', '0', '1')]:
+        raise ValueError('product fact closure test result mismatch')
+    alignment_rows = re.findall(
+        r'CONFIG_FACT_ALIGNMENT=(\{[^\r\n]*\})',
+        plain_log,
+    )
+    if len(alignment_rows) != 1:
+        raise ValueError('product fact closure alignment missing or ambiguous')
+    try:
+        alignment = json.loads(alignment_rows[0])
+    except json.JSONDecodeError as exc:
+        raise ValueError('product fact closure alignment is invalid JSON') from exc
+    if not isinstance(alignment, dict):
+        raise ValueError('product fact closure alignment is invalid')
+    if (
+        alignment.get('result') != 'matched'
+        or alignment.get('database') != database
+        or alignment.get('installed_module') != identity['module']
+        or alignment.get('obligations') != identity['obligations']
+    ):
+        raise ValueError('product fact closure alignment identity mismatch')
+    for key in (
+        'scenarios',
+        'scenario_entries',
+        'direct_menus',
+        'roles',
+        'centers',
+    ):
+        if type(alignment.get(key)) is not int or alignment[key] <= 0:
+            raise ValueError(
+                'product fact closure alignment evidence missing: ' + key
+            )
+    if type(alignment.get('published_snapshot_checked')) is not bool:
+        raise ValueError(
+            'product fact closure alignment evidence missing: published_snapshot_checked'
+        )
+    return {
+        'status': 'VERIFIED',
+        'module': identity['module'],
+        'selector': identity['selector'],
+        'method': identity['case'],
+        'test_count': 1,
+        'database': database,
+        'result': 'matched',
+        'obligations': identity['obligations'],
+        'receipt_sha256': hashlib.sha256(receipt_bytes).hexdigest(),
+        'execution_log_sha256': hashlib.sha256(log_bytes).hexdigest(),
     }
 
 
@@ -382,9 +553,13 @@ def verify_evidence(document, *, fetch=None):
     frontend = runs['frontend_release_gate.yml']
     reader.require_steps(
         jobs['professional_quality_gate.yml']['professional_quality_checks'],
+        {'Run early static quality owners'},
+    )
+    reader.require_steps(
+        jobs['professional_quality_gate.yml']['owned_logic_checks'],
         {
-            'Run early static quality owners',
-            'Run mainline release core contract closure',
+            'Execute owned-logic tooling and backend baseline',
+            'Execute product fact closure',
         },
     )
     reader.require_steps(
@@ -429,6 +604,15 @@ def verify_evidence(document, *, fetch=None):
             ),
         },
     }
+    product_fact_closure = verify_product_fact_closure(
+        reader.artifact(
+            professional,
+            artifacts['professional_quality_gate.yml'],
+            f"product-fact-closure-{professional['id']}-{professional['run_attempt']}-{head}",
+            jobs['professional_quality_gate.yml']['owned_logic_checks'],
+        ),
+        head=head,
+    )
     run = runs['release_candidate_gate.yml']
     condition = one_json(reader.artifact(run, artifacts['release_candidate_gate.yml'],
         f"release-condition-{run['id']}-{run['run_attempt']}-{head}",
@@ -444,4 +628,5 @@ def verify_evidence(document, *, fetch=None):
         reader.run(expected_run)
     return {'status': 'VERIFIED', 'artifacts': reader.evidence, 'backend_suites': suites,
             'owned_logic': owned_logic,
+            'product_fact_closure': product_fact_closure,
             'release_condition': condition}

@@ -239,7 +239,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn('verify.contract.generation.baseline.unit', selected)
         self.assertEqual(incremental.remote_integration_targets(selected),
                          {'verify.contract.generation.baseline.installed'})
-        self.assertIn('verify.backend_iteration_lanes.unit', selected)
+        self.assertIn('verify.ci.workflow.contract', selected)
         self.assertFalse(any(t.endswith('.orm') or 'module_baseline' in t for t in selected))
         without_proof = incremental.select_iteration_targets(paths, generation_scope=None)
         self.assertNotIn('verify.contract.generation.baseline.unit', without_proof)
@@ -263,7 +263,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             configuration_scope={'target': 'verify.configuration.fact_validity.orm'},
             generation_scope=None)
         self.assertIn('verify.configuration.fact_validity.orm', selected)
-        self.assertIn('verify.backend_iteration_lanes.unit', selected)
+        self.assertIn('verify.ci.workflow.contract', selected)
 
     def test_generation_decision_is_shared_by_all_per_path_obligations(self):
         paths = ['addons/smart_core/handlers/system_init.py', 'scripts/ci/backend_suite_plan.py']
@@ -272,7 +272,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         proof.assert_called_once_with(paths, source_head='WORKTREE')
         self.assertEqual(selected[paths[0]], {'verify.contract.generation.baseline.unit',
                                            'verify.contract.generation.baseline.installed'})
-        self.assertIn('verify.backend_iteration_lanes.unit', selected[paths[1]])
+        self.assertIn('verify.ci.workflow.contract', selected[paths[1]])
 
     def test_configuration_scope_is_frozen_once_for_per_path_selection(self):
         paths = ['addons/smart_construction_core/views/a.xml',
@@ -923,7 +923,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             '--head "${CHECKOUT_SHA}"',
             professional,
         )
-        self.assertIn("scope_mode: focused", professional)
+        self.assertIn(
+            "make --no-print-directory verify.product.fact_closure.orm",
+            professional,
+        )
+        self.assertNotIn("backend_impact_suite", professional)
+        self.assertNotIn("backend_iteration_lanes.py plan", professional)
         self.assertIn("make ${TOOL_CHECKS}", professional)
         self.assertIn(
             'test "${TOOL_CHECKS_RAN}" = true',
@@ -2644,7 +2649,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), [
-                    "verify.backend_iteration_lanes.unit",
                     "verify.ci.workflow.contract",
                 ])
 

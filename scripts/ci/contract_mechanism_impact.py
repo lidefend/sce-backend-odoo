@@ -26,7 +26,7 @@ NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.action
 CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = f'addons/{CONFIG_MODULE}/tests/test_configuration_fact_validity.py'
 CONFIG_TEST_CLASS = 'TestConfigurationFactValidity'
-CONFIG_TARGET = 'verify.configuration.fact_validity.orm'
+CONFIG_TARGET = 'verify.product.fact_closure.orm'
 PRODUCT_FACT_CLOSURE_REASON = 'product_fact_installation_and_contract_reconciliation'
 RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
 FIELD_CONTRACT_TYPES = {
@@ -163,6 +163,21 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         'forbidden_native_validation': forbidden,
         'reason': PRODUCT_FACT_CLOSURE_REASON,
     }
+
+
+def product_fact_closure_policy(root=ROOT):
+    """Return the validated sole product ORM target contract."""
+    policy = json.loads((Path(root) / POLICY).read_text(encoding='utf-8'))
+    closure = policy.get('product_fact_closure')
+    if (
+        not isinstance(closure, dict)
+        or closure.get('schema') != 'product-fact-closure/v1'
+        or closure.get('target') != 'verify.product.fact_closure.orm'
+        or not isinstance(closure.get('selector'), str)
+        or not closure['selector'].strip()
+    ):
+        raise ValueError('invalid product fact closure contract')
+    return closure
 
 
 def assert_product_fact_closure_selectors(scope, selectors):
@@ -808,7 +823,7 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                     else:
                         raise ValueError('installation declaration outside registered fact loaders')
             selector = f'*/{CONFIG_MODULE}:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
-            return {'module': CONFIG_MODULE, 'target': 'verify.configuration.database_facts', 'test_path': carrier,
+            return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET, 'test_path': carrier,
                     'selector': selector, 'selectors': [selector], 'paths': product,
                     'base': base, 'head': head,
                     'source_sha256': {p: hashlib.sha256(source(p, head).encode()).hexdigest() for p in product},
@@ -1062,24 +1077,22 @@ def main():
             scope = native_configuration_scope(paths, base=base, head='WORKTREE')
         if scope is None:
             raise SystemExit('configuration lane requires proven configuration-only scope; use owning targeted checks')
-        env = dict(os.environ, SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope))
-        selectors = [
-            '/' + selector.removeprefix('*/')
-            for selector in scope.get('selectors', [scope['selector']])
-        ]
+        closure = product_fact_closure_policy()
+        env = dict(
+            os.environ,
+            SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope, separators=(',', ':')),
+        )
         try:
             status = _run_local_test_with_evidence(
                 [
                     'make',
                     '--no-print-directory',
-                    'local.test.test',
-                    'MODULE=' + CONFIG_MODULE,
-                    'TEST_TAGS=' + ','.join(selectors),
+                    closure['target'],
                 ],
                 env,
                 evidence_dir=os.environ.get('SC_CONFIGURATION_FACT_EVIDENCE_DIR'),
                 expected_head=_git(ROOT, 'rev-parse', 'HEAD').strip(),
-                expected_selectors=selectors,
+                expected_selectors=[closure['selector']],
             )
         except (OSError, ValueError) as exc:
             print(f'[configuration.fact] BLOCKED {exc}', file=sys.stderr)
@@ -1097,78 +1110,64 @@ def main():
         if scope.get('mapping_status') != 'ready':
             raise SystemExit('native field projection mapping is blocked')
         modules = scope.get('modules')
-        if not isinstance(modules, list):
+        if not isinstance(modules, list) or not modules:
             raise SystemExit('invalid native field module scope')
-        summaries = []
-        expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
+        names = []
         for module_scope in modules:
             module = str(module_scope.get('module') or '')
-            selector = str(module_scope.get('test_selector') or '')
-            if not re.fullmatch(r'[a-z][a-z0-9_]*', module) or not selector:
+            if (
+                not re.fullmatch(r'[a-z][a-z0-9_]*', module)
+                or not module_scope.get('fields')
+                or module in names
+            ):
                 raise SystemExit('invalid native field module identity')
-            env = dict(
-                os.environ,
-                SC_NATIVE_FIELD_SCOPE=json.dumps(
-                    {
-                        "schema_version": scope["schema_version"],
-                        "mapping_status": "ready",
-                        "fields": module_scope["fields"],
-                    },
-                    separators=(',', ':'),
-                ),
-                LOCAL_TEST_TEMPLATE_MODULE=module,
-                LOCAL_TEST_REUSE_DATABASE="1",
+            names.append(module)
+        closure = product_fact_closure_policy()
+        expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
+        env = dict(
+            os.environ,
+            SC_NATIVE_FIELD_SCOPE=json.dumps(
+                scope,
+                separators=(',', ':'),
+            ),
+        )
+        evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')
+        try:
+            status = _run_local_test_with_evidence(
+                [
+                    'make',
+                    '--no-print-directory',
+                    closure['target'],
+                ],
+                env,
+                evidence_dir=evidence_root,
+                expected_head=expected_head,
+                expected_selectors=[closure['selector']],
             )
-            module_evidence = None
-            evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')
-            if evidence_root:
-                module_evidence = Path(evidence_root) / module
-            try:
-                status = _run_local_test_with_evidence(
-                    [
-                        'make',
-                        '--no-print-directory',
-                        'local.test.test',
-                        'MODULE=smart_core',
-                        'TEST_TAGS=' + selector,
-                    ],
-                    env,
-                    evidence_dir=module_evidence,
-                    expected_head=expected_head,
-                    expected_selectors=[selector],
-                )
-            except (OSError, ValueError) as exc:
-                print(f'[native.field] BLOCKED {module}: {exc}', file=sys.stderr)
-                raise SystemExit(2) from exc
-            if status:
-                raise SystemExit(status)
-            if module_evidence is not None:
-                receipt = json.loads(
-                    (module_evidence / 'local-test-receipt.json').read_text(
-                        encoding='utf-8'
-                    )
-                )
-                summaries.append({
-                    'module': module,
-                    'test_module': 'smart_core',
-                    'head': receipt['head'],
-                    'attempt_database': receipt['attempt_database'],
-                    'cases': receipt['cases'],
-                    'count': receipt['count'],
-                    'receipt_sha256': hashlib.sha256(
-                        (module_evidence / 'local-test-receipt.json').read_bytes()
-                    ).hexdigest(),
-                    'execution_log_sha256': receipt['log_sha256'],
-                })
+        except (OSError, ValueError) as exc:
+            print(f'[native.field] BLOCKED: {exc}', file=sys.stderr)
+            raise SystemExit(2) from exc
+        if status:
+            raise SystemExit(status)
         if os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR'):
             evidence_root = Path(os.environ['SC_NATIVE_FIELD_EVIDENCE_DIR'])
-            evidence_root.mkdir(parents=True, exist_ok=True)
+            receipt_path = evidence_root / 'local-test-receipt.json'
+            receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
             (evidence_root / 'native-field-summary.json').write_text(
                 json.dumps(
                     {
                         'schema_version': 'native-model-field-execution/v1',
                         'head': expected_head,
-                        'modules': summaries,
+                        'target': closure['target'],
+                        'test_module': CONFIG_MODULE,
+                        'execution_count': 1,
+                        'modules': names,
+                        'cases': receipt['cases'],
+                        'count': receipt['count'],
+                        'receipt_sha256': hashlib.sha256(
+                            receipt_path.read_bytes()
+                        ).hexdigest(),
+                        'execution_log_sha256': receipt['log_sha256'],
                     },
                     indent=2,
                     sort_keys=True,

@@ -409,21 +409,13 @@ Codex 被授权在 **合规分支内** 更新 PR 内容（包括代码与文本�
   * 该入口服务“可发布”判定，不替代 `merge_policy_gate` 的“可合并”判定；
   * 新 head 在该入口成功完成前没有候选发布资格，因此不能被当作可发布头。
 
-* `make ci.backend_test_suite.dispatch EXPECTED_HEAD=<full-40-char-sha>`
+* `make ci.backend_test_suite.dispatch BACKEND_SUITE=<demo|acceptance> EXPECTED_HEAD=<full-40-char-sha>`
 
-  * 只用于显式触发 `.github/workflows/backend_test_suite.yml` 的完整隔离后端套件；
+  * 只用于 owner 显式触发 `.github/workflows/backend_test_suite.yml` 的 demo 或 acceptance 诊断；
+  * 产品变更只能使用 `make verify.product.fact_closure.orm`，本入口拒绝 `product`；
   * 写入前必须验证合规分支、clean worktree、本地 HEAD、GitHub 远端分支 HEAD 和开放 PR HEAD 均与 `EXPECTED_HEAD` 完全一致；
   * 不提供模块或 test-tags 缩减参数，不得用局部测试冒充完整套件；
   * 工作流创建的 Compose project、数据库和卷由工作流按 run id 隔离并在结束时清理，不得复用 local.dev、acceptance 或生产环境。
-
-* `make ci.backend.iteration.close EXPECTED_HEAD=<full-40-char-sha>`
-
-  * 只用于显式关闭当前开放 PR 的 exact-head product、demo、acceptance 三后端责任赛道；
-  * 先验证 clean worktree、本地/远端/PR head 一致且 PR base 等于当前 `origin/main`；
-  * 优先复用 `professional_quality_gate` 中 exact-head、full 的 product frozen plan，不重复派发 product；
-  * 只派发缺失的 demo/acceptance 完整套件，并在一个等待循环中验证 run、head、suite 与 frozen plan；
-  * 回执写入 `.runtime/backend-iteration/<head>.json`，不是产品交付或部署证据；
-  * 触及后端 CI/测试工具面的 PR 在 `pr.merge` 前后都必须通过该回执的实时身份复核。
 
 * `make release.main_full EXPECTED_MAIN=<full-40-char-sha>`
 
@@ -434,7 +426,7 @@ Codex 被授权在 **合规分支内** 更新 PR 内容（包括代码与文本�
   * 只接受触发后新增、head/branch/event 完全匹配的四个 run，禁止采用旧 run；
   * 等待并验证四个 run 全部成功；专业链执行 owned-logic 与唯一产品事实闭环 ORM，
     前端链执行 owned-logic 与生产构建，`release_candidate_gate` 等待三项生产者并成为最终聚合成功者；
-  * `merge_policy_gate` 只服务 PR 合并，`auxiliary_backend_suite` 只作独立诊断，均不进入主线发布条件；
+  * `merge_policy_gate` 只服务 PR 合并，显式 Demo/Acceptance 诊断不进入主线发布条件；
   * 该结果记录为 `operator_full_audit`，不得冒充 `scheduled_mainline`；
   * 不授权部署，不替代 PR 精确 HEAD 集成检查。
 

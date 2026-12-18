@@ -445,10 +445,6 @@ verify.contract.mechanism_impact.unit: guard.prod.forbid
 	@PYTHONPATH=. python3 scripts/ci/test_contract_mechanism_impact.py
 
 verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
-
-.PHONY: verify.configuration.fact_validity.orm
-verify.configuration.fact_validity.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity
 """
 P4_ARTIFACT_DECLARATION = (
     '# CI checks the real CI output root; local tool verification uses its own writable worktree output.\n'

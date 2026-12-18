@@ -67,7 +67,6 @@ class ReleaseCandidateGateContractTests(unittest.TestCase):
                     check=True,
                 )
                 names = set(result.stdout.splitlines())
-                self.assertFalse("auxiliary_backend_suite.yml" in names)
                 if event == "pull_request":
                     self.assertEqual(len(names), 4)
                     self.assertIn("merge_policy_gate.yml", names)

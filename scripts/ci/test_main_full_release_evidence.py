@@ -20,9 +20,9 @@ sys.path.insert(0, str(ROOT))
 from scripts.ci import backend_suite_plan as plans
 from scripts.ci import backend_test_receipt as receipts
 from scripts.ci import main_full_release_dispatch as dispatch
+from scripts.ci import owned_logic_validation_plan as owned_plan
 from scripts.ci.main_full_release_evidence import REQUIRED_JOBS
 from scripts.ci.release_condition import build_condition
-from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 
 
 def encoded(value):
@@ -30,21 +30,12 @@ def encoded(value):
 
 
 def owned_logic_plan(channel, head):
-    baseline = load_baseline()
-    semantic = {
-        'schema_version': 'owned-logic-validation-plan/v1',
-        'baseline_id': baseline['id'],
-        'base': head,
-        'head': head,
-        'channel': channel,
-        'targets': baseline_targets(channel),
-    }
-    return {
-        **semantic,
-        'plan_sha256': hashlib.sha256(
-            json.dumps(semantic, sort_keys=True, separators=(',', ':')).encode()
-        ).hexdigest(),
-    }
+    return owned_plan.build_plan(
+        base=head,
+        head=head,
+        channel=channel,
+        root=ROOT,
+    )
 
 
 class Fixture:
@@ -85,6 +76,72 @@ class Fixture:
                 ),
             },
         )
+        fact_database = 'sc_test_0123456789ab_0123456789ab'
+        fact_case = (
+            'smart_construction_core.tests.'
+            'test_scenario_direct_entry_initialization:'
+            'TestScenarioDirectInitialization.'
+            'test_installed_database_facts_match_contract'
+        )
+        fact_log = (
+            '2026-12-06 08:00:00,000 1 INFO '
+            f'{fact_database} odoo.addons.'
+            'smart_construction_core.tests.'
+            'test_scenario_direct_entry_initialization: '
+            'Starting TestScenarioDirectInitialization.'
+            'test_installed_database_facts_match_contract ...\n'
+            '2026-12-06 08:00:01,000 1 INFO '
+            f'{fact_database} odoo.tests.result: '
+            '0 failed, 0 error(s) of 1 tests\n'
+            'CONFIG_FACT_ALIGNMENT='
+            + json.dumps({
+                'centers': 1,
+                'database': fact_database,
+                'direct_menus': 1,
+                'installed_module': 'smart_construction_core',
+                'obligations': [
+                    'database_installation',
+                    'installed_facts_to_generated_contract',
+                ],
+                'published_snapshot_checked': False,
+                'result': 'matched',
+                'roles': 19,
+                'scenario_entries': 1,
+                'scenarios': 1,
+            }, sort_keys=True)
+            + '\n'
+        ).encode()
+        fact_receipt = {
+            'attempt_database': fact_database,
+            'cases': [fact_case],
+            'cleanup': 'removed_exact_carrier',
+            'count': 1,
+            'dirty': '',
+            'execution_order': [fact_case],
+            'fresh_database': True,
+            'head': self.head,
+            'image_unchanged': True,
+            'log_sha256': hashlib.sha256(fact_log).hexdigest(),
+            'module': 'smart_construction_core',
+            'profile_unchanged': True,
+            'schema': 'local-test-execution/v1',
+            'source_unchanged': True,
+            'status': 'passed',
+            'tags': (
+                '/smart_construction_core:'
+                'TestScenarioDirectInitialization.'
+                'test_installed_database_facts_match_contract'
+            ),
+            'test_surface_unchanged': True,
+        }
+        self.artifact(
+            'professional_quality_gate.yml',
+            f"product-fact-closure-{professional['id']}-1-{self.head}",
+            {
+                'receipt.json': encoded(fact_receipt),
+                'execution.log': fact_log,
+            },
+        )
         frontend = self.runs['frontend_release_gate.yml']
         self.artifact(
             'frontend_release_gate.yml',
@@ -111,7 +168,11 @@ class Fixture:
         if name=='professional_quality_checks':
             steps=[
                 dict(name='Run early static quality owners', conclusion='success'),
-                dict(name='Run mainline release core contract closure', conclusion='success'),
+            ]
+        elif name=='owned_logic_checks':
+            steps=[
+                dict(name='Execute owned-logic tooling and backend baseline', conclusion='success'),
+                dict(name='Execute product fact closure', conclusion='success'),
             ]
         elif name=='frontend_release_gate':
             steps=[
@@ -137,6 +198,36 @@ class Fixture:
         with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
             for name,data in members.items():archive.writestr(name,data)
         self.data[key]=stream.getvalue();artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
+
+    def change_artifact_bytes(self, workflow, starts, member, mutate):
+        artifact=next(a for a in self.artifacts[workflow] if a['name'].startswith(starts))
+        key=f"actions/artifacts/{artifact['id']}/zip"
+        members=receipts.archive_members(self.data[key])
+        members[member]=mutate(members[member])
+        stream=io.BytesIO()
+        with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
+            for name,data in members.items():archive.writestr(name,data)
+        self.data[key]=stream.getvalue()
+        artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
+
+    def change_log(self, workflow, starts, mutate):
+        artifact=next(a for a in self.artifacts[workflow] if a['name'].startswith(starts))
+        key=f"actions/artifacts/{artifact['id']}/zip"
+        members=receipts.archive_members(self.data[key])
+        log=mutate(members['execution.log'])
+        receipt=json.loads(members['receipt.json'])
+        receipt['log_sha256']=hashlib.sha256(log).hexdigest()
+        members['execution.log']=log
+        members['receipt.json']=encoded(receipt)
+        stream=io.BytesIO()
+        with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
+            for name,data in members.items():archive.writestr(name,data)
+        self.data[key]=stream.getvalue()
+        artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
+
+    def remove_step(self, workflow, job_name, step_name):
+        job=next(row for row in self.jobs[workflow] if row['name']==job_name)
+        job['steps']=[row for row in job['steps'] if row.get('name')!=step_name]
 
     def responses(self):
         data=dict(self.data)
@@ -275,6 +366,21 @@ class OperatorCliTests(unittest.TestCase):
                 self.assertEqual(plan['baseline_id'], 'OWNED-LOGIC-CONTRACT-V1')
                 self.assertEqual(plan['channel'], channel)
                 self.assertTrue(plan['targets'])
+        self.assertEqual(
+            {
+                channel: len(plan['targets'])
+                for channel, plan in owned['plans'].items()
+            },
+            {'backend': 8, 'frontend': 6, 'tooling': 3},
+        )
+        product_fact = result['qualification_evidence']['product_fact_closure']
+        self.assertEqual(product_fact['status'], 'VERIFIED')
+        self.assertEqual(product_fact['test_count'], 1)
+        self.assertEqual(product_fact['result'], 'matched')
+        self.assertEqual(product_fact['obligations'], [
+            'database_installation',
+            'installed_facts_to_generated_contract',
+        ])
 
     def test_missing_artifact_wrong_tree_main_advance_and_job_deny(self):
         mutations={
@@ -291,10 +397,72 @@ class OperatorCliTests(unittest.TestCase):
             ),
             'attempt':lambda f:f.runs['public_guard.yml'].update(run_attempt=2),
             'frontend':lambda f:f.artifacts['frontend_release_gate.yml'].clear(),
-            'step':lambda f:next(
-                job for job in f.jobs['professional_quality_gate.yml']
-                if job['name'] == 'professional_quality_checks'
-            )['steps'].pop(),
+            'step':lambda f:f.remove_step(
+                'professional_quality_gate.yml',
+                'owned_logic_checks',
+                'Execute product fact closure',
+            ),
+            'product_fact_missing':lambda f:f.artifacts['professional_quality_gate.yml'].__setitem__(
+                slice(None),
+                [a for a in f.artifacts['professional_quality_gate.yml']
+                 if not a['name'].startswith('product-fact-closure-')],
+            ),
+            'product_fact_obligations':lambda f:f.change_log(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                lambda raw:raw.replace(
+                    b'installed_facts_to_generated_contract',
+                    b'missing_obligation',
+                ),
+            ),
+            'product_fact_result':lambda f:f.change_log(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                lambda raw:raw.replace(b'"result": "matched"', b'"result": "mismatch"'),
+            ),
+            'product_fact_count':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                'receipt.json',
+                lambda r:r.update(count=2),
+            ),
+            'product_fact_duplicate':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                'receipt.json',
+                lambda r:r.update(
+                    count=2,
+                    cases=[r['cases'][0], r['cases'][0]],
+                ),
+            ),
+            'product_fact_database':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                'receipt.json',
+                lambda r:r.update(
+                    attempt_database='sc_test_ffffffffffff_ffffffffffff'
+                ),
+            ),
+            'product_fact_head':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                'receipt.json',
+                lambda r:r.update(head='0'*40),
+            ),
+            'product_fact_method':lambda f:f.change_log(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                lambda raw:raw.replace(
+                    b'test_installed_database_facts_match_contract',
+                    b'test_wrong_method',
+                ),
+            ),
+            'product_fact_log_digest':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                'receipt.json',
+                lambda r:r.update(log_sha256='0'*64),
+            ),
             'artifact_digest':lambda f:f.artifacts['release_candidate_gate.yml'][0].update(digest='sha256:'+'0'*64),
             'artifact_identity':lambda f:f.artifacts['release_candidate_gate.yml'][0]['workflow_run'].update(head_sha='0'*40),
             'condition_tree':lambda f:f.change_artifact('release_candidate_gate.yml','release-condition','release-condition.json',lambda r:r.update(exact_tree='0'*40)),
@@ -311,7 +479,16 @@ class OperatorCliTests(unittest.TestCase):
             'tree':'manifest tree differs', 'job':'required job missing',
             'attempt':'identity/outcome mismatch',
             'frontend':'missing or ambiguous artifact: owned-logic-frontend',
-            'step':'required step missing or not successful: Run mainline release core contract closure',
+            'step':'required step missing or not successful: Execute product fact closure',
+            'product_fact_missing':'missing or ambiguous artifact: product-fact-closure',
+            'product_fact_obligations':'product fact closure alignment identity mismatch',
+            'product_fact_result':'product fact closure alignment identity mismatch',
+            'product_fact_count':'product fact closure receipt identity mismatch',
+            'product_fact_duplicate':'product fact closure receipt identity mismatch',
+            'product_fact_database':'product fact closure method/count evidence invalid',
+            'product_fact_head':'product fact closure receipt identity mismatch',
+            'product_fact_method':'product fact closure method/count mismatch',
+            'product_fact_log_digest':'product fact closure log digest mismatch',
             'artifact_digest':'artifact digest missing or mismatched',
             'artifact_identity':'artifact not attributable',
             'condition_tree':'release condition does not match',

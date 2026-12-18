@@ -697,6 +697,26 @@ def changed_runtime_modules(paths: list[str], deleted_paths: set[str]) -> set[st
     return modules
 
 
+def _changed_test_identity(row: dict) -> tuple:
+    execution_selector = row.get('execution_selector')
+    if execution_selector:
+        return (execution_selector,)
+    module = row.get('module')
+    class_name = row.get('class')
+    method = row.get('method')
+    if module and class_name and method:
+        return (f'*/{module}:{class_name}.{method}',)
+    return (row.get('path'), row.get('selector'))
+
+
+def _nonselected_rows(rows: list[dict], selected: list[dict]) -> list[dict]:
+    selected_keys = {_changed_test_identity(row) for row in selected}
+    return [
+        row for row in rows
+        if _changed_test_identity(row) not in selected_keys
+    ]
+
+
 def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) -> dict:
     """Select test-only changes exactly; runtime scope needs dependency proof.
 
@@ -742,7 +762,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             configuration_fact_scope=None,
             generation_baseline_scope=None,
             product_fact_closure_scope=closure,
-            nonselected_changed_tests=rows,
+            nonselected_changed_tests=_nonselected_rows(rows, selected_rows),
             changed_test_coverage=selected_rows,
         )
         return complete
@@ -785,7 +805,10 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             focused_modules=[module], focused_selectors={module: baseline['selectors']},
             focused_orm_files={module: sorted(baseline['tests'])}, focused_python_files={},
             focused_reason='reviewed_generation_baseline', generation_baseline_scope=baseline,
-            nonselected_changed_tests=complete.get('changed_test_coverage', []),
+            nonselected_changed_tests=_nonselected_rows(
+                complete.get('changed_test_coverage', []),
+                selected_rows,
+            ),
             changed_test_coverage=selected_rows,
         )
         return complete

@@ -85,10 +85,18 @@ class ContractMechanismImpactTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as raised:
                 impact.main()
         self.assertEqual(raised.exception.code, 0)
+        self.assertEqual(
+            run.call_args.args[0],
+            ['make', '--no-print-directory', 'verify.product.fact_closure.orm'],
+        )
         env = run.call_args.args[1]
         self.assertEqual(json.loads(env['SC_CONFIGURATION_FACT_SCOPE']), scope)
+        self.assertEqual(
+            run.call_args.kwargs['expected_selectors'],
+            [impact.product_fact_closure_policy()['selector']],
+        )
 
-    def test_field_test_dispatches_installed_changed_module_projection(self):
+    def test_field_test_dispatches_through_the_sole_product_closure(self):
         scope = {
             'schema_version': 'native-model-field-scope/v1',
             'mapping_status': 'ready',
@@ -127,18 +135,17 @@ class ContractMechanismImpactTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 0)
         command = run.call_args.args[0]
         env = run.call_args.args[1]
-        self.assertIn('MODULE=smart_core', command)
-        self.assertIn(
-            'TEST_TAGS=/smart_core:TestNativeModelFieldProjectionEvidence',
+        self.assertEqual(
             command,
+            ['make', '--no-print-directory', 'verify.product.fact_closure.orm'],
         )
         self.assertEqual(
-            'smart_construction_core',
-            env['LOCAL_TEST_TEMPLATE_MODULE'],
+            json.loads(env['SC_NATIVE_FIELD_SCOPE']),
+            scope,
         )
         self.assertEqual(
-            'demo.record',
-            json.loads(env['SC_NATIVE_FIELD_SCOPE'])['fields'][0]['model'],
+            run.call_args.kwargs['expected_selectors'],
+            [impact.product_fact_closure_policy()['selector']],
         )
 
     def test_explicit_generation_baseline_dispatches_guarded_target_and_preserves_failure(self):

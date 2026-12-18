@@ -1,12 +1,10 @@
 name: backend_test_suite
-run-name: backend_test_suite (${{ inputs.suite || 'product' }}) ${{ inputs.head_sha || github.sha }}
+run-name: backend_test_suite (${{ inputs.suite || 'demo' }}) ${{ inputs.head_sha || github.sha }}
 
 # R9 (productization audit): automated entry for the backend Odoo test
-# suite, which needs a live database. Runs nightly on the default branch
-# via professional_quality_gate and on demand; each module with a tests/ directory is tested in an
-# isolated per-run database. Odoo tests and repository-level Python unit
-# tests use their respective governed runners; a zero-test Odoo invocation
-# is never accepted as a passing result.
+# suite, which needs a live database. Demo and acceptance diagnostics run only
+# on explicit owner dispatch; product iterations use the sole product-fact
+# closure target. Each selected module runs in an isolated database.
 
 on:
   workflow_call:
@@ -27,7 +25,7 @@ on:
       suite:
         required: false
         type: string
-        default: product
+        default: demo
   workflow_dispatch:
     inputs:
       head_sha:
@@ -48,18 +46,18 @@ on:
         required: false
         default: ""
       suite:
-        description: "Release-responsibility suite (product, demo, acceptance)"
+        description: "Explicit diagnostic suite (demo or acceptance)"
         required: false
         type: choice
-        options: [product, demo, acceptance]
-        default: product
+        options: [demo, acceptance]
+        default: demo
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: backend-test-suite-${{ github.ref }}-${{ inputs.suite || 'product' }}
+  group: backend-test-suite-${{ github.ref }}-${{ inputs.suite || 'demo' }}
   cancel-in-progress: false
 
 jobs:
@@ -98,10 +96,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           SCOPE_MODE: ${{ inputs.scope_mode || 'full' }}
-          SUITE_NAME: ${{ inputs.suite || 'product' }}
+          SUITE_NAME: ${{ inputs.suite || 'demo' }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${HEAD_SHA}"
+          case "${SUITE_NAME}" in
+            demo|acceptance) ;;
+            *)
+              echo "product iterations use verify.product.fact_closure.orm" >&2
+              exit 1
+              ;;
+          esac
           focused_args=()
           if [ "${SCOPE_MODE}" = focused ]; then
             test -n "${IMPACT_BASE}" || { echo "focused backend scope requires impact base" >&2; exit 1; }
@@ -135,7 +140,7 @@ jobs:
       - name: Upload stable execution plan
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: backend-plan-${{ github.run_id }}-${{ inputs.suite || 'product' }}
+          name: backend-plan-${{ github.run_id }}-${{ inputs.suite || 'demo' }}
           path: ${{ runner.temp }}/backend-plan.json
           if-no-files-found: error
           overwrite: true

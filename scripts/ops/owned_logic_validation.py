@@ -86,6 +86,27 @@ def baseline_targets(channel: str | None = None, *, path: Path = DEFAULT_PATH) -
     })
 
 
+def offline_targets(
+    channel: str,
+    *,
+    payload: dict | None = None,
+    path: Path = DEFAULT_PATH,
+) -> list[str]:
+    """Return the targets executed by the non-ORM owned-logic plan."""
+    if channel not in CHANNELS:
+        raise BaselineError(f"unsupported owned-logic channel: {channel}")
+    payload = payload if payload is not None else load_baseline(path)
+    targets = payload.get("channels", {}).get(channel)
+    contracts = payload.get("target_contracts", {})
+    if not isinstance(targets, list) or not isinstance(contracts, dict):
+        raise BaselineError("owned-logic baseline is not validated")
+    return sorted({
+        target
+        for target in targets
+        if contracts.get(target, {}).get("kind") != "runtime"
+    })
+
+
 def load_responsibility_matrix(
     path: Path = RESPONSIBILITY_PATH,
     *,

@@ -5,9 +5,9 @@
 三层职责不得互相替代：
 
 - `local_targeted` 绑定当前开发 HEAD 与 dirty 范围，只证明受影响静态、契约和定向非零测试；本地全模块、完整浏览器和 Quick 不是内循环默认门禁，也不能证明 PR 集成或发布资格。
-- `remote_integration` 绑定精确 PR HEAD 与当前目标 base。普通 PR 按风险选择受影响范围；test-only 后端只执行归属变更测试文件/方法，生产代码、helper、删除测试、mixed 和未知路径保留完整受影响模块；该层通过后才可满足 PR 合并门禁，不能替代定时发布资格。
+- `remote_integration` 绑定精确 PR HEAD 与当前目标 base。普通 PR 按风险选择受影响范围；任何产品事实、模型、契约生产或消费变更只执行唯一产品事实闭包 `verify.product.fact_closure.orm`，配置 XML 与原生字段变更把精准范围交给同一测试方法完成对账，不再扩展第二套 ORM selector；该层通过后才可满足 PR 合并门禁，不能替代定时发布资格。
 - `explicit_candidate` 由 PR `ci:candidate` 触发，执行 full candidate 检查；它是候选资格，不是主线发版观察，也不能替代 PR 的精确 HEAD 检查。
-- `scheduled_release` 在 `main` 上由自然 `schedule` 或显式 `make release.main_full EXPECTED_MAIN=<sha>` 触发：精确 main head/tree，运行 `public_guard`、`professional_quality_gate`、`frontend_release_gate` 和 `release_candidate_gate`。`professional_quality_gate` 执行 backend/tooling owned-logic 计划与唯一产品事实闭环 ORM；`frontend_release_gate` 执行 frontend owned-logic 计划与生产构建。`merge_policy_gate` 只负责 PR 合并策略，不进入主线发布条件；完整离线基线、候选 ORM profile、Release L3 业务完成度矩阵和完整历史前端矩阵仅保留在显式 PR candidate 路径。Demo 与 Acceptance 由独立的 `auxiliary_backend_suite` 定时工作流运行，单独归责和发布，不进入产品候选资格。自然定时记录为 `scheduled_mainline`，手工发版审计记录为 `operator_full_audit`。汇编发布条件前必须重新读取 `refs/heads/main`，验证通过的 HEAD 已不是当前 main 时以 `STALE_MAIN` 失败。两者都只能授予 `candidate_build_eligible`，始终 `deployment_ready=false`；不能替代 PR 合并检查或部署授权。
+- `scheduled_release` 在 `main` 上由自然 `schedule` 或显式 `make release.main_full EXPECTED_MAIN=<sha>` 触发：精确 main head/tree，运行 `public_guard`、`professional_quality_gate`、`frontend_release_gate` 和 `release_candidate_gate`。`professional_quality_gate` 执行 backend/tooling owned-logic 计划与唯一产品事实闭环 ORM；`frontend_release_gate` 执行 frontend owned-logic 计划与生产构建。`merge_policy_gate` 只负责 PR 合并策略，不进入主线发布条件；完整离线基线、候选 ORM profile、Release L3 业务完成度矩阵和完整历史前端矩阵仅保留在显式 PR candidate 路径。Demo 与 Acceptance 不进入普通 PR 或主线发布流程，只在 owner 明确需要时通过同一 `backend_test_suite` 入口单独选择执行，不能作为候选或发布证据。自然定时记录为 `scheduled_mainline`，手工发版审计记录为 `operator_full_audit`。汇编发布条件前必须重新读取 `refs/heads/main`，验证通过的 HEAD 已不是当前 main 时以 `STALE_MAIN` 失败。两者都只能授予 `candidate_build_eligible`，始终 `deployment_ready=false`；不能替代 PR 合并检查或部署授权。
 
 ## 一份任务索引，三个既有证据职责
 
@@ -57,16 +57,11 @@ run 中的每项检查可以声明 `depends_on: ["another_check_id"]`。引用�
 3. 前提通过后，才复用有效 Quick 或执行原有 Quick 后备路径。Make recipe 保证 `-j` 也不能并发越过前提。
 4. Quick 后重新读取 source/base 并验证证据，漂移或证据改变即拒绝；随后沿用受保护 PR 合并及 head 绑定。
 
-后端 CI/测试工具面的候选还必须先执行：
-
-`make ci.backend.iteration.close EXPECTED_HEAD=<full_sha>`
-
-该入口优先复用 exact-head `professional_quality_gate` 的 full product
-frozen plan，只补跑缺失的 demo 与 acceptance，并在一个等待循环中核对
-run id、head、suite、完整模块集合和 plan artifact 摘要。回执写入
-`.runtime/backend-iteration/<head>.json`；`pr.merge.preflight` 与真正合并前
-都会实时复核，回执缺失、漂移或任一套件失败均拒绝。普通非后端工具候选不受
-该额外三赛道门禁影响。
+产品变更的 ORM 证据只有
+`make verify.product.fact_closure.orm` 一个入口。配置 XML 与原生字段变更把
+各自 scope 传给该入口，在同一安装态事务内完成来源、数据库事实和生成契约
+对账；不再为二者启动独立 Odoo selector，也不再由 PR 合并预检派发 product、
+demo、acceptance 三套全量工作流。Demo 与 Acceptance 只保留单套件的显式诊断。
 
 目标 main 前进后，先把最新 main 合入 PR 分支，并把当前 run 基线更新到该 main 的完整 SHA，再重跑受影响本地集合。旧基线的 PR 检查不能承接为新基线的集成证据。
 

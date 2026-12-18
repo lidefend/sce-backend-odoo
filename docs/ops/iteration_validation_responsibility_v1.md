@@ -106,10 +106,12 @@ workflows, plus the authenticated product-fact closure and frontend build
 steps. `merge_policy_gate` remains the PR merge aggregator and is not a
 mainline release producer.
 
-The `auxiliary_backend_suite` remains a manual diagnostic entry only. Its demo
-and acceptance module suites are not scheduled release evidence and do not
-establish Odoo installation, ORM, ACL or native-view correctness for an
-ordinary product candidate.
+Demo and acceptance diagnostics use the same `backend_test_suite` carrier only
+through an explicit owner dispatch selecting `demo` or `acceptance`. They are
+neither ordinary product iteration paths nor scheduled release evidence, and do
+not establish Odoo installation, ORM, ACL or native-view correctness for a
+product candidate. Product ORM evidence remains exclusively
+`verify.product.fact_closure.orm`.
 
 The scheduled condition is only `candidate_build_eligible`. It remains
 `deployment_ready=false`; deployment approval and runtime readback are later,

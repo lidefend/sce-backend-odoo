@@ -69,13 +69,11 @@ class ReleaseConditionTests(unittest.TestCase):
             MAINLINE_REQUIRED_WORKFLOWS,
         )
 
-    def test_mainline_reuses_owned_logic_producers_without_auxiliary_modules(self) -> None:
-        auxiliary = ".github/workflows/auxiliary_backend_suite.yml"
-        self.assertNotIn(auxiliary, MAINLINE_REQUIRED_WORKFLOWS)
+    def test_mainline_reuses_only_owned_logic_and_build_producers(self) -> None:
         for event in ("schedule", "workflow_dispatch"):
             rows = self.runs(event)
             self.assertEqual(
-                self.build([row for row in rows if row["path"] != auxiliary], event=event)["status"],
+                self.build(rows, event=event)["status"],
                 "SATISFIED",
             )
 

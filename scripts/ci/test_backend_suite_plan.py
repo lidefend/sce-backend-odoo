@@ -77,6 +77,20 @@ class ShardPlanTest(unittest.TestCase):
             [closure['selector']],
             [row['execution_selector'] for row in result['changed_test_coverage']],
         )
+        self.assertEqual(
+            [f'*/{module}:TestBusinessRole.test_custom_role_business_duty_grants_native_capability'],
+            [row['execution_selector'] for row in result['nonselected_changed_tests']],
+        )
+        self.assertFalse(
+            {
+                row['execution_selector']
+                for row in result['changed_test_coverage']
+            }
+            & {
+                row['execution_selector']
+                for row in result['nonselected_changed_tests']
+            }
+        )
         self.assertEqual(1, len(result['shards']))
         tampered = copy.deepcopy(result)
         tampered['focused_selectors'][module].append(f'*/{module}:TestBusinessRole')
@@ -135,9 +149,28 @@ class ShardPlanTest(unittest.TestCase):
         path = f'addons/{module}/tests/test_example.py'
         baseline = {'module': module, 'tests': {path: ['TestExample.test_fact']},
                     'selectors': [f'/{module}:TestExample.test_fact']}
-        complete = {'modules': [module, 'smart_core'], 'reasons': ['unmapped'],
-                    'changed_paths': ['addons/smart_core/handler.py'],
-                    'changed_test_coverage': [], 'excluded': []}
+        complete = {
+            'modules': [module, 'smart_core'],
+            'reasons': ['unmapped'],
+            'changed_paths': ['addons/smart_core/handler.py'],
+            'changed_test_coverage': [
+                {
+                    'module': module,
+                    'path': path,
+                    'class': 'TestExample',
+                    'method': 'test_fact',
+                    'execution_selector': f'*/{module}:TestExample.test_fact',
+                },
+                {
+                    'module': module,
+                    'path': path,
+                    'class': 'TestExample',
+                    'method': 'test_unrelated',
+                    'execution_selector': f'*/{module}:TestExample.test_unrelated',
+                },
+            ],
+            'excluded': [],
+        }
         with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)), \
                 patch.object(planner.mechanism_impact, 'native_configuration_scope', return_value=None), \
                 patch.object(planner.mechanism_impact, 'reviewed_generation_baseline', return_value=baseline), \
@@ -146,6 +179,10 @@ class ShardPlanTest(unittest.TestCase):
         self.assertEqual([module], result['modules'])
         self.assertEqual(baseline['selectors'], result['focused_selectors'][module])
         self.assertEqual(['test_fact'], [r['method'] for r in result['changed_test_coverage']])
+        self.assertEqual(
+            ['test_unrelated'],
+            [r['method'] for r in result['nonselected_changed_tests']],
+        )
         tampered = copy.deepcopy(result)
         tampered['generation_baseline_scope']['selectors'] = []
         with self.assertRaisesRegex(ValueError, 'generation_baseline_scope'):

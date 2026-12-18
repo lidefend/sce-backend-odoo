@@ -35,12 +35,8 @@ from odoo.addons.smart_core.handlers.search_favorite_set import SearchFavoriteSe
 from odoo.addons.smart_core.handlers.session_bootstrap import SessionBootstrapHandler
 from odoo.addons.smart_core.handlers.terminal_shell_v2 import TerminalShellV2Handler
 from odoo.addons.smart_core.handlers import reason_codes as handler_reason_codes
-from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
-    _field_widget,
-    _strict_field_descriptor,
-)
-from odoo.addons.smart_core.utils.native_field_descriptor import (
-    project_native_field_descriptor,
+from .native_model_field_reconciliation import (
+    NativeModelFieldReconciliationMixin,
 )
 from odoo.addons.smart_core.delivery.scene_shell_compiler import (
     native_delegate_scene_key,
@@ -2566,7 +2562,10 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
 
 
 @tagged("post_install", "-at_install", "native_model_field_projection_evidence")
-class TestNativeModelFieldProjectionEvidence(TransactionCase):
+class TestNativeModelFieldProjectionEvidence(
+    NativeModelFieldReconciliationMixin,
+    TransactionCase,
+):
     """Reconcile changed declarations with each module's installed projection."""
 
     @classmethod
@@ -2583,68 +2582,6 @@ class TestNativeModelFieldProjectionEvidence(TransactionCase):
                 raise AssertionError("native field scope is empty")
 
     def test_installed_fields_match_changed_declarations_and_contract_descriptors(self):
-        def json_value(value):
-            if isinstance(value, tuple):
-                return [json_value(item) for item in value]
-            if isinstance(value, list):
-                return [json_value(item) for item in value]
-            if isinstance(value, dict):
-                return {
-                    str(key): json_value(item)
-                    for key, item in value.items()
-                }
-            return value
-
         if not self.field_scope:
             self.skipTest("native field scope is not selected for this run")
-        for declaration in self.field_scope["fields"]:
-            with self.subTest(model=declaration["model"], field=declaration["field"]):
-                model_name = declaration["model"]
-                field_name = declaration["field"]
-                expected_type = declaration["field_type"]
-                properties = declaration.get("properties") or {}
-                self.assertIn(model_name, self.env)
-                model = self.env[model_name]
-                self.assertIn(field_name, model._fields)
-                field = model._fields[field_name]
-                self.assertEqual(field.type, expected_type)
-                for key, expected in properties.items():
-                    if key == "relation":
-                        actual = field.comodel_name
-                    elif key == "selection":
-                        actual = model.fields_get([field_name])[field_name].get(
-                            "selection"
-                        )
-                    elif key in {
-                        "compute",
-                        "inverse",
-                        "related",
-                        "inverse_name",
-                        "relation",
-                        "column1",
-                        "column2",
-                    }:
-                        actual = getattr(field, key) or ""
-                    elif key == "help":
-                        actual = field.help or ""
-                        expected = expected or ""
-                    else:
-                        actual = getattr(field, key)
-                    self.assertEqual(
-                        json_value(actual),
-                        json_value(expected),
-                        (model_name, field_name, key),
-                    )
-                metadata = model.fields_get([field_name])[field_name]
-                native = project_native_field_descriptor(field_name, metadata)
-                descriptor = _strict_field_descriptor(
-                    _field_widget(native, layout_type="form"),
-                    model_name=model_name,
-                )
-                self.assertIsInstance(descriptor, dict)
-                self.assertEqual(descriptor["fieldCode"], field_name)
-                self.assertEqual(descriptor["fieldType"], expected_type)
-                if "string" in properties:
-                    self.assertEqual(descriptor["label"], properties["string"])
-                if "relation" in properties:
-                    self.assertEqual(descriptor["relation"], properties["relation"])
+        self.assert_native_model_field_reconciliation(self.field_scope)

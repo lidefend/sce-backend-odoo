@@ -24,8 +24,16 @@ class GitHubActionsSecurityGuardTests(unittest.TestCase):
     def test_same_commit_reusable_workflow_exception_is_exact(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = (ROOT / '.github/workflows/professional_quality_gate.yml').read_text()
             self.write(root, 'backend_test_suite.yml', (ROOT / '.github/workflows/backend_test_suite.yml').read_text())
+            source = (
+                'name: reusable-caller\n'
+                'on: workflow_dispatch\n'
+                'permissions:\n'
+                '  contents: read\n'
+                'jobs:\n'
+                '  call:\n'
+                '    uses: ./.github/workflows/backend_test_suite.yml\n'
+            )
             self.write(root, 'professional_quality_gate.yml', source)
             self.assertNotIn('ACTION_NOT_PINNED_TO_SHA', {x.classification for x in guard.scan(root)})
             for replacement in ('./.github/workflows/other.yml',
@@ -269,7 +277,7 @@ jobs:
             workflow.parent.mkdir(parents=True)
             source = (ROOT / workflow.relative_to(root)).read_text(encoding="utf-8")
             preparation = """      - name: Prepare host-owned artifact root before container checks
-        if: env.PROFESSIONAL_MODE == 'full' || env.PROFESSIONAL_MODE == 'mainline_release'
+        if: env.PROFESSIONAL_MODE == 'full'
         run: python3 scripts/verify/ci_artifact_host_write_guard.py
 
 """
