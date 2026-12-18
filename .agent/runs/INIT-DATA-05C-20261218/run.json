@@ -27,6 +27,7 @@
     "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
     "scripts/verify/scene_fact_data_boundary_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/ops/test_scene_internal_action_authority.py",
