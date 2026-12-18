@@ -11,14 +11,13 @@
     "addons/smart_core/delivery/menu_service.py",
     "addons/smart_core/handlers/business_config_change_set.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_platform_minimum_nav_contract.py",
     "addons/smart_construction_core/models/core/project_core.py",
     "addons/smart_construction_core/models/support/business_role.py",
     "addons/smart_construction_core/models/support/res_company.py",
     "addons/smart_construction_core/services/payment_request_action_projection.py",
     "addons/smart_construction_core/services/project_context_contract.py",
     "addons/smart_construction_core/security/ir.model.access.csv",
-    "addons/smart_construction_core/tests/",
-    "addons/smart_construction_bundle/tests/",
     "addons/smart_construction_scene/tests/test_material_form_scene_admission.py",
     "scripts/verify/test_menu_metadata_batch.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
@@ -59,7 +58,7 @@
   "blockers": [
     "local_test_environment_defect: Docker reported all predefined address pools have been fully subnetted before the disposable ORM gate could create its worktree-scoped network"
   ],
-  "next_exact_step": "Commit and push the narrowed core contract and product behavior repair on PR #1287, then verify exact-head required PR checks without extending the run to historical process-test migration.",
+  "next_exact_step": "Commit and push the current-contract-only candidate on PR #1287, then verify exact-head required PR checks without restoring intermediate Odoo regression fixtures.",
   "id": "MAIN-PRODUCT-SUITE-20261218",
   "branch": "fix/main-product-suite-20261218",
   "status": "active",

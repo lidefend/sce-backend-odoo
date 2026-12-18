@@ -1205,7 +1205,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         dashboard_tree = self.env.ref("smart_construction_core.view_sc_dashboard_cockpit_fact_tree").arch_db
         workbench_tree = self.env.ref("smart_construction_core.view_sc_workbench_item_tree").arch_db
         material_tree = self.env.ref("smart_construction_core.view_sc_material_catalog_tree").arch_db
-        material_form = self.env.ref("smart_construction_core.view_sc_material_catalog_form").arch_db
 
         for field_name in ("source_kind", "source_model", "source_res_id"):
             self.assertIn('name="%s"' % field_name, ledger_tree)
@@ -1221,8 +1220,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertIn('name="tax_amount" sum="税额合计"', dashboard_tree)
         self.assertIn('name="due_date"', workbench_tree)
 
-        self.assertIn('name="product_id"', material_form)
-        for field_name in ("depth", "short_pinyin", "active"):
+        for field_name in ("product_id", "depth", "short_pinyin", "active"):
             self.assertIn('name="%s"' % field_name, material_tree)
 
     def test_legacy_detail_lists_expose_source_and_amount_fields(self):

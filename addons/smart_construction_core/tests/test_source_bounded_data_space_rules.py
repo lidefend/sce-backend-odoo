@@ -71,7 +71,8 @@ class TestSourceBoundedDataSpaceRules(TransactionCase):
         cls.companies = cls.demo.company_id | cls.test_space.company_id | customer | cls.unknown
         license_multi_company(cls.env, cls.companies)
         groups = (
-            cls.env.ref('smart_construction_core.group_sc_cap_business_full')
+            cls.env.ref('smart_construction_core.group_sc_cap_business_config_admin')
+            | cls.env.ref('smart_construction_core.group_sc_cap_project_manager')
         )
 
         def actor(login, company, extra=()):

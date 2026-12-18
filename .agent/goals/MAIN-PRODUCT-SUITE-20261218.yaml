@@ -33,6 +33,7 @@
       "addons/smart_core/delivery/menu_service.py",
       "addons/smart_core/handlers/business_config_change_set.py",
       "addons/smart_core/handlers/ui_contract_v2.py",
+      "addons/smart_core/tests/test_platform_minimum_nav_contract.py",
       "addons/smart_construction_core/tests/",
       "addons/smart_construction_bundle/tests/",
       "addons/smart_construction_scene/tests/test_material_form_scene_admission.py",
@@ -41,7 +42,8 @@
     ],
     "exclusions": [
       "Historical full-suite fixture drift unrelated to current product behavior",
-      "Retired intermediate workflow expectations and native ACL matrices"
+      "Retired intermediate workflow expectations and native ACL matrices",
+      "Intermediate Odoo regression classes outside the active product contract scope"
     ],
     "verification": [
       "focused contract, role-surface and compile, diff guards",

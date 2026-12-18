@@ -31,6 +31,7 @@ ADVISORY_MODELS = (
     "sc.subcontract.register",
     "sc.labor.usage",
     "sc.quality.acceptance",
+    "sc.approval.policy",
     OTHER_MODEL,
 )
 
@@ -268,7 +269,7 @@ class TestCompanyProjectRefundFeedback(CompanyRefundFeedbackAssertions, Transact
         self.assertEqual(enabled, [
             MODEL, "sc.current.account.workspace", "sc.team.loan.deduction.workspace",
             "sc.equipment.usage", "sc.hr.payroll.document", "sc.hr.salary.payment", "sc.subcontract.register",
-            "sc.labor.usage", "sc.quality.acceptance",
+            "sc.labor.usage", "sc.quality.acceptance", "sc.approval.policy",
         ])
 
     def test_feedback_identity_check_excludes_protocol_envelope_ids(self):

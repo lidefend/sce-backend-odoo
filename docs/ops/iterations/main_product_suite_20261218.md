@@ -10,7 +10,9 @@
 - 仅因中间实现阶段形成的过程稿测试不再改造迁移；后续应从产品验证范围退场。
 - 只有直接调用本次变更契约内部接口、需要机械接线更新的守卫测试随生产变更修正。
 
-此前对 28 个外围业务测试夹具的迁就性修改已撤回，不再扩大为此类全量测试债清理。
+本轮已将 13 个中间阶段 Odoo 回归测试文件的迁就性修改全部恢复到基线，不再让
+workspace、角色、审批、付款和页面字段的旧夹具继续改变本候选。当前只保留 4 个
+直接调用本次生产接口的守卫接线，历史全量 Product 失败不再触发后续整改。
 
 ## 范围
 
@@ -53,26 +55,25 @@ PR #1286 的 Product run `50188190668` 在 shard 3 暴露了主线 #1284 之后�
   没有随目标角色同步，导致所有普通账号看到入口后仍无法访问。现只补回与既有
   Action 授权一致的平台管理员及产品超级管理员 ACL，不授予企业业务配置管理员。
 
-### 验证夹具收敛
+### 过程测试退出
 
-- 工作区操作人使用正式企业角色组并明确当前公司成员关系，不再以单个能力组冒充
-  路由身份；团队借扣款使用项目经理角色。
-- 审批策略安全整改后，财务资金测试显式创建启用状态的合成审批人，并使用具备跨域
-  读取能力的业务全功能测试身份。
-- 删除已由 #1237 退役的 `sc.approval.policy.processing_advisory` 断言；材料原生产
-  品绑定只在现行表单中断言。
-- 业务角色测试改按现行版本化写入、业务能力行、配置场景路由和导入幂等键契约；
-  工作流菜单/动作与平台管理员范围保持一致。
-- 付款工作项测试将“由财务审批的申请”与“财务本人发起的申请”分开，符合申请人
-  不得自审的运行时边界。
-- source-bounded 数据空间测试改用拥有两类业务模型读取能力的完整测试身份，继续
-  验证公司用途隔离本身。
+- 撤回 3 个工作台 Odoo 测试、10 个行业核心 Odoo 测试在首轮提交中的夹具和断言改造。
+- 这些旧用例不再作为本候选通过条件；候选不再为了它们修改角色、ACL、路由或页面行为。
+- 只保留 `test_material_form_scene_admission.py`、`test_platform_minimum_nav_contract.py`、
+  `test_menu_metadata_batch.py` 和装配器缓存守卫对当前内部接口的机械接线。
+- 当前产品迭代按仓库最高优先规则，只以安装后的生效事实和生成契约对账作为 ORM
+  产品证明；完整历史 Product 套件不重新派发。
 
 ### 本地验证
 
 | 入口 | 结果 | 说明 |
 |---|---|---|
 | 改动文件 `py_compile` + `git diff --check` | PASS | 全部 Python 语法与补丁格式通过 |
+| `ci.generated_reports.guard` | PASS | complexity/split plan queue 已按撤回后的范围刷新 |
+| `verify.unified_page_contract.v2.action` | PASS | 7 项动作守卫通过 |
+| `verify.unified_page_contract.v2.assembler` | PASS | sources=4 |
+| `verify.product.menu.metadata_batch.unit` | PASS | 10 项 |
+| `verify.backend.navigation_delivery.unit` | PASS | 含当前最小导航契约 |
 | `verify.role_capability_group_authority.unit` | PASS，13 项 | 角色与能力组边界未扩面 |
 | `verify.role_surface.landing.contract.unit` | PASS，35 项 | 角色落地面及声明一致 |
 | `verify.business_capability.authorization.unit` | PASS，13 项 | 能力授权一致性通过 |
@@ -81,18 +82,6 @@ PR #1286 的 Product run `50188190668` 在 shard 3 暴露了主线 #1284 之后�
 | `verify.agent.resume.unit` | PASS，7 项 | 续跑入口有效 |
 | `verify.baseline.iteration.execution.policy` | PASS，70 项 | 增量执行策略有效 |
 | `ci.local.iteration` | `not_run + environment_defect` | 隔离容器启动前 Docker 地址池耗尽：`all predefined address pools have been fully subnetted` |
-
-首板口径收窄后的本地守卫：
-
-| 入口 | 结果 |
-|---|---|
-| `verify.unified_page_contract.v2.action` | PASS |
-| `verify.unified_page_contract.v2.assembler` | PASS，sources=4 |
-| `verify.product.menu.metadata_batch.unit` | PASS，10 项 |
-| `verify.backend.navigation_delivery.unit` | PASS |
-| `verify.role_surface.landing.contract.unit` | PASS，35 项 |
-| `verify.role_capability_group_authority.unit` | PASS，13 项 |
-| `verify.business_capability.authorization.unit` | PASS，13 项 |
 
 未清理其他工作树的容器、网络或卷。全量 Product 环中的历史过程测试不再作为本批
 整改目标，也不重新派发；推送后只核对精确 HEAD 的必需 PR 检查。

@@ -21,7 +21,6 @@ from odoo.addons.smart_core.core.native_onchange_spec import (
     build_native_onchange_spec,
     onchange_native_child,
 )
-from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
 from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
@@ -47,47 +46,6 @@ class TestBusinessRole(BusinessTransactionCase):
     def _role(self, **extra):
         return self.Roles.create(dict(name='Project observer', code='observer', company_id=self.company.id, **extra))
 
-    def _publish_enterprise_access_runtime(self):
-        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
-            EditionReleaseSnapshotService,
-        )
-
-        config = self.env["ir.config_parameter"].sudo()
-        config.set_param("smart_core.platform_release_db", self.env.cr.dbname)
-        config.set_param(
-            "smart_core.release_operator.catalog_source_db",
-            self.env.cr.dbname,
-        )
-        EditionReleaseSnapshotService(self.env).freeze_release_surface(
-            product_key="construction.standard",
-            version="synthetic-business-role-runtime",
-            replace_active=True,
-        )
-        if "sc.scene.company.enablement" in self.env:
-            self.env["sc.scene.company.enablement"].create({
-                "company_id": self.company.id,
-                "scene_key": "config.enterprise_access",
-            }).set_enabled(True)
-
-    def _api_write(self, handler, records, vals, return_fields):
-        read_data, _read_meta = handler._op_read(
-            records._name,
-            {"ids": records.ids, "fields": ["id", TOKEN_FIELD]},
-            dict(records.env.context),
-            False,
-        )
-        return handler._op_write(
-            records._name,
-            {
-                "ids": records.ids,
-                "vals": vals,
-                "if_match": read_data["records"][0][TOKEN_FIELD],
-                "return_fields": list(return_fields),
-            },
-            dict(records.env.context),
-            False,
-        )
-
     def _entry_scene_key(self, menu):
         return "entry.%s" % menu.get_external_id()[menu.id]
 
@@ -101,23 +59,10 @@ class TestBusinessRole(BusinessTransactionCase):
         from odoo.addons.smart_core.core.context import RequestContext
         from odoo.addons.smart_core.security import intent_permission, intent_authorization
         env = self.Roles.env
-        model = 'sc.business.role'
-        if operation == 'write':
-            read_data, _read_meta = ApiDataHandler(env)._op_read(
-                model,
-                {'ids': params.get('ids') or [], 'fields': ['id', TOKEN_FIELD]},
-                dict(env.context),
-                False,
-            )
-            params = {
-                **params,
-                'if_match': read_data['records'][0][TOKEN_FIELD],
-                'return_fields': ['name', 'description', 'state', 'source_kind'],
-            }
         request = SimpleNamespace(env=env, uid=env.uid)
         intent = 'api.data.unlink' if operation == 'unlink' else 'api.data'
         payload = {'intent': intent, 'params': {
-            'model': model, 'op': operation, **params,
+            'model': 'sc.business.role', 'op': operation, **params,
         }, 'context': dict(env.context)}
         ctx = RequestContext(env, env.user, payload, request)
         with patch.object(intent_permission, 'request', request), \
@@ -234,25 +179,18 @@ class TestBusinessRole(BusinessTransactionCase):
             })
         role.with_user(self.admin).action_new_version()
         draft = role.draft_version_id
-        line = draft.capability_line_ids
-        self.assertTrue(line)
-        from ..services.handling_capability_catalog import (
-            handling_capability_catalog,
-        )
-        current_keys = set(draft.capability_line_ids.mapped("capability_key"))
-        replacement = next(
-            row for row in handling_capability_catalog(self.env)
-            if row["key"] not in current_keys
-        )
-        line = line[:1]
+        line = draft.capability_group_line_ids
+        self.assertEqual(len(line), 1)
 
         role.with_user(self.admin).write({
-            'draft_capability_line_ids': [
+            'draft_capability_group_line_ids': [
                 (
                     1,
                     line.id,
                     {
-                        'capability_key': replacement['key'],
+                        'group_xmlid': (
+                            'smart_construction_core.group_sc_cap_project_user'
+                        ),
                     },
                 ),
             ],
@@ -261,9 +199,9 @@ class TestBusinessRole(BusinessTransactionCase):
         })
 
         draft.invalidate_recordset()
-        self.assertIn(
-            replacement['key'],
-            draft.capability_line_ids.mapped('capability_key'),
+        self.assertEqual(
+            draft.capability_group_line_ids.mapped('group_xmlid'),
+            ['smart_construction_core.group_sc_cap_project_user'],
         )
         self.assertEqual(draft.company_scope_mode, 'authorized_companies')
         self.assertEqual(draft.operation_strategy_scope, 'direct')
@@ -300,11 +238,7 @@ class TestBusinessRole(BusinessTransactionCase):
                 'tracked',
             )
 
-    def test_role_draft_capability_child_onchange_uses_native_capability(self):
-        from ..services.handling_capability_catalog import (
-            handling_capability_catalog,
-        )
-
+    def test_role_draft_capability_child_onchange_uses_native_group(self):
         role = self._role()
         version = self._version(role)
         version.action_publish()
@@ -317,24 +251,24 @@ class TestBusinessRole(BusinessTransactionCase):
             role.with_user(self.admin),
             view_id=role_view.id,
         )
-        self.assertIn('draft_capability_line_ids', spec)
+        self.assertIn('draft_capability_group_line_ids', spec)
         _, result = onchange_native_child(
             role.with_user(self.admin),
             {
                 'id': role.id,
                 'draft_version_id': draft.id,
-                'draft_capability_line_ids': [],
+                'draft_capability_group_line_ids': [],
             },
             spec,
             {
-                'field': 'draft_capability_line_ids',
-                'fields': ['capability_key'],
+                'field': 'draft_capability_group_line_ids',
+                'fields': ['group_xmlid'],
                 'values': {
-                    'capability_key': handling_capability_catalog(
-                        self.env
-                    )[0]['key'],
+                    'group_xmlid': (
+                        'smart_construction_core.group_sc_cap_quality_user'
+                    ),
                 },
-                'changed_fields': ['capability_key'],
+                'changed_fields': ['group_xmlid'],
                 'record_id': 0,
             },
             parent_id=role.id,
@@ -589,20 +523,14 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual((role.name, role.state, role.source_kind),
                          ('API role', 'enabled', 'enterprise'))
         self.assertFalse(role.current_version_id)
-        updated = self._api_write(
-            handler,
-            role,
-            {'description': 'Updated through native proxy'},
-            ['description'],
-        )
+        updated = handler._op_write('sc.business.role', {
+            'ids': role.ids, 'vals': {'description': 'Updated through native proxy'},
+        }, dict(self.Roles.env.context), False)
         self.assertIsInstance(updated, tuple, updated)
         self.assertEqual(role.description, 'Updated through native proxy')
-        rejected = self._api_write(
-            handler,
-            role,
-            {'state': 'disabled'},
-            ['state'],
-        )
+        rejected = handler._op_write('sc.business.role', {
+            'ids': role.ids, 'vals': {'state': 'disabled'},
+        }, dict(self.Roles.env.context), False)
         self.assertFalse(rejected['ok'])
         self.assertEqual(rejected['error']['reason_code'], 'PERMISSION_DENIED')
         self.assertEqual(role.state, 'enabled')
@@ -737,13 +665,14 @@ class TestBusinessRole(BusinessTransactionCase):
                     set(definition["business_capabilities"]),
                     set(definition["capability_facts"]),
                 )
+                selectable = capability_registry.selectable_capability_group_xmlids(
+                    self.env
+                )
                 self.assertEqual(
-                    set(
-                        role.current_version_id.capability_line_ids.mapped(
-                            "capability_key"
-                        )
-                    ),
-                    set(definition["handling_capability_keys"]),
+                    set(role.current_version_id.capability_group_line_ids.mapped(
+                        "group_xmlid"
+                    )),
+                    set(definition["capability_group_xmlids"]) & selectable,
                 )
                 self.assertEqual(
                     snapshot["company_scope_mode"],
@@ -1142,6 +1071,7 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(role.with_user(self.admin).pending_user_count, 0)
         self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_finance_read'))
         self.assertTrue(user.has_group('smart_construction_core.group_sc_role_project_user'))
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_data_read'))
 
     def test_custom_role_assignment_wizard_authorizes_multiple_users(self):
         role = self._role()
@@ -1568,8 +1498,8 @@ class TestBusinessRole(BusinessTransactionCase):
         arch = self.env.ref(
             'smart_construction_core.view_business_role_version_form'
         ).arch_db
-        self.assertIn('capability_line_ids', arch)
-        self.assertNotIn('capability_group_line_ids', arch)
+        self.assertIn('capability_group_line_ids', arch)
+        self.assertNotIn('capability_line_ids', arch)
         self.assertNotIn('group_sc_cap_', arch)
 
     def test_final_runtime_contract_matches_native_group_acl_and_record_rules(self):
@@ -1970,7 +1900,7 @@ class TestBusinessRole(BusinessTransactionCase):
             review_ids = batch.review_ids.ids
             duplicate = assignment.action_activate()
             self.assertEqual(duplicate['res_id'], batch.id)
-            self.assertEqual(batch.validation_status, 'waiting')
+            self.assertEqual(batch.validation_status, 'pending')
             with self.assertRaises(UserError):
                 batch.action_execute()
             self.assertEqual(batch.review_ids.ids, review_ids)
@@ -2141,7 +2071,6 @@ class TestBusinessRole(BusinessTransactionCase):
 
     def test_collection_intent_executes_selected_assignments_through_fresh_contract(self):
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
-        self._publish_enterprise_access_runtime()
         role = self._role()
         self._version(role).action_publish()
         assignments = self._assignment(role, self._subject('intent_subject_a')) | self._assignment(role, self._subject('intent_subject_b'))
@@ -2190,12 +2119,9 @@ class TestBusinessRole(BusinessTransactionCase):
         self.env.flush_all()
         before = {user.id: deepcopy(user.sc_group_authority_state) for user in users}
         for phase in ('describe', 'inspect', 'validate', 'execute'):
-            phase_params = dict(params, phase=phase)
-            if phase == 'execute':
-                phase_params['idempotency_key'] = 'import:v2:business-role-assignments'
             result = ApiDataImportHandler(env=Assignments.env, su_env=self.env,
                 context={'allowed_company_ids': self.company.ids},
-                payload={'params': phase_params}).handle()
+                payload={'params': dict(params, phase=phase)}).handle()
             self.assertTrue(result['ok'], result)
             if phase in ('validate', 'execute'):
                 self.assertTrue(result['data']['valid'], result['data']['messages'])
@@ -2228,7 +2154,6 @@ class TestBusinessRole(BusinessTransactionCase):
 
     def test_empty_assignment_list_declares_native_import_capability(self):
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
-        self._publish_enterprise_access_runtime()
         action = self.env.ref('smart_construction_core.action_user_role_assignment')
         menu = self.env.ref('smart_construction_core.menu_user_role_assignment')
         scene_key = self._entry_scene_key(menu)
@@ -2273,25 +2198,8 @@ class TestBusinessRole(BusinessTransactionCase):
         view = self.Roles.env.ref(scene['extensions']['native_handling_entry_source']['view_xmlid'])
         declared_groups = [node for node in view._get_combined_arch().iter('group')
                            if node.findall('button')]
-        expected = []
-        actor_groups = self.Roles.env.user.groups_id
-        for node in declared_groups:
-            action_ids = []
-            for button in node.findall('button'):
-                action = self.env["ir.actions.act_window"].sudo().browse(
-                    int(button.get("name"))
-                ).exists()
-                if not action:
-                    continue
-                if action.groups_id and not (action.groups_id & actor_groups):
-                    continue
-                if not self.Roles.env[action.res_model].check_access_rights(
-                    "read", raise_exception=False
-                ):
-                    continue
-                action_ids.append(action.id)
-            if action_ids:
-                expected.append((node.get("name"), action_ids))
+        expected = [(node.get('name'), [int(button.get('name'))
+                     for button in node.findall('button')]) for node in declared_groups]
         self.assertTrue(expected, 'the initialization source must declare actual handling entries')
         self.assertEqual(catalog['item_count'], sum(len(ids) for _, ids in expected))
         self.assertEqual(catalog['group_count'], len(expected))
