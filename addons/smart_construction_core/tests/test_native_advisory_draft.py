@@ -38,7 +38,7 @@ class TestNativeAdvisoryDraft(TransactionCase):
         cls.company = cls.env.company
         cls.other_company = cls.env['res.company'].create({'name': 'R6.1 synthetic company'})
         groups = [cls.env.ref('base.group_user').id,
-                  cls.env.ref('smart_construction_core.group_sc_cap_project_user').id]
+                  cls.env.ref('smart_construction_core.group_sc_cap_project_manager').id]
         cls.users = cls.env['res.users'].with_context(no_reset_password=True).create([
             {'name': 'R6.1 synthetic operator %s' % n, 'login': 'r6_1_synthetic_%s' % n,
              'groups_id': [(6, 0, groups)], 'company_id': cls.company.id,

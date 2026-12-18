@@ -223,11 +223,11 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
     # only be exercised by an operator of that center.
     WORKSPACE_OPERATOR_GROUP = {
         "action_sc_product_team_loan_deduction_v1":
-            "smart_construction_core.group_sc_cap_project_manager",
+            "smart_construction_core.group_sc_role_project_manager",
         "action_sc_product_current_account_v1":
-            "smart_construction_core.group_sc_cap_finance_user",
+            "smart_construction_core.group_sc_role_finance_user",
         "action_sc_product_company_project_refund_v1":
-            "smart_construction_core.group_sc_cap_finance_user",
+            "smart_construction_core.group_sc_role_finance_user",
     }
     # All workspace operators have explicitly published contextual dispatch routes.
     ENTRY_DISPATCH_CLOSED = (
@@ -271,8 +271,8 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
 
         The dispatch authority is the principal's route authority, so a carrier
         can only resolve for a principal the role surface grants the target.  The
-        fixture therefore builds a real operator: the capability group the
-        workspace ACL requires plus the project the operator owns.
+        fixture therefore builds a real operator with the standard enterprise
+        role that owns the workspace route and the project the operator owns.
         """
         login = "g08_" + action_key.replace("action_sc_product_", "").replace("_v1", "")
         user = self.env["res.users"].with_context(no_reset_password=True).create({
@@ -1000,7 +1000,11 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
         project_surface = ROLE_SURFACE_OVERRIDES["pm"]
         self.assertIn(
             "smart_construction_core.menu_sc_product_team_loan_deduction_v1",
-            {row["menu_xmlid"] for row in project_surface["contextual_action_authorities"]},
+            {
+                row["menu_xmlid"]
+                for row in project_surface["contextual_action_authorities"]
+                if row.get("menu_xmlid")
+            },
             "the 875 entry belongs to the project manager surface",
         )
         for menu in ("menu_sc_contractor_project_borrow",

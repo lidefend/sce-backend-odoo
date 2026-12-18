@@ -101,10 +101,12 @@ class TestRoleRegressionMinimal(BusinessTransactionCase):
             (self.user_platform_admin, "smart_construction_core.action_sc_workflow_def", True),
             (self.user_business_config_admin, "smart_construction_core.action_sc_workflow_def", False),
             (self.user_finance_user, "smart_construction_core.action_sc_workflow_def", False),
-            (self.user_platform_admin, "smart_construction_core.action_sc_workflow_instance", False),
-            (self.user_tenant_business_admin, "smart_construction_core.action_sc_workflow_instance", True),
-            (self.user_tenant_business_admin, "smart_construction_core.action_sc_workflow_workitem", True),
-            (self.user_tenant_business_admin, "smart_construction_core.action_sc_workflow_log", True),
+            (self.user_platform_admin, "smart_construction_core.action_sc_workflow_instance", True),
+            (self.user_platform_admin, "smart_construction_core.action_sc_workflow_workitem", True),
+            (self.user_platform_admin, "smart_construction_core.action_sc_workflow_log", True),
+            (self.user_tenant_business_admin, "smart_construction_core.action_sc_workflow_instance", False),
+            (self.user_tenant_business_admin, "smart_construction_core.action_sc_workflow_workitem", False),
+            (self.user_tenant_business_admin, "smart_construction_core.action_sc_workflow_log", False),
             # 数据中心（只读组未包含在财务）
             (self.user_business_config_admin, "smart_construction_core.action_project_dictionary", True),
             (self.user_finance_manager, "smart_construction_core.action_project_dictionary", False),
@@ -154,7 +156,7 @@ class TestRoleRegressionMinimal(BusinessTransactionCase):
             )
         )
 
-    def test_workflow_definition_and_runtime_permissions_are_split(self):
+    def test_workflow_configuration_requires_platform_admin(self):
         definition = self.env["sc.workflow.def"].with_user(self.user_platform_admin)
         runtime = self.env["sc.workflow.instance"].with_user(self.user_platform_admin)
         tenant_runtime = self.env["sc.workflow.instance"].with_user(
@@ -162,10 +164,10 @@ class TestRoleRegressionMinimal(BusinessTransactionCase):
         )
 
         self.assertTrue(definition.check_access_rights("read", raise_exception=False))
-        self.assertFalse(runtime.check_access_rights("read", raise_exception=False))
-        self.assertFalse(runtime.check_access_rights("create", raise_exception=False))
-        self.assertTrue(tenant_runtime.check_access_rights("read", raise_exception=False))
-        self.assertTrue(tenant_runtime.check_access_rights("create", raise_exception=False))
+        self.assertTrue(runtime.check_access_rights("read", raise_exception=False))
+        self.assertTrue(runtime.check_access_rights("create", raise_exception=False))
+        self.assertFalse(tenant_runtime.check_access_rights("read", raise_exception=False))
+        self.assertFalse(tenant_runtime.check_access_rights("create", raise_exception=False))
 
     def test_workflow_runtime_is_scoped_by_allowed_company_without_count_leak(self):
         main_company = self.env.company
@@ -206,7 +208,7 @@ class TestRoleRegressionMinimal(BusinessTransactionCase):
         )
 
         Runtime = self.env["sc.workflow.instance"].with_user(
-            self.user_tenant_business_admin
+            self.user_platform_admin
         )
         visible_ids = Runtime.search(
             [("id", "in", [main_instance.id, other_instance.id])]

@@ -13,6 +13,8 @@ class TestTeamLoanDeductionWorkspace(BusinessTransactionCase):
                 "name": login,
                 "login": login,
                 "email": "%s@invalid.local" % login,
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, [self.env.company.id])],
                 "groups_id": [(6, 0, [self.env.ref("base.group_user").id, self.env.ref(group_xmlid).id])],
             }
         )
@@ -30,7 +32,7 @@ class TestTeamLoanDeductionWorkspace(BusinessTransactionCase):
         }).set_enabled(True)
         self.project_user = self._user(
             "team_entry_project_user",
-            "smart_construction_core.group_sc_cap_project_user",
+            "smart_construction_core.group_sc_cap_project_manager",
         )
         self.finance_manager = self._user(
             "team_entry_finance_manager",
@@ -89,12 +91,12 @@ class TestTeamLoanDeductionWorkspace(BusinessTransactionCase):
         self.assertEqual(account_values["res_model"], "sc.finance.project.counterparty.position")
         self.assertIn(("project_id", "=", self.project.id), account_values["domain"])
 
-    def test_project_user_capability_grants_workspace_entry(self):
+    def test_project_manager_capability_grants_workspace_entry(self):
         self.project_user.groups_id = (
             self.env.ref("base.group_user")
-            | self.env.ref("smart_construction_core.group_sc_cap_project_user")
+            | self.env.ref("smart_construction_core.group_sc_cap_project_manager")
         )
-        self.assertTrue(self.project_user.has_group("smart_construction_core.group_sc_cap_project_user"))
+        self.assertTrue(self.project_user.has_group("smart_construction_core.group_sc_cap_project_manager"))
         menu = self.env.ref("smart_construction_core.menu_sc_product_team_loan_deduction_v1")
         self.assertIn(
             menu.id,

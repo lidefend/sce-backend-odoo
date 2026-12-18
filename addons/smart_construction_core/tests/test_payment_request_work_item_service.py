@@ -59,7 +59,7 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         )
         cls.finance = cls._user(
             "work_item_finance",
-            ["smart_construction_core.group_sc_cap_finance_manager"],
+            ["smart_construction_core.group_sc_role_finance_manager"],
         )
         cls.executive = cls._user(
             "work_item_executive",
@@ -142,6 +142,10 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
                 tuple([cls.draft.id, cls.submitted.id, cls.rejected.id]),
             ),
         )
+        cls.env.cr.execute(
+            "UPDATE payment_request SET create_uid=%s WHERE id=%s",
+            (cls.executive.id, cls.submitted.id),
+        )
         (cls.draft | cls.submitted | cls.rejected).invalidate_recordset(
             ["create_uid", "state", "reject_reason"]
         )
@@ -188,7 +192,7 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         self.assertTrue(any("WORK-ITEM-REJECTED-001" in name for name in todo_names))
         self.assertTrue(any("WORK-ITEM-SUBMIT-001" in name for name in todo_names))
         self.assertTrue(any("WORK-ITEM-DRAFT-001" in name for name in initiated_names))
-        self.assertTrue(any("WORK-ITEM-SUBMIT-001" in name for name in initiated_names))
+        self.assertFalse(any("WORK-ITEM-SUBMIT-001" in name for name in initiated_names))
         self.assertEqual(workspace["counts"]["todo"], len(by_key["todo"]["items"]))
         self.assertEqual(workspace["counts"]["initiated"], len(by_key["initiated"]["items"]))
         draft = next(item for item in by_key["todo"]["items"] if "WORK-ITEM-DRAFT-001" in item["record"]["label"])
@@ -253,8 +257,13 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         handler = service._action_handler
         legacy_projection = handler._action_entry
 
-        def with_handoff(record, spec, *, include_handoff):
-            return legacy_projection(record, spec)
+        def with_handoff(record, spec, *, include_handoff, **kwargs):
+            return legacy_projection(
+                record,
+                spec,
+                include_handoff=False,
+                **kwargs,
+            )
 
         for fixture, expected_keys in (
             (self.draft, ["submit"]),

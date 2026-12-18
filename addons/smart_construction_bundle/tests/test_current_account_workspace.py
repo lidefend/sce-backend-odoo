@@ -15,6 +15,8 @@ class TestCurrentAccountWorkspace(BusinessTransactionCase):
                 "name": login,
                 "login": login,
                 "email": "%s@invalid.local" % login,
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, [self.env.company.id])],
                 "groups_id": [(6, 0, [self.env.ref("base.group_user").id, self.env.ref(group_xmlid).id])],
             }
         )

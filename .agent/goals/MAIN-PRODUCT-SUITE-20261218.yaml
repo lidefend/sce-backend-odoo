@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-PRODUCT-SUITE-20261218",
+    "title": "Restore the product backend suite after PR #1284",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "3cfdf15cb2862f4dfea7a88682a5f8ee755e7759",
+    "formal_product_layer": "P1",
+    "layer_target": "Product backend regressions introduced by the #1284 mainline integration",
+    "module": "smart_construction_core, smart_construction_bundle",
+    "standard_vs_user_specific": "standard construction product and its validation fixtures",
+    "why_here": "The failures are in standard product behavior, declarations and their existing regression tests after the mainline scene-first release change.",
+    "why_not_elsewhere": "They do not belong in #1286 initialization work, frontend-only patches or deployment tooling.",
+    "blast_radius": [
+      "Standard role and route authority test fixtures",
+      "Native view and workspace entry regressions",
+      "Product module test coverage selected by the remote product backend suite"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/MAIN-PRODUCT-SUITE-20261218.yaml",
+      ".agent/runs/MAIN-PRODUCT-SUITE-20261218/run.json",
+      "docs/ops/iterations/main_product_suite_20261218.md",
+      "addons/smart_construction_core/models/core/project_core.py",
+      "addons/smart_construction_core/security/ir.model.access.csv",
+      "addons/smart_construction_core/tests/",
+      "addons/smart_construction_bundle/tests/"
+    ],
+    "verification": [
+      "focused non-zero checks selected from the failing product test families",
+      "exact-head product backend suite after publication"
+    ],
+    "rollback": "Revert the independent branch; no database migration or persistent data change is required."
+  }
+}

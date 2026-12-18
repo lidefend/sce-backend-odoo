@@ -27,7 +27,7 @@ class TestP1FundingAuthority(BusinessTransactionCase):
         )
         actor = self._finance_user(
             "native-guidance-metadata-reader",
-            "smart_construction_core.group_sc_cap_config_admin",
+            "smart_construction_core.group_sc_cap_business_full",
         )
         for model in models:
             with self.subTest(model=model):
@@ -72,6 +72,23 @@ class TestP1FundingAuthority(BusinessTransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.approval_reviewer = cls.env["res.users"].with_context(
+            no_reset_password=True
+        ).create({
+            "name": "P1 funding synthetic approval reviewer",
+            "login": "p1.funding.approval.reviewer",
+            "company_id": cls.env.company.id,
+            "company_ids": [(6, 0, cls.env.company.ids)],
+            "groups_id": [(6, 0, (
+                cls.env.ref("base.group_user")
+                | cls.env.ref(
+                    "smart_core.group_smart_core_non_customer_data_user"
+                )
+                | cls.env.ref(
+                    "smart_construction_core.group_sc_cap_executive_approver"
+                )
+            ).ids)],
+        })
         cls.project = cls.env["project.project"].create({
             "name": "P1 资金权威项目",
             "code": "P1-FUND-AUTH",

@@ -1298,7 +1298,14 @@ class ProjectProject(models.Model):
         # 收/付款申请金额
         payment_in_map = defaultdict(float)
         payment_out_map = defaultdict(float)
-        if self.ids and can_payment:
+        can_read_payment_amount = (
+            can_payment
+            and (
+                self.env.su
+                or self.env.user.has_group(PROJECT_FUNDING_READ_GROUP)
+            )
+        )
+        if self.ids and can_read_payment_amount:
             payment_read = self.env['payment.request'].read_group(
                 [
                     ('project_id', 'in', self.ids),
@@ -1329,8 +1336,16 @@ class ProjectProject(models.Model):
             project.dashboard_revenue_actual = revenue_val
             project.dashboard_invoice_amount = revenue_val
             project.dashboard_profit_actual = revenue_val - cost_val
-            project.dashboard_payment_in = payment_in_map.get(project.id, 0.0) if can_payment else 0.0
-            project.dashboard_payment_out = payment_out_map.get(project.id, 0.0) if can_payment else 0.0
+            project.dashboard_payment_in = (
+                payment_in_map.get(project.id, 0.0)
+                if can_read_payment_amount
+                else 0.0
+            )
+            project.dashboard_payment_out = (
+                payment_out_map.get(project.id, 0.0)
+                if can_read_payment_amount
+                else 0.0
+            )
             project.dashboard_document_completion = project.document_completion_rate
             project.dashboard_progress_rate = project.progress_rate_latest or 0.0
 
