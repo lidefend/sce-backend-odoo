@@ -4,11 +4,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from unittest.mock import patch
 from lxml import etree
 
 from odoo.tests import tagged
 from .configuration_fact_reconciliation import (
     ConfigurationFactReconciliationMixin,
+    select_configuration_consumer_rows,
 )
 from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
 
@@ -84,6 +86,23 @@ class TestConfigurationFactValidity(
             self.skipTest('projection is owned by the separate full audit outside the scoped lane')
         self._audit_all_product_handling_capabilities_align_with_contract_facts()
         self._audit_all_product_action_controls_align_with_native_contract_facts()
+        with patch.object(self, "_contract_for", return_value={}):
+            with self.assertRaises(AssertionError):
+                self._audit_all_product_action_controls_align_with_native_contract_facts()
+        with self.assertRaisesRegex(
+            ValueError,
+            "configuration projection has no declared consumer",
+        ):
+            select_configuration_consumer_rows(
+                [{
+                    "menu_xmlid": "smart_construction_core.menu_unmapped",
+                    "action_xmlid": "smart_construction_core.action_unmapped",
+                    "model": "product.model",
+                }],
+                models={"missing.model"},
+                actions={"smart_construction_core.action_missing"},
+                menus={"smart_construction_core.menu_missing"},
+            )
 
     def test_changed_value_comparison_rejects_installed_drift(self):
         action = self.env.ref('smart_construction_core.action_sc_receipt_income')
@@ -118,6 +137,28 @@ class TestConfigurationFactValidity(
                 self._assert_source_values(relative, identity, acl)
         finally:
             self.fact_scope = original_scope
+        policy_tree = etree.parse(
+            str(
+                Path(__file__).resolve().parents[1]
+                / "data/product_policy_menu_sync.xml"
+            )
+        )
+        policy_source = next(
+            ast.literal_eval(node.find("value").get("eval"))
+            for node in policy_tree.xpath("//function")
+            if node.get("name")
+            == "sync_construction_menu_product_policies"
+        )
+        policy = self.env["sc.product.policy"].sudo().with_context(
+            active_test=False
+        ).search(
+            [("product_key", "=", "construction.standard")],
+            limit=1,
+        )
+        self.assertTrue(policy)
+        policy.allowed_role_codes = ["installed-fact-drift"]
+        with self.assertRaises(AssertionError):
+            self._assert_construction_policy_source(policy_source)
         # TransactionCase rolls back the isolated test mutations.
 
     def test_installed_native_configuration_facts(self):

@@ -1083,6 +1083,8 @@ verify.ci.frontend_performance_control_checkout.unit: guard.prod.forbid
 	@python3 scripts/ci/test_frontend_performance_control_checkout.py
 
 verify.ci.workflow.contract: guard.prod.forbid verify.ci.orm_selection.unit verify.ci.path_ownership.unit verify.test.dependency_baseline.unit
+	@python3 -m py_compile scripts/ci/product_fact_closure_evidence.py scripts/ci/test_product_fact_closure_evidence.py
+	@PYTHONPATH=. python3 scripts/ci/test_product_fact_closure_evidence.py
 	@python3 -m py_compile scripts/ci/test_self_hosted_runner_cleanup.py
 	@python3 -m unittest scripts.ci.test_self_hosted_runner_cleanup
 	@python3 scripts/ci/test_contract_only_scope.py
@@ -1990,7 +1992,7 @@ verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
 # Sole product-iteration proof: installation plus direct fact/contract reconciliation.
 .PHONY: verify.product.fact_closure.orm
 verify.product.fact_closure.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract
+	@python3 scripts/ci/product_fact_closure_evidence.py run
 
 # The selection logic changed; verify its decisions without booting Odoo.
 .PHONY: verify.ci.precise_selection.unit

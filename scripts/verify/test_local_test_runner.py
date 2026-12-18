@@ -207,6 +207,32 @@ class LocalTestRunnerTest(unittest.TestCase):
             ],
         )
 
+    def test_exact_contract_scopes_are_recorded_with_one_identity(self):
+        scopes = {
+            'SC_CONFIGURATION_FACT_SCOPE': '{"b":2,"a":1}',
+            'SC_NATIVE_FIELD_SCOPE': '{"mapping_status":"ready"}',
+        }
+        with patch.dict(runner.os.environ, scopes, clear=False):
+            configuration, field, digest = runner.test_scope_receipt_values()
+        self.assertEqual(configuration, {'a': 1, 'b': 2})
+        self.assertEqual(field, {'mapping_status': 'ready'})
+        with patch.dict(
+            runner.os.environ,
+            {
+                'SC_CONFIGURATION_FACT_SCOPE': '{"a":1,"b":2}',
+                'SC_NATIVE_FIELD_SCOPE': '{"mapping_status":"ready"}',
+            },
+            clear=False,
+        ):
+            _, _, reordered = runner.test_scope_receipt_values()
+        self.assertEqual(digest, reordered)
+        with patch.dict(
+            runner.os.environ,
+            {'SC_CONFIGURATION_FACT_SCOPE': '[]'},
+            clear=False,
+        ), self.assertRaisesRegex(ValueError, 'must be an object or null'):
+            runner.test_scope_receipt_values()
+
     def test_nonzero_unique_case_identities_and_module_are_required(self):
         database = runner.attempt_database_name('1795425004279808499')
         line=f'2026-10-26 00:00:00,000 1 INFO {database} odoo.addons.smart_core.tests.test_example: Starting Example.test_one ...\n'

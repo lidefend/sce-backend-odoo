@@ -21,6 +21,7 @@ from scripts.ci import backend_suite_plan as plans
 from scripts.ci import backend_test_receipt as receipts
 from scripts.ci import main_full_release_dispatch as dispatch
 from scripts.ci import owned_logic_validation_plan as owned_plan
+from scripts.ci import product_fact_closure_evidence as product_fact
 from scripts.ci.main_full_release_evidence import REQUIRED_JOBS
 from scripts.ci.release_condition import build_condition
 
@@ -134,6 +135,11 @@ class Fixture:
             ),
             'test_surface_unchanged': True,
         }
+        (
+            fact_receipt['configuration_fact_scope'],
+            fact_receipt['native_field_scope'],
+            fact_receipt['scope_sha256'],
+        ) = product_fact.scope_identity(None, None)
         self.artifact(
             'professional_quality_gate.yml',
             f"product-fact-closure-{professional['id']}-1-{self.head}",
@@ -463,6 +469,27 @@ class OperatorCliTests(unittest.TestCase):
                 'receipt.json',
                 lambda r:r.update(log_sha256='0'*64),
             ),
+            'product_fact_marker_missing':lambda f:f.change_log(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                lambda raw:raw.replace(
+                    b'CONFIG_FACT_ALIGNMENT=',
+                    b'CONFIG_FACT_ALIGNMENT_REMOVED=',
+                ),
+            ),
+            'product_fact_marker_duplicate':lambda f:f.change_log(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                lambda raw:raw + b'CONFIG_FACT_ALIGNMENT={broken\n',
+            ),
+            'product_fact_scope':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'product-fact-closure',
+                'receipt.json',
+                lambda r:r.update(
+                    configuration_fact_scope={'stale': True}
+                ),
+            ),
             'artifact_digest':lambda f:f.artifacts['release_candidate_gate.yml'][0].update(digest='sha256:'+'0'*64),
             'artifact_identity':lambda f:f.artifacts['release_candidate_gate.yml'][0]['workflow_run'].update(head_sha='0'*40),
             'condition_tree':lambda f:f.change_artifact('release_candidate_gate.yml','release-condition','release-condition.json',lambda r:r.update(exact_tree='0'*40)),
@@ -489,6 +516,9 @@ class OperatorCliTests(unittest.TestCase):
             'product_fact_head':'product fact closure receipt identity mismatch',
             'product_fact_method':'product fact closure method/count mismatch',
             'product_fact_log_digest':'product fact closure log digest mismatch',
+            'product_fact_marker_missing':'product fact closure alignment missing or ambiguous',
+            'product_fact_marker_duplicate':'product fact closure alignment missing or ambiguous',
+            'product_fact_scope':'product fact closure receipt identity mismatch',
             'artifact_digest':'artifact digest missing or mismatched',
             'artifact_identity':'artifact not attributable',
             'condition_tree':'release condition does not match',

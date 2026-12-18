@@ -315,6 +315,8 @@
       "patterns": [
         "scripts/ci/contract_mechanism_impact.py",
         "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
         "config/ci/contract_mechanism_impact_v1.json",
         "config/ci/contract_generation_mechanisms_v1.json"
       ],
@@ -324,7 +326,8 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.contract.mechanism_impact.unit"
+        "verify.contract.mechanism_impact.unit",
+        "verify.ci.workflow.contract"
       ],
       "local_targeted": true
     },

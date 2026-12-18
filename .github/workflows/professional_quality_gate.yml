@@ -33,10 +33,10 @@ jobs:
       professional_mode: ${{ steps.risk.outputs.professional_mode }}
       python310_tools: ${{ steps.risk.outputs.python310_tools }}
       generation_baseline_required: ${{ steps.risk.outputs.generation_baseline_required }}
-      configuration_fact_only: ${{ steps.risk.outputs.configuration_fact_only }}
-      product_fact_only: ${{ (steps.risk.outputs.configuration_fact_only == 'true' || (steps.risk.outputs.native_field_scope_json != '' && steps.risk.outputs.native_field_scope_json != 'null')) && !((github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) }}
-      configuration_fact_scope_json: ${{ steps.risk.outputs.configuration_fact_scope_json }}
-      native_field_scope_json: ${{ steps.risk.outputs.native_field_scope_json }}
+      configuration_fact_only: ${{ steps.owned_logic_backend.outputs.configuration_fact_scope_json != 'null' }}
+      product_fact_only: ${{ steps.risk.outputs.product_fact_only == 'true' && !((github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) }}
+      configuration_fact_scope_json: ${{ steps.owned_logic_backend.outputs.configuration_fact_scope_json }}
+      native_field_scope_json: ${{ steps.owned_logic_backend.outputs.native_field_scope_json }}
       frontend_changed: ${{ steps.risk.outputs.frontend_changed }}
       frontend_runtime_changed: ${{ steps.risk.outputs.frontend_runtime_changed }}
       backend_changed: ${{ steps.risk.outputs.backend_changed }}
@@ -375,6 +375,9 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Materialize owned-logic plan identities
+        env:
+          CONFIGURATION_FACT_SCOPE_JSON: ${{ env.CONFIGURATION_FACT_SCOPE_JSON }}
+          NATIVE_FIELD_SCOPE_JSON: ${{ env.NATIVE_FIELD_SCOPE_JSON }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${HEAD_SHA}"
@@ -388,6 +391,25 @@ jobs:
           tooling_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plan_sha256"])' "${RUNNER_TEMP}/owned-logic-tooling-plan.json")"
           test "${backend_sha}" = "${OWNED_LOGIC_BACKEND_PLAN_SHA256}"
           test "${tooling_sha}" = "${OWNED_LOGIC_TOOLING_PLAN_SHA256}"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          plan = json.loads(
+              Path(os.environ["RUNNER_TEMP"], "owned-logic-backend-plan.json")
+              .read_text(encoding="utf-8")
+          )
+          closure = plan.get("product_fact_closure") or {}
+          for key, env_name in (
+              ("configuration_fact_scope", "CONFIGURATION_FACT_SCOPE_JSON"),
+              ("native_field_scope", "NATIVE_FIELD_SCOPE_JSON"),
+          ):
+              planned = closure.get(key)
+              raw = os.environ.get(env_name) or "null"
+              emitted = json.loads(raw)
+              assert planned == emitted, f"{key} differs between plan and execution input"
+          PY
 
       - name: Upload owned-logic backend and tooling plan identities
         if: success()

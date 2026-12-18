@@ -191,8 +191,9 @@ class ShardPlanTest(unittest.TestCase):
     def test_native_configuration_runs_only_its_fact_carrier(self):
         module = 'smart_construction_core'
         path = f'addons/{module}/views/core/contract_views.xml'
-        scope = {'module': module, 'selector': f'*/{module}:TestConfigurationFactValidity',
-                 'test_path': f'addons/{module}/tests/test_configuration_fact_validity.py',
+        scope = {'module': module,
+                 'selector': f'*/{module}:TestScenarioDirectInitialization.test_installed_database_facts_match_contract',
+                 'test_path': f'addons/{module}/tests/test_scenario_direct_entry_initialization.py',
                  'reason': 'native_configuration_facts_with_locked_mechanism'}
         complete = {'modules': [module, 'smart_construction_scene'], 'reasons': [],
                     'excluded': ['unrelated'], 'changed_paths': [path],

@@ -39,6 +39,7 @@
     "scripts/ci/main_full_release_dispatch.py",
     "scripts/ci/main_full_release_evidence.py",
     "scripts/ci/owned_logic_validation_plan.py",
+    "scripts/ci/product_fact_closure_evidence.py",
     "scripts/ci/release_condition.py",
     "scripts/ci/test_backend_iteration_lanes.py",
     "scripts/ci/test_backend_impact_plan.py",
@@ -51,26 +52,29 @@
     "scripts/ci/test_main_full_release_evidence.py",
     "scripts/ci/test_owned_logic_validation.py",
     "scripts/ci/test_owned_logic_validation_plan.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
     "scripts/ci/test_release_candidate_gate.py",
     "scripts/ci/test_release_condition.py",
     "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/dev/local_test_runner.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_validation_delivery_plan.py",
     "scripts/verify/test_coverage_registry.yaml",
     "scripts/verify/github_actions_security_guard.py",
     "scripts/verify/test_github_actions_security_guard.py"
-    ,"scripts/ops/owned_logic_validation.py"
+    ,"scripts/ops/owned_logic_validation.py",
+    "scripts/verify/test_local_test_runner.py"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "Existing governed local tool tests and workflow contracts; no database, service or deployment mutation."
+    "kind": "runtime",
+    "authority": "Existing governed P4 tests plus disposable worktree-scoped local.test; no persistent database, service or deployment mutation."
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.ci.scheduled_gates",
-      "reason": "Validate exact-main release dispatch, workflow modes, condition assembly and evidence verification."
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate affected P4 scheduling, product-fact evidence and the sole installed-fact reconciliation in disposable local.test."
     },
     "remote_integration": {
       "status": "required",
@@ -104,9 +108,11 @@
         "make/ci.mk",
         "scripts/ci/main_full_release_dispatch.py",
         "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/product_fact_closure_evidence.py",
         "scripts/ci/release_condition.py",
         "scripts/ci/test_main_full_release_dispatch.py",
         "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
         "scripts/ci/test_release_candidate_gate.py",
         "scripts/ci/test_release_condition.py",
         "scripts/ci/select_authoritative_workflow_run.py",
@@ -116,7 +122,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and push the validated INIT-DATA test-closure candidate to PR #1288, wait for exact-head required checks, then complete the protected merge review.",
+  "next_exact_step": "Commit and push the validated TEST-CLOSE-R2 candidate to PR #1288, wait for exact-head required checks, then request independent final review.",
   "id": "MAIN-RELEASE-CORE-20261218",
   "branch": "fix/main-release-core-20261218",
   "status": "verification_pending",

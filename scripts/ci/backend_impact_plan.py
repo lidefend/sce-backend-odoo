@@ -59,6 +59,8 @@ CONTROL_PLANE = {
     'scripts/ci/test_self_hosted_runner_cleanup.py': 'verify.ci.workflow.contract',
     'scripts/ci/backend_suite_plan.py': 'verify.ci.workflow.contract',
     'scripts/ci/owned_logic_validation_plan.py': 'verify.owned_logic_validation.unit',
+    'scripts/ci/product_fact_closure_evidence.py': 'verify.ci.workflow.contract',
+    'scripts/ci/test_product_fact_closure_evidence.py': 'verify.ci.workflow.contract',
     'scripts/ci/prepare_local_test_profile.py': 'verify.changed.odoo.tests.unit',
     'scripts/ci/test_owned_logic_validation.py': 'verify.owned_logic_validation.unit',
     'scripts/ci/test_owned_logic_validation_plan.py': 'verify.owned_logic_validation.unit',

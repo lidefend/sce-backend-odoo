@@ -75,3 +75,60 @@
 - 本地 test profile 曾因 Docker 默认地址池耗尽被阻断；清理未使用网络后恢复，
   未删除卷或其他用户数据。
 - 最新候选远端必需检查及最终合并：待提交推送后执行。
+
+## TEST-CLOSE-R2 最终整改
+
+本轮继续限定在 P4 验证与发布工具，不修改 P0–P3 产品行为，不新增 ORM
+测试方法、常驻 CI 门禁或跨请求缓存。
+
+### 精准范围与事实对账
+
+- 配置与字段规划先按职责拆分，再分别计算范围；任务登记等辅助文件不再遮蔽
+  字段声明。项目视图与付款字段混合变化同时保留
+  `configuration_fact_scope` 和 `native_field_scope`。
+- 本地增量、冻结的 owned-logic 计划、PR/主线 Job 和 `local.test` 回执共用同一
+  scope 内容及 `scope_sha256`；实际执行从计划环境取得两个 scope，回执不一致
+  立即失败。
+- `product_scenario_seed.xml` 与 `product_policy_menu_sync.xml` 按白名单核对
+  安装函数、参数、源文件摘要及数据库回填结果；函数移除、未知函数、额外声明块
+  或非字面量参数均拒绝。
+- 普通配置对账继续绑定安装值；视图、Action、Menu 及其他原生配置通过正式入口
+  矩阵定位真实消费者，并由现有 Contract V2 投影断言检查最终消费结果。找不到
+  应有消费者时明确失败。
+- 空 JSON 容器按 Odoo ORM 的 `False` 缓存表示归一后与声明的 `[]`/`{}` 比较；
+  非空 JSON 值及其他字段仍逐项严格比较。
+
+### 产品事实回执
+
+- 唯一回执校验提取为 `scripts/ci/product_fact_closure_evidence.py`，本地
+  `make verify.product.fact_closure.orm` 在 `local.test` 结束后立即校验；PR、
+  主线和手动发布证据复用同一校验器。
+- 回执必须绑定精确 HEAD、唯一方法、单次执行、隔离数据库、日志摘要、两项验证
+  义务、全部 `CONFIG_FACT_ALIGNMENT` 唯一标记、`matched` 结果和实际 scope；
+  GitHub Actions 还必须来自 clean 候选。
+- `published_snapshot_checked` 保留原始布尔观测值，不把“未检查发布快照”
+  改写为“通过”。
+- 自动回执守卫已加入现有 `verify.ci.workflow.contract`，并登记到路径所有权和
+  本地选测映射；没有增加必需工作流。
+
+### 定向验证
+
+- `make verify.ci.workflow.contract`：PASS，含 8 项产品回执守卫测试。
+- `make verify.ci.scheduled_gates`：PASS。
+- `make verify.owned_logic_validation.unit`：PASS。
+- `make verify.ci.main_full_release.unit`：PASS。
+- `make verify.frontend.dev.incremental.unit`：PASS（390 项）。
+- `make verify.test.coverage.registry`：PASS（253 个 tag group，32 个 CI 单测脚本）。
+- `make ci.generated_reports.guard`：PASS。
+- `make ci.local.iteration`：PASS（14 个选中目标，含唯一产品事实 ORM）。
+- 场景初始化 XML 的真实 ORM 对账：1 项唯一方法 PASS，
+  `scope_sha256=d6c5da397ec5afae99356abd8ff147e11b5974ac8cba884dc3749522253bcede`。
+- 菜单策略初始化 XML 的真实 ORM 对账：1 项唯一方法 PASS，
+  `scope_sha256=5637283d2836c78166db3171b4e731b67cdbf31299ae26b6b303c5376ce62c23`。
+- 项目搜索视图消费者与付款字段 Contract V2 描述符的混合 scope 同时执行：1 项唯一
+  方法 PASS，`scope_sha256=7c423c7e154d3114933169082872b6349199f73ca8074f7b88f3ecf7af637602`。
+- 显式诊断已验证：安装值漂移、契约投影错误、正式入口消费者缺失及初始化策略
+  事实漂移均会失败。该诊断不进入普通产品迭代。
+
+上述本地证据全部来自提交前的改动工作树；最终 PR 仍须由精确 HEAD 的四项必需
+检查重新绑定。主线发布资格要在 #1288 合并后按最终 main 单独执行。

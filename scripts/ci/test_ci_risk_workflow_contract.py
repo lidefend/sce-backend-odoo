@@ -395,12 +395,12 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             owned["env"],
         )
         self.assertEqual(
-            "${{ steps.risk.outputs.configuration_fact_scope_json }}",
+            "${{ steps.owned_logic_backend.outputs.configuration_fact_scope_json }}",
             authorization["outputs"]["configuration_fact_scope_json"],
         )
         self.assertIn("CONFIGURATION_FACT_SCOPE_JSON", owned["env"])
         self.assertEqual(
-            "${{ steps.risk.outputs.native_field_scope_json }}",
+            "${{ steps.owned_logic_backend.outputs.native_field_scope_json }}",
             authorization["outputs"]["native_field_scope_json"],
         )
         self.assertIn("NATIVE_FIELD_SCOPE_JSON", owned["env"])
@@ -428,6 +428,14 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertIn("owned-logic-tooling-plan.json", materialize["run"])
         self.assertIn("${OWNED_LOGIC_BACKEND_PLAN_SHA256}", materialize["run"])
         self.assertIn("${OWNED_LOGIC_TOOLING_PLAN_SHA256}", materialize["run"])
+        self.assertIn(
+            "configuration_fact_scope",
+            materialize["run"],
+        )
+        self.assertIn(
+            "native_field_scope",
+            materialize["run"],
+        )
         self.assertLess(
             owned["steps"].index(materialize),
             owned["steps"].index(upload),

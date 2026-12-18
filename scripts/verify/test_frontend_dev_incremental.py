@@ -92,12 +92,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             'product_fact_closure_scope',
             return_value=scope,
         ):
+            selected = set(select_iteration_targets(paths))
+            self.assertIn('verify.product.fact_closure.orm', selected)
             self.assertEqual(
-                ['verify.product.fact_closure.orm'],
-                select_iteration_targets(paths),
-            )
-            self.assertEqual(
-                {'verify.product.fact_closure.orm'},
+                selected,
                 selected_iteration_targets(
                     {
                         'validation_baseline': {
@@ -111,6 +109,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     paths,
                 ),
             )
+            self.assertFalse({
+                target for target in selected
+                if target.endswith('.orm')
+                and target != 'verify.product.fact_closure.orm'
+            })
+            self.assertFalse({
+                target for target in selected
+                if '.module_baseline' in target
+            })
+            self.assertIn(
+                'verify.business_role.orm',
+                set(select_targets(paths)),
+            )
+            self.assertNotIn('verify.business_role.orm', selected)
+            self.assertIn('verify.role_capability_group_authority.unit', selected)
 
     def test_validation_baseline_shares_one_channel_authority(self) -> None:
         run = {
@@ -5916,6 +5929,178 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual(second["reusedTargetCount"], len(FRONTEND_SOURCE_TARGETS))
         self.assertEqual(second["targetResults"], [])
 
+    def test_product_fact_target_receives_exact_planned_scopes(self) -> None:
+        target = "verify.product.fact_closure.orm"
+        path = "addons/smart_construction_core/views/a.xml"
+        self.root.joinpath(path).parent.mkdir(parents=True, exist_ok=True)
+        self.root.joinpath(path).write_text("<odoo/>\n", encoding="utf-8")
+        configuration = {"paths": [path], "scope": "configuration"}
+        native = {"mapping_status": "ready", "scope": "field"}
+        digest = "d" * 64
+        scope = {
+            "target": target,
+            "selector": (
+                "*/smart_construction_core:TestScenarioDirectInitialization."
+                "test_installed_database_facts_match_contract"
+            ),
+            "paths": [path],
+            "configuration_fact_scope": configuration,
+            "native_field_scope": native,
+            "scope_sha256": digest,
+            "residual_runtime_paths": [],
+            "product_fact_only": True,
+        }
+        calls = []
+
+        def run_target(
+            target,
+            root,
+            log_path,
+            *,
+            environment=None,
+            **_kwargs,
+        ):
+            calls.append(environment)
+            log_path.write_text(
+                "[product.fact.closure] VERIFIED "
+                f"selector={scope['selector']} "
+                f"scope_sha256={digest}\n",
+                encoding="utf-8",
+            )
+            return {
+                "target": target,
+                "command": ["make", "--no-print-directory", target],
+                "status": "passed",
+                "returncode": 0,
+                "durationSeconds": 0.0,
+                "log": str(log_path),
+                "logSha256": hashlib.sha256(
+                    log_path.read_bytes()
+                ).hexdigest(),
+            }
+
+        receipt_dir = self.root / "product-scope-receipt"
+        with (
+            mock.patch.object(
+                incremental,
+                "product_fact_closure_scope_for_iteration",
+                return_value=scope,
+            ),
+            mock.patch.object(
+                incremental,
+                "iteration_path_targets",
+                return_value={path: {target}},
+            ),
+            mock.patch.object(
+                incremental,
+                "_run_make_target",
+                side_effect=run_target,
+            ),
+        ):
+            code = execute_targets(
+                [path],
+                root=self.root,
+                prepared_targets=[target],
+                registered_targets={target},
+                non_reusable_targets={target},
+                receipt_dir=receipt_dir,
+                worktree_identity={
+                    "head": "a" * 40,
+                    "worktreeClean": True,
+                    "authoritySha256": {
+                        "planner.py": "b" * 64,
+                    },
+                },
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(
+            json.loads(calls[0]["SC_CONFIGURATION_FACT_SCOPE"]),
+            configuration,
+        )
+        self.assertEqual(
+            json.loads(calls[0]["SC_NATIVE_FIELD_SCOPE"]),
+            native,
+        )
+        receipt = json.loads(
+            (receipt_dir / "receipt.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            receipt["targetResults"][0]["scopeSha256"],
+            digest,
+        )
+        self.assertEqual(
+            receipt["productFactScope"]["scopeSha256"],
+            digest,
+        )
+        mismatch_dir = self.root / "product-scope-mismatch"
+
+        def run_wrong_scope(
+            target,
+            root,
+            log_path,
+            **_kwargs,
+        ):
+            log_path.write_text(
+                "[product.fact.closure] VERIFIED "
+                f"selector={scope['selector']} "
+                f"scope_sha256={'f' * 64}\n",
+                encoding="utf-8",
+            )
+            return {
+                "target": target,
+                "command": ["make", "--no-print-directory", target],
+                "status": "passed",
+                "returncode": 0,
+                "durationSeconds": 0.0,
+                "log": str(log_path),
+                "logSha256": hashlib.sha256(
+                    log_path.read_bytes()
+                ).hexdigest(),
+            }
+
+        with (
+            mock.patch.object(
+                incremental,
+                "product_fact_closure_scope_for_iteration",
+                return_value=scope,
+            ),
+            mock.patch.object(
+                incremental,
+                "iteration_path_targets",
+                return_value={path: {target}},
+            ),
+            mock.patch.object(
+                incremental,
+                "_run_make_target",
+                side_effect=run_wrong_scope,
+            ),
+        ):
+            mismatch_code = execute_targets(
+                [path],
+                root=self.root,
+                prepared_targets=[target],
+                registered_targets={target},
+                non_reusable_targets={target},
+                receipt_dir=mismatch_dir,
+                worktree_identity={
+                    "head": "a" * 40,
+                    "worktreeClean": True,
+                    "authoritySha256": {
+                        "planner.py": "b" * 64,
+                    },
+                },
+            )
+        self.assertNotEqual(mismatch_code, 0)
+        mismatch = json.loads(
+            (mismatch_dir / "receipt.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(mismatch["status"], "failed")
+        self.assertEqual(
+            mismatch["targetResults"][0]["reason"],
+            "product fact closure scope differs from plan",
+        )
+
     def test_tsx_execution_uses_the_same_base_targets(self) -> None:
         path = "frontend/apps/web/src/NewSurface.tsx"
         self.root.joinpath(path).write_text("export const probe = true;\n", encoding="utf-8")
@@ -7428,11 +7613,11 @@ def remote_integration_targets(targets):
         self.assertEqual(label, "[local.incremental.plan")
         self.assertEqual(
             payload["requiredLayers"],
-            ["backend"],
+            ["frontend", "backend", "governance"],
         )
         self.assertEqual(
             payload["executionLayers"],
-            ["backend"],
+            ["frontend", "backend", "governance"],
         )
 
 

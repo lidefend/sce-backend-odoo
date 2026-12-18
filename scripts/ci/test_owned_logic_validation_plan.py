@@ -95,9 +95,19 @@ class OwnedLogicValidationPlanTests(unittest.TestCase):
                 planner.build_plan(base=BASE, head=HEAD, channel="frontend")
 
     def test_cli_publishes_product_fact_closure_requirement(self) -> None:
+        configuration = {"paths": ["views/a.xml"]}
+        native_field = {"modules": [{"module": "smart_construction_core"}]}
         for closure, expected in (
             (None, "false"),
-            ({"target": "verify.product.fact_closure.orm"}, "true"),
+            (
+                {
+                    "target": "verify.product.fact_closure.orm",
+                    "configuration_fact_scope": configuration,
+                    "native_field_scope": native_field,
+                    "product_fact_only": True,
+                },
+                "true",
+            ),
         ):
             with self.subTest(expected=expected), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
@@ -136,9 +146,42 @@ class OwnedLogicValidationPlanTests(unittest.TestCase):
                     json.loads(output.read_text(encoding="utf-8")),
                     plan,
                 )
+                published = github_output.read_text(encoding="utf-8")
                 self.assertIn(
                     f"product_fact_closure_required={expected}\n",
-                    github_output.read_text(encoding="utf-8"),
+                    published,
+                )
+                self.assertIn(
+                    "configuration_fact_scope_json="
+                    + (
+                        "null\n"
+                        if closure is None
+                        else json.dumps(
+                            configuration,
+                            separators=(",", ":"),
+                        )
+                        + "\n"
+                    ),
+                    published,
+                )
+                self.assertIn(
+                    "native_field_scope_json="
+                    + (
+                        "null\n"
+                        if closure is None
+                        else json.dumps(
+                            native_field,
+                            separators=(",", ":"),
+                        )
+                        + "\n"
+                    ),
+                    published,
+                )
+                self.assertIn(
+                    "product_fact_only="
+                    + ("true" if closure else "false")
+                    + "\n",
+                    published,
                 )
 
 
