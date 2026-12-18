@@ -3,6 +3,7 @@ import runpy
 import ast
 import base64
 import csv
+import hashlib
 import io
 import os
 from copy import deepcopy
@@ -45,11 +46,264 @@ class TestScenarioDirectInitialization(TransactionCase):
     """Run in local.test against installed declarations and isolated test records."""
 
     def test_installed_database_facts_match_contract(self):
-        """Acceptance only: installed facts -> actual draft/published contracts."""
-        from ..services.scenario_surface_projection import load_published_runtime_surface
+        """Core closure: installed facts -> generated product contracts."""
+        from ..services.scenario_surface_projection import (
+            load_published_runtime_surface,
+        )
         from ..services.role_catalog_contract import load_role_catalog_contract
         from ..services.role_surface_contract import load_role_surface_contract
-        import os, json, hashlib
+        from ..services.locked_menu_policy_contract import (
+            load_locked_menu_policy_contract,
+        )
+        from ..services.handling_capability_catalog import (
+            handling_capability_catalog,
+        )
+
+        scope = json.loads(
+            os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "{}"
+        )
+        if scope:
+            self.assertFalse(scope.get("unresolved_fact_scope"), scope)
+            self.assertEqual(scope["module"], "smart_construction_core")
+            root = Path(__file__).resolve().parents[1]
+            for path in scope["paths"]:
+                relative = path.removeprefix(
+                    "addons/smart_construction_core/"
+                )
+                self.assertIn(
+                    relative,
+                    (
+                        "data/product_scenario_seed.xml",
+                        "data/product_policy_menu_sync.xml",
+                    ),
+                )
+                self.assertEqual(
+                    hashlib.sha256(
+                        (root / relative).read_bytes()
+                    ).hexdigest(),
+                    scope["source_sha256"][path],
+                )
+
+        module = self.env["ir.module.module"].sudo().search(
+            [("name", "=", "smart_construction_core")],
+            limit=2,
+        )
+        self.assertEqual(len(module), 1)
+        self.assertEqual(module.state, "installed")
+
+        Scenario = self.env["sc.product.scenario"].sudo().with_context(
+            active_test=False
+        )
+        records = Scenario.search([])
+        self.assertTrue(records, "installation produced no scenario facts")
+        surface = load_maintained_runtime_surface(self.env)
+        projected = {
+            row["key"]: row for row in surface["scenarios"]
+        }
+        self.assertEqual(
+            set(projected),
+            {record.code for record in records if record.entry_ids},
+        )
+        for record in records.filtered(lambda rec: rec.entry_ids):
+            row = projected[record.code]
+            self.assertEqual(
+                (
+                    row["name"],
+                    row["active"],
+                    row["sequence"],
+                    row.get("owner_center", ""),
+                    row.get("enablement_scope", ""),
+                ),
+                (
+                    record.name,
+                    record.active,
+                    record.sequence,
+                    record.owner_center or "",
+                    record.enablement_scope or "",
+                ),
+            )
+            self.assertEqual(
+                sorted(
+                    (
+                        entry["menu_id"],
+                        entry["intent"],
+                        entry["sequence"],
+                    )
+                    for entry in row["bindings"]
+                ),
+                sorted(
+                    (entry.menu_id.id, entry.intent, entry.sequence)
+                    for entry in record.entry_ids
+                ),
+                record.code,
+            )
+
+        menus = self.env["ir.ui.menu"].sudo().with_context(
+            **{"ir.ui.menu.full_list": True}
+        ).search([("sc_direct_platform_kind", "!=", False)])
+        self.assertTrue(
+            menus, "installation produced no direct-entry facts"
+        )
+        self.assertEqual(
+            sorted(
+                (menu.id, menu.sc_direct_platform_kind) for menu in menus
+            ),
+            sorted(
+                (row["menu_id"], row["kind"])
+                for row in surface["direct_platform_pages"]
+            ),
+        )
+
+        record = self.env["sc.product.policy"].sudo().search(
+            [("product_key", "=", "construction.standard")]
+        )
+        self.assertEqual(len(record), 1)
+        policy = record.to_runtime_dict()
+        generated = load_locked_menu_policy_contract()["products"][
+            "construction.standard"
+        ]
+        generated_rows = {
+            menu["menu_xmlid"]: {
+                "scene_key": menu.get("scene_key"),
+                "action_xmlid": menu.get("action_xmlid"),
+                "res_model": menu.get("res_model"),
+                "release_state": menu.get("release_state"),
+            }
+            for group in generated.get("menu_groups") or []
+            for menu in group.get("menus") or []
+        }
+        product_menus = [
+            menu
+            for group in policy["menu_groups"]
+            for menu in group.get("menus") or []
+        ]
+        actual_rows = {
+            menu["menu_xmlid"]: {
+                "scene_key": menu.get("scene_key"),
+                "action_xmlid": menu.get("action_xmlid"),
+                "res_model": menu.get("res_model"),
+                "release_state": menu.get("release_state"),
+            }
+            for menu in product_menus
+        }
+        self.assertEqual(actual_rows, generated_rows)
+        self.assertEqual(
+            len({
+                str(menu.get("scene_key") or "").strip()
+                for menu in product_menus
+            }),
+            len(product_menus),
+        )
+        self.assertTrue(
+            all(
+                str(menu.get("scene_key") or "").strip()
+                for menu in product_menus
+            )
+        )
+
+        generated_policy = load_locked_menu_policy_contract()["payload"]
+        self.assertEqual(record.role_catalog, generated_policy["role_catalog"])
+        self.assertEqual(policy["role_catalog"], record.role_catalog)
+        self.assertEqual(policy["role_surface"], record.role_surface)
+        admission = self.env[
+            "sc.product.scenario"
+        ].validate_handling_admission()
+        self.assertEqual(admission["status"], "ok")
+        self.assertEqual(
+            admission["product_entry_count"], len(product_menus)
+        )
+        handling_rows = handling_capability_catalog(self.env)
+        self.assertTrue(handling_rows)
+        self.assertTrue(
+            all(row["industry_capabilities"] for row in handling_rows)
+        )
+        self.assertTrue(
+            all(row["entry_scene_keys"] for row in handling_rows)
+        )
+
+        snapshot = self.env["sc.edition.release.snapshot"].sudo().search([
+            ("product_key", "=", "construction.standard"),
+            ("state", "=", "released"),
+            ("is_active", "=", True),
+            ("active", "=", True),
+        ], limit=1)
+        if snapshot:
+            published = load_published_runtime_surface(self.env)
+            self.assertEqual(
+                published["scenarios"],
+                snapshot.snapshot_json["policy"][
+                    "business_scene_composition"
+                ]["scenarios"],
+            )
+
+        catalog = policy["role_catalog"]
+        roles = sorted(
+            catalog["default_roles"],
+            key=lambda row: (
+                row.get("precedence") or 0,
+                row["role_code"],
+            ),
+        )
+        actual_catalog = load_role_catalog_contract(self.env)
+        self.assertEqual(actual_catalog["status"], "ok")
+        self.assertEqual(
+            actual_catalog["role_groups_explicit"],
+            {
+                row["role_code"]: tuple(row["group_xmlids"])
+                for row in roles
+            },
+        )
+        self.assertEqual(
+            actual_catalog["role_precedence"],
+            tuple(
+                row["role_code"]
+                for row in roles
+                if row["role_code"]
+                not in catalog.get("capability_role_codes", [])
+            ),
+        )
+        expected_landings = {
+            key: row["landing_scene_candidates"]
+            for key, row in policy["role_surface"]["roles"].items()
+        }
+        self.assertEqual(
+            load_role_surface_contract(self.env)["roles"],
+            expected_landings,
+        )
+
+        print(
+            "CONFIG_FACT_ALIGNMENT="
+            + json.dumps(
+                {
+                    "database": self.env.cr.dbname,
+                    "installed_module": module.name,
+                    "scenarios": len(projected),
+                    "scenario_entries": sum(
+                        len(row["bindings"])
+                        for row in projected.values()
+                    ),
+                    "direct_menus": len(menus),
+                    "roles": len(roles),
+                    "centers": len(record.menu_groups),
+                    "published_snapshot_checked": bool(snapshot),
+                    "result": "matched",
+                    "obligations": [
+                        "database_installation",
+                        "installed_facts_to_generated_contract",
+                    ],
+                },
+                sort_keys=True,
+            )
+        )
+
+    def _historical_process_closure(self):
+        """Acceptance only: installed facts -> actual draft/published contracts."""
+        from ..services.scenario_surface_projection import (
+            load_published_runtime_surface,
+        )
+        from ..services.role_catalog_contract import load_role_catalog_contract
+        from ..services.role_surface_contract import load_role_surface_contract
+
         scope = json.loads(os.environ.get('SC_CONFIGURATION_FACT_SCOPE') or '{}')
         if scope:
             self.assertFalse(scope.get('unresolved_fact_scope'), scope)

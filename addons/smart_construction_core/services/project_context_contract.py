@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from odoo.exceptions import AccessError
+
 from odoo.addons.smart_construction_core.services.project_state_explain_service import lifecycle_state_label
 
 
@@ -40,6 +42,20 @@ def select_project_milestone(project):
     return False
 
 
+def _readable_project_condition(project):
+    for field_name in ("health_state", "state"):
+        if field_name not in getattr(project, "_fields", {}):
+            continue
+        try:
+            project.check_field_access_rights("read", [field_name])
+        except AccessError:
+            continue
+        value = str(getattr(project, field_name, "") or "").strip()
+        if value:
+            return value
+    return ""
+
+
 def build_project_context(project):
     if not project:
         return {
@@ -65,7 +81,7 @@ def build_project_context(project):
     milestone_record = select_project_milestone(project)
     milestone = str(milestone_record.display_name or "").strip() if milestone_record else ""
     milestone_label = milestone
-    project_condition = str(getattr(project, "health_state", "") or getattr(project, "state", "") or "").strip()
+    project_condition = _readable_project_condition(project)
     return {
         "company_id": int(getattr(company, "id", 0) or 0),
         "company_name": str(getattr(company, "display_name", "") or getattr(company, "name", "") or "").strip(),
