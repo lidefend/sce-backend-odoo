@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-RELEASE-CORE-20261218",
+    "title": "Converge mainline release qualification to first-release core",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "8ba263c31ad27e79d7a005eda9573e46cec50875",
+    "formal_product_layer": "P4",
+    "layer_target": "Mainline release qualification dispatch, workflow modes and evidence verification",
+    "module": "repository CI and release verification",
+    "standard_vs_user_specific": "standard first-release qualification",
+    "why_here": "The release condition, workflow event modes and evidence contracts are P4 delivery mechanics.",
+    "why_not_elsewhere": "Product modules, frontend runtime and Odoo mechanisms must not absorb verification-only process history.",
+    "blast_radius": [
+      "exact-main release condition",
+      "professional and frontend mainline release modes",
+      "operator full-release dispatch and evidence verification"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/context.yaml",
+      ".agent/goals/MAIN-RELEASE-CORE-20261218.yaml",
+      ".agent/runs/MAIN-RELEASE-CORE-20261218/run.json",
+      ".github/workflows/professional_quality_gate.yml",
+      ".github/workflows/frontend_release_gate.yml",
+      ".github/workflows/merge_policy_gate.yml",
+      ".github/workflows/release_candidate_gate.yml",
+      "docs/ops/codex_execution_allowlist.md",
+      "docs/ops/codex_workspace_execution_rules.md",
+      "docs/ops/dual_lane_fast_iteration_v1.md",
+      "docs/ops/iteration_validation_responsibility_v1.md",
+      "docs/ops/iterations/main_release_core_20261218.md",
+      "docs/ops/validation_delivery_protocol.md",
+      "scripts/ci/main_full_release_dispatch.py",
+      "scripts/ci/main_full_release_evidence.py",
+      "scripts/ci/release_condition.py",
+      "scripts/ci/test_main_full_release_dispatch.py",
+      "scripts/ci/test_main_full_release_evidence.py",
+      "scripts/ci/test_release_candidate_gate.py",
+      "scripts/ci/test_release_condition.py",
+      "scripts/ci/test_ci_risk_workflow_contract.py",
+      "scripts/verify/github_actions_security_guard.py",
+      "scripts/verify/test_github_actions_security_guard.py"
+    ],
+    "exclusions": [
+      "P0-P3 product behavior and business semantics",
+      "Deployment, production data and persistent environments",
+      "Explicit PR candidate diagnostics retained outside the mainline release lane"
+    ],
+    "verification": [
+      "release condition, dispatch, evidence and workflow contract tests",
+      "exact-head required PR checks after publication"
+    ],
+    "rollback": "Revert the P4 release-qualification commit; no database or deployed-service change is involved."
+  }
+}

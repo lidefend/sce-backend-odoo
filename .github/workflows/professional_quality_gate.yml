@@ -56,7 +56,8 @@ jobs:
       owned_logic_tooling_plan_sha256: ${{ steps.owned_logic_tooling.outputs.owned_logic_plan_sha256 }}
       ownership_blocked: ${{ steps.risk.outputs.ownership_blocked }}
       owned_logic_required: 'true'
-      candidate_requested: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
+      candidate_requested: ${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') }}
+      mainline_release: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'true' || 'false' }}
     steps:
       - name: Deny forks and non-owner actors
         env:
@@ -232,6 +233,7 @@ jobs:
       CONFIGURATION_FACT_SCOPE_JSON: ${{ needs.professional_authorization.outputs.configuration_fact_scope_json }}
       NATIVE_FIELD_SCOPE_JSON: ${{ needs.professional_authorization.outputs.native_field_scope_json }}
       CANDIDATE_REQUESTED: ${{ needs.professional_authorization.outputs.candidate_requested }}
+      MAINLINE_RELEASE: ${{ needs.professional_authorization.outputs.mainline_release }}
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -457,7 +459,7 @@ jobs:
           retention-days: 30
 
       - name: Execute Release L3 business completion
-        if: env.CANDIDATE_REQUESTED == 'true'
+        if: env.CANDIDATE_REQUESTED == 'true' && env.MAINLINE_RELEASE != 'true'
         run: |
           set -euo pipefail
           evidence="${RUNNER_TEMP}/release-business-completion"
@@ -472,7 +474,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload Release L3 business completion
-        if: env.CANDIDATE_REQUESTED == 'true'
+        if: env.CANDIDATE_REQUESTED == 'true' && env.MAINLINE_RELEASE != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-business-completion-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.HEAD_SHA }}
@@ -579,7 +581,8 @@ jobs:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
       CI_PROJECT_NAME: sc-prof-${{ github.run_id }}
       CANDIDATE_REQUESTED: ${{ needs.professional_authorization.outputs.candidate_requested }}
-      PROFESSIONAL_MODE: ${{ github.event_name == 'schedule' && 'full' || (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'mainline' || needs.professional_authorization.outputs.candidate_requested == 'true' && 'full' || (needs.professional_authorization.outputs.professional_mode == 'full' && needs.professional_authorization.outputs.backend_runtime_changed == 'true' && 'standard_backend') || (needs.professional_authorization.outputs.professional_mode == 'full' && needs.professional_authorization.outputs.frontend_runtime_changed == 'true' && 'standard_frontend') || (needs.professional_authorization.outputs.professional_mode == 'full' && 'governance') || needs.professional_authorization.outputs.professional_mode }}
+      MAINLINE_RELEASE: ${{ needs.professional_authorization.outputs.mainline_release }}
+      PROFESSIONAL_MODE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'mainline_release' || (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'mainline' || needs.professional_authorization.outputs.candidate_requested == 'true' && 'full' || (needs.professional_authorization.outputs.professional_mode == 'full' && needs.professional_authorization.outputs.backend_runtime_changed == 'true' && 'standard_backend') || (needs.professional_authorization.outputs.professional_mode == 'full' && needs.professional_authorization.outputs.frontend_runtime_changed == 'true' && 'standard_frontend') || (needs.professional_authorization.outputs.professional_mode == 'full' && 'governance') || needs.professional_authorization.outputs.professional_mode }}
       FRONTEND_CHANGED: ${{ github.event_name == 'schedule' && 'true' || needs.professional_authorization.outputs.frontend_changed }}
       FRONTEND_RUNTIME_CHANGED: ${{ github.event_name == 'schedule' && 'true' || needs.professional_authorization.outputs.frontend_runtime_changed }}
       BACKEND_CHANGED: ${{ github.event_name == 'schedule' && 'true' || needs.professional_authorization.outputs.backend_changed }}
@@ -693,7 +696,7 @@ jobs:
           node-version: 22.17.0
 
       - name: Restore frontend verification dependency store
-        if: env.TOOL_CHECKS != '' || github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'
+        if: env.TOOL_CHECKS != '' || needs.professional_authorization.outputs.candidate_requested == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ~/.local/share/pnpm/store
@@ -704,7 +707,7 @@ jobs:
       # Owning tool targets include the real TypeScript contract decoder.
       # Prepare its locked dependencies before both selected and full checks.
       - name: Install locked frontend verification dependencies
-        if: env.TOOL_CHECKS != '' || github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'
+        if: env.TOOL_CHECKS != '' || (needs.professional_authorization.outputs.candidate_requested == 'true' && env.MAINLINE_RELEASE != 'true')
         run: |
           set -euo pipefail
           corepack enable
@@ -715,11 +718,11 @@ jobs:
 
       - name: Run complete registered offline baseline for formal release
         id: scheduled_baseline
-        if: github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'
+        if: env.CANDIDATE_REQUESTED == 'true' && env.MAINLINE_RELEASE != 'true'
         run: make verify.test.baseline
 
       - name: Preserve formal-release offline baseline evidence
-        if: always() && (github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true') && steps.scheduled_baseline.outcome != 'skipped'
+        if: always() && env.CANDIDATE_REQUESTED == 'true' && env.MAINLINE_RELEASE != 'true' && steps.scheduled_baseline.outcome != 'skipped'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: formal-release-offline-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
@@ -764,7 +767,7 @@ jobs:
           make verify.acceptance.evolution.binding
 
       - name: Prepare host-owned artifact root before container checks
-        if: env.PROFESSIONAL_MODE == 'full'
+        if: env.PROFESSIONAL_MODE == 'full' || env.PROFESSIONAL_MODE == 'mainline_release'
         run: python3 scripts/verify/ci_artifact_host_write_guard.py
 
       # The settlement component profile is an assertion about a published
@@ -777,7 +780,7 @@ jobs:
           printf 'ORM_REQUIRED=%s BACKEND_CHANGED=%s PROFESSIONAL_MODE=%s\n' "${ORM_REQUIRED}" "${BACKEND_CHANGED}" "${PROFESSIONAL_MODE}"
 
       - name: Prove settlement component profile with real ORM
-        if: env.PAYMENT_ORM_REQUIRED == 'true' || (env.CANDIDATE_REQUESTED == 'true' && env.PROFESSIONAL_MODE == 'full')
+        if: env.MAINLINE_RELEASE != 'true' && (env.PAYMENT_ORM_REQUIRED == 'true' || (env.CANDIDATE_REQUESTED == 'true' && env.PROFESSIONAL_MODE == 'full'))
         run: |
           if [ "${CANDIDATE_REQUESTED}" = true ] && [ "${PROFESSIONAL_MODE}" = full ]; then
             make test.candidate.contract-profiles.orm
@@ -822,6 +825,14 @@ jobs:
           else
             echo "[OK] Professional backend shards passed (verify + reports only, tests skipped for docs/config change)"
           fi
+
+      - name: Run mainline release core contract closure
+        if: env.PROFESSIONAL_MODE == 'mainline_release'
+        run: |
+          set -euo pipefail
+          make verify.product.fact_closure.orm
+          make ci.generated_reports.guard architecture.complexity_baseline_lock
+          git diff --check
 
       - name: Run mainline integrity gate
         if: env.PROFESSIONAL_MODE == 'mainline'

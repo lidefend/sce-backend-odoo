@@ -269,7 +269,7 @@ jobs:
             workflow.parent.mkdir(parents=True)
             source = (ROOT / workflow.relative_to(root)).read_text(encoding="utf-8")
             preparation = """      - name: Prepare host-owned artifact root before container checks
-        if: env.PROFESSIONAL_MODE == 'full'
+        if: env.PROFESSIONAL_MODE == 'full' || env.PROFESSIONAL_MODE == 'mainline_release'
         run: python3 scripts/verify/ci_artifact_host_write_guard.py
 
 """

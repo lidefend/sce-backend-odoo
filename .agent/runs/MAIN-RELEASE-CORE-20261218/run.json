@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8ba263c31ad27e79d7a005eda9573e46cec50875",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/context.yaml",
+    ".agent/goals/MAIN-RELEASE-CORE-20261218.yaml",
+    ".agent/runs/MAIN-RELEASE-CORE-20261218/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    ".github/workflows/frontend_release_gate.yml",
+    ".github/workflows/merge_policy_gate.yml",
+    ".github/workflows/release_candidate_gate.yml",
+    "docs/ops/codex_execution_allowlist.md",
+    "docs/ops/codex_workspace_execution_rules.md",
+    "docs/ops/dual_lane_fast_iteration_v1.md",
+    "docs/ops/iteration_validation_responsibility_v1.md",
+    "docs/ops/iterations/main_release_core_20261218.md",
+    "docs/ops/validation_delivery_protocol.md",
+    "scripts/ci/main_full_release_dispatch.py",
+    "scripts/ci/main_full_release_evidence.py",
+    "scripts/ci/release_condition.py",
+    "scripts/ci/test_main_full_release_dispatch.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ci/test_release_candidate_gate.py",
+    "scripts/ci/test_release_condition.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/github_actions_security_guard.py",
+    "scripts/verify/test_github_actions_security_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing governed local tool tests and workflow contracts; no database, service or deployment mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.ci.scheduled_gates",
+      "reason": "Validate exact-main release dispatch, workflow modes, condition assembly and evidence verification."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P4 candidate against current main and the protected PR gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The converged mainline release qualifier runs after this P4 carrier is integrated; PR checks cannot substitute for that post-merge observation."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "This task changes CI release mechanics only; the shared contract flag stays schema-complete while the existing owned-logic channel plan determines affected targets."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "release_contracts": {
+      "target": "verify.ci.scheduled_gates",
+      "inputs": [
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/release_candidate_gate.yml",
+        "make/ci.mk",
+        "scripts/ci/main_full_release_dispatch.py",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/release_condition.py",
+        "scripts/ci/test_main_full_release_dispatch.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/test_release_candidate_gate.py",
+        "scripts/ci/test_release_condition.py",
+        "scripts/ci/select_authoritative_workflow_run.py",
+        "scripts/ops/owned_logic_validation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and push the converged mainline release-core candidate, wait for exact-head required PR checks, merge through the protected flow, then observe release.main_full on the new exact main.",
+  "id": "MAIN-RELEASE-CORE-20261218",
+  "branch": "fix/main-release-core-20261218",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-RELEASE-CORE-20261218.yaml",
+  "record": "docs/ops/iterations/main_release_core_20261218.md"
+}

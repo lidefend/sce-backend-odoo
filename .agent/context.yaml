@@ -201,9 +201,8 @@ verification_responsibility:
         - public_guard.yml
         - professional_quality_gate.yml
         - frontend_release_gate.yml
-        - merge_policy_gate.yml
         - release_candidate_gate.yml
-      nested_scope: owned_logic_backend_tooling_and_frontend_plans
+      nested_scope: owned_logic_backend_tooling_frontend_and_product_fact_closure
       release_condition_kinds:
         - scheduled_mainline
         - operator_full_audit

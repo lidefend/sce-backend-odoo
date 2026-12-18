@@ -524,7 +524,10 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         pin = names.index("Install pinned Node.js runtime for the syntax sweep")
         install = names.index("Install locked frontend verification dependencies")
         prep = steps[install]
-        self.assertEqual(prep.get("if"), "env.TOOL_CHECKS != '' || github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'")
+        self.assertEqual(
+            prep.get("if"),
+            "env.TOOL_CHECKS != '' || (needs.professional_authorization.outputs.candidate_requested == 'true' && env.MAINLINE_RELEASE != 'true')",
+        )
         self.assertLess(pin, install)
         self.assertIn("corepack prepare pnpm@9.12.3 --activate", prep["run"])
         self.assertIn("pnpm -C frontend install --frozen-lockfile", prep["run"])
@@ -647,7 +650,16 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             "CONTROL_PLANE_CHANGED: ${{ github.event_name == 'schedule' && 'true' || needs.professional_authorization.outputs.control_plane_changed }}",
             text,
         )
-        self.assertIn("github.event_name == 'schedule' && 'full'", text)
+        self.assertIn(
+            "github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')",
+            text,
+        )
+        self.assertIn("'mainline_release'", text)
+        self.assertIn(
+            "- name: Run mainline release core contract closure",
+            text,
+        )
+        self.assertIn("make verify.product.fact_closure.orm", text)
         professional_mode = next(
             line for line in text.splitlines() if line.strip().startswith("PROFESSIONAL_MODE:")
         )
@@ -664,6 +676,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertIn("PROFESSIONAL_MODE == 'standard_backend'", text)
         self.assertIn("PROFESSIONAL_MODE == 'fast'", text)
         self.assertIn("PROFESSIONAL_MODE == 'mainline'", text)
+        self.assertIn("PROFESSIONAL_MODE == 'mainline_release'", text)
         self.assertIn("github.event_name != 'push'", text)
         self.assertIn("github.ref == 'refs/heads/main'", text)
         self.assertIn("make ci.professional.backend", text)
@@ -741,7 +754,11 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertIn('orm_required: ${{ steps.risk.outputs.orm_required }}', text)
         self.assertIn("ORM_REQUIRED: ${{ github.event_name == 'schedule' || needs.professional_authorization.outputs.orm_required != 'false' }}", text)
         block = text.split('- name: Prove settlement component profile with real ORM', 1)[1].split('- name:', 1)[0]
-        self.assertIn("if: env.PAYMENT_ORM_REQUIRED == 'true'", block)
+        self.assertIn(
+            "env.MAINLINE_RELEASE != 'true'",
+            block,
+        )
+        self.assertIn("env.PAYMENT_ORM_REQUIRED == 'true'", block)
         self.assertNotIn('env.BACKEND_CHANGED', block)
         self.assertIn('make test.payment-settlement.component-profile.orm', block)
         self.assertIn('Report ORM verification selection', text)
@@ -884,7 +901,6 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
     def test_nightly_candidate_is_separate_from_main_push(self) -> None:
         for workflow in (
             "frontend_release_gate.yml",
-            "merge_policy_gate.yml",
             "professional_quality_gate.yml",
             "public_guard.yml",
             "release_candidate_gate.yml",
@@ -893,7 +909,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             self.assertIn("cron: '0 18 * * *'", text)
         frontend = self.text("frontend_release_gate.yml")
         self.assertIn("github.event_name == 'schedule'", frontend)
-        self.assertIn("mode='full'", frontend)
+        self.assertIn("mainline_release", frontend)
         # The nightly schedule must not be cancelled by a concurrent main push,
         # while every pull_request action for one PR/source identity collapses
         # into the same group. A candidate label therefore supersedes the
@@ -940,7 +956,6 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
     def test_validation_lane_boundaries_keep_scheduled_release_full_and_distinct(self) -> None:
         scheduled = (
             "public_guard.yml",
-            "merge_policy_gate.yml",
             "professional_quality_gate.yml",
             "frontend_release_gate.yml",
             "release_candidate_gate.yml",
@@ -952,9 +967,13 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         authorization = professional["jobs"]["professional_authorization"]
         backend_suite = professional["jobs"]["backend_impact_suite"]
         quality = professional["jobs"]["professional_quality_checks"]
-        self.assertIn(
+        self.assertNotIn(
             "github.event_name == 'schedule'",
             authorization["outputs"]["candidate_requested"],
+        )
+        self.assertIn(
+            "github.event_name == 'schedule'",
+            authorization["outputs"]["mainline_release"],
         )
         self.assertEqual(
             backend_suite["with"]["scope_mode"],
@@ -968,10 +987,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             "${{ steps.risk.outputs.backend_tooling_changed }}",
             authorization["outputs"]["backend_tooling_changed"],
         )
-        self.assertIn(
-            "github.event_name == 'schedule' && 'full'",
-            quality["env"]["PROFESSIONAL_MODE"],
-        )
+        self.assertIn("'mainline_release'", quality["env"]["PROFESSIONAL_MODE"])
         self.assertEqual(
             quality["env"]["ORM_REQUIRED"],
             "${{ github.event_name == 'schedule' || needs.professional_authorization.outputs.orm_required != 'false' }}",
@@ -982,17 +998,18 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         self.assertEqual(
             baseline["if"],
-            "github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'",
+            "env.CANDIDATE_REQUESTED == 'true' && env.MAINLINE_RELEASE != 'true'",
         )
 
         frontend = yaml.safe_load(self.text("frontend_release_gate.yml"))
         frontend_job = frontend["jobs"]["frontend_release_gate"]
-        self.assertIn("github.event_name == 'schedule'", frontend_job["env"]["CANDIDATE_REQUESTED"])
+        self.assertNotIn("github.event_name == 'schedule'", frontend_job["env"]["CANDIDATE_REQUESTED"])
+        self.assertIn("github.event_name == 'schedule'", frontend_job["env"]["MAINLINE_RELEASE"])
         effective = next(
             step for step in frontend_job["steps"]
             if step.get("name") == "Resolve effective frontend lane"
         )
-        self.assertIn("mode='full'", effective["run"])
+        self.assertIn("mode='mainline_release'", effective["run"])
         self.assertIn(
             "Plan owned-logic frontend validation",
             str(frontend_job["steps"]),
@@ -1006,7 +1023,10 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("\n  schedule:", backend)
         self.assertIn("workflow_call:", backend)
 
-        from scripts.ci.release_condition import REQUIRED_WORKFLOWS
+        from scripts.ci.release_condition import (
+            MAINLINE_REQUIRED_WORKFLOWS,
+            REQUIRED_WORKFLOWS,
+        )
 
         self.assertEqual(
             REQUIRED_WORKFLOWS,
@@ -1016,6 +1036,10 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                 ".github/workflows/frontend_release_gate.yml",
                 ".github/workflows/merge_policy_gate.yml",
             },
+        )
+        self.assertNotIn(
+            ".github/workflows/merge_policy_gate.yml",
+            MAINLINE_REQUIRED_WORKFLOWS,
         )
         self.assertNotIn(
             "  push:\n    branches: [main]",
@@ -1458,7 +1482,7 @@ class ParallelQualityExecutionTest(unittest.TestCase):
         quality = self.jobs()['professional_quality_checks']
         baseline = next(s for s in quality['steps'] if s.get('run') == 'make verify.test.baseline')
         self.assertEqual(
-            "github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'",
+            "env.CANDIDATE_REQUESTED == 'true' && env.MAINLINE_RELEASE != 'true'",
             baseline['if'],
         )
         evidence = next(s for s in quality['steps'] if s.get('name') == 'Preserve formal-release offline baseline evidence')
@@ -1482,7 +1506,7 @@ class ParallelQualityExecutionTest(unittest.TestCase):
             full_gate['run'],
         )
         for name in ('professional_quality_gate', 'frontend_release_gate', 'public_guard',
-                     'merge_policy_gate', 'release_candidate_gate'):
+                     'release_candidate_gate'):
             text = (ROOT / '.github/workflows' / (name + '.yml')).read_text()
             self.assertIn("cron: '0 18 * * *'", text)
             self.assertIn('python3 scripts/ci/scheduled_validation.py', text)

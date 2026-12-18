@@ -146,7 +146,11 @@ def scan(root: Path) -> list[Finding]:
                     break
             ownership_boundary_complete = (
                 0 <= prepare_position < orm_position < full_position
-                and "if: env.PROFESSIONAL_MODE == 'full'" in text[prepare_position:orm_position]
+                and (
+                    "if: env.PROFESSIONAL_MODE == 'full' || "
+                    "env.PROFESSIONAL_MODE == 'mainline_release'"
+                    in text[prepare_position:orm_position]
+                )
                 and "python3 scripts/verify/ci_artifact_host_write_guard.py" in text[prepare_position:orm_position]
             )
             if not serialized or not ownership_boundary_complete or re.search(

@@ -22,14 +22,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from scripts.ci import backend_suite_plan as plans
     from scripts.ci import backend_test_receipt as receipts
-    from scripts.ci import release_business_completion as business
     from scripts.ci.release_condition import build_condition
     from scripts.ci.select_authoritative_workflow_run import select_latest_run
     from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 except ModuleNotFoundError:
     import backend_suite_plan as plans
     import backend_test_receipt as receipts
-    import release_business_completion as business
     from release_condition import build_condition
     from select_authoritative_workflow_run import select_latest_run
     from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
@@ -41,7 +39,6 @@ REQUIRED_JOBS = {
                                      'python310_runtime_compatibility',
                                      'professional_quality_checks', 'professional_quality_gate'},
     'frontend_release_gate.yml': {'frontend_release_gate'},
-    'merge_policy_gate.yml': {'classify', 'wait_for_fact_checks', 'merge_policy_gate'},
     'release_candidate_gate.yml': {'classify', 'wait_for_candidate_checks', 'release_candidate_gate'},
 }
 
@@ -112,6 +109,19 @@ class EvidenceReader:
         for name in names:
             if jobs.get(name, {}).get('conclusion') != 'success':
                 raise ValueError('required job missing or not successful: ' + name)
+
+    @staticmethod
+    def require_steps(job, names):
+        steps = {
+            row.get('name'): row
+            for row in job.get('steps') or []
+            if isinstance(row, dict) and row.get('name')
+        }
+        for name in names:
+            if steps.get(name, {}).get('conclusion') != 'success':
+                raise ValueError(
+                    'required step missing or not successful: ' + name
+                )
 
     def artifact(self, run, artifacts, name, job):
         found = [a for a in artifacts if a.get('name') == name]
@@ -368,41 +378,22 @@ def verify_evidence(document, *, fetch=None):
         jobs[name] = reader.jobs(run)
         reader.require_jobs(jobs[name], REQUIRED_JOBS[name])
         artifacts[name] = reader.pages(f"actions/runs/{run['id']}/artifacts", 'artifacts')
-    front = runs['frontend_release_gate.yml']
-    members = reader.artifact(front, artifacts['frontend_release_gate.yml'],
-        f"frontend-release-evidence-{front['id']}-{front['run_attempt']}-{head}",
-        jobs['frontend_release_gate.yml']['frontend_release_gate'])
-    gate = one_json(members, 'gate-result.json')
-    if any(gate.get(key) != value for key, value in {
-            'schema_version': 'frontend-release-gate-result/v1', 'result': 'PASS',
-            'git_sha': head, 'git_tree': tree, 'event': 'workflow_dispatch',
-            'run_id': str(front['id']), 'run_attempt': str(front['run_attempt'])}.items()):
-        raise ValueError('frontend release gate evidence mismatch')
-    reports = [json.loads(data) for path, data in members.items()
-               if path.endswith('frontend-release-audit/report.json')]
-    if len(reports) != 1:
-        raise ValueError('frontend complete release report missing')
-    report = reports[0]
-    workflow = report.get('workflow', {})
-    if any(str(workflow.get(key)) != str(value) for key, value in {
-            'run_id': front['id'], 'run_attempt': front['run_attempt'],
-            'event': 'workflow_dispatch', 'checkout_sha': head}.items()):
-        raise ValueError('frontend report workflow identity mismatch')
-    sections = {'accessibility', 'delivery_hardening', 'error_recovery', 'navigation',
-                'performance', 'responsive', 'role_release_projection', 'static'}
-    if (report.get('git_sha') != head or report.get('git_tree') != tree
-            or report.get('result') != 'PASS' or report.get('summary_exit_code') != 0
-            or report.get('blocking_failures') or report.get('missing_evidence')
-            or set(report.get('required_sections', [])) != sections
-            or set(report.get('evidence', {})) != sections):
-        raise ValueError('frontend full release sections incomplete')
-    for item in report['evidence'].values():
-        path = str(item.get('path', '')).removeprefix('artifacts/')
-        raw = members.get(path)
-        if raw is None or item.get('git_sha') != head or hashlib.sha256(raw).hexdigest() != item.get('sha256'):
-            raise ValueError('frontend section evidence missing or changed')
     professional = runs['professional_quality_gate.yml']
     frontend = runs['frontend_release_gate.yml']
+    reader.require_steps(
+        jobs['professional_quality_gate.yml']['professional_quality_checks'],
+        {
+            'Run early static quality owners',
+            'Run mainline release core contract closure',
+        },
+    )
+    reader.require_steps(
+        jobs['frontend_release_gate.yml']['frontend_release_gate'],
+        {
+            'Execute owned-logic frontend baseline',
+            'Run mainline frontend build',
+        },
+    )
     owned_logic = {
         'status': 'VERIFIED',
         'plans': {
@@ -438,18 +429,6 @@ def verify_evidence(document, *, fetch=None):
             ),
         },
     }
-    business_members = reader.artifact(
-        professional,
-        artifacts['professional_quality_gate.yml'],
-        f"release-business-completion-{professional['id']}-{professional['run_attempt']}-{head}",
-        jobs['professional_quality_gate.yml']['owned_logic_checks'],
-    )
-    business_completion = business.verify_artifacts(
-        business_members,
-        head=head,
-        tree=tree,
-        minimum_test_count=business.load_contract()['minimum_test_count'],
-    )
     run = runs['release_candidate_gate.yml']
     condition = one_json(reader.artifact(run, artifacts['release_candidate_gate.yml'],
         f"release-condition-{run['id']}-{run['run_attempt']}-{head}",
@@ -465,5 +444,4 @@ def verify_evidence(document, *, fetch=None):
         reader.run(expected_run)
     return {'status': 'VERIFIED', 'artifacts': reader.evidence, 'backend_suites': suites,
             'owned_logic': owned_logic,
-            'business_completion': business_completion,
             'release_condition': condition}

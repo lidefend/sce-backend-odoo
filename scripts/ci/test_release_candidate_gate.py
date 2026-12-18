@@ -68,7 +68,12 @@ class ReleaseCandidateGateContractTests(unittest.TestCase):
                 )
                 names = set(result.stdout.splitlines())
                 self.assertFalse("auxiliary_backend_suite.yml" in names)
-                self.assertEqual(len(names), 4)
+                if event == "pull_request":
+                    self.assertEqual(len(names), 4)
+                    self.assertIn("merge_policy_gate.yml", names)
+                else:
+                    self.assertEqual(len(names), 3)
+                    self.assertNotIn("merge_policy_gate.yml", names)
 
     def test_release_gate_materializes_exact_machine_readable_condition(self) -> None:
         self.assertIn("scripts/ci/release_condition.py", self.workflow)

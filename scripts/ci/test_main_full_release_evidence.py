@@ -20,8 +20,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.ci import backend_suite_plan as plans
 from scripts.ci import backend_test_receipt as receipts
 from scripts.ci import main_full_release_dispatch as dispatch
-from scripts.ci import release_business_completion as completion
-from scripts.ci.main_full_release_evidence import REQUIRED_JOBS, required_runner_kinds
+from scripts.ci.main_full_release_evidence import REQUIRED_JOBS
 from scripts.ci.release_condition import build_condition
 from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 
@@ -73,60 +72,6 @@ class Fixture:
             self.manifest['workflows'].append(dispatch.normalize_run(view, name, self.head))
             self.jobs[name] = []; self.artifacts[name] = []
             for job in sorted(REQUIRED_JOBS[name]):self.job(name, job)
-        workflow = 'frontend_release_gate.yml'
-        run = self.runs[workflow]
-        sections = {
-            'accessibility',
-            'delivery_hardening',
-            'error_recovery',
-            'navigation',
-            'performance',
-            'responsive',
-            'role_release_projection',
-            'static',
-        }
-        members = {
-            f'sections/{section}.json': encoded({'git_sha': self.head, 'result': 'PASS'})
-            for section in sections
-        }
-        report = dict(
-            git_sha=self.head,
-            git_tree=self.tree,
-            result='PASS',
-            summary_exit_code=0,
-            workflow={
-                'run_id': str(run['id']),
-                'run_attempt': '1',
-                'event': 'workflow_dispatch',
-                'checkout_sha': self.head,
-            },
-            required_sections=sorted(sections),
-            blocking_failures=[],
-            missing_evidence=[],
-            evidence={},
-        )
-        for section in sections:
-            path = f'sections/{section}.json'
-            report['evidence'][section] = dict(
-                path='artifacts/' + path,
-                git_sha=self.head,
-                sha256=hashlib.sha256(members[path]).hexdigest(),
-            )
-        members['frontend-release-audit/report.json'] = encoded(report)
-        members['frontend-release-audit/gate-result.json'] = encoded(dict(
-            schema_version='frontend-release-gate-result/v1',
-            git_sha=self.head,
-            git_tree=self.tree,
-            result='PASS',
-            event='workflow_dispatch',
-            run_id=str(run['id']),
-            run_attempt='1',
-        ))
-        self.artifact(
-            workflow,
-            f"frontend-release-evidence-{run['id']}-1-{self.head}",
-            members,
-        )
         professional = self.runs['professional_quality_gate.yml']
         self.artifact(
             'professional_quality_gate.yml',
@@ -138,75 +83,6 @@ class Fixture:
                 'owned-logic-tooling-plan.json': encoded(
                     owned_logic_plan('tooling', self.head)
                 ),
-            },
-        )
-        contract = completion.load_contract()
-        cases = [
-            "smart_construction_core.tests.test_approval_contract_closure:"
-            "TestApprovalContractClosure.test_general_contract_task_drives_page_and_execution_without_general_write",
-            "smart_construction_core.tests.test_approval_contract_closure:"
-            "TestApprovalContractClosure.test_payment_request_control_uses_the_same_contract_and_execution_boundary",
-            "smart_construction_core.tests.test_approval_contract_closure:"
-            "TestApprovalContractClosure.test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
-            "smart_construction_core.tests.test_um_p3_payment_ledger_request_permission_orm:"
-            "TestUmP3PaymentLedgerRequestPermissionOrm.test_a_b_and_multi_company_search_and_count",
-        ]
-        database = 'sc_test_0123456789ab_0123456789ab'
-        business_log = (
-            '\n'.join(
-                '2026-12-06 08:00:00,000 1 INFO '
-                f'{database} odoo.addons.{case.split(":", 1)[0]}: '
-                f'Starting {case.split(":", 1)[1]} ...'
-                for case in cases
-            )
-            + '\n2026-12-06 08:00:01,000 1 INFO '
-            f'{database} odoo.tests.result: 0 failed, 0 error(s) of {len(cases)} tests\n'
-        ).encode()
-        business_receipt = {
-            'schema': 'local-test-execution/v1',
-            'status': 'passed',
-            'head': self.head,
-            'module': contract['module'],
-            'tags': ','.join(row['selector'] for row in contract['selectors']),
-            'source_unchanged': True,
-            'test_surface_unchanged': True,
-            'profile_unchanged': True,
-            'image_unchanged': True,
-            'cleanup': 'removed_exact_carrier',
-            'dirty': '',
-            'count': len(cases),
-            'cases': cases,
-            'attempt_database': database,
-            'log_sha256': hashlib.sha256(business_log).hexdigest(),
-        }
-        business_receipt_bytes = (
-            json.dumps(business_receipt, indent=2, sort_keys=True) + '\n'
-        ).encode()
-        self.artifact(
-            'professional_quality_gate.yml',
-            f"release-business-completion-{professional['id']}-1-{self.head}",
-            {
-                'release-business-completion.json': encoded({
-                    'schema_version': completion.SCHEMA,
-                    'contract_id': contract['id'],
-                    'result': 'PASS',
-                    'head': self.head,
-                    'tree': self.tree,
-                    'count': len(cases),
-                    'cases': cases,
-                    'selectors': [
-                        row['selector'] for row in contract['selectors']
-                    ],
-                    'obligations': contract['obligations'],
-                    'receipt_sha256': hashlib.sha256(
-                        business_receipt_bytes
-                    ).hexdigest(),
-                    'execution_log_sha256': hashlib.sha256(
-                        business_log
-                    ).hexdigest(),
-                }),
-                'local-test-receipt.json': business_receipt_bytes,
-                'execution.log': business_log,
             },
         )
         frontend = self.runs['frontend_release_gate.yml']
@@ -231,6 +107,18 @@ class Fixture:
     def job(self, workflow, name):
         run=self.runs[workflow];job=dict(id=1000+sum(len(x) for x in self.jobs.values()),name=name,run_id=run['id'],run_attempt=1,
             head_sha=self.head,status='completed',conclusion='success',started_at=self.start,completed_at=self.end)
+        steps=[]
+        if name=='professional_quality_checks':
+            steps=[
+                dict(name='Run early static quality owners', conclusion='success'),
+                dict(name='Run mainline release core contract closure', conclusion='success'),
+            ]
+        elif name=='frontend_release_gate':
+            steps=[
+                dict(name='Execute owned-logic frontend baseline', conclusion='success'),
+                dict(name='Run mainline frontend build', conclusion='success'),
+            ]
+        job['steps']=steps
         self.jobs[workflow].append(job)
 
     def artifact(self, workflow, name, members):
@@ -249,81 +137,6 @@ class Fixture:
         with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
             for name,data in members.items():archive.writestr(name,data)
         self.data[key]=stream.getvalue();artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
-
-    def change_execution_fact(self, fact):
-        artifact=next(a for a in self.artifacts['professional_quality_gate.yml'] if a['name'].startswith('backend-execution'))
-        key=f"actions/artifacts/{artifact['id']}/zip"
-        members=receipts.archive_members(self.data[key])
-        name=next(name for name in members if name.endswith('/orm/receipt.json'))
-        row=json.loads(members[name]);directory=name.rsplit('/',1)[0]
-        if fact=='selection':row['selection']='sc_smoke/'+row['module']
-        elif fact=='source':row['test_source_blobs']=[]
-        else:
-            filename='runtime.json' if fact=='runtime' else 'python.json'
-            members[directory+'/'+filename]=b'{}';row['files'][filename]=hashlib.sha256(b'{}').hexdigest()
-        members[name]=encoded(row);stream=io.BytesIO()
-        with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
-            for name,data in members.items():archive.writestr(name,data)
-        self.data[key]=stream.getvalue();artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
-
-    def change_segment_selection(self):
-        for artifact in self.artifacts['professional_quality_gate.yml']:
-            if not artifact['name'].startswith('backend-execution'):
-                continue
-            key=f"actions/artifacts/{artifact['id']}/zip"
-            members=receipts.archive_members(self.data[key])
-            for name in members:
-                if '/orm/' not in name or not name.endswith('/receipt.json'):
-                    continue
-                row=json.loads(members[name])
-                if not row.get('execution'):
-                    continue
-                row['selection']='/'+row['module']
-                members[name]=encoded(row)
-                stream=io.BytesIO()
-                with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
-                    for member_name,data in members.items():
-                        archive.writestr(member_name,data)
-                self.data[key]=stream.getvalue()
-                artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
-                return
-        raise AssertionError('segmented ORM receipt fixture missing')
-
-    def suite(self, workflow, suite, prefix):
-        run=self.runs[workflow];plan=plans.build_plan('',self.head,suite=suite,include_inputs=True);plan_raw=encoded(plan)
-        self.job(workflow,prefix+' / plan');self.job(workflow,prefix+' / verify_coverage')
-        self.artifact(workflow,f"backend-plan-{run['id']}-{suite}",{'backend-plan.json':plan_raw})
-        kinds=required_runner_kinds(self.head,plan['modules'])
-        for shard in plan['shards']:
-            self.job(workflow,f"{prefix} / backend_suite ({shard['index']})")
-            members={'scope-plan.json':plan_raw}
-            for task in shard['tasks']:
-                module=task['module'];execution=task.get('execution','')
-                classes=[row for row in plan['changed_test_coverage'] if row['module']==module]
-                kind=kinds[module];count=max(1,len(classes))
-                # Native host unittest records its actual environment in python.json,
-                # without an inline marker; it must not be confused with the operator host.
-                log=b'Ran 1 test in 0.001s\nOK\n'
-                if kind=='orm':
-                    if not classes:classes=[{'logger':f'odoo.addons.{module}.tests.test_fixture','class':'TestFixture','method':'test_one'}]
-                    log=(''.join(f"2026-11-27 00:00:00 INFO fixture_db {row['logger']}: Starting {row['class']}.{row['method']} ...\n" for row in classes)+f"0 failed, 0 error(s) of {count} tests when loading database 'fixture_db'\n").encode()+receipts.ENV_MARKER.encode()+encoded({'python':'3.fixture','packages':[{'name':'fixture'}]})+b'\n'
-                runtime={'services':{name:{'image_id':'sha256:'+'1'*64} for name in ('db','redis')},'odoo_image_id':'sha256:'+'2'*64}
-                files={'execution.log':log,'runtime.json':encoded(runtime),'python.json':encoded({'python':'3.fixture','packages':[{'name':'fixture'}]})}
-                row=dict(schema=receipts.SCHEMA,module=module,kind=kind,execution=execution,source_head=self.head,source_tree=self.tree,
-                    input_binding={'policy':'whole-tracked-tree/v1','tree':self.tree},
-                    test_source_blobs=plans.impact.git('ls-tree','-r',self.head,'--',*[root+'/'+module+'/tests' for root in plans.impact.ROOTS]).strip().splitlines(),
-                    selection=(task.get('test_tags') or '/'+module) if kind=='orm' else 'test*.py',
-                    integration_base='',exit_code=0,test_count=count,database='fixture_db' if classes else '',scope_plan=receipts.scope_reference(plan_raw,head=self.head,base='',module=module,execution=execution),
-                    issued_at=self.now.isoformat(),expires_at=(self.now+timedelta(hours=24)).isoformat(),reuse_ready=False,
-                    provenance={'GITHUB_REPOSITORY':dispatch.REPOSITORY,'GITHUB_RUN_ID':str(run['id']),'GITHUB_RUN_ATTEMPT':'1'},
-                    files={k:hashlib.sha256(v).hexdigest() for k,v in files.items()})
-                files['receipt.json']=encoded(row)
-                prefix_path=f'{module}/{kind}/'
-                if execution:
-                    prefix_path+=execution+'/'
-                for name,raw in files.items():members[prefix_path+name]=raw
-            self.artifact(workflow,f"backend-execution-{run['id']}-{suite}-{shard['index']}",members)
-        self.artifact(workflow,f"changed-test-coverage-{run['id']}-{suite}",{'changed-test-coverage.json':encoded({'head':self.head,'base':'','tests':[dict(row,status='executed') for row in plan['changed_test_coverage']],'pending':[]})})
 
     def responses(self):
         data=dict(self.data)
@@ -456,10 +269,6 @@ class OperatorCliTests(unittest.TestCase):
             set(owned['plans']),
             {'backend', 'tooling', 'frontend'},
         )
-        business = result['qualification_evidence']['business_completion']
-        self.assertEqual(business['status'], 'VERIFIED')
-        self.assertEqual(business['contract_id'], 'RELEASE-BUSINESS-COMPLETION-V1')
-        self.assertGreaterEqual(business['count'], 4)
         for channel, plan in owned['plans'].items():
             with self.subTest(channel=channel):
                 self.assertEqual(plan['status'], 'VERIFIED')
@@ -482,6 +291,10 @@ class OperatorCliTests(unittest.TestCase):
             ),
             'attempt':lambda f:f.runs['public_guard.yml'].update(run_attempt=2),
             'frontend':lambda f:f.artifacts['frontend_release_gate.yml'].clear(),
+            'step':lambda f:next(
+                job for job in f.jobs['professional_quality_gate.yml']
+                if job['name'] == 'professional_quality_checks'
+            )['steps'].pop(),
             'artifact_digest':lambda f:f.artifacts['release_candidate_gate.yml'][0].update(digest='sha256:'+'0'*64),
             'artifact_identity':lambda f:f.artifacts['release_candidate_gate.yml'][0]['workflow_run'].update(head_sha='0'*40),
             'condition_tree':lambda f:f.change_artifact('release_candidate_gate.yml','release-condition','release-condition.json',lambda r:r.update(exact_tree='0'*40)),
@@ -491,30 +304,14 @@ class OperatorCliTests(unittest.TestCase):
             'owned_plan_sha':lambda f:f.change_artifact('professional_quality_gate.yml','owned-logic-backend','owned-logic-backend-plan.json',lambda r:r.update(plan_sha256='0'*64)),
             'tooling_plan_targets':lambda f:f.change_artifact('professional_quality_gate.yml','owned-logic-backend','owned-logic-tooling-plan.json',lambda r:r['targets'].pop()),
             'frontend_plan_channel':lambda f:f.change_artifact('frontend_release_gate.yml','owned-logic-frontend','owned-logic-frontend-plan.json',lambda r:r.update(channel='backend')),
-            'business_completion_missing':lambda f:f.artifacts['professional_quality_gate.yml'].__setitem__(
-                slice(None),
-                [a for a in f.artifacts['professional_quality_gate.yml']
-                 if not a['name'].startswith('release-business-completion-')],
-            ),
-            'business_completion_hash':lambda f:f.change_artifact(
-                'professional_quality_gate.yml',
-                'release-business-completion',
-                'release-business-completion.json',
-                lambda r:r.update(receipt_sha256='0'*64),
-            ),
-            'business_completion_cases':lambda f:f.change_artifact(
-                'professional_quality_gate.yml',
-                'release-business-completion',
-                'local-test-receipt.json',
-                lambda r:r.update(cases=r['cases'][:-1]),
-            ),
         }
         reasons={
             'latest_failed':'latest authoritative', 'cross_head':'identity/outcome mismatch',
             'condition':'missing or ambiguous artifact: release-condition',
             'tree':'manifest tree differs', 'job':'required job missing',
             'attempt':'identity/outcome mismatch',
-            'frontend':'missing or ambiguous artifact: frontend-release-evidence',
+            'frontend':'missing or ambiguous artifact: owned-logic-frontend',
+            'step':'required step missing or not successful: Run mainline release core contract closure',
             'artifact_digest':'artifact digest missing or mismatched',
             'artifact_identity':'artifact not attributable',
             'condition_tree':'release condition does not match',
@@ -524,9 +321,6 @@ class OperatorCliTests(unittest.TestCase):
             'owned_plan_sha':'owned-logic validation plan mismatch',
             'tooling_plan_targets':'owned-logic validation plan mismatch',
             'frontend_plan_channel':'owned-logic validation plan mismatch',
-            'business_completion_missing':'missing or ambiguous artifact: release-business-completion',
-            'business_completion_hash':'release business-completion summary identity mismatch',
-            'business_completion_cases':'release business-completion summary identity mismatch',
         }
         for case,mutate in mutations.items():
             with self.subTest(case=case):
@@ -552,7 +346,7 @@ class OperatorCliTests(unittest.TestCase):
         code,text,result,calls=self.execute(pending=True)
         self.assertEqual(code,0,text)
         observed=[json.loads(line) for line in calls.splitlines()]
-        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),6)
+        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),5)
         self.assertEqual(sum('ls-remote' in row for row in observed),2)
 
     def test_terminal_failure_wins_over_pending_and_reports_matrix(self):
