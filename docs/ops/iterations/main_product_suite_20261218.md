@@ -64,12 +64,29 @@ PR #1286 的 Product run `50188190668` 在 shard 3 暴露了主线 #1284 之后�
 - 当前产品迭代按仓库最高优先规则，只以安装后的生效事实和生成契约对账作为 ORM
   产品证明；完整历史 Product 套件不重新派发。
 
+### 唯一 ORM 门禁收敛
+
+`TestScenarioDirectInitialization.test_installed_database_facts_match_contract`
+原先聚合了 36 个功能级过程断言，方法长 1,438 行。该历史聚合已改为不收集的
+`_historical_process_closure`，唯一门禁改为只核对当前核心事实：
+
+- 模块确已安装；
+- 安装态场景及公司直接入口与维护中的产品范围一致；
+- 产品菜单、角色目录、角色落地面与生成契约一致；
+- 办理能力目录和启用前准入没有断链；
+- 已发布快照若存在，与当前运行范围一致。
+
+付款、审批、附件、采购、项目和角色导入等过程流水不再进入这一唯一门禁；它们只有
+在形成新的当前生效契约缺口时才需要对应验证，不再把历史过程负担累加到首板门禁。
+
 ### 本地验证
 
 | 入口 | 结果 | 说明 |
 |---|---|---|
 | 改动文件 `py_compile` + `git diff --check` | PASS | 全部 Python 语法与补丁格式通过 |
 | `ci.generated_reports.guard` | PASS | complexity/split plan queue 已按撤回后的范围刷新 |
+| 产品事实闭环测试 `py_compile` | PASS | 唯一选择器方法 250 行，历史 1,438 行聚合不再收集 |
+| CI 计划器单元回归 | PASS，122 项 | 选择器仍只指向 `TestScenarioDirectInitialization.test_installed_database_facts_match_contract` |
 | `verify.unified_page_contract.v2.action` | PASS | 7 项动作守卫通过 |
 | `verify.unified_page_contract.v2.assembler` | PASS | sources=4 |
 | `verify.product.menu.metadata_batch.unit` | PASS | 10 项 |

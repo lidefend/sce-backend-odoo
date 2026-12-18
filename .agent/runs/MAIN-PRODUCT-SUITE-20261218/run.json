@@ -18,6 +18,7 @@
     "addons/smart_construction_core/services/payment_request_action_projection.py",
     "addons/smart_construction_core/services/project_context_contract.py",
     "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_scene/tests/test_material_form_scene_admission.py",
     "scripts/verify/test_menu_metadata_batch.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
