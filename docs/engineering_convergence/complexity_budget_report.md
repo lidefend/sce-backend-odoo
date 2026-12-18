@@ -5,7 +5,7 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5506`
-- Files requiring split plan: `100`
+- Files requiring split plan: `101`
 - Files above warning threshold: `185`
 
 ## Split Plan Required
@@ -104,6 +104,7 @@ Generated from repository source files. This report is informational during the 
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1543 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
+| 1530 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
@@ -127,7 +128,6 @@ Generated from repository source files. This report is informational during the 
 | 1426 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1422 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
-| 1408 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1381 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
@@ -174,6 +174,7 @@ Generated from repository source files. This report is informational during the 
 | 1181 | JavaScript source | `scripts/verify/local_dev_workspace_feedback.mjs` |
 | 1171 | Python source | `scripts/verify/lowcode_config_boundary_guard.py` |
 | 1166 | Vue source | `frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue` |
+| 1165 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1163 | Python source | `addons/smart_core/tests/test_release_operator_surface_copy_backend.py` |
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
 | 1155 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
@@ -185,11 +186,11 @@ Generated from repository source files. This report is informational during the 
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1129 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1127 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
+| 1121 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1121 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
-| 1108 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1103 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
@@ -206,7 +207,6 @@ Generated from repository source files. This report is informational during the 
 | 1037 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1028 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
-| 1013 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1005 | Python source | `addons/smart_core/core/scene_dsl_compiler.py` |
 | 1004 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
@@ -271,6 +271,7 @@ Generated from repository source files. This report is informational during the 
 | 841 | Python source | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` |
 | 840 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
 | 839 | Python source | `scripts/contract/generate_semantic_registry.py` |
+| 838 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 834 | Python source | `addons/smart_construction_core/models/support/approval_configuration_diagnostic.py` |
 | 833 | JavaScript source | `scripts/verify/frontend_geometry_scroll_audit.mjs` |
 | 833 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |

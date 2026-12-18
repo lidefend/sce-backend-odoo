@@ -23,6 +23,14 @@ def fixture(
     log_suffix=b"",
 ):
     identity = evidence.identity()
+    (
+        configuration_scope,
+        native_field_scope,
+        scope_sha256,
+    ) = evidence.scope_identity(
+        configuration_scope,
+        native_field_scope,
+    )
     alignment = {
         "centers": 1,
         "database": DATABASE,
@@ -37,6 +45,7 @@ def fixture(
         "roles": 19,
         "scenario_entries": 1,
         "scenarios": 1,
+        "scope_sha256": scope_sha256,
     }
     log = (
         f"2026-12-06 08:00:00,000 1 INFO {DATABASE} "
@@ -45,19 +54,12 @@ def fixture(
         "TestScenarioDirectInitialization."
         "test_installed_database_facts_match_contract ...\n"
         f"2026-12-06 08:00:01,000 1 INFO {DATABASE} "
-        "odoo.tests.result: 0 failed, 0 error(s) of 1 tests\n"
+        "odoo.tests.result: 0 failed, 0 error(s) of 1 tests "
+        f"when loading database '{DATABASE}'\n"
         "CONFIG_FACT_ALIGNMENT="
         + json.dumps(alignment, sort_keys=True)
         + "\n"
     ).encode() + log_suffix
-    (
-        configuration_scope,
-        native_field_scope,
-        scope_sha256,
-    ) = evidence.scope_identity(
-        configuration_scope,
-        native_field_scope,
-    )
     receipt = {
         "attempt_database": DATABASE,
         "cases": [identity["case"]],
@@ -72,6 +74,7 @@ def fixture(
         "log_sha256": hashlib.sha256(log).hexdigest(),
         "module": "smart_construction_core",
         "native_field_scope": native_field_scope,
+        "process_status": 0,
         "profile_unchanged": True,
         "schema": "local-test-execution/v1",
         "scope_sha256": scope_sha256,
@@ -79,6 +82,7 @@ def fixture(
         "status": "passed",
         "tags": identity["tag"],
         "test_surface_unchanged": True,
+        "guard_status": 0,
     }
     return receipt, log
 
@@ -229,6 +233,131 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
                 log,
                 expected_head=HEAD,
                 require_clean_head=True,
+            )
+
+    def test_nonzero_process_and_guard_status_are_rejected(self):
+        receipt, log = fixture()
+        for key, value in (("process_status", 1), ("guard_status", 5)):
+            with self.subTest(key=key):
+                current = copy.deepcopy(receipt)
+                current[key] = value
+                with self.assertRaisesRegex(
+                    ValueError,
+                    "exit status mismatch: " + key,
+                ):
+                    evidence.validate_evidence(
+                        json.dumps(current).encode(),
+                        log,
+                        expected_head=HEAD,
+                    )
+
+    def test_test_start_result_and_alignment_bind_one_database(self):
+        foreign = "sc_test_ffffffffffff_ffffffffffff"
+        receipt, log = fixture()
+        mutations = (
+            (
+                "start",
+                log.replace(
+                    b"INFO " + DATABASE.encode() + b" odoo.addons.",
+                    b"INFO " + foreign.encode() + b" odoo.addons.",
+                    1,
+                ),
+                "method/count",
+            ),
+            (
+                "result",
+                log.replace(
+                    (
+                        "when loading database '"
+                        + DATABASE
+                        + "'"
+                    ).encode(),
+                    (
+                        "when loading database '"
+                        + foreign
+                        + "'"
+                    ).encode(),
+                    1,
+                ),
+                "result database",
+            ),
+            (
+                "alignment",
+                log.replace(
+                    (
+                        '"database": "' + DATABASE + '"'
+                    ).encode(),
+                    (
+                        '"database": "' + foreign + '"'
+                    ).encode(),
+                    1,
+                ),
+                "alignment identity",
+            ),
+        )
+        for label, mutated_log, message in mutations:
+            with self.subTest(label=label):
+                current = copy.deepcopy(receipt)
+                current["log_sha256"] = hashlib.sha256(
+                    mutated_log
+                ).hexdigest()
+                with self.assertRaisesRegex(ValueError, message):
+                    evidence.validate_evidence(
+                        json.dumps(current).encode(),
+                        mutated_log,
+                        expected_head=HEAD,
+                    )
+
+    def test_alignment_and_receipt_must_consume_the_same_scope(self):
+        configuration = {"paths": ["views/a.xml"]}
+        native = {"mapping_status": "ready"}
+        receipt, log = fixture(
+            configuration_scope=configuration,
+            native_field_scope=native,
+        )
+        changed_log = log.replace(
+            receipt["scope_sha256"].encode("utf-8"),
+            b"0" * 64,
+            1,
+        )
+        current = copy.deepcopy(receipt)
+        current["log_sha256"] = hashlib.sha256(
+            changed_log
+        ).hexdigest()
+        with self.assertRaisesRegex(
+            ValueError,
+            "alignment identity",
+        ):
+            evidence.validate_evidence(
+                json.dumps(current).encode(),
+                changed_log,
+                expected_head=HEAD,
+                expected_configuration_scope=configuration,
+                expected_native_field_scope=native,
+            )
+
+        unscoped_receipt, unscoped_log = fixture()
+        (
+            scoped_configuration,
+            scoped_native,
+            scoped_digest,
+        ) = evidence.scope_identity(configuration, native)
+        scoped_receipt = copy.deepcopy(unscoped_receipt)
+        scoped_receipt.update({
+            "configuration_fact_scope": scoped_configuration,
+            "native_field_scope": scoped_native,
+            "scope_sha256": scoped_digest,
+        })
+        with self.assertRaisesRegex(
+            ValueError,
+            "alignment identity",
+        ):
+            evidence.validate_evidence(
+                json.dumps(scoped_receipt).encode(),
+                unscoped_log,
+                expected_head=HEAD,
+                expected_configuration_scope=configuration,
+                expected_native_field_scope=native,
             )
 
     def test_registered_make_entry_runs_strict_validation_wrapper(self):

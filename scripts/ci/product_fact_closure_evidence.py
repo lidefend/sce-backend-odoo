@@ -147,6 +147,11 @@ def validate_evidence(
     }
     if any(receipt.get(key) != value for key, value in required.items()):
         raise ValueError("product fact closure receipt identity mismatch")
+    for key in ("process_status", "guard_status"):
+        if type(receipt.get(key)) is not int or receipt[key] != 0:
+            raise ValueError(
+                "product fact closure receipt exit status mismatch: " + key
+            )
     if require_clean_head and receipt.get("dirty"):
         raise ValueError("product fact closure receipt is not clean")
     if receipt.get("cleanup") not in {"removed_exact_carrier", "absent"}:
@@ -170,12 +175,27 @@ def validate_evidence(
     if cases != [expected["case"]]:
         raise ValueError("product fact closure method/count mismatch")
     plain_log = re.sub(r"\x1b\[[0-9;]*m", "", log_text)
-    summaries = re.findall(
-        r"odoo\.tests\.result:\s+(\d+) failed,\s+(\d+) error\(s\) of (\d+) tests",
-        plain_log,
-        re.M,
-    )
-    if summaries != [("0", "0", "1")]:
+    summaries = [
+        match.groups()
+        for match in re.finditer(
+            r"(?P<log_database>[A-Za-z0-9_]+)\s+"
+            r"odoo\.tests\.result:\s+"
+            r"(?P<failed>\d+) failed,\s+"
+            r"(?P<errors>\d+) error\(s\) of "
+            r"(?P<total>\d+) tests\s+when loading database "
+            r"'(?P<loaded_database>[A-Za-z0-9_]+)'",
+            plain_log,
+        )
+    ]
+    if (
+        len(summaries) != 1
+        or summaries[0][0] != database
+        or summaries[0][4] != database
+    ):
+        raise ValueError(
+            "product fact closure test result database mismatch"
+        )
+    if summaries[0][1:4] != ("0", "0", "1"):
         raise ValueError("product fact closure test result mismatch")
     marker = "CONFIG_FACT_ALIGNMENT="
     if plain_log.count(marker) != 1:
@@ -192,6 +212,7 @@ def validate_evidence(
         or alignment.get("database") != database
         or alignment.get("installed_module") != expected["module"]
         or alignment.get("obligations") != expected["obligations"]
+        or alignment.get("scope_sha256") != expected_scope_sha256
     ):
         raise ValueError("product fact closure alignment identity mismatch")
     for key in (

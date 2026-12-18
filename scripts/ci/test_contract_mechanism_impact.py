@@ -537,6 +537,158 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 missing_manifest['blocked_reasons'],
             )
 
+    def test_added_modified_and_deleted_model_files_have_explicit_field_scope(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            smart_core = root / 'addons/smart_core/__manifest__.py'
+            smart_core.parent.mkdir(parents=True)
+            smart_core.write_text(
+                repr({'depends': ['base', 'web']}),
+                encoding='utf-8',
+            )
+            core = root / 'addons/smart_construction_core'
+            (core / 'models').mkdir(parents=True)
+            (core / '__manifest__.py').write_text(
+                repr({
+                    'depends': ['smart_core'],
+                    'data': [],
+                }),
+                encoding='utf-8',
+            )
+            init_path = (
+                'addons/smart_construction_core/models/__init__.py'
+            )
+            model_path = (
+                'addons/smart_construction_core/models/'
+                'project_extension.py'
+            )
+            (root / init_path).write_text('', encoding='utf-8')
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+
+            (root / model_path).write_text(
+                'from odoo import fields, models\n'
+                'class ProjectExtension(models.Model):\n'
+                '    _inherit = "project.project"\n'
+                '    x_code = fields.Char(string="新增编码")\n',
+                encoding='utf-8',
+            )
+            (root / init_path).write_text(
+                'from . import project_extension\n',
+                encoding='utf-8',
+            )
+            added = impact.native_model_field_scope(
+                [model_path, init_path],
+                root=root,
+                base=base,
+                head='WORKTREE',
+            )
+            self.assertEqual('ready', added['mapping_status'], added)
+            self.assertEqual([model_path], added['source_paths'])
+            self.assertEqual([model_path], added['added_paths'])
+            self.assertIn(
+                init_path,
+                added['non_field_changed_paths'],
+            )
+            self.assertEqual(
+                {
+                    'path': model_path,
+                    'model': 'project.project',
+                    'field': 'x_code',
+                    'class': 'ProjectExtension',
+                    'field_type': 'char',
+                    'change': 'added',
+                    'properties': {'string': '新增编码'},
+                },
+                added['modules'][0]['fields'][0],
+            )
+            closure = impact.product_fact_closure_scope(
+                [model_path, init_path],
+                root=root,
+                base=base,
+                head='WORKTREE',
+            )
+            self.assertEqual(
+                added,
+                closure['native_field_scope'],
+            )
+            self.assertIn(init_path, closure['residual_runtime_paths'])
+            self.assertFalse(closure['product_fact_only'])
+
+            with (root / model_path).open('a', encoding='utf-8') as handle:
+                handle.write(
+                    '    def action_probe(self):\n'
+                    '        return self.x_code\n'
+                )
+            with_logic = impact.native_model_field_scope(
+                [model_path, init_path],
+                root=root,
+                base=base,
+                head='WORKTREE',
+            )
+            self.assertEqual('ready', with_logic['mapping_status'], with_logic)
+            self.assertEqual(
+                sorted([init_path, model_path]),
+                with_logic['non_field_changed_paths'],
+            )
+
+            unreadable_base = impact.native_model_field_scope(
+                [model_path],
+                root=root,
+                base='f' * 40,
+                head='WORKTREE',
+            )
+            self.assertEqual(
+                'blocked',
+                unreadable_base['mapping_status'],
+            )
+            self.assertTrue(
+                any(
+                    'model source presence could not be read' in reason
+                    and 'CalledProcessError' in reason
+                    for reason in unreadable_base['blocked_reasons']
+                )
+            )
+
+            git('add', '.')
+            git('commit', '-qm', 'add extension')
+            added_base = git('rev-parse', 'HEAD')
+            (root / model_path).unlink()
+            (root / init_path).write_text('', encoding='utf-8')
+            removed = impact.native_model_field_scope(
+                [model_path, init_path],
+                root=root,
+                base=added_base,
+                head='WORKTREE',
+            )
+            self.assertEqual('blocked', removed['mapping_status'], removed)
+            self.assertEqual([model_path], removed['deleted_paths'])
+            self.assertTrue(
+                any(
+                    'field removal requires an explicit '
+                    'result-mapping obligation' in reason
+                    for reason in removed['blocked_reasons']
+                )
+            )
+            self.assertEqual(
+                'removed',
+                removed['modules'][0]['fields'][0]['change'],
+            )
+
     def test_facts_are_inputs_not_mechanism_changes(self):
         paths = ['addons/smart_construction_core/views/core/project_views.xml',
                  'addons/smart_construction_core/data/business_categories.xml',

@@ -122,7 +122,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and push the validated TEST-CLOSE-R2 candidate to PR #1288, wait for exact-head required checks, then request independent final review.",
+  "next_exact_step": "Commit and push the validated TEST-CLOSE-R3 candidate to PR #1288, wait for exact-head required checks, then request independent final review.",
   "id": "MAIN-RELEASE-CORE-20261218",
   "branch": "fix/main-release-core-20261218",
   "status": "verification_pending",

@@ -1,6 +1,7 @@
 import json
 import runpy
 import os
+import hashlib
 from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
@@ -60,16 +61,27 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
-        scope = json.loads(
-            os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "{}"
+        configuration_scope = json.loads(
+            os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"
         )
-        if scope:
-            self.assert_scoped_configuration_facts(scope)
+        if configuration_scope is not None:
+            self.assert_scoped_configuration_facts(configuration_scope)
         field_scope = json.loads(
             os.environ.get("SC_NATIVE_FIELD_SCOPE") or "null"
         )
         if field_scope is not None:
             self.assert_native_model_field_reconciliation(field_scope)
+        scope_sha256 = hashlib.sha256(
+            json.dumps(
+                {
+                    "configuration_fact_scope": configuration_scope,
+                    "native_field_scope": field_scope,
+                },
+                ensure_ascii=True,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
 
         module = self.env["ir.module.module"].sudo().search(
             [("name", "=", "smart_construction_core")],
@@ -274,6 +286,7 @@ class TestScenarioDirectInitialization(
                     "centers": len(record.menu_groups),
                     "published_snapshot_checked": bool(snapshot),
                     "result": "matched",
+                    "scope_sha256": scope_sha256,
                     "obligations": [
                         "database_installation",
                         "installed_facts_to_generated_contract",

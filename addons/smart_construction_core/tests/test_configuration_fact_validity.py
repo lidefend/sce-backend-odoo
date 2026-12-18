@@ -89,19 +89,100 @@ class TestConfigurationFactValidity(
         with patch.object(self, "_contract_for", return_value={}):
             with self.assertRaises(AssertionError):
                 self._audit_all_product_action_controls_align_with_native_contract_facts()
+        checked = self._assert_configuration_consumers(
+            self.fact_scope,
+            [(
+                "addons/smart_construction_core/security/ir.model.access.csv",
+                "access_sc_product_system_parameter_change_config_admin",
+                "ir.model.access",
+            )],
+        )
+        self.assertGreater(checked, 0)
+        with self.assertRaisesRegex(
+            AssertionError,
+            (
+                "access_sc_business_role_capability_config_admin.*"
+                "sc\\.business\\.role\\.capability"
+            ),
+        ):
+            self._assert_configuration_consumers(
+                self.fact_scope,
+                [
+                    (
+                        "addons/smart_construction_core/security/"
+                        "ir.model.access.csv",
+                        "access_project_project_sc_read",
+                        "ir.model.access",
+                    ),
+                    (
+                        "addons/smart_construction_core/security/"
+                        "ir.model.access.csv",
+                        "access_sc_business_role_capability_"
+                        "config_admin",
+                        "ir.model.access",
+                    ),
+                ],
+            )
+        _, deduplicated = select_configuration_consumer_rows(
+            [{
+                "menu_xmlid": "smart_construction_core.menu_project",
+                "action_xmlid": "smart_construction_core.action_project",
+                "model": "project.project",
+            }],
+            requirements=[
+                {"models": ["project.project"]},
+                {
+                    "actions": [
+                        "smart_construction_core.action_project"
+                    ]
+                },
+            ],
+        )
+        self.assertEqual(len(deduplicated), 1)
         with self.assertRaisesRegex(
             ValueError,
-            "configuration projection has no declared consumer",
+            "access_sc_product_system_parameter_change_config_admin",
         ):
             select_configuration_consumer_rows(
-                [{
-                    "menu_xmlid": "smart_construction_core.menu_unmapped",
-                    "action_xmlid": "smart_construction_core.action_unmapped",
-                    "model": "product.model",
-                }],
-                models={"missing.model"},
-                actions={"smart_construction_core.action_missing"},
-                menus={"smart_construction_core.menu_missing"},
+                [
+                    {
+                        "menu_xmlid": "smart_construction_core.menu_project",
+                        "action_xmlid": "smart_construction_core.action_project",
+                        "model": "project.project",
+                    },
+                    {
+                        "menu_xmlid": "smart_construction_core.menu_unmapped",
+                        "action_xmlid": "smart_construction_core.action_unmapped",
+                        "model": "product.model",
+                    },
+                ],
+                requirements=[
+                    {
+                        "source": {
+                            "path": "addons/project/project_views.xml",
+                            "xmlid": "project.action_project",
+                            "record_model": "ir.actions.act_window",
+                            "target_model": "project.project",
+                        },
+                        "models": ["project.project"],
+                    },
+                    {
+                        "source": {
+                            "path": (
+                                "addons/smart_construction_core/security/"
+                                "ir.model.access.csv"
+                            ),
+                            "xmlid": (
+                                "smart_construction_core."
+                                "access_sc_product_system_parameter_change_"
+                                "config_admin"
+                            ),
+                            "record_model": "ir.model.access",
+                            "target_model": "missing.model",
+                        },
+                        "models": ["missing.model"],
+                    },
+                ],
             )
 
     def test_changed_value_comparison_rejects_installed_drift(self):

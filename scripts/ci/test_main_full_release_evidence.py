@@ -84,6 +84,11 @@ class Fixture:
             'TestScenarioDirectInitialization.'
             'test_installed_database_facts_match_contract'
         )
+        (
+            fact_configuration_scope,
+            fact_native_field_scope,
+            fact_scope_sha256,
+        ) = product_fact.scope_identity(None, None)
         fact_log = (
             '2026-12-06 08:00:00,000 1 INFO '
             f'{fact_database} odoo.addons.'
@@ -93,7 +98,8 @@ class Fixture:
             'test_installed_database_facts_match_contract ...\n'
             '2026-12-06 08:00:01,000 1 INFO '
             f'{fact_database} odoo.tests.result: '
-            '0 failed, 0 error(s) of 1 tests\n'
+            '0 failed, 0 error(s) of 1 tests '
+            f"when loading database '{fact_database}'\n"
             'CONFIG_FACT_ALIGNMENT='
             + json.dumps({
                 'centers': 1,
@@ -109,6 +115,7 @@ class Fixture:
                 'roles': 19,
                 'scenario_entries': 1,
                 'scenarios': 1,
+                'scope_sha256': fact_scope_sha256,
             }, sort_keys=True)
             + '\n'
         ).encode()
@@ -124,8 +131,10 @@ class Fixture:
             'image_unchanged': True,
             'log_sha256': hashlib.sha256(fact_log).hexdigest(),
             'module': 'smart_construction_core',
+            'process_status': 0,
             'profile_unchanged': True,
             'schema': 'local-test-execution/v1',
+            'scope_sha256': fact_scope_sha256,
             'source_unchanged': True,
             'status': 'passed',
             'tags': (
@@ -134,12 +143,10 @@ class Fixture:
                 'test_installed_database_facts_match_contract'
             ),
             'test_surface_unchanged': True,
+            'guard_status': 0,
+            'configuration_fact_scope': fact_configuration_scope,
+            'native_field_scope': fact_native_field_scope,
         }
-        (
-            fact_receipt['configuration_fact_scope'],
-            fact_receipt['native_field_scope'],
-            fact_receipt['scope_sha256'],
-        ) = product_fact.scope_identity(None, None)
         self.artifact(
             'professional_quality_gate.yml',
             f"product-fact-closure-{professional['id']}-1-{self.head}",

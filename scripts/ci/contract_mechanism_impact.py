@@ -304,6 +304,68 @@ def _without_field_declarations(tree):
     return ast.dump(tree, include_attributes=False)
 
 
+def _is_field_assignment(statement):
+    return (
+        isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+        and isinstance(statement.value, ast.Call)
+        and isinstance(statement.value.func, ast.Attribute)
+        and isinstance(statement.value.func.value, ast.Name)
+        and statement.value.func.value.id == "fields"
+    )
+
+
+def _is_docstring(statement):
+    return (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
+
+
+def _is_model_identity(statement):
+    return (
+        isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+        and statement.targets[0].id in {"_name", "_inherit"}
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
+
+
+def _new_model_has_non_field_logic(text, path):
+    """Tell whether a newly added model file owns behavior beyond fields."""
+    tree = ast.parse(text, filename=path)
+    for statement in tree.body:
+        if isinstance(statement, (ast.Import, ast.ImportFrom)):
+            continue
+        if _is_docstring(statement):
+            continue
+        if not isinstance(statement, ast.ClassDef):
+            return True
+        if statement.decorator_list or statement.keywords:
+            return True
+        for base in statement.bases:
+            if not (
+                isinstance(base, ast.Attribute)
+                and isinstance(base.value, ast.Name)
+                and base.value.id == "models"
+                and base.attr in {"Model", "TransientModel", "AbstractModel"}
+            ):
+                return True
+        for member in statement.body:
+            if (
+                _is_docstring(member)
+                or _is_model_identity(member)
+                or _is_field_assignment(member)
+            ):
+                continue
+            return True
+    return False
+
+
 def native_model_field_declaration_only(paths, *, root=ROOT, base='', head='WORKTREE'):
     """Return model files whose complete AST delta is field declarations.
 
@@ -674,17 +736,55 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
             return file.read_text()
         return _git(root, "show", f"{revision}:{path}")
 
+    def exists(path, revision):
+        if revision == "WORKTREE":
+            file = root / path
+            if file.is_symlink():
+                raise ValueError("symlink model declaration")
+            return file.is_file()
+        result = subprocess.run(
+            ["git", "ls-tree", revision, "--", path],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return bool(result.stdout.strip())
+
     modules = {}
     blocked = []
     source_paths = []
     non_field_changed_paths = []
+    added_paths = []
+    deleted_paths = []
+    modified_paths = []
     for path in candidates:
         try:
-            old_text = source(path, base)
-            new_text = source(path, head)
-            old = _declared_fields(old_text, path)
-            new = _declared_fields(new_text, path)
-            if (
+            old_exists = exists(path, base)
+            new_exists = exists(path, head)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            blocked.append(
+                f"{path}: model source presence could not be read: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            continue
+        if not old_exists and not new_exists:
+            blocked.append(
+                f"{path}: model source is absent in both base and candidate"
+            )
+            continue
+        if old_exists and new_exists:
+            modified_paths.append(path)
+        elif new_exists:
+            added_paths.append(path)
+        else:
+            deleted_paths.append(path)
+        try:
+            old_text = source(path, base) if old_exists else None
+            new_text = source(path, head) if new_exists else None
+            old = _declared_fields(old_text, path) if old_text else {}
+            new = _declared_fields(new_text, path) if new_text else {}
+            if old_text is not None and new_text is not None and (
                 _without_field_declarations(
                     ast.parse(old_text, filename=path)
                 )
@@ -693,14 +793,32 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 )
             ):
                 non_field_changed_paths.append(path)
-        except (OSError, SyntaxError, subprocess.SubprocessError):
-            non_field_changed_paths.append(path)
+            elif old_text is None and new_text is not None and (
+                _new_model_has_non_field_logic(new_text, path)
+            ):
+                non_field_changed_paths.append(path)
+            elif new_text is None and old_text is not None and (
+                _new_model_has_non_field_logic(old_text, path)
+            ):
+                non_field_changed_paths.append(path)
+        except (OSError, SyntaxError, subprocess.SubprocessError) as exc:
+            blocked.append(
+                f"{path}: model field declarations could not be read: "
+                f"{type(exc).__name__}: {exc}"
+            )
             continue
         module = path.split("/", 2)[1]
         path_changed_fields = 0
         for identity in sorted(set(old) | set(new)):
             old_row = old.get(identity)
             new_row = new.get(identity)
+            change = (
+                "added"
+                if old_row is None
+                else "removed"
+                if new_row is None
+                else "modified"
+            )
             before = ast.dump(old_row["call"]) if old_row else ""
             after = ast.dump(new_row["call"]) if new_row else ""
             if before == after:
@@ -726,11 +844,12 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 "field": identity[1],
                 "class": row["class"],
                 "field_type": FIELD_CONTRACT_TYPES.get(field_type, field_type),
+                "change": change,
                 "properties": properties,
             })
         if path_changed_fields:
             source_paths.append(path)
-    if not source_paths:
+    if not source_paths and not blocked:
         return None
     for module in modules:
         closure = module_dependency_closure(module, root=root)
@@ -755,6 +874,9 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
         "head": head,
         "source_paths": source_paths,
         "non_field_changed_paths": sorted(set(non_field_changed_paths)),
+        "added_paths": sorted(set(added_paths)),
+        "deleted_paths": sorted(set(deleted_paths)),
+        "modified_paths": sorted(set(modified_paths)),
         "modules": module_rows,
     }
 

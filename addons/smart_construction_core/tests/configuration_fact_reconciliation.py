@@ -40,16 +40,26 @@ INITIALIZATION_FUNCTIONS = {
         "protect_product_menu_records": 0,
     },
 }
+CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "sc.product.system.parameter.change": {
+        "models": ("sc.product.system.settings",),
+        "reason": (
+            "受管系统参数通过系统参数页对应的受管变更集写入，"
+            "该审计模型不拥有独立产品页面。"
+        ),
+    },
+}
 
 
 def select_configuration_consumer_rows(
     all_rows,
     *,
+    requirements=None,
     models=(),
     actions=(),
     menus=(),
 ):
-    """Validate formal entry declarations and select exact consumers."""
+    """Validate entry declarations and resolve every changed-record consumer."""
     all_rows = list(all_rows or ())
     identities = [row.get("menu_xmlid", "") for row in all_rows]
     if not identities or any(not identity for identity in identities):
@@ -63,23 +73,73 @@ def select_configuration_consumer_rows(
         raise ValueError(
             "product entry action/model declaration is missing"
         )
-    models = set(models)
-    actions = set(actions)
-    menus = set(menus)
-    selected = [
-        row
-        for row in all_rows
-        if row["model"] in models
-        or row["action_xmlid"] in actions
-        or row["menu_xmlid"] in menus
-    ]
-    if not selected:
-        raise ValueError(
-            "configuration projection has no declared consumer; "
-            f"models={sorted(models)} "
-            f"actions={sorted(actions)} "
-            f"menus={sorted(menus)}"
+    if requirements is None:
+        requirements = [{
+            "source": {
+                "path": "",
+                "xmlid": "",
+                "record_model": "",
+                "target_model": "",
+            },
+            "models": models,
+            "actions": actions,
+            "menus": menus,
+        }]
+    if not isinstance(requirements, (list, tuple)) or not requirements:
+        raise ValueError("configuration consumer requirements must be nonempty")
+    selected_menus = set()
+    unresolved = []
+    for requirement in requirements:
+        if not isinstance(requirement, dict):
+            raise ValueError("invalid configuration consumer requirement")
+        requirement_models = set(requirement.get("models") or ())
+        requirement_actions = set(requirement.get("actions") or ())
+        requirement_menus = set(requirement.get("menus") or ())
+        rows = [
+            row
+            for row in all_rows
+            if row["model"] in requirement_models
+            or row["action_xmlid"] in requirement_actions
+            or row["menu_xmlid"] in requirement_menus
+        ]
+        if not rows:
+            source = requirement.get("source") or {}
+            if not isinstance(source, dict):
+                source = {"path": str(source)}
+            unresolved.append(
+                {
+                    "source": (
+                        f"{source.get('path') or '<scope>'}::"
+                        f"{source.get('xmlid') or '<record>'}"
+                    ),
+                    "record_model": source.get("record_model") or "",
+                    "target_model": source.get("target_model") or "",
+                    "models": sorted(requirement_models),
+                    "actions": sorted(requirement_actions),
+                    "menus": sorted(requirement_menus),
+                }
+            )
+            continue
+        selected_menus.update(row["menu_xmlid"] for row in rows)
+    if unresolved:
+        details = "; ".join(
+            (
+                f"{item['source']} "
+                f"record_model={item['record_model'] or '-'} "
+                f"target_model={item['target_model'] or '-'} "
+                f"models={item['models']} "
+                f"actions={item['actions']} "
+                f"menus={item['menus']}"
+            )
+            for item in unresolved
         )
+        raise ValueError(
+            "configuration projection has no declared consumer for: "
+            + details
+        )
+    selected = [
+        row for row in all_rows if row["menu_xmlid"] in selected_menus
+    ]
     return all_rows, selected
 
 
@@ -206,34 +266,72 @@ class ConfigurationFactReconciliationMixin:
         )
 
     def _configuration_consumer_rows(self, scope, changed_records):
-        models = set()
-        actions = set()
-        menus = set()
-        for _path, identity, model in changed_records:
+        requirements = []
+        for path, identity, model in changed_records:
             xmlid = (
                 identity
                 if "." in identity
                 else CONFIGURATION_MODULE + "." + identity
             )
             record = self.env.ref(xmlid)
+            models = set()
+            actions = set()
+            menus = set()
+            target_model = ""
             if model in {"ir.ui.view", "ui.business.config.contract"}:
                 if record.model:
                     models.add(record.model)
+                    target_model = record.model
             elif model in {"ir.model.access", "ir.rule"}:
                 if record.model_id:
                     models.add(record.model_id.model)
+                    target_model = record.model_id.model
             elif model == "ir.actions.act_window":
                 actions.add(xmlid)
+                target_model = record.res_model or ""
             elif model == "ir.actions.act_window.view":
-                actions.update(
+                action_xmlids = {
                     value
                     for value in record.act_window_id.get_external_id().values()
                     if value
-                )
+                }
+                actions.update(action_xmlids)
+                target_model = record.act_window_id.res_model or ""
             elif model == "ir.ui.menu":
                 menus.add(xmlid)
+                target_model = (
+                    record.action.res_model
+                    if record.action and hasattr(record.action, "res_model")
+                    else ""
+                )
             else:
                 self.fail("unsupported configuration consumer source: " + model)
+            if not (models or actions or menus):
+                self.fail(
+                    "configuration consumer source has no stable target: "
+                    + xmlid
+                )
+            auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(
+                target_model,
+                {},
+            )
+            models.update(auxiliary.get("models") or ())
+            if auxiliary and not auxiliary.get("reason"):
+                self.fail(
+                    "auxiliary configuration consumer requires a reason: "
+                    + target_model
+                )
+            requirements.append({
+                "source": {
+                    "path": path,
+                    "xmlid": xmlid,
+                    "record_model": model,
+                    "target_model": target_model,
+                },
+                "models": sorted(models),
+                "actions": sorted(actions),
+                "menus": sorted(menus),
+            })
 
         from odoo.modules.module import get_module_path
 
@@ -252,9 +350,7 @@ class ConfigurationFactReconciliationMixin:
         try:
             return select_configuration_consumer_rows(
                 all_rows,
-                models=models,
-                actions=actions,
-                menus=menus,
+                requirements=requirements,
             )
         except ValueError as exc:
             self.fail(str(exc))
@@ -279,6 +375,7 @@ class ConfigurationFactReconciliationMixin:
         unittest.TestCase.__init__(probe, "runTest")
         probe.env = self.env
         probe.audit_user = self.env.ref("base.user_root")
+        probe.fact_scope = scope
         probe._matrix_rows = lambda: (all_rows, rows)
         probe._audit_all_product_handling_capabilities_align_with_contract_facts()
         probe._audit_all_product_action_controls_align_with_native_contract_facts()
