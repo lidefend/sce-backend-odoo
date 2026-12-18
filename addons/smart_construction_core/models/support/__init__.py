@@ -7,6 +7,7 @@ from . import account_tax_contract_rate
 from . import stock_extend
 from . import product_extend
 from . import res_company
+from . import ir_module
 from . import quota_spec
 from . import contract_center
 from . import contract_professional

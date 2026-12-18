@@ -1,0 +1,49 @@
+schema_version: 1
+goal:
+  id: CLOSE-02-CLEAN-ENTRY-20261218
+  title: Complete the isolated clean fresh-install acceptance
+  status: verification_pending
+  formal_product_layer: P1 standard installation facts; P4 local rehearsal entry
+  layer_target: CLOSE-02 clean fresh-install acceptance blockers
+  module:
+    - smart_construction_scene
+    - smart_construction_core
+    - config/nginx
+    - docker-compose.yml
+    - scripts/verify
+  standard_vs_user_specific: standard product initialization and platform rehearsal tooling
+  objective: >-
+    Give the base local Compose profile the namespace route map required by the
+    existing nginx template so the isolated clean installation can expose the
+    standard custom frontend without weakening namespace selection, and keep
+    D-12 from treating valid Odoo default action views as unrenderable. Ensure
+    a fresh standard install applies CNY and archives only the native Odoo
+    project stages.
+  why_here: >-
+    The nginx include needs its local mount in P4 packaging, while the standard
+    installation facts belong to smart_construction_core and the D-12
+    renderability fact belongs to smart_construction_scene.
+  why_not_elsewhere:
+    - Do not change Odoo business behavior, permissions, contracts or frontend semantics.
+    - Do not bypass nginx health or replace the namespace route mechanism.
+    - Do not change business roles, permissions, projects, contracts or payment behavior.
+    - Do not modify the daily runtime's generated per-duty route maps.
+  blast_radius:
+    behavior:
+      - base local Compose nginx route-map mount
+      - local clean and local development namespace maps
+      - existing nginx authority guard and its mutation coverage
+      - D-12 renderability fact for actions whose effective views use model defaults
+      - standard fresh-install company currency
+      - standard versus native project-stage visibility
+    exclusions:
+      - no product business data, permissions or database schema change
+      - no daily runtime map change
+      - no credential or persistent database change
+  acceptance:
+    - local.clean nginx health passes and /t/clean serves the built frontend.
+    - The route map supplies clean, demo and platform namespace maps without duplicating the template path parser.
+    - The nginx authority guard rejects removal of the local route-map mount.
+    - D-12 treats a supported effective action view as renderable even when Odoo omits an explicit view ID.
+    - A fresh standard installation has CNY as company currency and leaves only the seven product project stages active.
+  rollback: Revert the local route-map mount, map file and guard regression.

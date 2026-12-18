@@ -129,7 +129,7 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
         )
         supported_types = set(ACTION_VIEW_RENDERER_CAPABILITIES)
         if any(
-            row.get("viewId")
+            row.get("source") == "action_views"
             and row.get("viewType") in supported_types
             for row in view_set.get("orderedViews") or []
         ):

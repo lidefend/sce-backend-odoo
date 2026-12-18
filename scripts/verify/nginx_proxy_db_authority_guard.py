@@ -33,6 +33,7 @@ COMPOSE = ROOT / "docker-compose.yml"
 RENDERER = ROOT / "scripts/render_nginx_conf.sh"
 DUTY_STACK = ROOT / "config/ops/daily_runtime_duty_stack.yml"
 DUTY_ENV = ROOT / "config/ops/daily_runtime_duty_stack.env"
+LOCAL_ROUTE_MAP = ROOT / "config/nginx/local.routes.map.conf"
 LEGACY_LITERAL_CONF = ROOT / "config/nginx/conf.d/default.conf"
 
 PATH_MAP = "map $uri $sc_path_ns {"
@@ -45,6 +46,14 @@ ROUTE_MAP_INCLUDE = "include /etc/nginx/sc-routes/routes.map.conf;"
 
 ROUTE_MAP_PATH = "/etc/nginx/sc-routes/routes.map.conf"
 ROUTE_MAP_MOUNT = "${ROUTE_MAP_FILE}:" + ROUTE_MAP_PATH + ":ro"
+LOCAL_ROUTE_MAP_MOUNT = (
+    "./config/nginx/local.routes.map.conf:" + ROUTE_MAP_PATH + ":ro"
+)
+LOCAL_ROUTE_ALIASES = {
+    "clean": ("odoo:8069", "tenant"),
+    "demo": ("odoo:8069", "tenant"),
+    "platform": ("odoo:8069", "platform-admin"),
+}
 EMPTY_DB_HEADER = 'proxy_set_header X-Odoo-DB         "";'
 NAMESPACE_HEADER = "proxy_set_header X-SC-Namespace"
 SECRET_HEADER = "proxy_set_header X-SC-Entry-Secret"
@@ -236,6 +245,45 @@ def _check_route_maps(
             errors.append(f"generated route map {duty}: a client database hint is still a routing input")
 
 
+def _check_local_route_map(compose_text, route_map_text, errors):
+    """Validate the base local profile's static namespace maps."""
+
+    label = "docker-compose.yml"
+    try:
+        nginx = yaml.safe_load(compose_text)["services"]["nginx"]
+        mounts = nginx.get("volumes") or []
+    except (yaml.YAMLError, KeyError, TypeError):
+        errors.append(f"{label}: missing or invalid nginx service")
+        mounts = []
+    if LOCAL_ROUTE_MAP_MOUNT not in mounts:
+        errors.append(f"{label}: nginx requires the local read-only mount {LOCAL_ROUTE_MAP_MOUNT}")
+
+    label = "config/nginx/local.routes.map.conf"
+    if not route_map_text.strip():
+        errors.append(f"{label}: missing route map")
+        return
+    if PATH_MAP in route_map_text:
+        errors.append(f"{label}: the template already owns {PATH_MAP!r}; the include must not duplicate it")
+    aliases = sorted(LOCAL_ROUTE_ALIASES)
+    expected = (
+        (ALIAS_MAP, ['default ""', *(f'"{alias}" "{alias}"' for alias in aliases)], "declared-alias whitelist"),
+        (
+            UPSTREAM_MAP,
+            ['default ""', *(f'"{alias}" "{LOCAL_ROUTE_ALIASES[alias][0]}"' for alias in aliases)],
+            "namespace upstream",
+        ),
+        (
+            AUDIENCE_MAP,
+            ["default tenant", *(f'"{alias}" "{LOCAL_ROUTE_ALIASES[alias][1]}"' for alias in aliases)],
+            "namespace audience",
+        ),
+    )
+    for header, entries, authority in expected:
+        actual = _map_rules(route_map_text, header)
+        if actual is None or sorted(actual) != sorted(entries):
+            errors.append(f"{label}: {authority} differs from the local profile contract")
+
+
 def probe(
     *,
     template: str | None = None,
@@ -243,6 +291,7 @@ def probe(
     renderer: str | None = None,
     duty_stack: str | None = None,
     duty_env: str | None = None,
+    local_route_map: str | None = None,
     route_maps: dict[str, str] | None = None,
     legacy_conf_exists: bool | None = None,
 ) -> list[str]:
@@ -252,6 +301,7 @@ def probe(
     renderer = _read(RENDERER, errors) if renderer is None else renderer
     duty_stack = _read(DUTY_STACK, errors) if duty_stack is None else duty_stack
     duty_env = _read(DUTY_ENV, errors) if duty_env is None else duty_env
+    local_route_map = _read(LOCAL_ROUTE_MAP, errors) if local_route_map is None else local_route_map
     if legacy_conf_exists is None:
         legacy_conf_exists = LEGACY_LITERAL_CONF.exists()
 
@@ -421,6 +471,7 @@ def probe(
                         f"config/nginx/templates/default.conf.template: {reason} (`{rewrite}`)"
                     )
     if compose:
+        _check_local_route_map(compose, local_route_map, errors)
         for needle in COMPOSE_REQUIRED:
             if needle not in compose:
                 errors.append(f"docker-compose.yml: nginx/odoo environment must inject `{needle}`")

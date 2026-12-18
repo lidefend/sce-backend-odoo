@@ -307,6 +307,32 @@ class TestScenarioDirectInitialization(
         diagnosis_model = self.env[
             "sc.enterprise.initialization.diagnosis"
         ]
+        self.assertEqual(
+            self.env.ref("base.main_company").currency_id,
+            self.env.ref("base.CNY"),
+        )
+        for xmlid in (
+            "project.project_project_stage_0",
+            "project.project_project_stage_1",
+            "project.project_project_stage_2",
+            "project.project_project_stage_3",
+        ):
+            stage = self.env.ref(xmlid, raise_if_not_found=False)
+            if stage:
+                self.assertFalse(
+                    stage.active,
+                    "%s must be archived on a clean standard installation" % xmlid,
+                )
+        for xmlid in (
+            "smart_construction_core.project_stage_planning",
+            "smart_construction_core.project_stage_running",
+            "smart_construction_core.project_stage_paused",
+            "smart_construction_core.project_stage_closed",
+            "smart_construction_core.project_stage_closing",
+            "smart_construction_core.project_stage_warranty",
+            "smart_construction_core.project_stage_archived",
+        ):
+            self.assertTrue(self.env.ref(xmlid).active)
 
         def facts(result):
             return {
@@ -561,6 +587,18 @@ class TestScenarioDirectInitialization(
 
         if "sc.scene.company.enablement" not in self.env:
             return
+
+        default_view_action = self.env.ref(
+            "smart_construction_core.action_sc_my_work"
+        )
+        self.assertTrue(
+            any(not row[0] for row in default_view_action.views),
+            "D-12 regression requires an effective action view without an explicit view ID",
+        )
+        self.assertEqual(
+            diagnosis_model._action_renderability(default_view_action),
+            "renderable",
+        )
 
         installed_surface = load_maintained_runtime_surface(self.env)
         installed_index, _by_id, _by_action = runtime_menu_scope(

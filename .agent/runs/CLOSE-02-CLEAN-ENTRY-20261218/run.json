@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "88a96e53127a59915ec269a6e899a939dafe84bf",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CLOSE-02-CLEAN-ENTRY-20261218.yaml",
+    ".agent/runs/CLOSE-02-CLEAN-ENTRY-20261218/run.json",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/hooks.py",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "addons/smart_construction_core/models/support/ir_module.py",
+    "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+    "config/nginx/local.routes.map.conf",
+    "config/nginx/templates/default.conf.template",
+    "config/ci/path_ownership_v1.json",
+    "docker-compose.yml",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/close_02_clean_entry_20261218.md",
+    "docs/ops/environment_tiers_unified_runbook_v1.md",
+    "scripts/verify/nginx_proxy_db_authority_guard.py",
+    "scripts/verify/test_nginx_proxy_db_authority_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make tools; no persistent database or service identity is modified."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the local nginx route-map authority, Compose mount, and affected local.clean entry."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The fix must pass exact-head protected integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a local rehearsal packaging repair; release qualification remains a separate final-main lane."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Retain the schema-required handoff declaration; this repair selects no shared contract targets."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/hooks.py",
+        "addons/smart_construction_core/models/support/__init__.py",
+        "addons/smart_construction_core/models/support/ir_module.py",
+        "addons/smart_construction_core/models/support/res_company.py",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+        "addons/smart_core/core/native_action_view_set.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "nginx_authority_guard": {
+      "target": "verify.environment.topology.guard",
+      "kind": "offline",
+      "inputs": [
+        "config/nginx/local.routes.map.conf",
+        "config/nginx/templates/default.conf.template",
+        "docker-compose.yml",
+        "make/guards.mk",
+        "scripts/verify/nginx_proxy_db_authority_guard.py",
+        "scripts/verify/test_nginx_proxy_db_authority_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the verified CLOSE-02 candidate through the managed PR entry and review exact-head required CI; do not merge or deploy.",
+  "id": "CLOSE-02-CLEAN-ENTRY-20261218",
+  "branch": "fix/close-02-clean-entry-20261218",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CLOSE-02-CLEAN-ENTRY-20261218.yaml",
+  "record": "docs/ops/iterations/close_02_clean_entry_20261218.md"
+}
