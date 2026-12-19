@@ -182,6 +182,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                     **os.environ,
                     "GITHUB_EVENT_NAME": "pull_request",
                     "CANDIDATE_REQUESTED": "false",
+                    "MAINLINE_RELEASE": "false",
                     "PAYMENT_REQUEST_DIAGNOSTIC": "0",
                     "GITHUB_OUTPUT": str(output),
                 },

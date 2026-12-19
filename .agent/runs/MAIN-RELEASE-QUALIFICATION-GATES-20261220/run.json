@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "id": "MAIN-RELEASE-QUALIFICATION-GATES-20261220",
+  "goal": ".agent/goals/MAIN-RELEASE-QUALIFICATION-GATES-20261220.yaml",
+  "record": "docs/ops/iterations/main_release_qualification_gates_20261220.md",
+  "branch": "fix/main-release-qualification-gates-20261220",
+  "baseline_sha": "07c6cfa588a0133f09a8adf1bca2c6cc2e9ea4ff",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-RELEASE-QUALIFICATION-GATES-20261220.yaml",
+    ".agent/runs/MAIN-RELEASE-QUALIFICATION-GATES-20261220/run.json",
+    "docs/ops/iterations/main_release_qualification_gates_20261220.md",
+    "scripts/ci/self_hosted_runner_cleanup.sh",
+    "scripts/ci/personal_data_false_positives.json",
+    "scripts/ci/test_personal_data_scan.py",
+    "scripts/ci/test_self_hosted_runner_cleanup.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing P4 release-contract tests; no database, runtime or deployment mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the affected release workflow contract and isolated runner cleanup behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<final-main-sha>",
+      "reason": "After protected merge, the repaired exact main must pass the single operator release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The task changes shared CI release mechanics only; product contract targets are not affected."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "release_workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "scripts/ci/self_hosted_runner_cleanup.sh",
+        "scripts/ci/test_personal_data_scan.py",
+        "scripts/ci/test_self_hosted_runner_cleanup.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish this exact P4 compatibility fix through the governed PR entrypoint, wait for all four exact-head required checks, then merge and qualify the resulting exact main once."
+}
