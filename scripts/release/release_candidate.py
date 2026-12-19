@@ -542,6 +542,7 @@ def validate_source_history(source: Path, artifacts: Path, *, env: dict[str, str
             "--root",
             str(source),
             "--local-hygiene",
+            "--isolated-source",
         ],
         artifacts / "logs" / "history_hygiene.log",
         env=env,

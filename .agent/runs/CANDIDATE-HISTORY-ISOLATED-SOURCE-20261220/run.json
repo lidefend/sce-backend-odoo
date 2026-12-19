@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "id": "CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220",
+  "goal": ".agent/goals/CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220.yaml",
+  "record": "docs/ops/iterations/candidate_history_isolated_source_20261220.md",
+  "branch": "fix/candidate-history-isolated-source-20261220",
+  "baseline_sha": "9a708919717b5b86e17344d263a9d3d017fe76f2",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220.yaml",
+    ".agent/runs/CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220/run.json",
+    "docs/ops/iterations/candidate_history_isolated_source_20261220.md",
+    "scripts/release/release_candidate.py",
+    "scripts/release/test_release_candidate.py",
+    "scripts/verify/repository_clean_history_guard.py",
+    "scripts/verify/test_repository_clean_history_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing clean-history and release-candidate unit tests; no network, database or deployment mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.repository.clean_history.unit",
+      "reason": "The change alters the isolated source mode of the repository history guard and its release-candidate invocation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<final-main-sha>",
+      "reason": "After merge, the exact main release qualification must pass before retrying the immutable candidate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Only P4 release-history validation changes; product contracts are unaffected."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "clean_history_guard": {
+      "target": "verify.repository.clean_history.unit",
+      "inputs": [
+        "scripts/release/release_candidate.py",
+        "scripts/release/test_release_candidate.py",
+        "scripts/verify/repository_clean_history_guard.py",
+        "scripts/verify/test_repository_clean_history_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish this exact P4 guard fix through one protected PR, merge after exact-head checks, qualify exact main, then retry the local immutable candidate."
+}

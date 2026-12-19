@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220",
+    "title": "Validate isolated candidate source history without global exception liveness",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "9a708919717b5b86e17344d263a9d3d017fe76f2",
+    "formal_product_layer": "P4",
+    "layer_target": "Immutable candidate source history validation",
+    "module": "release candidate and clean-history verification tooling",
+    "standard_vs_user_specific": "standard immutable release candidate",
+    "why_here": "The clean-history guard and candidate orchestrator own local source-clone hygiene and authoritative public-history checks.",
+    "why_not_elsewhere": "Product modules and public branch history must not absorb a release-tool visibility mismatch.",
+    "blast_radius": [
+      "isolated main-only candidate history hygiene",
+      "authoritative public-ref history scanning"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220.yaml",
+      ".agent/runs/CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220/run.json",
+      "docs/ops/iterations/candidate_history_isolated_source_20261220.md",
+      "scripts/release/release_candidate.py",
+      "scripts/release/test_release_candidate.py",
+      "scripts/verify/repository_clean_history_guard.py",
+      "scripts/verify/test_repository_clean_history_guard.py"
+    ],
+    "exclusions": [
+      "deletion of historical remote branches",
+      "weakening content, secret or personal-data scanning",
+      "registry publication, tag creation or deployment"
+    ],
+    "verification": [
+      "clean-history guard unit tests and negative candidate-source case",
+      "release candidate orchestrator tests",
+      "exact-head required PR checks and exact-main release qualification"
+    ],
+    "rollback": "Revert the P4 guard and candidate-orchestrator compatibility change; no database or deployed state is affected."
+  }
+}
