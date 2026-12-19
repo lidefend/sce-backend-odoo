@@ -177,6 +177,13 @@
       "reason": "opens a related record or view; it changes no record state"
     },
     {
+      "model": "sc.settlement.order",
+      "method": "action_sync_cost_ledger",
+      "class": "document_helper",
+      "occurrences": 1,
+      "reason": "retries the cost-ledger projection for an approved settlement without changing settlement state"
+    },
+    {
       "model": "sc.self.funding.registration",
       "method": "action_view_company_contractor_responsibility_summary",
       "class": "navigation",
