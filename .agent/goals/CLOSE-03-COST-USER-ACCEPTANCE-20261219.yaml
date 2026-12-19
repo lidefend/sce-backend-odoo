@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: CLOSE-03-COST-USER-ACCEPTANCE-20261219
+  title: Establish a project cost plan and verify actual cost attribution through the custom frontend
+  status: completed
+  formal_product_layer: P1 construction cost workflow and P0 contract consumption; P4 local acceptance carrier only
+  layer_target: Real cost-manager operation of the initialized customer project
+  module:
+    - smart_construction_core
+    - frontend
+  standard_vs_user_specific: standard construction cost-planning and cost-collection workflow performed by enterprise-specific users
+  objective: >-
+    Continue from the same project, contract, approved settlement, and paid
+    payment execution. Use the released custom-frontend cost entries to establish
+    or verify the project cost plan and read back actual cost attribution from the
+    real contract, settlement, and payment facts. Fix only concrete blockers in
+    their owning layer.
+  why_here: >-
+    Contract and payment processing are not complete for a construction company
+    until the responsible cost user can see and control project cost facts without
+    manual spreadsheets or developer intervention.
+  why_not_elsewhere:
+    - Do not add a second cost engine or manual completion markers.
+    - Do not write business facts directly through ORM or database scripts.
+    - Do not broaden role access to hide missing entries or projections.
+    - Do not modify deployment or external accounting integrations.
+  blast_radius:
+    behavior:
+      - existing sc-local-clean lifecycle tenant only
+      - cost manager role and the existing project/contract/settlement/payment chain
+      - cost planning, cost collection, and cost reporting entries
+    exclusions:
+      - no production deployment
+      - no new worktree or runtime profile
+      - no new initialization mechanism
+      - no broad test or performance matrix
+  acceptance:
+    - A cost manager reaches the released cost-plan and cost-collection entries in the authorized project scope.
+    - Required project cost planning can be completed and read back through the product UI.
+    - Actual cost attribution reflects the settled contract and paid amount without direct data repair.
+    - Any blocker is fixed in its owning layer without weakening access control.
+  rollback: Discard only the synthetic cost-planning, cost-collection, and related business records created in the isolated sc-local-clean acceptance database.

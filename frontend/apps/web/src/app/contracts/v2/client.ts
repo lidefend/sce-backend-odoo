@@ -57,6 +57,10 @@ const CREATE_CONTRACT_CACHE_TTL_MS = 30_000;
 const CREATE_CONTRACT_CACHE_MAX_ENTRIES = 16;
 const contractCache = new Map<string, ContractCacheEntry>();
 
+export function clearContractV2Cache(): void {
+  contractCache.clear();
+}
+
 function cloneJson<T>(value: T): T {
   if (value === undefined || value === null) return value;
   return JSON.parse(JSON.stringify(value)) as T;

@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "id": "CLOSE-03-INTEGRATION-20261219",
+  "goal": ".agent/goals/CLOSE-03-INTEGRATION-20261219.yaml",
+  "record": "docs/ops/iterations/close_03_cost_user_acceptance_20261219.md",
+  "branch": "fix/close-03-enterprise-initialization-user-acceptance-20261218",
+  "baseline_sha": "87b4b3ccae0cc6270fc6ae7446652b9007d9cf4c",
+  "status": "active",
+  "scope": [
+    ".agent/",
+    "addons/smart_core/",
+    "addons/smart_construction_core/",
+    "addons/smart_construction_scene/",
+    "config/",
+    "contracts/",
+    "docs/",
+    "frontend/",
+    "scripts/"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing protected GitHub PR workflow; no database, runtime or deployment mutation in this integration run."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make pr.publish.preflight",
+      "reason": "Publish only the clean exact candidate and run the registered affected iteration checks before pushing."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head four required GitHub PR checks",
+      "reason": "The new PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This run integrates the candidate into main; final main release qualification remains a separate exact-main lane after merge."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The PR candidate carries the already validated backend and frontend close-03 contract results."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Stage the existing close-03 candidate by layer, commit on the current fix branch, publish one GitHub PR, and wait for the four exact-head required checks; do not merge yet."
+}

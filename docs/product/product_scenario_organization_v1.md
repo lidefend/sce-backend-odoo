@@ -1,11 +1,11 @@
-# 143 个办理面业务组织整合
+# 144 个办理面业务组织整合
 
 - 状态：`APPROVED_FOR_IMPLEMENTATION`
 - 批准日期：`2026-11-20`
-- 已发布办理面：`143`
-- 已组织办理面：`143`
+- 已发布办理面：`144`
+- 已组织办理面：`144`
 - 业务办理分组（已定稿场景）：`49`
-- 去重覆盖：`143/143`
+- 去重覆盖：`144/144`
 - 运行时场景种子：`addons/smart_construction_core/data/scenario_product_surface.json`
 
 ## 组织口径
@@ -34,7 +34,7 @@
 | 成本中心 | 实际成本归集<br>`cost.collection` | 从合同、材料、劳务、机械和分包事实归集项目实际成本。 | cost, pm, business_full | 有效成本计划；合同或资源结算事实；项目成本归属条件 | project.cost.ledger | 实际成本供项目盈亏分析：cost.analysis 和报表中心 |
 | 成本中心 | 项目盈亏分析<br>`cost.analysis` | 比较项目收入、目标成本和实际成本，识别利润与偏差。 | pm, cost, executive, owner | 项目收入事实；目标成本和实际成本 | project.profit.compare | 分析结果供经营报表：reporting.operating_review |
 | 供应链与资源中心 | 供应商准入与停用<br>`supply.supplier_management` | 维护可采购供应商，并明确黑名单和暂停合作状态。 | operation_user, business_full | 有效企业上下文；供应商主体资料；准入或停用依据 | res.partner | 合格供应商供采购、分包和结算引用 |
-| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | 把项目材料需求转为采购申请，完成询比价和采购依据确认。 | pm, operation_user, business_full | 启用中的项目；合格供应商；材料需求和成本控制 | project.material.plan, sc.material.purchase.request, sc.material.rfq, sc.material.acceptance | 验收入库：supply.inventory，携带采购申请、供应商和验收记录 |
+| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | 把项目材料需求转为采购申请，完成询比价和采购依据确认。 | pm, operation_user, business_full | 启用中的项目；合格供应商；材料档案；材料需求和成本控制 | sc.material.catalog, project.material.plan, sc.material.purchase.request, sc.material.rfq, sc.material.acceptance | 验收入库：supply.inventory，携带采购申请、供应商和验收记录 |
 | 供应链与资源中心 | 材料入库、出库与库存移动<br>`supply.inventory` | 办理材料入库、出库、调拨、退库和损耗，形成项目库存事实。 | pm, business_full | 材料验收或库存来源；项目/仓库范围；经办人和数量 | sc.material.inbound, sc.material.outbound, sc.material.supplier.return | 材料消耗和结算事实进入材料结算、成本归集和报表 |
 | 供应链与资源中心 | 材料结算<br>`material.settlement` | 依据采购、验收、入库和退货事实结算供应商材料款。 | pm, cost, finance, business_full | 采购/验收/库存事实；供应商；结算数量和价格 | sc.material.settlement | 材料结算进入付款申请：finance.payment_approval；成本事实进入：cost.collection |
 | 供应链与资源中心 | 劳务资源使用与结算<br>`resource.labor` | 完成劳务计划、申请、实名制、用量确认、扣款和结算。 | pm, cost, business_full | 启用中的项目；劳务班组/人员资料；成本计划和现场用量 | sc.labor.plan, sc.labor.request, sc.labor.worker, sc.labor.usage, sc.labor.deduction, sc.labor.settlement | 劳务结算进入付款申请：finance.payment_approval，并供成本归集 |
@@ -134,7 +134,8 @@
 | 成本中心 | 项目盈亏分析<br>`cost.analysis` | `smart_construction_core.menu_sc_p1_profit_analysis`<br>项目盈亏分析 | 回读：按项目查看收入、成本和利润偏差；本页产出：返回项目盈亏分析的当前查询结果 | 启动依据：项目收入事实；目标成本和实际成本 | 以当前页面显示查询或回读结果；分析结果供经营报表：reporting.operating_review | 必须/可选事实：必须已有：项目收入事实；目标成本和实际成本；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.profit.compare ID 和筛选上下文；结果展示：返回项目盈亏分析的当前查询结果后到成本中心/项目盈亏分析回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 供应商准入与停用<br>`supply.supplier_management` | `smart_construction_core.menu_sc_supplier_partner`<br>供应商档案 | 先办：登记和维护供应商档案及合作范围；本页产出：产生或更新 res.partner 业务记录（供应商档案） | 启动依据：有效企业上下文；供应商主体资料；准入或停用依据 | 合格供应商供采购、分包和结算引用 | 必须/可选事实：必须已有：有效企业上下文；供应商主体资料；准入或停用依据；可选择或新建：可新建或选择供应商档案对应的业务记录；续办时携带 res.partner ID；结果展示：产生或更新 res.partner 业务记录（供应商档案）后到供应链与资源中心/采购与供应商回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 供应商准入与停用<br>`supply.supplier_management` | `smart_construction_core.menu_sc_product_partner_blacklist_v1`<br>客商黑名单 | 并列：登记暂停或禁止合作的供应商；本页产出：产生或更新 res.partner 业务记录（客商黑名单） | 依赖：已登记供应商身份；黑名单更新不新建平行供应商 | 合格供应商供采购、分包和结算引用 | 必须/可选事实：必须已有：当前公司；依赖：已登记供应商身份；黑名单更新不新建平行供应商；可选择或新建：可新建或选择客商黑名单对应的业务记录；续办时携带 res.partner ID；结果展示：产生或更新 res.partner 业务记录（客商黑名单）后到供应链与资源中心/采购与供应商回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_project_material_plan`<br>材料计划 | 先办：编制项目材料需求和进场计划；本页产出：产生或更新 project.material.plan 业务记录（材料计划）；采购场景主归属；成本场景引用材料计划作为成本控制依据 | 启动依据：启用中的项目；合格供应商；材料需求和成本控制 | 同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：启用中的项目；合格供应商；材料需求和成本控制；可选择或新建：可新建或选择材料计划对应的业务记录；续办时携带 project.material.plan ID；结果展示：产生或更新 project.material.plan 业务记录（材料计划）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表；采购场景主归属；成本场景引用材料计划作为成本控制依据。 |
+| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_catalog`<br>材料档案 | 先办：维护企业材料档案、规格型号以及库存和采购单位，为采购、库存和领用提供统一目录；本页产出：产生或更新 sc.material.catalog 业务记录（材料档案） | 启动依据：启用中的项目；合格供应商；材料档案 | 同组后续：材料计划；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：启用中的项目；合格供应商；材料档案；可选择或新建：可新建或选择材料档案对应的业务记录；续办时携带 sc.material.catalog ID；结果展示：产生或更新 sc.material.catalog 业务记录（材料档案）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_project_material_plan`<br>材料计划 | 先办：编制项目材料需求和进场计划；本页产出：产生或更新 project.material.plan 业务记录（材料计划）；采购场景主归属；成本场景引用材料计划作为成本控制依据 | 同组前序：材料档案 | 同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料档案；可选择或新建：可新建或选择材料计划对应的业务记录；续办时携带 project.material.plan ID；结果展示：产生或更新 project.material.plan 业务记录（材料计划）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表；采购场景主归属；成本场景引用材料计划作为成本控制依据。 |
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_purchase_request`<br>采购申请 | 办理：把材料需求转为采购申请并提交审批；本页产出：产生或更新 sc.material.purchase.request 业务记录（采购申请） | 同组前序：材料计划 | 同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：材料计划；可选择或新建：可新建或选择采购申请对应的业务记录；续办时携带 sc.material.purchase.request ID；结果展示：产生或更新 sc.material.purchase.request 业务记录（采购申请）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_rfq`<br>询比价 | 并列：向合格供应商询价并比较报价；本页产出：产生或更新 sc.material.rfq 业务记录（询比价） | 依赖：已审批采购申请和采购范围；询价结果供验收使用 | 同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；依赖：已审批采购申请和采购范围；询价结果供验收使用；可选择或新建：可新建或选择询比价对应的业务记录；续办时携带 sc.material.rfq ID；结果展示：产生或更新 sc.material.rfq 业务记录（询比价）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 供应链与资源中心 | 材料需求、采购申请与询比价<br>`supply.procurement` | `smart_construction_core.menu_sc_material_acceptance`<br>材料进场验收 | 办理：登记采购到货和进场验收结果；本页产出：产生或更新 sc.material.acceptance 业务记录（材料进场验收） | 同组前序：采购申请 | 验收入库：supply.inventory，携带采购申请、供应商和验收记录 | 必须/可选事实：必须已有：当前公司＋项目；前置办理：采购申请；可选择或新建：可新建或选择材料进场验收对应的业务记录；续办时携带 sc.material.acceptance ID；结果展示：产生或更新 sc.material.acceptance 业务记录（材料进场验收）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -299,6 +300,7 @@
   - 供应商档案（`smart_construction_core.menu_sc_supplier_partner`，先办；主归属；本页产出：产生或更新 res.partner 业务记录（供应商档案））；后续：合格供应商供采购、分包和结算引用
   - 客商黑名单（`smart_construction_core.menu_sc_product_partner_blacklist_v1`，并列；主归属；本页产出：产生或更新 res.partner 业务记录（客商黑名单））；后续：合格供应商供采购、分包和结算引用
 - **材料需求、采购申请与询比价** (`supply.procurement`)：把项目材料需求转为采购申请，完成询比价和采购依据确认。
+  - 材料档案（`smart_construction_core.menu_sc_material_catalog`，先办；主归属；本页产出：产生或更新 sc.material.catalog 业务记录（材料档案））；后续：同组后续：材料计划；验收入库：supply.inventory，携带采购申请、供应商和验收记录
   - 材料计划（`smart_construction_core.menu_project_material_plan`，先办；主归属；本页产出：产生或更新 project.material.plan 业务记录（材料计划））；后续：同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录
   - 采购申请（`smart_construction_core.menu_sc_material_purchase_request`，办理；主归属；本页产出：产生或更新 sc.material.purchase.request 业务记录（采购申请））；后续：同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录
   - 询比价（`smart_construction_core.menu_sc_material_rfq`，并列；主归属；本页产出：产生或更新 sc.material.rfq 业务记录（询比价））；后续：同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录
@@ -483,7 +485,7 @@
 
 | 编号／状态 | 事实依据 | 问题 | 影响 | 裁定／处理 | 受影响路径 |
 | --- | --- | --- | --- | --- | --- |
-| GAP-01<br>`deferred_scene_responsibility` | 原生菜单树存在 menu_sc_material_catalog，但 product_menu_source 未发布该入口；project.material.plan 在提交前强制要求 material_catalog_id。 | 已发布办理面缺少“材料档案”。 | 材料计划提交要求 material_catalog_id，但当前用户没有已发布的材料档案维护入口。 | 转场景职责专题：原子能力链已存在，但场景产品导航尚未纳入材料档案；由场景职责同步专题决定场景归属、顺序和发布口径，本 INIT 批次不关闭该场景缺口。 | supply.procurement → supply.inventory → material.settlement |
+| GAP-01<br>`resolved_published_material_catalog` | 原生菜单 menu_sc_material_catalog、action_sc_material_product_template 与物资角色权限均已存在；product_menu_source 现已将材料档案发布为 released 入口。 | 已发布办理面曾缺少“材料档案”。 | 物资经办现在可从供应链与资源中心的材料管理进入材料档案并完成建档，材料计划所需的 material_catalog_id 已有正常来源。 | 复用现有原生菜单和动作，不新增页面或权限；由场景导航按已发布入口交付。 | supply.procurement → supply.inventory → material.settlement |
 | GAP-02<br>`resolved_reuse_existing_page` | 原生 XML 存在 menu_sc_subcontract_register 和 action_sc_subcontract_register，但产品菜单源未发布该入口。 | 专业分包办理面缺少独立的“分包登记”发布菜单。 | 已发布“分包成本登记”实际绑定 action_sc_subcontract_register，与原生“分包登记”使用同一动作和模型。 | 不新增页面。将已发布“分包成本登记”在本组织目录中命名为“分包登记与成本确认”，承接分包登记职责，再进入分包结算。 | resource.subcontract → contract.change → finance.payment_approval |
 | GAP-03<br>`connection_fix_required` | sc.workbench.item 保存 source_model/source_res_id，但模型没有来源打开动作，发布列表也没有目标动作。 | 工作台待办保存了来源对象，却没有声明统一的“打开来源办理”动作。 | 用户能从待办知道存在业务，但当前页面无法按来源模型和记录 ID 稳定进入具体办理面。 | 在待办契约中声明 source_model → target scene/menu/action 映射及返回参数，不新增业务页面；七类工作台路径中仅此直达动作可以基于对象身份接通。 | work.my_queue → 项目、合同、结算、付款、发票和资源办理面 |
 | GAP-04<br>`connection_fix_required` | menu_sc_employee_management、menu_sc_runtime_user_management 与 menu_sc_product_data_permission_v1 都作用于 res.users，但属于三个独立原生动作面。 | 员工档案、登录账号与业务权限配置使用同一 res.users 身份，但产品面职责不同。 | 管理员可能把账号维护、员工关联、角色授权和公司范围误认为四个独立用户；当前没有声明双向对象上下文。 | 保留同一 res.users 模型的三个独立入口，固定同一用户身份；员工档案与用户账号分离维护，从员工档案带入用户到数据权限并回读角色与公司范围。 | admin.organization → config.enterprise_access |

@@ -4,11 +4,14 @@
         <field name="model">project.cost.plan</field>
         <field name="arch" type="xml">
             <tree string="成本计划" decoration-success="state == 'published'" decoration-muted="state == 'archived'">
+                <header>
+                    <button name="%(smart_construction_core.action_project_boq_import_wizard)d" type="action" string="导入工程量清单" class="btn-primary"/>
+                </header>
                 <field name="project_id"/>
                 <field name="name"/>
-                <field name="version_code"/>
                 <field name="version_date"/>
                 <field name="boq_version_id"/>
+                <field name="note" optional="show"/>
                 <field name="state" widget="badge"/>
                 <field name="line_count"/>
                 <field name="budget_amount"/>
@@ -24,7 +27,7 @@
         <field name="arch" type="xml">
             <form string="成本计划">
                 <header>
-                    <button name="action_generate_from_boq" string="从清单分析生成" type="object" class="oe_highlight" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" invisible="state not in ('draft', 'adjusting') or line_count != 0"/>
+                    <button name="action_generate_from_boq" string="从清单分析生成" type="object" class="oe_highlight" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" invisible="not boq_version_id or state not in ('draft', 'adjusting') or line_count != 0"/>
                     <button name="action_validate" string="校验" type="object" class="oe_highlight" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" invisible="state not in ('draft', 'adjusting') or line_count == 0"/>
                     <button name="action_publish" string="发布" type="object" class="oe_highlight" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" invisible="state != 'validated'"/>
                     <button name="action_start_adjustment" string="发起调整" type="object" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" invisible="state != 'published'"/>
@@ -37,7 +40,6 @@
                         <group>
                             <field name="project_id" readonly="state != 'draft'"/>
                             <field name="boq_version_id" readonly="state != 'draft'" options="{'no_create': True}"/>
-                            <field name="version_code" readonly="state != 'draft'"/>
                             <field name="version_date" readonly="state in ('published', 'archived')"/>
                             <field name="source_plan_id" invisible="not source_plan_id"/>
                         </group>

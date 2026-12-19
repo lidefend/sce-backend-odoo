@@ -6,7 +6,14 @@ import time
 import zlib
 
 from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError
 from odoo.addons.smart_core.utils.extension_hooks import call_extension_hook_first
+from odoo.addons.smart_core.security.database_governance import (
+    PLATFORM_DATABASE_PROVISION_JOB_TYPE,
+)
+from odoo.addons.smart_core.security.platform_admin import (
+    user_is_platform_control_admin,
+)
 
 
 _logger = logging.getLogger(__name__)
@@ -356,13 +363,103 @@ class ScOpsJob(models.Model):
     name = fields.Char(required=True)
     job_type = fields.Char(required=True)
     status = fields.Selection(
-        [("running", "Running"), ("done", "Done"), ("failed", "Failed"), ("canceled", "Canceled")],
+        [
+            ("queued", "排队中"),
+            ("running", "执行中"),
+            ("done", "已完成"),
+            ("failed", "失败"),
+            ("canceled", "已取消"),
+        ],
         default="running",
         required=True,
     )
+    namespace_id = fields.Many2one(
+        "sc.platform.namespace",
+        string="租户",
+        readonly=True,
+    )
+    progress = fields.Integer(string="进度", readonly=True)
+    current_stage = fields.Char(string="当前阶段", readonly=True)
+    status_message = fields.Char(string="状态说明", readonly=True)
+    heartbeat_at = fields.Datetime(string="最近心跳", readonly=True)
     started_at = fields.Datetime()
     finished_at = fields.Datetime()
     payload_json = fields.Json()
     result_json = fields.Json()
     error_message = fields.Char()
     trace_id = fields.Char()
+
+    def _platform_database_provision_action(self, title="数据库创建进度"):
+        self.ensure_one()
+        action = self.env.ref(
+            "smart_core.action_sc_ops_job",
+            raise_if_not_found=False,
+        )
+        if not action:
+            raise UserError("PLATFORM_ACTION_MISSING:smart_core.action_sc_ops_job")
+        result = action.sudo().read()[0]
+        result.update({
+            "name": title,
+            "res_id": self.id,
+            "view_mode": "form",
+            "target": "current",
+            "entry_intent": "handling",
+            "context": {
+                "form_view_initial_mode": "readonly",
+            },
+        })
+        return result
+
+    def action_refresh_platform_database_provision(self):
+        self.ensure_one()
+        return self._platform_database_provision_action()
+
+    def action_open_platform_namespace(self):
+        self.ensure_one()
+        if not self.namespace_id:
+            raise UserError("该操作没有关联租户。")
+        from .platform_tenant_management import _official_record_action
+
+        return _official_record_action(
+            self.env,
+            "smart_core.action_sc_platform_namespace",
+            title="租户登记",
+            record_id=self.namespace_id.id,
+        )
+
+    def action_retry_platform_database_provision(self):
+        self.ensure_one()
+        if not user_is_platform_control_admin(self.env.user):
+            raise AccessError("PLATFORM_TENANT_MANAGER_REQUIRED")
+        if self.job_type != PLATFORM_DATABASE_PROVISION_JOB_TYPE:
+            raise UserError("只有租户建库任务可以重试。")
+        if self.status != "failed":
+            raise UserError("只有失败的建库任务可以重试。")
+        self.sudo().write({
+            "status": "queued",
+            "progress": 10,
+            "current_stage": "等待后台恢复",
+            "status_message": "已重新提交，将从未完成的模块继续。",
+            "heartbeat_at": False,
+            "finished_at": False,
+            "error_message": False,
+        })
+        from .platform_tenant_management import (
+            schedule_platform_database_provision_worker,
+        )
+
+        job_id = self.id
+        platform_db = self.env.cr.dbname
+        self.env.cr.postcommit.add(
+            lambda: schedule_platform_database_provision_worker(
+                platform_db,
+                job_id,
+            )
+        )
+        cron = self.env.ref(
+            "smart_core.ir_cron_sc_platform_database_provision",
+            raise_if_not_found=False,
+        )
+        if cron:
+            cron.sudo()._trigger()
+        return self._platform_database_provision_action()

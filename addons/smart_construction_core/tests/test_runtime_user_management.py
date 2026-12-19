@@ -201,6 +201,30 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
 
         self.assertNotIn(user, users)
 
+    def test_business_config_admin_can_maintain_own_profile_without_managing_other_privileged_users(self):
+        admin = self._create_business_config_admin("runtime_self_profile_admin")
+        admin.write({"groups_id": [(4, self.env.ref("base.group_system").id)]})
+        other = self._create_runtime_user("runtime_other_privileged", "其他特权用户")
+        other.write({"groups_id": [(4, self.env.ref("base.group_system").id)]})
+        job = self.env["hr.job"].create({
+            "name": "Self Profile Job",
+            "company_id": self.env.company.id,
+        })
+
+        Users = self.env["res.users"].with_user(admin)
+        maintainable = Users.search([("sc_runtime_company_maintainable", "=", True)])
+
+        self.assertIn(admin, maintainable)
+        self.assertNotIn(other, maintainable)
+        admin.with_user(admin).with_context(sc_runtime_user_management=True).write({
+            "sc_personnel_job_id": job.id,
+        })
+        self.assertEqual(admin.employee_id.job_id, job)
+        with self.assertRaises(ValidationError):
+            other.with_user(admin).with_context(sc_runtime_user_management=True).write({
+                "sc_personnel_job_id": job.id,
+            })
+
     def test_template_user_is_not_available_to_company_maintainer(self):
         template_user = self.env.ref("base.default_user", raise_if_not_found=False)
         if not template_user:

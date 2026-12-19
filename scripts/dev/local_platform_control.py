@@ -154,6 +154,13 @@ def prepare_env(*, declaration, source_env, target_env):
     if not source_env.is_file():
         raise RuntimeError(f"LOCAL_PLATFORM_SOURCE_ENV_MISSING:{source_env}")
     source = parse_env(source_env)
+    version_file = ROOT / "VERSION"
+    product_version = (
+        version_file.read_text(encoding="utf-8").strip()
+        if version_file.is_file()
+        else "local"
+    )
+    route_map_file = str(ROOT / "config/nginx/local.routes.map.conf")
     if target_env.is_file():
         target = parse_env(target_env)
         for key, expected in (
@@ -171,8 +178,11 @@ def prepare_env(*, declaration, source_env, target_env):
         revision = run(["git", "rev-parse", "HEAD"]).stdout.strip()
         rewrite_env_values(target_env, {
             "SC_PRODUCT_ROOT": str(ROOT),
+            "SC_PRODUCT_VERSION": product_version,
             "SC_SOURCE_REVISION": revision,
             "SC_DEPLOY_ENV": "local",
+            "ROUTE_MAP_FILE": route_map_file,
+            "SC_ENTRY_COOKIE_SCOPE": "1",
             "FRONTEND_DIST_DIR": str(
                 ROOT / "frontend/apps/web/dist-platform"
             ),
@@ -196,8 +206,11 @@ def prepare_env(*, declaration, source_env, target_env):
         "SC_ALLOW_DEMO_DATA": "0",
         "SC_DEMO_USER_PASSWORD": "",
         "SC_PRODUCT_ROOT": str(ROOT),
+        "SC_PRODUCT_VERSION": product_version,
         "SC_SOURCE_REVISION": revision,
         "SC_DEPLOY_ENV": "local",
+        "ROUTE_MAP_FILE": route_map_file,
+        "SC_ENTRY_COOKIE_SCOPE": "1",
         "FRONTEND_BUILD_SHA256": "0" * 64,
         "POSTGRES_IMAGE": "postgres:15",
         "DB_NAME": declaration["database"],

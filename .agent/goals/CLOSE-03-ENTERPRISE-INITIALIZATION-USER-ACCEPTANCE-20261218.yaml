@@ -1,0 +1,48 @@
+schema_version: 1
+goal:
+  id: CLOSE-03-ENTERPRISE-INITIALIZATION-USER-ACCEPTANCE-20261218
+  title: Verify standard product onboarding, preinstalled data, and initialization through the customer administrator experience
+  status: completed
+  formal_product_layer: P0 platform tenant provisioning and P1 construction product initialization; P4 local acceptance carrier only
+  layer_target: Standard customer tenant delivery and customer-admin initialization through the custom frontend
+  module:
+    - smart_core
+    - smart_construction_core
+    - smart_construction_scene
+    - frontend
+  standard_vs_user_specific: standard product tenant provisioning, preinstalled product data, and enterprise-specific continuation
+  objective: >-
+    Start from the official platform tenant onboarding path, verify that the
+    product installs its declared standard data and delivers a usable customer
+    administrator, then exercise only genuine enterprise-specific setup through
+    the custom frontend. Record each concrete blocker and repair only its owning
+    layer.
+  why_here: >-
+    The acceptance question is whether a delivered standard tenant is usable
+    immediately and whether the system diagnoses enterprise-specific gaps
+    without asking the administrator to recreate product data.
+  why_not_elsewhere:
+    - Do not load optional job/material reference templates as mandatory standard data.
+    - Do not use Demo or acceptance-fixture data or users as customer acceptance evidence.
+    - Do not require the administrator to recreate data that the product already declares and installs.
+    - Do not add a second initialization center, completion flag, or role model.
+    - Do not repair product behavior by weakening authorization or contract projections.
+  blast_radius:
+    behavior:
+      - isolated sc-local-platform and sc-local-clean runtimes
+      - platform tenant registration, database provisioning progress, and tenant administrator delivery
+      - isolated sc-local-clean database only
+      - custom frontend initialization panel and its authorized native entry points
+      - genuine enterprise-specific configuration through the custom frontend
+    exclusions:
+      - no production deployment
+      - no fixture seeding or manual product-standard data creation
+      - no broad frontend or performance redesign
+      - no historical test matrix restoration
+  acceptance:
+    - Official platform onboarding installs the declared product modules and gives the initial customer administrator the declared business configuration role.
+    - Product-declared standard data exists directly after tenant installation and is available to its real consumers.
+    - Missing enterprise-specific facts expose usable actions without manual database edits.
+    - Saved facts change after returning to the initialization panel.
+    - Any obstacle is classified and fixed in its owning layer, or recorded with exact blocking evidence.
+  rollback: Discard only the isolated test tenant databases and platform jobs created for this acceptance run.

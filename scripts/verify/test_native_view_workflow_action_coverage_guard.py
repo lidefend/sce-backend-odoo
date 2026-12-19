@@ -402,6 +402,8 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 record = SimpleNamespace(ensure_one=lambda: None, partner_id=partner, type="pay", _get_bool_param=lambda key, default=False: force)
                 record._payment_force_block_enabled = lambda code: ns["_payment_force_block_enabled"](record, code)
                 record._payment_advisory = lambda *args, **kwargs: ns["_payment_advisory"](record, *args, **kwargs)
+                record._payment_amount_feedback_message = lambda code, message: message
+                record._payment_amount_feedback_items = lambda code, items: list(items or [])
                 fact = ns["_native_submit_action_guidance"](record)
                 expected_block = not active or (state != "eligible" and force)
                 self.assertEqual(fact["blocking"], expected_block)
@@ -452,6 +454,8 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             record._get_bool_param = lambda key, default=False: global_force if key == "sc.payment.force_block_all" else code_force
             record._payment_force_block_enabled = lambda code: ns["_payment_force_block_enabled"](record, code)
             record._payment_advisory = lambda *a, **kw: ns["_payment_advisory"](record, *a, **kw)
+            record._payment_amount_feedback_message = lambda code, message: message
+            record._payment_amount_feedback_items = lambda code, items: list(items or [])
             for code in ("P0_PAYMENT_OVER_BALANCE", "P0_MATERIAL_PAYMENT_OVER_BALANCE"):
                 result = ns["_payment_advisory_from_exception"](record, UserError("[SC_GUARD:%s] risk" % code))
                 self.assertEqual(result["force_block_enabled"], global_force or code_force)

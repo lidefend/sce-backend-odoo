@@ -192,8 +192,8 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             for scenario in scenarios
             for binding in scenario["bindings"]
         ]
-        self.assertEqual(len(bindings), 143)
-        self.assertEqual(len({row["menu_key"] for row in bindings}), 143)
+        self.assertEqual(len(bindings), 144)
+        self.assertEqual(len({row["menu_key"] for row in bindings}), 144)
         self.assertEqual(
             {row["menu_key"] for row in bindings},
             set(self.product_pages),
@@ -406,7 +406,7 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
         self.assertEqual(
             gap_status,
             {
-                "GAP-01": "deferred_scene_responsibility",
+                "GAP-01": "resolved_published_material_catalog",
                 "GAP-02": "resolved_reuse_existing_page",
                 "GAP-03": "connection_fix_required",
                 "GAP-04": "connection_fix_required",

@@ -618,12 +618,24 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     source_record_id=res_ids[0] if res_ids else None,
                     scene_key=_native_action_scene_key(result),
                 ) or result
-                _enrich_payload_with_action_navigation(payload, normalized_action)
-                payload["raw_action"] = normalized_action
-                entry_target = normalized_action.get("entry_target") if isinstance(normalized_action.get("entry_target"), dict) else {}
-                if entry_target:
-                    payload["entry_target"] = entry_target
-                effect = _effect_from_normalized_action(normalized_action, fallback_effect=effect)
+                source_record_id = res_ids[0] if res_ids else None
+                target_record_id = _positive_int(normalized_action.get("res_id"))
+                same_record_refresh = bool(
+                    source_record_id
+                    and target_record_id == source_record_id
+                    and str(normalized_action.get("res_model") or "").strip() == model
+                )
+                if not same_record_refresh:
+                    _enrich_payload_with_action_navigation(payload, normalized_action)
+                    payload["raw_action"] = normalized_action
+                    entry_target = (
+                        normalized_action.get("entry_target")
+                        if isinstance(normalized_action.get("entry_target"), dict)
+                        else {}
+                    )
+                    if entry_target:
+                        payload["entry_target"] = entry_target
+                    effect = _effect_from_normalized_action(normalized_action, fallback_effect=effect)
 
             return {
                 "ok": True,

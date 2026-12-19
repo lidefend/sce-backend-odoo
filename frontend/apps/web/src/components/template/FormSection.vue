@@ -1078,6 +1078,15 @@ function emitBinaryFieldChange(field: FormSectionFieldSchema, file: File | null)
       descriptor: field.descriptor,
       fileName: file.name,
     });
+    const filenameField = String(field.fileName || field.descriptor?.filename || '').trim();
+    if (filenameField) {
+      emit('field-change', {
+        name: filenameField,
+        type: 'char',
+        value: file.name,
+        technicalCompanion: true,
+      });
+    }
   };
   reader.onerror = () => emitFieldChange(field, null);
   reader.readAsDataURL(file);

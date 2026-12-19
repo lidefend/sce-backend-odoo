@@ -279,6 +279,14 @@ class ScPlatformDatabaseRegistration(models.Model):
             )
         return record.readback()
 
+    @api.model
+    def _cron_dispatch_platform_database_provisioning(self):
+        from .platform_tenant_management import (
+            dispatch_platform_database_provision_workers,
+        )
+
+        return dispatch_platform_database_provision_workers(self.env)
+
 
 class ScPlatformDatabaseOperation(models.Model):
     """Append-only audit row for one managed database operation."""

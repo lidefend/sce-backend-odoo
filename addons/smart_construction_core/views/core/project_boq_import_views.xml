@@ -11,7 +11,7 @@
                     <field name="single_name" readonly="state != 'upload'"/>
                     <field name="unit_name" readonly="state != 'upload'"/>
                     <field name="source_type" readonly="state != 'upload'"/>
-                    <field name="version_code" readonly="state != 'upload'"/>
+                    <field name="purpose" readonly="state != 'upload'" placeholder="例如：合同清单、目标成本测算、结算核算"/>
                     <field name="file" filename="filename" readonly="state != 'upload'"/>
                     <field name="filename" invisible="1"/>
                 </group>

@@ -164,6 +164,14 @@ const organizationAction = {
     type: 'action',
     action_xmlid: 'smart_construction_core.action_sc_organization_department',
     action_id: 42,
+    model: 'hr.department',
+    view_modes: ['tree'],
+    scene_key: 'entry.smart_construction_core.action_sc_organization_department',
+    entry_target: {
+      type: 'scene',
+      scene_key: 'entry.smart_construction_core.action_sc_organization_department',
+      route: '/s/entry.smart_construction_core.action_sc_organization_department',
+    },
   },
 };
 const systemParameterAction = {
@@ -349,6 +357,10 @@ assert.equal(emitted.length, 1);
 assert.equal(
   emitted[0].target.action_xmlid,
   'smart_construction_core.action_sc_organization_department',
+);
+assert.equal(
+  emitted[0].target.entry_target.scene_key,
+  'entry.smart_construction_core.action_sc_organization_department',
 );
 const maintenanceButtons = buttons().filter(
   node => node.props['data-maintenance-action'] === 'smart_construction_core.action_sc_product_system_parameter_v1',

@@ -914,6 +914,48 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         )
         self.assertEqual(result["data"]["effect"]["target"]["kind"], "entry_target")
 
+    def test_object_action_returning_same_record_stays_a_record_refresh(self):
+        module = _load_handler()
+        recordset = _Recordset()
+        recordset.action_reload = lambda: {
+            "type": "ir.actions.act_window",
+            "res_model": "x.model",
+            "res_id": 3,
+            "view_mode": "form",
+            "target": "current",
+        }
+        button_model = _ButtonModel(recordset)
+        handler = module.ExecuteButtonHandler(
+            env=_Env({"x.model": button_model}),
+            payload={
+                "params": {
+                    "model": "x.model",
+                    "res_id": 3,
+                    "button": _authority_button(
+                        method="action_reload",
+                        source_channel="native_tree_toolbar_action",
+                        execution_scope="record",
+                    ),
+                },
+                "meta": {"action_id": 41, "menu_id": 51},
+            },
+            context={"trace_id": "trace"},
+        )
+        handler._load_current_action_contract = lambda **_kwargs: _authorized_contract(
+            method="action_reload",
+            source_channel="native_tree_toolbar_action",
+            execution_scope="record",
+        )
+
+        result = handler.handle()
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(recordset.method_calls, 0)
+        self.assertEqual(result["data"]["result"]["type"], "refresh")
+        self.assertNotIn("raw_action", result["data"]["result"])
+        self.assertNotIn("entry_target", result["data"]["result"])
+        self.assertEqual(result["data"]["effect"]["type"], "reload_record")
+
     def test_server_action_navigation_result_has_entry_target(self):
         module = _load_handler()
         action = _Action(

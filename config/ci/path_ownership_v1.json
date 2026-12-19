@@ -617,6 +617,36 @@
       "local_targeted": true
     },
     {
+      "id": "native_view_workflow_action_registry",
+      "patterns": [
+        "config/contract/native_view_undeclared_actions.v1.json"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.native_view.workflow_action_coverage"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "semantic_registry_declaration",
+      "patterns": [
+        "contracts/registry/semantic.yaml"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.semantic.registry.lint"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "contract_intent_guard",
       "patterns": [
         "scripts/verify/unified_page_contract_v2_intent_guard.py"

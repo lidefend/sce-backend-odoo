@@ -677,12 +677,17 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertEqual(
             set(lifecycle_buttons),
             {
+                "action_open_provisioning_job",
                 "action_open_create_database",
                 "action_activate",
                 "action_suspend",
                 "action_resume",
                 "action_retire",
             },
+        )
+        self.assertEqual(
+            lifecycle_buttons["action_open_provisioning_job"].get("invisible"),
+            "not provisioning_job_id",
         )
         for name, guard_field in (
             ("action_open_create_database", "can_provision_database"),
@@ -772,7 +777,8 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertIn("admin_user.has_group(xmlid)", source)
         self.assertIn('("name", "=", "smart_core")', source)
         self.assertIn("_assert_platform_manager", source)
-        self.assertGreaterEqual(source.count('"entry_intent": "handling"'), 3)
+        self.assertIn('"entry_intent": "handling"', source)
+        self.assertGreaterEqual(source.count("_official_record_action("), 3)
         namespace_source = (ROOT / "models" / "platform_namespace.py").read_text(
             encoding="utf-8"
         )

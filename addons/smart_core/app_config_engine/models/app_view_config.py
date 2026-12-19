@@ -315,11 +315,10 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
             if not (isinstance(ly, list) and ly):
                 _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form failed - layout is not list or empty")
                 return False
-            has_sheet = any(isinstance(n, dict) and n.get('type') == 'sheet' for n in ly)
-            _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form sheet check - has_sheet=%s, layout=%s", has_sheet, ly)
-            if not has_sheet:
-                _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form failed - no sheet found")
-                return False
+            # Odoo permits a native form without <sheet> (wizards commonly use
+            # this shape).  Accepting it is required to keep the primary
+            # parser's field occurrence identities; falling back would erase
+            # those identities and fail the native form contract.
             has_extras = any(k in data for k in ('header_buttons', 'button_box', 'statusbar', 'subviews', 'chatter'))
             _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form extras check - has_extras=%s, data keys=%s", has_extras, list(data.keys()))
             result = bool(has_extras)

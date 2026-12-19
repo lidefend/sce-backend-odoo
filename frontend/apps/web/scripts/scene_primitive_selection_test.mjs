@@ -56,6 +56,13 @@ try {
   assert.equal(await page.locator('#date').getAttribute('required'), '');
   assert.equal(await page.locator('#date').getAttribute('name'), 'start_date');
   assert.ok(await page.locator('#datetime').count());
+  await page.locator('#select').click();
+  await page.waitForTimeout(100);
+  const popupEvents = await page.evaluate(() => window.log.filter(event => event.startsWith('popup:')));
+  assert.ok(
+    popupEvents.includes('popup:true'),
+    `opening the select popup must not require an unrelated search event: ${JSON.stringify(popupEvents)}`,
+  );
   await page.evaluate(() => window.focusSelect({preventScroll:true}));
   await page.locator('#select').fill('B');
   await page.getByText('B',{exact:true}).last().click();

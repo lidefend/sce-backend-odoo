@@ -345,7 +345,7 @@ class PaymentLedger(models.Model):
                 for item in self._rounded_ratio_allocations(basis_rows)
             ]
 
-        direct_contracts = request.contract_id
+        direct_contracts = request.contract_id | request.settlement_id.contract_id
         if len(direct_contracts) == 1 and self._allocation_contract_is_consistent(
             direct_contracts, request
         ):

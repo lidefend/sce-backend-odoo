@@ -341,7 +341,7 @@ export function useRecordFormState(context: {
   const setSelectionField=(name:string,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;context.formData[name]=value||false;syncFieldDirty(name);};
   const setRelationMultiField=(name:string,target:HTMLSelectElement)=>setRelationIds(name,Array.from(target.selectedOptions).map(item=>Number(item.value)));
   const setTextField=(name:string,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;context.formData[name]=value;syncFieldDirty(name);};
-  const setTechnicalCompanionTextField=(name:string,value:string)=>{const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)return;context.formData[name]=value;syncFieldDirty(name);};
+  const setTechnicalCompanionTextField=(name:string,value:string)=>{const descriptor=context.formFields.value[name];if(descriptor?.readonly===true)return;context.formData[name]=value;syncFieldDirty(name);};
   const buildOnchangeValues=()=>buildOnchangeRequestPayload({fields:context.formFields.value,formData:context.formData,originalValues:context.originalValues.value,recordId:context.recordId.value,buildOne2manyValue:context.buildOne2manyCommandValue});
   const hasPendingOnchange = () => context.changedFieldSet.size > 0;
   const onchangeDraftFields = () => Object.keys(context.formFields.value);
@@ -461,6 +461,18 @@ export function useRecordFormState(context: {
   }
 
   const collectWritableValues=()=>{const values=context.layoutNodes.value.filter(node=>node.kind==='field'&&!node.readonly&&context.isWritableFieldVisible(node.name)).reduce<Record<string,unknown>>((output,node)=>{const value=normalizeFieldValue(node.name,context.formData[node.name]);const type=fieldType(node.descriptor);if((type==='many2many'||type==='one2many')&&Array.isArray(value)&&!value.length)return output;if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:context.dirtyFieldSet.has(node.name),value,descriptor:node.descriptor}))return output;output[node.name]=value;return output;},{});
+    // A binary field's companion name is projected by the binary descriptor,
+    // not necessarily by a separate writable layout occurrence. Persist the
+    // uploaded filename with the binary value so the server can dispatch the
+    // file by its real extension after a create request.
+    for (const name of Object.keys(values)) {
+      const descriptor = context.formFields.value[name];
+      if (!descriptor || fieldType(descriptor) !== 'binary') continue;
+      const filenameField = String((descriptor as Record<string, unknown>).filename || '').trim();
+      if (!filenameField) continue;
+      const filename = normalizeFieldValue(filenameField, context.formData[filenameField]);
+      if (filename) values[filenameField] = filename;
+    }
     // Native forms legitimately use invisible companion fields (for example a
     // Binary field's `filename`) and onchange-updated technical values.  If the
     // UI explicitly changed such a field, persist it even though it has no

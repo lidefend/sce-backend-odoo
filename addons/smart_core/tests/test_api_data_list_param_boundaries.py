@@ -662,6 +662,76 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             with self.assertRaisesRegex(native.NativeRelationContextError, "draft relation source unavailable"):
                 native.resolve_candidate_query({}, reference, "x.target", {}, {}, Mock(return_value=(False, {})), query)
 
+    def test_virtual_draft_defaults_resolve_native_many2one_domains_without_saving(self):
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        fields = {
+            "project_id": types.SimpleNamespace(type="many2one", comodel_name="x.project"),
+            "company_id": types.SimpleNamespace(type="many2one", comodel_name="res.company"),
+        }
+        parent = MagicMock(_name="x.parent", _fields=fields)
+        parent.__bool__.return_value = False
+        parent.env.context = {}
+        parent.env.uid = 7
+
+        class DraftRecord:
+            _fields = fields
+
+            def __getitem__(self, name):
+                if name == "company_id":
+                    return types.SimpleNamespace(id=7)
+                raise KeyError(name)
+
+        parent.new.return_value = DraftRecord()
+        domain = (
+            "(company_id and ['|', ('company_id', '=', False), "
+            "('company_id', 'in', [company_id])] or [('company_id', '=', False)])"
+        )
+        status = native.candidate_dependency_status(parent, 0, "project_id", "{}", domain)
+        self.assertEqual(status, ("independent", {"draft_defaults": {"company_id": 7}}))
+        policy = {}
+        native.declare_parent_dependency(policy, "candidate_query", *status)
+        self.assertEqual(policy["relationDraftPolicy"]["candidate_query"], {
+            "parent_field_authority": "draft_record_defaults",
+            "accepts_draft_values": False,
+            "dependency_status": "independent",
+            "dependency_required_code": native.RELATION_DRAFT_CONTEXT_REQUIRED,
+            "draft_defaults": {"company_id": 7},
+        })
+        self.assertEqual(native.resolve_candidate_domain(parent, "project_id", domain), [
+            "|", ["company_id", "=", False], ["company_id", "in", [7]],
+        ])
+        parent.check_field_access_rights.assert_called_with("read", ["company_id"])
+
+    def test_virtual_draft_domain_remains_blocked_when_no_native_default_exists(self):
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        fields = {
+            "project_id": types.SimpleNamespace(type="many2one", comodel_name="x.project"),
+            "company_id": types.SimpleNamespace(type="many2one", comodel_name="res.company"),
+        }
+        parent = MagicMock(_name="x.parent", _fields=fields)
+        parent.__bool__.return_value = False
+        parent.env.context = {}
+        parent.env.uid = 7
+
+        class EmptyDraftRecord:
+            _fields = fields
+
+            def __getitem__(self, name):
+                if name == "company_id":
+                    return False
+                raise KeyError(name)
+
+        parent.new.return_value = EmptyDraftRecord()
+        domain = "[('company_id', '=', company_id)]"
+        self.assertEqual(
+            native.candidate_dependency_status(parent, 0, "project_id", "{}", domain),
+            ("requires_saved_parent", None),
+        )
+        with self.assertRaises(native.NativeRelationDraftContextRequired):
+            native.resolve_candidate_domain(parent, "project_id", domain)
+
     def test_read_rejects_invalid_ids(self):
         cases = [
             "bad",

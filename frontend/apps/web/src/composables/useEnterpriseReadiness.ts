@@ -21,6 +21,14 @@ export type EnterpriseInitializationAction = {
     type: 'action';
     action_xmlid: string;
     action_id: number;
+    model?: string;
+    view_modes?: string[];
+    scene_key?: string;
+    entry_target?: {
+      type: 'scene';
+      scene_key: string;
+      route?: string;
+    };
   };
 };
 
@@ -128,6 +136,21 @@ function enterpriseAction(value: unknown): EnterpriseInitializationAction {
   const row = record(value);
   const target = record(row.target);
   if (target.type !== 'action') gap('enterprise_initialization.domain.actions.target');
+  const entryTargetRaw = target.entry_target;
+  const entryTarget = entryTargetRaw == null ? undefined : record(entryTargetRaw);
+  if (entryTarget && (
+    entryTarget.type !== 'scene'
+    || typeof entryTarget.scene_key !== 'string'
+    || !entryTarget.scene_key.trim()
+  )) {
+    gap('enterprise_initialization.domain.actions.target.entry_target');
+  }
+  const model = typeof target.model === 'string' && target.model.trim()
+    ? target.model.trim()
+    : undefined;
+  const viewModes = Array.isArray(target.view_modes)
+    ? target.view_modes.filter((item): item is string => typeof item === 'string' && Boolean(item.trim()))
+    : undefined;
   return {
     key: text(row.key),
     label: text(row.label),
@@ -135,6 +158,17 @@ function enterpriseAction(value: unknown): EnterpriseInitializationAction {
       type: 'action' as const,
       action_xmlid: text(target.action_xmlid),
       action_id: integer(target.action_id),
+      ...(model ? { model } : {}),
+      ...(viewModes?.length ? { view_modes: viewModes } : {}),
+      ...(entryTarget ? {
+        entry_target: {
+          type: 'scene' as const,
+          scene_key: String(entryTarget.scene_key).trim(),
+          ...(typeof entryTarget.route === 'string' && entryTarget.route.trim()
+            ? { route: entryTarget.route.trim() }
+            : {}),
+        },
+      } : {}),
     },
   };
 }

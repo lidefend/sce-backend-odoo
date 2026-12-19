@@ -97,6 +97,9 @@
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <button name="action_done" type="object" string="完成" invisible="state not in ['approve']"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
+                        <button name="action_sync_cost_ledger" type="object" string="同步成本归集" class="btn-secondary"
+                                invisible="settlement_type != 'out' or state not in ['approve', 'done']"
+                                groups="smart_construction_core.group_sc_cap_settlement_manager,smart_construction_core.group_sc_cap_cost_manager"/>
                         <button name="action_cancel" type="object" string="取消" invisible="state in ['done','cancel']"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <field name="validation_status" invisible="1"/>

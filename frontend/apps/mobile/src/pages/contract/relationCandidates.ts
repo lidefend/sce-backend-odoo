@@ -187,17 +187,23 @@ export function relationCandidateParams(
   const entry = field.relationEntry;
   const limit = keyword ? entry.options_search_limit : entry.options_limit;
   if (!isId(limit) || !Number.isSafeInteger(offset) || offset < 0) throw new Error('关系候选缺少有效的分页声明。');
+  const draft = readRelationDraftPolicy(field.relationDraftPolicy, 'candidate_query');
+  const resolveValue = (fieldName: string) => {
+    const current = resolveDependency(fieldName);
+    return current === undefined || current === null || current === '' || current === false
+      ? draft?.defaults?.[fieldName] ?? current
+      : current;
+  };
   const base = field.domainExpression === undefined ? effectiveDomain(field.descriptorDomain)
-    : evaluateRelationDomainExpression(field.domainExpression, field.descriptorDomain, resolveDependency);
+    : evaluateRelationDomainExpression(field.domainExpression, field.descriptorDomain, resolveValue);
   const reference = nativeRelationContextReference(field.relationContextSource, field.fieldCode, parent);
   if (field.relationContextSource !== undefined && !reference) throw new Error('关系候选上下文与当前表单字段不一致。');
   const fieldContext = reference ? { relation_context: reference } : candidateContext(field, scope);
   const defaultType = asDict(entry.default_vals).type;
   const domain = [...entry.domain as unknown[], ...base, ...effectiveDomain(field.runtimeDomain)];
   if (typeof defaultType === 'string' && defaultType.trim()) domain.push(['type', '=', defaultType]);
-  const draft = readRelationDraftPolicy(field.relationDraftPolicy, 'candidate_query');
   const candidateDomain = bindRelationDraftCandidate(draft, domain,
-    draft?.status === 'requires_draft_values' ? resolveDependency(draft.parentField) : undefined) ?? domain;
+    draft?.status === 'requires_draft_values' ? resolveValue(draft.parentField) : undefined) ?? domain;
   return {
     ...scope, ...fieldContext,
     op: 'list', model: field.relationModel, fields: [...new Set(['id', 'display_name', entry.display_field])],

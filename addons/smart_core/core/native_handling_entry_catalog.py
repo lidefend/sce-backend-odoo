@@ -5,6 +5,9 @@ remain in native declarations; this reader never creates records or grants ACL.
 """
 from __future__ import annotations
 
+from odoo.addons.smart_core.core.navigation_entry_target import build_scene_entry_target
+from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
+
 
 def _groups_allowed(env, groups):
     tokens = [value.strip() for value in str(groups or "").split(",") if value.strip()]
@@ -96,9 +99,41 @@ def project_native_handling_catalog(env, scene):
                 raise ValueError("NATIVE_HANDLING_ACTION_IDENTITY_INVALID")
             seen.add(xmlid)
             label = button.get("string") or action.name
-            items.append({"key": xmlid, "label": label, "model": action.res_model,
-                          "action_xmlid": xmlid, "target": {"type": "action", "action_xmlid": xmlid},
-                          "remediation_keys": [key.strip() for key in (button.get("data-sc-remediation") or "").split(",") if key.strip()]})
+            view_modes = [
+                value.strip()
+                for value in str(action.view_mode or "").split(",")
+                if value.strip()
+            ]
+            scene_key = native_delegate_scene_key(
+                action_id=action.id,
+                action_xmlid=xmlid,
+            )
+            entry_target = build_scene_entry_target(
+                scene_key=scene_key,
+                action_id=action.id,
+                model=action.res_model,
+                view_modes=view_modes,
+            )
+            items.append({
+                "key": xmlid,
+                "label": label,
+                "model": action.res_model,
+                "action_xmlid": xmlid,
+                "target": {
+                    "type": "action",
+                    "action_xmlid": xmlid,
+                    "action_id": action.id,
+                    "model": action.res_model,
+                    "view_modes": view_modes,
+                    "scene_key": scene_key,
+                    "entry_target": entry_target,
+                },
+                "remediation_keys": [
+                    key.strip()
+                    for key in (button.get("data-sc-remediation") or "").split(",")
+                    if key.strip()
+                ],
+            })
         if items:
             catalog["groups"].append({"key": key, "title": title, "items": items})
     catalog["group_count"] = len(catalog["groups"])

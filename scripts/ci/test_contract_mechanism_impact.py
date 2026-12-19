@@ -503,6 +503,26 @@ class ContractMechanismImpactTests(unittest.TestCase):
             )
             self.assertEqual({'string': 'New Name'}, name_field['properties'])
 
+            file.write_text(
+                file.read_text().replace(
+                    'fields.Char(string="New Name")',
+                    'fields.Char(string="New Name", groups="demo.group_user")',
+                )
+            )
+            grouped = impact.native_model_field_scope(
+                [path], root=root, base=base, head='WORKTREE'
+            )
+            self.assertEqual('ready', grouped['mapping_status'], grouped)
+            grouped_name = next(
+                row
+                for row in grouped['modules'][0]['fields']
+                if row['field'] == 'name'
+            )
+            self.assertEqual(
+                {'string': 'New Name', 'groups': 'demo.group_user'},
+                grouped_name['properties'],
+            )
+
             customer_path = 'customer_addons/customer_a/models/demo_record.py'
             customer_file = root / customer_path
             customer_file.parent.mkdir(parents=True)
@@ -901,6 +921,27 @@ class ContractMechanismImpactTests(unittest.TestCase):
                     base=base,
                 )
             )
+            artifact_path = (
+                'addons/smart_construction_core/data/'
+                'product_menu_source.json'
+            )
+            artifact = root / artifact_path
+            artifact.write_text('{"schema": "test-artifact"}', encoding='utf-8')
+            git('add', '.')
+            git('commit', '-qm', 'generated artifact baseline')
+            artifact_base = git('rev-parse', 'HEAD')
+            artifact.write_text('{"schema": "changed-artifact"}', encoding='utf-8')
+            file.write_text(original.replace('col="2"', 'col="6"'))
+            artifact_scope = impact.native_configuration_scope(
+                [path, artifact_path],
+                root=root,
+                base=artifact_base,
+            )
+            self.assertNotIn(
+                'unresolved_fact_scope',
+                artifact_scope,
+            )
+            self.assertEqual([path], artifact_scope['paths'])
 
     def test_initialization_function_files_have_scoped_obligations(self):
         for path, expected_names in (

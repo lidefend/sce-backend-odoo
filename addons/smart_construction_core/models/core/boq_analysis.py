@@ -26,6 +26,20 @@ class ProjectBoqAnalysis(models.Model):
     source_unit_price = fields.Monetary(
         "来源综合单价", currency_field="currency_id", readonly=True
     )
+    source_component_basis = fields.Selection(
+        [("boq_summary", "清单汇总拆分")],
+        string="组成来源",
+        readonly=True,
+    )
+    source_labor_amount = fields.Monetary(
+        "来源人工费合计", currency_field="currency_id", readonly=True
+    )
+    source_material_amount = fields.Monetary(
+        "来源材料费合计", currency_field="currency_id", readonly=True
+    )
+    source_machine_amount = fields.Monetary(
+        "来源机械费合计", currency_field="currency_id", readonly=True
+    )
     currency_id = fields.Many2one(
         "res.currency", related="boq_line_id.currency_id", store=True, readonly=True
     )
@@ -75,14 +89,27 @@ class ProjectBoqAnalysis(models.Model):
         "norm_line_ids.amount_overhead",
         "norm_line_ids.amount_profit",
         "source_unit_price",
+        "source_component_basis",
+        "source_quantity",
+        "source_labor_amount",
+        "source_material_amount",
+        "source_machine_amount",
     )
     def _compute_component_totals(self):
         for rec in self:
-            rec.labor_unit_amount = sum(rec.norm_line_ids.mapped("amount_labor"))
-            rec.material_unit_amount = sum(rec.norm_line_ids.mapped("amount_material"))
-            rec.machine_unit_amount = sum(rec.norm_line_ids.mapped("amount_machine"))
-            rec.overhead_unit_amount = sum(rec.norm_line_ids.mapped("amount_overhead"))
-            rec.profit_unit_amount = sum(rec.norm_line_ids.mapped("amount_profit"))
+            if rec.source_component_basis == "boq_summary":
+                quantity = rec.source_quantity or 1.0
+                rec.labor_unit_amount = rec.source_labor_amount / quantity
+                rec.material_unit_amount = rec.source_material_amount / quantity
+                rec.machine_unit_amount = rec.source_machine_amount / quantity
+                rec.overhead_unit_amount = 0.0
+                rec.profit_unit_amount = 0.0
+            else:
+                rec.labor_unit_amount = sum(rec.norm_line_ids.mapped("amount_labor"))
+                rec.material_unit_amount = sum(rec.norm_line_ids.mapped("amount_material"))
+                rec.machine_unit_amount = sum(rec.norm_line_ids.mapped("amount_machine"))
+                rec.overhead_unit_amount = sum(rec.norm_line_ids.mapped("amount_overhead"))
+                rec.profit_unit_amount = sum(rec.norm_line_ids.mapped("amount_profit"))
             rec.component_unit_total = (
                 rec.labor_unit_amount
                 + rec.material_unit_amount
@@ -155,7 +182,23 @@ class ProjectBoqAnalysisResourceLine(models.Model):
     _order = "analysis_id, sequence, id"
 
     analysis_id = fields.Many2one(
-        "project.boq.analysis", string="综合单价分析", required=True, ondelete="cascade", index=True
+        "project.boq.analysis", string="综合单价分析", ondelete="cascade", index=True
+    )
+    version_id = fields.Many2one(
+        "project.boq.version",
+        string="清单版本",
+        compute="_compute_version_id",
+        store=True,
+        readonly=False,
+        index=True,
+        ondelete="cascade",
+    )
+    project_id = fields.Many2one(
+        "project.project",
+        related="version_id.project_id",
+        store=True,
+        readonly=True,
+        index=True,
     )
     sequence = fields.Integer("序号", default=10)
     resource_type = fields.Selection(
@@ -173,14 +216,53 @@ class ProjectBoqAnalysisResourceLine(models.Model):
     budget_unit_amount = fields.Float("预算单位合价", digits=(16, 6))
     provisional_unit_price = fields.Float("暂估单价", digits=(16, 6))
     provisional_unit_amount = fields.Float("暂估合价", digits=(16, 6))
+    source_price_basis = fields.Char("来源单价", readonly=True)
     source_row = fields.Integer("来源行号", readonly=True)
 
+    @api.depends("analysis_id.version_id")
+    def _compute_version_id(self):
+        for rec in self:
+            if not rec.version_id and rec.analysis_id:
+                rec.version_id = rec.analysis_id.version_id
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        prepared = []
+        Analysis = self.env["project.boq.analysis"]
+        for raw_vals in vals_list:
+            vals = dict(raw_vals)
+            analysis_id = vals.get("analysis_id")
+            if analysis_id and not vals.get("version_id"):
+                vals["version_id"] = Analysis.browse(analysis_id).version_id.id
+            prepared.append(vals)
+        return super().create(prepared)
+
+    @api.constrains("analysis_id", "version_id")
+    def _check_analysis_version(self):
+        for rec in self:
+            if (
+                rec.analysis_id
+                and rec.version_id
+                and rec.analysis_id.version_id != rec.version_id
+            ):
+                raise ValidationError(_("资源消耗的来源分析与清单版本不一致。"))
+
+    def _assert_source_draft(self):
+        analyses = self.mapped("analysis_id")
+        if analyses:
+            analyses._assert_draft()
+        locked_versions = self.filtered(lambda rec: not rec.analysis_id).mapped(
+            "version_id"
+        ).filtered(lambda version: version.state != "draft")
+        if locked_versions:
+            raise UserError(_("已校验或已发布清单版本的主要材料不可修改。"))
+
     def write(self, vals):
-        self.mapped("analysis_id")._assert_draft()
+        self._assert_source_draft()
         return super().write(vals)
 
     def unlink(self):
-        self.mapped("analysis_id")._assert_draft()
+        self._assert_source_draft()
         return super().unlink()
 
 
@@ -266,9 +348,20 @@ class ProjectBoqVersionAnalysisLink(models.Model):
     summary_component_count = fields.Integer(
         "单位工程汇总行数", compute="_compute_analysis_count", store=True
     )
+    material_resource_ids = fields.One2many(
+        "project.boq.analysis.resource.line",
+        "version_id",
+        string="主要材料",
+        domain=[("analysis_id", "=", False)],
+        readonly=True,
+    )
+    material_resource_count = fields.Integer(
+        "主要材料数", compute="_compute_analysis_count", store=True
+    )
 
-    @api.depends("analysis_ids", "summary_component_ids")
+    @api.depends("analysis_ids", "summary_component_ids", "material_resource_ids")
     def _compute_analysis_count(self):
         for rec in self:
             rec.analysis_count = len(rec.analysis_ids)
             rec.summary_component_count = len(rec.summary_component_ids)
+            rec.material_resource_count = len(rec.material_resource_ids)

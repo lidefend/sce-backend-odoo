@@ -169,6 +169,7 @@ MAINTENANCE_ACCESS_EVIDENCE_FORBIDDEN_CHARACTERS = '"`$\\;|<>&()'
 #: the caller's business company scope. Kept as a decision function so the
 #: runtime consumer and the fail-closed test read the same single fact.
 MAINTENANCE_ACCESS_GRANTS_BUSINESS_DATA_SCOPE = False
+PLATFORM_DATABASE_PROVISION_JOB_TYPE = "platform.database.provision"
 
 DECLARATION_PATH = "data/tenant/database_strategy.v1.json"
 DECLARATION_SCHEMA_VERSION = 1

@@ -383,6 +383,7 @@
     "fix/full-release-verification-20261216": ".agent/runs/FULL-RELEASE-VERIFICATION-20261216/run.json",
     "fix/scheduled-ci-recovery-20261216": ".agent/runs/SCHEDULED-CI-RECOVERY-20261216/run.json",
     "audit/scene-first-release-draft-20261217": ".agent/runs/SCENE-FIRST-RELEASE-DRAFT-20261217/run.json",
-    "fix/close-02-clean-entry-20261218": ".agent/runs/CLOSE-02-CLEAN-ENTRY-20261218/run.json"
+    "fix/close-02-clean-entry-20261218": ".agent/runs/CLOSE-02-CLEAN-ENTRY-20261218/run.json",
+    "fix/close-03-enterprise-initialization-user-acceptance-20261218": ".agent/runs/CLOSE-03-INTEGRATION-20261219/run.json"
   }
 }

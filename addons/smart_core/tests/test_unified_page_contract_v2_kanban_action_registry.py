@@ -436,6 +436,25 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
             self.assertEqual(strict.get("relation"), relation)
             self.assertNotIn("referenceModelField", strict)
 
+    def test_dynamic_empty_selection_is_declared_without_inventing_options(self):
+        widget = self.assembler._field_widget(
+            {
+                "name": "qr_code_method",
+                "string": "付款二维码",
+                "type": "selection",
+                "selection": [],
+            },
+            layout_type="form",
+        )
+        dynamic = self.assembler._strict_field_descriptor(
+            widget,
+            dynamic_selection_fields={"qr_code_method"},
+        )
+        self.assertEqual(dynamic["selection"], [])
+        self.assertTrue(dynamic["selectionDynamic"])
+        static = self.assembler._strict_field_descriptor(widget)
+        self.assertNotIn("selectionDynamic", static)
+
     def test_reference_semantic_never_binds_an_editor_component(self):
         for field_type in ("many2one_reference", "reference"):
             for widget_type in ("input", field_type, "select", "number"):

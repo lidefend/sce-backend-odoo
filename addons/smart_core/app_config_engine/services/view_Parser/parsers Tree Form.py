@@ -339,9 +339,13 @@ class _TreeFormParserMixin:
 
         if host == 'list':
             if in_header:
+                button_type = (btn_node.get('type') or 'object').strip().lower()
                 return {
                     "level": "toolbar",
-                    "selection": "multi",
+                    # A window action or URL opens an independent page.  It is
+                    # not an operation on the rows currently selected in the
+                    # list.  Record operations keep the native recordset scope.
+                    "selection": "none" if button_type in {"action", "url"} else "multi",
                     "visible_profiles": ["readonly", "list"],
                 }
             return {

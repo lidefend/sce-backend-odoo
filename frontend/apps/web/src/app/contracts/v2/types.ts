@@ -522,6 +522,8 @@ export interface ContractV2FieldDescriptor extends ContractV2Dictionary {
   /** Same-record field containing the target model of a many2one_reference. */
   referenceModelField?: string;
   selection?: Array<[string, string]>;
+  /** Selection values are resolved dynamically and may legitimately be empty. */
+  selectionDynamic?: boolean;
   domain?: unknown;
   domainExpression?: unknown;
   context?: unknown;

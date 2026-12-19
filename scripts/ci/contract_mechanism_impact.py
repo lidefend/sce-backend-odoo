@@ -79,20 +79,31 @@ FIELD_STATIC_KWARGS = {
     "comodel_name",
     "company_dependent",
     "compute",
+    "currency_field",
+    "domain",
+    "groups",
     "help",
+    "index",
     "inverse_name",
     "inverse",
+    "ondelete",
     "readonly",
     "relation",
     "related",
     "required",
     "selection",
+    "store",
     "string",
 }
 FIELD_UNRESOLVED_KWARGS = {
     "default",
-    "domain",
-    "groups",
+}
+FIELD_KEYWORD_DEFAULTS = {
+    "company_dependent": False,
+    "index": False,
+    "readonly": False,
+    "required": False,
+    "store": True,
 }
 LOCAL_TEST_RECEIPT = re.compile(r'^\[local\.test\] receipt=(.+)$', re.M)
 FIELD_POSITIONAL_ARGS = {
@@ -706,7 +717,11 @@ def _field_change_properties(old_call, new_call, *, field_name):
         ):
             # The same semantic value moved from a keyword to a positional.
             continue
-        value = _literal_ast_value(new_keywords[name]) if name in new_keywords else None
+        value = (
+            _literal_ast_value(new_keywords[name])
+            if name in new_keywords
+            else FIELD_KEYWORD_DEFAULTS.get(name)
+        )
         if value is _UNRESOLVED:
             reasons.append(f"dynamic field declaration requires explicit mapping: {name}")
             continue
@@ -1027,14 +1042,14 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         path for path in paths
         if path == manifest_path or CONFIGURATION_PATH.fullmatch(path)
     ]
-    if (
-        not candidates
-        or not SHA.fullmatch(base or '')
-        or assess(candidates, root=root, base=base, head=head)[
-            'mechanism_changed'
-        ]
-    ):
+    if not candidates or not SHA.fullmatch(base or ''):
         return None
+    assessment = assess(candidates, root=root, base=base, head=head)
+    if assessment['mechanism_changed']:
+        return None
+    configuration_artifacts = set(
+        assessment.get('configuration_artifacts') or ()
+    )
     manifest_changed = manifest_path in candidates
     product = [path for path in candidates if path != manifest_path]
     if not product:
@@ -1051,9 +1066,6 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 'base': base, 'head': head, 'unresolved_fact_scope': reason,
                 'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
                 'reason': 'configuration_result_mapping_required'}
-
-    if any(path.endswith('.json') for path in product):
-        return unresolved('disk JSON is not effective fact authority; bind installed database facts')
 
     def source_bytes(path, revision):
         if revision == 'WORKTREE':
@@ -1126,8 +1138,22 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         if manifest_changed and not product:
             return unresolved('manifest data load order requires installed-result mapping')
         declared = ast.literal_eval(manifest_source).get('data', [])
-        if not all(p.split(f'addons/{CONFIG_MODULE}/', 1)[1] in declared for p in product):
+        installed_product = []
+        for path in product:
+            relative = path.split(f'addons/{CONFIG_MODULE}/', 1)[1]
+            if relative in declared:
+                installed_product.append(path)
+                continue
+            if path.endswith('.json') and path in configuration_artifacts:
+                continue
             return unresolved('configuration loader is not registered in manifest data')
+        if not installed_product:
+            return None
+        product = installed_product
+        if any(path.endswith('.json') for path in product):
+            return unresolved(
+                'disk JSON is not effective fact authority; bind installed database facts'
+            )
         initialization_paths = [
             path for path in product if path in INITIALIZATION_PATHS
         ]

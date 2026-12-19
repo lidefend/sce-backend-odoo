@@ -34,6 +34,9 @@ INITIAL_RECORD_SEED_FIELDS = (
     "document_no",
     "state",
     "company_id",
+    "company_currency_id",
+    "currency_id",
+    "journal_id",
     "project_id",
     "operation_strategy",
 )

@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: CLOSE-03-INTEGRATION-20261219
+  title: Integrate the validated close-03 product and acceptance candidate
+  status: active
+  formal_product_layer: Existing P0/P1 product fixes plus P4 governance evidence; no new product scope
+  layer_target: Protected GitHub PR and exact-head integration checks
+  module:
+    - smart_core
+    - smart_construction_core
+    - smart_construction_scene
+    - frontend
+  standard_vs_user_specific: Standard platform and construction-product fixes discovered during the real close-03 user journey
+  objective: >-
+    Commit the already validated close-03 product fixes by ownership layer,
+    publish the branch as one exact-head GitHub PR, and obtain the four required
+    checks without repeating local database or browser acceptance.
+  why_here: >-
+    The product results were already exercised through the real initialized
+    company flow; integration must preserve the verified source and expose the
+    candidate to the exact-head protected integration gates.
+  why_not_elsewhere:
+    - Do not add new product behavior during publication.
+    - Do not rerun databases, browser journeys or historical matrices.
+    - Do not merge before the exact-head four required checks and review complete.
+  blast_radius:
+    behavior:
+      - P0 contract, relation, form-default and platform provisioning fixes
+      - P1 enterprise initialization, cost planning, settlement and accounting fixes
+      - Existing close-03 acceptance evidence and governance records
+    exclusions:
+      - no deployment
+      - no merge before required checks
+      - no new environment, database, gate or test framework
+  acceptance:
+    - The candidate is committed on the existing fix branch with a clean worktree.
+    - The branch is pushed and one GitHub PR is created against current main.
+    - The PR exact head is bound to all four required integration checks.
+  rollback: Close the PR or revert the PR commits; no production database or deployment state is changed.

@@ -48,6 +48,27 @@ CONFIGURATION_AUXILIARY_CONSUMERS = {
             "该审计模型不拥有独立产品页面。"
         ),
     },
+    "project.boq.analysis.resource.line": {
+        "models": ("project.cost.plan",),
+        "reason": (
+            "清单分析资源行由成本计划编制的从清单分析生成流程读取，"
+            "该子模型不拥有独立产品页面。"
+        ),
+    },
+    "project.boq.version": {
+        "models": ("project.cost.plan",),
+        "reason": (
+            "清单版本通过成本计划来源关系和分析生成被消费，"
+            "该模型不进入本轮正式产品页面矩阵。"
+        ),
+    },
+    "project.boq.import.wizard": {
+        "models": ("project.cost.plan",),
+        "reason": (
+            "工程量清单导入向导由成本计划编制入口启动，"
+            "向导本身不拥有独立产品页面。"
+        ),
+    },
 }
 
 
@@ -767,13 +788,28 @@ class ConfigurationFactReconciliationMixin:
                     )
                     parser = etree.XMLParser(remove_blank_text=True)
                     actual = record.with_context(lang=None)[name]
+                    actual_root = etree.fromstring(
+                        ("<root>" + actual + "</root>").encode(), parser
+                    )
+                    expected_root = etree.fromstring(
+                        ("<root>" + expected + "</root>").encode(), parser
+                    )
+                    actual_nodes = list(actual_root)
+                    expected_nodes = list(expected_root)
+                    if (
+                        len(actual_nodes) == 1
+                        and actual_nodes[0].tag == "data"
+                    ):
+                        actual_nodes = list(actual_nodes[0])
                     self.assertEqual(
-                        etree.tostring(
-                            etree.fromstring(actual.encode(), parser)
-                        ),
-                        etree.tostring(
-                            etree.fromstring(expected.encode(), parser)
-                        ),
+                        [
+                            etree.tostring(node, with_tail=False)
+                            for node in actual_nodes
+                        ],
+                        [
+                            etree.tostring(node, with_tail=False)
+                            for node in expected_nodes
+                        ],
                         (identity, name, "installed XML differs from source"),
                     )
                     continue

@@ -218,6 +218,10 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     // all the way to the draft mutation, so a read-only position cannot borrow
     // the writability of a sibling position of the same field.
     const occurrenceKey = String(payload.occurrenceKey || '').trim();
+    if (payload.technicalCompanion) {
+      setTechnicalCompanionTextField(payload.name, String(payload.value ?? ''));
+      return;
+    }
     if (String(payload.type || '').trim().toLowerCase() === 'many2one' && payload.action === 'query') {
       queryMany2oneInline(payload.name, payload.descriptor, String(payload.value ?? ''), occurrenceKey);
       return;
@@ -232,7 +236,9 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
       onMany2one: (name, descriptor, value, key) => setMany2oneField(name, descriptor, value, key),
       onText: (name, value, key) => setTextField(name, value, key),
     });
-    const filenameField = String(payload.descriptor?.filename || '').trim();
+    const filenameField = String(
+      payload.descriptor?.filename || formFields.value[payload.name]?.filename || '',
+    ).trim();
     if (String(payload.type || '').trim().toLowerCase() === 'binary' && filenameField && payload.fileName) {
       setTechnicalCompanionTextField(filenameField, payload.fileName);
     }

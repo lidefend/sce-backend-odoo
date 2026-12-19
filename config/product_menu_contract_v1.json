@@ -443,28 +443,13 @@
           ]
         },
         {
-          "name": "材料收发",
-          "children": [
-            {
-              "name": "材料入库",
-              "delivery": "RELEASED_FOUNDATION",
-              "release_state": "released"
-            },
-            {
-              "name": "材料出库",
-              "delivery": "RELEASED_FOUNDATION",
-              "release_state": "released"
-            },
-            {
-              "name": "材料退货",
-              "delivery": "RELEASED_FOUNDATION",
-              "release_state": "released"
-            }
-          ]
-        },
-        {
           "name": "材料管理",
           "children": [
+            {
+              "name": "材料档案",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            },
             {
               "name": "材料计划",
               "delivery": "RELEASED_FOUNDATION",
@@ -497,6 +482,26 @@
             },
             {
               "name": "材料结算",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            }
+          ]
+        },
+        {
+          "name": "材料收发",
+          "children": [
+            {
+              "name": "材料入库",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            },
+            {
+              "name": "材料出库",
+              "delivery": "RELEASED_FOUNDATION",
+              "release_state": "released"
+            },
+            {
+              "name": "材料退货",
               "delivery": "RELEASED_FOUNDATION",
               "release_state": "released"
             }

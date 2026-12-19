@@ -124,11 +124,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
                      if row['menu_xmlid'] == menu_xmlid]
         self.assertEqual(len(projected), 1)
         target = projected[0]['entry_target']
-        self.assertEqual(target['route'], f'/r/res.company/{company.id}')
-        self.assertEqual(target['record_entry']['model'], 'res.company')
-        self.assertEqual(target['record_entry']['record_id'], company.id)
-        self.assertEqual(target['record_entry']['action_id'], menu.action.id)
-        self.assertEqual(target['record_entry']['menu_id'], menu.id)
+        self.assertEqual(target['type'], 'admin_surface')
+        self.assertEqual(target['surface'], 'enterprise_initialization')
+        self.assertEqual(target['route'], '/admin/enterprise-initialization')
+        self.assertEqual(target['delivery_scope'], 'configuration')
         self.assertEqual(target['compatibility_refs']['action_id'], menu.action.id)
         self.assertEqual(target['compatibility_refs']['menu_id'], menu.id)
         from odoo.addons.smart_core.delivery.runtime_route_authority import published_route_authority, menu_publication_decision
@@ -159,6 +158,22 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
                 row['fact_id']: row
                 for row in domain(domain_id)['facts']
             }
+
+        company_actions = {
+            action['target']['action_xmlid']: action
+            for action in domain('D-01')['actions']
+        }
+        company_action = company_actions[
+            'smart_construction_core.action_sc_enterprise_company'
+        ]
+        self.assertEqual(
+            company_action['target']['entry_target']['type'],
+            'scene',
+        )
+        self.assertEqual(
+            company_action['target']['entry_target']['scene_key'],
+            'entry.smart_construction_core.action_sc_enterprise_company',
+        )
 
         before_personnel = facts('D-04')
         before_department_count = facts('D-02')['departments']['observed']
@@ -245,6 +260,19 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(
             project_member_scopes['action_key'],
             'project.member.permission',
+        )
+        self.assertIn(
+            '业务配置管理员',
+            project_member_scopes['requirement'],
+        )
+        project_issue_actions = {
+            action['target']['action_xmlid']
+            for issue in domain('D-11')['issues']
+            for action in issue.get('actions') or []
+        }
+        self.assertIn(
+            'smart_construction_core.action_sc_product_data_permission_v1',
+            project_issue_actions,
         )
         self.assertTrue(activation.run(payload={'intent': 'scenario.activation.set', 'params': {**params, 'enabled': False}})['ok'])
         self.assertEqual(

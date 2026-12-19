@@ -47,7 +47,7 @@ function declaredSelectionOptions(field: CanonicalFormField): TemplateSelectOpti
   const descriptor = asRecord(field.fieldDescriptor);
   const options = selectionOptions(descriptor.selection);
   const fieldType = text(descriptor.fieldType).toLowerCase();
-  if (fieldType === 'selection' && !options.length) {
+  if (fieldType === 'selection' && !options.length && descriptor.selectionDynamic !== true) {
     throw contractGapError({
       kind: 'contract_defect',
       missing: `field.${field.fieldCode || '(unknown)'}.selection`,

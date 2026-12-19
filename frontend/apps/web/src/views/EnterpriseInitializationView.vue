@@ -35,11 +35,27 @@ function openAction(action: EnterpriseInitializationAction) {
     action.target.action_xmlid,
     companyId,
   );
-  if (!authority) {
-    actionError.value = '当前角色无权打开该配置入口，或导航契约已变化，请刷新后重试。';
+  if (authority) {
+    openAuthorizedAction(router, authority as never, authority.menu_id);
     return;
   }
-  openAuthorizedAction(router, authority as never, authority.menu_id);
+  // The on-demand diagnosis is the authorization owner for native form
+  // buttons. Many configuration actions have no standalone menu, so they are
+  // intentionally absent from the sidebar route-authority table. Consume only
+  // the identity and target already validated and returned by that diagnosis.
+  if (action.target.entry_target && action.target.action_id) {
+    openAuthorizedAction(router, {
+      action_id: action.target.action_id,
+      action_xmlid: action.target.action_xmlid,
+      model: action.target.model || '',
+      view_modes: action.target.view_modes || [],
+      scene_key: action.target.scene_key || action.target.entry_target.scene_key,
+      entry_target: action.target.entry_target,
+      name: action.label,
+    } as never, 0);
+    return;
+  }
+  actionError.value = '当前角色无权打开该配置入口，或导航契约已变化，请刷新后重试。';
 }
 </script>
 

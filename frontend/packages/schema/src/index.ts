@@ -1004,6 +1004,7 @@ export interface FieldDescriptor {
   readonly?: boolean;
   invisible?: boolean;
   selection?: Array<[string, string]>;
+  selectionDynamic?: boolean;
   relation?: string;
   relation_field?: string;
   relationField?: string;

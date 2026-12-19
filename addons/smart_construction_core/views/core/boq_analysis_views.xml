@@ -130,6 +130,7 @@
         <field name="arch" type="xml">
             <field name="item_count" position="after">
                 <field name="analysis_count"/>
+                <field name="material_resource_count"/>
                 <field name="summary_component_count"/>
             </field>
             <xpath expr="//notebook" position="inside">
@@ -146,6 +147,19 @@
                             <field name="machine_unit_amount"/>
                             <field name="overhead_unit_amount"/>
                             <field name="profit_unit_amount"/>
+                        </tree>
+                    </field>
+                </page>
+                <page string="主要材料">
+                    <field name="material_resource_ids" readonly="1">
+                        <tree create="false" delete="false">
+                            <field name="source_row" optional="hide"/>
+                            <field name="name"/>
+                            <field name="unit_raw"/>
+                            <field name="budget_consumption"/>
+                            <field name="budget_unit_price"/>
+                            <field name="budget_unit_amount"/>
+                            <field name="source_price_basis" optional="show"/>
                         </tree>
                     </field>
                 </page>
