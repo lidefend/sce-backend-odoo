@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "id": "CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220",
+  "goal": ".agent/goals/CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220.yaml",
+  "record": "docs/ops/iterations/candidate_build_isolated_hygiene_20261220.md",
+  "branch": "fix/candidate-build-isolated-hygiene-20261220",
+  "baseline_sha": "bb050a904fcb7367313d2b24505abf7b61dc96c5",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220.yaml",
+    ".agent/runs/CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220/run.json",
+    "docs/ops/iterations/candidate_build_isolated_hygiene_20261220.md",
+    "make/ci.mk",
+    "scripts/release/release_candidate.py",
+    "scripts/release/test_release_candidate.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing release-candidate and clean-history verification; no registry, database or deployment mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.repository.clean_history.unit",
+      "reason": "The change propagates the already-tested isolated-source guard mode through the candidate build prerequisite."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<final-main-sha>",
+      "reason": "After merge, exact main must pass release qualification before retrying the immutable candidate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Only P4 release hygiene wiring changes; product contracts are unaffected."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "clean_history_guard": {
+      "target": "verify.repository.clean_history.unit",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/release/release_candidate.py",
+        "scripts/release/test_release_candidate.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish this exact P4 hygiene-propagation fix through one protected PR, merge after exact-head checks, qualify exact main, then retry the immutable candidate."
+}

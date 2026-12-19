@@ -248,6 +248,7 @@ class ReleaseCandidateReportTests(unittest.TestCase):
 
     def test_pipeline_has_one_entry_and_preserves_external_effect_boundary(self):
         makefile = (ROOT / "make/release.mk").read_text(encoding="utf-8")
+        ci_makefile = (ROOT / "make/ci.mk").read_text(encoding="utf-8")
         entry = (ROOT / "scripts/release/release_candidate.py").read_text(encoding="utf-8")
         self.assertIn("release.candidate: guard.prod.forbid", makefile)
         self.assertIn('python3 scripts/release/release_candidate.py --version "$(VERSION)"', makefile)
@@ -260,6 +261,11 @@ class ReleaseCandidateReportTests(unittest.TestCase):
         self.assertIn('"--single-branch"', entry)
         self.assertIn('"--no-local"', entry)
         self.assertIn('"history_hygiene"', entry)
+        self.assertIn('"RELEASE_SOURCE_ISOLATED=1"', entry)
+        self.assertIn(
+            "$(if $(filter 1,$(RELEASE_SOURCE_ISOLATED)),--isolated-source,--auto-trusted-base)",
+            ci_makefile,
+        )
 
     def test_resume_state_names_only_failed_stage_and_evidence(self):
         payload = pipeline.state_payload(

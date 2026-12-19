@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220",
+    "title": "Propagate isolated source mode into candidate build hygiene",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "bb050a904fcb7367313d2b24505abf7b61dc96c5",
+    "formal_product_layer": "P4",
+    "layer_target": "Immutable candidate build prerequisite history validation",
+    "module": "release candidate orchestration and repository hygiene Make entry",
+    "standard_vs_user_specific": "standard immutable release candidate",
+    "why_here": "The candidate orchestrator owns source-clone identity and the Make prerequisite owns release hygiene.",
+    "why_not_elsewhere": "Product modules must not carry build-time release-tool visibility details.",
+    "blast_radius": [
+      "immutable candidate build prerequisite",
+      "normal release hygiene entry when no isolated-source marker is present"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220.yaml",
+      ".agent/runs/CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220/run.json",
+      "docs/ops/iterations/candidate_build_isolated_hygiene_20261220.md",
+      "make/ci.mk",
+      "scripts/release/release_candidate.py",
+      "scripts/release/test_release_candidate.py"
+    ],
+    "exclusions": [
+      "changes to authoritative public-ref exception liveness",
+      "deletion of historical branches",
+      "registry publication, tag creation, Release or deployment"
+    ],
+    "verification": [
+      "release candidate orchestration tests",
+      "clean-history guard regression",
+      "exact-head required PR checks and exact-main release qualification"
+    ],
+    "rollback": "Revert the P4 isolated-source propagation commit; no database or deployed state is affected."
+  }
+}
