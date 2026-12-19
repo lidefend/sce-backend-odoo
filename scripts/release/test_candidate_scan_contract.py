@@ -82,6 +82,7 @@ class CandidateScanContractTests(unittest.TestCase):
         entrypoint = (ROOT / "scripts/release/immutable_candidate_scan.sh").read_text()
         self.assertIn("--severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL", entrypoint)
         self.assertIn("--scanners vuln,secret", entrypoint)
+        self.assertGreaterEqual(entrypoint.count("--skip-java-db-update"), 2)
 
     def test_medium_low_are_captured_but_do_not_block(self):
         result = summary(
