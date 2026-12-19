@@ -1,0 +1,415 @@
+{
+  "schema_version": 2,
+  "id": "CLOSE-03-COST-USER-ACCEPTANCE-20261219",
+  "goal": ".agent/goals/CLOSE-03-COST-USER-ACCEPTANCE-20261219.yaml",
+  "record": "docs/ops/iterations/close_03_cost_user_acceptance_20261219.md",
+  "branch": "fix/close-03-enterprise-initialization-user-acceptance-20261218",
+  "baseline_sha": "87b4b3ccae0cc6270fc6ae7446652b9007d9cf4c",
+  "status": "completed",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CLOSE-03-BUSINESS-JOURNEY-USER-ACCEPTANCE-20261219.yaml",
+    ".agent/runs/CLOSE-03-BUSINESS-JOURNEY-USER-ACCEPTANCE-20261219/run.json",
+    ".agent/goals/CLOSE-03-ENTERPRISE-INITIALIZATION-USER-ACCEPTANCE-20261218.yaml",
+    ".agent/runs/CLOSE-03-ENTERPRISE-INITIALIZATION-USER-ACCEPTANCE-20261218/run.json",
+    ".agent/goals/CLOSE-03-PAYMENT-EXECUTION-USER-ACCEPTANCE-20261219.yaml",
+    ".agent/runs/CLOSE-03-PAYMENT-EXECUTION-USER-ACCEPTANCE-20261219/run.json",
+    ".agent/goals/CLOSE-03-COST-USER-ACCEPTANCE-20261219.yaml",
+    ".agent/runs/CLOSE-03-COST-USER-ACCEPTANCE-20261219/run.json",
+    "addons/smart_construction_core/__init__.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/services/product_default_roles.py",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+    "addons/smart_construction_core/tests/test_boq_version_contract.py",
+    "addons/smart_construction_core/models/core/boq_analysis.py",
+    "addons/smart_construction_core/models/core/cost_plan.py",
+    "addons/smart_construction_core/models/core/cost_domain.py",
+    "addons/smart_construction_core/models/core/cost_period.py",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/views/core/boq_analysis_views.xml",
+    "addons/smart_construction_core/views/core/boq_views.xml",
+    "addons/smart_construction_core/views/core/cost_plan_views.xml",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "addons/smart_construction_core/views/core/project_boq_import_views.xml",
+    "addons/smart_construction_core/tests/test_cost_fact_model_v2.py",
+    "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
+    "addons/smart_construction_core/wizard/project_boq_import_wizard.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_runtime_user_management.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_core/__manifest__.py",
+    "addons/smart_core/app_config_engine/services/dispatchers/action_dispatcher.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/app_config_engine/models/app_view_config.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+    "addons/smart_core/core/native_relation_context.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+    "addons/smart_core/controllers/platform_ops_controller.py",
+    "addons/smart_core/core/native_handling_entry_catalog.py",
+    "addons/smart_core/core/native_relation_search.py",
+    "addons/smart_core/data/platform_database_provision_cron.xml",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/models/platform_database_registry.py",
+    "addons/smart_core/models/platform_namespace.py",
+    "addons/smart_core/models/platform_tenant_management.py",
+    "addons/smart_core/models/subscription.py",
+    "addons/smart_core/security/database_governance.py",
+    "addons/smart_core/tools/__init__.py",
+    "addons/smart_core/tools/platform_tenant_provision_worker.py",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "addons/smart_core/tests/test_platform_database_governance_orm.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_core/tests/test_runtime_view_contract_fail_closed.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_core/tests/test_view_orchestrator.py",
+    "addons/smart_core/views/platform_company_access_views.xml",
+    "scripts/dev/local_platform_control.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/ops/test_scene_internal_action_authority.py",
+    "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+    "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
+    "frontend/apps/web/scripts/approval_contract_closure_test.ts",
+    "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
+    "frontend/apps/web/src/components/design-system/ScSelect.vue",
+    "frontend/apps/web/src/components/design-system/scene-adapter/ScSceneSelect.vue",
+    "frontend/apps/web/scripts/scene_primitive_selection_test.mjs",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/components/template/FormSection.vue",
+    "frontend/apps/web/src/components/template/formSection.types.ts",
+    "frontend/apps/web/scripts/p0_contract_producer_p0a_test.ts",
+    "frontend/apps/web/scripts/professional_detail_collection_model_test.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyColumnOptionsRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+    "frontend/packages/schema/src/index.ts",
+    "frontend/packages/schema/src/nativeRelationDraft.ts",
+    "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
+    "frontend/apps/mobile/scripts/many2one_candidates_test.ts",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/audit/test_build_scenario_product_organization.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "docs/ops/iterations/close_03_enterprise_initialization_user_acceptance_20261218.md",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/tests/test_contract_center.py",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/tests/test_um_p2_settlement_relation_aggregation_orm.py",
+    "addons/smart_construction_core/models/core/payment_ledger.py",
+    "addons/smart_construction_core/tests/test_contract_payment_allocation_fact.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/ops/iterations/close_03_business_journey_user_acceptance_20261219.md",
+    "docs/ops/iterations/close_03_payment_execution_user_acceptance_20261219.md",
+    "docs/ops/iterations/close_03_cost_user_acceptance_20261219.md",
+    "contracts/registry/semantic.yaml"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing isolated sc-local-clean lifecycle tenant and custom frontend; no persistent business database or deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "sc-local-clean custom-frontend cost planning and cost collection plus targeted ORM checks",
+      "reason": "Verify the cost manager can plan and read cost facts from the real settled and paid project chain."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "This is an uncommitted local continuation; publication and merge are not authorized in this run."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The run covers local cost-user acceptance only and does not qualify a release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Any cost projection or permission fix is exercised through both the affected backend check and the real frontend form."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure_orm": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/boq_analysis.py",
+        "addons/smart_construction_core/models/core/cost_plan.py",
+        "addons/smart_construction_core/models/core/cost_domain.py",
+        "addons/smart_construction_core/models/core/cost_period.py",
+        "addons/smart_construction_core/models/core/settlement_order.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/views/core/boq_analysis_views.xml",
+        "addons/smart_construction_core/views/core/boq_views.xml",
+        "addons/smart_construction_core/views/core/cost_plan_views.xml",
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/wizard/project_boq_import_wizard.py",
+        "addons/smart_core/app_config_engine/models/app_view_config.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+        "contracts/registry/semantic.yaml"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1797686167668817430/receipt.json"
+      }
+    }
+  },
+  "evidence": {
+    "local_targeted": {
+      "boq_version_contract": {
+        "target": "make local.test.test MODULE=smart_construction_core TEST_TAGS=boq_version",
+        "status": "passed",
+        "test_count": 29,
+        "receipt": ".runtime/test-baseline/1797670667678767405/receipt.json"
+      },
+      "record_rule_behavior": {
+        "target": "make local.test.test MODULE=smart_construction_core TEST_TAGS=rr_gate",
+        "status": "passed",
+        "test_count": 9,
+        "receipt": ".runtime/test-baseline/1797671267052215832/receipt.json"
+      },
+      "backend_model_declaration_guard": {
+        "target": "make verify.backend.model_declaration.guard",
+        "status": "passed",
+        "test_count": 6,
+        "artifact": "artifacts/backend/backend_model_field_declaration_guard.json"
+      },
+      "product_fact_closure_orm": {
+        "target": "make verify.product.fact_closure.orm",
+        "status": "passed",
+        "test_count": 1,
+        "receipt": ".runtime/test-baseline/1797686758883678033/receipt.json",
+        "result": "VERIFIED"
+      },
+      "cost_fact_model_v2": {
+        "target": "make local.test.test MODULE=smart_construction_core TEST_TAGS=cost_fact_v2",
+        "status": "passed",
+        "test_count": 16,
+        "receipt": ".runtime/test-baseline/1797679177140677905/receipt.json"
+      },
+      "settlement_fact_immutability": {
+        "target": "make local.test.test MODULE=smart_construction_core TEST_TAGS=p1_settlement_fact_immutability_v1",
+        "status": "passed",
+        "test_count": 12,
+        "receipt": ".runtime/test-baseline/1797679453637844992/receipt.json"
+      },
+      "smart_core_relation_boundaries": {
+        "target": "make verify.smart_core.api_data_list_boundaries.unit",
+        "status": "passed",
+        "test_count": 80
+      },
+      "ui_contract_v2_boundaries": {
+        "target": "python3 addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "status": "passed",
+        "test_count": 196
+      },
+      "unified_page_contract_v2_assembler_guard": {
+        "target": "make verify.unified_page_contract.v2.assembler",
+        "status": "passed",
+        "result": "sources=4"
+      },
+      "p0_contract_producer_backend": {
+        "target": "make verify.p0_contract_producer.p0a.backend_unit",
+        "status": "passed",
+        "test_count": 34
+      },
+      "frontend_mobile_many2one_candidates": {
+        "target": "make verify.frontend.mobile_many2one_candidates.unit",
+        "status": "passed",
+        "test_count": 18
+      },
+      "frontend_relation_lifecycle": {
+        "target": "make verify.frontend.professional_relation_lifecycle.unit",
+        "status": "passed",
+        "test_count": 7
+      },
+      "frontend_detail_collection": {
+        "target": "make verify.frontend.professional_detail_collection.unit",
+        "status": "passed",
+        "test_count": 74
+      },
+      "frontend_contract_basis": {
+        "target": "make verify.frontend.contract_basis.unit",
+        "status": "passed",
+        "open_defects": 0
+      },
+      "frontend_static_checks": {
+        "target": "make verify.frontend.lint && make verify.frontend.typecheck.strict && make local.clean.frontend",
+        "status": "passed",
+        "errors": 0,
+        "warnings": 5,
+        "build_fingerprint": "3b19f8d91fd82bc4488a3f12061ed664a67665c9fa31e06472b0b3cfde84a3f0"
+      }
+    },
+    "user_acceptance": {
+      "environment": "sc-local-clean / sc_clean / http://127.0.0.1:18083/t/clean",
+      "login": "cost_close03",
+      "status": "passed",
+      "source_file": "/home/lidefend/workspace/德阳市旌阳区全域旅游公共服务保障设施建设项目(一期)——凯江大回湾景区融合提升项目 .xls",
+      "boq_version_id": 3,
+      "analysis_count": 93,
+      "material_resource_count": 100,
+      "labor_total": 504781.97,
+      "machine_total": 146405.70,
+      "material_total": 2128186.07,
+      "cost_plan_id": 1,
+      "cost_plan_line_count": 287,
+      "cost_plan_budget_amount": 3204445.93,
+      "cost_plan_state": "published",
+      "cost_plan_validated_at": "2026-12-19 09:22:07",
+      "cost_plan_published_at": "2026-12-19 09:22:09",
+      "cost_tree_readback": {
+        "labor": {"line_count": 92, "amount": 504781.97},
+        "material": {"line_count": 100, "amount": 2128186.07},
+        "machine": {"line_count": 82, "amount": 146405.70}
+      },
+      "import_evidence": ".runtime/close-03/lifecycle-cost-plan-real-boq-import-flow.acceptance3.json",
+      "plan_evidence": ".runtime/close-03/lifecycle-cost-plan-create-from-real-boq.acceptance3.json",
+      "plan_readback_evidence": ".runtime/close-03/lifecycle-cost-plan-record-readback.acceptance3.json",
+      "same_project_closeout": {
+        "project_id": 1,
+        "project_name": "CLOSE-03 生命周期首次立项项目",
+        "boq_version_id": 4,
+        "boq_line_count": 139,
+        "boq_item_count": 112,
+        "analysis_count": 93,
+        "material_resource_count": 100,
+        "boq_state": "published",
+        "boq_total": 3478851.81,
+        "cost_plan_id": 2,
+        "cost_plan_line_count": 287,
+        "cost_plan_budget_amount": 3204445.93,
+        "cost_plan_state": "published",
+        "norm_catalog": "四川省2015版建设工程预算定额",
+        "import_evidence": ".runtime/close-03/lifecycle-project1-cost-plan-import.json",
+        "plan_evidence": ".runtime/close-03/lifecycle-project1-cost-plan-create.json"
+      }
+    },
+    "actual_cost_readback": {
+      "policy": "权责发生制：结算形成阶段备忘，会计凭证形成财务实际成本，付款执行仅保留资金台账",
+      "cost_ledger_all": 2,
+      "cost_ledger_project_1": 2,
+      "cost_ledger_project_2": 0,
+      "generated_fact": {
+        "id": 1,
+        "project_id": 1,
+        "cost_code": "MAT",
+        "amount": 1000.0,
+        "recognition_stage": "settlement",
+        "reporting_treatment": "memorandum",
+        "cost_flow_label": "合同结算成本",
+        "source_model": "sc.settlement.order",
+        "source_id": 1,
+        "source_line_id": 1,
+        "note": "STO2600001 - 钢材采购进度结算"
+      },
+      "accounting_move": {
+        "id": 1,
+        "name": "杂项/2026/12/0001",
+        "ref": "财务实际成本验收-STO2600001",
+        "state": "posted",
+        "project_id": 1,
+        "currency": "CNY",
+        "amount_total": 1000.0,
+        "debit_account": "500000 Cost of Goods Sold",
+        "credit_account": "291000 Non-current Liabilities",
+        "cost_code": "MAT",
+        "debit": 1000.0,
+        "credit": 1000.0
+      },
+      "financial_actual_fact": {
+        "id": 2,
+        "project_id": 1,
+        "cost_code": "MAT",
+        "amount": 1000.0,
+        "period": "2026-12",
+        "period_id": 1,
+        "recognition_stage": "accounting_actual",
+        "reporting_treatment": "financial_actual",
+        "cost_flow_label": "凭证成本",
+        "source_model": "account.move.line",
+        "source_id": 1,
+        "source_line_id": 1,
+        "note": "杂项/2026/12/0001 - STO2600001 钢材采购进度结算"
+      },
+      "project_membership": {
+        "user": "cost_close03",
+        "project_id": 1,
+        "assignment_id": 3,
+        "source": "manual"
+      },
+      "existing_business_facts": {
+        "settlement": {
+          "id": 1,
+          "name": "STO2600001",
+          "state": "approve",
+          "settlement_type": "out",
+          "settlement_amount": 1000.0,
+          "paid_amount": 1000.0,
+          "project_id": 1
+        },
+        "payment_execution": {
+          "id": 2,
+          "name": "PE2600002",
+          "state": "paid",
+          "paid_amount": 1000.0,
+          "project_id": 1
+        }
+      },
+      "payment_cost_duplicate": 0,
+      "report_readback": {
+        "project_profit_cost_actual_amount": 1000.0,
+        "project_profit_cost_budget_amount": 0.0,
+        "project_profit_gross_profit_actual": -1000.0,
+        "memorandum_included_in_actual": false
+      },
+      "ui_observation": "成本管理员可见 2 条成本归集事实：结算 1,000 为阶段备忘；凭证 1,000 的详情明确显示确认阶段会计确认、报表口径财务实际、成本来源凭证成本。项目利润表实际成本为 1,000，未把结算备忘重复计入。"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Local user acceptance is complete for the same project chain: published project cost plan 2, posted accounting voucher 1, and verified financial actual cost 1,000 CNY in cost ledger and project reporting. Do not expand this run; await the next delivery/integration instruction."
+}
