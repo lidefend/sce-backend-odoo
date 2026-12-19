@@ -35,28 +35,30 @@ docker run --rm \
   --version --format json > "$artifacts/trivy-version.json"
 
 set +e
-# Product source contains no Java. Debian-managed helper JARs remain covered
-# by the OS package scan; avoid Trivy's separate Java-only vulnerability DB.
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$artifacts/trivy-cache:/root/.cache/" \
   aquasec/trivy:0.63.0@sha256:6fb0646988fcd2fdf7bf123f7174945ebc2c9c72d1fa1567c8d7daeeb70f8037 \
   image --format json --scanners vuln,secret \
   --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --ignore-unfixed=false --timeout 30m \
-  --skip-version-check --skip-java-db-update \
+  --skip-version-check \
   "$image" > "$artifacts/trivy.json"
 trivy_status=$?
 set -e
 [[ "$trivy_status" -eq 0 ]] || { echo "[candidate.scan] trivy execution failed" >&2; exit "$trivy_status"; }
 
 set +e
+# The product and Odoo image contain no Java. The frontend base image includes
+# a Debian-managed gettext-base JAR under /usr/share/java, still reported by
+# OS package analysis. Skip only that system directory so Trivy does not try to
+# initialize its separate Java vulnerability database.
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$artifacts/trivy-cache:/root/.cache/" \
   aquasec/trivy:0.63.0@sha256:6fb0646988fcd2fdf7bf123f7174945ebc2c9c72d1fa1567c8d7daeeb70f8037 \
   image --format json --scanners vuln,secret \
   --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --ignore-unfixed=false --timeout 30m \
-  --skip-version-check --skip-java-db-update \
+  --skip-version-check --skip-dirs /usr/share/java \
   "$frontend_image" > "$artifacts/trivy-frontend.json"
 trivy_frontend_status=$?
 set -e
