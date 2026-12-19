@@ -6,8 +6,8 @@
             <tree string="清单版本" decoration-success="state == 'published'" decoration-muted="state in ('superseded', 'cancelled')">
                 <field name="project_id"/>
                 <field name="source_type"/>
-                <field name="code"/>
                 <field name="name"/>
+                <field name="note" optional="show"/>
                 <field name="state" widget="badge"/>
                 <field name="line_count"/>
                 <field name="item_count"/>
@@ -39,7 +39,6 @@
                         <group>
                             <field name="project_id" readonly="state != 'draft'"/>
                             <field name="source_type" readonly="state != 'draft'"/>
-                            <field name="code" readonly="state != 'draft'"/>
                             <field name="previous_version_id" readonly="1"/>
                         </group>
                         <group>

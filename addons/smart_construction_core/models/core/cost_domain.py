@@ -529,6 +529,7 @@ class ProjectCostLedger(models.Model):
         "sc.material.outbound": ("consumption", "operational_actual"),
         "sc.equipment.usage": ("consumption", "operational_actual"),
         "sc.material.settlement": ("settlement", "memorandum"),
+        "sc.settlement.order": ("settlement", "memorandum"),
         "account.move.line": ("accounting_actual", "financial_actual"),
     }
 
@@ -860,7 +861,7 @@ class ProjectCostLedger(models.Model):
         self._lock_generated_source_headers((identity[0], identity[1]) for identity in identities)
         normalized = self._normalize_generated_values(vals_list)
         identity_set = set(identities)
-        periods = self.env["project.cost.period"].browse(
+        periods = self.env["project.cost.period"].sudo().browse(
             sorted({vals["period_id"] for vals in normalized})
         )
         self._lock_cost_periods(periods)
@@ -931,7 +932,7 @@ class ProjectCostLedger(models.Model):
             project = self.env["project.project"].browse(
                 vals.get("project_id") or row.project_id.id
             )
-            period = self.env["project.cost.period"].browse(
+            period = self.env["project.cost.period"].sudo().browse(
                 vals.get("period_id") or row.period_id.id
             )
             wbs = self.env["construction.work.breakdown"].browse(

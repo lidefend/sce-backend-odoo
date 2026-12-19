@@ -62,6 +62,145 @@ def _digest(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _native_authority_facts(env, roots):
+    """Return the installed native authority for a role's root groups."""
+    closure = roots | roots.trans_implied_ids
+    graph = [
+        [group.id, sorted(group.implied_ids.ids)]
+        for group in closure.sorted("id")
+    ]
+    access = env["ir.model.access"].sudo().with_context(
+        active_test=False
+    ).search([
+        ("active", "=", True),
+        ("group_id", "in", closure.ids),
+    ])
+    acl = [
+        [
+            row.id,
+            row.model_id.model,
+            row.group_id.id,
+            row.perm_read,
+            row.perm_write,
+            row.perm_create,
+            row.perm_unlink,
+        ]
+        for row in access.sorted("id")
+    ]
+    return closure, graph, acl
+
+
+def _native_authority_digest(env, roots, closure, graph, acl):
+    """Build a stable identity from installed groups, graph and ACL facts.
+
+    XMLIDs are used instead of database row identifiers so equivalent
+    installations share a product-version identity. Rows without XMLIDs keep
+    their semantic tuple and multiplicity; they therefore remain visible to
+    authority drift checks.
+    """
+    group_xmlids = closure.get_external_id()
+    access_rows = env["ir.model.data"].sudo().search([
+        ("model", "=", "ir.model.access"),
+        ("res_id", "in", [row[0] for row in acl]),
+    ])
+    access_xmlids = {
+        row.res_id: "%s.%s" % (row.module, row.name)
+        for row in access_rows
+    }
+
+    def group_identity(group_id):
+        return group_xmlids.get(group_id) or "id:%s" % group_id
+
+    canonical_graph = [
+        [
+            group_identity(group_id),
+            sorted(group_identity(implied_id) for implied_id in implied_ids),
+        ]
+        for group_id, implied_ids in graph
+    ]
+    canonical_acl = [
+        [
+            access_xmlids.get(row_id) or "installed-row",
+            model,
+            group_identity(group_id),
+            perm_read,
+            perm_write,
+            perm_create,
+            perm_unlink,
+        ]
+        for (
+            row_id,
+            model,
+            group_id,
+            perm_read,
+            perm_write,
+            perm_create,
+            perm_unlink,
+        ) in acl
+    ]
+    return _digest({
+        "roots": sorted(group_identity(group.id) for group in roots),
+        "graph": canonical_graph,
+        "acl": canonical_acl,
+    })
+
+
+def is_install_reconcilable_authority(env, frozen, current):
+    """Whether an unassigned default can adopt completed installation facts.
+
+    Product modules may install ACL rows into an already-materialized role
+    group. Such rows carry module XMLIDs and can legitimately complete the
+    current product version before its first assignment. Missing, changed, or
+    undeclared ACL rows remain drift and must still fail closed.
+    """
+    if (
+        sorted(frozen.get("roots") or []) != sorted(current.get("roots") or [])
+        or frozen.get("graph") != current.get("graph")
+    ):
+        return False
+    frozen_acl = {
+        row[0]: tuple(row[1:])
+        for row in frozen.get("acl") or []
+    }
+    current_acl = {
+        row[0]: tuple(row[1:])
+        for row in current.get("acl") or []
+    }
+    if any(
+        current_acl.get(row_id) != values
+        for row_id, values in frozen_acl.items()
+    ):
+        return False
+    added_ids = sorted(set(current_acl) - set(frozen_acl))
+    if not added_ids:
+        return True
+    data_rows = env["ir.model.data"].sudo().search([
+        ("model", "=", "ir.model.access"),
+        ("res_id", "in", added_ids),
+    ])
+    external_by_id = {}
+    for data in data_rows:
+        external_by_id.setdefault(data.res_id, []).append(data.module)
+    installed_modules = set(
+        env["ir.module.module"].sudo().search([
+            ("name", "in", sorted({
+                module
+                for modules in external_by_id.values()
+                for module in modules
+            })),
+            ("state", "=", "installed"),
+        ]).mapped("name")
+    )
+    return all(
+        external_by_id.get(row_id)
+        and any(
+            module in installed_modules
+            for module in external_by_id[row_id]
+        )
+        for row_id in added_ids
+    )
+
+
 def _group_authority(
     env,
     group_xmlids: list[str],
@@ -186,10 +325,18 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
         # Native res.groups are the sole authorization source. The contract
         # may still carry presentation-only business-capability keys, but they
         # never produce or validate a permission mapping.
-        resolve_product_default_groups(env, {
+        roots = resolve_product_default_groups(env, {
             "role_code": code,
             "group_xmlids": group_xmlids,
         })
+        closure, graph, acl = _native_authority_facts(env, roots)
+        native_authority_digest = _native_authority_digest(
+            env,
+            roots,
+            closure,
+            graph,
+            acl,
+        )
         role_meta = metadata.get(code) if isinstance(metadata.get(code), dict) else {}
         enterprise_role = row.get("enterprise_role", True) is not False
         prohibited_responsibilities = _unique(
@@ -258,6 +405,7 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             "company_scope_mode": _text(row.get("company_scope_mode")) or "authorized_companies",
             "operation_strategy_scope": _text(row.get("operation_strategy_scope")) or "all",
             "authority_snapshot_schema_version": AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
+            "native_authority_digest": native_authority_digest,
             "handling_capability_keys": handling_capabilities_for_groups(
                 env,
                 group_xmlids,
@@ -311,15 +459,11 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
             raise ValueError("PRODUCT_DEFAULT_ROLE_CAPABILITY_GROUP_MISSING: %s" % xmlid)
         capability_groups |= group
     roots = identity_groups | capability_groups
-    closure = roots | roots.trans_implied_ids
+    closure, graph, acl = _native_authority_facts(env, roots)
     group_facts = {
         xmlid: {"label": str(env.ref(xmlid).name or xmlid)}
         for xmlid in role.get("capability_group_xmlids") or []
     }
-    access = env["ir.model.access"].sudo().with_context(active_test=False).search([
-        ("active", "=", True),
-        ("group_id", "in", closure.ids),
-    ])
     return {
         "authority_snapshot_schema_version": AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
         "source": SOURCE_AUTHORITY,
@@ -343,25 +487,18 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         "company_scope_mode": role.get("company_scope_mode") or "authorized_companies",
         "operation_strategy_scope": role.get("operation_strategy_scope") or "all",
         "roots": sorted(roots.ids),
+        "native_authority_digest": _native_authority_digest(
+            env,
+            roots,
+            closure,
+            graph,
+            acl,
+        ),
         "business_capability_facts": {
             code: dict(fact)
             for code, fact in (role.get("capability_facts") or {}).items()
         },
         "capability_group_facts": group_facts,
-        "acl": [
-            [
-                row.id,
-                row.model_id.model,
-                row.group_id.id,
-                row.perm_read,
-                row.perm_write,
-                row.perm_create,
-                row.perm_unlink,
-            ]
-            for row in access.sorted("id")
-        ],
-        "graph": [
-            [group.id, sorted(group.implied_ids.ids)]
-            for group in closure.sorted("id")
-        ],
+        "acl": acl,
+        "graph": graph,
     }

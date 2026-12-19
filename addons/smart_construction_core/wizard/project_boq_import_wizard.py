@@ -10,7 +10,6 @@ from odoo import fields, models
 from odoo.exceptions import UserError
 from odoo.tools import misc
 
-from ..models.support.state_guard import raise_guard
 from .boq_uom_policy import UOM_AUTO_CREATE_WHITELIST
 
 try:
@@ -86,6 +85,10 @@ class ProjectBoqImportWizard(models.TransientModel):
         "版本号",
         default=lambda self: "V1-%s" % fields.Date.context_today(self).strftime("%Y%m%d"),
         required=True,
+    )
+    purpose = fields.Char(
+        "用途说明",
+        help="用于区分不同清单，例如：合同清单、目标成本测算、结算核算。",
     )
     state = fields.Selection(
         [("upload", "上传"), ("preview", "预检"), ("done", "完成")],
@@ -189,6 +192,10 @@ class ProjectBoqImportWizard(models.TransientModel):
         detected_single = next((row.get("single_name") for row in rows if row.get("single_name")), False)
         detected_unit = next((row.get("unit_name") for row in rows if row.get("unit_name")), False)
         detected_section = next((row.get("section_type") for row in rows if row.get("section_type")), False)
+        analysis_resource_count = sum(
+            len(item["resource_lines"]) for item in detail_payload["analyses"]
+        )
+        material_resource_count = len(detail_payload.get("version_resources") or [])
         self.write(
             {
                 "state": "preview",
@@ -204,9 +211,8 @@ class ProjectBoqImportWizard(models.TransientModel):
                 "preview_norm_line_count": sum(
                     len(item["norm_lines"]) for item in detail_payload["analyses"]
                 ),
-                "preview_resource_line_count": sum(
-                    len(item["resource_lines"]) for item in detail_payload["analyses"]
-                ),
+                "preview_resource_line_count": analysis_resource_count
+                + material_resource_count,
                 "preview_summary_component_count": len(detail_payload["summary_components"]),
                 "preview_amount": amount,
                 **({"single_name": detected_single} if detected_single and not self.single_name else {}),
@@ -226,7 +232,7 @@ class ProjectBoqImportWizard(models.TransientModel):
                             % (
                                 len(detail_payload["analyses"]),
                                 sum(len(item["norm_lines"]) for item in detail_payload["analyses"]),
-                                sum(len(item["resource_lines"]) for item in detail_payload["analyses"]),
+                                analysis_resource_count + material_resource_count,
                             )
                         ),
                         "识别单位工程造价汇总 %s 行（与清单计价项分开保存）。"
@@ -255,15 +261,6 @@ class ProjectBoqImportWizard(models.TransientModel):
         digest = hashlib.sha256(raw).hexdigest()
         if digest != self.preview_digest:
             raise UserError("文件已发生变化，请重新执行预检。")
-        if self.project_id and self.project_id.is_boq_frozen():
-            raise_guard(
-                "P0_BOQ_FROZEN",
-                f"项目[{self.project_id.display_name}]",
-                "导入新 BOQ 版本",
-                reasons=["项目已进入结算/支付关键节点"],
-                hints=["请先完成/撤销结算或付款流程后再导入新版本"],
-            )
-
         degraded_uoms = set()
         rows, created_uoms, skipped, detail_payload = self.with_context(
             boq_import_uom_degraded=degraded_uoms
@@ -276,21 +273,19 @@ class ProjectBoqImportWizard(models.TransientModel):
             )
 
         Version = self.env["project.boq.version"]
-        version_code = (self.version_code or "").strip()
-        if not version_code:
-            raise UserError("请填写版本号。")
-        if Version.search_count(
-            [
-                ("project_id", "=", self.project_id.id),
-                ("source_type", "=", self.source_type),
-                ("code", "=", version_code),
-            ]
-        ):
-            raise UserError("同一项目和清单来源下已存在该版本号，请使用新的版本号。")
+        version_code = self._next_available_version_code(
+            Version,
+            (self.version_code or "").strip()
+            or f"V1-{fields.Date.context_today(self).strftime('%Y%m%d')}",
+        )
         version = Version.create(self._prepare_version_values(version_code))
+        analysis_resource_count = sum(
+            len(item["resource_lines"]) for item in detail_payload["analyses"]
+        )
+        material_resource_count = len(detail_payload.get("version_resources") or [])
         batch = self.env["project.boq.import.batch"].create(
             {
-                "name": f"{version_code} · {self.filename or '清单导入'}",
+                "name": f"{(self.purpose or '').strip() or version_code} · {self.filename or '清单导入'}",
                 "project_id": self.project_id.id,
                 "version_id": version.id,
                 "filename": self.filename or "未命名文件",
@@ -314,9 +309,10 @@ class ProjectBoqImportWizard(models.TransientModel):
                     "norm_line_count": sum(
                         len(item["norm_lines"]) for item in detail_payload["analyses"]
                     ),
-                    "resource_line_count": sum(
-                        len(item["resource_lines"]) for item in detail_payload["analyses"]
-                    ),
+                    "resource_line_count": analysis_resource_count
+                    + material_resource_count,
+                    "analysis_resource_line_count": analysis_resource_count,
+                    "material_resource_line_count": material_resource_count,
                     "summary_component_count": len(detail_payload["summary_components"]),
                 },
             }
@@ -346,6 +342,9 @@ class ProjectBoqImportWizard(models.TransientModel):
 
         created_count = _create_rows(rows)
         analysis_count = self._create_analysis_snapshot(version, detail_payload)
+        material_resource_count = self._create_version_resource_snapshot(
+            version, detail_payload
+        )
         summary_component_count = self._create_summary_snapshot(version, detail_payload)
         self._finalize_source_summary_calculations(version.line_ids)
 
@@ -353,12 +352,16 @@ class ProjectBoqImportWizard(models.TransientModel):
         log_lines.append(f"成功导入 {created_count} 条到清单版本 {version_code}。")
         if analysis_count:
             log_lines.append(
-                "关联综合单价分析 %s 项、定额组成 %s 行、资源消耗 %s 行。"
+                "关联综合单价分析 %s 项、定额组成 %s 行、分析资源 %s 行。"
                 % (
                     analysis_count,
                     sum(len(item["norm_lines"]) for item in detail_payload["analyses"]),
-                    sum(len(item["resource_lines"]) for item in detail_payload["analyses"]),
+                    analysis_resource_count,
                 )
+            )
+        if material_resource_count:
+            log_lines.append(
+                "保留主要材料和设备 %s 行，可直接进入项目材料成本。" % material_resource_count
             )
         if summary_component_count:
             log_lines.append("保留单位工程造价汇总 %s 行。" % summary_component_count)
@@ -384,13 +387,26 @@ class ProjectBoqImportWizard(models.TransientModel):
         version.action_validate()
         self.state = "done"
 
-        return {
-            "type": "ir.actions.act_window",
-            "res_model": "project.boq.version",
-            "res_id": version.id,
-            "view_mode": "form",
-            "target": "current",
-        }
+        return self._action_open_version_form(version)
+
+    def _action_open_version_form(self, version):
+        """Open the imported snapshot through its registered version action."""
+        action = self.env.ref(
+            "smart_construction_core.action_project_boq_version"
+        ).read()[0]
+        form_view = self.env.ref(
+            "smart_construction_core.view_project_boq_version_form"
+        )
+        action.update(
+            {
+                "res_model": version._name,
+                "res_id": version.id,
+                "view_mode": "form",
+                "views": [(form_view.id, "form")],
+                "target": "current",
+            }
+        )
+        return action
 
     # -------------------------------------------------------------------------
     # 文件解析入口
@@ -404,12 +420,28 @@ class ProjectBoqImportWizard(models.TransientModel):
 
     def _prepare_version_values(self, version_code):
         """Stable extension hook for optional industry-support modules."""
+        purpose = (self.purpose or "").strip()
         return {
-            "name": f"{self.project_id.display_name} {version_code}",
+            "name": f"{self.project_id.display_name} {purpose or version_code}",
             "code": version_code,
             "project_id": self.project_id.id,
             "source_type": self.source_type,
+            "note": purpose or False,
         }
+
+    def _next_available_version_code(self, Version, base_code):
+        candidate = (base_code or "").strip()
+        index = 2
+        while Version.search_count(
+            [
+                ("project_id", "=", self.project_id.id),
+                ("source_type", "=", self.source_type),
+                ("code", "=", candidate),
+            ]
+        ):
+            candidate = f"{base_code}-{index}"
+            index += 1
+        return candidate
 
     @staticmethod
     def _analysis_match_key(values):
@@ -459,6 +491,10 @@ class ProjectBoqImportWizard(models.TransientModel):
                     "uom_raw": payload.get("uom_raw"),
                     "source_quantity": payload.get("source_quantity", 0.0),
                     "source_unit_price": payload.get("source_unit_price", 0.0),
+                    "source_component_basis": payload.get("source_component_basis"),
+                    "source_labor_amount": payload.get("source_labor_amount", 0.0),
+                    "source_material_amount": payload.get("source_material_amount", 0.0),
+                    "source_machine_amount": payload.get("source_machine_amount", 0.0),
                     "source_sheet_index": payload.get("source_sheet_index"),
                     "source_sheet_name": payload.get("source_sheet_name"),
                     "source_sequence": payload.get("source_sequence"),
@@ -478,6 +514,23 @@ class ProjectBoqImportWizard(models.TransientModel):
             )
         created._resolve_norm_links()
         return len(created)
+
+    def _create_version_resource_snapshot(self, version, detail_payload):
+        values = detail_payload.get("version_resources") or []
+        if not values:
+            return 0
+        Resource = self.env["project.boq.analysis.resource.line"]
+        Resource.create(
+            [
+                dict(
+                    row,
+                    version_id=version.id,
+                    analysis_id=False,
+                )
+                for row in values
+            ]
+        )
+        return len(values)
 
     def _create_summary_snapshot(self, version, detail_payload):
         values = detail_payload.get("summary_components") or []
@@ -525,6 +578,7 @@ class ProjectBoqImportWizard(models.TransientModel):
         detail_payload = {
             "schema": "sc.boq.full_import.v1",
             "analyses": [],
+            "version_resources": [],
             "summary_components": [],
         }
 
@@ -572,6 +626,26 @@ class ProjectBoqImportWizard(models.TransientModel):
                             single_name=self.single_name or parsed_single,
                             unit_name=self.unit_name or parsed_unit,
                             major_name=parsed_major,
+                        )
+                    )
+                    continue
+
+                if sheet_type == "material_summary":
+                    header_info = self._extract_excel_header(sheet, header_rows=1)
+                    if not header_info:
+                        continue
+                    headers, data_start_row, _header_row_idx = header_info
+                    data_rows = [
+                        list(row)
+                        for row in sheet.iter_rows(min_row=data_start_row, values_only=True)
+                    ]
+                    detail_payload["version_resources"].extend(
+                        self._parse_material_summary_rows(
+                            data_rows,
+                            headers,
+                            source_sheet_index=idx,
+                            source_sheet_name=title,
+                            source_first_row=data_start_row,
                         )
                     )
                     continue
@@ -635,11 +709,23 @@ class ProjectBoqImportWizard(models.TransientModel):
                     sheet_name=title,
                     boq_category=category,
                 )
+                detail_payload["analyses"].extend(
+                    self._extract_direct_analysis_payloads(
+                        rows,
+                        source_sheet_index=idx,
+                        source_sheet_name=title,
+                        source_first_row=data_start_row,
+                        single_name=default_single,
+                        unit_name=default_unit,
+                        major_name=parsed_major,
+                    )
+                )
 
                 rows_all.extend(rows)
                 created_uoms_all.update(created_uoms)
                 skipped_all += skipped
 
+            self._prune_direct_summary_analyses(detail_payload)
             result = (rows_all, created_uoms_all, skipped_all)
             return (*result, detail_payload) if include_details else result
 
@@ -702,6 +788,27 @@ class ProjectBoqImportWizard(models.TransientModel):
                     )
                     continue
 
+                if sheet_type == "material_summary":
+                    headers, data_start_row, _header_row_idx = self._extract_xls_header(
+                        sheet, header_rows=1
+                    )
+                    if not headers:
+                        continue
+                    data_rows = [
+                        [sheet.cell_value(r, c) for c in range(sheet.ncols)]
+                        for r in range(data_start_row, sheet.nrows)
+                    ]
+                    detail_payload["version_resources"].extend(
+                        self._parse_material_summary_rows(
+                            data_rows,
+                            headers,
+                            source_sheet_index=idx,
+                            source_sheet_name=title,
+                            source_first_row=data_start_row + 1,
+                        )
+                    )
+                    continue
+
                 if sheet_type in ("total_measure", "fee", "tax", "other_item"):
                     headers, data_start_row, header_row_idx = self._extract_xls_header(sheet, header_rows=1)
                 else:
@@ -755,11 +862,23 @@ class ProjectBoqImportWizard(models.TransientModel):
                     sheet_name=title,
                     boq_category=category,
                 )
+                detail_payload["analyses"].extend(
+                    self._extract_direct_analysis_payloads(
+                        rows,
+                        source_sheet_index=idx,
+                        source_sheet_name=title,
+                        source_first_row=data_start_row + 1,
+                        single_name=default_single,
+                        unit_name=default_unit,
+                        major_name=parsed_major,
+                    )
+                )
 
                 rows_all.extend(rows)
                 created_uoms_all.update(created_uoms)
                 skipped_all += skipped
 
+            self._prune_direct_summary_analyses(detail_payload)
             result = (rows_all, created_uoms_all, skipped_all)
             return (*result, detail_payload) if include_details else result
 
@@ -905,6 +1024,156 @@ class ProjectBoqImportWizard(models.TransientModel):
         finish()
         return analyses
 
+    def _extract_direct_analysis_payloads(
+        self,
+        rows,
+        source_sheet_index,
+        source_sheet_name,
+        source_first_row=None,
+        single_name=None,
+        unit_name=None,
+        major_name=None,
+    ):
+        """Keep direct labor/machine values exposed by a BOQ summary sheet."""
+        analyses = []
+        for row in rows:
+            components = row.pop("_direct_cost_components", None)
+            source_uom = row.pop("_source_uom_name", "")
+            source_offset = row.pop("_source_row_offset", None)
+            if not components:
+                continue
+            if row.get("line_type") != "item" or row.get("source_row_type") != "item":
+                continue
+            boq_code = re.sub(
+                r"\s+",
+                "",
+                str(row.get("source_code") or row.get("code") or ""),
+            )
+            if not boq_code:
+                continue
+            quantity = self._to_float(row.get("quantity"))
+            source_unit_price = self._to_float(row.get("price"))
+            if quantity <= 0:
+                quantity = 1.0
+                source_unit_price = (
+                    self._to_float(row.get("imported_amount")) or source_unit_price
+                )
+            analyses.append(
+                {
+                    "boq_code": boq_code,
+                    "name": row.get("name") or boq_code,
+                    "uom_raw": source_uom,
+                    "source_quantity": quantity,
+                    "source_unit_price": source_unit_price,
+                    "source_component_basis": "boq_summary",
+                    "source_labor_amount": components.get("labor", 0.0),
+                    "source_material_amount": components.get("material", 0.0),
+                    "source_machine_amount": components.get("machine", 0.0),
+                    "source_sheet_index": source_sheet_index,
+                    "source_sheet_name": source_sheet_name,
+                    "source_sequence": len(analyses) + 1,
+                    "source_row": (
+                        source_first_row + source_offset - 1
+                        if source_first_row and source_offset
+                        else False
+                    ),
+                    "single_name": single_name or False,
+                    "unit_name": unit_name or False,
+                    "major_name": major_name or False,
+                    "norm_lines": [],
+                    "resource_lines": [],
+                }
+            )
+        return analyses
+
+    def _prune_direct_summary_analyses(self, detail_payload):
+        """Prefer an imported detailed analysis when both layouts exist."""
+        analyses = detail_payload.get("analyses") or []
+        detailed_keys = {
+            self._analysis_match_key(item)
+            for item in analyses
+            if item.get("source_component_basis") != "boq_summary"
+        }
+        if not detailed_keys:
+            return
+        detail_payload["analyses"] = [
+            item
+            for item in analyses
+            if item.get("source_component_basis") != "boq_summary"
+            or self._analysis_match_key(item) not in detailed_keys
+        ]
+
+    def _parse_material_summary_rows(
+        self,
+        rows,
+        headers,
+        source_sheet_index,
+        source_sheet_name,
+        source_first_row=None,
+    ):
+        """Parse the workbook's main material/equipment table without allocating it to BOQ items."""
+
+        def find_col(*aliases):
+            normalized = [self._normalize_header(value) for value in headers]
+            for alias in aliases:
+                alias_norm = self._normalize_header(alias)
+                for index, value in enumerate(normalized):
+                    if value and alias_norm in value:
+                        return index
+            return None
+
+        name_col = find_col("名称、规格、型号", "材料名称", "设备名称", "名称")
+        unit_col = find_col("单位")
+        quantity_col = find_col("数量")
+        base_price_col = find_col("基准单价")
+        bid_price_col = find_col("投标单价")
+        confirmed_price_col = find_col("发承包人确认单价")
+        if name_col is None or quantity_col is None:
+            return []
+
+        def cell(row, index):
+            return row[index] if index is not None and index < len(row) else ""
+
+        result = []
+        for offset, row in enumerate(rows, start=1):
+            name = str(cell(row, name_col) or "").strip()
+            if not name or "名称、规格、型号" in name:
+                continue
+            quantity_raw = cell(row, quantity_col)
+            quantity = self._to_float(quantity_raw) if self._is_number(quantity_raw) else 0.0
+            unit_price = 0.0
+            price_basis = ""
+            for label, column in (
+                ("发承包人确认单价", confirmed_price_col),
+                ("投标单价", bid_price_col),
+                ("基准单价", base_price_col),
+            ):
+                raw_price = cell(row, column)
+                if self._is_number(raw_price):
+                    unit_price = self._to_float(raw_price)
+                    price_basis = label
+                    break
+            if not quantity and not unit_price:
+                continue
+            result.append(
+                {
+                    "sequence": len(result) + 1,
+                    "resource_type": "material",
+                    "name": name,
+                    "unit_raw": str(cell(row, unit_col) or "").strip(),
+                    "budget_consumption": quantity,
+                    "budget_unit_price": unit_price,
+                    "budget_unit_amount": quantity * unit_price,
+                    "source_price_basis": price_basis or False,
+                    "source_row": (
+                        source_first_row + offset - 1
+                        if source_first_row
+                        else False
+                    ),
+                }
+            )
+        return result
+
     def _parse_unit_summary_rows(
         self,
         rows,
@@ -988,8 +1257,21 @@ class ProjectBoqImportWizard(models.TransientModel):
         # 去掉空格/全角空格，全部小写方便匹配
         text = title_raw.replace(" ", "").replace("\u3000", "").lower()
 
+        if "主要材料和工程设备一览表" in text or "承包人提供主要材料" in text:
+            return "material_summary", None
+
         # 综合单价分析必须先于普通清单匹配，否则定额行会被污染为 BOQ 行。
-        if "综合单价分析表" in text:
+        if any(
+            key in text
+            for key in (
+                "综合单价分析表",
+                "综合单价分析",
+                "单价分析表",
+                "人材机分析",
+                "工料机分析",
+                "定额分析",
+            )
+        ):
             if "措施项目" in text:
                 return "measure_analysis", "unit_measure"
             return "boq_analysis", "boq"
@@ -1041,6 +1323,9 @@ class ProjectBoqImportWizard(models.TransientModel):
             "price": ["单价", "price"],
             # “金额（元）”多见于总标题，不直接当金额列匹配
             "amount": ["合价", "合计", "amount", "金额", "金额元"],
+            "direct_labor_amount": ["定额人工费"],
+            "direct_material_amount": ["定额材料费"],
+            "direct_machine_amount": ["定额机械费"],
             "cost_item_id": ["成本项", "成本科目"],
             "remark": ["备注", "说明"],
             # --- 总价措施/规费类专用（目前先读出来，后面可扩展成模型字段） ---
@@ -1139,7 +1424,58 @@ class ProjectBoqImportWizard(models.TransientModel):
             major = suffix.split("】", 1)[0].strip()
         return single, unit, major
 
-    def _extract_excel_header(self, sheet, header_rows=2, scan_rows=8):
+    @staticmethod
+    def _is_header_continuation_row(values):
+        nonempty = [
+            re.sub(r"\s+", "", str(value or ""))
+            for value in values
+            if str(value or "").strip()
+        ]
+        if not nonempty:
+            return False
+        if any(ProjectBoqImportWizard._is_number(value) for value in nonempty):
+            return False
+        markers = (
+            "综合单价",
+            "合价",
+            "其中",
+            "定额人工费",
+            "定额材料费",
+            "定额机械费",
+            "暂估价",
+            "管理费",
+            "利润",
+        )
+        return any(marker in value for value in nonempty for marker in markers)
+
+    def _resolve_excel_header_rows(self, sheet, header_row_idx, cell_val, max_col, max_rows=4):
+        count = 1
+        for row_idx in range(
+            header_row_idx + 1,
+            min(header_row_idx + max_rows, (sheet.max_row or 0) + 1),
+        ):
+            values = [cell_val(row_idx, column) for column in range(1, max_col + 1)]
+            if not self._is_header_continuation_row(values):
+                break
+            count += 1
+        return count
+
+    def _resolve_xls_header_rows(self, sheet, header_row_idx, max_rows=4):
+        count = 1
+        for row_idx in range(
+            header_row_idx + 1,
+            min(header_row_idx + max_rows, sheet.nrows),
+        ):
+            values = [
+                sheet.cell_value(row_idx, column)
+                for column in range(sheet.ncols)
+            ]
+            if not self._is_header_continuation_row(values):
+                break
+            count += 1
+        return count
+
+    def _extract_excel_header(self, sheet, header_rows=None, scan_rows=8):
         """处理多行表头+合并单元格，返回(扁平列名列表, 数据起始行号, 识别到的表头行号)"""
         merge_map = {}
         try:
@@ -1192,6 +1528,13 @@ class ProjectBoqImportWizard(models.TransientModel):
         if not header_row_idx:
             return None
 
+        if header_rows is None:
+            header_rows = self._resolve_excel_header_rows(
+                sheet,
+                header_row_idx,
+                cell_val,
+                max_col,
+            )
         header_rows_vals = []
         for r in range(header_row_idx, min(header_row_idx + header_rows, (sheet.max_row or 0) + 1)):
             row_vals = []
@@ -1212,7 +1555,7 @@ class ProjectBoqImportWizard(models.TransientModel):
         data_start = header_row_idx + header_rows
         return flat_headers, data_start, header_row_idx
 
-    def _extract_xls_header(self, sheet, header_rows=2, scan_rows=8):
+    def _extract_xls_header(self, sheet, header_rows=None, scan_rows=8):
         max_col = sheet.ncols
         header_row_idx = 0
         best_hits = 0
@@ -1241,6 +1584,8 @@ class ProjectBoqImportWizard(models.TransientModel):
                 header_row_idx = idx
         if max_col == 0:
             return None, 0, 0
+        if header_rows is None:
+            header_rows = self._resolve_xls_header_rows(sheet, header_row_idx)
         header_rows_vals = []
         for r in range(header_row_idx, min(header_row_idx + header_rows, sheet.nrows)):
             row_vals = [str(sheet.cell_value(r, c) or "").strip() for c in range(max_col)]
@@ -1288,7 +1633,7 @@ class ProjectBoqImportWizard(models.TransientModel):
                 category = self.env["uom.category"].sudo().search([], limit=1)
             return category
 
-        for row in row_iter:
+        for row_offset, row in enumerate(row_iter, start=1):
             
              #小工具：按字段名取这一行对应列的值
             def get(field):
@@ -1419,6 +1764,19 @@ class ProjectBoqImportWizard(models.TransientModel):
             vals["source_calc_base"] = calc_base or False
             vals["has_source_rate"] = self._is_number(rate_val)
             vals["source_rate"] = self._to_float(rate_val)
+            direct_components = {}
+            for source_field, component_key in (
+                ("direct_labor_amount", "labor"),
+                ("direct_material_amount", "material"),
+                ("direct_machine_amount", "machine"),
+            ):
+                raw_component = get(source_field)
+                if self._is_number(raw_component):
+                    direct_components[component_key] = self._to_float(raw_component)
+            if direct_components:
+                vals["_direct_cost_components"] = direct_components
+                vals["_source_uom_name"] = str(get("uom_id") or "").strip()
+                vals["_source_row_offset"] = row_offset
 
             # 若数量/单价/合价均为0，则视为标题/小计行跳过
             if strict_numeric and not is_heading:
@@ -1428,7 +1786,7 @@ class ProjectBoqImportWizard(models.TransientModel):
                         self._is_number(price),
                         self._is_number(amount_val),
                     ]
-                ):
+                ) and not direct_components:
                     skipped_rows += 1
                     continue
 
@@ -2144,6 +2502,7 @@ class BoqParser:
                 {
                     "schema": "sc.boq.full_import.v1",
                     "analyses": [],
+                    "version_resources": [],
                     "summary_components": [],
                 },
             )

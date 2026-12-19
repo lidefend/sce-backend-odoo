@@ -188,12 +188,14 @@ class ScSettlementOrder(models.Model):
         "settlement_id",
         string="关联付款申请",
         readonly=True,
+        groups="smart_construction_core.group_sc_cap_finance_read",
     )
     payment_request_line_ids = fields.One2many(
         "payment.request.line",
         "settlement_id",
         string="付款申请明细",
         readonly=True,
+        groups="smart_construction_core.group_sc_cap_finance_read",
     )
     paid_amount = fields.Monetary(
         string="已付款金额",
@@ -232,6 +234,7 @@ class ScSettlementOrder(models.Model):
         column2="purchase_id",
         string="采购订单",
         help="与本结算单关联的采购订单，用于三单匹配。",
+        groups="smart_construction_core.group_sc_cap_purchase_read",
     )
     invoice_ref = fields.Char(string="发票号/票据号")
     invoice_amount = fields.Monetary(string="发票金额", currency_field="currency_id")
@@ -444,9 +447,12 @@ class ScSettlementOrder(models.Model):
     @api.constrains("purchase_order_ids", "partner_id")
     def _check_po_vendor_consistency(self):
         for rec in self:
-            if not rec.purchase_order_ids or not rec.partner_id:
+            purchase_orders = rec.sudo().purchase_order_ids
+            if not purchase_orders or not rec.partner_id:
                 continue
-            wrong = rec.purchase_order_ids.filtered(lambda po: po.partner_id.id != rec.partner_id.id)
+            wrong = purchase_orders.filtered(
+                lambda po: po.partner_id.id != rec.partner_id.id
+            )
             if wrong:
                 raise ValidationError(
                     _("采购订单供应商与结算单往来单位不一致：%s")
@@ -470,20 +476,24 @@ class ScSettlementOrder(models.Model):
             missing = []
             mismatch = []
             warnings = []
+            purchase_orders = rec.sudo().purchase_order_ids
+            payment_requests = rec.sudo().payment_request_ids
 
             # 合同一致性
-            if rec.contract_id and rec.payment_request_ids:
-                wrong = rec.payment_request_ids.filtered(
+            if rec.contract_id and payment_requests:
+                wrong = payment_requests.filtered(
                     lambda r: r.contract_id and r.contract_id.id != rec.contract_id.id
                 )
                 if wrong:
                     mismatch.append(_("付款申请合同与结算单不一致"))
 
             # 采购来源
-            if not rec.purchase_order_ids:
+            if not purchase_orders:
                 missing.append(_("采购订单"))
             else:
-                bad_state = rec.purchase_order_ids.filtered(lambda po: po.state not in ("purchase", "done"))
+                bad_state = purchase_orders.filtered(
+                    lambda po: po.state not in ("purchase", "done")
+                )
                 if bad_state:
                     mismatch.append(_("采购订单状态不合规"))
                 # 供应商不一致由 constrains 硬拦，这里不重复
@@ -527,8 +537,9 @@ class ScSettlementOrder(models.Model):
         hard_block = self._get_bool_param("sc.settlement.check_contract.hard_block", True)
         if not hard_block and not strict:
             return
-        if self.contract_id and self.payment_request_ids:
-            wrong = self.payment_request_ids.filtered(
+        payment_requests = self.sudo().payment_request_ids
+        if self.contract_id and payment_requests:
+            wrong = payment_requests.filtered(
                 lambda r: r.contract_id and r.contract_id.id != self.contract_id.id
             )
             if wrong:
@@ -545,12 +556,15 @@ class ScSettlementOrder(models.Model):
         if not hard_block and not strict:
             return
 
-        if not self.purchase_order_ids:
+        purchase_orders = self.sudo().purchase_order_ids
+        if not purchase_orders:
             if strict:
                 raise UserError(_("缺少采购订单来源，无法批准结算单。"))
             return
 
-        bad_state = self.purchase_order_ids.filtered(lambda po: po.state not in ("purchase", "done"))
+        bad_state = purchase_orders.filtered(
+            lambda po: po.state not in ("purchase", "done")
+        )
         if bad_state:
             raise UserError(
                 _("采购订单状态不合规（需为 已采购/完成），问题订单：%s")
@@ -825,9 +839,114 @@ class ScSettlementOrder(models.Model):
             vals["reject_reason"] = False
         elif target_state == "draft":
             vals["reject_reason"] = reject_reason or False
-        return self.with_context(
+        result = self.with_context(
             **{self._LIFECYCLE_CONTEXT_KEY: self._LIFECYCLE_SERVICE_TOKEN}
         ).write(vals)
+        self._sync_cost_ledger_facts(target_state)
+        return result
+
+    def _settlement_cost_code(self):
+        self.ensure_one()
+        category = self.settlement_category_id or self.expense_contract_category_id
+        category_code = str(category.code or "").strip().lower() if category else ""
+        code, name, cost_type, note = {
+            "labor": ("LAB", "人工成本", "labor", "支出结算审批时自动归集的人工成本科目。"),
+            "material": ("MAT", "材料成本", "material", "支出结算审批时自动归集的材料成本科目。"),
+            "machine": ("MACH", "机械成本", "machine", "支出结算审批时自动归集的机械成本科目。"),
+            "rental": ("MACH", "机械成本", "machine", "租赁支出结算审批时自动归集的机械成本科目。"),
+            "subcontract": ("SUB", "分包成本", "subcontract", "支出结算审批时自动归集的分包成本科目。"),
+            "other": ("OTH", "其他成本", "other", "支出结算审批时自动归集的其他成本科目。"),
+        }.get(
+            category_code,
+            ("OTH", "其他成本", "other", "未指定合同分类的支出结算自动归集科目。"),
+        )
+        return self.env["project.cost.code"]._get_or_create_standard_code(
+            code, name, cost_type, note
+        )
+
+    def _prepare_settlement_cost_ledger_values(self, cost_code):
+        self.ensure_one()
+        if self.settlement_type != "out" or not self.project_id:
+            return []
+        currency = self.currency_id or self.project_id.company_id.currency_id
+        common = {
+            "project_id": self.project_id.id,
+            "cost_code_id": cost_code.id,
+            "date": self.date_settlement
+            or self.document_date
+            or fields.Date.context_today(self),
+            "source_currency_id": currency.id,
+            "partner_id": self.partner_id.id or False,
+            "source_model": self._name,
+            "source_id": self.id,
+        }
+        values = []
+        if self.line_ids:
+            for line in self.line_ids:
+                if not line.amount:
+                    continue
+                values.append(
+                    {
+                        **common,
+                        "source_amount": line.amount,
+                        "source_line_id": line.id,
+                        "note": "%s - %s" % (self.name, line.name),
+                    }
+                )
+        elif self.settlement_amount:
+            values.append(
+                {
+                    **common,
+                    "source_amount": self.settlement_amount,
+                    "source_line_id": self.id,
+                    "note": self.name,
+                }
+            )
+        return values
+
+    def _sync_cost_ledger_facts(self, target_state):
+        Ledger = self.env["project.cost.ledger"].sudo()
+        if target_state in ("draft", "cancel"):
+            return Ledger._withdraw_generated_cost_rows(self._name, self.ids)
+        if target_state != "approve":
+            return Ledger.browse()
+        eligible = self.filtered(
+            lambda rec: rec.settlement_type == "out" and rec.project_id
+        )
+        excluded = self - eligible
+        if excluded:
+            Ledger._withdraw_generated_cost_rows(self._name, excluded.ids)
+        values = []
+        for settlement in eligible:
+            cost_code = settlement._settlement_cost_code()
+            values.extend(
+                settlement._prepare_settlement_cost_ledger_values(cost_code)
+            )
+        if not values:
+            return Ledger.browse()
+        return Ledger._upsert_generated_cost_rows(values)
+
+    def action_sync_cost_ledger(self):
+        """Retry the authoritative settlement memo projection for existing records."""
+        if not self.env.su and not (
+            self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_settlement_manager"
+            )
+            or self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_cost_manager"
+            )
+        ):
+            raise AccessError(_("当前用户无权同步结算成本归集。"))
+        invalid = self.filtered(
+            lambda rec: rec.settlement_type != "out"
+            or rec.state not in ("approve", "done")
+        )
+        if invalid:
+            raise UserError(
+                _("只有已批准或已完成的支出结算可以同步成本归集。")
+            )
+        self._sync_cost_ledger_facts("approve")
+        return True
 
     def _lock_lifecycle_rows(self):
         ids = sorted(set(self.ids))

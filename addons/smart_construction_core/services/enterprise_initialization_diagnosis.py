@@ -391,11 +391,11 @@ def _action_map(
             action = {
                 "key": action_xmlid,
                 "label": str(item.get("label") or ""),
-                "target": {
+                "target": dict(item.get("target") or {
                     "type": "action",
                     "action_xmlid": action_xmlid,
                     "action_id": action_id,
-                },
+                }),
             }
             for remediation_key in matched_keys:
                 rows[remediation_key].append(action)
@@ -1375,7 +1375,8 @@ def _material_domain(env, company) -> dict[str, Any]:
                 "satisfied": "当前企业已有有效材料档案。",
                 "missing": (
                     "当前企业已启用物资业务，但尚未建立材料档案，"
-                    "将影响后续采购、入库和领用。"
+                    "将影响后续采购、入库和领用；"
+                    "请由具备物资经办或物资管理角色的用户建立材料档案。"
                 ),
                 "not_applicable": (
                     "当前未启用物资业务，无需建立材料档案。"
@@ -1535,7 +1536,10 @@ def _finance_domain(env, company) -> dict[str, Any]:
             len(accounts),
             {
                 "satisfied": "当前公司已有可用会计科目。",
-                "missing": "当前公司尚无可用会计科目，无法形成记账基础。",
+                "missing": (
+                    "当前公司尚无可用会计科目，无法形成记账基础；"
+                    "请由具备会计账务办理资格的用户完成会计基础配置。"
+                ),
             },
             "account.account.company_id",
             action_key="account.chart",
@@ -1549,7 +1553,10 @@ def _finance_domain(env, company) -> dict[str, Any]:
             len(journals),
             {
                 "satisfied": "当前公司已有可用日记账。",
-                "missing": "当前公司尚无可用日记账，无法形成实际记账入口。",
+                "missing": (
+                    "当前公司尚无可用日记账，无法形成实际记账入口；"
+                    "请由具备会计账务办理资格的用户完成会计基础配置。"
+                ),
             },
             "account.journal.company_id",
             action_key="account.journal",
@@ -1703,6 +1710,21 @@ def _project_domain(env, company) -> dict[str, Any]:
         ("active", "=", True),
         ("project_id.active", "=", True),
     ])
+    project_model = env["project.project"].with_user(env.user)
+    can_read_projects = project_model.check_access_rights(
+        "read",
+        raise_exception=False,
+    )
+    visible_projects = (
+        project_model.search_count([("id", "in", projects.ids)])
+        if can_read_projects and projects
+        else 0
+    )
+    member_action_key = (
+        "project.member.permission"
+        if visible_projects
+        else ""
+    )
     facts = [
         _fact(
             "project_managers",
@@ -1797,14 +1819,14 @@ def _project_domain(env, company) -> dict[str, Any]:
                 "satisfied": "已有项目已配置项目成员数据范围。",
                 "missing": (
                     "已有项目尚未配置项目成员数据范围；"
-                    "需要按项目维护成员授权。"
+                    "需要由业务配置管理员在数据权限中维护项目成员授权。"
                 ),
                 "not_applicable": (
                     "当前尚无项目，暂不需要配置项目成员数据范围。"
                 ),
             },
             "sc.project.member.assignment.company_id/active",
-            action_key="project.member.permission",
+            action_key=member_action_key,
             observed_label="有效项目成员数据范围 %s 条" % len(
                 member_scopes
             ),

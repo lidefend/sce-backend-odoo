@@ -2,6 +2,8 @@
 import re
 import uuid
 
+from lxml import etree
+
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
@@ -45,6 +47,88 @@ class TestBoqVersionContract(TransactionCase):
             ["version_code"]
         )["version_code"]
         self.assertTrue(re.fullmatch(r"V1-\d{8}", version_code), version_code)
+
+    def test_boq_import_uses_purpose_and_keeps_internal_code_unique(self):
+        wizard = self.env["project.boq.import.wizard"].create(
+            {
+                "project_id": self.project.id,
+                "source_type": "contract",
+                "purpose": "目标成本测算",
+            }
+        )
+        self._version("V1-20261219")
+        version_code = wizard._next_available_version_code(
+            self.env["project.boq.version"],
+            "V1-20261219",
+        )
+        values = wizard._prepare_version_values(version_code)
+        self.assertEqual(version_code, "V1-20261219-2")
+        self.assertEqual(values["note"], "目标成本测算")
+        self.assertIn("目标成本测算", values["name"])
+
+    def test_cost_plan_accepts_validated_boq_without_publish_step(self):
+        version = self._version("IMPORTED-VALIDATED")
+        self._line(version, code="IMPORTED-VALIDATED-ITEM")
+        version.action_validate()
+        plan = self.env["project.cost.plan"].create(
+            {
+                "name": "已校验清单成本计划",
+                "project_id": self.project.id,
+                "boq_version_id": version.id,
+                "version_code": "IMPORTED-V1",
+            }
+        )
+        with self.assertRaisesRegex(UserError, "综合单价分析"):
+            plan.action_generate_from_boq()
+
+    def test_cost_plan_entry_offers_existing_boq_import(self):
+        view = etree.fromstring(self.env.ref(
+            "smart_construction_core.view_project_cost_plan_tree"
+        ).arch)
+        import_button = view.xpath(
+            "./header/button[@type='action'][@string='导入工程量清单']"
+        )
+        self.assertEqual(len(import_button), 1)
+        self.assertEqual(import_button[0].get("class"), "btn-primary")
+        import_action = self.env.ref(
+            "smart_construction_core.action_project_boq_import_wizard"
+        )
+        self.assertEqual(import_action.res_model, "project.boq.import.wizard")
+        self.assertEqual(import_action.target, "new")
+
+    def test_boq_import_wizard_keeps_native_field_identity_without_sheet(self):
+        parsed = self.env["app.view.parser"].parse_odoo_view(
+            "project.boq.import.wizard",
+            "form",
+        )
+        self.assertTrue(self.env["app.view.config"]._parsed_ok("form", parsed))
+
+        fields = {}
+
+        def collect(nodes):
+            for node in nodes or []:
+                if node.get("type") == "field":
+                    fields[node.get("name")] = node
+                collect(node.get("children"))
+
+        collect(parsed.get("layout"))
+        self.assertIn("state", fields)
+        self.assertIn("project_id", fields)
+        self.assertTrue(fields["state"].get("native_locator"))
+        self.assertGreaterEqual(fields["state"].get("occurrence_index", 0), 1)
+        self.assertIsInstance(fields["state"].get("source_position"), int)
+
+    def test_import_completion_uses_registered_boq_version_action(self):
+        version = self._version("IMPORT-ACTION")
+        action = self.env["project.boq.import.wizard"]._action_open_version_form(version)
+        registered = self.env.ref("smart_construction_core.action_project_boq_version")
+        form_view = self.env.ref("smart_construction_core.view_project_boq_version_form")
+        self.assertEqual(action["id"], registered.id)
+        self.assertEqual(action["res_model"], "project.boq.version")
+        self.assertEqual(action["res_id"], version.id)
+        self.assertEqual(action["view_mode"], "form")
+        self.assertEqual(action["views"], [(form_view.id, "form")])
+        self.assertEqual(action["target"], "current")
 
     def test_publish_supersede_restore_and_snapshot_immutability(self):
         first = self._version("V1")
@@ -453,6 +537,157 @@ class TestBoqVersionContract(TransactionCase):
         self.assertEqual(len(analysis["resource_lines"]), 2)
         self.assertEqual(analysis["resource_lines"][0]["budget_consumption"], 0.082)
         self.assertEqual(analysis["resource_lines"][1]["budget_unit_price"], 0.58)
+
+    def test_xls_header_detection_keeps_quota_labor_and_machine_columns(self):
+        class Sheet:
+            nrows = 7
+            ncols = 12
+            values = [
+                ["分部分项工程清单与计价表", "", "", "", "", "", "", "", "", "", "", ""],
+                ["工程名称：", "", "测试项目", "", "", "", "标段：", "", "", "", "", ""],
+                ["序号", "项目编码", "", "项目名称", "项目特征描述", "计量单位", "工程量", "金额（元）", "", "", "", ""],
+                ["", "", "", "", "", "", "", "综合单价", "合价", "其中", "", ""],
+                ["", "", "", "", "", "", "", "", "", "定额人工费", "定额机械费", "暂估价"],
+                ["", "", "", "0402 道路工程", "", "", "", "", "", "", "", ""],
+                ["1", "041001001001", "", "拆除砼路面", "", "m2", 10, 20, 200, 50, 30, ""],
+            ]
+
+            def cell_value(self, row, column):
+                return self.values[row][column]
+
+        wizard = self.env["project.boq.import.wizard"].create(
+            {"project_id": self.project.id, "version_code": "DIRECT-HEADER"}
+        )
+        headers, data_start, _header_row_idx = wizard._extract_xls_header(Sheet())
+        self.assertIn("定额人工费", headers[9])
+        self.assertIn("定额机械费", headers[10])
+        self.assertEqual(data_start, 5)
+
+    def test_direct_boq_summary_keeps_labor_machine_without_norm_engine(self):
+        wizard = self.env["project.boq.import.wizard"].create(
+            {"project_id": self.project.id, "version_code": "DIRECT-COMPONENTS"}
+        )
+        headers = [
+            "序号",
+            "项目编码",
+            "",
+            "项目名称",
+            "项目特征描述",
+            "计量单位",
+            "工程量",
+            "金额（元） - 综合单价",
+            "合价",
+            "其中 - 定额人工费",
+            "定额机械费",
+            "暂估价",
+        ]
+        col_map = wizard._prepare_col_map(headers)
+        self.assertEqual(col_map["direct_labor_amount"], 9)
+        self.assertEqual(col_map["direct_machine_amount"], 10)
+        rows, _created_uoms, skipped = wizard._build_rows_from_iter(
+            [["1", "041001001001", "", "拆除砼路面", "", "m2", 10, 20, 200, 50, 30, ""]],
+            col_map,
+            strict_numeric=False,
+            sheet_index=6,
+            sheet_name="F.1.1 分部分项工程清单计价表",
+            boq_category="boq",
+        )
+        self.assertEqual(skipped, 0)
+        analyses = wizard._extract_direct_analysis_payloads(
+            rows,
+            source_sheet_index=6,
+            source_sheet_name="F.1.1 分部分项工程清单计价表",
+            source_first_row=7,
+        )
+        self.assertEqual(len(analyses), 1)
+        analysis = analyses[0]
+        self.assertEqual(analysis["boq_code"], "041001001001")
+        self.assertEqual(analysis["source_component_basis"], "boq_summary")
+        self.assertEqual(analysis["source_labor_amount"], 50.0)
+        self.assertEqual(analysis["source_machine_amount"], 30.0)
+        self.assertEqual(analysis["norm_lines"], [])
+
+    def test_main_material_summary_keeps_quantity_and_source_price(self):
+        wizard = self.env["project.boq.import.wizard"].create(
+            {"project_id": self.project.id, "version_code": "MATERIAL-SUMMARY"}
+        )
+        headers = [
+            "序号",
+            "",
+            "名称、规格、型号",
+            "单位",
+            "数量",
+            "风险系数%",
+            "",
+            "基准单价(元)",
+            "投标单价(元)",
+            "发承包人确认单价(元)",
+            "备注",
+        ]
+        parsed = wizard._parse_material_summary_rows(
+            [["1", "", "水泥", "kg", 10, "", "", 3.5, 4.0, "", ""]],
+            headers,
+            source_sheet_index=11,
+            source_sheet_name="K.2 承包人提供主要材料和工程设备一览表",
+            source_first_row=4,
+        )
+        self.assertEqual(len(parsed), 1)
+        material = parsed[0]
+        self.assertEqual(material["name"], "水泥")
+        self.assertEqual(material["budget_consumption"], 10.0)
+        self.assertEqual(material["budget_unit_price"], 4.0)
+        self.assertEqual(material["budget_unit_amount"], 40.0)
+        self.assertEqual(material["source_price_basis"], "投标单价")
+        self.assertEqual(material["source_row"], 4)
+
+    def test_direct_boq_facts_generate_cost_plan_without_norm_catalog(self):
+        version = self._version("DIRECT-COST")
+        line = self._line(version, code="041001001001", price=20.0)
+        self.env["project.boq.analysis"].create(
+            {
+                "name": line.name,
+                "boq_line_id": line.id,
+                "uom_raw": "m2",
+                "source_quantity": 2.0,
+                "source_unit_price": 20.0,
+                "source_component_basis": "boq_summary",
+                "source_labor_amount": 6.0,
+                "source_machine_amount": 4.0,
+            }
+        )
+        material = self.env["project.boq.analysis.resource.line"].create(
+            {
+                "version_id": version.id,
+                "resource_type": "material",
+                "name": "水泥",
+                "unit_raw": "kg",
+                "budget_consumption": 10.0,
+                "budget_unit_price": 2.0,
+                "budget_unit_amount": 20.0,
+                "source_price_basis": "投标单价",
+            }
+        )
+        self.assertEqual(material.project_id, self.project)
+        version.action_validate()
+        plan = self.env["project.cost.plan"].create(
+            {
+                "name": "直接清单成本计划",
+                "project_id": self.project.id,
+                "boq_version_id": version.id,
+                "version_code": "DIRECT-V1",
+            }
+        )
+        plan.action_generate_from_boq()
+        self.assertEqual(plan.line_count, 3)
+        labor = plan.line_ids.filtered(lambda row: row.cost_type == "labor")
+        machine = plan.line_ids.filtered(lambda row: row.cost_type == "machine")
+        material_line = plan.line_ids.filtered(lambda row: row.cost_type == "material")
+        self.assertAlmostEqual(labor.budget_amount, 6.0)
+        self.assertAlmostEqual(machine.budget_amount, 4.0)
+        self.assertAlmostEqual(material_line.budget_amount, 20.0)
+        self.assertFalse(material_line.boq_line_id)
+        self.assertEqual(material_line.source_resource_line_id, material)
+        self.assertFalse(version.analysis_ids.norm_line_ids)
 
     def test_published_analysis_generates_editable_versioned_cost_plan(self):
         version = self._version("COST-PLAN-SOURCE")

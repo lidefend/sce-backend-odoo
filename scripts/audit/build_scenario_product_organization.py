@@ -443,10 +443,11 @@ SCENARIOS = [
         "construction.center.supply_chain",
         "把项目材料需求转为采购申请，完成询比价和采购依据确认。",
         ["pm", "operation_user", "business_full"],
-        ["启用中的项目", "合格供应商", "材料需求和成本控制"],
-        ["project.material.plan", "sc.material.purchase.request", "sc.material.rfq", "sc.material.acceptance"],
-        "形成材料计划、采购申请、询比价和采购验收依据。",
+        ["启用中的项目", "合格供应商", "材料档案", "材料需求和成本控制"],
+        ["sc.material.catalog", "project.material.plan", "sc.material.purchase.request", "sc.material.rfq", "sc.material.acceptance"],
+        "形成材料档案、材料计划、采购申请、询比价和采购验收依据。",
         [
+            page("smart_construction_core.menu_sc_material_catalog", "维护企业材料档案、规格型号以及库存和采购单位，为采购、库存和领用提供统一目录。", "先办"),
             page("smart_construction_core.menu_project_material_plan", "编制项目材料需求和进场计划。", "先办"),
             page("smart_construction_core.menu_sc_material_purchase_request", "把材料需求转为采购申请并提交审批。", "办理"),
             page("smart_construction_core.menu_sc_material_rfq", "向合格供应商询价并比较报价。", "并列"),
@@ -1281,11 +1282,11 @@ NEXT_OVERRIDES = {
 KNOWN_GAPS = [
     {
         "id": "GAP-01",
-        "status": "deferred_scene_responsibility",
-        "evidence": "原生菜单树存在 menu_sc_material_catalog，但 product_menu_source 未发布该入口；project.material.plan 在提交前强制要求 material_catalog_id。",
-        "issue": "已发布办理面缺少“材料档案”。",
-        "impact": "材料计划提交要求 material_catalog_id，但当前用户没有已发布的材料档案维护入口。",
-        "recommendation": "转场景职责专题：原子能力链已存在，但场景产品导航尚未纳入材料档案；由场景职责同步专题决定场景归属、顺序和发布口径，本 INIT 批次不关闭该场景缺口。",
+        "status": "resolved_published_material_catalog",
+        "evidence": "原生菜单 menu_sc_material_catalog、action_sc_material_product_template 与物资角色权限均已存在；product_menu_source 现已将材料档案发布为 released 入口。",
+        "issue": "已发布办理面曾缺少“材料档案”。",
+        "impact": "物资经办现在可从供应链与资源中心的材料管理进入材料档案并完成建档，材料计划所需的 material_catalog_id 已有正常来源。",
+        "recommendation": "复用现有原生菜单和动作，不新增页面或权限；由场景导航按已发布入口交付。",
         "affected_paths": "supply.procurement → supply.inventory → material.settlement",
     },
     {

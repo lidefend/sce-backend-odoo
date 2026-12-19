@@ -570,6 +570,18 @@ class TestSettlementFactConcurrencyV1(TransactionCase):
             env.flush_all()
             env["sc.settlement.order"].browse(ids["settlement"]).unlink()
             env["construction.contract"].browse(ids["contract"]).unlink()
+            # Settlement approval projects an immutable memorandum cost fact.
+            # This committed fixture owns that synthetic fact and must remove
+            # it before deleting the temporary project.
+            cursor.execute(
+                "DELETE FROM project_cost_ledger WHERE project_id = %s",
+                [ids["project"]],
+            )
+            cursor.execute(
+                "DELETE FROM project_cost_period WHERE project_id = %s",
+                [ids["project"]],
+            )
+            env.invalidate_all(flush=False)
             env["project.project"].browse(ids["project"]).unlink()
             env["res.partner"].browse(ids["partner"]).unlink()
             cursor.commit()
