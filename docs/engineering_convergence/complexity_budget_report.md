@@ -95,7 +95,7 @@ Generated from repository source files. This report is informational during the 
 | 1662 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
-| 1647 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
+| 1648 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1645 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |

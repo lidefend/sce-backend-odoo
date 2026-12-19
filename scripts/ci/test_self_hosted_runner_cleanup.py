@@ -72,7 +72,7 @@ class SelfHostedRunnerCleanupTest(unittest.TestCase):
         )
 
     def test_all_frontend_lifecycle_modes_are_explicit(self) -> None:
-        for mode in ("full", "standard", "owned_logic", "skip"):
+        for mode in ("full", "standard", "mainline_release", "owned_logic", "skip"):
             with self.subTest(mode=mode):
                 result = self.run_cleanup(mode)
                 self.assertEqual(result.returncode, 0, result.stderr)

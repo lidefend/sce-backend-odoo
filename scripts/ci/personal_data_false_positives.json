@@ -268,6 +268,20 @@
       "reason": "verified_github_actions_artifact_reference_in_release_evidence_documentation"
     },
     {
+      "rule_id": "PD002",
+      "path": "docs/ops/iterations/scene_publication_closeout_20261217.md",
+      "blob_id": "2a703a2fbc29332ec49a8dc35c5a560067c69945",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "reviewed_github_actions_run_and_artifact_ids_in_historical_release_documentation"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "docs/ops/iterations/scene_publication_closeout_20261217.md",
+      "blob_id": "6e375f29b42b702e8cf074d51938f6ca89a19597",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "reviewed_github_actions_run_and_artifact_ids_in_historical_release_documentation"
+    },
+    {
       "rule_id": "PD003",
       "path": "addons/smart_construction_core/tests/test_p0_ledger_gate.py",
       "blob_id": "1cd140f6014033d7b122fb88bd6cc3324f455012",
