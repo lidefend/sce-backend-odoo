@@ -501,7 +501,6 @@
         "config/p1_payment_request_capability_contract_v1.json",
         "config/product_menu_contract_v1.json",
         "config/product_scenario_organization_v1.json",
-        "contracts/registry/semantic.yaml",
         "scripts/contract/generate_semantic_registry.py"
       ],
       "risk": "standard",
@@ -629,6 +628,21 @@
       "control_plane": true,
       "tool_checks": [
         "verify.native_view.workflow_action_coverage"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "semantic_registry_declaration",
+      "patterns": [
+        "contracts/registry/semantic.yaml"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.semantic.registry.lint"
       ],
       "local_targeted": true
     },
