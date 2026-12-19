@@ -164,7 +164,6 @@
     },
     "selection": {
       "type": "array",
-      "minItems": 1,
       "items": {
         "type": "array",
         "prefixItems": [
@@ -181,6 +180,9 @@
         "minItems": 2,
         "maxItems": 2
       }
+    },
+    "selectionDynamic": {
+      "type": "boolean"
     },
     "domain": true,
     "domainExpression": true,
@@ -1085,9 +1087,50 @@
         ]
       },
       "then": {
-        "required": [
-          "selection"
+        "anyOf": [
+          {
+            "required": [
+              "selection"
+            ],
+            "properties": {
+              "selection": {
+                "minItems": 1
+              }
+            }
+          },
+          {
+            "required": [
+              "selectionDynamic"
+            ],
+            "properties": {
+              "selectionDynamic": {
+                "const": true
+              }
+            }
+          }
         ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "selectionDynamic": {
+            "const": true
+          }
+        },
+        "required": [
+          "selectionDynamic"
+        ]
+      },
+      "then": {
+        "required": [
+          "fieldType"
+        ],
+        "properties": {
+          "fieldType": {
+            "const": "selection"
+          }
+        }
       }
     },
     {

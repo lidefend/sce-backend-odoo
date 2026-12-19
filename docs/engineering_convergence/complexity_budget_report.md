@@ -232,10 +232,10 @@ Generated from repository source files. This report is informational during the 
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
+| 938 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 936 | Python source | `addons/smart_core/tests/test_platform_database_governance_orm.py` |
 | 934 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 930 | Python source | `scripts/ci/ci_risk_classifier.py` |
-| 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 920 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
