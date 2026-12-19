@@ -559,6 +559,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--policy", type=Path, default=POLICY_PATH)
     parser.add_argument("--local-hygiene", action="store_true")
+    parser.add_argument(
+        "--isolated-source",
+        action="store_true",
+        help=(
+            "Main-only release source clone; validate its ancestry and local "
+            "hygiene while the authoritative public scan owns exception liveness"
+        ),
+    )
     parser.add_argument("--trusted-base")
     parser.add_argument("--auto-trusted-base", action="store_true")
     parser.add_argument("--candidate-head", help="Exact clean, non-shallow PR HEAD; scan its entire ancestry only")
@@ -579,6 +587,18 @@ def assert_candidate_identity(root: Path, expected: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     root = args.root.resolve()
+    if args.isolated_source and (
+        not args.local_hygiene
+        or args.candidate_head
+        or args.trusted_base
+        or args.auto_trusted_base
+    ):
+        print(
+            "[repository_clean_history_guard] DENY isolated-source: "
+            "requires --local-hygiene without candidate or trusted-base modes",
+            file=sys.stderr,
+        )
+        return 2
     if args.candidate_head is not None:
         try:
             if args.trusted_base or args.auto_trusted_base or args.local_hygiene:
@@ -724,16 +744,17 @@ def main(argv: list[str] | None = None) -> int:
             maximum = int(rules.get("maximum_blob_bytes", 0))
             reachable = {(oid, path) for oid, path, size in metadata if maximum and size > maximum}
             used_oversized_exceptions.update(row for row in unused if (row[2], row[1]) in reachable)
-        for _rule_id, path, object_id, _classification in sorted(
-            oversized_exceptions - used_oversized_exceptions
-        ):
-            errors.add(
-                Finding(
-                    "RH021",
-                    f"{path}@{object_id[:12]}",
-                    "STALE_OVERSIZED_BLOB_EXCEPTION",
+        if not args.isolated_source:
+            for _rule_id, path, object_id, _classification in sorted(
+                oversized_exceptions - used_oversized_exceptions
+            ):
+                errors.add(
+                    Finding(
+                        "RH021",
+                        f"{path}@{object_id[:12]}",
+                        "STALE_OVERSIZED_BLOB_EXCEPTION",
+                    )
                 )
-            )
 
     hygiene = {
         "reflog_only": 0,
@@ -773,6 +794,7 @@ def main(argv: list[str] | None = None) -> int:
         f"stale_remote_refs={hygiene['stale_remote_refs']} sensitive_values_recorded=false"
         f" oversized_exceptions={len(used_oversized_exceptions)}"
         f" scanned_blobs={len(blob_groups)} scan_workers={scan_workers}"
+        f" isolated_source={str(args.isolated_source).lower()}"
     )
     return 0
 
