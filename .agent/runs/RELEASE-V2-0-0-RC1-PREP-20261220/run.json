@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "id": "RELEASE-V2-0-0-RC1-PREP-20261220",
+  "goal": ".agent/goals/RELEASE-V2-0-0-RC1-PREP-20261220.yaml",
+  "record": "docs/ops/iterations/release_v2_0_0_rc1_version_20261220.md",
+  "branch": "release/v2.0.0-rc1-version-20261220",
+  "baseline_sha": "130f3cd425633ce58d55258c72232217822a3efa",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/RELEASE-V2-0-0-RC1-PREP-20261220.yaml",
+    ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json",
+    "VERSION",
+    "docs/contract/snapshots/system_init_intent_admin.json",
+    "docs/ops/iterations/release_v2_0_0_rc1_version_20261220.md",
+    "scripts/release/test_product_release.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing release contract unit tests; no registry, tag, Release or deployment mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.release.version",
+      "reason": "VERSION is consumed by the release candidate, publication and production release-set contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<final-main-sha>",
+      "reason": "After protected merge, the release identity must pass exact-main release qualification before candidate construction."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Only release identity metadata changes; product contract targets are not affected."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_release_version": {
+      "target": "verify.product.release.version",
+      "inputs": [
+        "VERSION",
+        "docs/contract/snapshots/system_init_intent_admin.json",
+        "scripts/release/release_candidate.py",
+        "scripts/release/release_publication.py",
+        "scripts/release/product_release.py",
+        "scripts/release/test_product_release.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish this exact release-identity candidate through one protected PR, wait for all four exact-head checks, merge, qualify the resulting exact main, then build the immutable candidate without publishing or deploying."
+}

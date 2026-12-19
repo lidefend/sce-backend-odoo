@@ -385,6 +385,7 @@
     "audit/scene-first-release-draft-20261217": ".agent/runs/SCENE-FIRST-RELEASE-DRAFT-20261217/run.json",
     "fix/close-02-clean-entry-20261218": ".agent/runs/CLOSE-02-CLEAN-ENTRY-20261218/run.json",
     "fix/close-03-enterprise-initialization-user-acceptance-20261218": ".agent/runs/CLOSE-03-INTEGRATION-20261219/run.json",
-    "fix/main-release-qualification-gates-20261220": ".agent/runs/MAIN-RELEASE-QUALIFICATION-GATES-20261220/run.json"
+    "fix/main-release-qualification-gates-20261220": ".agent/runs/MAIN-RELEASE-QUALIFICATION-GATES-20261220/run.json",
+    "release/v2.0.0-rc1-version-20261220": ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json"
   }
 }
