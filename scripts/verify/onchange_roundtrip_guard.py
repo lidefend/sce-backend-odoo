@@ -36,7 +36,7 @@ def main() -> int:
         'class ApiOnchangeHandler(BaseIntentHandler):',
         'INTENT_TYPE = "api.onchange"',
         'env_model.onchange(',
-        'native_input if authority else values, applied_fields, fields_spec',
+        'native_input, applied_fields, fields_spec',
         '"patch": patch',
         '"modifiers_patch": modifiers_patch',
     ]
