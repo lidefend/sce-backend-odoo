@@ -103,6 +103,7 @@
     "remaining_days",
     "many2many_avatar_user",
     "subtasks_one2many",
+    "section_and_note_one2many",
         "list_activity",
         "res_partner_many2one",
         "field_partner_autocomplete",
