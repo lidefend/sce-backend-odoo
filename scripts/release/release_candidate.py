@@ -792,6 +792,7 @@ def main() -> int:
                 [
                     "make",
                     "--no-print-directory",
+                    "RELEASE_SOURCE_ISOLATED=1",
                     "release.candidate.build",
                     f"SOURCE_SHA={source_sha}",
                     f"CANDIDATE_ARTIFACTS={artifacts}",
