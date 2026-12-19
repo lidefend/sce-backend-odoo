@@ -236,9 +236,9 @@ Generated from repository source files. This report is informational during the 
 | 934 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 930 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
+| 920 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
-| 916 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 914 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |

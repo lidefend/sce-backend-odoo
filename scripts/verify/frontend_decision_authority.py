@@ -410,6 +410,10 @@ AUTHORITY: dict[str, dict] = {
         "R4_business_state_literal|requires_draft_values|"
         "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts"
     ): _derived("docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:539"),
+    (
+        "R4_business_state_literal|independent|"
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts"
+    ): _derived("docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:571"),
     # --- R4: chatter activity status consumed from the contract ---
     (
         "R4_business_state_literal|pending|"

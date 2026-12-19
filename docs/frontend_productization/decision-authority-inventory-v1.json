@@ -1460,9 +1460,9 @@
         319
       ],
       "occurrences": 1,
-      "classification": "unclassified",
-      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
-      "ownerLayer": "unresolved"
+      "classification": "contract-derived",
+      "evidence": "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:571",
+      "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
       "decisionKey": "R4_business_state_literal|requires_draft_values|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
@@ -1931,12 +1931,11 @@
       "R4_business_state_literal": 132
     },
     "byClassification": {
-      "contract-derived": 81,
-      "excluded-render-interaction": 84,
-      "unclassified": 1
+      "contract-derived": 82,
+      "excluded-render-interaction": 84
     },
-    "unclassified": 1,
-    "contractDerived": 81,
+    "unclassified": 0,
+    "contractDerived": 82,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 84
