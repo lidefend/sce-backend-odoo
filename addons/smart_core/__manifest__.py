@@ -28,6 +28,7 @@
         "data/sc_subscription_default.xml",
         "data/ui_base_contract_asset_cron.xml",
         "data/contract_slo_retention_cron.xml",
+        "data/platform_database_provision_cron.xml",
         "views/platform_company_access_views.xml",
         "views/ui_menu_config_policy_views.xml",
         "views/group_authority_reconciliation_views.xml",

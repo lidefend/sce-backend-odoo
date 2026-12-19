@@ -20,6 +20,9 @@ from ..security.namespace_errors import (
     UnknownNamespace,
 )
 from ..security.platform_admin import user_is_platform_control_admin, user_is_security_admin
+from ..security.database_governance import (
+    PLATFORM_DATABASE_PROVISION_JOB_TYPE,
+)
 
 NAMESPACE_ID_PATTERN = re.compile(r"^ns_[0-9a-f]{12}$")
 ALIAS_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -103,6 +106,39 @@ class ScPlatformNamespace(models.Model):
         compute="_compute_database_facts",
         readonly=True,
     )
+    provisioning_job_id = fields.Many2one(
+        "sc.ops.job",
+        string="建库任务",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
+    provisioning_status = fields.Selection(
+        [
+            ("queued", "排队中"),
+            ("running", "执行中"),
+            ("done", "已完成"),
+            ("failed", "失败"),
+            ("canceled", "已取消"),
+        ],
+        string="建库状态",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
+    provisioning_progress = fields.Integer(
+        string="建库进度",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
+    provisioning_stage = fields.Char(
+        string="建库阶段",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
+    provisioning_message = fields.Char(
+        string="进度说明",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
     can_provision_database = fields.Boolean(compute="_compute_database_facts")
     can_activate = fields.Boolean(compute="_compute_database_facts")
     can_suspend = fields.Boolean(compute="_compute_database_facts")
@@ -126,18 +162,28 @@ class ScPlatformNamespace(models.Model):
     @api.depends("database_name", "lifecycle_state")
     def _compute_database_facts(self):
         Registration = self.env["sc.platform.database.registration"].sudo()
+        Job = self.env["sc.ops.job"].sudo()
         for record in self:
             registration = Registration.search(
                 [("db_name", "=", record.database_name)],
                 limit=1,
             )
+            job = Job.search([
+                ("namespace_id", "=", record.id),
+                ("job_type", "=", PLATFORM_DATABASE_PROVISION_JOB_TYPE),
+            ], order="id desc", limit=1)
             state = registration.lifecycle_state if registration else ""
             record.database_lifecycle_state = state or False
             record.database_last_operation = registration.last_operation if registration else ""
             record.database_last_operation_at = (
                 registration.last_operation_at if registration else False
             )
-            record.can_provision_database = state == "declared"
+            record.provisioning_job_id = job
+            record.provisioning_status = job.status if job else False
+            record.provisioning_progress = job.progress if job else 0
+            record.provisioning_stage = job.current_stage if job else ""
+            record.provisioning_message = job.status_message if job else ""
+            record.can_provision_database = state == "declared" and not job
             record.can_activate = state == "provisioned"
             record.can_suspend = state == "active"
             record.can_resume = state == "suspended"
@@ -234,6 +280,16 @@ class ScPlatformNamespace(models.Model):
         result = action.read()[0]
         result["context"] = {"default_namespace_id": self.id}
         return result
+
+    def action_open_provisioning_job(self):
+        self.ensure_one()
+        job = self.env["sc.ops.job"].sudo().search([
+            ("namespace_id", "=", self.id),
+            ("job_type", "=", PLATFORM_DATABASE_PROVISION_JOB_TYPE),
+        ], order="id desc", limit=1)
+        if not job:
+            raise UserError("当前租户尚未提交建库任务。")
+        return job.action_refresh_platform_database_provision()
 
     def action_provision_database(self):
         self._apply_database_operation("provision")

@@ -116,7 +116,7 @@
       "literal": "ui.contract.v2",
       "path": "frontend/apps/web/src/app/contracts/v2/client.ts",
       "lines": [
-        130
+        134
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -663,8 +663,8 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
       "lines": [
-        217,
-        233
+        218,
+        234
       ],
       "occurrences": 2,
       "classification": "contract-derived",
@@ -677,7 +677,7 @@
       "literal": "unsupported",
       "path": "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
       "lines": [
-        213
+        214
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1452,12 +1452,25 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|independent|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "independent",
+      "path": "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+      "lines": [
+        319
+      ],
+      "occurrences": 1,
+      "classification": "unclassified",
+      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
+      "ownerLayer": "unresolved"
+    },
+    {
       "decisionKey": "R4_business_state_literal|requires_draft_values|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
       "rule": "R4_business_state_literal",
       "literal": "requires_draft_values",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
       "lines": [
-        298
+        325
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1910,18 +1923,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 165,
-    "distinctDecisions": 131,
+    "totalFindings": 166,
+    "distinctDecisions": 132,
     "byRule": {
       "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 131
+      "R4_business_state_literal": 132
     },
     "byClassification": {
       "contract-derived": 81,
-      "excluded-render-interaction": 84
+      "excluded-render-interaction": 84,
+      "unclassified": 1
     },
-    "unclassified": 0,
+    "unclassified": 1,
     "contractDerived": 81,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,

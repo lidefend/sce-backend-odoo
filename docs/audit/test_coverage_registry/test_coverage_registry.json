@@ -6,9 +6,9 @@
     "gated": 5,
     "on_demand": 124,
     "unwired": 124,
-    "odoo_tag_declarations": 503,
+    "odoo_tag_declarations": 505,
     "gated_declarations": 111,
-    "uncovered_declarations": 392,
+    "uncovered_declarations": 394,
     "ci_unit_scripts": 32,
     "ci_unit_scripts_wired": 32,
     "ci_unit_scripts_unwired": 0
@@ -185,7 +185,7 @@
       "group": "sc_regression",
       "status": "unwired",
       "kind": "odoo_tag",
-      "declarations": 21,
+      "declarations": 22,
       "files": [
         "addons/sc_norm_engine/tests/test_boq_norm_link.py",
         "addons/smart_construction_core/tests/test_boq_version_contract.py",
@@ -303,7 +303,7 @@
       "group": "contract",
       "status": "unwired",
       "kind": "odoo_tag",
-      "declarations": 8,
+      "declarations": 9,
       "files": [
         "addons/smart_construction_core/tests/test_contract_center.py"
       ],
