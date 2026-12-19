@@ -1985,6 +1985,66 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             "/tree[1]/header[1]/button[1]",
         )
 
+    def test_tree_header_window_action_does_not_require_record_selection(self):
+        parser = _NativeTreeFormFixtureParser()
+        tree = _FixtureElement(ET.fromstring(
+            '<tree><header>'
+            '<button name="607" string="导入工程量清单" type="action"/>'
+            '<button name="action_export" string="导出" type="object"/>'
+            '</header></tree>'
+        ))
+        buttons = list(list(tree)[0])
+        window_action = parser._button_to_action(buttons[0], level="toolbar")
+        record_action = parser._button_to_action(buttons[1], level="toolbar")
+
+        self.assertEqual(window_action["selection"], "none")
+        self.assertEqual(window_action["level"], "toolbar")
+        self.assertEqual(record_action["selection"], "multi")
+        self.assertEqual(record_action["level"], "toolbar")
+
+    def test_tree_header_window_action_projects_as_navigation(self):
+        source = {
+            "model": "project.cost.plan",
+            "view_type": "tree",
+            "head": {"title": "成本计划"},
+            "fields": {"name": {"name": "name", "type": "char", "string": "名称"}},
+            "views": {
+                "tree": {
+                    "columns": ["name"],
+                    "header_buttons": [{
+                        "key": "607",
+                        "name": "607",
+                        "label": "导入工程量清单",
+                        "kind": "open",
+                        "level": "toolbar",
+                        "selection": "none",
+                        "execution_scope": "record",
+                        "source_widget_id": "page.header",
+                        "payload": {"method": "607", "type": "action"},
+                        "native_identity": {
+                            "nativeLocator": "/tree[1]/header[1]/button[1]",
+                            "projectionRegion": "header_buttons",
+                        },
+                    }],
+                },
+            },
+        }
+
+        full = assembler.assemble_unified_page_contract_v2(
+            source,
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.web.tree.header.navigation",
+        )
+        action_rule = full["actionContract"]["actionRuleList"][0]
+        self.assertEqual(action_rule["selection"], "none")
+        self.assertEqual(action_rule["executionScope"], "navigation")
+        self.assertEqual(action_rule["button"], {"name": "607", "type": "action"})
+        self.assertEqual(
+            action_rule["sourceChannel"],
+            "native_tree_toolbar_action",
+        )
+
     def test_authoritative_stat_button_reaches_action_contract_once(self):
         parser = _NativeTreeFormFixtureParser()
         fields = {"name": {"name": "name", "type": "char", "string": "Name"}}

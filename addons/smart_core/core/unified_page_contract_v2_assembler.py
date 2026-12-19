@@ -1479,7 +1479,9 @@ def _strict_field_descriptor(
     *,
     currency_digits_by_field: dict[str, list[int]] | None = None,
     model_name: str = "",
+    dynamic_selection_fields: set[str] | None = None,
 ) -> dict[str, Any] | None:
+    dynamic_selection_fields = dynamic_selection_fields or set()
     legacy = _dict(widget.get("fieldDescriptor"))
     config = _dict(widget.get("componentConfig"))
     if not legacy:
@@ -1596,6 +1598,13 @@ def _strict_field_descriptor(
                 pairs.append([_text(key), _text(label)])
         if pairs:
             descriptor["selection"] = pairs
+    if (
+        field_type == "selection"
+        and field_code in dynamic_selection_fields
+        and not descriptor.get("selection")
+    ):
+        descriptor["selection"] = []
+        descriptor["selectionDynamic"] = True
     if isinstance(digits, list) and len(digits) == 2:
         descriptor["digits"] = digits
     if currency_field:
@@ -1654,6 +1663,21 @@ def _upgrade_contract_v2_field_descriptors(
     model_name = _text(page_info.get("model"))
     record_id = _positive_int(main_data.get("id"), 0)
     monetary_field_codes: set[str] = set()
+    dynamic_selection_fields: set[str] = set()
+    if env is not None and model_name:
+        try:
+            model = env[model_name]
+            for field_name, field_obj in getattr(model, "_fields", {}).items():
+                if getattr(field_obj, "type", None) != "selection":
+                    continue
+                raw_selection = getattr(field_obj, "selection", None)
+                if callable(raw_selection) or (
+                    isinstance(raw_selection, str)
+                    and callable(getattr(model, raw_selection, None))
+                ):
+                    dynamic_selection_fields.add(field_name)
+        except Exception:
+            dynamic_selection_fields = set()
 
     def collect_currency_fields(rows: list[Any]) -> None:
         for row in rows:
@@ -1695,6 +1719,7 @@ def _upgrade_contract_v2_field_descriptors(
                     widget,
                     currency_digits_by_field=currency_digits_by_field,
                     model_name=model_name,
+                    dynamic_selection_fields=dynamic_selection_fields,
                 )
                 if strict:
                     widget["fieldDescriptor"] = strict
@@ -8162,6 +8187,10 @@ def _append_ui_contract_tree_header_actions(
         )
         if not method:
             raise ValueError("NATIVE_TREE_HEADER_ACTION_IDENTITY_MISSING")
+        button_type = _text(
+            payload.get("type") or _dict(row.get("button")).get("type"),
+            "object",
+        ).lower()
         rows.append({
             **row,
             "key": method,
@@ -8169,10 +8198,15 @@ def _append_ui_contract_tree_header_actions(
             "button": {
                 **_dict(row.get("button")),
                 "name": method,
-                "type": _text(payload.get("type"), "object"),
+                "type": button_type,
             },
             "trigger": "click",
             "target_scope": "page",
+            "execution_scope": (
+                "navigation"
+                if button_type in {"action", "url"}
+                else row.get("execution_scope")
+            ),
             "source_widget_id": "page.header",
             "source_channel": "native_tree_toolbar_action",
         })

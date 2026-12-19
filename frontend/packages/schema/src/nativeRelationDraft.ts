@@ -6,8 +6,31 @@ export const relationDraftRequired = 'RELATION_DRAFT_CONTEXT_REQUIRED';
 export const relationSavedParentMessage = '此关系操作需要已保存的父记录，请先保存表单。';
 export const relationDraftInputMessage = '请先填写关联所需的父记录字段，再查询候选。';
 
-type RelationDraftPolicy = { status: 'saved_parent' | 'independent' | 'requires_saved_parent' | 'unresolved' }
-  | { status: 'requires_draft_values'; parentField: string; targetField: string };
+type RelationDraftDefaults = Record<string, string | number | boolean>;
+type RelationDraftPolicy = {
+  status: 'saved_parent' | 'independent' | 'requires_saved_parent' | 'unresolved';
+  defaults?: RelationDraftDefaults;
+}
+  | { status: 'requires_draft_values'; parentField: string; targetField: string; defaults?: RelationDraftDefaults };
+
+function readDraftDefaults(raw: unknown): RelationDraftDefaults | undefined {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('关系操作缺少有效的草稿默认值声明。');
+  }
+  const output: RelationDraftDefaults = {};
+  for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[a-zA-Z_]\w*$/.test(name)
+      || !['string', 'number', 'boolean'].includes(typeof value)) {
+      throw new Error('关系操作缺少有效的草稿默认值声明。');
+    }
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      throw new Error('关系操作缺少有效的草稿默认值声明。');
+    }
+    output[name] = value as string | number | boolean;
+  }
+  return output;
+}
 
 export function readRelationDraftPolicy(raw: unknown, operation: 'candidate_query' | 'quick_create'): RelationDraftPolicy | undefined {
   const declaration = object(raw)[operation];
@@ -15,17 +38,27 @@ export function readRelationDraftPolicy(raw: unknown, operation: 'candidate_quer
   const policy = object(declaration);
   const status = policy.dependency_status;
   const binding = object(policy.draft_input);
-  if (policy.parent_field_authority !== 'saved_record' || policy.dependency_required_code !== relationDraftRequired) {
+  const defaults = readDraftDefaults(policy.draft_defaults);
+  if (
+    !['saved_record', 'draft_record_defaults'].includes(String(policy.parent_field_authority))
+    || policy.dependency_required_code !== relationDraftRequired
+  ) {
     throw new Error('关系操作缺少有效的父记录依赖声明。');
   }
   if (status === 'requires_draft_values' && operation === 'candidate_query' && policy.accepts_draft_values === true
     && binding.carrier === 'domain' && binding.operator === '='
     && typeof binding.parent_field === 'string' && /^[a-zA-Z_]\w*$/.test(binding.parent_field)
     && typeof binding.target_field === 'string' && /^[a-zA-Z_]\w*$/.test(binding.target_field)) {
-    return { status, parentField: binding.parent_field, targetField: binding.target_field };
+    return {
+      status, parentField: binding.parent_field, targetField: binding.target_field,
+      ...(defaults ? { defaults } : {}),
+    };
   }
   if ((status === 'saved_parent' || status === 'independent' || status === 'requires_saved_parent' || status === 'unresolved')
-    && policy.accepts_draft_values === false && policy.draft_input === undefined) return { status };
+    && policy.accepts_draft_values === false && policy.draft_input === undefined
+    && (status !== 'independent' || policy.parent_field_authority === 'saved_record' || defaults)) {
+    return { status, ...(defaults ? { defaults } : {}) };
+  }
   throw new Error('关系操作缺少有效的父记录依赖声明。');
 }
 

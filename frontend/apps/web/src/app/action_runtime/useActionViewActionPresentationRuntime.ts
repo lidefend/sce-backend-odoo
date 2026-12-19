@@ -59,7 +59,8 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
     const intent = String(action.intent || '').trim();
     const target = action.target && typeof action.target === 'object' && !Array.isArray(action.target) ? action.target : {};
     const button = action.button && typeof action.button === 'object' && !Array.isArray(action.button) ? action.button : {};
-    const isOpen = intent === 'ui.contract';
+    const executionScope = String(action.executionScope || '').trim();
+    const isOpen = intent === 'ui.contract' || executionScope === 'navigation';
     const sourceChannel = String(action.sourceChannel || '').trim();
     const declaredSelection = action.selection;
     const rowButton = sourceChannel === 'native_tree_row_action' && action.executionScope === 'record'
@@ -103,7 +104,7 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
       refresh_policy: action.refreshPolicy ?? projectionRefreshPolicyForMode(action.refreshMode),
       target_model: String(target.model || '').trim(),
       selection: declaredSelection || (action.executionScope === 'recordset' ? 'multi' : 'none'),
-      execution_scope: action.executionScope,
+      execution_scope: executionScope,
       unified_page_contract_v2_action_id: action.actionId,
       unified_page_contract_v2_backend_identity: action.backendIdentity,
       unified_page_contract_v2_source_widget_id: action.sourceWidgetId,

@@ -81,6 +81,9 @@ native_widgets:
   subtasks_one2many:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  section_and_note_one2many:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
   name_with_subtask_count:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK

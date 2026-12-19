@@ -34,6 +34,7 @@ export function useFormActionRuntime(params: {
   confirmActionSafety: (action: ContractAction) => Promise<boolean>;
   currentQuery: () => LocationQueryRaw;
   ensureSavedBeforeRecordAction: () => Promise<boolean>;
+  invalidateRecordContractCache?: () => void;
   errorMessage: Ref<string>;
   executeSceneMutation: (input: SceneMutationInput) => Promise<unknown>;
   executeRecordButton?: typeof executeButton;
@@ -185,6 +186,7 @@ export function useFormActionRuntime(params: {
           params.submissionFeedback.value = { kind: 'error', message: feedback.message };
           return;
         }
+        params.invalidateRecordContractCache?.();
         committed = true;
         const result = response?.result;
         const navigation = await params.navigateActionResponseResult(result, owner);

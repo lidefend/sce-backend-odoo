@@ -427,6 +427,7 @@ import {
   resolveContractV2WorkflowContract,
   loadActionContractV2,
   loadModelContractV2,
+  clearContractV2Cache,
   type ContractV2NormalizedStore,
 } from '../app/contracts/v2';
 import type { ContractV2ActionRule } from '../app/contracts/v2/types';
@@ -1446,6 +1447,7 @@ const {
   confirmActionSafety: (action) => confirmActionSafety(action),
   currentQuery: () => route.query,
   ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(),
+  invalidateRecordContractCache: clearContractV2Cache,
   errorMessage,
   executeSceneMutation: (input) => executeSceneMutation(input),
   modelName: () => model.value,

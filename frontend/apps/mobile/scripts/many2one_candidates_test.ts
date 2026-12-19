@@ -67,6 +67,42 @@ test('sends only the declared candidate draft binding and rejects missing or con
     scope, () => 41, '', 0, source), /先填写/);
 });
 
+test('uses server-declared draft defaults instead of requiring a saved parent', () => {
+  const raw = "[('company_id', '=', company_id)]";
+  const candidate = {
+    ...field,
+    relationContextSource: { ...reference, record_id: 0 },
+    descriptorDomain: raw,
+    runtimeDomain: [],
+    domainExpression: {
+      version: 1, raw, dependencies: ['company_id'],
+      tree: {
+        kind: 'sequence',
+        items: [{
+          kind: 'tuple',
+          items: [
+            { kind: 'literal', value: 'company_id' },
+            { kind: 'literal', value: '=' },
+            { kind: 'field', name: 'company_id' },
+          ],
+        }],
+      },
+    },
+    relationDraftPolicy: { candidate_query: {
+      parent_field_authority: 'draft_record_defaults',
+      dependency_status: 'independent',
+      dependency_required_code: 'RELATION_DRAFT_CONTEXT_REQUIRED',
+      accepts_draft_values: false,
+      draft_defaults: { company_id: 9 },
+    } },
+  };
+  const params = relationCandidateParams(
+    candidate, { ...scope, context: { allowed_company_ids: [9] } },
+    () => undefined, '', 0, { ...parent, id: 0 },
+  );
+  assert.deepEqual(params.domain.at(-1), ['company_id', '=', 9]);
+});
+
 test('indexes duplicate mobile fields by canonical occurrence and blocks aliases', () => {
   const first = { ...field, widgetId: 'customer-1', nativeOccurrence: { nativeLocator: reference.locator }, relationContextSource: reference };
   const locator = '/form[1]/sheet[1]/group[2]/field[1]';

@@ -97,7 +97,7 @@ const emit = defineEmits<{
   blur: [value: string, event: FocusEvent];
   keydown: [event: KeyboardEvent];
   keyup: [event: KeyboardEvent];
-  'popup-visible-change': [event: { visible: boolean; trigger: string }, nativeEvent: Event];
+  'popup-visible-change': [event: { visible: boolean; trigger: string }, nativeEvent?: Event];
 }>();
 const selectRef = ref<{ focus?: () => void; $el?: HTMLElement } | null>(null);
 let lastSearchValue: string | undefined;
@@ -157,10 +157,11 @@ function onSearch(value: unknown, context?: unknown) {
 }
 
 function onPopupVisibleChange(visible: unknown, context?: { trigger?: string; e?: Event }) {
-  const event = resolvePrimitiveNativeEvent(context);
-  if (event instanceof Event) {
-    emit('popup-visible-change', selectPopupVisibilityEvent(visible, context?.trigger), event);
-  }
+  emit(
+    'popup-visible-change',
+    selectPopupVisibilityEvent(visible, context?.trigger),
+    resolvePrimitiveNativeEvent(context),
+  );
 }
 
 function onFocus(context: { value: unknown; e: FocusEvent | KeyboardEvent }) {

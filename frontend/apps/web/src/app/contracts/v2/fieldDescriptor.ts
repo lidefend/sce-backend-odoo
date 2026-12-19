@@ -49,6 +49,7 @@ const OPTIONAL_KEYS = [
   'relationField',
   'referenceModelField',
   'selection',
+  'selectionDynamic',
   'domain',
   'domainExpression',
   'context',
@@ -258,11 +259,13 @@ function decodeSelection(
   value: unknown,
   path: string,
   issues: FieldDescriptorDecodeIssue[],
+  allowEmpty = false,
 ): Array<[string, string]> | undefined {
-  if (!Array.isArray(value) || value.length === 0) {
+  if (!Array.isArray(value) || (!allowEmpty && value.length === 0)) {
     push(issues, path, 'FIELD_DESCRIPTOR_CONDITIONAL_REQUIRED', 'selection must be a non-empty key/label list');
     return undefined;
   }
+  if (value.length === 0) return [];
   const out: Array<[string, string]> = [];
   value.forEach((item, index) => {
     if (!Array.isArray(item) || item.length !== 2 || !text(item[0]) || !text(item[1])) {
@@ -631,6 +634,7 @@ export function decodeContractV2FieldDescriptor(
   const readonly = decodeOptionalBoolean(raw, 'readonly', path, issues);
   const invisible = decodeOptionalBoolean(raw, 'invisible', path, issues);
   const technical = decodeOptionalBoolean(raw, 'technical', path, issues);
+  const selectionDynamic = decodeOptionalBoolean(raw, 'selectionDynamic', path, issues);
   const relation = decodeOptionalText(raw, 'relation', path, issues) || '';
   const relationField = decodeOptionalText(raw, 'relationField', path, issues);
   const referenceModelField = decodeOptionalText(raw, 'referenceModelField', path, issues);
@@ -672,7 +676,7 @@ export function decodeContractV2FieldDescriptor(
   const digits = raw.digits === undefined ? undefined : decodeDigits(raw.digits, `${path}.digits`, issues);
   const selection = raw.selection === undefined
     ? undefined
-    : decodeSelection(raw.selection, `${path}.selection`, issues);
+    : decodeSelection(raw.selection, `${path}.selection`, issues, selectionDynamic === true);
   const unit = raw.unit === undefined ? undefined : decodeUnit(raw.unit, `${path}.unit`, issues);
   const temporal = raw.temporal === undefined ? undefined : decodeTemporal(raw.temporal, `${path}.temporal`, issues);
   const formStructureRole = raw.formStructureRole === undefined
@@ -743,7 +747,7 @@ export function decodeContractV2FieldDescriptor(
   if (relation !== 'ir.attachment' && raw.attachmentRole !== undefined) {
     push(issues, path, 'FIELD_DESCRIPTOR_SEMANTIC_MISMATCH', 'attachmentRole is only valid for ir.attachment');
   }
-  if (fieldType === 'selection' && !selection) {
+  if (fieldType === 'selection' && !selection && !selectionDynamic) {
     push(issues, path, 'FIELD_DESCRIPTOR_CONDITIONAL_REQUIRED', 'selection fieldType requires selection pairs');
   }
   if (issues.length || !widgetResolution) {
@@ -765,6 +769,7 @@ export function decodeContractV2FieldDescriptor(
     ...(relationField ? { relationField } : {}),
     ...(referenceModelField ? { referenceModelField } : {}),
     ...(selection ? { selection } : {}),
+    ...(selectionDynamic !== undefined ? { selectionDynamic } : {}),
     ...(raw.domain !== undefined ? { domain: raw.domain } : {}),
     ...(raw.domainExpression !== undefined ? { domainExpression: raw.domainExpression } : {}),
     ...(raw.context !== undefined ? { context: raw.context } : {}),

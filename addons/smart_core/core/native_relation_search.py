@@ -387,6 +387,21 @@ def _load_source(handler, source, target_model, params, context):
             if type(action) is not int or action < 1 or type(menu) is not int or menu < 0:
                 raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
             query.update(action_id=action, menu_id=menu, scene_key=native_relation_scene_key(handler.env, action, menu))
+            native_action = handler.env["ir.actions.act_window"].sudo().browse(action).exists()
+            requested_view = native_source.get("view_id")
+            if native_action and requested_view:
+                action_view_ids = {
+                    int(row[0])
+                    for row in native_action.views
+                    if row and row[0]
+                }
+                if int(requested_view) not in action_view_ids:
+                    # Odoo may resolve the effective form from the action's
+                    # view_mode when the action binds no explicit form ID.
+                    # Replaying that effective view as an explicit override
+                    # would be rejected; omit it and let the same action
+                    # resolve the view, then verify the returned source below.
+                    query.pop("view_id", None)
     result = handler.execute_intent("ui.contract.v2", payload={"params": query}, context=context)
     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
     if isinstance(envelope, dict) and envelope.get("ok") is True:

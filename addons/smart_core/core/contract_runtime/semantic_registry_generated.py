@@ -144,6 +144,7 @@ NATIVE_WIDGET_STATUS = {
     'relation': {'status': 'ready', 'reasonCode': ''},
     'remaining_days': {'status': 'fallback', 'reasonCode': 'NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK'},
     'res_partner_many2one': {'status': 'fallback', 'reasonCode': 'NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK'},
+    'section_and_note_one2many': {'status': 'fallback', 'reasonCode': 'NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK'},
     'select': {'status': 'ready', 'reasonCode': ''},
     'selection': {'status': 'ready', 'reasonCode': ''},
     'statinfo': {'status': 'ready', 'reasonCode': ''},

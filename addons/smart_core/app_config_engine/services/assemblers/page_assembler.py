@@ -749,6 +749,8 @@ class PageAssembler:
         for vt in view_types:
             canonical_vt = "tree" if str(vt or "").strip().lower() == "list" else str(vt or "").strip().lower()
             explicit_target_view = requested_view_explicit and canonical_vt == requested_view_type
+            resolved_view_id = 0
+            view_data = None
             try:
                 scoped_view_context = dict(view_context)
                 scoped_view_context["contract_view_id"] = False

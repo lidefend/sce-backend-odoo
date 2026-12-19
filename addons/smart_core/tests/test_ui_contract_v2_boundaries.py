@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import ast
+import datetime
 import hashlib
 import importlib.util
 import json
@@ -968,6 +969,108 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertIn("z_form_value", selected)
         self.assertEqual(set(selected), {"id", "name", "state", "z_form_value"})
         self.assertLess(len(selected), 10)
+
+    def test_create_form_snapshot_publishes_virtual_record_defaults(self):
+        class Field:
+            def __init__(self, field_type):
+                self.type = field_type
+
+        fields = {
+            "id": Field("integer"),
+            "name": Field("char"),
+            "state": Field("selection"),
+            "company_id": Field("many2one"),
+            "company_currency_id": Field("many2one"),
+            "currency_id": Field("many2one"),
+            "journal_id": Field("many2one"),
+            "date": Field("date"),
+            "posted_at": Field("datetime"),
+            "line_ids": Field("one2many"),
+        }
+
+        class Relation:
+            def __init__(self, record_id):
+                self.id = record_id
+
+            def __bool__(self):
+                return bool(self.id)
+
+            def exists(self):
+                return self
+
+        class Draft:
+            _fields = fields
+            values = {
+                "name": "BROWSER/0001",
+                "state": "draft",
+                "company_id": Relation(1),
+                "company_currency_id": Relation(6),
+                "currency_id": Relation(6),
+                "journal_id": Relation(3),
+                "date": datetime.date(2026, 12, 19),
+                "posted_at": datetime.datetime(2026, 12, 19, 9, 30, 0),
+                "line_ids": [],
+            }
+
+            def __getitem__(self, name):
+                return self.values[name]
+
+        class Model:
+            _fields = fields
+
+            def __init__(self):
+                self.context = {}
+                self.seed = None
+
+            def with_context(self, **context):
+                self.context = dict(context)
+                return self
+
+            def new(self, seed):
+                self.seed = dict(seed)
+                return Draft()
+
+            def check_field_access_rights(self, operation, names):
+                self.assertion = (operation, tuple(names))
+
+        model = Model()
+        handler = self.module.UiContractV2Handler(env={"x.move": model})
+        source = {
+            "render_profile": "create",
+            "nativeFormProjection": {
+                "model": "x.move",
+                "layout": [
+                    {"type": "field", "name": "name"},
+                    {"type": "field", "name": "date"},
+                    {"type": "field", "name": "posted_at"},
+                ],
+                "fieldRequirements": {"x.move": ["name"]},
+            },
+        }
+        values = {
+            "name": "BROWSER/0001",
+            "line_ids": [],
+            "currency_id": [6, "CNY"],
+        }
+        hydrated, record = handler._hydrate_record_snapshot(
+            model="x.move",
+            record_id=0,
+            source_contract=source,
+            current_record=values,
+            view_type="form",
+        )
+        self.assertIsNone(record)
+        self.assertEqual(hydrated["name"], "BROWSER/0001")
+        self.assertEqual(hydrated["line_ids"], [])
+        self.assertEqual(hydrated["currency_id"], [6, "CNY"])
+        self.assertEqual(hydrated["company_id"], 1)
+        self.assertEqual(hydrated["company_currency_id"], 6)
+        self.assertEqual(hydrated["journal_id"], 3)
+        self.assertEqual(hydrated["state"], "draft")
+        self.assertEqual(hydrated["date"], "2026-12-19")
+        self.assertEqual(hydrated["posted_at"], "2026-12-19 09:30:00")
+        self.assertNotIn("line_ids", model.seed)
+        self.assertEqual(model.seed["name"], "BROWSER/0001")
 
     def test_native_form_source_preserves_sparse_view_field_requirements(self):
         class Dispatcher:

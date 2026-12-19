@@ -62,6 +62,21 @@ export function createOne2manyColumnOptionsRuntime(
     );
     return row?.values && typeof row.values === 'object' ? row.values : {};
   };
+  const hasDependencyValue = (value: unknown) => (
+    value !== undefined && value !== null && value !== '' && value !== false
+  );
+  const parentDependencyValue = (
+    descriptor: import('@sc/schema').FieldDescriptor | undefined,
+    fieldName: string,
+  ) => {
+    const current = formData[fieldName];
+    if (hasDependencyValue(current)) return current;
+    const context = descriptor?.context;
+    const projected = context && typeof context === 'object' && !Array.isArray(context)
+      ? (context as Record<string, unknown>)[fieldName]
+      : undefined;
+    return hasDependencyValue(projected) ? projected : current;
+  };
 
   async function queryOne2manyColumnOptions(
     fieldName: string,
@@ -90,7 +105,9 @@ export function createOne2manyColumnOptionsRuntime(
       descriptor,
       resolveDependencyValue: (dependencyName: string) => {
         const normalized = String(dependencyName || '').trim();
-        if (normalized.startsWith('parent.')) return formData[normalized.slice('parent.'.length)];
+        if (normalized.startsWith('parent.')) {
+          return parentDependencyValue(descriptor, normalized.slice('parent.'.length));
+        }
         return rowValues[normalized];
       },
       normalizeDependencyValue: (dependencyName: string, value: unknown) => {
@@ -117,10 +134,11 @@ export function createOne2manyColumnOptionsRuntime(
       const evaluated = evaluateNativeValueExpression(expression, expression.raw, (name) => {
         const parent = deferred.scope === 'parent' || name.startsWith('parent.');
         const fieldName = name.startsWith('parent.') ? name.slice(7) : name;
-        const values = parent ? formData : rowValues;
+        const value = parent
+          ? parentDependencyValue(descriptor, fieldName)
+          : rowValues[fieldName];
         const field = parent ? dependencies.parentFieldDescriptor?.(fieldName)
           : one2manyRelationFieldDescriptor(fieldNameForContext, fieldName);
-        const value = values[fieldName];
         if (!field && Array.isArray(value)) throw contractGapError({kind: 'contract_defect',
           missing: `relation.context_dependency_type.${fieldName}`, requiredDeclarationLayer: 'P0:smart_core:native_context'},
         '关系上下文依赖缺少类型声明');
@@ -180,7 +198,7 @@ export function createOne2manyColumnOptionsRuntime(
     const resolveDependencyValue = (dependencyName: string) => {
       const normalized = String(dependencyName || '').trim();
       return normalized.startsWith('parent.')
-        ? formData[normalized.slice('parent.'.length)]
+        ? parentDependencyValue(descriptor, normalized.slice('parent.'.length))
         : rowValues[normalized];
     };
     return one2manyRelationDependencyKey({

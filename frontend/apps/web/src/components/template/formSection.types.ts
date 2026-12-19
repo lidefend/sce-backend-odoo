@@ -133,6 +133,7 @@ export type FormSectionFieldChange = {
   action?: 'change' | 'query' | 'commit';
   descriptor?: FieldDescriptor;
   fileName?: string;
+  technicalCompanion?: boolean;
 };
 
 export type FormSectionFieldAction = {

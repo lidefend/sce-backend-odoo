@@ -78,6 +78,7 @@ assert.deepEqual(ready.registryResolution.widget, {
   widgetStatus: 'ready',
   fallbackReasonCode: null,
 });
+
 assert.equal('widgetStatus' in ready.descriptor, false);
 assert.equal('fallbackReasonCode' in ready.descriptor, false);
 
@@ -819,4 +820,42 @@ assert.throws(
   /money value requires exactly one currency descriptor/,
 );
 
+});
+
+test('dynamic selection and section-and-note collection remain declared contract shapes', () => {
+  const dynamicSelection = decodeContractV2FieldDescriptor({
+    schemaVersion: '1.0.0',
+    fieldCode: 'qr_code_method',
+    label: '付款二维码',
+    fieldType: 'selection',
+    widgetType: 'select',
+    semanticType: 'choice',
+    selection: [],
+    selectionDynamic: true,
+  });
+  assert.deepEqual(dynamicSelection.descriptor.selection, []);
+  assert.equal(dynamicSelection.descriptor.selectionDynamic, true);
+  assert.throws(
+    () => decodeContractV2FieldDescriptor({
+      schemaVersion: '1.0.0',
+      fieldCode: 'qr_code_method',
+      label: '付款二维码',
+      fieldType: 'selection',
+      widgetType: 'select',
+      semanticType: 'choice',
+      selection: [],
+    }),
+    /FIELD_DESCRIPTOR_CONDITIONAL_REQUIRED/,
+  );
+  const detailCollection = decodeContractV2FieldDescriptor({
+    schemaVersion: '1.0.0',
+    fieldCode: 'invoice_line_ids',
+    label: '发票行',
+    fieldType: 'one2many',
+    widgetType: 'section_and_note_one2many',
+    semanticType: 'detail_collection',
+    relation: 'account.move.line',
+    relationField: 'move_id',
+  });
+  assert.equal(detailCollection.registryResolution.widget.widgetStatus, 'fallback');
 });

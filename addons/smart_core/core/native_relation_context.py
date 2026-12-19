@@ -120,13 +120,22 @@ def occurrence_context(root, name, locator=None):
 
 
 def declare_parent_dependency(info, operation, status, binding=None):
+    draft_defaults = (
+        binding.get("draft_defaults")
+        if isinstance(binding, dict) and set(binding) == {"draft_defaults"}
+        else None
+    )
     policy = {
-        "parent_field_authority": "saved_record",
-        "accepts_draft_values": binding is not None,
+        "parent_field_authority": (
+            "draft_record_defaults" if draft_defaults is not None else "saved_record"
+        ),
+        "accepts_draft_values": binding is not None and draft_defaults is None,
         "dependency_status": status,
         "dependency_required_code": RELATION_DRAFT_CONTEXT_REQUIRED,
     }
-    if binding is not None:
+    if draft_defaults is not None:
+        policy["draft_defaults"] = deepcopy(draft_defaults)
+    elif binding is not None:
         policy["draft_input"] = {"carrier": "domain", **binding}
     info.setdefault("relationDraftPolicy", {})[operation] = policy
 
@@ -143,6 +152,10 @@ def candidate_dependency_status(parent, record_id, field_name, raw_context, raw_
         try:
             _evaluate_domain(parent, raw_domain)
         except NativeRelationDraftContextRequired:
+            defaults = _draft_domain_default_values(parent, field_name, raw_domain)
+            if defaults is not None:
+                _evaluate_domain(parent, raw_domain, defaults)
+                return "independent", {"draft_defaults": defaults}
             binding = _draft_domain_binding(parent, field_name, raw_domain)
             if binding:
                 return "requires_draft_values", binding
@@ -277,6 +290,9 @@ def resolve_candidate_query(env, source, target_model, params, context, in_scope
         try:
             _evaluate_domain(parent, raw_domain)
         except NativeRelationDraftContextRequired:
+            defaults = _draft_domain_default_values(parent, field_name, raw_domain)
+            if defaults is not None:
+                return resolved_context, _evaluate_domain(parent, raw_domain, defaults)
             binding = _draft_domain_binding(parent, field_name, raw_domain)
             if not binding:
                 raise
@@ -299,8 +315,82 @@ def _evaluate_domain(parent, raw, values=None):
     return raw
 
 
+def _draft_domain_dependencies(parent, raw_domain):
+    if not isinstance(raw_domain, str) or not raw_domain.strip():
+        return ()
+    try:
+        namespace = context_namespace(
+            parent._name, 0, dict(parent.env.context), {}, parent.env.uid, fields=parent._fields,
+        )
+        expression = compile_native_context(raw_domain, namespace)
+    except (KeyError, TypeError, ValueError, NativeRelationContextError):
+        return None
+    dependencies = tuple(expression.get("dependencies") or ())
+    if any(name not in parent._fields for name in dependencies):
+        return None
+    return dependencies
+
+
+def _draft_domain_default_values(parent, field_name, raw_domain):
+    """Resolve a native relation domain from the current virtual draft record.
+
+    Odoo applies defaults, related fields and computed values to a new virtual
+    record before evaluating a field domain.  Saving the record is not part of
+    that operation.  This helper follows the same native semantics in memory;
+    it never trusts unvalidated values supplied by the browser.
+    """
+    dependencies = _draft_domain_dependencies(parent, raw_domain)
+    if not dependencies:
+        return None
+    supported_types = {
+        "many2one", "selection", "char", "boolean", "integer", "float",
+    }
+    if any(parent._fields[name].type not in supported_types for name in dependencies):
+        return None
+    parent.check_field_access_rights("read", list(dependencies))
+    try:
+        draft = parent.new({})
+    except (TypeError, ValueError):
+        return None
+    if getattr(draft, "_fields", None) is not parent._fields:
+        return None
+    values = {}
+    for name in dependencies:
+        field = parent._fields[name]
+        try:
+            raw_value = draft[name]
+        except (KeyError, TypeError, ValueError):
+            return None
+        if field.type == "many2one":
+            record = raw_value if raw_value else False
+            value = record.id if record else False
+            if type(value) is not int or value <= 0:
+                return None
+        elif field.type in {"char", "selection"}:
+            value = raw_value
+            if not isinstance(value, str) or not value:
+                return None
+        elif field.type == "boolean":
+            value = bool(raw_value)
+        else:
+            value = raw_value
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return None
+        values[name] = value
+    return values
+
+
 def resolve_candidate_domain(parent, field_name, raw, *, values=None):
-    return _evaluate_domain(parent, _domain_source(parent, field_name, raw), values)
+    raw_domain = _domain_source(parent, field_name, raw)
+    if values is not None:
+        return _evaluate_domain(parent, raw_domain, values)
+    try:
+        return _evaluate_domain(parent, raw_domain)
+    except NativeRelationDraftContextRequired:
+        defaults = _draft_domain_default_values(parent, field_name, raw_domain)
+        if defaults is None:
+            raise
+        return _evaluate_domain(parent, raw_domain, defaults)
 
 
 def _draft_domain_binding(parent, field_name, raw):

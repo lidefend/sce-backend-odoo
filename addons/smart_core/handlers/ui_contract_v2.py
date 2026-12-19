@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v288"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v291"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1265,7 +1265,13 @@ class UiContractV2Handler(BaseIntentHandler):
                 raise
             except (KeyError, ValueError) as exc:
                 return self._err(400, str(exc) or "native form projection failed")
-            except Exception:
+            except Exception as exc:
+                try:
+                    from odoo.exceptions import AccessError
+                except ImportError:
+                    AccessError = ()
+                if AccessError and isinstance(exc, AccessError):
+                    raise
                 _logger.exception("native projection failed")
                 return self._err(500, "native projection failed")
             ui_meta = source_meta_for_identity(ui_meta)
@@ -4050,7 +4056,13 @@ class UiContractV2Handler(BaseIntentHandler):
         record_id_int, _record_id_error = parse_positive_int(record_id, allow_empty=True)
         record_id_int = int(record_id_int or 0)
         if record_id_int <= 0:
-            return (dict(current_record or {}) if isinstance(current_record, dict) else {}, None)
+            merged = dict(current_record or {}) if isinstance(current_record, dict) else {}
+            if (
+                view_type == "form"
+                and str(source_contract.get("render_profile") or "").strip().lower() == "create"
+            ):
+                self._hydrate_virtual_create_snapshot(model, source_contract, merged)
+            return merged, None
         model_fields = getattr(self.env[model], "_fields", {}) if model in self.env else {}
         field_names = collect_initial_record_snapshot_fields(source_contract, model_fields)
         if not field_names:
@@ -4081,6 +4093,98 @@ class UiContractV2Handler(BaseIntentHandler):
                     except Exception:
                         _logger.debug("ui.contract.v2 field hydration skipped: %s.%s", model, name, exc_info=True)
         return merged, record
+
+    def _hydrate_virtual_create_snapshot(
+        self,
+        model: str,
+        source_contract: dict[str, Any],
+        values: dict[str, Any],
+    ) -> None:
+        """Expose the native new-record defaults needed by the assembled form.
+
+        Odoo's ``default_get`` reports explicit defaults only. A new form also
+        depends on values resolved by the model's default/compute/related
+        machinery (for example company, currency and journal). Resolve the
+        bounded initial field set on an in-memory record under the current
+        authorized context and publish only readable, JSON-safe values that
+        were not already supplied by the source contract.
+        """
+        if not model or model not in self.env:
+            return
+        try:
+            model_obj = self.env[model]
+            model_fields = getattr(model_obj, "_fields", {}) or {}
+            field_names = collect_initial_record_snapshot_fields(source_contract, model_fields)
+            if not field_names:
+                return
+            context = source_contract.get("context")
+            context = context if isinstance(context, dict) else {}
+            model_with_context = model_obj.with_context(**context)
+            allowed_types = {
+                "many2one", "char", "text", "selection", "boolean",
+                "integer", "float", "monetary", "date", "datetime",
+            }
+            seed: dict[str, Any] = {}
+            for name, raw in values.items():
+                field = model_fields.get(name)
+                if not field or field.type not in allowed_types:
+                    continue
+                if field.type == "many2one":
+                    if isinstance(raw, (list, tuple)) and raw and isinstance(raw[0], int) and not isinstance(raw[0], bool):
+                        seed[name] = raw[0]
+                    elif isinstance(raw, int) and not isinstance(raw, bool) and raw > 0:
+                        seed[name] = raw
+                    continue
+                seed[name] = raw
+            draft = model_with_context.new(seed)
+        except Exception:
+            _logger.debug("ui.contract.v2 virtual create snapshot skipped", exc_info=True)
+            return
+        for name in field_names:
+            if name in {"id", "display_name"} or name in values:
+                continue
+            field = model_fields.get(name)
+            if not field or field.type not in allowed_types:
+                continue
+            try:
+                model_with_context.check_field_access_rights("read", [name])
+                raw = draft[name]
+            except Exception:
+                continue
+            if field.type == "many2one":
+                record = raw.exists() if raw else False
+                if not record:
+                    continue
+                values[name] = int(record.id)
+            elif field.type in {"date", "datetime"}:
+                if raw in (None, False):
+                    continue
+                if hasattr(raw, "isoformat"):
+                    values[name] = (
+                        raw.isoformat(sep=" ")
+                        if field.type == "datetime"
+                        else raw.isoformat()
+                    )
+                else:
+                    values[name] = str(raw)
+            elif field.type == "boolean":
+                values[name] = bool(raw)
+            elif field.type in {"float", "monetary"}:
+                if raw in (None, False) or isinstance(raw, bool):
+                    continue
+                try:
+                    values[name] = float(raw)
+                except (TypeError, ValueError):
+                    continue
+            elif field.type == "integer":
+                if raw in (None, False) or isinstance(raw, bool):
+                    continue
+                try:
+                    values[name] = int(raw)
+                except (TypeError, ValueError):
+                    continue
+            elif raw not in (None, False, "", []):
+                values[name] = raw
 
     def _hydrate_attachment_display_values(self, record, field_names: list[str], values: dict[str, Any]) -> None:
         for name in field_names:

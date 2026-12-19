@@ -425,6 +425,33 @@ await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'ac
 assert.deepEqual(queriedDomain, expectedDomain(1), 'explicit parent.company_id consumes the parent field type');
 console.log('[professional_detail_collection] row/parent missingness and type PASS');
 
+{
+  let contextDomain: unknown;
+  const contextRuntime = createOne2manyColumnOptionsRuntime({
+    ...relationFunctions, ...fieldUtils,
+    relationModelFromDescriptor: relationFunctions.relationModel,
+    ensureRelationFieldDescriptors: async () => {},
+    one2manyRelationFieldDescriptor: () => ({
+      type: 'many2one', relation: 'x.account', context: { company_id: 1 },
+      domain: nativeFixture.parentRaw, domain_expression: nativeFixture.parentExpression,
+      relationEntry: { can_read: true, options_limit: 80, options_search_limit: 20 },
+    } as never),
+    one2manyFieldRows: () => [{ key: 'draft-1', values: {} }],
+    parentFieldDescriptor: () => ({ type: 'many2one', relation: 'res.company' }),
+    formData: { company_id: false }, route: { query: {} }, pickContractNavQuery: () => ({}),
+    fetchRelationOptionsFromRuntime: async (request: { fetchOptions: (search: string, limit: number) => Promise<unknown> }) => request.fetchOptions('', 80),
+    listContractFormRecords: async (request: { domain: unknown; context: unknown }) => {
+      contextDomain = request.domain;
+      return { records: [{ id: 11, display_name: 'Synthetic account' }] };
+    },
+  } as never);
+  await contextRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'account_id' });
+  assert.deepEqual(
+    contextDomain, expectedDomain(1),
+    'a declared parent domain may consume the contract-projected read context before the parent field is materialized',
+  );
+}
+
 // A retained row/cell cannot publish candidates after its shared page owner or
 // company context has changed.
 {

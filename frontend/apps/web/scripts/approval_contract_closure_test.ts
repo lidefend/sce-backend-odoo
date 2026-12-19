@@ -228,6 +228,7 @@ let capturedRejectRequest: Record<string, unknown> | null = null;
 let filledReasonRequests = 0;
 let filledReasonCollections = 0;
 let filledReasonSaveChecks = 0;
+let filledCacheInvalidations = 0;
 const filledRejectRuntime = useFormActionRuntime({
   actionId: () => 0,
   applyProjectionRefreshPolicy: async () => {},
@@ -249,6 +250,7 @@ const filledRejectRuntime = useFormActionRuntime({
     return { result: { type: 'noop' } };
   },
   executeSceneMutation: async () => ({}),
+  invalidateRecordContractCache: () => { filledCacheInvalidations += 1; },
   modelName: () => 'payment.request',
   navigateActionResponseResult: async () => false,
   recordId: () => 41,
@@ -261,6 +263,7 @@ await filledRejectRuntime.runAction(reject!);
 assert.equal(filledReasonSaveChecks, 1, 'a reason-bearing record action must pass the save precondition once');
 assert.equal(filledReasonCollections, 1, 'a filled reason must be collected exactly once');
 assert.equal(filledReasonRequests, 1, 'a filled reason must issue exactly one execute_button request');
+assert.equal(filledCacheInvalidations, 1, 'a successful record action must invalidate record-specific contract cache');
 assert.equal(
   (capturedRejectRequest as { action_params?: Record<string, unknown> } | null)?.action_params?.reason,
   '依据不足',
