@@ -733,6 +733,7 @@ class ReleaseCandidateReportTests(unittest.TestCase):
             self.assertEqual(args[0], "history_hygiene")
             self.assertEqual(kwargs["cwd"], source)
             self.assertIn("--local-hygiene", args[1])
+            self.assertIn("--isolated-source", args[1])
 
 
 if __name__ == "__main__":
