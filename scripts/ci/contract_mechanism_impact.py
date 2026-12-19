@@ -79,20 +79,31 @@ FIELD_STATIC_KWARGS = {
     "comodel_name",
     "company_dependent",
     "compute",
+    "currency_field",
+    "domain",
     "groups",
     "help",
+    "index",
     "inverse_name",
     "inverse",
+    "ondelete",
     "readonly",
     "relation",
     "related",
     "required",
     "selection",
+    "store",
     "string",
 }
 FIELD_UNRESOLVED_KWARGS = {
     "default",
-    "domain",
+}
+FIELD_KEYWORD_DEFAULTS = {
+    "company_dependent": False,
+    "index": False,
+    "readonly": False,
+    "required": False,
+    "store": True,
 }
 LOCAL_TEST_RECEIPT = re.compile(r'^\[local\.test\] receipt=(.+)$', re.M)
 FIELD_POSITIONAL_ARGS = {
@@ -706,7 +717,11 @@ def _field_change_properties(old_call, new_call, *, field_name):
         ):
             # The same semantic value moved from a keyword to a positional.
             continue
-        value = _literal_ast_value(new_keywords[name]) if name in new_keywords else None
+        value = (
+            _literal_ast_value(new_keywords[name])
+            if name in new_keywords
+            else FIELD_KEYWORD_DEFAULTS.get(name)
+        )
         if value is _UNRESOLVED:
             reasons.append(f"dynamic field declaration requires explicit mapping: {name}")
             continue

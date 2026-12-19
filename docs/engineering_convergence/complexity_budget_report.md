@@ -105,7 +105,7 @@ Generated from repository source files. This report is informational during the 
 | 1579 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1556 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
-| 1541 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 1556 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
