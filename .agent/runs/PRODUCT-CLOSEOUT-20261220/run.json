@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "634b8f5af4e464572436ed7c33549332816793c6",
+  "baseline_sha": "3bc29c6c0961cf2015fe5b678239334385ee5417",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PRODUCT-CLOSEOUT-20261220.yaml",
@@ -89,7 +89,19 @@
         "addons/smart_construction_core/models/projection/profit_report.py",
         "addons/smart_construction_core/views/core/cost_domain_views.xml",
         "addons/smart_construction_core/tests/test_cost_compare.py",
-        "addons/smart_construction_core/tests/test_profit_compare.py"
+        "addons/smart_construction_core/tests/test_profit_compare.py",
+        "addons/smart_construction_core/models/__init__.py",
+        "addons/smart_construction_core/models/support/__init__.py",
+        "addons/smart_construction_core/models/optional_product_projection.py",
+        "addons/smart_construction_core/models/support/operating_metrics_project.py",
+        "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
+        "addons/smart_construction_core/models/projection/fund_daily_summary.py",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
+        "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
+        "addons/smart_construction_core/views/projection/fund_daily_views.xml",
+        "config/product_scenario_organization_v1.json",
+        "scripts/ci/product_fact_closure_evidence.py"
       ],
       "kind": "runtime"
     },
@@ -130,7 +142,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "在隔离测试库安装对账后更新 #1305。继续在该 PR 核对剩余收入、材料和全量统计旅程。",
+  "next_exact_step": "在 #1305 复核最新主线合入后的精确远端 CI，继续核对真实 Demo 和剩余产品办理链。",
   "id": "PRODUCT-CLOSEOUT-20261220",
   "branch": "fix/product-closeout-20261220",
   "status": "verification_pending",
@@ -160,6 +172,17 @@
       "product_fact_closure": "failed during installation before test collection",
       "diagnosis": "operating metrics view was registered in the support import chain before sc.treasury.ledger",
       "installation_log": ".runtime/test-baseline/1797752429005560380/prepare.log"
+    },
+    "422f192d3a94dcb5a095f805aaec9fe8058387e0": {
+      "product_fact_closure": "passed",
+      "test_count": 1,
+      "installation_and_contract_comparison": ".runtime/test-baseline/1797752572131516625/receipt.json",
+      "github_pr": 1305,
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "merge_base_at_execution": "634b8f5af4e464572436ed7c33549332816793c6"
     }
   }
 }
