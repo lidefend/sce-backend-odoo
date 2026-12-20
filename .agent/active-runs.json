@@ -390,6 +390,7 @@
     "fix/candidate-history-isolated-source-20261220": ".agent/runs/CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220/run.json",
     "fix/candidate-build-isolated-hygiene-20261220": ".agent/runs/CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220/run.json",
     "fix/candidate-scan-no-java-db-20261220": ".agent/runs/CANDIDATE-SCAN-NO-JAVA-DB-20261220/run.json",
-    "fix/candidate-scan-skip-system-java-20261220": ".agent/runs/CANDIDATE-SCAN-SKIP-SYSTEM-JAVA-20261220/run.json"
+    "fix/candidate-scan-skip-system-java-20261220": ".agent/runs/CANDIDATE-SCAN-SKIP-SYSTEM-JAVA-20261220/run.json",
+    "fix/candidate-runtime-security-20261220": ".agent/runs/CANDIDATE-RUNTIME-SECURITY-20261220/run.json"
   }
 }

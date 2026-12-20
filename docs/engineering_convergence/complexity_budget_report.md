@@ -230,6 +230,7 @@ Generated from repository source files. This report is informational during the 
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
+| 941 | Python source | `scripts/release/test_production_release_contract.py` |
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
@@ -250,7 +251,6 @@ Generated from repository source files. This report is informational during the 
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
-| 878 | Python source | `scripts/release/test_production_release_contract.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |

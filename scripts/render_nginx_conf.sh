@@ -1,13 +1,21 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-# Batch C: the entry shared secret is a deployment credential.  It is never
-# committed; refuse to render an entry that would send an empty signature.
-: "${SC_ENTRY_SHARED_SECRET:?SC_ENTRY_SHARED_SECRET must be injected per deployment}"
-: "${SC_ENTRY_ROUTE_VERSION:?SC_ENTRY_ROUTE_VERSION must be injected per deployment}"
+# The production candidate proxy binds requests to its tenant database. Refuse
+# to render headers with an empty or missing database identity.
+: "${ODOO_DB:?ODOO_DB must be injected per deployment}"
 
-envsubst '$SC_PROXY_DEFAULT_UPSTREAM $SC_PROXY_PLATFORM_UPSTREAM $SC_ENTRY_ROUTE_VERSION $SC_ENTRY_SHARED_SECRET $SC_ENTRY_PLATFORM_STRIP $SC_DECLARED_NAMESPACE_ALIASES' \
-  < /etc/nginx/templates/default.conf.template \
+template=/etc/nginx/templates/default.conf.template
+
+# Shared entry templates consume a deployment credential. The production
+# candidate template does not; require the secret only when the selected
+# template actually contains that placeholder.
+if grep -Fq '${SC_ENTRY_SHARED_SECRET}' "$template"; then
+  : "${SC_ENTRY_SHARED_SECRET:?SC_ENTRY_SHARED_SECRET must be injected per deployment}"
+fi
+
+envsubst '$ODOO_DB $SC_PROXY_DEFAULT_UPSTREAM $SC_PROXY_PLATFORM_UPSTREAM $SC_ENTRY_ROUTE_VERSION $SC_ENTRY_SHARED_SECRET $SC_ENTRY_PLATFORM_STRIP $SC_DECLARED_NAMESPACE_ALIASES' \
+  < "$template" \
   > /etc/nginx/conf.d/default.conf
 
 # Batch C: the runtime contract names namespaces, never a database.  The entry

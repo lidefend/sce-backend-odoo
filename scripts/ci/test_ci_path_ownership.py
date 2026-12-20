@@ -188,12 +188,20 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         )
 
     def test_production_frontend_static_delivery_has_no_orm_scope(self):
-        path = "config/nginx/conf.d/production-candidate.conf"
-        result = ownership.classify_paths([path])
-        self.assertEqual(result.assignments[path], "production_frontend_static_delivery")
-        self.assertEqual(result.category_for(path).tool_checks, ("verify.environment.topology.guard",))
-        self.assertTrue(result.frontend_changed)
-        self.assertFalse(result.backend_runtime_changed)
+        for path in (
+            "config/nginx/conf.d/production-candidate.conf",
+            "scripts/render_nginx_conf.sh",
+        ):
+            result = ownership.classify_paths([path])
+            self.assertEqual(
+                result.assignments[path], "production_frontend_static_delivery"
+            )
+            self.assertEqual(
+                result.category_for(path).tool_checks,
+                ("verify.environment.topology.guard",),
+            )
+            self.assertTrue(result.frontend_changed)
+            self.assertFalse(result.backend_runtime_changed)
 
     def test_known_toolchain_config_paths_have_exact_nonruntime_owners(self):
         probe = "config/frontend/probe_toolchain_registry.json"

@@ -233,6 +233,10 @@ class StaticContractTests(unittest.TestCase):
         cls.frontend_runtime_dockerfile = (
             ROOT / "Dockerfile.production-frontend"
         ).read_text()
+        cls.requirements = (ROOT / "requirements-odoo.txt").read_text()
+        cls.frontend_entrypoint = (
+            ROOT / "scripts/render_nginx_conf.sh"
+        ).read_text()
         cls.entrypoint = (ROOT / "scripts/release/production_odoo_entrypoint.sh").read_text()
         cls.manager = (ROOT / "scripts/release/production_db_manage.sh").read_text()
         cls.compose = (ROOT / "docker-compose.production-candidate.yml").read_text()
@@ -282,8 +286,78 @@ class StaticContractTests(unittest.TestCase):
             ROOT / ".github/workflows/professional_quality_gate.yml"
         ).read_text()
 
+    def assert_python310_production_tool_registered(self, tool):
+        workflow = self.professional_quality_workflow
+        self.assertIn("python310_runtime_compatibility:", workflow)
+        self.assertIn('python-version: "3.10"', workflow)
+        self.assertIn(
+            "SELECTED_TOOLS: ${{ needs.professional_authorization.outputs.python310_tools }}",
+            workflow,
+        )
+        self.assertIn(
+            "FULL_AUDIT: ${{ needs.professional_authorization.outputs.candidate_requested }}",
+            workflow,
+        )
+        full_audit = re.search(r'SELECTED_TOOLS="([^"]+)"', workflow)
+        self.assertIsNotNone(full_audit)
+        self.assertIn(tool, full_audit.group(1).split())
+        allowlist = re.search(r'case "\$\{tool\}" in\s+([^)]+)\)', workflow)
+        self.assertIsNotNone(allowlist)
+        self.assertIn(tool, allowlist.group(1).strip().split("|"))
+        self.assertIn('python -m py_compile "scripts/release/${tool}.py"', workflow)
+        self.assertIn('python "scripts/release/test_${tool}.py"', workflow)
+        if tool == "production_admin_identity_baseline":
+            self.assertIn("ENV=prod is required", workflow)
+
     def test_base_image_has_digest(self): self.assertRegex(self.dockerfile.splitlines()[0], r"^FROM odoo:17\.0@sha256:[0-9a-f]{64}$")
     def test_no_distribution_upgrade(self): self.assertNotRegex(self.dockerfile, r"apt(?:-get)?\s+(?:dist-upgrade|full-upgrade|upgrade)")
+    def test_runtime_dependency_uses_pyjwt_security_release(self):
+        self.assertIn("PyJWT==2.14.0", self.requirements)
+    def test_runtime_security_packages_are_upgraded_explicitly(self):
+        parts = self.dockerfile.split(
+            "apt-get install -y --no-install-recommends --only-upgrade", 1
+        )
+        self.assertEqual(len(parts), 2)
+        install_block = parts[1].split("&&", 1)[0]
+        for package in (
+            "apt",
+            "libapt-pkg6.0",
+            "libbrotli1",
+            "libc-bin",
+            "libc6",
+            "libssl-dev",
+            "libssl3",
+            "openssl",
+        ):
+            self.assertRegex(
+                install_block, rf"(?m)^\s*{re.escape(package)}\s*\\$"
+            )
+    def test_frontend_runtime_uses_digest_pinned_alpine_nginx(self):
+        self.assertRegex(
+            self.frontend_runtime_dockerfile,
+            r"(?m)^ARG NGINX_BASE_IMAGE=nginx:alpine@sha256:[0-9a-f]{64}$",
+        )
+        self.assertIn("FROM ${NGINX_BASE_IMAGE}", self.frontend_runtime_dockerfile)
+        self.assertIn(
+            "apk upgrade --no-cache busybox busybox-binsh ssl_client",
+            self.frontend_runtime_dockerfile,
+        )
+        self.assertNotIn("apt-get", self.frontend_runtime_dockerfile)
+    def test_frontend_entrypoint_is_posix_shell_compatible(self):
+        self.assertTrue(self.frontend_entrypoint.startswith("#!/bin/sh\n"))
+        self.assertNotIn("bash", self.frontend_entrypoint)
+        self.assertNotIn("pipefail", self.frontend_entrypoint)
+    def test_frontend_entrypoint_binds_proxy_database_and_conditional_secret(self):
+        self.assertIn("$ODOO_DB", self.frontend_entrypoint)
+        self.assertIn(
+            'ODOO_DB must be injected per deployment',
+            self.frontend_entrypoint,
+        )
+        self.assertIn(
+            "if grep -Fq '${SC_ENTRY_SHARED_SECRET}' \"$template\"",
+            self.frontend_entrypoint,
+        )
+        self.assertIn("$SC_ENTRY_SHARED_SECRET", self.frontend_entrypoint)
     def test_candidate_build_uses_stable_dependency_cache_layers(self):
         dependency_copy = self.frontend_dockerfile.index(
             "COPY frontend/package.json frontend/pnpm-lock.yaml"
@@ -702,14 +776,9 @@ class StaticContractTests(unittest.TestCase):
             "datetime.now(timezone.utc)",
             self.admin_identity_baseline,
         )
-        for contract in (
-            "python310_runtime_compatibility:",
-            'python-version: "3.10"',
-            "python -m py_compile scripts/release/production_admin_identity_baseline.py",
-            "python scripts/release/test_production_admin_identity_baseline.py",
-            "ENV=prod is required",
-        ):
-            self.assertIn(contract, self.professional_quality_workflow)
+        self.assert_python310_production_tool_registered(
+            "production_admin_identity_baseline"
+        )
         needs = workflow_job_needs(
             self.professional_quality_workflow, "professional_quality_gate"
         )
@@ -736,11 +805,9 @@ class StaticContractTests(unittest.TestCase):
         self.assertIn('"database_write_statement_count": 0', self.user_activation_readiness)
         for forbidden in (".sudo().create(", ".sudo().write(", "odoo_env.cr.commit("):
             self.assertNotIn(forbidden, self.user_activation_readiness)
-        for contract in (
-            "python -m py_compile scripts/release/production_user_activation_readiness.py",
-            "python scripts/release/test_production_user_activation_readiness.py",
-        ):
-            self.assertIn(contract, self.professional_quality_workflow)
+        self.assert_python310_production_tool_registered(
+            "production_user_activation_readiness"
+        )
 
     def test_user_activation_predeploy_has_separate_plan_apply_verify_guards(self):
         for mode, guard in (
@@ -779,11 +846,9 @@ class StaticContractTests(unittest.TestCase):
             'cr.execute("DELETE',
         ):
             self.assertNotIn(forbidden, self.user_activation_predeploy)
-        for contract in (
-            "python -m py_compile scripts/release/production_user_activation_predeploy.py",
-            "python scripts/release/test_production_user_activation_predeploy.py",
-        ):
-            self.assertIn(contract, self.professional_quality_workflow)
+        self.assert_python310_production_tool_registered(
+            "production_user_activation_predeploy"
+        )
 
     def test_public_signup_close_is_single_parameter_cas_and_make_guarded(self):
         helper = (ROOT / "scripts/release/production_public_signup_close.py").read_text()
@@ -806,11 +871,9 @@ class StaticContractTests(unittest.TestCase):
         self.assertEqual(helper.count("params.set_param("), 1)
         for forbidden in ('write({"login"', 'write({"password"', 'cr.execute("UPDATE', 'cr.execute("INSERT', 'cr.execute("DELETE'):
             self.assertNotIn(forbidden, helper)
-        for contract in (
-            "scripts/release/production_public_signup_close.py",
-            "scripts/release/test_production_public_signup_close.py",
-        ):
-            self.assertIn(contract, self.professional_quality_workflow)
+        self.assert_python310_production_tool_registered(
+            "production_public_signup_close"
+        )
 
     def test_formal_module_closure_has_a_dedicated_production_contract(self):
         target = self.release_make.split(

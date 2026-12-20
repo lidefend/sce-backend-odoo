@@ -6,6 +6,17 @@ COPY requirements-odoo.txt /tmp/requirements-odoo.txt
 RUN --mount=type=cache,id=sce-runtime-pip-cache,target=/root/.cache/pip,sharing=locked \
     apt-get purge -y nodejs npm node-less libnode-dev libnode72 \
     && apt-get autoremove -y --purge \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+        apt \
+        libapt-pkg6.0 \
+        libbrotli1 \
+        libc-bin \
+        libc6 \
+        libssl-dev \
+        libssl3 \
+        openssl \
+    && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/bin/rtlcss /usr/local/lib/node_modules/rtlcss \
     && rm -f /usr/share/java/libintl-*.jar \
     && ! command -v node \

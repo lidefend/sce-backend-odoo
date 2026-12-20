@@ -1084,7 +1084,8 @@
     {
       "id": "production_frontend_static_delivery",
       "patterns": [
-        "config/nginx/conf.d/production-candidate.conf"
+        "config/nginx/conf.d/production-candidate.conf",
+        "scripts/render_nginx_conf.sh"
       ],
       "risk": "standard",
       "frontend": true,

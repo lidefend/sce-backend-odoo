@@ -48,10 +48,10 @@ set -e
 [[ "$trivy_status" -eq 0 ]] || { echo "[candidate.scan] trivy execution failed" >&2; exit "$trivy_status"; }
 
 set +e
-# The product and Odoo image contain no Java. The frontend base image includes
-# a Debian-managed gettext-base JAR under /usr/share/java, still reported by
-# OS package analysis. Skip only that system directory so Trivy does not try to
-# initialize its separate Java vulnerability database.
+# Neither product runtime contains Java code. Skip only a base-image system Java
+# directory for file analysis so a packaging-provided JAR cannot trigger Trivy's
+# separate Java vulnerability database; OS, Python, Node and secret scanning stay
+# enabled.
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$artifacts/trivy-cache:/root/.cache/" \
