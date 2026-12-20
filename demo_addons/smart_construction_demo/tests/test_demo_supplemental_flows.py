@@ -1190,6 +1190,39 @@ class SupplementalFlows(unittest.TestCase):
                     closure(user_groups[seat]),
                 )
 
+        field_scope_requirements = {
+            "user_sc_contract_manager_cap":
+                "group_sc_cap_project_operation_read",
+            "user_sc_cost_manager_cap":
+                "group_sc_cap_project_cost_profit_read",
+            "user_sc_project_manager_cap":
+                "group_sc_cap_project_operation_read",
+            "user_demo_role_project_a_member":
+                "group_sc_cap_project_funding_read",
+            "user_sc_settlement_user_cap":
+                "group_sc_cap_purchase_read",
+        }
+        for seat, required_group in field_scope_requirements.items():
+            with self.subTest(field_scope=seat):
+                self.assertIn(
+                    "smart_construction_core." + required_group,
+                    closure(user_groups[seat]),
+                )
+
+        contract_step = (
+            ROOT / "seed/steps/step_40_contracts_demo.py"
+        ).read_text()
+        self.assertNotIn(
+            'settlement.write({"purchase_order_ids"',
+            contract_step,
+        )
+        self.assertEqual(
+            contract_step.count(
+                'Settlement.write({"purchase_order_ids"'
+            ),
+            2,
+        )
+
     def test_drive_seeded_record_resolves_declared_record_seats(self):
         tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
         drive = next(
