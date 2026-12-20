@@ -17,6 +17,7 @@ depends on:
   duty environment file, where nothing would ever read it.
 """
 
+import ast
 import contextlib
 import copy
 import io
@@ -778,6 +779,7 @@ class DeclarationTests(unittest.TestCase):
                     name: "installed" for name in customer["stack"]["modules"]
                 },
             },
+            "initialize": {"company_prepared": True, "returncode": 0},
             "recovery_point": {
                 "skipped": True,
                 "reason": "owner-authorized synthetic tenant reset",
@@ -806,6 +808,32 @@ class DeclarationTests(unittest.TestCase):
                 "passed"
             ]
         )
+
+    def test_customer_reset_binds_only_the_verified_company_identity(self):
+        declaration = shipped()
+        customer = picked(declaration, "customer_tenant_dev")
+        bootstrap = duty_entry.customer_bootstrap
+        options = types.SimpleNamespace(
+            ssh_host="sc-root",
+            customer_bootstrap_manifest="manifest.json",
+            customer_bootstrap_signature="signature",
+            customer_bootstrap_public_key="public.pem",
+        )
+        manifest = {"tenant_key": customer["tenant_key"],
+                    "company": {"name": "Practice 企业"}, "admin": {"login": "admin"}}
+        with mock.patch.object(bootstrap, "load_manifest", return_value=manifest), \
+             mock.patch.object(bootstrap, "verify_signature") as verify, \
+             mock.patch.object(bootstrap, "read_duty_env", return_value=(None, {"DB_NAME": customer["database"]})), \
+             mock.patch.object(bootstrap, "verified_bootstrap_password", return_value="not-forwarded"):
+            identity = duty_entry.customer_reset_identity(options, declaration, [customer])
+            self.assertEqual(identity, {"company_name": "Practice 企业", "admin_login": "admin"})
+            verify.assert_called_once_with(manifest, Path("signature"), Path("public.pem"))
+            manifest["tenant_key"] = "wrong_tenant"
+            with self.assertRaisesRegex(duty_entry.DutyError, "tenant key disagrees"):
+                duty_entry.customer_reset_identity(options, declaration, [customer])
+            verify.side_effect = bootstrap.BootstrapError("invalid signature")
+            with self.assertRaisesRegex(duty_entry.DutyError, "invalid signature"):
+                duty_entry.customer_reset_identity(options, declaration, [customer])
 
     def test_a_duty_with_a_recorded_cluster_identity_is_never_still_to_be_created(self):
         # Once a duty exists its observed custody is written back into the
@@ -982,6 +1010,44 @@ class RemoteProgramTests(unittest.TestCase):
 
     def rendered(self):
         return duty_entry.render_remote_program(self.payload())
+
+    def test_customer_reset_prepares_company_between_kernel_and_business_modules(self):
+        tree = ast.parse(self.rendered())
+        node = next(node for node in tree.body
+                    if isinstance(node, ast.FunctionDef) and node.name == "install_customer_reset_modules")
+        duty = {"database": "sc_tenant_test_dev", "stack": {"modules": ["smart_core", "smart_construction_core"]}}
+        identity = {"company_name": "Practice 企业", "admin_login": "admin"}
+        for kernel_ok, shell_output, expected in [
+            (False, "", ["kernel"]),
+            (True, "", ["kernel", "company"]),
+            (True, "DAILY_CUSTOMER_COMPANY_PREPARED\n", ["kernel", "company", "industry"]),
+        ]:
+            with self.subTest(kernel_ok=kernel_ok, shell_output=shell_output):
+                stages = []
+
+                def install(selected_duty, modules, *, restart_serving=True):
+                    self.assertIs(selected_duty, duty)
+                    if modules == ["smart_core"]:
+                        stages.append("kernel")
+                        self.assertFalse(restart_serving)
+                        return {"container": "tenant-odoo", "returncode": 0 if kernel_ok else 1}
+                    stages.append("industry")
+                    self.assertTrue(restart_serving)
+                    self.assertEqual(modules, ["smart_construction_core"])
+                    return {"returncode": 0}
+
+                def shell(command, *, input, **kwargs):
+                    stages.append("company")
+                    self.assertEqual(command[command.index("-d") + 1], duty["database"])
+                    self.assertIn("platform_tenant_management import _prepare_customer_business_company", input)
+                    self.assertIn("company_name='Practice 企业', admin_login='admin'", input)
+                    return types.SimpleNamespace(returncode=0, stdout=shell_output, stderr="")
+
+                namespace = {"install_modules": install, "run": shell, "OPS_ROOT": "/ops"}
+                exec(compile(ast.Module(body=[node], type_ignores=[]), "<reset-carrier>", "exec"), namespace)
+                result = namespace["install_customer_reset_modules"](duty, identity)
+                self.assertEqual(stages, expected)
+                self.assertEqual(result.get("company_prepared", False), "industry" in expected)
 
     def test_the_rendered_program_is_valid_python(self):
         compile(self.rendered(), "<remote>", "exec")

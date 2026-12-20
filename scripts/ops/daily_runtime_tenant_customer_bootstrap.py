@@ -360,9 +360,7 @@ def read_duty_env(host: str, declaration: dict, duty: dict) -> tuple[Path, dict]
     raise BootstrapError("duty environment is unavailable")
 
 
-def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
-    if not SHA256.fullmatch(capability or ""):
-        raise BootstrapError("maintenance capability must be 64 lowercase hex")
+def verified_bootstrap_password(manifest: dict, env_values: dict) -> str:
     password = env_values.get("ADMIN_PASSWD", "")
     if not password:
         raise BootstrapError("duty environment has no ADMIN_PASSWD")
@@ -371,6 +369,13 @@ def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
     bootstrap_login = env_values.get("SC_BOOTSTRAP_LOGIN", "admin")
     if manifest["admin"]["login"] != bootstrap_login:
         raise BootstrapError("admin.login disagrees with SC_BOOTSTRAP_LOGIN")
+    return password
+
+
+def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
+    if not SHA256.fullmatch(capability or ""):
+        raise BootstrapError("maintenance capability must be 64 lowercase hex")
+    password = verified_bootstrap_password(manifest, env_values)
     return {
         "tenant_key": manifest["tenant_key"],
         "source_module": manifest["source_module"],
@@ -738,6 +743,9 @@ def database_reset(
     ssh_host: str,
     declaration_path: Path,
     entry_path: Path,
+    manifest_path: Path,
+    signature_path: Path,
+    public_key_path: Path,
     duty_name: str,
     environment_id: str,
     expected_sha: str,
@@ -788,6 +796,9 @@ def database_reset(
         "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST": declaration_digest,
         "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST": entry_digest,
         "DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT": str(reset_report),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST": str(manifest_path),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE": str(signature_path),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY": str(public_key_path),
         "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT": "1" if skip_recovery_point else "0",
         "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON": reset_reason,
     }
@@ -876,6 +887,9 @@ def execute(
             ssh_host=ssh_host,
             declaration_path=declaration_path,
             entry_path=entry_path,
+            manifest_path=manifest_path,
+            signature_path=signature_path,
+            public_key_path=public_key_path,
             duty_name=duty_name,
             environment_id=str(duty.get("environment_id") or ""),
             expected_sha=expected_sha,

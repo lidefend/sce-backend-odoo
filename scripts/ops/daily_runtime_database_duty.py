@@ -54,6 +54,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import daily_runtime_duty_identity as duty_identity  # noqa: E402
+from scripts.ops import daily_runtime_tenant_customer_bootstrap as customer_bootstrap  # noqa: E402
 from scripts.release import production_route_manifest as route_manifest  # noqa: E402
 
 REMOTE_TMP = "/tmp/sc-daily-database-duty.py"
@@ -2512,7 +2513,7 @@ def await_base_bootstrap(duty, timeout=__BOOTSTRAP_TIMEOUT__, poll=__BOOTSTRAP_P
         time.sleep(poll)
 
 
-def install_modules(duty):
+def install_modules(duty, modules=None, *, restart_serving=True):
     """Install the declared module set into the duty, without demo data.
 
     The declared set is a *minimum* the entry must prove present, not a claim
@@ -2520,7 +2521,7 @@ def install_modules(duty):
     separate "no industry module" fact, and a business duty legitimately carries
     more than the modules an ops entry names.
     """
-    modules = list(duty["stack"]["modules"])
+    modules = list(duty["stack"]["modules"] if modules is None else modules)
     if not modules:
         return {"skipped": "the declaration installs no module on this duty"}
     container = service_container(duty, "odoo")
@@ -2544,7 +2545,7 @@ def install_modules(duty):
     result = run(command, cwd=OPS_ROOT, timeout=3600)
     entry = {"container": container, "modules": modules, "returncode": result.returncode,
              "tail": ((result.stdout or "") + (result.stderr or "")).strip()[-1200:]}
-    if result.returncode == 0:
+    if result.returncode == 0 and restart_serving:
         # The serving process holds its own registry, so it is restarted before
         # the module facts are read back: reporting an installed module from a
         # process that has not loaded it would be a claim, not an observation.
@@ -2555,6 +2556,34 @@ def install_modules(duty):
         entry["wait"] = {"returncode": waited.returncode,
                          "error": (waited.stderr or waited.stdout or "").strip()[-400:]}
     return entry
+
+
+def install_customer_reset_modules(duty, identity):
+    """Use the platform's company preparation step before any industry data loads."""
+    kernel = install_modules(duty, ["smart_core"], restart_serving=False)
+    if kernel.get("returncode") != 0:
+        return {"error": "customer kernel install failed", "kernel": kernel}
+
+    container = kernel["container"]
+    program = "\n".join([
+        "from odoo.addons.smart_core.models.platform_tenant_management import _prepare_customer_business_company",
+        "assert env.cr.dbname == %r, 'CUSTOMER_RESET_DATABASE_MISMATCH'" % duty["database"],
+        "_prepare_customer_business_company(env.cr.dbname, company_name=%r, admin_login=%r)"
+        % (identity["company_name"], identity["admin_login"]),
+        "print('DAILY_CUSTOMER_COMPANY_PREPARED')",
+    ])
+    command = ["docker", "exec", "-i", container, "odoo", "shell",
+               "-c", "/var/lib/odoo/odoo.conf", "-d", duty["database"],
+               "--no-http", "--workers=0", "--max-cron-threads=0"]
+    result = run(command, input=program, cwd=OPS_ROOT, timeout=300)
+    output = (result.stdout or "") + (result.stderr or "")
+    if result.returncode or "DAILY_CUSTOMER_COMPANY_PREPARED" not in output.splitlines():
+        return {"error": "customer company preparation failed", "kernel": kernel,
+                "company": {"returncode": result.returncode, "tail": output.strip()[-1200:]}}
+
+    remaining = [name for name in duty["stack"]["modules"] if name != "smart_core"]
+    installation = install_modules(duty, remaining)
+    return dict(installation, kernel=kernel, company_prepared=True)
 
 
 def demo_seed_scope(duty):
@@ -2965,7 +2994,7 @@ def duty_entry(duty):
                     }
                 else:
                     entry["recreate"] = recreate_database(duty)
-                    if not entry["recreate"].get("error"):
+                    if entry["recreate"].get("drop_returncode") == 0 and not entry["recreate"].get("error"):
                         entry["stack"] = materialise_stack_files(duty)
                         entry["stack"]["start"] = start_services(duty)
                         container = service_container(duty, "odoo")
@@ -2980,8 +3009,11 @@ def duty_entry(duty):
                         }
                         entry["bootstrap"] = await_base_bootstrap(duty)
                         entry["privileges"] = ensure_privileges(duty)
-                        entry["initialize"] = install_modules(duty)
-                        entry["route"] = start_route(duty)
+                        entry["initialize"] = install_customer_reset_modules(
+                            duty, PAYLOAD["customer_reset_identity"]
+                        )
+                        if entry["initialize"].get("returncode") == 0:
+                            entry["route"] = start_route(duty)
     if MODE == "apply" and PHASE in ("stack", "all"):
         if wants_creation:
             entry["stack"] = materialise_stack_files(duty)
@@ -3762,6 +3794,11 @@ def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, 
              "create_steps": [step.get("returncode") for step in (rebuilt.get("create") or [])],
              "restart": rebuilt.get("restart"), "error": rebuilt.get("error", "")})
     if reset:
+        installation = observation.get("initialize") or {}
+        add("the_customer_company_was_prepared_before_industry_installation",
+            installation.get("company_prepared") is True and installation.get("returncode") == 0,
+            {"company_prepared": installation.get("company_prepared"),
+             "returncode": installation.get("returncode"), "error": installation.get("error", "")})
         point = observation.get("recovery_point") or {}
         rebuilt = observation.get("recreate") or {}
         skipped = point.get("skipped") is True and bool(str(point.get("reason") or "").strip())
@@ -3892,6 +3929,34 @@ def payload_digest(payload):
     ).hexdigest()
 
 
+def customer_reset_identity(options, declaration, selected):
+    if len(selected) != 1:
+        raise DutyError("customer reset requires one signed customer duty")
+    duty = selected[0]
+    reason = reset_refusal(duty, declaration.get("protected_historic_sources") or [])
+    if reason:
+        raise DutyError(reason)
+    if not any(name != "smart_core" for name in duty["stack"]["modules"]):
+        raise DutyError("customer reset requires declared industry modules")
+    if not all((options.customer_bootstrap_manifest, options.customer_bootstrap_signature,
+                options.customer_bootstrap_public_key)):
+        raise DutyError("customer reset requires the signed bootstrap carrier")
+    try:
+        manifest = customer_bootstrap.load_manifest(Path(options.customer_bootstrap_manifest))
+        customer_bootstrap.verify_signature(
+            manifest, Path(options.customer_bootstrap_signature), Path(options.customer_bootstrap_public_key),
+        )
+        if manifest["tenant_key"] != duty["tenant_key"]:
+            raise DutyError("signed bootstrap tenant key disagrees with the reset duty")
+        _, values = customer_bootstrap.read_duty_env(options.ssh_host, declaration, duty)
+        if values.get("DB_NAME") != duty["database"]:
+            raise DutyError("duty environment database disagrees with declaration")
+        customer_bootstrap.verified_bootstrap_password(manifest, values)
+        return {"company_name": manifest["company"]["name"], "admin_login": manifest["admin"]["login"]}
+    except customer_bootstrap.BootstrapError as error:
+        raise DutyError("customer reset bootstrap validation failed: %s" % error) from error
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ssh-host", required=True)
@@ -3905,6 +3970,9 @@ def main(argv=None):
     parser.add_argument("--expect-entry-digest", default="")
     parser.add_argument("--skip-recovery-point", action="store_true")
     parser.add_argument("--skip-recovery-point-reason", default="")
+    parser.add_argument("--customer-bootstrap-manifest", default="")
+    parser.add_argument("--customer-bootstrap-signature", default="")
+    parser.add_argument("--customer-bootstrap-public-key", default="")
     parser.add_argument("--report", required=True)
     options = parser.parse_args(argv)
 
@@ -3913,6 +3981,8 @@ def main(argv=None):
             raise DutyError("SSH host must be a configured host alias")
         if options.expected_sha and not FULL_SHA.fullmatch(options.expected_sha):
             raise DutyError("expected SHA must be a full lowercase commit identity")
+        if options.apply and options.phase == "reset" and not options.expected_sha:
+            raise DutyError("customer reset requires the exact deployed SHA")
         declaration, document = load_managed_declaration(options.declaration, options.ssh_host)
         entry = load_entry_declaration(options.entry)
         entry_failures = validate_entry(entry, declaration)
@@ -3968,8 +4038,11 @@ def main(argv=None):
             raise DutyError(
                 "remote HEAD %s != expected %s" % (remote_head or "<unknown>", options.expected_sha)
             )
+        reset_identity = (customer_reset_identity(options, declaration, selected)
+                          if options.apply and options.phase == "reset" else None)
         payload = {
             "mode": "apply" if options.apply else "plan",
+            "customer_reset_identity": reset_identity,
             "phase": options.phase if options.apply else "plan",
             "product_root": product_root,
             "ops_root": declaration["ops_root"],
