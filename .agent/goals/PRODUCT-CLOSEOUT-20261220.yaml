@@ -61,7 +61,10 @@
       "addons/smart_construction_core/security/action_groups_patch.xml",
       "addons/smart_construction_core/views/menu_business_taxonomy.xml",
       "addons/smart_construction_core/views/menu_product_workbench_wave1.xml",
-      "addons/smart_construction_core/views/menu_product_reporting_wave1.xml"
+      "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
+      "addons/smart_construction_core/models/__init__.py",
+      "addons/smart_construction_core/models/support/__init__.py",
+      ".agent/EXECUTION_PITFALLS.md"
     ],
     "exclusions": [
       "架构重构",

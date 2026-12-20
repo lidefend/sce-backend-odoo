@@ -44,7 +44,10 @@
     "addons/smart_construction_core/security/action_groups_patch.xml",
     "addons/smart_construction_core/views/menu_business_taxonomy.xml",
     "addons/smart_construction_core/views/menu_product_workbench_wave1.xml",
-    "addons/smart_construction_core/views/menu_product_reporting_wave1.xml"
+    "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
+    "addons/smart_construction_core/models/__init__.py",
+    "addons/smart_construction_core/models/support/__init__.py",
+    ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
     "kind": "offline",
@@ -151,6 +154,12 @@
       "installation_and_contract_comparison": ".runtime/test-baseline/1797751448162284183/receipt.json",
       "github_pr": 1305,
       "professional_quality_gate": "blocked by unsupported group_operator field declaration keyword"
+    },
+    "71a708ea1ecc282b9024434049f82810c27f6a32": {
+      "github_pr": 1305,
+      "product_fact_closure": "failed during installation before test collection",
+      "diagnosis": "operating metrics view was registered in the support import chain before sc.treasury.ledger",
+      "installation_log": ".runtime/test-baseline/1797752429005560380/prepare.log"
     }
   }
 }
