@@ -396,6 +396,7 @@
     "fix/demo-data-mainline-sync-20261220": ".agent/runs/DEMO-DATA-MAINLINE-SYNC-20261220/run.json",
     "fix/demo-material-company-20261220": ".agent/runs/DEMO-MATERIAL-COMPANY-20261220/run.json",
     "fix/demo-manager-gates-20261220": ".agent/runs/DEMO-SEED-CHAIN-20261220/run.json",
-    "fix/demo-seed-chain-closeout-20261220": ".agent/runs/DEMO-SEED-CHAIN-CLOSEOUT-20261220/run.json"
+    "fix/demo-seed-chain-closeout-20261220": ".agent/runs/DEMO-SEED-CHAIN-CLOSEOUT-20261220/run.json",
+    "fix/demo-payroll-record-scope-20261220": ".agent/runs/DEMO-PAYROLL-RECORD-SCOPE-20261220/run.json"
   }
 }

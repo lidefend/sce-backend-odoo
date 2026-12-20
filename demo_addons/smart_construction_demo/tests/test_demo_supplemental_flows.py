@@ -1012,6 +1012,41 @@ class SupplementalFlows(unittest.TestCase):
                 self.assertTrue(demo_users[seat] & method_groups[guard])
                 self.assertTrue(demo_users[seat] & acl_groups)
 
+        payroll_xml = ElementTree.parse(
+            ROOT
+            / "data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml"
+        ).getroot()
+        payroll_records = {
+            record.get("id"): record
+            for record in payroll_xml.iter("record")
+        }
+        for kind in ("salary", "bonus"):
+            record_id = "sc_demo_hr_payroll_085_" + kind
+            requester = payroll_records[record_id].find(
+                "field[@name='requester_id']"
+            ).get("ref").split(".", 1)[-1]
+            submitter = reviewers[(record_id, "action_submit")].split(
+                ".", 1
+            )[-1]
+            self.assertEqual(
+                submitter,
+                requester,
+                "submitter must match the native own-record payroll rule",
+            )
+
+        # Salary completion uses the project-manager rule; bonus completion
+        # needs the same native record scope in addition to the business
+        # configuration capability required by the action method.
+        for record_id in (
+            "sc_demo_hr_payroll_085_salary",
+            "sc_demo_hr_payroll_085_bonus",
+        ):
+            seat = reviewers[(record_id, "action_done")].split(".", 1)[-1]
+            self.assertIn(
+                "smart_construction_core.group_sc_cap_project_manager",
+                demo_users[seat],
+            )
+
     def test_manager_gated_demo_actions_use_manager_capable_seat(self):
         tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
         node = next(
