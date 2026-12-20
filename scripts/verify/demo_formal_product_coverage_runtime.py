@@ -25,7 +25,7 @@ POLICY_PATH = Path(
 OUTPUT_PATH = Path(
     os.getenv(
         "DEMO_FORMAL_PRODUCT_COVERAGE_PATH",
-        "/mnt/artifacts/demo/formal_product_coverage_v1.json",
+        "/tmp/formal_product_coverage_v1.json",
     )
 )
 PRODUCT_KEY = "construction.standard"

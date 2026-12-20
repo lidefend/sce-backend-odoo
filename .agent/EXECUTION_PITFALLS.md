@@ -1252,3 +1252,11 @@
 - 必须：发布回读核对同项目成组的真实合同方向与状态、成本明细和收付款阶段，保留样本完整性断言。
 - 验证：用现有 demo.ci 验证同库重放、发布样例与正式产品覆盖。
 - 来源：scripts/verify/demo_release_seed.sh; demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; GitHub demo.ci 50606356841
+
+### PIT-155 — Demo 正式产品覆盖报告由宿主回收
+
+- 现象：全量场景、同库重放及发布样例均通过，覆盖状态生成后因 Odoo 容器无法写宿主目录而丢失。
+- 根因：执行入口在宿主创建 artifacts/demo，但 Odoo 运行身份无权写该挂载路径。
+- 必须：覆盖报告先写入容器临时目录，受管入口沿用 compose cp 取回，报告和失败断言不依赖宿主目录开放写权限。
+- 验证：使用既有 demo.ci 完成覆盖检查并验证回收报告。
+- 来源：make/dev_test.mk; scripts/verify/demo_formal_product_coverage_runtime.py; GitHub demo.ci 50607704499
