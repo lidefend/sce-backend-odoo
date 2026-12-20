@@ -579,7 +579,7 @@ class TestDemoDerivedFacts(unittest.TestCase):
             field = rows["sc_demo_office_admin_085_" + name].find("field[@name='department_id']")
             self.assertEqual(field.get("ref"), "smart_construction_demo.sc_demo_department_001")
         for name, actor in (
-            ("salary", "user_sc_business_initiator"),
+            ("salary", "user_sc_project_payroll_user"),
             ("bonus", "user_demo_role_project_a_member"),
         ):
             field = rows["sc_demo_hr_payroll_085_" + name].find("field[@name='requester_id']")

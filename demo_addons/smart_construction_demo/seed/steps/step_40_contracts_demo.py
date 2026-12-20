@@ -9,8 +9,8 @@ from ..tier_flow import advance_settlement, approve_tier_chain
 from ...tools.scenario_loader import (
     _bind_generated_demo_xmlid, _demo_action_record, _demo_finish_reviews,
     _generated_demo_model_data,
-    _demo_project_members, _demo_drive_approval, _DEMO_DOCUMENT_SUBMITTER,
-    _DEMO_PAYMENT_SCOPED_SEATS,
+    _prepare_demo_project_scope, _demo_drive_approval,
+    _DEMO_DOCUMENT_SUBMITTER,
 )
 
 
@@ -895,13 +895,7 @@ def run(env):
     split_codes = {"DEMO-PJ-TENDER"}
 
     for project in projects:
-        _demo_project_members(env, project, _DEMO_PAYMENT_SCOPED_SEATS + (
-            "smart_construction_demo.user_sc_contract_manager_cap",
-            "smart_construction_demo.user_sc_project_user",
-            "smart_construction_demo.user_sc_fin_mgr_01",
-            "smart_construction_demo.user_sc_settlement_user_cap",
-            "smart_construction_demo.user_sc_purchase_manager_cap",
-        ))
+        _prepare_demo_project_scope(env, project)
         is_core_demo = bool(project.project_code and project.project_code.startswith("DEMO-"))
         if not is_core_demo and project.lifecycle_state == "paused":
             continue

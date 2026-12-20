@@ -1,0 +1,48 @@
+schema_version: 1
+goal:
+  id: DEMO-SEED-CHAIN-CLOSEOUT-20261220
+  title: Close the complete Demo seed chain in one product-data topic
+  status: active
+  kind: governed_delivery
+  baseline_sha: e931628bfa3e9c9a461e38d7c86166bcbc35e969
+  formal_product_layer: P1
+  layer_target: smart_construction_demo project scope, payroll seats and scenario lifecycle
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo sample
+  why_here: Demo project membership, authored Demo seats and scenario lifecycle belong to smart_construction_demo.
+  why_not_elsewhere: Product ACLs, record rules and business guards already define the target behavior; Demo data must satisfy them instead of weakening product authorization.
+  blast_radius:
+    - Demo project membership for every release scenario
+    - Demo salary and bonus execution seats
+    - Demo lifecycle chains for equipment usage and subcontract settlement
+    - offline Demo seed-chain regressions
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-SEED-CHAIN-CLOSEOUT-20261220.yaml
+    - .agent/runs/DEMO-SEED-CHAIN-CLOSEOUT-20261220/run.json
+    - demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml
+    - demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml
+    - demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py
+    - demo_addons/smart_construction_demo/seed/business_roles.py
+    - demo_addons/smart_construction_demo/seed/steps/step_30_tenders_demo.py
+    - demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py
+    - demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py
+    - demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py
+    - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
+    - demo_addons/smart_construction_demo/tools/scenario_loader.py
+    - docs/ops/iterations/demo_seed_chain_closeout_20261220.md
+    - scripts/ci/personal_data_false_positives.json
+  exclusions:
+    - product ACL, record-rule, model or contract changes
+    - frontend and deployment changes
+    - broad public-scan exemptions; only the exact revised synthetic Demo blob is registered
+    - historical process-test restoration
+  verification:
+    - verify.demo.lifecycle.unit
+    - verify.demo.scenario_step.unit
+    - verify.demo.baseline_readiness.unit
+    - verify.demo.usage_foundation.unit
+    - verify.demo.usage_foundation_role_scope.unit
+    - exact-head required PR checks
+    - post-merge daily Demo rebuild
+  rollback: Revert this Demo-only seed-chain commit; no product schema, ACL, record rule or contract change is involved.

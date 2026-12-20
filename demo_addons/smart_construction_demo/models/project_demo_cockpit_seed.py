@@ -55,7 +55,7 @@ class ProjectDemoCockpitSeed(models.Model):
 
         assert_demo_seed_principal(self.env)
         guard_demo_scope(self.env)
-        from ..tools.scenario_loader import _demo_project_members, _DEMO_PAYMENT_SCOPED_SEATS
+        from ..tools.scenario_loader import _prepare_demo_project_scope
         contract_actor = self.env.ref("smart_construction_demo.user_sc_contract_manager_cap")
         cost_actor = self.env.ref("smart_construction_demo.user_sc_cost_01")
         finance_actor = self.env.ref("smart_construction_demo.user_sc_fin_mgr_01")
@@ -76,11 +76,7 @@ class ProjectDemoCockpitSeed(models.Model):
         todo_type = self.env.ref("mail.mail_activity_data_todo", raise_if_not_found=False)
 
         for project in projects:
-            _demo_project_members(self.env, project, _DEMO_PAYMENT_SCOPED_SEATS + (
-                "smart_construction_demo.user_sc_contract_manager_cap",
-                "smart_construction_demo.user_sc_cost_01",
-                "smart_construction_demo.user_sc_project_manager_cap",
-            ))
+            _prepare_demo_project_scope(self.env, project)
             profile = self._sc_demo_profile(project)
             partner = project.partner_id or partner_fallback
             if not partner:

@@ -78,14 +78,14 @@ def run(env):
     if not uom_unit:
         uom_unit = env["uom.uom"].sudo().search([], limit=1)
 
-    from ...tools.scenario_loader import _demo_action_record, _demo_project_members
+    from ...tools.scenario_loader import (
+        _demo_action_record,
+        _prepare_demo_project_scope,
+    )
     Tender = _demo_action_record(env, env["tender.bid"], "action_to_submitted")
     actor = Tender.env.user
-    actor_xmlid = actor.get_external_id().get(actor.id)
-    if not actor_xmlid:
-        raise ValueError("Demo tender operator must carry a stable user XMLID")
     for project in projects:
-        _demo_project_members(env, project, (actor_xmlid,))
+        _prepare_demo_project_scope(env, project)
     TenderLine = env["tender.bid.line"].with_user(actor).sudo(False)
     now = fields.Datetime.now()
     bid_year = fields.Date.context_today(env.user).year
