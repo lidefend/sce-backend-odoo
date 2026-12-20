@@ -171,7 +171,7 @@ class ColocatedReleaseStaticTests(unittest.TestCase):
         method = self.policy_sync.split("def synchronize_locked_formal_menu_policy", 1)[1].split(
             "def sync_construction_menu_product_policies", 1
         )[0]
-        self.assertIn("load_locked_menu_policy_contract", method)
+        self.assertIn("_load_xml_product_publication()", method)
         self.assertNotIn("ProductPolicyCatalogSyncService", method)
 
     def test_formal_synchronization_stops_before_resolving_unapproved_target(self):

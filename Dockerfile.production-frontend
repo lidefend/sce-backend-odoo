@@ -1,4 +1,4 @@
-ARG NGINX_BASE_IMAGE=nginx@sha256:332d0beea97cff8c0d5d27976c0778a4b00345b9d74c2feaaf8efde548314948
+ARG NGINX_BASE_IMAGE=nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 
 FROM ${NGINX_BASE_IMAGE}
 
@@ -15,7 +15,10 @@ COPY frontend/apps/web/dist-production-candidate/ /usr/share/nginx/html/
 COPY config/nginx/conf.d/production-candidate.conf /etc/nginx/templates/default.conf.template
 COPY scripts/render_nginx_conf.sh /usr/local/bin/render_nginx_conf.sh
 
-RUN test -n "${FRONTEND_BUILD_SHA256}" \
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && test -x /usr/sbin/nginx \
+    && command -v envsubst >/dev/null \
+    && test -n "${FRONTEND_BUILD_SHA256}" \
     && test -s /usr/share/nginx/html/index.html \
     && printf '%s\n' "${FRONTEND_BUILD_SHA256}" > /usr/share/nginx/html/.build-sha256 \
     && chmod 0755 /usr/local/bin/render_nginx_conf.sh \
