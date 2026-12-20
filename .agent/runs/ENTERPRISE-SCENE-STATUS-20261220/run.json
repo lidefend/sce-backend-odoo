@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "fa63f31d4f40cd459fb2ddd3d0f425b302fb8171",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-SCENE-STATUS-20261220.yaml",
+    ".agent/runs/ENTERPRISE-SCENE-STATUS-20261220/run.json",
+    "docs/ops/iterations/enterprise_scene_status_20261220.md",
+    "addons/smart_construction_scene/models/product_scenario_activation.py",
+    "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing offline Make and disposable product test profile"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Native scenario configuration view and company scope/status regression."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four required PR gates against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "scene_status": {
+      "target": "verify.enterprise.initialization.journey.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_scene/models/product_scenario_activation.py",
+        "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Validate the native action scope and company status labels through the existing enterprise initialization ORM suite.",
+  "id": "ENTERPRISE-SCENE-STATUS-20261220",
+  "branch": "fix/enterprise-scene-status-20261220",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-SCENE-STATUS-20261220.yaml",
+  "record": "docs/ops/iterations/enterprise_scene_status_20261220.md"
+}

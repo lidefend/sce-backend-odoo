@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ENTERPRISE-SCENE-STATUS-20261220",
+    "title": "Match enterprise scenario labels to business enablement facts",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "fa63f31d4f40cd459fb2ddd3d0f425b302fb8171",
+    "formal_product_layer": "P1",
+    "layer_target": "enterprise business scenario configuration",
+    "module": "smart_construction_scene",
+    "standard_vs_user_specific": "standard product",
+    "why_here": "The native company activation model supplies product scope and enterprise status.",
+    "why_not_elsewhere": "The frontend consumes native fields and cannot infer tenant choices or personal authorization.",
+    "blast_radius": [
+      "enterprise business scenario list and its status labels"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/ENTERPRISE-SCENE-STATUS-20261220.yaml",
+      ".agent/runs/ENTERPRISE-SCENE-STATUS-20261220/run.json",
+      "docs/ops/iterations/enterprise_scene_status_20261220.md",
+      "addons/smart_construction_scene/models/product_scenario_activation.py",
+      "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+      "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py"
+    ],
+    "exclusions": [
+      "no role or sidebar authorization changes",
+      "no default enablement change",
+      "no tenant data changes"
+    ],
+    "acceptance": [
+      "configuration scopes are absent from the business enablement list",
+      "default, explicit enabled, and explicit disabled are distinguishable"
+    ],
+    "rollback": {
+      "action": "revert the native action, field labels and tests"
+    },
+    "next_exact_step": "Validate the native action scope and company status labels through the existing enterprise initialization ORM suite."
+  }
+}
