@@ -158,12 +158,12 @@ Generated from repository source files. This report is informational during the 
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
 | 1245 | Python source | `addons/smart_construction_core/models/support/tender.py` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
+| 1223 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1220 | Python source | `scripts/verify/test_frontend_product_page_header_guard.py` |
 | 1219 | Python source | `scripts/ci/backend_test_receipt.py` |
 | 1218 | Python source | `addons/smart_construction_core/tests/test_role_surface_project_member.py` |
 | 1218 | Python source | `scripts/ops/daily_candidate_clone_upgrade_executor.py` |
 | 1217 | Vue source | `frontend/apps/web/src/views/MenuConfigView.vue` |
-| 1214 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
 | 1206 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1205 | Python source | `addons/smart_construction_core/models/core/payment_execution.py` |

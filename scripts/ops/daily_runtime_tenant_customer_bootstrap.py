@@ -919,10 +919,19 @@ def execute(
             payload = json.loads(line[len(MARKER):])
             break
     validate_receipt(payload, contract, remote_operation, duty)
-    proof = publish_opening_proof(ssh_host, declaration, duty, payload) if publish_platform_proof else None
+    proof = None
+    status = "PASS"
+    if publish_platform_proof:
+        try:
+            proof = publish_opening_proof(ssh_host, declaration, duty, payload)
+        except BootstrapError as error:
+            # Tenant changes already committed. Persist the receipt so a retry
+            # can complete the platform step without replaying the opening.
+            status = "FAIL"
+            proof = {"verified": False, "error": str(error)}
     return {
         "schema_version": "daily_runtime_tenant_customer_bootstrap.v1",
-        "status": "PASS",
+        "status": status,
         "ssh_host": ssh_host,
         "operation": operation,
         "duty": duty_name,
@@ -1207,7 +1216,7 @@ def main(argv=None) -> int:
     except (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError) as exc:
         print("[daily.runtime.tenant.customer_bootstrap] BLOCKED %s" % exc, file=sys.stderr)
         return 2
-    return 0
+    return 0 if report["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":

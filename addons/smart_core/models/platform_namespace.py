@@ -284,6 +284,12 @@ class ScPlatformNamespace(models.Model):
             for record in self:
                 if str(vals.get("namespace_id") or "") != str(record.namespace_id or ""):
                     raise ValidationError("namespace_id is immutable once created")
+        binding_fields = {"database_name", "tenant_key", "audience"}.intersection(vals)
+        if binding_fields and any(
+            row.business_opened_at and any(row[name] != vals[name] for name in binding_fields)
+            for row in self
+        ):
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_BINDING_IMMUTABLE")
         return super().write(vals)
 
     def _assert_platform_manager(self):
