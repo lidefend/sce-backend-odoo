@@ -1244,3 +1244,11 @@
 - 必须：种子重放按同一字段的既有授权席位回读不可变关联，继续核对采购状态、行额和产品。
 - 验证：通过现有 Demo 生命周期验证及 demo.ci 的同库 load_release，保持产品 ACL 和验收断言。
 - 来源：demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py; GitHub demo.ci 50605132820
+
+### PIT-154 — Demo 发布回读必须匹配真实业务单据身份
+
+- 现象：完整场景及同库发布种子装载通过，发布验收仍按已停用的 DEMO_COCKPIT_R2 前缀查到零条。
+- 根因：种子改由原生模型和状态机生成真实合同、成本及收付款，验证继续依赖历史标记名称。
+- 必须：发布回读核对同项目成组的真实合同方向与状态、成本明细和收付款阶段，保留样本完整性断言。
+- 验证：用现有 demo.ci 验证同库重放、发布样例与正式产品覆盖。
+- 来源：scripts/verify/demo_release_seed.sh; demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; GitHub demo.ci 50606356841

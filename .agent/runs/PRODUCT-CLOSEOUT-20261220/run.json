@@ -63,7 +63,8 @@
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_construction_core/views/core/project_budget_views.xml",
     "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
-    "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py"
+    "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py",
+    "scripts/verify/demo_release_seed.sh"
   ],
   "environment": {
     "kind": "offline",
