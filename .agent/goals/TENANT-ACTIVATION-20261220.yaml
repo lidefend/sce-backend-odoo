@@ -25,6 +25,7 @@
       "addons/smart_core/models/platform_namespace.py",
       "addons/smart_core/views/platform_company_access_views.xml",
       "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+      "addons/smart_core/tests/test_platform_database_governance_orm.py",
       "make/codex.mk",
       "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
       "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"

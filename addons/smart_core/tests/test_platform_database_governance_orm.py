@@ -342,6 +342,45 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             trigger_count + 1,
         )
 
+    def test_customer_opening_receipt_gates_activation(self):
+        db_name = "sc_db_gov_opening"
+        namespace = self._declared_namespace(
+            db_name,
+            "ns_42fedcba1234",
+            data_purpose="customer",
+            environment_role="customer_production",
+        )
+        self.Registry._apply_operation(db_name, "provision")
+        manager = namespace.with_user(self.platform_admin)
+        proof = {
+            "company_id": self.customer_company.id,
+            "registration_id": self.customer_registration.id,
+            "admin_id": self.bystander.id,
+            "enterprise_initialization_allowed": True,
+        }
+        args = {"database": db_name, "tenant_key": namespace.tenant_key, "proof": proof}
+        with self.assertRaisesRegex(UserError, "业务开通"):
+            manager.action_activate()
+        with self.assertRaises(AccessError):
+            manager._record_business_opening(**args)
+        with self.assertRaises(AccessError):
+            namespace.write({"business_opening_proof": proof})
+
+        request = manager.action_open_business_opening()
+        self.assertEqual(manager.action_open_business_opening()["res_id"], request["res_id"])
+        self.assertEqual(manager.business_opening_state, "queued")
+        with self.assertRaisesRegex(ValidationError, "TARGET_MISMATCH"):
+            namespace._record_business_opening(**dict(args, tenant_key="wrong-tenant"))
+        self.assertEqual(namespace._record_business_opening(**args), namespace.namespace_id)
+        self.assertEqual(namespace._record_business_opening(**args), namespace.namespace_id)
+        self.assertEqual(namespace.business_opening_state, "ready")
+        self.assertEqual(namespace.business_opening_job_id.status, "done")
+        copied = namespace.copy_data()[0]
+        self.assertNotIn("business_opened_at", copied)
+        self.assertNotIn("business_opening_proof", copied)
+        self.assertTrue(manager.action_activate())
+        self.assertEqual(namespace.lifecycle_state, "active")
+
     def test_database_provision_job_tracks_progress_and_recovers(self):
         db_name = "sc_db_gov_progress"
         namespace = self._declared_namespace(

@@ -158,8 +158,8 @@ class ScPlatformNamespace(models.Model):
     business_opening_job_id = fields.Many2one(
         "sc.ops.job", string="业务开通任务", compute="_compute_database_facts",
     )
-    business_opened_at = fields.Datetime(string="业务开通验证时间", readonly=True, copy=False)
-    business_opening_proof = fields.Json(readonly=True, copy=False, groups="base.group_no_one")
+    business_opened_at = fields.Datetime(string="业务开通验证时间", readonly=True)
+    business_opening_proof = fields.Json(readonly=True, groups="base.group_no_one")
     can_request_business_opening = fields.Boolean(compute="_compute_database_facts")
 
     can_provision_database = fields.Boolean(compute="_compute_database_facts")
@@ -262,6 +262,13 @@ class ScPlatformNamespace(models.Model):
             )
             if registration and registration.lifecycle_state == "retired":
                 raise ValidationError("namespace cannot bind a retired database registration")
+
+    def copy_data(self, default=None):
+        values = super().copy_data(default)
+        for row in values:
+            for name in BUSINESS_OPENING_PROOF_FIELDS:
+                row.pop(name, None)
+        return values
 
     @api.model_create_multi
     def create(self, vals_list):
