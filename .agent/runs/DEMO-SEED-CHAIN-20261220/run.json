@@ -9,7 +9,8 @@
     "demo_addons/smart_construction_demo/tools/scenario_loader.py",
     "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
     "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
-    "docs/ops/iterations/demo_seed_chain_20261220.md"
+    "docs/ops/iterations/demo_seed_chain_20261220.md",
+    "scripts/ci/personal_data_false_positives.json"
   ],
   "environment": {
     "kind": "runtime",

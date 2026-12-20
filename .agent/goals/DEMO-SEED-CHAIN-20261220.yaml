@@ -23,9 +23,11 @@ goal:
     - demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py
     - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
     - docs/ops/iterations/demo_seed_chain_20261220.md
+    - scripts/ci/personal_data_false_positives.json
   exclusions:
     - product record rules, ACL and business model changes
     - frontend, contracts and deployment tooling
+    - public-scan rule changes; only the exact revised Demo blob is registered as a synthetic fixture
     - production data or formal release artifacts
   verification:
     - verify.demo.lifecycle.unit
