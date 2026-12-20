@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "TENANT-ACTIVATION-20261220",
+    "title": "Separate tenant entry activation from verified business opening",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "1d8547ec610c2543e9510c209f35727e928868c2",
+    "formal_product_layer": "P0 and P4",
+    "layer_target": "platform tenant lifecycle and signed opening readback",
+    "module": "smart_core and daily runtime operations",
+    "standard_vs_user_specific": "standard platform workflow",
+    "why_here": "Platform owns entry and work requests. Signed operations own tenant onboarding and verified proof.",
+    "why_not_elsewhere": "A frontend cannot infer authorization or write a tenant database.",
+    "blast_radius": [
+      "tenant registry native view and startup before opening",
+      "signed development opening proof handoff"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/TENANT-ACTIVATION-20261220.yaml",
+      ".agent/runs/TENANT-ACTIVATION-20261220/run.json",
+      "docs/ops/iterations/tenant_activation_20261220.md",
+      "addons/smart_core/handlers/system_init.py",
+      "addons/smart_core/models/platform_namespace.py",
+      "addons/smart_core/views/platform_company_access_views.xml",
+      "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+      "addons/smart_core/tests/test_platform_database_governance_orm.py",
+      "make/codex.mk",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+      "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+    ],
+    "exclusions": [
+      "no tenant data reset",
+      "no permission bypass",
+      "no new CI workflow"
+    ],
+    "acceptance": [
+      "entry state and business readiness are separate",
+      "proof is written only after signed runtime verification",
+      "the tenant administrator can resolve enterprise initialization"
+    ],
+    "rollback": {
+      "action": "revert new platform UI and startup check; retain data written through the existing signed onboarding operation"
+    },
+    "next_exact_step": "Run the existing focused validation, product fact closure, and independent exact-head review."
+  }
+}

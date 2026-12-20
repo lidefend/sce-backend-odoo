@@ -66,7 +66,7 @@ Generated from repository source files. This report is informational during the 
 | 2037 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 1967 | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1983 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1962 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
@@ -158,6 +158,7 @@ Generated from repository source files. This report is informational during the 
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
 | 1245 | Python source | `addons/smart_construction_core/models/support/tender.py` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
+| 1223 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1220 | Python source | `scripts/verify/test_frontend_product_page_header_guard.py` |
 | 1219 | Python source | `scripts/ci/backend_test_receipt.py` |
 | 1218 | Python source | `addons/smart_construction_core/tests/test_role_surface_project_member.py` |
@@ -185,7 +186,6 @@ Generated from repository source files. This report is informational during the 
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
-| 1129 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1127 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1121 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
@@ -220,6 +220,7 @@ Generated from repository source files. This report is informational during the 
 | 982 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |
 | 975 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
+| 975 | Python source | `addons/smart_core/tests/test_platform_database_governance_orm.py` |
 | 974 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 969 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
@@ -234,13 +235,12 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
-| 936 | Python source | `addons/smart_core/tests/test_platform_database_governance_orm.py` |
 | 934 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 930 | Python source | `scripts/ci/ci_risk_classifier.py` |
+| 923 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 920 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
-| 914 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
@@ -368,7 +368,7 @@ Generated from repository source files. This report is informational during the 
 | 2037 | split_plan_required | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 1967 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
+| 1983 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1962 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |

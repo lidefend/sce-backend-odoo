@@ -230,6 +230,31 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("TCB_DEFAULT_ROLE_CATALOG_MISMATCH", source)
         self.assertIn('row.get("enterprise_role") is True', source)
 
+    def test_platform_proof_refuses_unverified_enterprise_initialization(self):
+        with mock.patch.object(bootstrap.subprocess, "run") as remote:
+            with self.assertRaisesRegex(bootstrap.BootstrapError, "enterprise initialization"):
+                bootstrap.publish_opening_proof("sc-root", {}, {}, {})
+        remote.assert_not_called()
+
+    def test_platform_proof_writes_only_minimal_verified_tenant_binding(self):
+        control = {"duty": "platform_control", "database": "sc_platform_control",
+                   "cluster": {"compose_project": "sc-platform-control-dev"}}
+        duty = {"database": "sc_tenant_practice_dev", "tenant_key": "practice"}
+        receipt = {
+            "company": {"id": 11}, "registration": {"id": 12},
+            "admin": {"id": 13, "password": "do-not-forward"},
+            "enterprise_initialization_allowed": True,
+        }
+        result = mock.Mock(returncode=0, stdout="PLATFORM_BUSINESS_OPENING=ns_0123456789ab\n")
+        with mock.patch.object(bootstrap.subprocess, "run", return_value=result) as remote:
+            published = bootstrap.publish_opening_proof("sc-root", {"duties": [control]}, duty, receipt)
+        self.assertEqual(published, {"namespace_id": "ns_0123456789ab", "verified": True})
+        args, kwargs = remote.call_args
+        self.assertIn("sc-platform-control-dev-odoo-1", args[0][-1])
+        self.assertIn("sc_tenant_practice_dev", kwargs["input"])
+        self.assertNotIn("do-not-forward", kwargs["input"])
+        compile(kwargs["input"], "<platform-opening-proof>", "exec")
+
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")
         contract = bootstrap.runtime_contract(
