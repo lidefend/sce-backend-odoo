@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "af4a58af6ca0bc6cdd4ba9b58b2ea88bdddb6967",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-MATERIAL-COMPANY-20261220.yaml",
+    ".agent/runs/DEMO-MATERIAL-COMPANY-20261220/run.json",
+    "demo_addons/smart_construction_demo/data/scenario/s80_execution_management_surface/10_execution_management_records.xml",
+    "demo_addons/smart_construction_demo/tests/test_demo_organization_baseline.py",
+    "docs/ops/iterations/demo_material_company_20261220.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing governed Demo unit checks and exact-head PR CI; no persistent database, server or contract mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate Demo XML company consistency and existing Demo lifecycle contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P1 Demo data correction against current main through protected PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is separate from this Demo fixture correction."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared contract, frontend or behavior surface changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "demo_seed_contracts": {
+      "target": "verify.demo.lifecycle.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "local.test runtime ORM remains blocked by Docker address-pool exhaustion; exact-head required PR checks must execute the sole product-fact closure."
+  ],
+  "next_exact_step": "Commit and publish this P1 Demo fixture correction, wait for exact-head required checks, then merge and rerun the daily Demo rebuild.",
+  "id": "DEMO-MATERIAL-COMPANY-20261220",
+  "branch": "fix/demo-material-company-20261220",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEMO-MATERIAL-COMPANY-20261220.yaml",
+  "record": "docs/ops/iterations/demo_material_company_20261220.md"
+}
