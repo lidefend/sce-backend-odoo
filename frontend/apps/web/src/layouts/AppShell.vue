@@ -167,28 +167,31 @@
           <strong>导航配置不可用</strong>
           <span>业务菜单未能完成校验，业务入口保持关闭。</span>
         </div>
-        <div v-else-if="canonicalNavigationEmpty" class="navigation-loading" role="status">
-          <strong>暂无可用业务入口</strong>
-          <span>当前账号或公司未获得可用的业务菜单，请联系管理员维护授权后刷新。</span>
-        </div>
-        <EnabledEnterpriseScenes
-          v-if="navigationReady && !canonicalNavigationBroken && canOpenEnterpriseInitialization && (!sidebarCompact || mobileViewport)"
-          @configure="pushRoute('/admin/enterprise-initialization')"
-        />
-        <div class="menu">
-          <ProductSideNavigation
-            v-if="navigationReady && navigationNodes.length"
-            :nodes="menuSearchNodes"
-            :active-menu-id="activeMenuId"
-            :collapsed="sidebarCompact"
-            :search="query"
-            :expanded-keys="session.menuExpandedKeys"
-            @select="handleCanonicalSelect"
-            @toggle="session.toggleMenuExpanded"
-            @ensure-expanded="session.ensureMenuExpanded"
-            @update:search="query = $event"
-          />
-        </div>
+        <EnterpriseSidebarCatalog
+          v-else
+          v-slot="{ menuSearchNodes, hasNavigation }"
+          :can-read="canOpenEnterpriseInitialization"
+          :navigation="navigationNodes"
+          :search="query"
+        >
+          <div v-if="!hasNavigation" class="navigation-loading" role="status">
+            <strong>暂无可用业务入口</strong>
+            <span>当前账号或公司未获得可用的业务菜单，请联系管理员维护授权后刷新。</span>
+          </div>
+          <div v-else class="menu">
+            <ProductSideNavigation
+              :nodes="menuSearchNodes"
+              :active-menu-id="activeMenuId"
+              :collapsed="sidebarCompact"
+              :search="query"
+              :expanded-keys="session.menuExpandedKeys"
+              @select="handleCanonicalSelect"
+              @toggle="session.toggleMenuExpanded"
+              @ensure-expanded="session.ensureMenuExpanded"
+              @update:search="query = $event"
+            />
+          </div>
+        </EnterpriseSidebarCatalog>
       </div>
 
         <ProductShellSidebarFooter
@@ -398,9 +401,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
-import EnabledEnterpriseScenes from '../components/product-shell/EnabledEnterpriseScenes.vue';
+import EnterpriseSidebarCatalog from '../components/product-shell/EnterpriseSidebarCatalog.vue';
 import ProductSideNavigation from '../components/product-shell/ProductSideNavigation.vue';
-import { filterCanonicalNavigationByText } from '../app/canonicalNavigation';
 import { findAuthorizedActionByXmlid } from '../app/routeAuthority';
 import { createNavigationSelectionSnapshot } from '../app/navigationSelectionCore';
 import ProductAppShell from '../components/product-shell/ProductAppShell.vue';
@@ -534,7 +536,6 @@ let appCatalogRequestSequence = 0;
 
 const menuTree = computed(() => session.menuTree);
 const navigationNodes = computed(() => session.navigationModel?.nodes || []);
-const menuSearchNodes = computed(() => filterCanonicalNavigationByText(navigationNodes.value, query.value));
 const roleSurface = computed(() => session.roleSurface);
 const shellLogoText = computed(() => config.appBrand.shellLogoText || 'SC');
 const rootNode = computed(() => (menuTree.value.length === 1 ? menuTree.value[0] : null));
@@ -659,11 +660,6 @@ const navigationReady = computed(() => (
   && Boolean(session.routeAuthority)
 ));
 const canonicalNavigationBroken = computed(() => navigationReady.value && !session.navigationModel);
-const canonicalNavigationEmpty = computed(() => (
-  navigationReady.value
-  && Boolean(session.navigationModel)
-  && navigationNodes.value.length === 0
-));
 const initError = computed(() => session.initError);
 const initTraceId = computed(() => session.initTraceId);
 const showSceneErrors = computed(() => import.meta.env.DEV && sceneRegistryErrors.length > 0);

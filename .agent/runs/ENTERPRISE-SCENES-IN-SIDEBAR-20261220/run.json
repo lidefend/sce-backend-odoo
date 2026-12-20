@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "0def1769fd85d3ad30c1b15cf4e875948f9ca0e9",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-SCENES-IN-SIDEBAR-20261220.yaml",
+    ".agent/runs/ENTERPRISE-SCENES-IN-SIDEBAR-20261220/run.json",
+    "docs/ops/iterations/enterprise_scenes_in_business_sidebar_20261220.md",
+    "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+    "frontend/apps/web/src/layouts/AppShell.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "frontend/apps/web/src/components/product-shell/EnabledEnterpriseScenes.vue",
+    "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing offline Make and disposable product test profile"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Canonical navigation renderer and enterprise catalog presentation under one root."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four required PR gates against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "sidebar": {
+      "target": "verify.frontend.navigation_shell.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
+        "frontend/apps/web/src/components/product-shell/EnabledEnterpriseScenes.vue",
+        "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Validate one business sidebar tree against the Practice tenant catalog and existing route authority.",
+  "id": "ENTERPRISE-SCENES-IN-SIDEBAR-20261220",
+  "branch": "fix/enterprise-scenes-in-business-sidebar-20261220",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-SCENES-IN-SIDEBAR-20261220.yaml",
+  "record": "docs/ops/iterations/enterprise_scenes_in_business_sidebar_20261220.md"
+}

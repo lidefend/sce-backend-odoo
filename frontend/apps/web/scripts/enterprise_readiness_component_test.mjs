@@ -18,8 +18,8 @@ fs.writeFileSync(harnessEntry, `
 export { default as EnterpriseInitializationPanel } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue'),
 )};
-export { default as EnabledEnterpriseScenes } from ${JSON.stringify(
-  path.join(root, 'frontend/apps/web/src/components/product-shell/EnabledEnterpriseScenes.vue'),
+export { default as EnterpriseSidebarCatalog } from ${JSON.stringify(
+  path.join(root, 'frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue'),
 )};
 export { useSessionStore } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/stores/session.ts'),
@@ -27,7 +27,7 @@ export { useSessionStore } from ${JSON.stringify(
 export { requireEnterpriseInitializationCatalog, requireEnterpriseInitializationDomain } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/composables/useEnterpriseReadiness.ts'),
 )};
-export { createApp, createRenderer, defineComponent, h, nextTick } from 'vue';
+export { createApp, createRenderer, defineComponent, h, nextTick, ref } from 'vue';
 export { createPinia, setActivePinia } from 'pinia';
 `);
 
@@ -43,7 +43,7 @@ const stateStub = `
 import { defineComponent, h } from 'vue';
 export default defineComponent({
   name: 'ScInlineState', inheritAttrs: false,
-  setup(_, { attrs }) { return () => h('test-state', attrs, attrs.label); },
+  setup(_, { attrs, slots }) { return () => h('test-state', attrs, [attrs.label, slots.actions?.()]); },
 });`;
 
 await build({
@@ -61,13 +61,6 @@ await build({
       builder.onLoad({ filter: /\.vue$/ }, (args) => {
         if (args.path.endsWith('/ScButton.vue')) {
           return { contents: buttonStub, loader: 'js', resolveDir: path.dirname(args.path) };
-        }
-        if (args.path.endsWith('/ScDisclosure.vue')) {
-          return {
-            contents: `import { h } from 'vue'; export default { props: ['title'],
-              setup: (props, { slots }) => () => h('test-disclosure', [props.title, slots.default?.()]) };`,
-            loader: 'js', resolveDir: path.dirname(args.path),
-          };
         }
         if (args.path.endsWith('/ScInlineState.vue')) {
           return { contents: stateStub, loader: 'js', resolveDir: path.dirname(args.path) };
@@ -104,7 +97,7 @@ globalThis.window = {
 
 const {
   EnterpriseInitializationPanel,
-  EnabledEnterpriseScenes,
+  EnterpriseSidebarCatalog,
   useSessionStore,
   requireEnterpriseInitializationCatalog,
   requireEnterpriseInitializationDomain,
@@ -113,6 +106,7 @@ const {
   defineComponent,
   h,
   nextTick,
+  ref,
   createPinia,
   setActivePinia,
 } = await import(pathToFileURL(output));
@@ -394,17 +388,12 @@ assert.equal(
 );
 console.log('[enterprise_readiness_component_test] PASS catalog-on-demand, readable detail, issue and maintenance actions cases=9');
 app.unmount();
-
-const sidebarNode = hostNode('root');
-let openedConfiguration = 0;
-const sidebar = renderer.createApp(defineComponent({
-  render: () => h(EnabledEnterpriseScenes, { onConfigure: () => { openedConfiguration += 1; } }),
-}));
+fs.rmSync(temporary, { recursive: true, force: true });
 function scenarioCatalog(companyId, allowed) {
   const scene = (scene_key, name, tenant_enabled) => ({
     scene_key, name, tenant_enabled, configured_enabled: tenant_enabled,
     enablement_scope: 'business.v1', status_label: '配置状态', release_label: '已发布',
-    center_key: 'project', center_label: '项目中心', center_sequence: 1, scenario_sequence: 1,
+    center_key: 'project', center_label: '项目中心', center_sequence: 1, scenario_sequence: 1, released_menu_count: 1,
     menus: [{ menu_xmlid: 'test.project.operation', enablement_scope: 'business.menu.v1',
       label: '办理单据', configured_enabled: true, effective_enabled: false,
       status_label: '当前未生效', actions: [] }],
@@ -431,33 +420,72 @@ function scenarioCatalog(companyId, allowed) {
       intent: 'scenario.activation.centers.set', recommended_center_keys: [] },
   };
 }
+
+const sidebarNode = hostNode('root');
+const canRead = ref(false);
+const authorizedMenu = {
+  key: 'configuration', label: '产品配置', order: 0, parentChain: [], children: [],
+  menuId: 42, actionId: 52, icon: null, route: '/admin/enterprise-initialization',
+  authority: { state: 'allowed', source: 'test', key: 'configuration' }, state: 'enabled', disabledReason: null,
+  source: { key: 'configuration' },
+};
+const renderMenu = nodes => nodes.map(node => h('test-menu', { route: node.route }, [
+  node.label,
+  node.source?.meta?.badge_label,
+  ...renderMenu(node.children),
+]));
+const sidebar = renderer.createApp(defineComponent({
+  render: () => h(EnterpriseSidebarCatalog, { canRead: canRead.value, navigation: [authorizedMenu], search: '' }, {
+    default: ({ menuSearchNodes }) => renderMenu(menuSearchNodes),
+  }),
+}));
 const beforeSidebar = pending.length;
 sidebar.mount(sidebarNode);
-await waitFor(() => pending.length === beforeSidebar + 1, 'sidebar scenario catalog');
-assert.equal(pending.at(-1).body.intent, 'scenario.activation.catalog.get');
-assert.deepEqual(pending.at(-1).body.params, { company_id: 1 });
-pending.at(-1).resolve(scenarioCatalog(1, true));
-await waitFor(() => textOf(sidebarNode).includes('项目立项'), 'enabled scenario name for the configuration administrator');
-assert.match(textOf(sidebarNode), /企业已启用场景 · 1 项/);
-assert.doesNotMatch(textOf(sidebarNode), /已停用场景样例|办理单据/);
-const sidebarButtons = all(sidebarNode).filter(node => node.type === 'test-button');
-assert.deepEqual(sidebarButtons.map(textOf), ['打开企业初始化', '刷新场景']);
-sidebarButtons[0].props.onClick();
-assert.equal(openedConfiguration, 1);
-assert.equal(pending.length, beforeSidebar + 1, 'the configuration link submits no business action');
-sidebarButtons[1].props.onClick();
-await waitFor(() => pending.length === beforeSidebar + 2, 'read-only sidebar refresh');
-assert.equal(pending.at(-1).body.intent, 'scenario.activation.catalog.get');
-pending.at(-1).resolve(scenarioCatalog(1, true));
-await waitFor(() => textOf(sidebarNode).includes('项目立项'), 'refreshed sidebar catalog');
+await tick();
+assert.equal(pending.length, beforeSidebar, 'missing navigation authority must not request the catalog');
+assert.match(textOf(sidebarNode), /产品配置/);
+
+const requests = () => pending.slice(beforeSidebar);
+const retry = () => {
+  const button = all(sidebarNode).find(node => node.type === 'test-button' && textOf(node) === '重试');
+  assert.ok(button);
+  button.props.onClick();
+};
+canRead.value = true;
+await waitFor(() => requests().length === 1, 'authorized catalog request');
+assert.match(textOf(sidebarNode), /正在读取企业业务场景/);
+assert.deepEqual(requests()[0].body.params, { company_id: 1 });
+requests()[0].reject(new Error('timeout'));
+await waitFor(() => textOf(sidebarNode).includes('企业业务场景读取失败'), 'visible catalog failure');
+assert.match(textOf(sidebarNode), /产品配置/, 'existing navigation stays visible after the catalog error');
+retry();
+await waitFor(() => requests().length === 2, 'retry the company catalog');
+requests()[1].resolve(scenarioCatalog(1, true));
+await waitFor(() => textOf(sidebarNode).includes('项目立项'), 'restored scene after retry');
+assert.match(textOf(sidebarNode), /项目立项暂无生效菜单/);
+assert.doesNotMatch(textOf(sidebarNode), /已停用场景样例|办理单据|读取失败/);
 
 session.recordContext = { ...session.recordContext, company_id: 2 };
-await waitFor(() => pending.length === beforeSidebar + 3, 'new company scenario catalog');
-assert.deepEqual(pending.at(-1).body.params, { company_id: 2 });
+await waitFor(() => requests().length === 3, 'company 2 request');
 assert.doesNotMatch(textOf(sidebarNode), /项目立项/);
-pending.at(-1).resolve(scenarioCatalog(2, false));
-await waitFor(() => !all(sidebarNode).some(node => node.type === 'test-disclosure'), 'non-admin sidebar absence');
-assert.doesNotMatch(textOf(sidebarNode), /企业已启用场景|项目立项/);
+session.recordContext = { ...session.recordContext, company_id: 3 };
+await waitFor(() => requests().length === 4, 'company 3 request');
+assert.deepEqual(requests()[3].body.params, { company_id: 3 });
+requests()[2].resolve(scenarioCatalog(2, true));
+await tick();
+assert.doesNotMatch(textOf(sidebarNode), /项目立项/, 'discard a delayed response from the former company');
+requests()[3].resolve(scenarioCatalog(3, false));
+await waitFor(() => !textOf(sidebarNode).includes('正在读取企业业务场景'), 'server administrator eligibility response');
+assert.doesNotMatch(textOf(sidebarNode), /项目立项/, 'server actor eligibility must allow the catalog overlay');
+
+session.recordContext = { ...session.recordContext, company_id: 4 };
+await waitFor(() => requests().length === 5, 'company 4 request');
+canRead.value = false;
+await waitFor(() => !textOf(sidebarNode).includes('正在读取企业业务场景'), 'navigation authority revoked');
+requests()[4].resolve(scenarioCatalog(4, true));
+await tick();
+assert.doesNotMatch(textOf(sidebarNode), /项目立项|重试/, 'revocation invalidates the in-flight response');
+assert.match(textOf(sidebarNode), /产品配置/);
+assert.deepEqual(requests().map(request => request.body.intent), Array(5).fill('scenario.activation.catalog.get'));
 sidebar.unmount();
-console.log('[enterprise_scene_sidebar_component_test] PASS enabled scenario display, company switch, authority and configuration link');
-fs.rmSync(temporary, { recursive: true, force: true });
+console.log('[enterprise_scene_sidebar_component_test] PASS company changes, administrator eligibility, failure feedback and read-only retry');

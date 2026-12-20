@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { NavNode } from '@sc/schema';
+import { addEnterpriseScenesToBusinessSidebar } from '../src/app/enterpriseScenarioNavigation.ts';
 import {
   CanonicalNavigationError,
   canonicalNavigationNodeByMenuId,
   createCanonicalNavigationModel,
+  filterCanonicalNavigationByText,
 } from '../src/app/canonicalNavigation.ts';
 import type { RouteAuthorityContract } from '../src/app/routeAuthority.ts';
 
@@ -235,4 +238,103 @@ assert.throws(
   (error) => error instanceof CanonicalNavigationError && error.code === 'CANONICAL_NAVIGATION_EMPTY_NODE',
 );
 
-console.log('[canonical_navigation_model_test] PASS cases=14');
+const businessRoot = { ...model.nodes[0], key: 'root:scenario_navigation', label: '业务场景' };
+const emptyBusinessRoot: NavNode = {
+  key: businessRoot.key, menu_id: 888000007, label: businessRoot.label,
+  meta: { synthetic: true, node_kind: 'navigation_root', allow_empty_container: true },
+  canonical_navigation: {
+    schema_version: '1.0', key: businessRoot.key, label: businessRoot.label, menu_id: null,
+    action_id: null, parent_chain: [], icon: null, route: null, state: 'container',
+    disabled_reason: null, order: 0,
+    authority: { state: 'container', source: 'system.init.navigation.nav', key: `container:${businessRoot.key}` },
+  },
+  children: [],
+};
+const configOnlyModel = createCanonicalNavigationModel([emptyBusinessRoot, ...nav], authority);
+assert.deepEqual(configOnlyModel.nodes.map(node => node.key), [businessRoot.key, 'root']);
+const missingEmptyDeclaration = structuredClone(emptyBusinessRoot);
+delete missingEmptyDeclaration.meta?.allow_empty_container;
+const markedEmptyGroup = structuredClone(emptyBusinessRoot);
+if (markedEmptyGroup.meta) markedEmptyGroup.meta.node_kind = 'navigation_group';
+for (const empty of [missingEmptyDeclaration, markedEmptyGroup]) {
+  assert.throws(() => createCanonicalNavigationModel([empty, ...nav], authority),
+    (error) => error instanceof CanonicalNavigationError && error.code === 'CANONICAL_NAVIGATION_EMPTY_NODE');
+}
+
+const workbench = { ...businessRoot.children[0], key: 'group:workspace.home.workbench', label: '工作台', children: [declaredNode] };
+businessRoot.children = [workbench];
+const configurationRoot = { ...model.nodes[0], key: 'group:config', label: '产品配置' };
+const original = [businessRoot, configurationRoot];
+const projectMenu = { menu_xmlid: 'test.project', enablement_scope: 'business.menu.v1', label: '项目立项',
+  configured_enabled: true, effective_enabled: true, status_label: '已生效', actions: [] };
+const catalog = [
+  { center: { key: 'workspace.home.workbench', name: '工作台', sequence: 1 }, scenarios: [
+    { scene_key: 'workspace.home', name: '角色首页', scenario_sequence: 1, menus: [] },
+  ] },
+  { center: { key: 'construction.center.project', name: '项目中心', sequence: 2 }, scenarios: [
+    { scene_key: 'project.initiation', name: '项目立项与启用', scenario_sequence: 1, menus: [projectMenu], released_menu_count: 1 },
+  ] },
+];
+const sidebar = addEnterpriseScenesToBusinessSidebar(original, catalog);
+assert.equal(sidebar.length, 2, 'the catalog extends the existing business root without a parallel sidebar section');
+assert.equal(sidebar[0].key, businessRoot.key);
+assert.equal(sidebar[1], configurationRoot);
+assert.deepEqual(sidebar[0].children.map(node => node.label), ['工作台', '项目中心']);
+assert.equal(sidebar[0].children[0].children.length, 1, 'the authorized home entry is listed once');
+assert.equal(sidebar[0].children[0].children[0], declaredNode);
+const project = sidebar[0].children[1].children[0];
+assert.deepEqual([project.label, project.state, project.menuId, project.actionId, project.route],
+  ['项目立项与启用', 'disabled', null, null, null]);
+assert.equal(project.source.meta?.badge_label, '待授权');
+assert.deepEqual(project.parentChain.map(node => node.label), ['业务场景', '项目中心']);
+assert.equal(original[0].children.length, 1, 'the canonical navigation stays intact');
+assert.equal(filterCanonicalNavigationByText(sidebar, '项目立项')[0].children[0].children[0].state, 'disabled');
+assert.equal(addEnterpriseScenesToBusinessSidebar(original, []), original);
+const catalogOnly = addEnterpriseScenesToBusinessSidebar([configurationRoot], catalog);
+assert.equal(catalogOnly[0].label, '业务场景');
+assert.equal(catalogOnly[0].children[1].children[0].route, null);
+assert.equal(addEnterpriseScenesToBusinessSidebar(configOnlyModel.nodes, catalog)[0].children.length, 2);
+for (const [releasedCount, badge] of [[1, '暂无生效菜单'], [2, '暂无办理入口']] as const) {
+  const inactive = { ...catalog[1].scenarios[0], released_menu_count: releasedCount,
+    menus: [{ ...projectMenu, configured_enabled: false, effective_enabled: false }] };
+  const result = addEnterpriseScenesToBusinessSidebar(original, [{ ...catalog[1], scenarios: [inactive] }]);
+  assert.equal(result[0].children.find(node => node.label === '项目中心')?.children[0].source.meta?.badge_label, badge);
+}
+
+type PublishedScenario = {
+  key: string; name: string; owner_center: string; owner_center_name: string; sequence: number;
+  bindings: Array<{ menu_key: string; center_key: string; center_name: string }>;
+};
+const publishedSurface = JSON.parse(readFileSync('addons/smart_construction_core/data/scenario_product_surface.json', 'utf8')) as {
+  scenarios: PublishedScenario[];
+};
+let crossCenterBindings = 0;
+for (const scene of publishedSurface.scenarios) {
+  for (const binding of scene.bindings.filter(item => item.center_key !== scene.owner_center)) {
+    crossCenterBindings += 1;
+    const operation = { ...leaf, source: { key: leaf.key } };
+    const scenarioGroup = { ...workbench, key: `group:scenario.${binding.center_key}.${scene.key}`,
+      label: scene.name, children: [operation] };
+    const handlingCenter = { ...workbench, key: `group:${binding.center_key}`, label: binding.center_name, children: [scenarioGroup] };
+    const authorizedNavigation = [{ ...businessRoot, children: [handlingCenter] }, configurationRoot];
+    const ownerCatalog = [{
+      center: { key: scene.owner_center, name: scene.owner_center_name, sequence: 1 },
+      scenarios: [{ scene_key: scene.key, name: scene.name, scenario_sequence: scene.sequence,
+        menus: [{ ...projectMenu, menu_xmlid: binding.menu_key }] }],
+    }];
+    const result = addEnterpriseScenesToBusinessSidebar(authorizedNavigation, ownerCatalog);
+    assert.deepEqual(result[0].children, [handlingCenter], binding.menu_key);
+    assert.equal(result[0].children[0].children[0].children[0], operation, binding.menu_key);
+    const blockedGroup = { ...scenarioGroup, children: [{ ...operation, state: 'disabled' as const }] };
+    const blockedCenter = { ...handlingCenter, children: [blockedGroup] };
+    assert.equal(addEnterpriseScenesToBusinessSidebar([{ ...businessRoot, children: [blockedCenter] }], ownerCatalog)
+      [0].children[0].children[0].source.meta?.badge_label, '待授权', binding.menu_key);
+    const directOperation = { ...operation, source: { key: leaf.key, meta: { menu_xmlid: binding.menu_key } } };
+    const directCenter = { ...handlingCenter, children: [directOperation] };
+    assert.deepEqual(addEnterpriseScenesToBusinessSidebar([{ ...businessRoot, children: [directCenter] }], ownerCatalog)
+      [0].children, [directCenter], binding.menu_key);
+  }
+}
+assert.equal(crossCenterBindings, 11);
+
+console.log('[canonical_navigation_model_test] PASS canonical routes and presentation-only enterprise scenes');

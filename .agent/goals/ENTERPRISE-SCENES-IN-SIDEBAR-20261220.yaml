@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ENTERPRISE-SCENES-IN-SIDEBAR-20261220",
+    "title": "Display enterprise scenes in the existing business sidebar tree",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "0def1769fd85d3ad30c1b15cf4e875948f9ca0e9",
+    "formal_product_layer": "P0/P1 consumer",
+    "layer_target": "existing business sidebar tree",
+    "module": "frontend/apps/web",
+    "standard_vs_user_specific": "standard product",
+    "why_here": "The sidebar merges names from the existing enterprise catalog into the existing presentation tree.",
+    "why_not_elsewhere": "The route authorization contract already defines the executable menus.",
+    "blast_radius": [
+      "enterprise configuration administrator sidebar"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/ENTERPRISE-SCENES-IN-SIDEBAR-20261220.yaml",
+      ".agent/runs/ENTERPRISE-SCENES-IN-SIDEBAR-20261220/run.json",
+      "docs/ops/iterations/enterprise_scenes_in_business_sidebar_20261220.md",
+      "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "frontend/apps/web/src/layouts/AppShell.vue",
+      "frontend/apps/web/src/composables/useScenarioActivation.ts",
+      "frontend/apps/web/src/components/product-shell/EnabledEnterpriseScenes.vue",
+      "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+      "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs"
+    ],
+    "exclusions": [
+      "no new authority or routes",
+      "no migration or customer data change"
+    ],
+    "acceptance": [
+      "business centers and all enabled scenes appear under the existing business root",
+      "authorized entries remain actionable and scenes without a handling entry are read-only"
+    ],
+    "rollback": {
+      "action": "revert the sidebar composition change"
+    },
+    "next_exact_step": "Validate one business sidebar tree against the Practice tenant catalog and existing route authority."
+  }
+}
