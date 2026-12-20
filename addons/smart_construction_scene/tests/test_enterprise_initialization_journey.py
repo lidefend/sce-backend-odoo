@@ -1,4 +1,5 @@
 """Real company initialization, including Scene-owned activation authority."""
+from ast import literal_eval
 from unittest.mock import patch
 
 from odoo.tests.common import tagged
@@ -49,11 +50,18 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertFalse(self.manager.has_group('base.group_system'))
 
     def test_enterprise_scenario_enablement_is_a_native_configuration_fact(self):
-        scenario = self.env['sc.product.scenario'].search([('active', '=', True)], limit=1)
-        self.assertTrue(scenario, 'The product scenario fact must be seeded before initialization.')
         action = self.env.ref('smart_construction_scene.action_sc_enterprise_scenario_activation')
         self.assertEqual(action._name, 'ir.actions.act_window')
         self.assertEqual(action.res_model, 'sc.product.scenario')
+        scenario_model = self.env[action.res_model]
+        configured_scenarios = scenario_model.search(literal_eval(action.domain))
+        self.assertTrue(configured_scenarios)
+        self.assertTrue(all(row.enablement_scope in (False, "", "business.v1") for row in configured_scenarios))
+        setup = scenario_model.search([('code', '=', 'config.enterprise_initialization')], limit=1)
+        self.assertTrue(setup)
+        self.assertNotIn(setup, configured_scenarios)
+        with self.assertRaises(UserError):
+            setup.with_user(self.manager).action_disable_for_company()
         self.assertNotIn(
             'smart_construction_core.action_sc_product_scenario',
             str(action.view_id.arch),
@@ -72,9 +80,11 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         EditionReleaseSnapshotService(self.env).freeze_release_surface(
             product_key="construction.standard", version="native-company-scenario-test", replace_active=True,
         )
-        scenario = self.env["sc.product.scenario"].search([("active", "=", True)]).filtered("sc_product_released")[:1]
+        scenario = configured_scenarios.filtered("sc_product_released")[:1]
         self.assertTrue(scenario)
         manager_scenario = scenario.with_user(self.manager)
+        self.assertTrue(manager_scenario.sc_company_enabled)
+        self.assertEqual(manager_scenario.sc_company_status_label, '默认启用')
         service = (
             'odoo.addons.smart_construction_scene.models.'
             'product_scenario_activation.resolve_product_released'
@@ -85,11 +95,13 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
                 'tag': 'reload',
             })
             self.assertTrue(manager_scenario.sc_company_enabled)
+            self.assertEqual(manager_scenario.sc_company_status_label, '企业已启用')
             self.assertEqual(manager_scenario.action_disable_for_company(), {
                 'type': 'ir.actions.client',
                 'tag': 'reload',
             })
             self.assertFalse(manager_scenario.sc_company_enabled)
+            self.assertEqual(manager_scenario.sc_company_status_label, '企业已停用')
         with patch(service, return_value=False), self.assertRaises(UserError):
             manager_scenario.action_enable_for_company()
         ordinary = self.env['res.users'].with_context(no_reset_password=True).create({

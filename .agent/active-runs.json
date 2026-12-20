@@ -402,6 +402,7 @@
     "fix/demo-seed-dictionary-scope-20261220": ".agent/runs/DEMO-SEED-DICTIONARY-SCOPE-20261220/run.json",
     "fix/demo-wutao-full-product-group-20261220": ".agent/runs/DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220/run.json",
     "fix/product-closeout-20261220": ".agent/runs/PRODUCT-CLOSEOUT-20261220/run.json",
-    "fix/tenant-activation-20261220": ".agent/runs/TENANT-ACTIVATION-20261220/run.json"
+    "fix/tenant-activation-20261220": ".agent/runs/TENANT-ACTIVATION-20261220/run.json",
+    "fix/enterprise-scene-status-20261220": ".agent/runs/ENTERPRISE-SCENE-STATUS-20261220/run.json"
   }
 }

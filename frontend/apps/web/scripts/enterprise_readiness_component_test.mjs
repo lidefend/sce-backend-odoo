@@ -18,6 +18,9 @@ fs.writeFileSync(harnessEntry, `
 export { default as EnterpriseInitializationPanel } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue'),
 )};
+export { default as EnabledEnterpriseScenes } from ${JSON.stringify(
+  path.join(root, 'frontend/apps/web/src/components/product-shell/EnabledEnterpriseScenes.vue'),
+)};
 export { useSessionStore } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/stores/session.ts'),
 )};
@@ -59,6 +62,13 @@ await build({
         if (args.path.endsWith('/ScButton.vue')) {
           return { contents: buttonStub, loader: 'js', resolveDir: path.dirname(args.path) };
         }
+        if (args.path.endsWith('/ScDisclosure.vue')) {
+          return {
+            contents: `import { h } from 'vue'; export default { props: ['title'],
+              setup: (props, { slots }) => () => h('test-disclosure', [props.title, slots.default?.()]) };`,
+            loader: 'js', resolveDir: path.dirname(args.path),
+          };
+        }
         if (args.path.endsWith('/ScInlineState.vue')) {
           return { contents: stateStub, loader: 'js', resolveDir: path.dirname(args.path) };
         }
@@ -94,6 +104,7 @@ globalThis.window = {
 
 const {
   EnterpriseInitializationPanel,
+  EnabledEnterpriseScenes,
   useSessionStore,
   requireEnterpriseInitializationCatalog,
   requireEnterpriseInitializationDomain,
@@ -383,4 +394,70 @@ assert.equal(
 );
 console.log('[enterprise_readiness_component_test] PASS catalog-on-demand, readable detail, issue and maintenance actions cases=9');
 app.unmount();
+
+const sidebarNode = hostNode('root');
+let openedConfiguration = 0;
+const sidebar = renderer.createApp(defineComponent({
+  render: () => h(EnabledEnterpriseScenes, { onConfigure: () => { openedConfiguration += 1; } }),
+}));
+function scenarioCatalog(companyId, allowed) {
+  const scene = (scene_key, name, tenant_enabled) => ({
+    scene_key, name, tenant_enabled, configured_enabled: tenant_enabled,
+    enablement_scope: 'business.v1', status_label: '配置状态', release_label: '已发布',
+    center_key: 'project', center_label: '项目中心', center_sequence: 1, scenario_sequence: 1,
+    menus: [{ menu_xmlid: 'test.project.operation', enablement_scope: 'business.menu.v1',
+      label: '办理单据', configured_enabled: true, effective_enabled: false,
+      status_label: '当前未生效', actions: [] }],
+    actions: [], product_qualification: { status: 'qualified', label: '成立', reason_code: 'PRODUCT_QUALIFIED', evidence: {} },
+    enablement_blockers: [], enable_allowed: true,
+  });
+  return {
+    contract_version: 'scenario_activation_catalog.v5', published_page_count: 2,
+    published_snapshot: { snapshot_id: 1, version: 'v1', fingerprint: 'v1', applied: true },
+    catalog_status: 'ready', catalog_blockers: [],
+    catalog_presentation: { title: '场景', summary: '企业场景', empty_label: '暂无场景' },
+    catalog_cardinality: { published_page_count: 2, scenario_bound_page_count: 2,
+      unscenarioized_published_page_count: 0, center_count: 1, business_scenario_count: 2,
+      actionable_business_scenario_count: 0 },
+    company_id: companyId, actor: { user_id: 9, can_manage_enterprise_configuration: allowed },
+    target_scope: { company_id: companyId, is_global_product_release: false,
+      target_role_scope: { mode: 'not_role_scoped' } },
+    business_scenarios: [scene('project.initiation', '项目立项', true), scene('project.stopped', '已停用场景样例', false)],
+    business_centers: [{ key: 'project', name: '项目中心', sequence: 1,
+      scene_keys: ['project.initiation', 'project.stopped'], scene_count: 2, enabled_scene_count: 1,
+      configured_enabled: true, status: 'partial', status_label: '部分启用', recommended: false, enable_allowed: true }],
+    center_activation: { contract_version: 'scenario_center_activation.v2', title: '场景', description: '业务场景',
+      selection_label: '请选择', selection_count_label: '业务中心', apply_label: '保存',
+      intent: 'scenario.activation.centers.set', recommended_center_keys: [] },
+  };
+}
+const beforeSidebar = pending.length;
+sidebar.mount(sidebarNode);
+await waitFor(() => pending.length === beforeSidebar + 1, 'sidebar scenario catalog');
+assert.equal(pending.at(-1).body.intent, 'scenario.activation.catalog.get');
+assert.deepEqual(pending.at(-1).body.params, { company_id: 1 });
+pending.at(-1).resolve(scenarioCatalog(1, true));
+await waitFor(() => textOf(sidebarNode).includes('项目立项'), 'enabled scenario name for the configuration administrator');
+assert.match(textOf(sidebarNode), /企业已启用场景 · 1 项/);
+assert.doesNotMatch(textOf(sidebarNode), /已停用场景样例|办理单据/);
+const sidebarButtons = all(sidebarNode).filter(node => node.type === 'test-button');
+assert.deepEqual(sidebarButtons.map(textOf), ['打开企业初始化', '刷新场景']);
+sidebarButtons[0].props.onClick();
+assert.equal(openedConfiguration, 1);
+assert.equal(pending.length, beforeSidebar + 1, 'the configuration link submits no business action');
+sidebarButtons[1].props.onClick();
+await waitFor(() => pending.length === beforeSidebar + 2, 'read-only sidebar refresh');
+assert.equal(pending.at(-1).body.intent, 'scenario.activation.catalog.get');
+pending.at(-1).resolve(scenarioCatalog(1, true));
+await waitFor(() => textOf(sidebarNode).includes('项目立项'), 'refreshed sidebar catalog');
+
+session.recordContext = { ...session.recordContext, company_id: 2 };
+await waitFor(() => pending.length === beforeSidebar + 3, 'new company scenario catalog');
+assert.deepEqual(pending.at(-1).body.params, { company_id: 2 });
+assert.doesNotMatch(textOf(sidebarNode), /项目立项/);
+pending.at(-1).resolve(scenarioCatalog(2, false));
+await waitFor(() => !all(sidebarNode).some(node => node.type === 'test-disclosure'), 'non-admin sidebar absence');
+assert.doesNotMatch(textOf(sidebarNode), /企业已启用场景|项目立项/);
+sidebar.unmount();
+console.log('[enterprise_scene_sidebar_component_test] PASS enabled scenario display, company switch, authority and configuration link');
 fs.rmSync(temporary, { recursive: true, force: true });
