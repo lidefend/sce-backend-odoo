@@ -51,8 +51,8 @@ Generated from repository source files. This report is informational during the 
 | 2304 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2278 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
+| 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2171 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2146 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2141 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
@@ -99,10 +99,10 @@ Generated from repository source files. This report is informational during the 
 | 1645 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
+| 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
-| 1579 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1556 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1556 | Python source | `scripts/ci/contract_mechanism_impact.py` |
@@ -353,8 +353,8 @@ Generated from repository source files. This report is informational during the 
 | 2304 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2278 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
+| 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2171 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2146 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2141 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |

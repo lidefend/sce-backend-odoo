@@ -33,6 +33,8 @@ _PROFILES: Dict[str, List[str]] = {
         "payment_request_floorplan_demo",
         "demo_50_boq_wbs",
         "demo_60_attachments",
+        "demo_formal_product_surfaces",
+        "demo_posted_journal",
         "z_demo_full_my_work",
         "demo_80_finalize_stages",
         "demo_85_passwords",

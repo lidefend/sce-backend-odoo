@@ -49,6 +49,28 @@ class DemoCompanyIdentity(unittest.TestCase):
         self.assertEqual(steps[0], "demo_company_identity")
         self.assertLess(steps.index("demo_company_identity"), steps.index("demo_20_projects"))
 
+    def test_full_profile_includes_current_formal_product_samples(self):
+        tree = ast.parse((ROOT / "seed/registry.py").read_text())
+        profiles = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.AnnAssign) and node.target.id == "_PROFILES"
+        )
+        steps = profiles["demo_full"]
+        self.assertEqual(len(steps), len(set(steps)))
+        self.assertLess(
+            steps.index("demo_60_attachments"),
+            steps.index("demo_formal_product_surfaces"),
+        )
+        self.assertLess(
+            steps.index("demo_formal_product_surfaces"),
+            steps.index("demo_posted_journal"),
+        )
+        self.assertLess(
+            steps.index("demo_posted_journal"),
+            steps.index("z_demo_full_my_work"),
+        )
+
     def test_step_renames_company_and_partner_idempotently(self):
         partner = SimpleNamespace(name="My Company")
         company = SimpleNamespace(name="My Company", partner_id=partner)
@@ -759,7 +781,9 @@ class SupplementalFlows(unittest.TestCase):
         events = []
         record = SimpleNamespace(state="draft", treasury_ledger_id=False)
         def approve(env, rec, actor):
-            self.assertEqual(actor, "smart_construction_demo.user_sc_project_user")
+            self.assertEqual(
+                actor, "smart_construction_demo.user_sc_project_manager_cap"
+            )
             events.append("public-submission-and-review")
             rec.state = "approved"
         def confirm():

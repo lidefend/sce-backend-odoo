@@ -392,6 +392,7 @@
     "fix/candidate-scan-no-java-db-20261220": ".agent/runs/CANDIDATE-SCAN-NO-JAVA-DB-20261220/run.json",
     "fix/candidate-scan-skip-system-java-20261220": ".agent/runs/CANDIDATE-SCAN-SKIP-SYSTEM-JAVA-20261220/run.json",
     "fix/candidate-runtime-security-20261220": ".agent/runs/CANDIDATE-RUNTIME-SECURITY-20261220/run.json",
-    "fix/daily-version-line-transition-20261220": ".agent/runs/DAILY-VERSION-LINE-TRANSITION-20261220/run.json"
+    "fix/daily-version-line-transition-20261220": ".agent/runs/DAILY-VERSION-LINE-TRANSITION-20261220/run.json",
+    "fix/demo-data-mainline-sync-20261220": ".agent/runs/DEMO-DATA-MAINLINE-SYNC-20261220/run.json"
   }
 }
