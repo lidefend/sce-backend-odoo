@@ -1220,6 +1220,8 @@ class SupplementalFlows(unittest.TestCase):
             'settlement.write({"purchase_order_ids"',
             contract_step,
         )
+        self.assertNotIn("settlement.purchase_order_ids", contract_step)
+        self.assertIn("po not in Settlement.purchase_order_ids", contract_step)
         self.assertEqual(
             contract_step.count(
                 'Settlement.write({"purchase_order_ids"'

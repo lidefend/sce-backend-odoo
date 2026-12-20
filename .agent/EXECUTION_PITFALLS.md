@@ -1236,3 +1236,11 @@
 - 必须：由专属场景持有的计算投影必须保留业务事实来源，种子重放从指标重新计算而非写死风险结果。
 - 验证：保持 demo.verify 的 S73 风险投影断言，完整隔离装载和重放均应从实际业务指标读到 risk。
 - 来源：demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; scripts/demo/verify.sh; GitHub demo.ci 50603410419
+
+### PIT-153 — Demo 重放结算采购依据沿用经办身份
+
+- 现象：从完整场景装载进入同库发布样本重放，校验已审批结算的采购关联时触发字段 AccessError。
+- 根因：草稿写入使用既有结算经办岗，已审批校验却回到原提交人读取受采购读取能力保护的字段。
+- 必须：种子重放按同一字段的既有授权席位回读不可变关联，继续核对采购状态、行额和产品。
+- 验证：通过现有 Demo 生命周期验证及 demo.ci 的同库 load_release，保持产品 ACL 和验收断言。
+- 来源：demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py; GitHub demo.ci 50605132820

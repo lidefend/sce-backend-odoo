@@ -292,7 +292,7 @@ def _ensure_purchase_order(env, settlement, split_first_line=False, product=None
         for name in desired_by_name
     )
     if settlement.state != "draft":
-        if po not in settlement.purchase_order_ids or po.state not in ("purchase", "done"):
+        if po not in Settlement.purchase_order_ids or po.state not in ("purchase", "done"):
             raise UserError("已审批演示结算单缺少不可变采购依据。")
         if not lines_match:
             raise UserError("已审批演示结算单的采购依据金额与结算事实不一致。")
