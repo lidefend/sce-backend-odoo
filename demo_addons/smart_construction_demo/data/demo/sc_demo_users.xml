@@ -345,7 +345,7 @@
             ])]"/>
         </record>
 
-        <!-- 非项目薪酬完成同时受业务配置管理门槛和行业配置 ACL 约束。 -->
+        <!-- 非项目薪酬完成同时受业务配置管理门槛和项目记录范围约束。 -->
         <record id="user_sc_payroll_config_admin" model="res.users">
             <field name="name">薪酬配置审批岗</field>
             <field name="login">sc_payroll_config_admin</field>
@@ -357,7 +357,7 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_business_config_admin'),
-                ref('smart_construction_core.group_sc_cap_config_admin')
+                ref('smart_construction_core.group_sc_cap_project_manager')
             ])]"/>
         </record>
 
