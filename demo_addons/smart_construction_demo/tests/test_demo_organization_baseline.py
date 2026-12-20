@@ -429,6 +429,29 @@ class TestDemoOrganizationBaseline(unittest.TestCase):
                     for field in record.findall("field"):
                         self.assertNotIn(field.get("name"), BANNED_PERMISSION_FIELDS)
 
+    def test_material_catalog_bound_products_share_company(self):
+        products = {}
+        catalogs = []
+        for path in sorted((DEMO_ROOT / "data/scenario").glob("*/*.xml")):
+            for record in ET.parse(path).getroot().iter("record"):
+                xmlid = record.get("id")
+                if record.get("model") == "product.product" and xmlid:
+                    products[xmlid] = record
+                    products[MODULE_PREFIX + xmlid] = record
+                elif record.get("model") == "sc.material.catalog":
+                    catalogs.append(record)
+        self.assertTrue(catalogs)
+        for catalog in catalogs:
+            product_ref = _field_ref(catalog, "product_id")
+            if not product_ref:
+                continue
+            product = products.get(product_ref)
+            with self.subTest(catalog=catalog.get("id"), product=product_ref):
+                self.assertIsNotNone(product)
+                catalog_company = _field_ref(catalog, "company_id")
+                self.assertIsNotNone(catalog_company)
+                self.assertEqual(catalog_company, _field_ref(product, "company_id"))
+
     def test_organization_seeds_are_reapplied_on_upgrade(self):
         def noupdate(relative: str) -> str | None:
             data = ET.parse(_path(relative)).getroot().find("data")

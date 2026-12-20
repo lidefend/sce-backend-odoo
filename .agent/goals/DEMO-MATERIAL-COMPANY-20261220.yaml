@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: DEMO-MATERIAL-COMPANY-20261220
+  title: Align Demo material catalog sample product company ownership
+  status: active
+  kind: governed_delivery
+  baseline_sha: af4a58af6ca0bc6cdd4ba9b58b2ea88bdddb6967
+  formal_product_layer: P1
+  layer_target: smart_construction_demo scenario material catalog fixture
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo data
+  why_here: The sample product and material catalog are Demo fixture records owned by smart_construction_demo.
+  why_not_elsewhere: Product material-catalog validation is correct; product ACLs, models and constraints must not be relaxed to accept inconsistent Demo data.
+  blast_radius:
+    - s80 execution-management Demo material sample
+    - offline Demo XML company-consistency regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-MATERIAL-COMPANY-20261220.yaml
+    - .agent/runs/DEMO-MATERIAL-COMPANY-20261220/run.json
+    - demo_addons/smart_construction_demo/data/scenario/s80_execution_management_surface/10_execution_management_records.xml
+    - demo_addons/smart_construction_demo/tests/test_demo_organization_baseline.py
+    - docs/ops/iterations/demo_material_company_20261220.md
+  exclusions:
+    - product material-catalog validation and ACL changes
+    - frontend, contract and deployment tooling changes
+    - production data or formal release artifacts
+  verification:
+    - verify.demo.lifecycle.unit
+    - exact-head required PR checks
+    - post-merge daily Demo rebuild
+  rollback: Revert the Demo XML and regression commit; no product rule, schema or deployment change is involved.
