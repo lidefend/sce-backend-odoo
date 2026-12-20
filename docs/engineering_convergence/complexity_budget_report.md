@@ -25,12 +25,12 @@ Generated from repository source files. This report is informational during the 
 | 4887 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4647 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4602 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
-| 4104 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
+| 4177 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3957 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3625 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
-| 3510 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
+| 3576 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3428 | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3416 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
@@ -158,7 +158,7 @@ Generated from repository source files. This report is informational during the 
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
 | 1245 | Python source | `addons/smart_construction_core/models/support/tender.py` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
-| 1223 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
+| 1237 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1220 | Python source | `scripts/verify/test_frontend_product_page_header_guard.py` |
 | 1219 | Python source | `scripts/ci/backend_test_receipt.py` |
 | 1218 | Python source | `addons/smart_construction_core/tests/test_role_surface_project_member.py` |
@@ -327,12 +327,12 @@ Generated from repository source files. This report is informational during the 
 | 4887 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4647 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4602 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
-| 4104 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
+| 4177 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3957 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3625 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
-| 3510 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
+| 3576 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3428 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
 | 3416 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |

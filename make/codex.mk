@@ -1660,6 +1660,9 @@ daily.runtime.database.duty.reset: guard.prod.forbid verify.daily.runtime.databa
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
 		--apply \
 		--phase reset \
+		--customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" \
+		--customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
+		--customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--expect-declaration-digest "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)" \
 		$(if $(filter 1,$(DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT)),--skip-recovery-point --skip-recovery-point-reason "$(DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON)",) \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT)"

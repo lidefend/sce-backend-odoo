@@ -455,6 +455,9 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                     ssh_host="sc-root",
                     declaration_path=ROOT / "config/ops/daily_runtime_database_duties.v1.json",
                     entry_path=entry,
+                    manifest_path=root / "manifest.json",
+                    signature_path=root / "signature",
+                    public_key_path=root / "public.pem",
                     duty_name="customer_tenant_dev",
                     environment_id="daily-dev-baoshan",
                     expected_sha="d" * 40,
@@ -481,6 +484,9 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 "c" * 64,
             )
             self.assertEqual(reset[1]["DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT"], "1")
+            self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST"], str(root / "manifest.json"))
+            self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE"], str(root / "signature"))
+            self.assertEqual(reset[1]["DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY"], str(root / "public.pem"))
             self.assertEqual(
                 projection[1]["DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION"],
                 "apply",
