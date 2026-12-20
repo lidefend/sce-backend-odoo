@@ -8,13 +8,14 @@
 
 ## Failure
 
-The governed `2.0.0-rc.1` daily main deployment completed bundle sync from
+The governed daily main deployment of the tracked release line completed bundle sync from
 `b2fb32626db529860b67bae753c35b94f3ee51ee` to
 `563ddfe0c0ef223de2c72d52eb505de7e4d87b7c`, then stopped at
 `version-prepare` with `DAILY_PRODUCT_VERSION_BASE_DRIFT`.
 
 Existing daily duty environment files still carried the prior
-`1.0.0-rc.20` version line while the tracked release is `2.0.0-rc.1`. The
+`1.0.0-rc.20` version line while `VERSION` had moved to the next formal release
+line. The
 allocator treated every cross-line transition as drift, including a valid
 forward transition.
 
@@ -34,6 +35,9 @@ edited directly by this code batch.
 ## Verification
 
 - Required focused unit: `make verify.daily.runtime.product_version.unit`.
+- Product release version duplicate guard: `make verify.product.release.version`
+  passed; test fixtures use synthetic version lines rather than repeating the
+  tracked product version.
 - Governed runtime proof: merge the exact main follow-up, then rerun
   `daily.runtime.main.release` from the currently synced `563ddfe0c…` daily
   runtime to the new main, allowing the normal version allocation, frontend
