@@ -4155,7 +4155,9 @@ class UiContractV2Handler(BaseIntentHandler):
                 record = raw.exists() if raw else False
                 if not record:
                     continue
-                values[name] = int(record.id)
+                record_id = record._origin.id or record.id
+                if isinstance(record_id, int) and not isinstance(record_id, bool) and record_id > 0:
+                    values[name] = record_id
             elif field.type in {"date", "datetime"}:
                 if raw in (None, False):
                     continue

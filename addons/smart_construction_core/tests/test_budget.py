@@ -45,6 +45,16 @@ class TestProjectBudget(TransactionCase):
         another.action_archive_version()
         self.assertEqual(self.project.budget_active_ids, material)
         self.assertEqual(self.project.budget_active_cost_target, 300)
+        drawing = self.env["project.budget"].create({
+            "name": "Drawing",
+            "project_id": self.project.id,
+            "target_type": "drawing_budget",
+            "amount_cost_target": 900,
+        })
+        self.assertTrue(material.is_active)
+        self.assertTrue(drawing.is_active)
+        self.assertEqual(self.project.budget_active_ids, drawing)
+        self.assertEqual(self.project.budget_active_cost_target, 900)
 
     @tagged("post_install", "-at_install", "sc_regression", "cost")
     def test_budget_copy_without_alloc(self):
@@ -60,7 +70,7 @@ class TestProjectBudget(TransactionCase):
             "budget_boq_line_id": line.id,
             "cost_code_id": self.env["project.cost.code"].create({
                 "name": "Labor",
-                "code": "LAB",
+                "code": "TEST-BUDGET-LAB",
                 "type": "labor",
             }).id,
         })

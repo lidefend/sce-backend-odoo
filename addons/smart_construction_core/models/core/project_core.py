@@ -747,8 +747,8 @@ class ProjectProject(models.Model):
         compute='_compute_cost_control_stats', readonly=True
     )
     budget_active_ids = fields.Many2many(
-        'project.budget', string='生效预算版本',
-        groups=PROJECT_COST_PROFIT_READ_GROUP,
+        'project.budget', string='经营报表生效预算版本',
+        groups='smart_construction_core.group_sc_cap_project_cost_profit_read',
         compute='_compute_cost_control_stats', readonly=True
     )
     budget_active_cost_target = fields.Monetary(
@@ -1164,6 +1164,7 @@ class ProjectProject(models.Model):
     @api.depends(
         'budget_ids.is_active',
         'budget_ids.budget_kind',
+        'budget_ids.target_type',
         'budget_ids.currency_id',
         'company_currency_id',
         'budget_ids.amount_cost_target',
@@ -1209,10 +1210,11 @@ class ProjectProject(models.Model):
                 progress_rate_map[project_id] = rec.get('progress_rate_max', rec.get('progress_rate', 0.0)) or 0.0
                 progress_count_map[project_id] = rec.get('__count', 0)
 
-        reporting = self.mapped('budget_ids')._reporting_versions() if can_budget else False
+        projects_with_history = self.with_context(active_test=False)
+        reporting = projects_with_history.mapped('budget_ids')._reporting_versions() if can_budget else False
         for project in self:
             if can_budget:
-                budgets = project.budget_ids
+                budgets = project.with_context(active_test=False).budget_ids
                 active = budgets & reporting
                 company_currency_budgets = active.filtered(
                     lambda budget: budget.currency_id == project.company_currency_id

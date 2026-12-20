@@ -70,7 +70,7 @@ class ProjectBudget(models.Model):
         copy=False,
     )
     version_date = fields.Date("版本日期", default=fields.Date.context_today)
-    is_active = fields.Boolean("当前生效", default=False)
+    is_active = fields.Boolean("当前生效", default=True)
 
     currency_id = fields.Many2one(
         "res.currency",
@@ -111,7 +111,7 @@ class ProjectBudget(models.Model):
         self.env.cr.execute("""
             WITH ranked AS (
                 SELECT id, row_number() OVER (
-                    PARTITION BY project_id, budget_kind
+                    PARTITION BY project_id, COALESCE(target_type, 'investment'), budget_kind
                     ORDER BY version_date DESC NULLS LAST, id DESC
                 ) AS position
                 FROM project_budget
@@ -122,21 +122,35 @@ class ProjectBudget(models.Model):
             WHERE b.id = ranked.id AND ranked.position > 1
         """)
         self.env.cr.execute("""
-            CREATE UNIQUE INDEX IF NOT EXISTS project_budget_one_active_kind
-            ON project_budget(project_id, budget_kind) WHERE is_active
+            CREATE UNIQUE INDEX IF NOT EXISTS project_budget_one_active_target_kind
+            ON project_budget(project_id, COALESCE(target_type, 'investment'), budget_kind) WHERE is_active
         """)
         self.env.cr.execute("""
             CREATE OR REPLACE VIEW project_budget_reporting_version AS
-            SELECT budget.id
-            FROM project_budget budget
-            WHERE budget.is_active
-              AND (budget.budget_kind = 'general' OR NOT EXISTS (
-                  SELECT 1 FROM project_budget general
-                  WHERE general.project_id = budget.project_id
-                    AND general.currency_id IS NOT DISTINCT FROM budget.currency_id
-                    AND general.budget_kind = 'general' AND general.is_active
-              ))
+            WITH candidates AS (
+                SELECT id, project_id, currency_id, budget_kind,
+                       CASE WHEN target_type = 'drawing_budget' THEN 1 ELSE 2 END AS target_priority
+                FROM project_budget
+                WHERE is_active AND COALESCE(target_type, 'investment') IN ('drawing_budget', 'investment')
+            ), qualified AS (
+                SELECT id, budget_kind, target_priority,
+                       MIN(target_priority) OVER (PARTITION BY project_id, currency_id) AS preferred_target,
+                       BOOL_OR(budget_kind = 'general') OVER (
+                           PARTITION BY project_id, currency_id, target_priority
+                       ) AS has_general
+                FROM candidates
+            )
+            SELECT id FROM qualified
+            WHERE target_priority = preferred_target
+              AND (budget_kind = 'general' OR NOT has_general)
         """)
+
+    @api.model
+    def default_get(self, names):
+        defaults = super().default_get(names)
+        if "is_active" in names and "default_is_active" not in self.env.context:
+            defaults["is_active"] = False
+        return defaults
 
     def _lock_budget_projects(self, project_ids):
         project_ids = sorted(set(project_ids) - {False, None})
@@ -146,18 +160,22 @@ class ProjectBudget(models.Model):
                 ORDER BY id FOR NO KEY UPDATE
             """, (tuple(project_ids),))
 
-    def _deactivate_current_version(self, project_id, budget_kind):
-        siblings = self.search([
+    def _deactivate_current_version(self, project_id, target_type, budget_kind):
+        target_domain = ([("target_type", "in", [False, "investment"])]
+                         if target_type == "investment" else [("target_type", "=", target_type)])
+        siblings = self.with_context(active_test=False).search(target_domain + [
             ("project_id", "=", project_id), ("budget_kind", "=", budget_kind),
             ("is_active", "=", True), ("id", "not in", self.ids),
         ])
-        super(ProjectBudget, siblings).write({"is_active": False})
+        if siblings:
+            super(ProjectBudget, siblings).write({"is_active": False})
+            siblings.flush_recordset(["is_active"])
 
     def _reporting_versions(self):
         """Select the same accessible versions used by the SQL reports."""
         if not self:
             return self
-        self.flush_model(["project_id", "budget_kind", "currency_id", "is_active"])
+        self.flush_model(["project_id", "target_type", "budget_kind", "currency_id", "is_active"])
         self.env.cr.execute("""
             SELECT id FROM project_budget_reporting_version WHERE id IN %s
         """, (tuple(self.ids),))
@@ -166,19 +184,20 @@ class ProjectBudget(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        defaults = self.default_get(["project_id", "budget_kind"])
+        defaults = self.default_get(["project_id", "target_type", "budget_kind"])
         values = [dict(defaults, **vals) for vals in vals_list]
         project_ids = {vals.get("project_id") for vals in values}
         self._lock_budget_projects(project_ids)
         existing_versions = {}
         occupied = set()
         new_active = set()
-        for budget in self.search([("project_id", "in", list(project_ids - {False, None}))]):
+        existing = self.with_context(active_test=False).search([("project_id", "in", list(project_ids - {False, None}))])
+        for budget in existing:
             existing_versions.setdefault(budget.project_id.id, set()).add(budget.version)
-            occupied.add((budget.project_id.id, budget.budget_kind))
+            occupied.add((budget.project_id.id, budget.target_type or "investment", budget.budget_kind))
         for vals in values:
             project_id = vals.get("project_id")
-            category = (project_id, vals.get("budget_kind") or "general")
+            category = (project_id, vals.get("target_type") or "investment", vals.get("budget_kind") or "general")
             versions = existing_versions.setdefault(project_id, set())
             if project_id and not vals.get("version"):
                 number = max(
@@ -193,14 +212,14 @@ class ProjectBudget(models.Model):
             occupied.add(category)
             if vals["is_active"]:
                 if category in new_active:
-                    raise ValidationError(_("同一项目与预算分类只能启用一个版本。"))
+                    raise ValidationError(_("同一项目、目标类型和预算分类只能启用一个版本。"))
                 new_active.add(category)
         for category in sorted(new_active):
             self._deactivate_current_version(*category)
         return super().create(values)
 
     def write(self, vals):
-        if not {"is_active", "project_id", "budget_kind"}.intersection(vals):
+        if not {"is_active", "project_id", "target_type", "budget_kind"}.intersection(vals):
             return super().write(vals)
         self.check_access_rights("write")
         self.check_access_rule("write")
@@ -213,14 +232,17 @@ class ProjectBudget(models.Model):
             if vals.get("is_active", budget.is_active):
                 category = (
                     vals.get("project_id", budget.project_id.id),
+                    vals.get("target_type", budget.target_type) or "investment",
                     vals.get("budget_kind", budget.budget_kind),
                 )
                 if category in active_categories:
-                    raise ValidationError(_("同一项目与预算分类只能启用一个版本。"))
+                    raise ValidationError(_("同一项目、目标类型和预算分类只能启用一个版本。"))
                 active_categories.add(category)
         for category in sorted(active_categories):
             self._deactivate_current_version(*category)
-        return super().write(vals)
+        result = super().write(vals)
+        self.flush_recordset(["project_id", "target_type", "budget_kind", "is_active"])
+        return result
 
     @api.depends("amount_revenue_target", "amount_cost_target")
     def _compute_margin(self):
