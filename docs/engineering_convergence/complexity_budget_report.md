@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5510`
+- Scanned files: `5511`
 - Files requiring split plan: `103`
 - Files above warning threshold: `189`
 
@@ -93,9 +93,9 @@ Generated from repository source files. This report is informational during the 
 | 1679 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1665 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1664 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
-| 1661 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
+| 1650 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1648 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
@@ -237,8 +237,8 @@ Generated from repository source files. This report is informational during the 
 | 938 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 934 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 930 | Python source | `scripts/ci/ci_risk_classifier.py` |
+| 929 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 923 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
-| 920 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |

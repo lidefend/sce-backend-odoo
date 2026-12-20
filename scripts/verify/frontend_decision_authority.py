@@ -282,11 +282,17 @@ AUTHORITY: dict[str, dict] = {
     "R4_business_state_literal|allow": _derived(
         "addons/smart_core/utils/contract_governance_capabilities.py:120"
     ),
+    "R4_business_state_literal|allowed|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts": _derived(
+        "addons/smart_core/delivery/menu_service.py:1109"
+    ),
     "R4_business_state_literal|archived": _derived(
         "addons/smart_core/models/ui_base_contract_asset.py:46"
     ),
     "R4_business_state_literal|coming_soon": _derived(
         "addons/smart_core/utils/contract_governance_capabilities.py:133"
+    ),
+    "R4_business_state_literal|container|frontend/apps/web/src/app/canonicalNavigation.ts": _derived(
+        "addons/smart_core/delivery/menu_service.py:1105"
     ),
     "R4_business_state_literal|deny": _derived(
         "addons/smart_core/utils/contract_governance_capabilities.py:131"
@@ -388,6 +394,9 @@ AUTHORITY: dict[str, dict] = {
         "contractEvidence": "addons/smart_core/docs/Contract-2.0-Spec.md:249",
         "guardAssertion": "frontend_decision_authority.check_capability_projection_consumption",
     },
+    "R4_business_state_literal|enabled|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts": _derived(
+        "addons/smart_core/delivery/menu_service.py:1103"
+    ),
     "R4_business_state_literal|unconfigured": {
         "classification": "contract-derived",
         "evidence": "addons/smart_core/handlers/menu_configuration.py:37",

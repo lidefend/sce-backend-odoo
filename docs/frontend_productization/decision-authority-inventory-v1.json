@@ -562,12 +562,25 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|container|frontend/apps/web/src/app/canonicalNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "container",
+      "path": "frontend/apps/web/src/app/canonicalNavigation.ts",
+      "lines": [
+        194
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/delivery/menu_service.py:1105",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|disabled|frontend/apps/web/src/app/canonicalNavigation.ts",
       "rule": "R4_business_state_literal",
       "literal": "disabled",
       "path": "frontend/apps/web/src/app/canonicalNavigation.ts",
       "lines": [
-        185
+        187
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -775,6 +788,45 @@
       "occurrences": 1,
       "classification": "contract-derived",
       "evidence": "addons/smart_core/core/view_contract_presence.py:60",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|allowed|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "allowed",
+      "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "lines": [
+        49
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/delivery/menu_service.py:1109",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|disabled|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "disabled",
+      "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "lines": [
+        45
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "frontend/apps/web/src/stores/session.ts:406",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|enabled|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "enabled",
+      "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "lines": [
+        49
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/delivery/menu_service.py:1103",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
@@ -1923,19 +1975,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 166,
-    "distinctDecisions": 132,
+    "totalFindings": 170,
+    "distinctDecisions": 136,
     "byRule": {
       "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 132
+      "R4_business_state_literal": 136
     },
     "byClassification": {
-      "contract-derived": 82,
+      "contract-derived": 86,
       "excluded-render-interaction": 84
     },
     "unclassified": 0,
-    "contractDerived": 82,
+    "contractDerived": 86,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 84

@@ -64,6 +64,7 @@ export type BusinessScenario = {
   scenario_sequence: number;
   configured_enabled: boolean;
   tenant_enabled: boolean;
+  released_menu_count?: number;
   menus: ScenarioMenu[];
   actions: ScenarioAction[];
 };
@@ -580,7 +581,7 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
   }
 
   async function refresh() {
-    if (busy.value) return;
+    if (!enabled() || busy.value) return;
     if (!session.token) { await load(); return; }
     const key = contextKey();
     const epoch = currentContextEpoch();

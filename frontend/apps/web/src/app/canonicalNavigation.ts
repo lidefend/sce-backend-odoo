@@ -8,6 +8,8 @@ import type {
 import type { RouteAuthorityContract, RouteAuthorityEntry } from './routeAuthority';
 import { routeAuthorityEntries } from './routeAuthority';
 
+export const businessNavigationRootKey = 'root:scenario_navigation';
+
 export class CanonicalNavigationError extends Error {
   constructor(public readonly code: string, message: string) {
     super(message);
@@ -188,7 +190,10 @@ function buildNodes(
         `disabled navigation node requires a backend reason (${menuId})`,
       );
     }
-    if (!actionId && !children.length && !container && !declared) {
+    const declaredEmptyBusinessRoot = key === businessNavigationRootKey && !parentChain.length && !menuId
+      && carrier.state === 'container' && node.meta?.synthetic === true
+      && node.meta.node_kind === 'navigation_root' && node.meta.allow_empty_container === true;
+    if (!actionId && !children.length && !container && !declared && !declaredEmptyBusinessRoot) {
       throw new CanonicalNavigationError(
         'CANONICAL_NAVIGATION_EMPTY_NODE',
         `navigation node has neither an authorized target nor children (${menuId})`,
