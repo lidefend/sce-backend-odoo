@@ -451,6 +451,8 @@ if registrations:
     if company.name != contract["company_name"]:
         raise RuntimeError("TCB_COMPANY_NAME_MISMATCH")
 else:
+    if operation != "apply" or contract.get("existing_admin_password"):
+        raise RuntimeError("TCB_REGISTRATION_NOT_PROVISIONED")
     companies = Company.search([("is_platform_bootstrap_company", "=", False)], limit=2)
     if len(companies) > 1:
         raise RuntimeError("TCB_BUSINESS_COMPANY_NOT_UNIQUE")
@@ -515,16 +517,16 @@ if operation == "apply":
         })
         registration = Registration.browse(registration.id)
         changed = True
-    admin.sudo().write({
-        "name": contract["admin_name"],
-        "email": contract["admin_email"],
-        "password": password,
-        "company_id": company.id,
-        "company_ids": [(6, 0, [company.id])],
-        "groups_id": [(6, 0, [group.id for group in desired_groups.values()])],
-        "active": True,
-    })
-    changed = True
+        admin.sudo().write({
+            "name": contract["admin_name"],
+            "email": contract["admin_email"],
+            "password": password,
+            "company_id": company.id,
+            "company_ids": [(6, 0, [company.id])],
+            "groups_id": [(6, 0, [group.id for group in desired_groups.values()])],
+            "active": True,
+        })
+        changed = True
 
 admin.invalidate_recordset()
 if not registration:
@@ -551,7 +553,9 @@ if any(xmlid in effective_xmlids for xmlid in forbidden_groups):
 if any(xmlid not in effective_xmlids for xmlid in desired_groups):
     raise RuntimeError("TCB_DESIRED_ADMIN_GROUP_NOT_EFFECTIVE")
 try:
-    admin.with_user(admin)._check_credentials(password, {"interactive": False})
+    admin.with_user(admin)._check_credentials(
+        contract.get("existing_admin_password") or password, {"interactive": False},
+    )
 except AccessDenied:
     raise RuntimeError("TCB_ADMIN_PASSWORD_READBACK_FAILED")
 if admin.company_id != company or set(admin.company_ids.ids) != {company.id}:
@@ -566,6 +570,24 @@ after_counts = {
 }
 if after_counts != before_counts:
     raise RuntimeError("TCB_PROTECTED_COUNTS_CHANGED")
+from odoo.addons.smart_core.delivery.runtime_route_authority import (
+    menu_publication_decision,
+    published_route_authority,
+)
+
+menu = env.ref("smart_construction_core.menu_sc_enterprise_initialization", raise_if_not_found=False)
+admin_env = env(
+    user=admin.id,
+    su=False,
+    context={**env.context, "allowed_company_ids": [company.id]},
+)
+enterprise_initialization_allowed = bool(
+    menu and menu.action and menu_publication_decision(
+        published_route_authority(admin_env), menu.id, menu.action.id,
+    )
+)
+if contract.get("require_enterprise_initialization") and not enterprise_initialization_allowed:
+    raise RuntimeError("TCB_ENTERPRISE_INITIALIZATION_NOT_PUBLISHED")
 if operation == "apply":
     env.cr.commit()
     env.registry.signal_changes()
@@ -605,6 +627,7 @@ print(__MARKER__ + json.dumps({
         "codes": role_codes,
         "import_result": role_import,
     },
+    "enterprise_initialization_allowed": enterprise_initialization_allowed,
     "before_counts": before_counts,
     "after_counts": after_counts,
 }, ensure_ascii=False, sort_keys=True))
@@ -832,6 +855,8 @@ def execute(
     skip_recovery_point: bool = False,
     reset_reason: str = "",
     evidence_path: Path | None = None,
+    publish_platform_proof: bool = False,
+    existing_admin_password: str = "",
 ) -> dict:
     manifest = load_manifest(manifest_path)
     verify_signature(manifest, signature_path, public_key_path)
@@ -865,6 +890,9 @@ def execute(
     capability = secrets.token_hex(32)
     contract = runtime_contract(manifest, env_values, capability)
     contract["database"] = str(duty["database"])
+    contract["require_enterprise_initialization"] = publish_platform_proof
+    if existing_admin_password:
+        contract["existing_admin_password"] = existing_admin_password
     script = remote_script(remote_operation, contract)
     result = subprocess.run(
         [
@@ -891,6 +919,7 @@ def execute(
             payload = json.loads(line[len(MARKER):])
             break
     validate_receipt(payload, contract, remote_operation, duty)
+    proof = publish_opening_proof(ssh_host, declaration, duty, payload) if publish_platform_proof else None
     return {
         "schema_version": "daily_runtime_tenant_customer_bootstrap.v1",
         "status": "PASS",
@@ -903,8 +932,50 @@ def execute(
         "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
         "source_sha256": hashlib.sha256(script.encode("utf-8")).hexdigest(),
         "reset": reset_report,
+        "platform_opening": proof,
         "receipt": payload,
     }
+
+
+def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dict) -> dict:
+    """Publish minimal, verified completion evidence to the declared platform control duty."""
+    if receipt.get("enterprise_initialization_allowed") is not True:
+        raise BootstrapError("the signed opening did not verify the enterprise initialization entry")
+    platform = [row for row in declaration.get("duties", []) if row.get("duty") == "platform_control"]
+    if len(platform) != 1:
+        raise BootstrapError("platform control duty is not uniquely declared")
+    control = platform[0]
+    project = str(control["cluster"]["compose_project"])
+    database = str(control["database"])
+    if not COMPOSE_PROJECT.fullmatch(project) or not MODEL.fullmatch(database):
+        raise BootstrapError("platform control duty has an invalid binding")
+    proof = {
+        "company_id": receipt["company"]["id"],
+        "registration_id": receipt["registration"]["id"],
+        "admin_id": receipt["admin"]["id"],
+        "enterprise_initialization_allowed": True,
+    }
+    identity = {"database": str(duty["database"]), "tenant_key": str(duty["tenant_key"]), "proof": proof}
+    program = (
+        "import json\n"
+        "if env.cr.dbname != %r: raise RuntimeError('TCB_PLATFORM_DATABASE_MISMATCH')\n"
+        "namespace = env['sc.platform.namespace']._record_business_opening(**json.loads(%r))\n"
+        "env.cr.commit()\n"
+        "print('PLATFORM_BUSINESS_OPENING=' + namespace)\n"
+    ) % (database, json.dumps(identity, sort_keys=True))
+    command = shlex.join([
+        "docker", "exec", "-i", project + "-odoo-1", duty_runtime.APPLICATION_ENTRY,
+        "shell", "-c", duty_runtime.ODOO_CONF, "-d", database, "--no-http", "--log-level=error",
+    ])
+    result = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, command],
+        input=program, text=True, capture_output=True, check=False,
+    )
+    marker = "PLATFORM_BUSINESS_OPENING="
+    namespaces = [line[len(marker):] for line in result.stdout.splitlines() if line.startswith(marker)]
+    if result.returncode or len(namespaces) != 1:
+        raise BootstrapError("tenant opening verified but platform proof publication failed")
+    return {"namespace_id": namespaces[0], "verified": True}
 
 
 def execute_all(
@@ -1038,6 +1109,9 @@ def main(argv=None) -> int:
     parser.add_argument("--public-key", type=Path)
     parser.add_argument("--operation", choices=("readback", "apply", "reset"), required=True)
     parser.add_argument("--entry", type=Path)
+    parser.add_argument("--publish-platform-proof", action="store_true")
+    parser.add_argument("--existing-admin-password-stdin", action="store_true",
+                        help="verify a rotated password when recording proof for an already registered tenant")
     parser.add_argument("--expected-sha", default="")
     parser.add_argument("--skip-recovery-point", action="store_true")
     parser.add_argument("--reset-reason", default="")
@@ -1070,6 +1144,15 @@ def main(argv=None) -> int:
                 raise BootstrapError(
                     "single-tenant mode requires manifest, signature and public key"
                 )
+        if options.publish_platform_proof and (batch_mode or options.operation != "apply"):
+            raise BootstrapError("platform proof requires one explicitly authorized apply")
+        if options.existing_admin_password_stdin and not options.publish_platform_proof:
+            raise BootstrapError("an existing admin password is only accepted for a platform opening proof")
+        existing_admin_password = ""
+        if options.existing_admin_password_stdin:
+            existing_admin_password = sys.stdin.readline().rstrip("\r\n")
+            if not existing_admin_password or len(existing_admin_password) > 1024:
+                raise BootstrapError("the existing admin password is invalid")
         if options.operation in ("apply", "reset") and os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
             raise BootstrapError("%s must equal %s" % (CONFIRM_ENV, CONFIRM_VALUE))
         if options.operation == "reset":
@@ -1112,6 +1195,8 @@ def main(argv=None) -> int:
                 skip_recovery_point=options.skip_recovery_point,
                 reset_reason=options.reset_reason,
                 evidence_path=options.evidence,
+                publish_platform_proof=options.publish_platform_proof,
+                existing_admin_password=existing_admin_password,
             )
         write_report(options.evidence, report)
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))

@@ -679,6 +679,7 @@ class ProjectionAndRouteTests(unittest.TestCase):
             {
                 "action_open_provisioning_job",
                 "action_open_create_database",
+                "action_open_business_opening",
                 "action_activate",
                 "action_suspend",
                 "action_resume",
@@ -703,6 +704,14 @@ class ProjectionAndRouteTests(unittest.TestCase):
             self.assertTrue(
                 namespace_form.find("./sheet/field[@name='%s']" % guard_field) is not None
             )
+
+        opening = namespace_form.findall("./header/button[@name='action_open_business_opening']")
+        self.assertEqual([button.get("invisible") for button in opening], [
+            "not can_request_business_opening",
+            "not business_opening_job_id or can_request_business_opening",
+        ])
+        for field in ("business_opening_state", "business_opened_at", "can_request_business_opening"):
+            self.assertIsNotNone(namespace_form.find("./sheet//field[@name='%s']" % field))
 
         expected_actions = {
             "action_sc_platform_tenant_onboard_wizard": (

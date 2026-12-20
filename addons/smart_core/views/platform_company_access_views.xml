@@ -238,7 +238,8 @@
                     <field name="namespace_id"/>
                     <field name="display_name"/>
                     <field name="primary_alias"/>
-                    <field name="lifecycle_state"/>
+                    <field name="lifecycle_state" string="入口状态"/>
+                    <field name="business_opening_state"/>
                     <field name="audience"/>
                 </tree>
             </field>
@@ -256,6 +257,12 @@
                         <button name="action_open_create_database" type="object"
                                 string="建库" class="btn-primary"
                                 invisible="not can_provision_database"/>
+                        <button name="action_open_business_opening" type="object"
+                                string="完成开通" class="btn-primary"
+                                invisible="not can_request_business_opening"/>
+                        <button name="action_open_business_opening" type="object"
+                                string="查看业务开通"
+                                invisible="not business_opening_job_id or can_request_business_opening"/>
                         <button name="action_activate" type="object"
                                 string="启用" class="btn-primary"
                                 invisible="not can_activate"/>
@@ -275,7 +282,11 @@
                             <field name="display_name"/>
                             <field name="primary_alias"/>
                             <field name="database_name"/>
-                            <field name="lifecycle_state"/>
+                            <field name="lifecycle_state" string="入口状态"/>
+                            <field name="business_opening_state"/>
+                            <field name="business_opened_at" invisible="not business_opened_at"/>
+                            <field name="business_opening_job_id" invisible="1"/>
+                            <field name="can_request_business_opening" invisible="1"/>
                             <field name="database_lifecycle_state"/>
                             <field name="audience"/>
                             <field name="database_last_operation"/>

@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1d8547ec610c2543e9510c209f35727e928868c2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/TENANT-ACTIVATION-20261220.yaml",
+    ".agent/runs/TENANT-ACTIVATION-20261220/run.json",
+    "docs/ops/iterations/tenant_activation_20261220.md",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_core/models/platform_namespace.py",
+    "addons/smart_core/views/platform_company_access_views.xml",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "make/codex.mk",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing offline Make and disposable product test profile"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Platform route, startup contract and signed bootstrap changes with one product fact verification."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four required PR gates against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "platform_surface": {
+      "target": "verify.platform.duty.contract.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+      ]
+    },
+    "bootstrap": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+      ]
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+        "make/codex.mk",
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the existing focused validation, product fact closure, and independent exact-head review.",
+  "id": "TENANT-ACTIVATION-20261220",
+  "branch": "fix/tenant-activation-20261220",
+  "status": "active",
+  "goal": ".agent/goals/TENANT-ACTIVATION-20261220.yaml",
+  "record": "docs/ops/iterations/tenant_activation_20261220.md"
+}

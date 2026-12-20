@@ -1305,6 +1305,8 @@ DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL ?= 0
 DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION ?= readback
+DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF ?= 0
+DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN ?= 0
 DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY ?=
@@ -1398,6 +1400,8 @@ daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.
 		--all-customer-dev \
 		--carrier-root "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" \
 		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF)),--publish-platform-proof,) \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN)),--existing-admin-password-stdin,) \
 		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
 	else \
 	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
@@ -1408,6 +1412,8 @@ daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.
 		--signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
 		--public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF)),--publish-platform-proof,) \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN)),--existing-admin-password-stdin,) \
 		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
 	fi
 
