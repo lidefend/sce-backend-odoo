@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220
+  title: Give the Demo full-product principal its declared business-full aggregate
+  status: active
+  kind: governed_delivery
+  baseline_sha: 6004d53f93e99bd987e9e42443c69077e3533524
+  formal_product_layer: P1
+  layer_target: smart_construction_demo principal seed
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo data
+  why_here: wutao is authored by the Demo seed, while the final Demo verifier requires the product business-full aggregate.
+  why_not_elsewhere: Product role composition stays unchanged; Demo must declare both the configuration role and the full-product aggregate its verifier requires.
+  blast_radius:
+    - Demo wutao principal groups in both seed paths
+    - offline principal composition regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220.yaml
+    - .agent/runs/DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220/run.json
+    - demo_addons/smart_construction_demo/seed/steps/step_10_users_demo.py
+    - demo_addons/smart_construction_demo/seed/steps/step_demo_users.py
+    - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
+    - docs/ops/iterations/demo_seed_chain_closeout_20261220.md
+  exclusions:
+    - product role definitions, ACL, record rules and models
+    - frontend and deployment tooling
+  verification:
+    - verify.demo.lifecycle.unit
+    - exact-head required PR checks
+    - post-merge daily demo_full rebuild
+  rollback: Revert the Demo principal group declaration and regression; product authorization is unchanged.

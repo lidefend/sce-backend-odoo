@@ -313,6 +313,10 @@ class DemoWutaoBusinessConfigAdmin(unittest.TestCase):
                 calls = self._seed_calls(filename)
                 self.assertEqual(calls["wutao"]["name"], "吴涛")
                 self.assertIn(self.GROUP, calls["wutao"]["groups_xmlids"])
+                self.assertIn(
+                    "smart_construction_core.group_sc_business_full",
+                    calls["wutao"]["groups_xmlids"],
+                )
                 self.assertNotIn(
                     "smart_construction_core.group_sc_cap_business_config_admin",
                     calls["wutao"]["groups_xmlids"],
