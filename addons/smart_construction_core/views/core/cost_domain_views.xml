@@ -27,7 +27,7 @@
                     <button name="action_set_active" type="object" string="设为当前" class="oe_highlight" modifiers="{'invisible': [['is_active','=',True]]}" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
                     <button name="action_archive_version" type="object" string="停用" modifiers="{'invisible': [['is_active','=',False]]}" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
                     <button name="action_copy_version" type="object" string="复制并保留分摊" class="btn-secondary" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
-                    <button name="action_copy_version" type="object" string="复制不带分摊" class="btn-secondary" context="{'copy_allocations': False}" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
+                    <button name="action_copy_version_without_allocations" type="object" string="复制不带分摊" class="btn-secondary" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
                     <field name="is_active"/>
                 </header>
                 <sheet>
@@ -81,7 +81,7 @@
                 <field name="project_id"/>
                 <field name="contract_id"/>
                 <filter string="仅当前生效" name="filter_active" domain="[('is_active', '=', True)]"/>
-                <filter string="含停用" name="filter_inactive" domain="[('is_active', '=', False)]"/>
+                <filter string="草稿与停用" name="filter_inactive" domain="[('is_active', '=', False)]" context="{'active_test': False}"/>
                 <group expand="1" string="分组">
                     <filter string="按项目" name="group_project" context="{'group_by': 'project_id'}"/>
                     <filter string="按合同" name="group_contract" context="{'group_by': 'contract_id'}"/>

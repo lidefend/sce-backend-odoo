@@ -264,25 +264,37 @@ class ProjectBudget(models.Model):
         return True
 
     def action_copy_version(self):
-        """Duplicate budget; copy_allocations=False drops BoQ→科目映射."""
+        """Copy the budget and its BOQ, optionally carrying active allocations."""
         self.ensure_one()
-        copy_vals = {
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        copy_allocations = self.env.context.get("copy_allocations", True)
+        lines = []
+        for line in self.line_ids:
+            line_values = line.copy_data()[0]
+            line_values["alloc_ids"] = [
+                fields.Command.create(allocation.copy_data()[0])
+                for allocation in line.alloc_ids.filtered("active")
+            ] if copy_allocations else []
+            lines.append(fields.Command.create(line_values))
+        new_budget = self.copy({
             "name": f"{self.name} - 复制",
             "is_active": False,
             "version_date": fields.Date.context_today(self),
             "origin_budget_id": self.id,
-        }
-        new_budget = self.copy(copy_vals)
-        if not self.env.context.get("copy_allocations", True):
-            new_budget.line_ids.mapped("alloc_ids").unlink()
+            "line_ids": lines,
+        })
         return {
             "type": "ir.actions.act_window",
             "res_model": "project.budget",
             "res_id": new_budget.id,
             "view_mode": "form",
             "target": "current",
-            "context": {"default_project_id": new_budget.project_id.id},
+            "context": {"default_project_id": new_budget.project_id.id, "active_test": False},
         }
+
+    def action_copy_version_without_allocations(self):
+        return self.with_context(copy_allocations=False).action_copy_version()
 
 
 class ProjectBudgetBoqLine(models.Model):

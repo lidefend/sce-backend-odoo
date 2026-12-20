@@ -146,14 +146,28 @@ class TestProjectProfitCompare(TransactionCase):
         self.assertIn(("active", "=", True), budget_cost_action["domain"])
         allocations = self.env["project.budget.cost.alloc"].search(budget_cost_action["domain"])
         self.assertEqual(sum(allocations.mapped("amount_budget")), budget_rec.cost_budget_amount)
-        revision = allocations.budget_boq_line_id.budget_id.copy({"is_active": False})
-        revision_line = allocations.budget_boq_line_id.copy({"budget_id": revision.id})
-        allocations.copy({"budget_boq_line_id": revision_line.id})
-        revision.action_set_active()
+        original_budget = allocations.budget_boq_line_id.budget_id
+        copied = original_budget.action_copy_version()
+        revision = self.env["project.budget"].browse(copied["res_id"])
+        revision_line = revision.line_ids
+        revision_line.write({"qty_bidded": 8, "price_bidded": 150})
+        revision_line.alloc_ids.amount_budget = 800
         self.env.flush_all()
         self.env.invalidate_all()
         self.assertEqual(budget_rec.cost_budget_amount, 1200)
         self.assertEqual(budget_rec.revenue_budget_amount, 2000)
+        cost = self.env["project.cost.compare"].search([
+            ("project_id", "=", self.project.id), ("wbs_id", "=", self.wbs.id), ("period", "=", "TOTAL"),
+        ])
+        self.assertEqual(sum(cost.mapped("budget_amount")), 1200)
+        revision.action_set_active()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertFalse(original_budget.is_active)
+        self.assertEqual(allocations.amount_budget, 1200)
+        self.assertEqual(budget_rec.cost_budget_amount, 800)
+        self.assertEqual(budget_rec.revenue_budget_amount, 1200)
+        self.assertEqual(sum(cost.mapped("budget_amount")), 800)
         new_action = budget_rec.action_open_budget_cost_allocations()
         self.assertEqual(self.env["project.budget.cost.alloc"].search(
             new_action["domain"]

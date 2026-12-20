@@ -131,8 +131,8 @@ Generated from repository source files. This report is informational during the 
 | 1423 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
+| 1390 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
-| 1378 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
 | 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |

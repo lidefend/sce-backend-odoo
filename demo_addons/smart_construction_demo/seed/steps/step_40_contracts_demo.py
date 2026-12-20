@@ -39,6 +39,10 @@ DEMO_WARN_PROJECT_CODES = {
     "DEMO-PJ-TENDER",
 }
 DEMO_FUNDING_AMOUNT = 2000000.0
+SCENARIO_FUNDING_BASELINES = (
+    "smart_construction_demo.sc_demo_funding_baseline_065",
+    "smart_construction_demo.sc_demo_funding_baseline_069_payment",
+)
 DEMO01_FIXED_PAYMENT_NOTE = "DEMO-01 主业务链已审批付款申请。"
 DEMO01_DRAFT_NOTE = "DEMO-01 可操作草稿：第二期分包付款"
 DEMO02_FIXED_RECEIPT_NOTE = "DEMO-02 主业务链已审批收款申请。"
@@ -58,6 +62,15 @@ def _ensure_funding_baseline(env, project):
     baseline = Funding.search(
         [("project_id", "=", project.id), ("state", "=", "active")], limit=1
     )
+    for xmlid in SCENARIO_FUNDING_BASELINES:
+        declared = env.ref(xmlid, raise_if_not_found=False)
+        if not declared or declared.project_id != project:
+            continue
+        if baseline:
+            return baseline
+        declared = Funding.browse(declared.id)
+        declared.action_activate()
+        return declared
     if baseline:
         rounding = baseline.currency_id.rounding or 0.01
         if not float_compare(

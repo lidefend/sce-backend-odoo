@@ -60,7 +60,9 @@
     "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_construction_core/views/core/project_budget_views.xml",
+    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py"
   ],
   "environment": {
     "kind": "offline",
@@ -125,7 +127,9 @@
         "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
         "addons/smart_construction_core/hooks.py",
         "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
-        "addons/smart_core/handlers/ui_contract_v2.py"
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_construction_core/views/core/project_budget_views.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py"
       ],
       "kind": "runtime"
     },
@@ -134,7 +138,8 @@
       "inputs": [
         "demo_addons/smart_construction_demo/tools/scenario_loader.py",
         "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
-        "scripts/verify/demo_formal_product_coverage_runtime.py"
+        "scripts/verify/demo_formal_product_coverage_runtime.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py"
       ],
       "kind": "offline"
     },
@@ -166,7 +171,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "完成独立复核 R1-01 至 R1-05 的定向对账，复跑隔离 Demo 与精确候选四门禁。",
+  "next_exact_step": "完成 R2 真实预算复制、草稿回找、版本切换报表与隔离 Demo 验收。",
   "id": "PRODUCT-CLOSEOUT-20261220",
   "branch": "fix/product-closeout-20261220",
   "status": "verification_pending",
