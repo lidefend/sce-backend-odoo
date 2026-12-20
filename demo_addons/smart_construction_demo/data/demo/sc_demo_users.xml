@@ -224,6 +224,97 @@
             ])]"/>
         </record>
 
+        <!-- 当前主线的分域能力席位：仅持有对应能力组，不复用项目中心账号。 -->
+        <record id="user_sc_business_initiator" model="res.users">
+            <field name="name">刘洋</field>
+            <field name="login">sc_business_initiator</field>
+            <field name="email">liuyang@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_business_initiator'),
+                ref('smart_construction_core.group_sc_cap_project_read')
+            ])]"/>
+        </record>
+
+        <record id="user_sc_labor_user" model="res.users">
+            <field name="name">陈静</field>
+            <field name="login">sc_labor_user</field>
+            <field name="email">chenjing@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_labor_user'),
+                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+            ])]"/>
+        </record>
+
+        <record id="user_sc_equipment_user" model="res.users">
+            <field name="name">王浩</field>
+            <field name="login">sc_equipment_user</field>
+            <field name="email">wanghao@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_equipment_user'),
+                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+            ])]"/>
+        </record>
+
+        <record id="user_sc_quality_user" model="res.users">
+            <field name="name">李娜</field>
+            <field name="login">sc_quality_user</field>
+            <field name="email">lina@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_quality_user'),
+                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+            ])]"/>
+        </record>
+
+        <record id="user_sc_safety_user" model="res.users">
+            <field name="name">周敏</field>
+            <field name="login">sc_safety_user</field>
+            <field name="email">zhoumin@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_safety_user'),
+                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+            ])]"/>
+        </record>
+
+        <record id="user_sc_subcontract_user" model="res.users">
+            <field name="name">赵磊</field>
+            <field name="login">sc_subcontract_user</field>
+            <field name="email">zhaolei@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_subcontract_user'),
+                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+            ])]"/>
+        </record>
+
         <!-- Demo 奖金办理审批席位；不授予平台/系统管理员权限。 -->
         <record id="user_sc_business_config_demo" model="res.users">
             <field name="name">徐磊</field>
@@ -234,6 +325,21 @@
             <field name="company_id" ref="base.main_company"/>
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
             <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('smart_construction_core.group_sc_role_business_admin')])]"/>
+        </record>
+
+        <!-- 行业配置样例保留独立配置权限，不借用业务全功能或项目账号。 -->
+        <record id="user_sc_config_admin" model="res.users">
+            <field name="name">孙伟</field>
+            <field name="login">sc_config_admin</field>
+            <field name="email">sunwei@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_config_admin')
+            ])]"/>
         </record>
 
         <!-- 成本中心 -->

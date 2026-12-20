@@ -1,0 +1,49 @@
+schema_version: 1
+goal:
+  id: DEMO-DATA-MAINLINE-20261220
+  title: Align Demo seed data and execution seats with current mainline product rules
+  status: active
+  kind: governed_delivery
+  baseline_sha: b4de3026980f2befd9eb1905ec4ee92ce152f303
+  formal_product_layer: P1
+  layer_target: smart_construction_demo seed actors and demo_full data profile
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo data
+  supporting_layers:
+    - P4 backend validation planner compatibility for demo-only changes
+  why_here: Demo users, seed actors and the demo_full step profile are owned by smart_construction_demo.
+  why_not_elsewhere: Product ACLs and role capability definitions remain the authorization authority; deployment scripts and the frontend must not compensate for stale Demo actors.
+  blast_radius:
+    - Demo-only users and seed execution seats
+    - Demo record lifecycle actors for tender, labor, equipment, quality, safety, subcontract and document samples
+    - demo_full profile composition and generated sample coverage
+    - Demo seed regression tests
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-DATA-MAINLINE-20261220.yaml
+    - .agent/runs/DEMO-DATA-MAINLINE-SYNC-20261220/run.json
+    - demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml
+    - demo_addons/smart_construction_demo/models/issue_demo_seed.py
+    - demo_addons/smart_construction_demo/seed/business_roles.py
+    - demo_addons/smart_construction_demo/seed/registry.py
+    - demo_addons/smart_construction_demo/seed/steps/step_30_tenders_demo.py
+    - demo_addons/smart_construction_demo/tools/scenario_loader.py
+    - demo_addons/smart_construction_demo/tests/test_demo_action_roles.py
+    - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
+    - docs/engineering_convergence/complexity_budget_report.md
+    - docs/engineering_convergence/split_plan_queue.md
+    - docs/ops/iterations/demo_data_mainline_sync_20261220.md
+    - scripts/ci/backend_suite_plan.py
+    - scripts/ci/test_backend_suite_plan.py
+  exclusions:
+    - P0 platform capability, ACL and role inheritance semantics
+    - P1 product business models and runtime authorization rules
+    - frontend rendering, contracts and browser journeys
+    - deployment, formal release artifacts and production data
+  verification:
+    - verify.demo.lifecycle.unit
+    - verify.ci.precise_selection.unit
+    - verify.local.dev.demo_action_roles.orm
+    - verify.local.dev.demo_loaded_chains.orm
+    - exact-head required PR checks
+  rollback: Revert the Demo seed data and test commit; no product ACL, schema or deployment change is involved.

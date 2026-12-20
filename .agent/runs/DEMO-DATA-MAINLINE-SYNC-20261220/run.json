@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b4de3026980f2befd9eb1905ec4ee92ce152f303",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-DATA-MAINLINE-20261220.yaml",
+    ".agent/runs/DEMO-DATA-MAINLINE-SYNC-20261220/run.json",
+    "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+    "demo_addons/smart_construction_demo/models/issue_demo_seed.py",
+    "demo_addons/smart_construction_demo/seed/business_roles.py",
+    "demo_addons/smart_construction_demo/seed/registry.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_30_tenders_demo.py",
+    "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_action_roles.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/demo_data_mainline_sync_20261220.md",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_suite_plan.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing governed demo units plus worktree-scoped local.dev tests; no daily server, production or contract changes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the affected Demo seed declarations, current ACL compatibility and existing demo_full lifecycle coverage."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P1 Demo data correction against current main through the protected PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This change is a P1 Demo seed correction; release qualification is evaluated separately after integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared contract or frontend consumer changes; frontend lanes remain excluded."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "demo_seed_contracts": {
+      "target": "verify.demo.lifecycle.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo"
+      ],
+      "kind": "offline"
+    },
+    "demo_action_roles": {
+      "target": "verify.local.dev.demo_action_roles.orm",
+      "inputs": [
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "demo_addons/smart_construction_demo"
+      ],
+      "kind": "runtime"
+    },
+    "demo_loaded_chains": {
+      "target": "verify.local.dev.demo_loaded_chains.orm",
+      "inputs": [
+        "demo_addons/smart_construction_demo"
+      ],
+      "kind": "runtime"
+    },
+    "backend_precise_selection": {
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/test_backend_suite_plan.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "local.test runtime ORM is blocked by Docker address-pool exhaustion; the governed attempt could not create its worktree-scoped network and executed no tests.",
+    "persistent local.dev incremental upgrade is blocked before this change by the existing database's missing smart_construction_core.cost_code_lab XMLID."
+  ],
+  "next_exact_step": "Commit the validated Demo seed correction, publish the exact-head PR, and complete required remote checks; local runtime ORM remains blocked by Docker address-pool exhaustion.",
+  "id": "DEMO-DATA-MAINLINE-20261220",
+  "branch": "fix/demo-data-mainline-sync-20261220",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEMO-DATA-MAINLINE-20261220.yaml",
+  "record": "docs/ops/iterations/demo_data_mainline_sync_20261220.md"
+}
