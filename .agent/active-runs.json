@@ -389,6 +389,7 @@
     "release/v2.0.0-rc1-version-20261220": ".agent/runs/RELEASE-V2-0-0-RC1-PREP-20261220/run.json",
     "fix/candidate-history-isolated-source-20261220": ".agent/runs/CANDIDATE-HISTORY-ISOLATED-SOURCE-20261220/run.json",
     "fix/candidate-build-isolated-hygiene-20261220": ".agent/runs/CANDIDATE-BUILD-ISOLATED-HYGIENE-20261220/run.json",
-    "fix/candidate-scan-no-java-db-20261220": ".agent/runs/CANDIDATE-SCAN-NO-JAVA-DB-20261220/run.json"
+    "fix/candidate-scan-no-java-db-20261220": ".agent/runs/CANDIDATE-SCAN-NO-JAVA-DB-20261220/run.json",
+    "fix/candidate-scan-skip-system-java-20261220": ".agent/runs/CANDIDATE-SCAN-SKIP-SYSTEM-JAVA-20261220/run.json"
   }
 }
