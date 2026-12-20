@@ -10,6 +10,7 @@ class TestProjectBudget(TransactionCase):
         super().setUp()
         self.project = self.env["project.project"].create({
             "name": "Test Project",
+            "company_id": self.env.company.id,
         })
 
     @tagged("post_install", "-at_install", "sc_regression", "cost")
@@ -25,6 +26,25 @@ class TestProjectBudget(TransactionCase):
         })
         self.assertNotEqual(budget.id, another.id)
         self.assertNotEqual(budget.version, another.version)
+        self.assertTrue(budget.is_active)
+        self.assertFalse(another.is_active)
+        material = self.env["project.budget"].create({
+            "name": "Material",
+            "project_id": self.project.id,
+            "budget_kind": "material",
+            "amount_cost_target": 300,
+        })
+        self.assertTrue(material.is_active)
+        another.write({"amount_cost_target": 800})
+        another.action_set_active()
+        self.assertFalse(budget.is_active)
+        self.assertTrue(another.is_active)
+        self.assertTrue(material.is_active)
+        self.assertEqual(self.project.budget_active_ids, another)
+        self.assertEqual(self.project.budget_active_cost_target, 800)
+        another.action_archive_version()
+        self.assertEqual(self.project.budget_active_ids, material)
+        self.assertEqual(self.project.budget_active_cost_target, 300)
 
     @tagged("post_install", "-at_install", "sc_regression", "cost")
     def test_budget_copy_without_alloc(self):
@@ -44,7 +64,7 @@ class TestProjectBudget(TransactionCase):
                 "type": "labor",
             }).id,
         })
-        # 当前 action_copy_version 会创建新版本并使原版本 inactive
+        # 复制只创建可继续编辑的历史版本。
         # 不再依赖 version 字段写入，直接断言 origin/分摊未复制
         result = budget.with_context(copy_allocations=False).action_copy_version()
         copied = self.env["project.budget"].browse(result["res_id"])

@@ -255,4 +255,6 @@ def _ensure_signup_defaults(env):
 def uninstall_hook(env):
     from odoo.addons.smart_core.core.extension_loader import unregister_extension_module
 
+    # account_move_line lives beyond this module and must lose its report trigger.
+    env.cr.execute("DROP FUNCTION IF EXISTS sc_report_id_profit_compare_account_move_line() CASCADE")
     unregister_extension_module(env, "smart_construction_core")

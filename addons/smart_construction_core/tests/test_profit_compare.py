@@ -143,7 +143,21 @@ class TestProjectProfitCompare(TransactionCase):
         self.assertIn(("project_id", "=", self.project.id), actual_revenue_action["domain"])
         self.assertIn(("account_id.internal_group", "=", "income"), actual_revenue_action["domain"])
 
-        self.assertIn(("budget_boq_line_id.budget_id.is_active", "=", True), budget_cost_action["domain"])
+        self.assertIn(("active", "=", True), budget_cost_action["domain"])
+        allocations = self.env["project.budget.cost.alloc"].search(budget_cost_action["domain"])
+        self.assertEqual(sum(allocations.mapped("amount_budget")), budget_rec.cost_budget_amount)
+        revision = allocations.budget_boq_line_id.budget_id.copy({"is_active": False})
+        revision_line = allocations.budget_boq_line_id.copy({"budget_id": revision.id})
+        allocations.copy({"budget_boq_line_id": revision_line.id})
+        revision.action_set_active()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertEqual(budget_rec.cost_budget_amount, 1200)
+        self.assertEqual(budget_rec.revenue_budget_amount, 2000)
+        new_action = budget_rec.action_open_budget_cost_allocations()
+        self.assertEqual(self.env["project.budget.cost.alloc"].search(
+            new_action["domain"]
+        ).budget_boq_line_id.budget_id, revision)
         budget_revenue_action = budget_rec.action_open_budget_revenue_lines()
         self.assertEqual(budget_revenue_action["res_model"], "project.budget.boq.line")
         self.assertIn(("project_id", "=", self.project.id), budget_revenue_action["domain"])

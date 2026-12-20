@@ -24,6 +24,7 @@
                 <field name="lease_cost_amount" string="机械成本"/>
                 <field name="source_line_count" string="实际成本明细数"/>
                 <button name="action_open_actual_costs" type="object" string="查看实际成本台账" groups="smart_construction_core.group_sc_cap_cost_read"/>
+                <button name="action_open_cost_comparison" type="object" string="预算与实际" groups="smart_construction_core.group_sc_cap_cost_read"/>
             </tree>
         </field>
     </record>
@@ -33,7 +34,10 @@
         <field name="model">sc.comprehensive.cost.summary</field>
         <field name="arch" type="xml">
             <form string="实际成本" create="0" edit="0" delete="0">
-                <header><button name="action_open_actual_costs" type="object" string="查看实际成本台账" groups="smart_construction_core.group_sc_cap_cost_read"/></header>
+                <header>
+                    <button name="action_open_actual_costs" type="object" string="查看实际成本台账" groups="smart_construction_core.group_sc_cap_cost_read"/>
+                    <button name="action_open_cost_comparison" type="object" string="预算与实际" groups="smart_construction_core.group_sc_cap_cost_read"/>
+                </header>
                 <sheet><group>
                     <field name="project_id" string="项目"/>
                     <field name="currency_id" string="币种"/>

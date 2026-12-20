@@ -47,7 +47,16 @@
     "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
     "addons/smart_construction_core/models/__init__.py",
     "addons/smart_construction_core/models/support/__init__.py",
-    ".agent/EXECUTION_PITFALLS.md"
+    ".agent/EXECUTION_PITFALLS.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/models/core/cost_domain.py",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/models/projection/report_identity.py",
+    "addons/smart_construction_core/tests/test_budget.py",
+    "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
+    "addons/smart_construction_core/hooks.py"
   ],
   "environment": {
     "kind": "offline",
@@ -101,7 +110,16 @@
         "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
         "addons/smart_construction_core/views/projection/fund_daily_views.xml",
         "config/product_scenario_organization_v1.json",
-        "scripts/ci/product_fact_closure_evidence.py"
+        "scripts/ci/product_fact_closure_evidence.py",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/models/core/cost_domain.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/core/settlement_order.py",
+        "addons/smart_construction_core/models/projection/report_identity.py",
+        "addons/smart_construction_core/tests/test_budget.py",
+        "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
+        "addons/smart_construction_core/hooks.py"
       ],
       "kind": "runtime"
     },
@@ -142,7 +160,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "验证有明确映射的完整配置范围和模型字段范围，再更新 #1305 的独立复核提交。",
+  "next_exact_step": "完成独立复核 R1-01 至 R1-05 的定向对账，复跑隔离 Demo 与精确候选四门禁。",
   "id": "PRODUCT-CLOSEOUT-20261220",
   "branch": "fix/product-closeout-20261220",
   "status": "verification_pending",

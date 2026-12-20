@@ -41,6 +41,14 @@ INITIALIZATION_FUNCTIONS = {
     },
 }
 CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "project.budget": {
+        "models": ("project.project",),
+        "reason": "项目详情通过项目预算快捷动作呈现当前项目的预算版本。",
+    },
+    "project.cost.compare": {
+        "models": ("sc.comprehensive.cost.summary",),
+        "reason": "实际成本报表按项目及币种打开预算与实际对比。",
+    },
     "sc.product.system.parameter.change": {
         "models": ("sc.product.system.settings",),
         "reason": (
@@ -737,7 +745,7 @@ class ConfigurationFactReconciliationMixin:
         path = CONFIGURATION_PREFIX + relative
         changes = self.fact_scope["changed_values"][path][identity]
         for name, source in changes.items():
-            if record._name == "ir.ui.menu":
+            if record._name == "ir.ui.menu" and not source.startswith("<field"):
                 field_name = {"parent": "parent_id"}.get(name, name)
                 expected = source
                 if name in ("parent", "action"):

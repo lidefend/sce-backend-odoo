@@ -149,14 +149,16 @@
         <field name="arch" type="xml">
             <tree string="项目成本预算与实际" default_order="project_id asc, period asc, wbs_id asc, cost_code_id asc">
                 <field name="project_id"/>
-                <field name="period" string="期间（TOTAL 为全周期预算）"/>
+                <field name="period" string="期间（TOTAL 为全周期）"/>
                 <field name="currency_id"/>
                 <field name="wbs_id"/>
                 <field name="cost_code_id" options="{'no_open': False}"/>
-                <field name="budget_amount" sum="预算合计"/>
-                <field name="actual_amount" sum="实际合计"/>
-                <field name="diff_amount" sum="差额合计"/>
-                <button name="action_open_ledger" type="object" class="oe_link" string="查看台账" invisible="period == 'TOTAL'" />
+                <field name="actual_amount" invisible="period == 'TOTAL'"/>
+                <field name="budget_amount" invisible="period != 'TOTAL'"/>
+                <field name="actual_total_amount" invisible="period != 'TOTAL'"/>
+                <field name="diff_amount" invisible="period != 'TOTAL'"/>
+                <button name="action_open_ledger" type="object" class="oe_link" string="查看台账"/>
+                <button name="action_open_budget_allocations" type="object" class="oe_link" string="查看预算分摊" invisible="period != 'TOTAL'"/>
             </tree>
         </field>
     </record>
@@ -172,7 +174,7 @@
                 <field name="cost_code_id" type="row"/>
                 <field name="budget_amount" type="measure"/>
                 <field name="actual_amount" type="measure"/>
-                <field name="diff_amount" type="measure"/>
+                <field name="actual_total_amount" type="measure"/>
             </pivot>
         </field>
     </record>
@@ -189,7 +191,7 @@
         <field name="arch" type="xml">
             <tree string="项目经营利润" default_order="project_id asc, period asc, wbs_id asc">
                 <field name="project_id"/>
-                <field name="period" string="期间（TOTAL 为全周期预算）"/>
+                <field name="period" string="期间（TOTAL 为全周期）"/>
                 <field name="currency_id"/>
                 <field name="wbs_id"/>
                 <field name="revenue_budget_amount" sum="预算收入合计"/>
@@ -238,7 +240,7 @@
                     <group string="统计维度">
                         <group>
                             <field name="project_id" readonly="1"/>
-                            <field name="period" string="期间（TOTAL 为全周期预算）" readonly="1"/>
+                            <field name="period" string="期间（TOTAL 为全周期）" readonly="1"/>
                             <field name="wbs_id" readonly="1"/>
                         </group>
                         <group>

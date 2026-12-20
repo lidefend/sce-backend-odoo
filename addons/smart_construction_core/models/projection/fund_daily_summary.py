@@ -2,6 +2,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .report_identity import dimension_key, install_dimension_source
+
 
 class ScFundDailySummary(models.Model):
     _name = "sc.fund.daily.summary"
@@ -63,16 +65,23 @@ class ScFundDailySummary(models.Model):
         return action
 
     def init(self):
-        self._create_product_projection_view("""
-            SELECT MIN(id) AS id,
+        key = dimension_key("ledger.date::date - DATE '2000-01-01'", "ledger.project_id", "ledger.company_id", "ledger.currency_id")
+        install_dimension_source(
+            self.env.cr, "fund_daily", "sc_treasury_ledger", ("date", "project_id", "company_id", "currency_id"),
+            f"SELECT ledger.id AS source_id, {key} AS dimensions FROM sc_treasury_ledger ledger",
+        )
+        self._create_product_projection_view(f"""
+            SELECT identity.id,
                    date AS document_date, project_id, company_id, currency_id,
                    COUNT(*) AS line_count,
                    COALESCE(SUM(amount) FILTER (WHERE direction = 'in'), 0) AS daily_income,
                    COALESCE(SUM(amount) FILTER (WHERE direction = 'out'), 0) AS daily_expense,
                    SUM(CASE direction WHEN 'in' THEN amount ELSE -amount END) AS net_amount
-            FROM sc_treasury_ledger
+            FROM sc_treasury_ledger ledger
+            JOIN sc_product_report_dimension identity
+                ON identity.report = 'fund_daily' AND identity.dimensions = {key}
             WHERE state = 'posted' AND normalization_state = 'normalized'
-            GROUP BY date, project_id, company_id, currency_id
+            GROUP BY identity.id, date, project_id, company_id, currency_id
         """, (
             "document_date", "project_id", "company_id", "currency_id",
             "line_count", "daily_income", "daily_expense", "net_amount",

@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from odoo import fields, models
 
+from ..projection.report_identity import dimension_key, install_dimension_source
+
 
 class ScOperatingMetricsProject(models.Model):
     """Read-only operating totals by project, company and currency."""
@@ -45,7 +47,14 @@ class ScOperatingMetricsProject(models.Model):
     coverage_note = fields.Char(string="承载说明", readonly=True)
 
     def init(self):
-        self._create_product_projection_view("""
+        key = dimension_key("project_id", "company_id", "currency_id")
+        for table in ("sc_treasury_ledger", "sc_receipt_income", "sc_invoice_registration", "sc_settlement_order"):
+            install_dimension_source(
+                self.env.cr, "operating", table, ("project_id", "company_id", "currency_id"),
+                f"SELECT id AS source_id, {key} AS dimensions FROM {table} "
+                "WHERE project_id IS NOT NULL AND company_id IS NOT NULL AND currency_id IS NOT NULL",
+            )
+        self._create_product_projection_view(f"""
             WITH movements AS (
                 SELECT project_id, company_id, currency_id,
                        SUM(CASE direction WHEN 'in' THEN amount ELSE -amount END) AS net_cash_amount
@@ -82,7 +91,7 @@ class ScOperatingMetricsProject(models.Model):
                 UNION SELECT project_id, company_id, currency_id FROM invoices
                 UNION SELECT project_id, company_id, currency_id FROM settlements
             )
-            SELECT row_number() OVER (ORDER BY project_id, company_id, currency_id) AS id,
+            SELECT identity.id,
                    project_id, company_id, currency_id,
                    COALESCE(net_cash_amount, 0) AS net_cash_amount,
                    COALESCE(receipt_amount, 0) AS receipt_amount,
@@ -100,6 +109,8 @@ class ScOperatingMetricsProject(models.Model):
             LEFT JOIN receipts USING (project_id, company_id, currency_id)
             LEFT JOIN invoices USING (project_id, company_id, currency_id)
             LEFT JOIN settlements USING (project_id, company_id, currency_id)
+            JOIN sc_product_report_dimension identity
+                ON identity.report = 'operating' AND identity.dimensions = {key}
             WHERE currency_id IS NOT NULL
               AND EXISTS (
                   SELECT 1 FROM project_project project

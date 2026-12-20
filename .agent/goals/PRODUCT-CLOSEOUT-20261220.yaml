@@ -64,7 +64,16 @@
       "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
       "addons/smart_construction_core/models/__init__.py",
       "addons/smart_construction_core/models/support/__init__.py",
-      ".agent/EXECUTION_PITFALLS.md"
+      ".agent/EXECUTION_PITFALLS.md",
+      "docs/product/frontend_business_entry_acceptance_v1.csv",
+      "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+      "addons/smart_construction_core/models/core/cost_domain.py",
+      "addons/smart_construction_core/models/core/project_core.py",
+      "addons/smart_construction_core/models/core/settlement_order.py",
+      "addons/smart_construction_core/models/projection/report_identity.py",
+      "addons/smart_construction_core/tests/test_budget.py",
+      "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
+      "addons/smart_construction_core/hooks.py"
     ],
     "exclusions": [
       "架构重构",

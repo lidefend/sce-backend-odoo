@@ -13,6 +13,8 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from odoo.addons.smart_core.delivery.runtime_route_authority import published_scene_targets
+
 
 POLICY_PATH = Path(
     os.getenv(
@@ -83,9 +85,13 @@ for capability in capabilities:
         and bool(scene_key)
     )
     menu = env.ref(menu_xmlid, raise_if_not_found=False)  # noqa: F821
+    scene_resolved = bool(scene_entry and menu and any(
+        target["menu_id"] == menu.id and target["menu_xmlid"] == menu_xmlid
+        for target in published_scene_targets(env, scene_key)  # noqa: F821
+    ))
     model_available = bool(model_name and model_name in env)  # noqa: F821
     sample_present = False
-    model_kind = "scene" if scene_entry else "missing"
+    model_kind = "scene" if scene_resolved else "missing"
     probe_error = ""
     if model_available:
         Model = env[model_name].sudo().with_context(active_test=False)  # noqa: F821
@@ -124,6 +130,7 @@ for capability in capabilities:
         "runtime_menu_xmlid": _xmlid(menu) if menu else "",
         "model": model_name,
         "scene_key": scene_key if scene_entry else "",
+        "scene_resolved": scene_resolved,
         "model_available": model_available,
         "model_kind": model_kind,
         "sample_present": sample_present,
@@ -131,6 +138,8 @@ for capability in capabilities:
     }
     if not menu:
         errors.append(f"menu_missing:{menu_xmlid}")
+    if scene_entry and not scene_resolved:
+        errors.append(f"scene_not_published:{menu_xmlid}:{scene_key}")
     if not model_available and not scene_entry:
         errors.append(f"model_missing:{model_name}")
     if probe_error:
