@@ -578,7 +578,10 @@ class TestDemoDerivedFacts(unittest.TestCase):
         for name in ("leave", "seal"):
             field = rows["sc_demo_office_admin_085_" + name].find("field[@name='department_id']")
             self.assertEqual(field.get("ref"), "smart_construction_demo.sc_demo_department_001")
-        for name, actor in (("salary", "user_sc_project_user"), ("bonus", "user_demo_role_project_a_member")):
+        for name, actor in (
+            ("salary", "user_sc_business_initiator"),
+            ("bonus", "user_demo_role_project_a_member"),
+        ):
             field = rows["sc_demo_hr_payroll_085_" + name].find("field[@name='requester_id']")
             self.assertEqual(field.get("ref"), "smart_construction_demo." + actor)
 

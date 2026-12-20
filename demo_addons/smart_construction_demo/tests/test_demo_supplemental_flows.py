@@ -832,6 +832,43 @@ class SupplementalFlows(unittest.TestCase):
                      "user_sc_settlement_manager_cap", "user_sc_fin_mgr_01", "user_demo_role_executive"):
             self.assertIn("smart_construction_demo." + seat, observed[0][1])
 
+    def test_execution_management_prepares_current_domain_operators(self):
+        tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
+        node = next(
+            n for n in tree.body
+            if isinstance(n, ast.FunctionDef) and n.name == "_prepare_scenario_organization"
+        )
+        observed = []
+        namespace = {
+            "_DEMO_PAYMENT_SCOPED_SEATS": ("initiator", "finance_clerk"),
+            "_demo_project_members": lambda env, project, seats: observed.append(
+                (project, set(seats))
+            ),
+        }
+        exec(
+            compile(ast.Module(body=[node], type_ignores=[]), "organization", "exec"),
+            namespace,
+        )
+        namespace["_prepare_scenario_organization"](
+            SimpleNamespace(ref=lambda xmlid: xmlid),
+            "s80_execution_management_surface",
+        )
+        self.assertEqual(observed[0][0], "smart_construction_demo.sc_demo_project_001")
+        for seat in (
+            "user_sc_material_01",
+            "user_sc_material_mgr_01",
+            "user_sc_labor_user",
+            "user_sc_equipment_user",
+            "user_sc_quality_user",
+            "user_sc_safety_user",
+            "user_sc_subcontract_user",
+            "user_sc_project_user",
+            "user_sc_project_manager_cap",
+            "user_sc_purchase_manager_cap",
+            "user_demo_full",
+        ):
+            self.assertIn("smart_construction_demo." + seat, observed[0][1])
+
     def test_demo01_actionable_draft_is_not_rewritten_on_replay(self):
         draft = SimpleNamespace(
             state="approved",

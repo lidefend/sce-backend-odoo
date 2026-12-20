@@ -114,7 +114,7 @@
       <field name="name">项目管理人员工资登记</field>
       <field name="fact_type">salary_registration</field>
       <field name="project_id" ref="smart_construction_demo.sc_demo_project_001"/>
-      <field name="requester_id" ref="smart_construction_demo.user_sc_project_user"/>
+      <field name="requester_id" ref="smart_construction_demo.user_sc_business_initiator"/>
       <field name="handler_id" ref="base.user_admin"/>
       <field name="business_date">2025-05-15</field>
       <field name="employee_user_id" ref="base.user_admin"/>
