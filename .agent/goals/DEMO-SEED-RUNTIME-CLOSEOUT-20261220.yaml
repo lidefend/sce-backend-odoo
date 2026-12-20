@@ -14,6 +14,7 @@ goal:
   blast_radius:
     - Demo project, contract, cost and payment-request composite seats
     - Demo settlement purchase-order association write
+    - Demo dictionary read capability for operational seats
     - offline Demo field-scope regression
   scope:
     - .agent/active-runs.json

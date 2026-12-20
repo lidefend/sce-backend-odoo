@@ -16,7 +16,11 @@
             <field name="email">wuhaiyan@zhihui-construction.cn</field>
             <field name="company_id" ref="base.main_company"/>
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
-            <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('smart_construction_core.group_sc_role_accounting_manager')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_role_accounting_manager'),
+                ref('smart_construction_core.group_sc_cap_data_read')
+            ])]"/>
         </record>
         <record id="user_sc_accounting_read_demo" model="res.users">
             <field name="name">会计只读岗</field>
@@ -55,7 +59,11 @@
             <field name="lang">zh_CN</field>
             <field name="company_id" ref="base.main_company"/>
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
-            <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('smart_construction_core.group_sc_role_material_user')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_role_material_user'),
+                ref('smart_construction_core.group_sc_cap_data_read')
+            ])]"/>
         </record>
 
         <record id="user_sc_material_mgr_01" model="res.users">
@@ -66,7 +74,11 @@
             <field name="lang">zh_CN</field>
             <field name="company_id" ref="base.main_company"/>
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
-            <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('smart_construction_core.group_sc_role_material_manager')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_role_material_manager'),
+                ref('smart_construction_core.group_sc_cap_data_read')
+            ])]"/>
         </record>
 
         <record id="user_sc_purchase_01" model="res.users">
@@ -77,7 +89,11 @@
             <field name="lang">zh_CN</field>
             <field name="company_id" ref="base.main_company"/>
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
-            <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('smart_construction_core.group_sc_role_purchase_user')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_role_purchase_user'),
+                ref('smart_construction_core.group_sc_cap_data_read')
+            ])]"/>
         </record>
 
         <record id="user_sc_fin_01" model="res.users">
@@ -206,7 +222,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_project_user'),
-                ref('smart_construction_core.group_sc_role_project_user')
+                ref('smart_construction_core.group_sc_role_project_user'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
@@ -237,7 +254,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_business_initiator'),
-                ref('smart_construction_core.group_sc_cap_project_read')
+                ref('smart_construction_core.group_sc_cap_project_read'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
@@ -252,7 +270,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_labor_user'),
-                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+                ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
@@ -267,7 +286,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_equipment_user'),
-                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+                ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
@@ -282,7 +302,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_quality_user'),
-                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+                ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
@@ -297,7 +318,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_safety_user'),
-                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+                ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
@@ -312,7 +334,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_subcontract_user'),
-                ref('smart_construction_core.group_sc_cap_project_workspace_read')
+                ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
@@ -417,7 +440,8 @@
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
                 ref('smart_construction_core.group_sc_cap_cost_manager'),
-                ref('smart_construction_core.group_sc_cap_project_cost_profit_read')
+                ref('smart_construction_core.group_sc_cap_project_cost_profit_read'),
+                ref('smart_construction_core.group_sc_cap_data_read')
             ])]"/>
         </record>
 
