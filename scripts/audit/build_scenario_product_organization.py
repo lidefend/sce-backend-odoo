@@ -839,7 +839,7 @@ SCENARIOS = [
         ["sc.operating.metrics.project", "project.project"],
         "形成项目组合状态判断，并进入需要处理的项目。",
         [
-            page("smart_construction_core.menu_sc_operating_metrics_project", "查看项目经营指标和异常提示。", "依据"),
+            page("smart_construction_core.menu_sc_operating_metrics_project", "按项目和币种查看累计收款、入账收支、发票与支出结算。", "依据"),
             page("smart_construction_core.menu_sc_project_kanban", "按项目阶段浏览项目并进入项目办理。", "办理"),
         ],
         dependencies=["project.initiation", "cost.analysis", "finance.cash_ledger"],
@@ -856,9 +856,9 @@ SCENARIOS = [
         ["sc.operating.metrics.project", "sc.comprehensive.cost.summary", "sc.fund.daily.summary", "sc.tax.filing", "sc.labor.subcontract.report"],
         "形成跨业务经营判断和后续办理入口。",
         [
-            page("smart_construction_core.menu_sc_project_operation_statistics_report", "查看项目经营统计并钻取项目事实。", "依据"),
-            page("smart_construction_core.menu_sc_comprehensive_cost_statistics_report", "查看成本汇总和偏差。", "并列"),
-            page("smart_construction_core.menu_sc_fund_daily_summary", "查看资金日报和收支执行。", "并列"),
+            page("smart_construction_core.menu_sc_project_operation_statistics_report", "按项目和币种对账累计收款、入账收支、发票与支出结算。", "依据"),
+            page("smart_construction_core.menu_sc_comprehensive_cost_statistics_report", "按项目和币种查看财务实际及手工实际成本，核对来源台账。", "并列"),
+            page("smart_construction_core.menu_sc_fund_daily_summary", "按日期、项目与币种查看已入账资金收支及流水。", "并列"),
             page("smart_construction_core.menu_sc_product_tax_report_v1", "查看税务台账和申报结果。", "并列"),
             page("smart_construction_core.menu_sc_product_labor_subcontract_report_v1", "查看劳务和分包执行结果。", "并列"),
         ],
@@ -1148,7 +1148,7 @@ PAGE_OUTPUT_OVERRIDES = {
     "smart_construction_core.menu_sc_product_tax_filing_v1": "形成税务申报记录和申报状态",
     "smart_construction_core.menu_sc_project_operation_statistics_report": "返回项目经营统计查询结果",
     "smart_construction_core.menu_sc_comprehensive_cost_statistics_report": "返回综合成本统计查询结果",
-    "smart_construction_core.menu_sc_fund_daily_summary": "返回资金日报查询结果",
+    "smart_construction_core.menu_sc_fund_daily_summary": "返回已入账资金收支及来源流水",
     "smart_construction_core.menu_sc_product_tax_report_v1": "返回税务申报查询结果",
     "smart_construction_core.menu_sc_product_labor_subcontract_report_v1": "返回劳务分包分析结果",
 }

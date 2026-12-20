@@ -1,5 +1,5 @@
 import { resolveUnifiedPageContractV2 } from './unifiedPageContractV2';
-import { FIELD_VALUE_EMPTY_TEXT } from '../../utils/fieldSemantics.ts';
+import { FIELD_VALUE_EMPTY_TEXT, FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../../utils/fieldSemantics.ts';
 
 type Dict = Record<string, unknown>;
 export type AnalysisViewType = 'pivot' | 'graph';
@@ -53,6 +53,9 @@ function validMetadata(field: AnalysisField): boolean {
 }
 
 function displayValue(value: unknown, field: AnalysisField): string {
+  if (field.fieldType === 'boolean' && typeof value === 'boolean') {
+    return value ? FIELD_VALUE_TRUE_TEXT : FIELD_VALUE_FALSE_TEXT;
+  }
   if (field.fieldType === 'selection' && value !== null && value !== undefined && value !== false && value !== '') {
     const choices = Array.isArray(field.selection) ? field.selection : [];
     return text(choices.find((choice) => Array.isArray(choice) && choice[0] === value)?.[1]);

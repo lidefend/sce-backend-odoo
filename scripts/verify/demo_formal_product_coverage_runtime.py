@@ -45,13 +45,8 @@ REQUIRED_CORE_MODELS = (
     "project.cost.plan.node",
 )
 
-# An empty result is the correct product state for these surfaces.  Optional
-# projections are intentionally owned by tenant/user data modules, while field
-# policies are overlays created only when an administrator configures one.
+# Field policies are overlays created only when an administrator configures one.
 INTENTIONALLY_EMPTY_MODELS = {
-    "sc.comprehensive.cost.summary": "optional_projection_requires_tenant_fact_provider",
-    "sc.fund.daily.summary": "optional_projection_requires_tenant_fact_provider",
-    "sc.operating.metrics.project": "optional_projection_requires_tenant_fact_provider",
     "ui.form.field.policy": "no_overlay_is_the_safe_product_default",
 }
 

@@ -15,7 +15,8 @@
     "blast_radius": [
       "首批影响项目成本预算对比、项目经营利润及其来源下钻",
       "Demo 场景覆盖回读与设备使用、分包结算、工资及奖金续办",
-      "目标成本计划和项目预算的入口名称、项目上下文和正式菜单投影"
+      "目标成本计划和项目预算的入口名称、项目上下文和正式菜单投影",
+      "标准项目经营、实际成本与每日资金收支，以及待办来源和分析表达"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -41,7 +42,26 @@
       "scripts/audit/build_scenario_product_organization.py",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
-      "scripts/verify/product_cost_center_wave1_guard.py"
+      "scripts/verify/product_cost_center_wave1_guard.py",
+      "addons/smart_construction_core/models/optional_product_projection.py",
+      "addons/smart_construction_core/models/support/operating_metrics_project.py",
+      "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
+      "addons/smart_construction_core/models/projection/fund_daily_summary.py",
+      "addons/smart_construction_core/models/core/business_menu_facts.py",
+      "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
+      "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
+      "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
+      "addons/smart_construction_core/views/projection/fund_daily_views.xml",
+      "frontend/apps/web/src/app/contracts/actionViewAnalysisContract.ts",
+      "frontend/apps/web/scripts/action_surface_renderer_registry_test.ts",
+      "addons/smart_construction_core/models/support/tender.py",
+      "addons/smart_construction_core/views/support/tender_views.xml",
+      "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+      "addons/smart_construction_core/security/sc_record_rules.xml",
+      "addons/smart_construction_core/security/action_groups_patch.xml",
+      "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+      "addons/smart_construction_core/views/menu_product_workbench_wave1.xml",
+      "addons/smart_construction_core/views/menu_product_reporting_wave1.xml"
     ],
     "exclusions": [
       "架构重构",
@@ -55,7 +75,8 @@
     ],
     "rollback": "回退本批源码和视图后随受管模块升级重建 SQL 视图，业务输入数据保留。",
     "supporting_layer": {
-      "P4": "仅修正 Demo 覆盖脚本对已声明 Scene 入口的校验"
+      "P4": "仅修正 Demo 覆盖脚本对已声明 Scene 入口的校验",
+      "P0": "分析消费端准确显示 true、false 和空值，行业口径继续归 P1"
     }
   }
 }

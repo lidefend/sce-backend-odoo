@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.smart_core.core.published_record_navigation import published_form_record_target
 
 
 class ScBusinessFactMixin(models.AbstractModel):
@@ -177,6 +178,7 @@ class ScWorkbenchItem(models.Model):
     _name = "sc.workbench.item"
     _description = "工作台事项"
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin"]
+    _sc_readonly_navigation_button_methods = {"action_open_source"}
 
     def _selection_fact_type(self):
         return [("my_todo", "我的待办"), ("my_approval", "我的审批"), ("recent_visit", "最近访问")]
@@ -200,3 +202,25 @@ class ScWorkbenchItem(models.Model):
 
     def _business_specific_fields(self):
         return ["source_model", "source_res_id", "priority", "todo_deadline"]
+
+    def action_open_source(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        if not self.source_model or self.source_res_id <= 0 or self.source_model not in self.env:
+            raise UserError(_("待办事项没有可打开的来源单据。"))
+        source = self.env[self.source_model].search([("id", "=", self.source_res_id)], limit=1)
+        if not source:
+            raise UserError(_("来源单据不可读取。"))
+        target = published_form_record_target(source)
+        if not target:
+            raise AccessError(_("当前角色没有可以打开来源单据的发布入口。"))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("来源单据"),
+            "res_model": source._name,
+            "res_id": source.id,
+            "view_mode": "form",
+            "target": "current",
+            "entry_target": target,
+        }

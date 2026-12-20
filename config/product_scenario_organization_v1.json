@@ -3277,7 +3277,7 @@
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_operating_metrics_project",
-          "purpose": "查看项目经营指标和异常提示。",
+          "purpose": "按项目和币种查看累计收款、入账收支、发票与支出结算。",
           "mode": "查看",
           "source_menu_name": "数据总览",
           "menu_name": "数据总览",
@@ -3354,7 +3354,7 @@
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_project_operation_statistics_report",
-          "purpose": "查看项目经营统计并钻取项目事实。",
+          "purpose": "按项目和币种对账累计收款、入账收支、发票与支出结算。",
           "mode": "查看",
           "source_menu_name": "项目报表",
           "menu_name": "项目报表",
@@ -3372,7 +3372,7 @@
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_comprehensive_cost_statistics_report",
-          "purpose": "查看成本汇总和偏差。",
+          "purpose": "按项目和币种查看财务实际及手工实际成本，核对来源台账。",
           "mode": "查看",
           "source_menu_name": "成本报表",
           "menu_name": "成本报表",
@@ -3390,7 +3390,7 @@
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_fund_daily_summary",
-          "purpose": "查看资金日报和收支执行。",
+          "purpose": "按日期、项目与币种查看已入账资金收支及流水。",
           "mode": "查看",
           "source_menu_name": "资金报表",
           "menu_name": "资金报表",
@@ -3398,10 +3398,10 @@
           "center_name": "报表中心",
           "native_group_name": "",
           "alternative_group": "",
-          "page_output": "返回资金日报查询结果",
+          "page_output": "返回已入账资金收支及来源流水",
           "preceding_or_related": "启动依据：已发布的经营事实；当前公司/项目授权范围；口径已声明",
           "following": "以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面",
-          "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.fund.daily.summary ID 和筛选上下文；结果展示：返回资金日报查询结果后到报表中心/资金报表回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.fund.daily.summary ID 和筛选上下文；结果展示：返回已入账资金收支及来源流水后到报表中心/资金报表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 38,
           "page_sequence": 2

@@ -12,9 +12,11 @@
 
         <record id="menu_sc_project_operation_statistics_report" model="ir.ui.menu">
             <field name="name">项目报表</field><field name="parent_id" ref="smart_construction_core.menu_sc_data_center"/><field name="sequence">10</field><field name="active">True</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_read')])]" />
         </record>
         <record id="menu_sc_comprehensive_cost_statistics_report" model="ir.ui.menu">
             <field name="name">成本报表</field><field name="parent_id" ref="smart_construction_core.menu_sc_data_center"/><field name="sequence">20</field><field name="active">True</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_cost_read')])]" />
         </record>
         <record id="menu_sc_fund_daily_summary" model="ir.ui.menu">
             <field name="name">资金报表</field><field name="parent_id" ref="smart_construction_core.menu_sc_data_center"/><field name="sequence">30</field><field name="active">True</field>

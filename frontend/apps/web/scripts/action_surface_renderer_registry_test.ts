@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { FIELD_VALUE_EMPTY_TEXT } from '../src/utils/fieldSemantics';
 import {
   ACTION_SURFACE_RENDERER_REGISTRY,
   registeredActionSurfaceSemantics,
@@ -106,6 +107,16 @@ for (const viewType of ['pivot', 'graph'] as const) {
   }, viewType, [{ project_id: [7, '同名项目'], amount: 12 }, { project_id: [8, '同名项目'], amount: 8 }], { total: 2, offset: 0 });
   assert.equal(relations.ok, true);
   assert.equal(relations.rows.length, 2);
+  const booleans = resolveAnalysisSurfaceModelFromProfile({
+    ...profile,
+    dimensions: [{ name: 'enabled', label: '启用', fieldType: 'boolean' }],
+  }, viewType, [
+    { enabled: true, amount: 12 },
+    { enabled: false, amount: 8 },
+    { enabled: null, amount: 3 },
+  ], { total: 3, offset: 0 });
+  assert.equal(booleans.ok, true);
+  assert.deepEqual(booleans.rows.map(row => row.__label), ['是', '否', FIELD_VALUE_EMPTY_TEXT]);
 }
 const invalidGraphModel = resolveAnalysisSurfaceModelFromProfile({
   dimensions: [{ name: 'project_id' }], measures: [], typeDefault: 'bar',
