@@ -23,3 +23,9 @@ export function resolveSceneRouteKey(options: {
   }
   return '';
 }
+
+export function matchesRoleHomeScenePath(route: string | null, sceneKey: string): boolean {
+  const path = route?.split(/[?#]/, 1)[0];
+  const match = path?.match(/^\/s\/([^/]+)$/);
+  return Boolean(match && match[1] === encodeURIComponent(sceneKey));
+}

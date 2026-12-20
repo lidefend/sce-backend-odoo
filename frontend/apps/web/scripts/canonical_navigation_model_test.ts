@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import type { NavNode } from '@sc/schema';
+import { addEnterpriseScenesToBusinessSidebar } from '../src/app/enterpriseScenarioNavigation.ts';
 import {
   CanonicalNavigationError,
   canonicalNavigationNodeByMenuId,
   createCanonicalNavigationModel,
+  filterCanonicalNavigationByText,
 } from '../src/app/canonicalNavigation.ts';
 import type { RouteAuthorityContract } from '../src/app/routeAuthority.ts';
 
@@ -235,4 +237,36 @@ assert.throws(
   (error) => error instanceof CanonicalNavigationError && error.code === 'CANONICAL_NAVIGATION_EMPTY_NODE',
 );
 
-console.log('[canonical_navigation_model_test] PASS cases=14');
+const businessRoot = { ...model.nodes[0], key: 'root:scenario_navigation', label: '业务场景' };
+const workbench = { ...businessRoot.children[0], key: 'group:workspace.home.workbench', label: '工作台', children: [declaredNode] };
+businessRoot.children = [workbench];
+const configurationRoot = { ...model.nodes[0], key: 'group:config', label: '产品配置' };
+const original = [businessRoot, configurationRoot];
+const catalog = [
+  { center: { key: 'workspace.home.workbench', name: '工作台', sequence: 1 }, scenarios: [
+    { scene_key: 'workspace.home', name: '角色首页', scenario_sequence: 1 },
+  ] },
+  { center: { key: 'construction.center.project', name: '项目中心', sequence: 2 }, scenarios: [
+    { scene_key: 'project.initiation', name: '项目立项与启用', scenario_sequence: 1 },
+  ] },
+];
+const sidebar = addEnterpriseScenesToBusinessSidebar(original, catalog);
+assert.equal(sidebar.length, 2, 'the catalog extends the existing business root without a parallel sidebar section');
+assert.equal(sidebar[0].key, businessRoot.key);
+assert.equal(sidebar[1], configurationRoot);
+assert.deepEqual(sidebar[0].children.map(node => node.label), ['工作台', '项目中心']);
+assert.equal(sidebar[0].children[0].children.length, 1, 'the authorized home entry is listed once');
+assert.equal(sidebar[0].children[0].children[0], declaredNode);
+const project = sidebar[0].children[1].children[0];
+assert.deepEqual([project.label, project.state, project.menuId, project.actionId, project.route],
+  ['项目立项与启用', 'disabled', null, null, null]);
+assert.equal(project.source.meta?.badge_label, '待授权');
+assert.deepEqual(project.parentChain.map(node => node.label), ['业务场景', '项目中心']);
+assert.equal(original[0].children.length, 1, 'the canonical navigation stays intact');
+assert.equal(filterCanonicalNavigationByText(sidebar, '项目立项')[0].children[0].children[0].state, 'disabled');
+assert.equal(addEnterpriseScenesToBusinessSidebar(original, []), original);
+const catalogOnly = addEnterpriseScenesToBusinessSidebar([configurationRoot], catalog);
+assert.equal(catalogOnly[0].label, '业务场景');
+assert.equal(catalogOnly[0].children[1].children[0].route, null);
+
+console.log('[canonical_navigation_model_test] PASS canonical routes and presentation-only enterprise scenes');

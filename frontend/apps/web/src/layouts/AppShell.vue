@@ -171,13 +171,9 @@
           <strong>暂无可用业务入口</strong>
           <span>当前账号或公司未获得可用的业务菜单，请联系管理员维护授权后刷新。</span>
         </div>
-        <EnabledEnterpriseScenes
-          v-if="navigationReady && !canonicalNavigationBroken && canOpenEnterpriseInitialization && (!sidebarCompact || mobileViewport)"
-          @configure="pushRoute('/admin/enterprise-initialization')"
-        />
         <div class="menu">
           <ProductSideNavigation
-            v-if="navigationReady && navigationNodes.length"
+            v-if="navigationReady && sidebarNavigationNodes.length"
             :nodes="menuSearchNodes"
             :active-menu-id="activeMenuId"
             :collapsed="sidebarCompact"
@@ -398,7 +394,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
-import EnabledEnterpriseScenes from '../components/product-shell/EnabledEnterpriseScenes.vue';
+import { groupScenariosByCenter, useScenarioActivation } from '../composables/useScenarioActivation';
+import { addEnterpriseScenesToBusinessSidebar } from '../app/enterpriseScenarioNavigation';
 import ProductSideNavigation from '../components/product-shell/ProductSideNavigation.vue';
 import { filterCanonicalNavigationByText } from '../app/canonicalNavigation';
 import { findAuthorizedActionByXmlid } from '../app/routeAuthority';
@@ -534,7 +531,6 @@ let appCatalogRequestSequence = 0;
 
 const menuTree = computed(() => session.menuTree);
 const navigationNodes = computed(() => session.navigationModel?.nodes || []);
-const menuSearchNodes = computed(() => filterCanonicalNavigationByText(navigationNodes.value, query.value));
 const roleSurface = computed(() => session.roleSurface);
 const shellLogoText = computed(() => config.appBrand.shellLogoText || 'SC');
 const rootNode = computed(() => (menuTree.value.length === 1 ? menuTree.value[0] : null));
@@ -659,6 +655,17 @@ const navigationReady = computed(() => (
   && Boolean(session.routeAuthority)
 ));
 const canonicalNavigationBroken = computed(() => navigationReady.value && !session.navigationModel);
+const showEnterpriseScenesInSidebar = () => navigationReady.value && !canonicalNavigationBroken.value
+  && canOpenEnterpriseInitialization.value;
+const sidebarCatalog = useScenarioActivation(showEnterpriseScenesInSidebar);
+const sidebarNavigationNodes = computed(() => {
+  if (!showEnterpriseScenesInSidebar() || sidebarCatalog.state.value !== 'ready'
+    || sidebarCatalog.catalogStatus.value !== 'ready'
+    || !sidebarCatalog.actor.value?.can_manage_enterprise_configuration) return navigationNodes.value;
+  const enabled = sidebarCatalog.rows.value.filter(row => row.tenant_enabled);
+  return addEnterpriseScenesToBusinessSidebar(navigationNodes.value, groupScenariosByCenter(enabled, sidebarCatalog.businessCenters.value));
+});
+const menuSearchNodes = computed(() => filterCanonicalNavigationByText(sidebarNavigationNodes.value, query.value));
 const canonicalNavigationEmpty = computed(() => (
   navigationReady.value
   && Boolean(session.navigationModel)

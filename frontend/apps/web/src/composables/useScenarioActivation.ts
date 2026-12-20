@@ -386,7 +386,7 @@ export function requireScenarioReadback(
   return value;
 }
 
-export function useScenarioActivation() {
+export function useScenarioActivation(enabled: () => boolean = () => true) {
   const session = useSessionStore();
   const rows = ref<BusinessScenario[]>([]);
   const businessCenters = ref<ScenarioBusinessCenter[]>([]);
@@ -410,7 +410,7 @@ export function useScenarioActivation() {
   let mutation = 0;
   let disposed = false;
   let refreshRequired = false;
-  const contextKey = () => JSON.stringify([session.token, session.recordContext?.company_id,
+  const contextKey = () => JSON.stringify([enabled(), session.token, session.recordContext?.company_id,
     session.recordContext?.selected?.company_id]);
   const current = (key: string, epoch: number) => !disposed && contextKey() === key && isCurrentContextEpoch(epoch);
 
@@ -429,7 +429,7 @@ export function useScenarioActivation() {
     companyId = 0;
     state.value = 'loading';
     errorMessage.value = '';
-    if (!session.token) return;
+    if (!enabled() || !session.token) return;
     if (session.initStatus === 'error') {
       state.value = 'error';
       errorMessage.value = session.initError || '会话初始化失败，请刷新重试';
