@@ -1228,3 +1228,11 @@
 - 必须：在模块依赖表注册完成的位置导入依赖实体的 SQL 报表模型；不得捕获缺表后静默建空视图。
 - 验证：受管空库安装并通过唯一产品事实对账，同时保留 SQL 报表真实数据源回归。
 - 来源：PR #1305 71a708ea1 安装日志 .runtime/test-baseline/1797752429005560380/prepare.log
+
+### PIT-152 — Demo 通用驾驶舱覆盖场景风险投影
+
+- 现象：隔离 Demo 校验在 S73 失败，风险治理项目返回 warn。
+- 根因：场景已写入成本和进度风险输入，通用驾驶舱种子又两次显式写入存储计算字段 health_state。
+- 必须：由专属场景持有的计算投影必须保留业务事实来源，种子重放从指标重新计算而非写死风险结果。
+- 验证：保持 demo.verify 的 S73 风险投影断言，完整隔离装载和重放均应从实际业务指标读到 risk。
+- 来源：demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; scripts/demo/verify.sh; GitHub demo.ci 50603410419

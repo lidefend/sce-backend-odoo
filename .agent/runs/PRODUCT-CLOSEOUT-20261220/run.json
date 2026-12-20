@@ -62,7 +62,8 @@
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_construction_core/views/core/project_budget_views.xml",
-    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py"
+    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+    "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py"
   ],
   "environment": {
     "kind": "offline",
@@ -139,7 +140,8 @@
         "demo_addons/smart_construction_demo/tools/scenario_loader.py",
         "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
         "scripts/verify/demo_formal_product_coverage_runtime.py",
-        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py"
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py"
       ],
       "kind": "offline"
     },
