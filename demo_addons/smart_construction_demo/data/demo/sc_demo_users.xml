@@ -220,7 +220,8 @@
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
-                ref('smart_construction_core.group_sc_cap_project_manager')
+                ref('smart_construction_core.group_sc_cap_project_manager'),
+                ref('smart_construction_core.group_sc_cap_project_operation_read')
             ])]"/>
         </record>
 
@@ -415,7 +416,8 @@
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
-                ref('smart_construction_core.group_sc_cap_cost_manager')
+                ref('smart_construction_core.group_sc_cap_cost_manager'),
+                ref('smart_construction_core.group_sc_cap_project_cost_profit_read')
             ])]"/>
         </record>
 
@@ -458,7 +460,8 @@
             <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
             <field name="groups_id" eval="[(6, 0, [
                 ref('base.group_user'),
-                ref('smart_construction_core.group_sc_cap_contract_manager')
+                ref('smart_construction_core.group_sc_cap_contract_manager'),
+                ref('smart_construction_core.group_sc_cap_project_operation_read')
             ])]"/>
         </record>
 
