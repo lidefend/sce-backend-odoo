@@ -1,0 +1,34 @@
+schema_version: 1
+goal:
+  id: DEMO-SEED-CHAIN-20261220
+  title: Complete Demo seed-chain compatibility with current mainline ownership rules
+  status: active
+  kind: governed_delivery
+  baseline_sha: e4bcfba2d6b9f44c8f7b4d05edd31537c291eff5
+  formal_product_layer: P1
+  layer_target: smart_construction_demo scenario organization and execution-seat setup
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo data
+  why_here: Scenario project membership for Demo operators is authored by smart_construction_demo.
+  why_not_elsewhere: Product record rules enforce project scope correctly; Demo data must prepare the required project memberships instead of weakening native scope rules.
+  blast_radius:
+    - Demo scenario organization membership for execution-management samples
+    - offline scenario-seat preparation regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-SEED-CHAIN-20261220.yaml
+    - .agent/runs/DEMO-SEED-CHAIN-20261220/run.json
+    - demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml
+    - demo_addons/smart_construction_demo/tools/scenario_loader.py
+    - demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py
+    - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
+    - docs/ops/iterations/demo_seed_chain_20261220.md
+  exclusions:
+    - product record rules, ACL and business model changes
+    - frontend, contracts and deployment tooling
+    - production data or formal release artifacts
+  verification:
+    - verify.demo.lifecycle.unit
+    - exact-head required PR checks
+    - post-merge daily Demo rebuild
+  rollback: Revert the Demo scenario organization and regression commit; no product rule or schema change is involved.
