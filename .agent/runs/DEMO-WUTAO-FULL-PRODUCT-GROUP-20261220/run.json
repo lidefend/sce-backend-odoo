@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "id": "DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220",
+  "branch": "fix/demo-wutao-full-product-group-20261220",
+  "goal": ".agent/goals/DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220.yaml",
+  "record": "docs/ops/iterations/demo_seed_chain_closeout_20261220.md",
+  "baseline_sha": "6004d53f93e99bd987e9e42443c69077e3533524",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220.yaml",
+    ".agent/runs/DEMO-WUTAO-FULL-PRODUCT-GROUP-20261220/run.json",
+    "demo_addons/smart_construction_demo/seed/steps/step_10_users_demo.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_demo_users.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "docs/ops/iterations/demo_seed_chain_closeout_20261220.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing governed Demo unit check, exact-head required PR CI and post-merge demo_full rebuild."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.demo.lifecycle.unit",
+      "reason": "Verify both Demo principal seed paths declare business-full for the final verifier."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the Demo-only correction against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The merge is followed by the existing daily main release and demo_full rebuild."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared contract or frontend changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "demo_lifecycle": {
+      "target": "verify.demo.lifecycle.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/seed/steps/step_10_users_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_demo_users.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the Demo regression, commit and publish the correction, complete exact-head checks, merge, then repeat the governed daily release and demo_full rebuild."
+}
