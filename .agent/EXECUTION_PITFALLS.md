@@ -1260,3 +1260,11 @@
 - 必须：覆盖报告先写入容器临时目录，受管入口沿用 compose cp 取回，报告和失败断言不依赖宿主目录开放写权限。
 - 验证：使用既有 demo.ci 完成覆盖检查并验证回收报告。
 - 来源：make/dev_test.mk; scripts/verify/demo_formal_product_coverage_runtime.py; GitHub demo.ci 50607704499
+
+### PIT-156 — Demo 正式入口覆盖使用实际用户和正式场景身份
+
+- 现象：正式入口审计识别了 144 个菜单，但角色首页没有解析，四项配置样例为空。
+- 根因：通用审计将纯 Scene 的运行菜单身份等同于 Odoo 原生菜单，同时发布样例缺少企业授权操作轨迹和可编辑的菜单配置。
+- 必须：以 Demo 实际用户解析正式发布场景，通过既有作用域匹配场景身份，用合法配置动作生成业务样本并保持产品默认权限。
+- 验证：同一隔离环境运行现有场景重建、同库非重置重放、正式入口和样例覆盖检查。
+- 来源：scripts/verify/demo_formal_product_coverage_runtime.py; demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py; GitHub demo.ci 50608772811

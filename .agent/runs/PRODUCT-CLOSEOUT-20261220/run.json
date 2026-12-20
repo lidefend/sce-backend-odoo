@@ -65,7 +65,8 @@
     "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
     "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py",
     "scripts/verify/demo_release_seed.sh",
-    "make/dev_test.mk"
+    "make/dev_test.mk",
+    "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py"
   ],
   "environment": {
     "kind": "offline",

@@ -13,7 +13,10 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from odoo.addons.smart_core.core.navigation_identity import WORKSPACE_SCENE_KEY
+from odoo.addons.smart_core.core.platform_minimum_nav_contract import build_platform_minimum_nav_contract
 from odoo.addons.smart_core.delivery.runtime_route_authority import published_scene_targets
+from odoo.addons.smart_construction_core.services.scenario_surface_projection import WORKSPACE_HOME_MENU_XMLIDS
 
 
 POLICY_PATH = Path(
@@ -63,6 +66,21 @@ def _xmlid(record):
     return record.get_external_id().get(record.id, "") or ""
 
 
+def _published_scene_matches_menu(menu, menu_xmlid, scene_key, targets):
+    if any(target["menu_id"] == menu.id and target["menu_xmlid"] == menu_xmlid for target in targets):
+        return True
+    if scene_key != WORKSPACE_SCENE_KEY or menu_xmlid not in WORKSPACE_HOME_MENU_XMLIDS:
+        return False
+    # The product menu is a compatibility alias for the authenticated landing scene.
+    landing = build_platform_minimum_nav_contract()["nav"][0]["children"][0]["children"][0]
+    return any(
+        target["menu_id"] == landing["menu_id"] and target["menu_xmlid"] == landing["menu_xmlid"]
+        for target in targets
+    )
+
+
+demo_user = env.ref("smart_construction_demo.user_demo_full")  # noqa: F821
+scene_env = demo_user.with_user(demo_user).sudo(False).env
 policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
 product = next(
     item
@@ -85,9 +103,8 @@ for capability in capabilities:
         and bool(scene_key)
     )
     menu = env.ref(menu_xmlid, raise_if_not_found=False)  # noqa: F821
-    scene_resolved = bool(scene_entry and menu and any(
-        target["menu_id"] == menu.id and target["menu_xmlid"] == menu_xmlid
-        for target in published_scene_targets(env, scene_key)  # noqa: F821
+    scene_resolved = bool(scene_entry and menu and _published_scene_matches_menu(
+        menu, menu_xmlid, scene_key, published_scene_targets(scene_env, scene_key),
     ))
     model_available = bool(model_name and model_name in env)  # noqa: F821
     sample_present = False

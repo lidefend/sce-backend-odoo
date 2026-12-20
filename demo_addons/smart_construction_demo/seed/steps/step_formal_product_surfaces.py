@@ -15,6 +15,40 @@ def _ensure(Model, domain, values):
     return record or Model.create(values)
 
 
+def _seed_administration_examples(env, company):
+    admin = env.ref("smart_construction_demo.user_wutao_full_product")
+    member = env.ref("smart_construction_demo.user_demo_role_project_a_member")
+    admin_env = env(user=admin.id, su=False)
+    role = admin_env["sc.business.role"].search([
+        ("company_id", "=", company.id), ("code", "=", "project_member"),
+    ], limit=1)
+    if not role:
+        raise ValueError("Demo requires the standard project-member role.")
+    Assignment = admin_env["sc.user.role.assignment"]
+    if not Assignment.search_count([("role_id", "=", role.id), ("user_id", "=", member.id)]):
+        assignment = Assignment.create({
+            "role_id": role.id,
+            "user_id": member.id,
+            "note": "演示项目成员临时授权及撤销。",
+        })
+        assignment.action_activate()
+        assignment.action_revoke()
+        if assignment.state != "revoked":
+            raise ValueError("Demo role assignment must finish at revoked.")
+
+    menu = env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
+    Policy = admin_env["ui.menu.config.policy"].with_context(active_test=False)
+    note = "菜单配置演示样本，启用后调整待办事项显示名称。"
+    if not Policy.search_count([("company_id", "=", company.id), ("menu_id", "=", menu.id), ("note", "=", note)]):
+        Policy.create({
+            "company_id": company.id,
+            "menu_id": menu.id,
+            "custom_label": "项目待办事项",
+            "active": False,
+            "note": note,
+        })
+
+
 def run(env):
     project = env.ref("smart_construction_demo.sc_demo_project_001")
     owner = env.ref("smart_construction_demo.sc_demo_partner_owner_001")
@@ -22,6 +56,7 @@ def run(env):
     prepare_project(env, project)
     admin = env.ref("smart_construction_demo.user_sc_project_manager_cap")
     today = fields.Date.context_today(env.user)
+    _seed_administration_examples(env, project.company_id)
 
     _ensure(env["hr.job"], [("name", "=", "项目成本工程师")], {
         "name": "项目成本工程师",
