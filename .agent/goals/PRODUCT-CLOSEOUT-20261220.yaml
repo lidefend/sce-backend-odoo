@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PRODUCT-CLOSEOUT-20261220",
+    "title": "标准施工产品办理与经营结果收口",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "634b8f5af4e464572436ed7c33549332816793c6",
+    "formal_product_layer": "P1",
+    "layer_target": "标准施工产品经营报表和办理链",
+    "module": "smart_construction_core, smart_construction_demo",
+    "standard_vs_user_specific": "标准行业产品",
+    "why_here": "预算、成本和财务收入的统计粒度由行业产品定义。",
+    "why_not_elsewhere": "现有平台契约消费行业视图，产品口径在行业模型和视图声明。",
+    "blast_radius": [
+      "首批影响项目成本预算对比、项目经营利润及其来源下钻",
+      "Demo 场景覆盖回读与设备使用、分包结算、工资及奖金续办",
+      "目标成本计划和项目预算的入口名称、项目上下文和正式菜单投影"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/PRODUCT-CLOSEOUT-20261220.yaml",
+      ".agent/runs/PRODUCT-CLOSEOUT-20261220/run.json",
+      "docs/ops/iterations/product_closeout_20261220.md",
+      "addons/smart_construction_core/models/projection/cost_report.py",
+      "addons/smart_construction_core/models/projection/profit_report.py",
+      "addons/smart_construction_core/views/core/cost_domain_views.xml",
+      "addons/smart_construction_core/tests/test_cost_compare.py",
+      "addons/smart_construction_core/tests/test_profit_compare.py",
+      "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+      "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+      "scripts/verify/demo_formal_product_coverage_runtime.py",
+      "addons/smart_construction_core/views/menu_product_cost_wave1.xml",
+      "addons/smart_construction_core/views/core/project_views.xml",
+      "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+      "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+      "addons/smart_construction_core/data/scenario_product_surface.json",
+      "config/product_menu_contract_v1.json",
+      "config/product_scenario_organization_v1.json",
+      "docs/product/product_scenario_organization_v1.md",
+      "scripts/audit/build_scenario_product_organization.py",
+      "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+      "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+      "scripts/verify/product_cost_center_wave1_guard.py"
+    ],
+    "exclusions": [
+      "架构重构",
+      "扩展 ORM 选择器",
+      "持久库迁移与部署"
+    ],
+    "verification": [
+      "verify.product.fact_closure.orm",
+      "ci.local.iteration",
+      "精确 HEAD PR 集成"
+    ],
+    "rollback": "回退本批源码和视图后随受管模块升级重建 SQL 视图，业务输入数据保留。",
+    "supporting_layer": {
+      "P4": "仅修正 Demo 覆盖脚本对已声明 Scene 入口的校验"
+    }
+  }
+}

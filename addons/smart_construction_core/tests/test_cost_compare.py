@@ -49,6 +49,14 @@ class TestProjectCostCompare(TransactionCase):
         })
         self.assertEqual(ledger.recognition_state, "active")
         self.assertEqual(ledger.reporting_treatment, "manual_actual")
+        self.env["project.cost.ledger"].create({
+            "project_id": self.project.id,
+            "cost_code_id": self.cost_code.id,
+            "wbs_id": self.wbs.id,
+            "currency_id": budget.currency_id.id,
+            "date": "2025-02-15",
+            "amount": 350,
+        })
         self.env.flush_all()
 
     @tagged("post_install", "-at_install", "sc_regression", "cost")
@@ -58,11 +66,13 @@ class TestProjectCostCompare(TransactionCase):
             ("cost_code_id", "=", self.cost_code.id),
             ("wbs_id", "=", self.wbs.id),
         ])
-        self.assertTrue(records)
-        rec = records[0]
-        self.assertEqual(rec.budget_amount, 1000)
-        self.assertEqual(rec.actual_amount, 800)
-        self.assertEqual(rec.period, "2025-01")
+        actual_by_period = {record.period: record.actual_amount for record in records}
+        self.assertEqual(actual_by_period, {"2025-01": 800, "2025-02": 350, "TOTAL": 0})
+        self.assertEqual(sum(records.mapped("budget_amount")), 1000)
+        self.assertEqual(sum(records.mapped("diff_amount")), 150)
+        february = records.filtered(lambda record: record.period == "2025-02")
+        ledger = self.env["project.cost.ledger"].search(february.action_open_ledger()["domain"])
+        self.assertEqual(ledger.mapped("amount"), [350])
 
     @tagged("post_install", "-at_install", "sc_regression", "cost")
     def test_cost_ledger_flow_label_readable(self):

@@ -379,10 +379,10 @@ SCENARIOS = [
         "建立项目目标成本和控制计划，作为采购、资源使用和成本归集的执行基准。",
         ["pm", "cost", "business_full"],
         ["启用中的项目", "项目清单或预算基础", "成本科目和审批策略"],
-        ["project.budget", "project.cost.plan"],
-        "形成已确认项目预算和成本计划。",
+        ["project.cost.plan"],
+        "形成已确认的目标成本计划。项目预算版本在项目详情维护，生效版本供盈亏分析读取。",
         [
-            page("smart_construction_core.menu_sc_p1_project_budget", "建立并确认项目目标成本和预算控制口径。", "先办"),
+            page("smart_construction_core.menu_sc_p1_project_budget", "查看和确认项目目标成本计划。", "先办"),
             page("smart_construction_core.menu_sc_p1_cost_plan", "按项目范围编制成本执行计划。", "办理"),
         ],
         dependencies=["project.initiation"],

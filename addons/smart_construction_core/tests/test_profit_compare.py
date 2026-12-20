@@ -49,6 +49,14 @@ class TestProjectProfitCompare(TransactionCase):
         })
         self.assertEqual(ledger.recognition_state, "active")
         self.assertEqual(ledger.reporting_treatment, "manual_actual")
+        self.env["project.cost.ledger"].create({
+            "project_id": self.project.id,
+            "cost_code_id": self.cost_code.id,
+            "wbs_id": self.wbs.id,
+            "currency_id": budget.currency_id.id,
+            "date": "2025-02-15",
+            "amount": 350,
+        })
         income_account = self.env["account.account"].create({
             "name": "Income",
             "code": "INCOME",
@@ -99,12 +107,11 @@ class TestProjectProfitCompare(TransactionCase):
             ("project_id", "=", self.project.id),
             ("wbs_id", "=", self.wbs.id),
         ])
-        self.assertTrue(records)
-        rec = records.filtered(lambda r: r.period == "2025-01")
-        self.assertTrue(rec)
-        rec = rec[0]
-        # 仅校验记录存在即可，具体金额计算属于报表逻辑，在业务回归层验证
-        self.assertIsNotNone(rec.project_id)
+        actual_by_period = {record.period: record.cost_actual_amount for record in records}
+        self.assertEqual(actual_by_period, {"2025-01": 800, "2025-02": 350, "TOTAL": 0})
+        self.assertEqual(sum(records.mapped("revenue_budget_amount")), 2000)
+        self.assertEqual(sum(records.mapped("cost_budget_amount")), 1200)
+        self.assertEqual(sum(records.mapped("gross_profit_budget")), 800)
 
     @tagged("post_install", "-at_install", "sc_regression", "cost")
     def test_profit_source_actions_keep_project_dimension(self):
@@ -120,7 +127,13 @@ class TestProjectProfitCompare(TransactionCase):
         self.assertIn(("project_id", "=", self.project.id), actual_cost_action["domain"])
         self.assertIn(("wbs_id", "=", self.wbs.id), actual_cost_action["domain"])
 
-        budget_cost_action = rec.action_open_budget_cost_allocations()
+        budget_rec = self.env["project.profit.compare"].search([
+            ("project_id", "=", self.project.id),
+            ("wbs_id", "=", self.wbs.id),
+            ("period", "=", "TOTAL"),
+        ], limit=1)
+        self.assertTrue(budget_rec)
+        budget_cost_action = budget_rec.action_open_budget_cost_allocations()
         self.assertEqual(budget_cost_action["res_model"], "project.budget.cost.alloc")
         self.assertIn(("project_id", "=", self.project.id), budget_cost_action["domain"])
         self.assertIn(("budget_boq_line_id.wbs_id", "=", self.wbs.id), budget_cost_action["domain"])
@@ -130,7 +143,8 @@ class TestProjectProfitCompare(TransactionCase):
         self.assertIn(("project_id", "=", self.project.id), actual_revenue_action["domain"])
         self.assertIn(("account_id.internal_group", "=", "income"), actual_revenue_action["domain"])
 
-        budget_revenue_action = rec.action_open_budget_revenue_lines()
+        self.assertIn(("budget_boq_line_id.budget_id.is_active", "=", True), budget_cost_action["domain"])
+        budget_revenue_action = budget_rec.action_open_budget_revenue_lines()
         self.assertEqual(budget_revenue_action["res_model"], "project.budget.boq.line")
         self.assertIn(("project_id", "=", self.project.id), budget_revenue_action["domain"])
         self.assertIn(("budget_id.is_active", "=", True), budget_revenue_action["domain"])

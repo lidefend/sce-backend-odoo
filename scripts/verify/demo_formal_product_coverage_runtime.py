@@ -81,10 +81,16 @@ model_facts = {}
 for capability in capabilities:
     menu_xmlid = _text(capability.get("menu_xmlid"))
     model_name = _text(capability.get("res_model"))
+    scene_key = _text(capability.get("target_scene_key"))
+    scene_entry = (
+        not model_name
+        and capability.get("entry_target_policy") == "scene_entry"
+        and bool(scene_key)
+    )
     menu = env.ref(menu_xmlid, raise_if_not_found=False)  # noqa: F821
     model_available = bool(model_name and model_name in env)  # noqa: F821
     sample_present = False
-    model_kind = "missing"
+    model_kind = "scene" if scene_entry else "missing"
     probe_error = ""
     if model_available:
         Model = env[model_name].sudo().with_context(active_test=False)  # noqa: F821
@@ -122,6 +128,7 @@ for capability in capabilities:
         "menu_resolved": bool(menu),
         "runtime_menu_xmlid": _xmlid(menu) if menu else "",
         "model": model_name,
+        "scene_key": scene_key if scene_entry else "",
         "model_available": model_available,
         "model_kind": model_kind,
         "sample_present": sample_present,
@@ -129,7 +136,7 @@ for capability in capabilities:
     }
     if not menu:
         errors.append(f"menu_missing:{menu_xmlid}")
-    if not model_available:
+    if not model_available and not scene_entry:
         errors.append(f"model_missing:{model_name}")
     if probe_error:
         errors.append(f"model_probe_failed:{model_name}")
@@ -167,6 +174,7 @@ payload = {
         "formal_capability_count": len(rows),
         "resolved_menu_count": sum(1 for item in rows if item["menu_resolved"]),
         "resolved_model_count": sum(1 for item in rows if item["model_available"]),
+        "scene_entry_count": sum(1 for item in rows if item["model_kind"] == "scene"),
         "unique_model_count": len(model_facts),
         "sampled_unique_model_count": sum(1 for item in model_facts.values() if item["sample_present"]),
         "empty_unique_model_count": len(empty_models),

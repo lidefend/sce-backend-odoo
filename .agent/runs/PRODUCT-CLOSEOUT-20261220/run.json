@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "634b8f5af4e464572436ed7c33549332816793c6",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCT-CLOSEOUT-20261220.yaml",
+    ".agent/runs/PRODUCT-CLOSEOUT-20261220/run.json",
+    "docs/ops/iterations/product_closeout_20261220.md",
+    "addons/smart_construction_core/models/projection/cost_report.py",
+    "addons/smart_construction_core/models/projection/profit_report.py",
+    "addons/smart_construction_core/views/core/cost_domain_views.xml",
+    "addons/smart_construction_core/tests/test_cost_compare.py",
+    "addons/smart_construction_core/tests/test_profit_compare.py",
+    "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "scripts/verify/demo_formal_product_coverage_runtime.py",
+    "addons/smart_construction_core/views/menu_product_cost_wave1.xml",
+    "addons/smart_construction_core/views/core/project_views.xml",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/product_cost_center_wave1_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "跨月 SQL 业务断言、受影响静态检查、唯一产品事实 ORM。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "正式候选对当前主线的四项必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/projection/cost_report.py",
+        "addons/smart_construction_core/models/projection/profit_report.py",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/tests/test_cost_compare.py",
+        "addons/smart_construction_core/tests/test_profit_compare.py"
+      ],
+      "kind": "runtime"
+    },
+    "demo_lifecycle": {
+      "target": "verify.demo.lifecycle.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "scripts/verify/demo_formal_product_coverage_runtime.py"
+      ],
+      "kind": "offline"
+    },
+    "budget_entry_projection": {
+      "target": "verify.product.menu.contract_v1.guard",
+      "inputs": [
+        "addons/smart_construction_core/views/menu_product_cost_wave1.xml",
+        "addons/smart_construction_core/views/core/project_views.xml",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "config/product_menu_contract_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "docs/product/product_scenario_organization_v1.md",
+        "scripts/audit/build_scenario_product_organization.py",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/product_cost_center_wave1_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    {
+      "check": "verify.product.fact_closure.orm",
+      "status": "not_run",
+      "classification": "environment_defect",
+      "reason": "隔离测试 Compose 创建网络时本机 Docker 默认地址池已耗尽，未启动数据库或收集测试。",
+      "evidence": ".runtime/frontend-dev-validation/executions/20261220T071735Z-3546786-797621216/verify.product.fact_closure.orm.log"
+    }
+  ],
+  "next_exact_step": "发布首批草稿候选并核对精确 HEAD PR 检查，随后回读受管报表和 Demo 数据。",
+  "id": "PRODUCT-CLOSEOUT-20261220",
+  "branch": "fix/product-closeout-20261220",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRODUCT-CLOSEOUT-20261220.yaml",
+  "record": "docs/ops/iterations/product_closeout_20261220.md",
+  "active_batch": "CLOSE-04A, CLOSE-04B, DEMO-CLOSE",
+  "batch_state": {
+    "CLOSE-04A": "offline_sql_passed",
+    "CLOSE-04B": "static_projection_passed",
+    "DEMO-CLOSE": "offline_tests_passed",
+    "CLOSE-05": "pending",
+    "CLOSE-06": "pending",
+    "CLOSE-07": "pending",
+    "CLOSE-08": "pending",
+    "CLOSE-09": "pending"
+  }
+}

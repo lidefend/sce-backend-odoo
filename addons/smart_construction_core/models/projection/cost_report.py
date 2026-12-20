@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models, tools
+from odoo import fields, models, tools
 
 
 class ProjectCostCompare(models.Model):
@@ -15,7 +15,9 @@ class ProjectCostCompare(models.Model):
     cost_code_id = fields.Many2one("project.cost.code", string="成本科目", readonly=True)
     wbs_id = fields.Many2one("construction.work.breakdown", string="工程结构", readonly=True)
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
-    period = fields.Char("期间", readonly=True)
+    period = fields.Char(
+        "期间", readonly=True, help="TOTAL 为全周期预算；实际按发生月份列示。",
+    )
 
     budget_amount = fields.Monetary("预算成本", currency_field="currency_id", readonly=True)
     actual_amount = fields.Monetary("实际成本", currency_field="currency_id", readonly=True)
@@ -25,7 +27,7 @@ class ProjectCostCompare(models.Model):
         readonly=True,
     )
     diff_rate = fields.Float(
-        "偏差率(%)", readonly=True,
+        "偏差率(%)", readonly=True, group_operator=False,
         help="预算为 0 时偏差率显示为 0。",
     )
 
@@ -33,26 +35,30 @@ class ProjectCostCompare(models.Model):
         """Open cost ledger filtered by this record's project and cost code."""
         self.ensure_one()
         action = self.env.ref("smart_construction_core.action_project_cost_ledger").read()[0]
-        domain = [("project_id", "=", self.project_id.id)]
-        domain.extend(
-            [
-                ("recognition_state", "=", "active"),
-                ("reporting_treatment", "in", ["financial_actual", "manual_actual"]),
-            ]
-        )
-        if self.cost_code_id:
-            domain.append(("cost_code_id", "=", self.cost_code_id.id))
-        if self.wbs_id:
-            domain.append(("wbs_id", "=", self.wbs_id.id))
-        if self.period and self.period != "TOTAL":
-            domain.append(("period", "=", self.period))
+        domain = [
+            ("project_id", "=", self.project_id.id),
+            ("cost_code_id", "=", self.cost_code_id.id),
+            ("wbs_id", "=", self.wbs_id.id),
+            ("currency_id", "=", self.currency_id.id),
+            ("recognition_state", "=", "active"),
+            ("reporting_treatment", "in", ["financial_actual", "manual_actual"]),
+        ]
+        if self.period == "TOTAL":
+            domain.append(("id", "=", False))
+        elif self.period == "UNDATED":
+            domain.append(("date", "=", False))
+        else:
+            date = fields.Date.to_date(f"{self.period}-01")
+            domain.extend([
+                ("date", ">=", date),
+                ("date", "<=", fields.Date.end_of(date, "month")),
+            ])
         action["domain"] = domain
         action["context"] = dict(
             self.env.context,
             search_default_project_id=self.project_id.id,
             search_default_cost_code_id=self.cost_code_id.id if self.cost_code_id else False,
             search_default_wbs_id=self.wbs_id.id if self.wbs_id else False,
-            search_default_period=self.period if self.period and self.period != "TOTAL" else False,
             default_project_id=self.project_id.id,
         )
         return action
@@ -83,7 +89,7 @@ class ProjectCostCompare(models.Model):
                         l.cost_code_id,
                         l.wbs_id,
                         l.currency_id,
-                        COALESCE(to_char(l.date, 'YYYY-MM'), 'TOTAL') AS period,
+                        COALESCE(to_char(l.date, 'YYYY-MM'), 'UNDATED') AS period,
                         SUM(l.amount) AS actual_amount
                     FROM project_cost_ledger l
                     WHERE l.recognition_state = 'active'
@@ -109,9 +115,10 @@ class ProjectCostCompare(models.Model):
                 ON  a.project_id = b.project_id
                 AND a.cost_code_id = b.cost_code_id
                 AND COALESCE(a.wbs_id, 0) = COALESCE(b.wbs_id, 0)
-                AND a.currency_id = b.currency_id
+                AND COALESCE(a.currency_id, 0) = COALESCE(b.currency_id, 0)
+                AND a.period = b.period
                 ORDER BY COALESCE(b.project_id, a.project_id),
-                         COALESCE(b.period, a.period),
+                         COALESCE(a.period, b.period),
                          COALESCE(b.wbs_id, a.wbs_id),
                          COALESCE(b.cost_code_id, a.cost_code_id)
             )

@@ -398,7 +398,7 @@
       "native_menu_xmlid": "smart_construction_core.menu_sc_cost_center",
       "level_two": [
         {
-          "name": "项目预算",
+          "name": "目标成本计划",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"
         },

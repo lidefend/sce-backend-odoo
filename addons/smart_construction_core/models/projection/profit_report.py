@@ -20,7 +20,9 @@ class ProjectProfitCompare(models.Model):
     }
 
     project_id = fields.Many2one("project.project", string="项目", readonly=True)
-    period = fields.Char("期间", readonly=True)
+    period = fields.Char(
+        "期间", readonly=True, help="TOTAL 为全周期预算；实际按发生月份列示。",
+    )
     wbs_id = fields.Many2one("construction.work.breakdown", string="工程结构", readonly=True)
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
 
@@ -36,27 +38,30 @@ class ProjectProfitCompare(models.Model):
         "预算毛利", currency_field="currency_id", readonly=True
     )
     gross_margin_rate = fields.Float(
-        "毛利率(%)", readonly=True,
+        "毛利率(%)", readonly=True, group_operator=False,
         help="实际毛利 / 实际收入，当实际收入为 0 时显示 0%。",
     )
 
     def _dimension_domain(self, include_period=True):
         self.ensure_one()
-        domain = [("project_id", "=", self.project_id.id)]
-        if self.wbs_id:
-            domain.append(("wbs_id", "=", self.wbs_id.id))
-        if include_period and self.period and self.period != "TOTAL":
+        domain = [
+            ("project_id", "=", self.project_id.id),
+            ("wbs_id", "=", self.wbs_id.id),
+        ]
+        if include_period:
             domain.extend(self._period_domain())
         return domain
 
     def _period_domain(self):
-        if not self.period or self.period == "TOTAL":
-            return []
+        if self.period == "TOTAL":
+            return [("id", "=", False)]
+        if self.period == "UNDATED":
+            return [("date", "=", False)]
         try:
             year, month = (int(part) for part in self.period.split("-", 1))
             last_day = calendar.monthrange(year, month)[1]
         except (TypeError, ValueError):
-            return [("period", "=", self.period)]
+            return [("id", "=", False)]
         return [
             ("date", ">=", "%04d-%02d-01" % (year, month)),
             ("date", "<=", "%04d-%02d-%02d" % (year, month, last_day)),
@@ -87,6 +92,7 @@ class ProjectProfitCompare(models.Model):
             {
                 "name": "实际成本来源 / %s" % (self.project_id.display_name or "项目"),
                 "domain": self._dimension_domain(include_period=True) + [
+                    ("currency_id", "=", self.currency_id.id),
                     ("recognition_state", "=", "active"),
                     ("reporting_treatment", "in", ["financial_actual", "manual_actual"]),
                 ],
@@ -99,9 +105,14 @@ class ProjectProfitCompare(models.Model):
     def action_open_budget_cost_allocations(self):
         self.ensure_one()
         action = self.env.ref("smart_construction_core.action_project_budget_cost_alloc").sudo().read()[0]
-        domain = [("project_id", "=", self.project_id.id)]
-        if self.wbs_id:
-            domain.append(("budget_boq_line_id.wbs_id", "=", self.wbs_id.id))
+        domain = [
+            ("project_id", "=", self.project_id.id),
+            ("budget_boq_line_id.wbs_id", "=", self.wbs_id.id),
+            ("budget_boq_line_id.currency_id", "=", self.currency_id.id),
+            ("budget_boq_line_id.budget_id.is_active", "=", True),
+        ]
+        if self.period != "TOTAL":
+            domain.append(("id", "=", False))
         action.update(
             {
                 "name": "预算成本来源 / %s" % (self.project_id.display_name or "项目"),
@@ -115,7 +126,12 @@ class ProjectProfitCompare(models.Model):
     def action_open_budget_revenue_lines(self):
         self.ensure_one()
         domain = self._dimension_domain(include_period=False)
-        domain.append(("budget_id.is_active", "=", True))
+        domain.extend([
+            ("currency_id", "=", self.currency_id.id),
+            ("budget_id.is_active", "=", True),
+        ])
+        if self.period != "TOTAL":
+            domain.append(("id", "=", False))
         return {
             "type": "ir.actions.act_window",
             "name": "预算收入来源 / %s" % (self.project_id.display_name or "项目"),
@@ -131,6 +147,7 @@ class ProjectProfitCompare(models.Model):
         domain = self._dimension_domain(include_period=True)
         domain.extend(
             [
+                ("move_id.company_id.currency_id", "=", self.currency_id.id),
                 ("move_id.state", "=", "posted"),
                 ("move_id.move_type", "in", ["out_invoice", "out_refund"]),
                 ("account_id.internal_group", "=", "income"),
@@ -154,13 +171,13 @@ class ProjectProfitCompare(models.Model):
                     SELECT
                         project_id,
                         COALESCE(wbs_id, -1) AS wbs_key,
-                        COALESCE(to_char(date, 'YYYY-MM'), 'TOTAL') AS period,
+                        COALESCE(to_char(date, 'YYYY-MM'), 'UNDATED') AS period,
                         currency_id,
                         SUM(amount) AS cost_actual_amount
                     FROM project_cost_ledger
                     WHERE recognition_state = 'active'
                       AND reporting_treatment IN ('financial_actual', 'manual_actual')
-                    GROUP BY project_id, COALESCE(wbs_id, -1), COALESCE(to_char(date, 'YYYY-MM'), 'TOTAL'), currency_id
+                    GROUP BY project_id, COALESCE(wbs_id, -1), COALESCE(to_char(date, 'YYYY-MM'), 'UNDATED'), currency_id
                 ),
                 cost_budget AS (
                     SELECT
@@ -191,20 +208,21 @@ class ProjectProfitCompare(models.Model):
                     SELECT
                         aml.project_id,
                         COALESCE(aml.wbs_id, -1) AS wbs_key,
-                        COALESCE(to_char(aml.date, 'YYYY-MM'), 'TOTAL') AS period,
-                        COALESCE(aml.currency_id, am.currency_id) AS currency_id,
+                        COALESCE(to_char(aml.date, 'YYYY-MM'), 'UNDATED') AS period,
+                        company.currency_id AS currency_id,
                         SUM(-aml.balance) AS revenue_actual_amount
                     FROM account_move_line aml
                     JOIN account_move am ON aml.move_id = am.id
                     JOIN account_account acc ON aml.account_id = acc.id
+                    JOIN res_company company ON am.company_id = company.id
                     WHERE am.state = 'posted'
                       AND am.move_type IN ('out_invoice', 'out_refund')
                       AND aml.project_id IS NOT NULL
                       AND acc.internal_group = 'income'
                     GROUP BY aml.project_id,
                              COALESCE(aml.wbs_id, -1),
-                             COALESCE(to_char(aml.date, 'YYYY-MM'), 'TOTAL'),
-                             COALESCE(aml.currency_id, am.currency_id)
+                             COALESCE(to_char(aml.date, 'YYYY-MM'), 'UNDATED'),
+                             company.currency_id
                 )
                 SELECT
                     row_number() OVER () AS id,
@@ -227,16 +245,18 @@ class ProjectProfitCompare(models.Model):
                 FULL OUTER JOIN cost_budget cb
                     ON ca.project_id = cb.project_id
                    AND ca.wbs_key = cb.wbs_key
-                   AND ca.currency_id = cb.currency_id
+                   AND COALESCE(ca.currency_id, 0) = COALESCE(cb.currency_id, 0)
+                   AND ca.period = cb.period
                 FULL OUTER JOIN revenue_actual ra
                     ON COALESCE(ca.project_id, cb.project_id) = ra.project_id
                    AND COALESCE(ca.wbs_key, cb.wbs_key) = ra.wbs_key
-                   AND ra.currency_id = COALESCE(ca.currency_id, cb.currency_id, ra.currency_id)
-                   AND ra.period = COALESCE(ca.period, ra.period)
+                   AND COALESCE(ra.currency_id, 0) = COALESCE(ca.currency_id, cb.currency_id, 0)
+                   AND ra.period = COALESCE(ca.period, cb.period)
                 FULL OUTER JOIN revenue_budget rb
                     ON COALESCE(ca.project_id, cb.project_id, ra.project_id) = rb.project_id
                    AND COALESCE(ca.wbs_key, cb.wbs_key, ra.wbs_key) = rb.wbs_key
-                   AND rb.currency_id = COALESCE(ca.currency_id, cb.currency_id, ra.currency_id, rb.currency_id)
+                   AND COALESCE(rb.currency_id, 0) = COALESCE(ca.currency_id, cb.currency_id, ra.currency_id, 0)
+                   AND rb.period = COALESCE(ca.period, cb.period, ra.period)
                 ORDER BY project_id, period, wbs_id
             )
         """)
