@@ -869,6 +869,32 @@ class SupplementalFlows(unittest.TestCase):
         ):
             self.assertIn("smart_construction_demo." + seat, observed[0][1])
 
+    def test_manager_gated_demo_actions_use_manager_capable_seat(self):
+        tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
+        node = next(
+            n for n in tree.body
+            if (
+                isinstance(n, ast.AnnAssign)
+                and getattr(n.target, "id", None) == "_DEMO_LIFECYCLE_ACTION_ACTORS"
+            )
+            or (
+                isinstance(n, ast.Assign)
+                and any(
+                    isinstance(target, ast.Name)
+                    and target.id == "_DEMO_LIFECYCLE_ACTION_ACTORS"
+                    for target in n.targets
+                )
+            )
+        )
+        actions = ast.literal_eval(node.value)
+        for key in (
+            ("sc.labor.usage", "action_confirm"),
+            ("sc.equipment.usage", "action_confirm"),
+            ("sc.subcontract.register", "action_register"),
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(actions[key], "user_demo_full")
+
     def test_demo01_actionable_draft_is_not_rewritten_on_replay(self):
         draft = SimpleNamespace(
             state="approved",

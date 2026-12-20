@@ -395,6 +395,6 @@
     "fix/daily-version-line-transition-20261220": ".agent/runs/DAILY-VERSION-LINE-TRANSITION-20261220/run.json",
     "fix/demo-data-mainline-sync-20261220": ".agent/runs/DEMO-DATA-MAINLINE-SYNC-20261220/run.json",
     "fix/demo-material-company-20261220": ".agent/runs/DEMO-MATERIAL-COMPANY-20261220/run.json",
-    "fix/demo-seed-chain-20261220": ".agent/runs/DEMO-SEED-CHAIN-20261220/run.json"
+    "fix/demo-manager-gates-20261220": ".agent/runs/DEMO-SEED-CHAIN-20261220/run.json"
   }
 }
