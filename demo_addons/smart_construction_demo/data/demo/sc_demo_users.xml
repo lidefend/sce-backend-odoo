@@ -327,6 +327,40 @@
             <field name="groups_id" eval="[(6, 0, [ref('base.group_user'), ref('smart_construction_core.group_sc_role_business_admin')])]"/>
         </record>
 
+        <!-- 项目工资同时受项目经办业务门槛和业务发起 ACL 约束；以最小复合
+             能力席位表达真实经办人的双重职责，不借用项目经理或超级用户。 -->
+        <record id="user_sc_project_payroll_user" model="res.users">
+            <field name="name">项目工资经办岗</field>
+            <field name="login">sc_project_payroll_user</field>
+            <field name="email">project_payroll@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_project_user'),
+                ref('smart_construction_core.group_sc_cap_business_initiator'),
+                ref('smart_construction_core.group_sc_cap_project_read')
+            ])]"/>
+        </record>
+
+        <!-- 非项目薪酬完成同时受业务配置管理门槛和行业配置 ACL 约束。 -->
+        <record id="user_sc_payroll_config_admin" model="res.users">
+            <field name="name">薪酬配置审批岗</field>
+            <field name="login">sc_payroll_config_admin</field>
+            <field name="email">payroll_config@zhihui-construction.cn</field>
+            <field name="tz">Asia/Shanghai</field>
+            <field name="lang">zh_CN</field>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="company_ids" eval="[(6, 0, [ref('base.main_company')])]"/>
+            <field name="groups_id" eval="[(6, 0, [
+                ref('base.group_user'),
+                ref('smart_construction_core.group_sc_cap_business_config_admin'),
+                ref('smart_construction_core.group_sc_cap_config_admin')
+            ])]"/>
+        </record>
+
         <!-- 行业配置样例保留独立配置权限，不借用业务全功能或项目账号。 -->
         <record id="user_sc_config_admin" model="res.users">
             <field name="name">孙伟</field>

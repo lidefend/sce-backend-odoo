@@ -54,18 +54,11 @@ def project_actor(project):
 
 def prepare_project(env, project):
     """Prepare declared organization facts before any business operation."""
-    from ..tools.scenario_loader import _demo_project_members, _DEMO_PAYMENT_SCOPED_SEATS, _DEMO_APPROVAL_ACTORS
+    from ..tools.scenario_loader import _prepare_demo_project_scope
 
     if project.company_id != env.ref("base.main_company"):
         raise ValueError("Demo project must belong to its explicitly declared company")
-    seats = tuple(sorted(
-        {"smart_construction_demo." + name for name in MODEL_SEATS.values()}
-        | set(_DEMO_APPROVAL_ACTORS.values())
-    ))
-    _demo_project_members(env, project, seats + _DEMO_PAYMENT_SCOPED_SEATS + (
-        "smart_construction_demo.user_sc_cost_01",
-        "smart_construction_demo.user_sc_purchase_manager_cap",
-    ))
+    _prepare_demo_project_scope(env, project)
 
 
 def ensure_manual_boq_analysis(env, line, unit_price):

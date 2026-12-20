@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "id": "DEMO-SEED-CHAIN-CLOSEOUT-20261220",
+  "branch": "fix/demo-seed-chain-closeout-20261220",
+  "goal": ".agent/goals/DEMO-SEED-CHAIN-CLOSEOUT-20261220.yaml",
+  "record": "docs/ops/iterations/demo_seed_chain_closeout_20261220.md",
+  "baseline_sha": "e931628bfa3e9c9a461e38d7c86166bcbc35e969",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-SEED-CHAIN-CLOSEOUT-20261220.yaml",
+    ".agent/runs/DEMO-SEED-CHAIN-CLOSEOUT-20261220/run.json",
+    "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml",
+    "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+    "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py",
+    "demo_addons/smart_construction_demo/seed/business_roles.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_30_tenders_demo.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_60_attachments_demo.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+    "docs/ops/iterations/demo_seed_chain_closeout_20261220.md",
+    "scripts/ci/personal_data_false_positives.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing governed Demo unit checks and exact-head required PR CI; post-merge daily rebuild validates the real demo_full seed chain."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.demo.lifecycle.unit",
+      "reason": "Validate the unified scenario project scope, payroll composite seats, lifecycle chains and existing Demo seed contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the Demo-only P1 candidate against current main through the protected four required checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a Demo seed-chain closeout; release qualification remains a separate exact-main decision."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared contract, frontend or product behavior declaration changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "demo_lifecycle": {
+      "target": "verify.demo.lifecycle.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py"
+      ],
+      "kind": "offline"
+    },
+    "demo_scenario_steps": {
+      "target": "verify.demo.scenario_step.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/seed",
+        "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py"
+      ],
+      "kind": "offline"
+    },
+    "demo_baseline_readiness": {
+      "target": "verify.demo.baseline_readiness.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml"
+      ],
+      "kind": "offline"
+    },
+    "demo_usage_foundation": {
+      "target": "verify.demo.usage_foundation.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Local runtime ORM remains unavailable because the shared Docker address pool is exhausted; exact-head required PR checks own integration, and the merged main is verified by the governed daily demo rebuild."
+  ],
+  "next_exact_step": "Run the affected local Demo checks, freeze the clean commit, publish one PR, and complete exact-head required checks before merge and daily rebuild validation."
+}

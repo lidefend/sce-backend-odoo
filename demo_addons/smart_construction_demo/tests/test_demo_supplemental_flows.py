@@ -817,57 +817,200 @@ class SupplementalFlows(unittest.TestCase):
         namespace["load_base_seed"](SimpleNamespace(cr=SimpleNamespace(commit=lambda: events.append("commit"))))
         self.assertEqual(events, ["scope", "identity", "users", "enroll", "commit"])
 
-    def test_payment_ledger_prepares_settlement_operator_and_reviewers(self):
-        tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
-        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_prepare_scenario_organization")
-        observed = []
-        namespace = {
-            "_DEMO_PAYMENT_SCOPED_SEATS": ("initiator", "finance_clerk"),
-            "_demo_project_members": lambda env, project, seats: observed.append((project, set(seats))),
+    def test_release_scenarios_declare_complete_project_participation(self):
+        import re
+        loader_path = ROOT / "tools/scenario_loader.py"
+        tree = ast.parse(loader_path.read_text())
+        declarations = {}
+        wanted = {
+            "SCENARIOS", "RELEASE_SCENARIOS", "_DEMO_SCENARIO_PROJECTS",
+            "_DEMO_PROJECT_PARTICIPANT_SEATS", "_DEMO_LIFECYCLE_ACTION_ACTORS",
+            "_DEMO_LIFECYCLE_REVIEWER", "_DEMO_APPROVAL_ACTORS",
+            "_DEMO_DOCUMENT_SUBMITTER",
         }
-        exec(compile(ast.Module(body=[node], type_ignores=[]), "organization", "exec"), namespace)
-        namespace["_prepare_scenario_organization"](SimpleNamespace(ref=lambda xmlid: xmlid), "s69_payment_ledger_surface")
-        self.assertEqual(observed[0][0], "smart_construction_demo.sc_demo_project_069_payment_ledger")
-        for seat in ("user_sc_settlement_user_cap", "user_demo_project_manager", "user_sc_cost_manager_cap",
-                     "user_sc_settlement_manager_cap", "user_sc_fin_mgr_01", "user_demo_role_executive"):
-            self.assertIn("smart_construction_demo." + seat, observed[0][1])
+        for node in tree.body:
+            if isinstance(node, ast.Assign):
+                targets = node.targets
+            elif isinstance(node, ast.AnnAssign):
+                targets = [node.target]
+            else:
+                continue
+            for target in targets:
+                if getattr(target, "id", None) in wanted:
+                    declarations[target.id] = ast.literal_eval(node.value)
 
-    def test_execution_management_prepares_current_domain_operators(self):
-        tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
-        node = next(
-            n for n in tree.body
-            if isinstance(n, ast.FunctionDef) and n.name == "_prepare_scenario_organization"
+        actual_projects = {}
+        for scenario in declarations["RELEASE_SCENARIOS"]:
+            spec = declarations["SCENARIOS"][scenario]
+            files = spec["files"] if isinstance(spec, dict) else spec
+            projects = set()
+            for relative in files:
+                root = ElementTree.parse(ROOT / relative).getroot()
+                for record in root.iter("record"):
+                    field = record.find("field[@name='project_id']")
+                    if field is not None and field.get("ref"):
+                        projects.add(field.get("ref").split(".")[-1])
+            if projects:
+                actual_projects[scenario] = tuple(sorted(projects))
+        declared_projects = {
+            scenario: tuple(sorted(projects))
+            for scenario, projects in declarations["_DEMO_SCENARIO_PROJECTS"].items()
+        }
+        self.assertEqual(actual_projects, declared_projects)
+
+        participant_seats = declarations["_DEMO_PROJECT_PARTICIPANT_SEATS"]
+        self.assertEqual(len(participant_seats), len(set(participant_seats)))
+        required_seats = set(declarations["_DEMO_LIFECYCLE_ACTION_ACTORS"].values())
+        required_seats.update(
+            value.split(".", 1)[-1]
+            for value in declarations["_DEMO_LIFECYCLE_REVIEWER"].values()
+        )
+        required_seats.update(
+            value.split(".", 1)[-1]
+            for value in declarations["_DEMO_APPROVAL_ACTORS"].values()
+        )
+        required_seats.add(
+            declarations["_DEMO_DOCUMENT_SUBMITTER"].split(".", 1)[-1]
+        )
+        roles_tree = ast.parse((ROOT / "seed/business_roles.py").read_text())
+        model_seats = next(
+            ast.literal_eval(node.value)
+            for node in roles_tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                getattr(target, "id", None) == "MODEL_SEATS"
+                for target in node.targets
+            )
+        )
+        required_seats.update(model_seats.values())
+        self.assertFalse(required_seats - set(participant_seats))
+
+        configured_users = {
+            record.get("id")
+            for path in (ROOT / "data").rglob("*.xml")
+            for record in ElementTree.parse(path).getroot().iter("record")
+            if record.get("model") == "res.users"
+        }
+        self.assertFalse(set(participant_seats) - configured_users)
+
+        prepare_scope = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "_prepare_demo_project_scope"
         )
         observed = []
         namespace = {
-            "_DEMO_PAYMENT_SCOPED_SEATS": ("initiator", "finance_clerk"),
+            "_DEMO_PROJECT_PARTICIPANT_SEATS": participant_seats,
             "_demo_project_members": lambda env, project, seats: observed.append(
                 (project, set(seats))
             ),
         }
         exec(
-            compile(ast.Module(body=[node], type_ignores=[]), "organization", "exec"),
+            compile(
+                ast.Module(body=[prepare_scope], type_ignores=[]),
+                "project-scope",
+                "exec",
+            ),
             namespace,
         )
-        namespace["_prepare_scenario_organization"](
-            SimpleNamespace(ref=lambda xmlid: xmlid),
-            "s80_execution_management_surface",
+        project = object()
+        namespace["_prepare_demo_project_scope"](SimpleNamespace(), project)
+        self.assertEqual(observed[0][0], project)
+        self.assertEqual(
+            observed[0][1],
+            {
+                "smart_construction_demo." + seat
+                for seat in participant_seats
+            },
         )
-        self.assertEqual(observed[0][0], "smart_construction_demo.sc_demo_project_001")
-        for seat in (
-            "user_sc_material_01",
-            "user_sc_material_mgr_01",
-            "user_sc_labor_user",
-            "user_sc_equipment_user",
-            "user_sc_quality_user",
-            "user_sc_safety_user",
-            "user_sc_subcontract_user",
-            "user_sc_project_user",
-            "user_sc_project_manager_cap",
-            "user_sc_purchase_manager_cap",
-            "user_demo_full",
-        ):
-            self.assertIn("smart_construction_demo." + seat, observed[0][1])
+
+        prepare_scenario = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "_prepare_scenario_organization"
+        )
+        observed = []
+        namespace = {
+            "_DEMO_SCENARIO_PROJECTS": declarations["_DEMO_SCENARIO_PROJECTS"],
+            "_prepare_demo_project_scope": lambda env, project: observed.append(
+                project
+            ),
+        }
+        exec(
+            compile(
+                ast.Module(body=[prepare_scenario], type_ignores=[]),
+                "scenario-organization",
+                "exec",
+            ),
+            namespace,
+        )
+        env = SimpleNamespace(
+            ref=lambda xmlid, **kwargs: xmlid
+        )
+        for scenario, projects in declarations["_DEMO_SCENARIO_PROJECTS"].items():
+            observed.clear()
+            namespace["_prepare_scenario_organization"](env, scenario)
+            self.assertEqual(
+                set(observed),
+                {
+                    "smart_construction_demo." + project
+                    for project in projects
+                },
+                scenario,
+            )
+
+        payroll_methods = ast.parse(
+            (
+                ROOT.parents[1]
+                / "addons/smart_construction_core/models/core/hr_payroll_document.py"
+            ).read_text()
+        )
+        method_groups = {}
+        for method_name in ("_check_payroll_operator", "_check_payroll_manager"):
+            method = next(
+                node for node in ast.walk(payroll_methods)
+                if isinstance(node, ast.FunctionDef) and node.name == method_name
+            )
+            method_groups[method_name] = {
+                node.value
+                for node in ast.walk(method)
+                if isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.startswith("smart_construction_core.group_")
+            }
+        acl_groups = set()
+        for line in (
+            ROOT.parents[1]
+            / "addons/smart_construction_core/security/ir.model.access.csv"
+        ).read_text().splitlines():
+            columns = line.split(",")
+            if len(columns) > 3 and columns[2] == "model_sc_hr_payroll_document":
+                acl_groups.add(columns[3])
+
+        demo_users = {
+            record.get("id"): set(re.findall(
+                r"ref\('([^']+)'\)",
+                record.find("field[@name='groups_id']").get("eval", ""),
+            ))
+            for path in (ROOT / "data").rglob("*.xml")
+            for record in ElementTree.parse(path).getroot().iter("record")
+            if record.get("model") == "res.users"
+            and record.find("field[@name='groups_id']") is not None
+        }
+        reviewers = declarations["_DEMO_LIFECYCLE_REVIEWER"]
+        cases = (
+            ("salary", "action_submit", "_check_payroll_operator"),
+            ("salary", "action_done", "_check_payroll_manager"),
+            ("bonus", "action_submit", "_check_payroll_operator"),
+            ("bonus", "action_done", "_check_payroll_manager"),
+        )
+        for kind, action, guard in cases:
+            seat = reviewers[
+                ("sc_demo_hr_payroll_085_" + kind, action)
+            ].split(".", 1)[-1]
+            with self.subTest(kind=kind, action=action):
+                self.assertTrue(demo_users[seat] & method_groups[guard])
+                self.assertTrue(demo_users[seat] & acl_groups)
 
     def test_manager_gated_demo_actions_use_manager_capable_seat(self):
         tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
@@ -894,6 +1037,200 @@ class SupplementalFlows(unittest.TestCase):
         ):
             with self.subTest(key=key):
                 self.assertEqual(actions[key], "user_demo_full")
+        self.assertEqual(
+            actions[("sc.equipment.usage", "action_submit")],
+            "user_sc_equipment_user",
+        )
+        self.assertEqual(
+            actions[("sc.subcontract.settlement", "action_submit")],
+            "user_sc_subcontract_user",
+        )
+        chains = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                getattr(target, "id", None) == "_DEMO_LIFECYCLE_CHAINS"
+                for target in node.targets
+            )
+        )
+        self.assertEqual(
+            chains[("sc.equipment.usage", "confirmed")],
+            ("action_submit", "action_confirm"),
+        )
+        self.assertEqual(
+            chains[("sc.subcontract.settlement", "confirmed")],
+            ("action_submit", "action_confirm"),
+        )
+
+    def test_group_gated_demo_actions_use_capable_demo_seats(self):
+        import re
+        tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
+        actions = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                getattr(target, "id", None) == "_DEMO_LIFECYCLE_ACTION_ACTORS"
+                for target in node.targets
+            )
+        )
+        user_groups = {}
+        for path in (ROOT / "data").rglob("*.xml"):
+            for record in ElementTree.parse(path).getroot().iter("record"):
+                field = record.find("field[@name='groups_id']")
+                if record.get("model") != "res.users" or field is None:
+                    continue
+                user_groups[record.get("id")] = set(
+                    re.findall(r"ref\('([^']+)'\)", field.get("eval", ""))
+                )
+
+        implied = {}
+        security_root = (
+            ROOT.parents[1] / "addons/smart_construction_core/security"
+        )
+        for path in security_root.glob("*.xml"):
+            root = ElementTree.parse(path).getroot()
+            for record in root.iter("record"):
+                if record.get("model") != "res.groups":
+                    continue
+                group_xmlid = (
+                    "smart_construction_core." + record.get("id")
+                )
+                for field in record.findall(
+                    "field[@name='implied_ids']"
+                ):
+                    implied.setdefault(group_xmlid, set()).update(
+                        re.findall(
+                            r"ref\('([^']+)'\)",
+                            field.get("eval", ""),
+                        )
+                    )
+
+        def closure(groups):
+            resolved = set(groups)
+            pending = list(groups)
+            while pending:
+                for implied_group in implied.get(pending.pop(), ()):
+                    if implied_group not in resolved:
+                        resolved.add(implied_group)
+                        pending.append(implied_group)
+            return resolved
+
+        requirements = {
+            ("sc.tax.deduction.registration", "action_deduct"):
+                "group_sc_cap_finance_manager",
+            ("sc.subcontract.register", "action_register"):
+                "group_sc_cap_project_manager",
+            ("sc.invoice.registration", "action_register"):
+                "group_sc_cap_finance_manager",
+            ("sc.material.rental.settlement", "action_paid"):
+                "group_sc_cap_project_funding_read",
+            ("sc.payment.execution", "action_confirm"):
+                "group_sc_cap_finance_user",
+            ("sc.payment.execution", "action_paid"):
+                "group_sc_cap_finance_manager",
+            ("sc.receipt.income", "action_received"):
+                "group_sc_cap_finance_manager",
+            ("sc.labor.usage", "action_submit"):
+                "group_sc_cap_labor_user",
+            ("sc.labor.usage", "action_confirm"):
+                "group_sc_cap_labor_manager",
+            ("sc.expense.claim", "action_approve"):
+                "group_sc_cap_finance_manager",
+            ("sc.expense.claim", "action_done"):
+                "group_sc_cap_finance_manager",
+            ("project.funding.baseline", "action_activate"):
+                "group_sc_cap_finance_manager",
+            ("sc.equipment.usage", "action_submit"):
+                "group_sc_cap_equipment_user",
+            ("sc.equipment.usage", "action_confirm"):
+                "group_sc_cap_equipment_manager",
+        }
+        for key, required_group in requirements.items():
+            with self.subTest(key=key):
+                seat = actions[key]
+                self.assertIn(
+                    "smart_construction_core." + required_group,
+                    closure(user_groups[seat]),
+                )
+
+    def test_drive_seeded_record_resolves_declared_record_seats(self):
+        tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
+        drive = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "drive_seeded_record"
+        )
+        reviewers = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                getattr(target, "id", None) == "_DEMO_LIFECYCLE_REVIEWER"
+                for target in node.targets
+            )
+        )
+        calls = []
+
+        class FakeRecord(dict):
+            __getattr__ = dict.__getitem__
+
+        record = FakeRecord(
+            _name="sc.hr.payroll.document",
+            _state_field="state",
+            state="draft",
+            id=7,
+            ensure_one=lambda: None,
+            get_external_id=lambda: {
+                7: "smart_construction_demo.sc_demo_hr_payroll_085_salary"
+            },
+            invalidate_recordset=lambda: None,
+        )
+
+        def actor(env, current, method, seat):
+            calls.append((method, seat))
+            return SimpleNamespace(**{
+                method: lambda: current.__setitem__(
+                    "state",
+                    "in_progress" if method == "action_submit" else "done",
+                )
+            })
+
+        namespace = {
+            "_DEMO_LIFECYCLE_CHAINS": {
+                ("sc.hr.payroll.document", "done"): (
+                    "action_submit", "action_done",
+                )
+            },
+            "_DEMO_LIFECYCLE_REVIEWER": reviewers,
+            "_demo_action_record": actor,
+            "_demo_finish_reviews": lambda env, current: None,
+        }
+        exec(
+            compile(
+                ast.Module(body=[drive], type_ignores=[]),
+                "drive-record",
+                "exec",
+            ),
+            namespace,
+        )
+        namespace["drive_seeded_record"](
+            SimpleNamespace(), record, "done"
+        )
+        self.assertEqual(
+            calls,
+            [
+                (
+                    "action_submit",
+                    "smart_construction_demo.user_sc_project_payroll_user",
+                ),
+                (
+                    "action_done",
+                    "smart_construction_demo.user_sc_project_manager_cap",
+                ),
+            ],
+        )
 
     def test_demo01_actionable_draft_is_not_rewritten_on_replay(self):
         draft = SimpleNamespace(
