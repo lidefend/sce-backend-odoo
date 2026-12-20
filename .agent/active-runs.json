@@ -399,6 +399,7 @@
     "fix/demo-seed-chain-closeout-20261220": ".agent/runs/DEMO-SEED-CHAIN-CLOSEOUT-20261220/run.json",
     "fix/demo-payroll-record-scope-20261220": ".agent/runs/DEMO-PAYROLL-RECORD-SCOPE-20261220/run.json",
     "fix/demo-seed-runtime-closeout-20261220": ".agent/runs/DEMO-SEED-RUNTIME-CLOSEOUT-20261220/run.json",
+    "fix/demo-seed-dictionary-scope-20261220": ".agent/runs/DEMO-SEED-DICTIONARY-SCOPE-20261220/run.json",
     "fix/product-closeout-20261220": ".agent/runs/PRODUCT-CLOSEOUT-20261220/run.json"
   }
 }

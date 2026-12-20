@@ -1223,6 +1223,41 @@ class SupplementalFlows(unittest.TestCase):
             2,
         )
 
+        dictionary_read_groups = set()
+        for line in (
+            ROOT.parents[1]
+            / "addons/smart_construction_core/security/ir.model.access.csv"
+        ).read_text().splitlines():
+            columns = line.split(",")
+            if (
+                len(columns) > 4
+                and columns[2] == "model_sc_dictionary"
+                and columns[4] == "1"
+            ):
+                dictionary_read_groups.add(columns[3])
+        roles_tree = ast.parse(
+            (ROOT / "seed/business_roles.py").read_text()
+        )
+        model_seats = next(
+            ast.literal_eval(node.value)
+            for node in roles_tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                getattr(target, "id", None) == "MODEL_SEATS"
+                for target in node.targets
+            )
+        )
+        dictionary_users = (
+            set(actions.values()) | set(model_seats.values())
+        )
+        for seat in sorted(dictionary_users):
+            with self.subTest(dictionary_read=seat):
+                self.assertTrue(
+                    closure(user_groups[seat]) & dictionary_read_groups,
+                    "%s lacks an ACL group that can read sc.dictionary"
+                    % seat,
+                )
+
     def test_drive_seeded_record_resolves_declared_record_seats(self):
         tree = ast.parse((ROOT / "tools/scenario_loader.py").read_text())
         drive = next(
