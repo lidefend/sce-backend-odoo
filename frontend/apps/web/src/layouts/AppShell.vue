@@ -171,6 +171,10 @@
           <strong>暂无可用业务入口</strong>
           <span>当前账号或公司未获得可用的业务菜单，请联系管理员维护授权后刷新。</span>
         </div>
+        <EnabledEnterpriseScenes
+          v-if="navigationReady && !canonicalNavigationBroken && canOpenEnterpriseInitialization && (!sidebarCompact || mobileViewport)"
+          @configure="pushRoute('/admin/enterprise-initialization')"
+        />
         <div class="menu">
           <ProductSideNavigation
             v-if="navigationReady && navigationNodes.length"
@@ -394,8 +398,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
+import EnabledEnterpriseScenes from '../components/product-shell/EnabledEnterpriseScenes.vue';
 import ProductSideNavigation from '../components/product-shell/ProductSideNavigation.vue';
 import { filterCanonicalNavigationByText } from '../app/canonicalNavigation';
+import { findAuthorizedActionByXmlid } from '../app/routeAuthority';
 import { createNavigationSelectionSnapshot } from '../app/navigationSelectionCore';
 import ProductAppShell from '../components/product-shell/ProductAppShell.vue';
 import ProductMobileNavigationDrawer from '../components/product-shell/ProductMobileNavigationDrawer.vue';
@@ -627,6 +633,9 @@ const roleLandingPath = computed(() => session.resolveLandingPath('/'));
 const initMeta = computed(() => asDict(session.initMeta));
 const isTenantConfigAdmin = computed(() => session.user?.is_tenant_config_admin === true);
 const isPlatformAdmin = computed(() => session.user?.is_platform_admin === true);
+const canOpenEnterpriseInitialization = computed(() => Boolean(findAuthorizedActionByXmlid(
+  session.routeAuthority, 'smart_construction_core.action_sc_enterprise_initialization', selectedCompanyId.value,
+)));
 const visiblePublishedApps = computed(() => (isTenantConfigAdmin.value ? appCatalog.value : []));
 const showPublishedApps = computed(() => isTenantConfigAdmin.value && (visiblePublishedApps.value.length > 0 || appCatalogLoading.value));
 const activeAppId = computed(() => {

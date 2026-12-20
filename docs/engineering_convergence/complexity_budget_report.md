@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5509`
+- Scanned files: `5510`
 - Files requiring split plan: `103`
 - Files above warning threshold: `189`
 
@@ -93,10 +93,10 @@ Generated from repository source files. This report is informational during the 
 | 1679 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1665 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1664 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
+| 1654 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1648 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
-| 1645 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |

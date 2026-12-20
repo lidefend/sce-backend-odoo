@@ -6,14 +6,15 @@
     "status": "active",
     "kind": "governed_delivery",
     "baseline_sha": "fa63f31d4f40cd459fb2ddd3d0f425b302fb8171",
-    "formal_product_layer": "P1",
+    "formal_product_layer": "P0/P1 contract consumption",
     "layer_target": "enterprise business scenario configuration",
     "module": "smart_construction_scene",
     "standard_vs_user_specific": "standard product",
     "why_here": "The native company activation model supplies product scope and enterprise status.",
-    "why_not_elsewhere": "The frontend consumes native fields and cannot infer tenant choices or personal authorization.",
+    "why_not_elsewhere": "侧栏消费已验证的企业场景目录，办理授权由现有导航契约提供。",
     "blast_radius": [
-      "enterprise business scenario list and its status labels"
+      "enterprise business scenario list and its status labels",
+      "配置管理员侧栏的已启用企业场景目录"
     ],
     "scope": [
       ".agent/active-runs.json",
@@ -22,7 +23,10 @@
       "docs/ops/iterations/enterprise_scene_status_20261220.md",
       "addons/smart_construction_scene/models/product_scenario_activation.py",
       "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
-      "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py"
+      "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+      "frontend/apps/web/src/layouts/AppShell.vue",
+      "frontend/apps/web/src/components/product-shell/EnabledEnterpriseScenes.vue",
+      "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs"
     ],
     "exclusions": [
       "no role or sidebar authorization changes",
@@ -31,7 +35,8 @@
     ],
     "acceptance": [
       "configuration scopes are absent from the business enablement list",
-      "default, explicit enabled, and explicit disabled are distinguishable"
+      "default, explicit enabled, and explicit disabled are distinguishable",
+      "配置管理员可在侧栏按业务中心核对已启用场景，办理菜单沿用原有授权"
     ],
     "rollback": {
       "action": "revert the native action, field labels and tests"
