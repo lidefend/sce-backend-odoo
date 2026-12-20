@@ -179,6 +179,12 @@ def _approve_settlement(env, settlement, *, complete=False):
 def _ensure_purchase_order(env, settlement, split_first_line=False, product=None):
     Purchase = _demo_action_record(env, env["purchase.order"], "button_confirm", "smart_construction_demo.user_sc_purchase_manager_cap")
     PurchaseLine = env["purchase.order.line"].with_user(Purchase.env.user).sudo(False)
+    Settlement = _demo_action_record(
+        env,
+        settlement,
+        "write",
+        "smart_construction_demo.user_sc_settlement_user_cap",
+    )
     Product = env["product.product"].sudo()
     uom_unit = env.ref("uom.product_uom_unit", raise_if_not_found=False)
     if not uom_unit:
@@ -281,7 +287,7 @@ def _ensure_purchase_order(env, settlement, split_first_line=False, product=None
     if po.state != "draft":
         if not lines_match:
             raise UserError("已确认采购单与待提交演示结算事实不一致，禁止回退改写。")
-        settlement.write({"purchase_order_ids": [(4, po.id)]})
+        Settlement.write({"purchase_order_ids": [(4, po.id)]})
         return po
 
     for spec in desired_lines:
@@ -320,7 +326,7 @@ def _ensure_purchase_order(env, settlement, split_first_line=False, product=None
         # Defensive: the final tier level normally fires the server action
         # callback that confirms the order; finish it directly if not.
         po.button_confirm()
-    settlement.write({"purchase_order_ids": [(4, po.id)]})
+    Settlement.write({"purchase_order_ids": [(4, po.id)]})
     return po
 
 
