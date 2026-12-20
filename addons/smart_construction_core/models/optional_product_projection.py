@@ -20,6 +20,10 @@ class ScOptionalProductProjection(models.AbstractModel):
 
     def _create_empty_projection_view(self):
         """Create a typed product view without consulting external modules."""
+        self._create_product_projection_view()
+
+    def _create_product_projection_view(self, source_query=None, source_fields=()):
+        """Install a typed view from product SQL, preserving optional columns."""
         qualified_relation = "public.%s" % self._table
         self._cr.execute(
             """
@@ -35,14 +39,16 @@ class ScOptionalProductProjection(models.AbstractModel):
                 "PRODUCT_PROJECTION_RELATION_CONFLICT:%s:%s"
                 % (self._table, relation[0])
             )
-        columns = ["NULL::integer AS id"]
+        columns = ["NULL::integer AS id" if source_query is None else "source.id"]
         for name, field in self._fields.items():
             if name == "id" or not getattr(field, "store", False):
                 continue
+            identifier = '"' + name.replace('"', '""') + '"'
             pg_type = _PG_TYPES.get(getattr(field, "type", ""), "varchar")
-            columns.append('NULL::%s AS "%s"' % (pg_type, name.replace('"', '')))
+            expression = f"source.{identifier}::{pg_type}" if name in source_fields else f"NULL::{pg_type}"
+            columns.append(f"{expression} AS {identifier}")
         tools.drop_view_if_exists(self._cr, self._table)
+        source = f"FROM ({source_query}) source" if source_query is not None else "WHERE FALSE"
         self._cr.execute(
-            "CREATE OR REPLACE VIEW %s AS SELECT %s WHERE FALSE"
-            % (self._table, ", ".join(columns))
+            f"CREATE OR REPLACE VIEW {self._table} AS SELECT {', '.join(columns)} {source}"
         )

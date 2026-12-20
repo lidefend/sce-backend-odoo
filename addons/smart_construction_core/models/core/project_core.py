@@ -746,13 +746,18 @@ class ProjectProject(models.Model):
         'project.budget', string='当前预算',
         compute='_compute_cost_control_stats', readonly=True
     )
+    budget_active_ids = fields.Many2many(
+        'project.budget', string='经营报表生效预算版本',
+        groups='smart_construction_core.group_sc_cap_project_cost_profit_read',
+        compute='_compute_cost_control_stats', readonly=True
+    )
     budget_active_cost_target = fields.Monetary(
-        '当前预算成本', currency_field='company_currency_id',
+        '生效预算头目标成本（公司本位币）', currency_field='company_currency_id',
         groups=PROJECT_COST_PROFIT_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True
     )
     budget_active_revenue_target = fields.Monetary(
-        '当前预算收入', currency_field='company_currency_id',
+        '生效预算头目标收入（公司本位币）', currency_field='company_currency_id',
         groups=PROJECT_COST_PROFIT_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True
     )
@@ -1158,6 +1163,10 @@ class ProjectProject(models.Model):
     # ---------- 成本控制 & 进度衍生指标 ----------
     @api.depends(
         'budget_ids.is_active',
+        'budget_ids.budget_kind',
+        'budget_ids.target_type',
+        'budget_ids.currency_id',
+        'company_currency_id',
         'budget_ids.amount_cost_target',
         'budget_ids.amount_revenue_target',
         'cost_ledger_ids.amount',
@@ -1201,24 +1210,23 @@ class ProjectProject(models.Model):
                 progress_rate_map[project_id] = rec.get('progress_rate_max', rec.get('progress_rate', 0.0)) or 0.0
                 progress_count_map[project_id] = rec.get('__count', 0)
 
+        projects_with_history = self.with_context(active_test=False)
+        reporting = projects_with_history.mapped('budget_ids')._reporting_versions() if can_budget else False
         for project in self:
             if can_budget:
-                budgets = project.budget_ids
-                active_budget = budgets.filtered(lambda b: b.is_active)
-                if not active_budget:
-                    active_budget = budgets
-                active_budget = active_budget.sorted(
-                    key=lambda b: (b.version_date or b.create_date or fields.Date.today()),
-                    reverse=True
-                )[:1]
-                budget_rec = active_budget[:1]
-
-                project.budget_active_id = budget_rec.id if budget_rec else False
-                project.budget_active_cost_target = budget_rec.amount_cost_target if budget_rec else 0.0
-                project.budget_active_revenue_target = budget_rec.amount_revenue_target if budget_rec else 0.0
+                budgets = project.with_context(active_test=False).budget_ids
+                active = budgets & reporting
+                company_currency_budgets = active.filtered(
+                    lambda budget: budget.currency_id == project.company_currency_id
+                )
+                project.budget_active_ids = active
+                project.budget_active_id = active[:1]
+                project.budget_active_cost_target = sum(company_currency_budgets.mapped('amount_cost_target'))
+                project.budget_active_revenue_target = sum(company_currency_budgets.mapped('amount_revenue_target'))
                 project.budget_count = len(budgets)
             else:
                 project.budget_active_id = False
+                project.budget_active_ids = False
                 project.budget_active_cost_target = 0.0
                 project.budget_active_revenue_target = 0.0
                 project.budget_count = 0

@@ -13,6 +13,11 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from odoo.addons.smart_core.core.navigation_identity import WORKSPACE_SCENE_KEY
+from odoo.addons.smart_core.core.platform_minimum_nav_contract import build_platform_minimum_nav_contract
+from odoo.addons.smart_core.delivery.runtime_route_authority import published_scene_targets
+from odoo.addons.smart_construction_core.services.scenario_surface_projection import WORKSPACE_HOME_MENU_XMLIDS
+
 
 POLICY_PATH = Path(
     os.getenv(
@@ -23,7 +28,7 @@ POLICY_PATH = Path(
 OUTPUT_PATH = Path(
     os.getenv(
         "DEMO_FORMAL_PRODUCT_COVERAGE_PATH",
-        "/mnt/artifacts/demo/formal_product_coverage_v1.json",
+        "/tmp/formal_product_coverage_v1.json",
     )
 )
 PRODUCT_KEY = "construction.standard"
@@ -45,13 +50,8 @@ REQUIRED_CORE_MODELS = (
     "project.cost.plan.node",
 )
 
-# An empty result is the correct product state for these surfaces.  Optional
-# projections are intentionally owned by tenant/user data modules, while field
-# policies are overlays created only when an administrator configures one.
+# Field policies are overlays created only when an administrator configures one.
 INTENTIONALLY_EMPTY_MODELS = {
-    "sc.comprehensive.cost.summary": "optional_projection_requires_tenant_fact_provider",
-    "sc.fund.daily.summary": "optional_projection_requires_tenant_fact_provider",
-    "sc.operating.metrics.project": "optional_projection_requires_tenant_fact_provider",
     "ui.form.field.policy": "no_overlay_is_the_safe_product_default",
 }
 
@@ -66,6 +66,21 @@ def _xmlid(record):
     return record.get_external_id().get(record.id, "") or ""
 
 
+def _published_scene_matches_menu(menu, menu_xmlid, scene_key, targets):
+    if any(target["menu_id"] == menu.id and target["menu_xmlid"] == menu_xmlid for target in targets):
+        return True
+    if scene_key != WORKSPACE_SCENE_KEY or menu_xmlid not in WORKSPACE_HOME_MENU_XMLIDS:
+        return False
+    # The product menu is a compatibility alias for the authenticated landing scene.
+    landing = build_platform_minimum_nav_contract()["nav"][0]["children"][0]["children"][0]
+    return any(
+        target["menu_id"] == landing["menu_id"] and target["menu_xmlid"] == landing["menu_xmlid"]
+        for target in targets
+    )
+
+
+demo_user = env.ref("smart_construction_demo.user_demo_full")  # noqa: F821
+scene_env = demo_user.with_user(demo_user).sudo(False).env
 policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
 product = next(
     item
@@ -81,10 +96,19 @@ model_facts = {}
 for capability in capabilities:
     menu_xmlid = _text(capability.get("menu_xmlid"))
     model_name = _text(capability.get("res_model"))
+    scene_key = _text(capability.get("target_scene_key"))
+    scene_entry = (
+        not model_name
+        and capability.get("entry_target_policy") == "scene_entry"
+        and bool(scene_key)
+    )
     menu = env.ref(menu_xmlid, raise_if_not_found=False)  # noqa: F821
+    scene_resolved = bool(scene_entry and menu and _published_scene_matches_menu(
+        menu, menu_xmlid, scene_key, published_scene_targets(scene_env, scene_key),
+    ))
     model_available = bool(model_name and model_name in env)  # noqa: F821
     sample_present = False
-    model_kind = "missing"
+    model_kind = "scene" if scene_resolved else "missing"
     probe_error = ""
     if model_available:
         Model = env[model_name].sudo().with_context(active_test=False)  # noqa: F821
@@ -122,6 +146,8 @@ for capability in capabilities:
         "menu_resolved": bool(menu),
         "runtime_menu_xmlid": _xmlid(menu) if menu else "",
         "model": model_name,
+        "scene_key": scene_key if scene_entry else "",
+        "scene_resolved": scene_resolved,
         "model_available": model_available,
         "model_kind": model_kind,
         "sample_present": sample_present,
@@ -129,7 +155,9 @@ for capability in capabilities:
     }
     if not menu:
         errors.append(f"menu_missing:{menu_xmlid}")
-    if not model_available:
+    if scene_entry and not scene_resolved:
+        errors.append(f"scene_not_published:{menu_xmlid}:{scene_key}")
+    if not model_available and not scene_entry:
         errors.append(f"model_missing:{model_name}")
     if probe_error:
         errors.append(f"model_probe_failed:{model_name}")
@@ -167,6 +195,7 @@ payload = {
         "formal_capability_count": len(rows),
         "resolved_menu_count": sum(1 for item in rows if item["menu_resolved"]),
         "resolved_model_count": sum(1 for item in rows if item["model_available"]),
+        "scene_entry_count": sum(1 for item in rows if item["model_kind"] == "scene"),
         "unique_model_count": len(model_facts),
         "sampled_unique_model_count": sum(1 for item in model_facts.values() if item["sample_present"]),
         "empty_unique_model_count": len(empty_models),

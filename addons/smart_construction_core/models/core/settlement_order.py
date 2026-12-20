@@ -848,7 +848,9 @@ class ScSettlementOrder(models.Model):
     def _settlement_cost_code(self):
         self.ensure_one()
         category = self.settlement_category_id or self.expense_contract_category_id
-        category_code = str(category.code or "").strip().lower() if category else ""
+        # Approving a settlement may require the internal code even when the
+        # submitting role cannot browse the configuration dictionary.
+        category_code = str(category.sudo().code or "").strip().lower() if category else ""
         code, name, cost_type, note = {
             "labor": ("LAB", "人工成本", "labor", "支出结算审批时自动归集的人工成本科目。"),
             "material": ("MAT", "材料成本", "material", "支出结算审批时自动归集的材料成本科目。"),

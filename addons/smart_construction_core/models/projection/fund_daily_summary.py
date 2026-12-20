@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models, tools
+from odoo import api, fields, models
 from odoo.exceptions import UserError
+
+from .report_identity import dimension_key, install_dimension_source
 
 
 class ScFundDailySummary(models.Model):
@@ -8,8 +10,8 @@ class ScFundDailySummary(models.Model):
     _inherit = "sc.optional.product.projection"
     _description = "企业资金日报汇总"
     _auto = False
-    _rec_name = "display_name"
-    _order = "document_date desc, business_entity_id"
+    _rec_name = "document_date"
+    _order = "document_date desc, project_id, currency_id"
     _sc_readonly_navigation_button_methods = {"action_open_snapshot_facts"}
 
     display_name = fields.Char(string="汇总项", readonly=True)
@@ -22,6 +24,7 @@ class ScFundDailySummary(models.Model):
     account_name = fields.Char(string="账户名称", readonly=True, index=True)
     bank_account_no = fields.Char(string="银行账号", readonly=True)
     line_count = fields.Integer(string="明细数", readonly=True)
+    currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
     daily_income = fields.Float(string="当日收入", readonly=True)
     daily_expense = fields.Float(string="当日支出", readonly=True)
     net_amount = fields.Float(string="收支净额", readonly=True)
@@ -31,7 +34,7 @@ class ScFundDailySummary(models.Model):
     bank_system_difference = fields.Float(string="账实差异", readonly=True)
 
     def _raise_readonly_projection(self):
-        raise UserError("企业资金日报汇总是历史事实汇总结果，请从来源企业资金日报维护数据。")
+        raise UserError("项目资金收支报表由已入账的资金台账生成。")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -43,29 +46,43 @@ class ScFundDailySummary(models.Model):
     def unlink(self):
         self._raise_readonly_projection()
 
-    def _snapshot_fact_domain(self):
-        self.ensure_one()
-        return [
-            ("document_scope", "=", "enterprise"),
-            ("business_entity_id", "=", self.business_entity_id.id if self.business_entity_id else False),
-            ("snapshot_date", "=", self.document_date),
-            ("company_id", "=", self.company_id.id if self.company_id else False),
-            ("project_id", "=", self.project_id.id if self.project_id else False),
-        ]
-
     def action_open_snapshot_facts(self):
         self.ensure_one()
-        action = self.env.ref("smart_construction_core.action_sc_fund_daily", raise_if_not_found=False)
-        result = action.sudo().read()[0] if action else {"type": "ir.actions.act_window", "view_mode": "tree,form"}
-        result.update(
-            {
-                "name": "%s / 企业资金日报" % (self.display_name or "企业资金日报汇总"),
-                "domain": self._snapshot_fact_domain(),
-                "context": {"create": False, "search_default_scope_enterprise": 1},
-                "target": "current",
-            }
+        action = self.env.ref("smart_construction_core.action_sc_treasury_ledger").sudo().read()[0]
+        action.update(
+            name="资金流水",
+            domain=[
+                ("project_id", "=", self.project_id.id),
+                ("company_id", "=", self.company_id.id),
+                ("date", "=", self.document_date),
+                ("currency_id", "=", self.currency_id.id),
+                ("state", "=", "posted"),
+                ("normalization_state", "=", "normalized"),
+            ],
+            context={"create": False, "edit": False, "delete": False},
+            target="current",
         )
-        return result
+        return action
 
     def init(self):
-        self._create_empty_projection_view()
+        key = dimension_key("ledger.date::date - DATE '2000-01-01'", "ledger.project_id", "ledger.company_id", "ledger.currency_id")
+        install_dimension_source(
+            self.env.cr, "fund_daily", "sc_treasury_ledger", ("date", "project_id", "company_id", "currency_id"),
+            f"SELECT ledger.id AS source_id, {key} AS dimensions FROM sc_treasury_ledger ledger",
+        )
+        self._create_product_projection_view(f"""
+            SELECT identity.id,
+                   date AS document_date, project_id, company_id, currency_id,
+                   COUNT(*) AS line_count,
+                   COALESCE(SUM(amount) FILTER (WHERE direction = 'in'), 0) AS daily_income,
+                   COALESCE(SUM(amount) FILTER (WHERE direction = 'out'), 0) AS daily_expense,
+                   SUM(CASE direction WHEN 'in' THEN amount ELSE -amount END) AS net_amount
+            FROM sc_treasury_ledger ledger
+            JOIN sc_product_report_dimension identity
+                ON identity.report = 'fund_daily' AND identity.dimensions = {key}
+            WHERE state = 'posted' AND normalization_state = 'normalized'
+            GROUP BY identity.id, date, project_id, company_id, currency_id
+        """, (
+            "document_date", "project_id", "company_id", "currency_id",
+            "line_count", "daily_income", "daily_expense", "net_amount",
+        ))

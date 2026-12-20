@@ -1220,6 +1220,8 @@ class SupplementalFlows(unittest.TestCase):
             'settlement.write({"purchase_order_ids"',
             contract_step,
         )
+        self.assertNotIn("settlement.purchase_order_ids", contract_step)
+        self.assertIn("po not in Settlement.purchase_order_ids", contract_step)
         self.assertEqual(
             contract_step.count(
                 'Settlement.write({"purchase_order_ids"'
@@ -1269,15 +1271,17 @@ class SupplementalFlows(unittest.TestCase):
             if isinstance(node, ast.FunctionDef)
             and node.name == "drive_seeded_record"
         )
-        reviewers = next(
-            ast.literal_eval(node.value)
-            for node in tree.body
+        lifecycle_names = {
+            "_DEMO_LIFECYCLE_CHAINS",
+            "_DEMO_LIFECYCLE_REVIEWER",
+            "_DEMO_LIFECYCLE_BEYOND_TARGET",
+            "_DEMO_LIFECYCLE_RESUME_ACTIONS",
+        }
+        declarations = [
+            node for node in tree.body
             if isinstance(node, ast.Assign)
-            and any(
-                getattr(target, "id", None) == "_DEMO_LIFECYCLE_REVIEWER"
-                for target in node.targets
-            )
-        )
+            and any(getattr(target, "id", None) in lifecycle_names for target in node.targets)
+        ]
         calls = []
 
         class FakeRecord(dict):
@@ -1305,18 +1309,12 @@ class SupplementalFlows(unittest.TestCase):
             })
 
         namespace = {
-            "_DEMO_LIFECYCLE_CHAINS": {
-                ("sc.hr.payroll.document", "done"): (
-                    "action_submit", "action_done",
-                )
-            },
-            "_DEMO_LIFECYCLE_REVIEWER": reviewers,
             "_demo_action_record": actor,
             "_demo_finish_reviews": lambda env, current: None,
         }
         exec(
             compile(
-                ast.Module(body=[drive], type_ignores=[]),
+                ast.Module(body=[*declarations, drive], type_ignores=[]),
                 "drive-record",
                 "exec",
             ),
@@ -1338,6 +1336,26 @@ class SupplementalFlows(unittest.TestCase):
                 ),
             ],
         )
+
+        for model, current, target, remaining, xmlid in (
+            ("sc.equipment.usage", "approved", "confirmed", "action_confirm", ""),
+            ("sc.subcontract.settlement", "approved", "confirmed", "action_confirm", ""),
+            ("sc.hr.payroll.document", "in_progress", "done", "action_done", "sc_demo_hr_payroll_085_salary"),
+            ("sc.hr.payroll.document", "in_progress", "done", "action_done", "sc_demo_hr_payroll_085_bonus"),
+        ):
+            with self.subTest(model=model, current=current, xmlid=xmlid):
+                calls.clear()
+                record.update(_name=model, state=current)
+                record["get_external_id"] = lambda: ({7: f"smart_construction_demo.{xmlid}"} if xmlid else {})
+
+                def resume_actor(env, current, method, seat):
+                    calls.append(method)
+                    return SimpleNamespace(**{method: lambda: current.__setitem__("state", target)})
+
+                namespace["_demo_action_record"] = resume_actor
+                namespace["drive_seeded_record"](SimpleNamespace(), record, target)
+                namespace["drive_seeded_record"](SimpleNamespace(), record, target)
+                self.assertEqual(calls, [remaining])
 
     def test_demo01_actionable_draft_is_not_rewritten_on_replay(self):
         draft = SimpleNamespace(

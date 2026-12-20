@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v291"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v293"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -4155,7 +4155,11 @@ class UiContractV2Handler(BaseIntentHandler):
                 record = raw.exists() if raw else False
                 if not record:
                     continue
-                values[name] = int(record.id)
+                record_id = record.id
+                if not isinstance(record_id, int):
+                    record_id = getattr(getattr(record, "_origin", None), "id", None)
+                if isinstance(record_id, int) and not isinstance(record_id, bool) and record_id > 0:
+                    values[name] = record_id
             elif field.type in {"date", "datetime"}:
                 if raw in (None, False):
                     continue

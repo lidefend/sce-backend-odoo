@@ -1220,3 +1220,51 @@
 - 必须：正式表单的编辑与拾取已修改字段应以当前同一控件权威为准；无正式裁决时使用既有描述符，并保留后端权限
 - 验证：前端测试覆盖未授权、只读转编辑可保存 31、再次只读阻断；真实 ORM 接收 31 明细为空后保存并回读 31；浏览器增加提交金额断言
 - 来源：GitHub run 49982419669 和 ORM 1797485208845594623
+
+### PIT-151 — SQL 报表模型在来源表之后注册
+
+- 现象：标准经营总览视图在空库安装时报 UndefinedTable，缺少 sc_treasury_ledger。
+- 根因：核心模型间接导入 support，提前注册了经营总览视图；安装逐模型执行 init，资金台账实体尚未建表。
+- 必须：在模块依赖表注册完成的位置导入依赖实体的 SQL 报表模型；不得捕获缺表后静默建空视图。
+- 验证：受管空库安装并通过唯一产品事实对账，同时保留 SQL 报表真实数据源回归。
+- 来源：PR #1305 71a708ea1 安装日志 .runtime/test-baseline/1797752429005560380/prepare.log
+
+### PIT-152 — Demo 通用驾驶舱覆盖场景风险投影
+
+- 现象：隔离 Demo 校验在 S73 失败，风险治理项目返回 warn。
+- 根因：场景已写入成本和进度风险输入，通用驾驶舱种子又两次显式写入存储计算字段 health_state。
+- 必须：由专属场景持有的计算投影必须保留业务事实来源，种子重放从指标重新计算而非写死风险结果。
+- 验证：保持 demo.verify 的 S73 风险投影断言，完整隔离装载和重放均应从实际业务指标读到 risk。
+- 来源：demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; scripts/demo/verify.sh; GitHub demo.ci 50603410419
+
+### PIT-153 — Demo 重放结算采购依据沿用经办身份
+
+- 现象：从完整场景装载进入同库发布样本重放，校验已审批结算的采购关联时触发字段 AccessError。
+- 根因：草稿写入使用既有结算经办岗，已审批校验却回到原提交人读取受采购读取能力保护的字段。
+- 必须：种子重放按同一字段的既有授权席位回读不可变关联，继续核对采购状态、行额和产品。
+- 验证：通过现有 Demo 生命周期验证及 demo.ci 的同库 load_release，保持产品 ACL 和验收断言。
+- 来源：demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py; GitHub demo.ci 50605132820
+
+### PIT-154 — Demo 发布回读必须匹配真实业务单据身份
+
+- 现象：完整场景及同库发布种子装载通过，发布验收仍按已停用的 DEMO_COCKPIT_R2 前缀查到零条。
+- 根因：种子改由原生模型和状态机生成真实合同、成本及收付款，验证继续依赖历史标记名称。
+- 必须：发布回读核对同项目成组的真实合同方向与状态、成本明细和收付款阶段，保留样本完整性断言。
+- 验证：用现有 demo.ci 验证同库重放、发布样例与正式产品覆盖。
+- 来源：scripts/verify/demo_release_seed.sh; demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; GitHub demo.ci 50606356841
+
+### PIT-155 — Demo 正式产品覆盖报告由宿主回收
+
+- 现象：全量场景、同库重放及发布样例均通过，覆盖状态生成后因 Odoo 容器无法写宿主目录而丢失。
+- 根因：执行入口在宿主创建 artifacts/demo，但 Odoo 运行身份无权写该挂载路径。
+- 必须：覆盖报告先写入容器临时目录，受管入口沿用 compose cp 取回，报告和失败断言不依赖宿主目录开放写权限。
+- 验证：使用既有 demo.ci 完成覆盖检查并验证回收报告。
+- 来源：make/dev_test.mk; scripts/verify/demo_formal_product_coverage_runtime.py; GitHub demo.ci 50607704499
+
+### PIT-156 — Demo 正式入口覆盖使用实际用户和正式场景身份
+
+- 现象：正式入口审计识别了 144 个菜单，但角色首页没有解析，四项配置样例为空。
+- 根因：通用审计将纯 Scene 的运行菜单身份等同于 Odoo 原生菜单，同时发布样例缺少企业授权操作轨迹和可编辑的菜单配置。
+- 必须：以 Demo 实际用户解析正式发布场景，通过既有作用域匹配场景身份，用合法配置动作生成业务样本并保持产品默认权限。
+- 验证：同一隔离环境运行现有场景重建、同库非重置重放、正式入口和样例覆盖检查。
+- 来源：scripts/verify/demo_formal_product_coverage_runtime.py; demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py; GitHub demo.ci 50608772811

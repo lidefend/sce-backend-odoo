@@ -496,6 +496,14 @@ _DEMO_LIFECYCLE_CHAINS = {
     ('sc.workbench.item', 'done'): ('action_submit', 'action_done'),
 }
 
+# From these intermediate states only the remaining business action is legal.
+_DEMO_LIFECYCLE_RESUME_ACTIONS = {
+    ("sc.equipment.usage", "confirmed", "approved"): "action_confirm",
+    ("sc.subcontract.settlement", "confirmed", "approved"): "action_confirm",
+    ("sc.hr.payroll.document", "done", "in_progress"): "action_done",
+}
+
+
 # These terminal states are produced by role-bound XML orchestration, not by
 # a generic state action. Missing closure must fail rather than fabricate it.
 _DEMO_LIFECYCLE_XML_ACTIONS = {
@@ -883,6 +891,12 @@ def drive_seeded_record(env, record, target: str, *, actors=None):
         raise ValueError(
             "demo lifecycle: no action chain for %s -> %s" % (record._name, target)
         )
+    current_state = record[state_field]
+    if current_state in _DEMO_LIFECYCLE_BEYOND_TARGET.get((record._name, target), ()):
+        return record
+    resume_action = _DEMO_LIFECYCLE_RESUME_ACTIONS.get((record._name, target, current_state))
+    if resume_action:
+        chain = chain[chain.index(resume_action):]
     for method_name in chain:
         if record[state_field] == target:
             break

@@ -1824,11 +1824,14 @@ class ProductCapabilityContractFacts(TransactionCase):
                     )
                 observed_entries.append(entry)
             except Exception as error:
-                issues.append({
+                issue = {
                     "entry": entry,
                     "action_xmlid": row.get("action_xmlid", ""),
                     "reason": str(error),
-                })
+                }
+                if not issues:
+                    issue["traceback"] = traceback.format_exc()
+                issues.append(issue)
         print(
             "PRODUCT_ACTION_CONTROL_MATRIX="
             + json.dumps(

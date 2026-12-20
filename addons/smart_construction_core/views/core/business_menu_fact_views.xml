@@ -158,6 +158,8 @@
           <field name="source_model"/>
           <field name="source_res_id"/>
           <field name="state"/>
+          <button name="action_open_source" type="object" string="打开来源单据"
+                  invisible="not source_model or not source_res_id"/>
         </tree>
       </field>
     </record>
@@ -168,6 +170,7 @@
       <field name="arch" type="xml">
         <form string="工作台事项">
           <header>
+            <button name="action_open_source" type="object" string="打开来源单据"/>
             <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'"/>
             <button name="action_done" type="object" string="完成" class="btn-primary" invisible="state not in ['draft', 'in_progress']"/>
             <button name="action_cancel" type="object" string="取消" invisible="state in ['done', 'cancel']"/>

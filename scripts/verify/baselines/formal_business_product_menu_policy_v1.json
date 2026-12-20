@@ -1046,7 +1046,7 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_operating_metrics_project",
+              "action_xmlid": "smart_construction_core.action_sc_product_operating_report",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_operating_metrics_project",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -3749,15 +3749,15 @@
               "group_key": "construction.center.cost",
               "group_sequence": 40,
               "group_label": "成本中心",
-              "integration_target": "project.cost.plan 项目预算",
-              "label": "项目预算",
+              "integration_target": "project.cost.plan 目标成本计划",
+              "label": "目标成本计划",
               "locked_data_policy": "odoo_model_acl_and_record_rules",
               "menu_key": "smart_construction_core.menu_sc_p1_project_budget",
               "menu_xmlid": "smart_construction_core.menu_sc_p1_project_budget",
               "model": "project.cost.plan",
-              "name": "项目预算",
+              "name": "目标成本计划",
               "page_key": "smart_construction_core.menu_sc_p1_project_budget",
-              "page_label": "项目预算",
+              "page_label": "目标成本计划",
               "policy_note": "locked_complete_product_menu_surface",
               "product_domain": "成本中心",
               "product_domain_label": "成本中心",
@@ -3769,12 +3769,12 @@
               "source_kind": "p1_locked_menu_surface_projection",
               "scene_key": "entry.smart_construction_core.menu_sc_p1_project_budget",
               "target_scene_key": "entry.smart_construction_core.menu_sc_p1_project_budget",
-              "title": "项目预算",
+              "title": "目标成本计划",
               "view_modes": [
                 "tree",
                 "form"
               ],
-              "visible_menu_path": "智慧施工管理平台 / 成本中心 / 项目预算",
+              "visible_menu_path": "智慧施工管理平台 / 成本中心 / 目标成本计划",
               "sequence": 10
             },
             {
@@ -6685,7 +6685,7 @@
           "menus": [
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_project_operation_statistics_report",
+              "action_xmlid": "smart_construction_core.action_sc_product_operating_report",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_project_operation_statistics_report",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -6736,7 +6736,7 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_comprehensive_cost_statistics_report",
+              "action_xmlid": "smart_construction_core.action_sc_product_actual_cost_report",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_comprehensive_cost_statistics_report",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -10099,8 +10099,8 @@
           "group_key": "construction.center.cost",
           "group_sequence": 40,
           "group_label": "成本中心",
-          "integration_target": "project.cost.plan 项目预算",
-          "label": "项目预算",
+          "integration_target": "project.cost.plan 目标成本计划",
+          "label": "目标成本计划",
           "menu_xmlid": "smart_construction_core.menu_sc_p1_project_budget",
           "product_domain": "成本中心",
           "product_domain_label": "成本中心",
@@ -10109,7 +10109,7 @@
           "res_model": "project.cost.plan",
           "source_kind": "p1_locked_menu_surface_projection",
           "target_scene_key": "entry.smart_construction_core.menu_sc_p1_project_budget",
-          "visible_menu_path": "智慧施工管理平台 / 成本中心 / 项目预算",
+          "visible_menu_path": "智慧施工管理平台 / 成本中心 / 目标成本计划",
           "entry_kind": "user_visible_menu_page",
           "target_page_key": "smart_construction_core.menu_sc_p1_project_budget"
         },
@@ -13312,7 +13312,7 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_operating_metrics_project",
+              "action_xmlid": "smart_construction_core.action_sc_product_operating_report",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_operating_metrics_project",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -16015,15 +16015,15 @@
               "group_key": "construction.center.cost",
               "group_sequence": 40,
               "group_label": "成本中心",
-              "integration_target": "project.cost.plan 项目预算",
-              "label": "项目预算",
+              "integration_target": "project.cost.plan 目标成本计划",
+              "label": "目标成本计划",
               "locked_data_policy": "odoo_model_acl_and_record_rules",
               "menu_key": "smart_construction_core.menu_sc_p1_project_budget",
               "menu_xmlid": "smart_construction_core.menu_sc_p1_project_budget",
               "model": "project.cost.plan",
-              "name": "项目预算",
+              "name": "目标成本计划",
               "page_key": "smart_construction_core.menu_sc_p1_project_budget",
-              "page_label": "项目预算",
+              "page_label": "目标成本计划",
               "policy_note": "locked_complete_product_menu_surface",
               "product_domain": "成本中心",
               "product_domain_label": "成本中心",
@@ -16035,12 +16035,12 @@
               "source_kind": "p1_locked_menu_surface_projection",
               "scene_key": "entry.smart_construction_core.menu_sc_p1_project_budget",
               "target_scene_key": "entry.smart_construction_core.menu_sc_p1_project_budget",
-              "title": "项目预算",
+              "title": "目标成本计划",
               "view_modes": [
                 "tree",
                 "form"
               ],
-              "visible_menu_path": "智慧施工管理平台 / 成本中心 / 项目预算",
+              "visible_menu_path": "智慧施工管理平台 / 成本中心 / 目标成本计划",
               "sequence": 10
             },
             {
@@ -18951,7 +18951,7 @@
           "menus": [
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_project_operation_statistics_report",
+              "action_xmlid": "smart_construction_core.action_sc_product_operating_report",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_project_operation_statistics_report",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -19002,7 +19002,7 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_comprehensive_cost_statistics_report",
+              "action_xmlid": "smart_construction_core.action_sc_product_actual_cost_report",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_comprehensive_cost_statistics_report",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -22365,8 +22365,8 @@
           "group_key": "construction.center.cost",
           "group_sequence": 40,
           "group_label": "成本中心",
-          "integration_target": "project.cost.plan 项目预算",
-          "label": "项目预算",
+          "integration_target": "project.cost.plan 目标成本计划",
+          "label": "目标成本计划",
           "menu_xmlid": "smart_construction_core.menu_sc_p1_project_budget",
           "product_domain": "成本中心",
           "product_domain_label": "成本中心",
@@ -22375,7 +22375,7 @@
           "res_model": "project.cost.plan",
           "source_kind": "p1_locked_menu_surface_projection",
           "target_scene_key": "entry.smart_construction_core.menu_sc_p1_project_budget",
-          "visible_menu_path": "智慧施工管理平台 / 成本中心 / 项目预算",
+          "visible_menu_path": "智慧施工管理平台 / 成本中心 / 目标成本计划",
           "entry_kind": "user_visible_menu_page",
           "target_page_key": "smart_construction_core.menu_sc_p1_project_budget"
         },
