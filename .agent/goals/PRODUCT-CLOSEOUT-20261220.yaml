@@ -5,7 +5,7 @@
     "title": "标准施工产品办理与经营结果收口",
     "status": "active",
     "kind": "governed_delivery",
-    "baseline_sha": "3bc29c6c0961cf2015fe5b678239334385ee5417",
+    "baseline_sha": "6004d53f93e99bd987e9e42443c69077e3533524",
     "formal_product_layer": "P1",
     "layer_target": "标准施工产品经营报表和办理链",
     "module": "smart_construction_core, smart_construction_demo",

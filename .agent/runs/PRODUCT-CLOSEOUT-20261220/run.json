@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "3bc29c6c0961cf2015fe5b678239334385ee5417",
+  "baseline_sha": "6004d53f93e99bd987e9e42443c69077e3533524",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PRODUCT-CLOSEOUT-20261220.yaml",
