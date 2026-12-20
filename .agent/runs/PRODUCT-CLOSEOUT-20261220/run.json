@@ -142,7 +142,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "在 #1305 复核最新主线合入后的精确远端 CI，继续核对真实 Demo 和剩余产品办理链。",
+  "next_exact_step": "验证有明确映射的完整配置范围和模型字段范围，再更新 #1305 的独立复核提交。",
   "id": "PRODUCT-CLOSEOUT-20261220",
   "branch": "fix/product-closeout-20261220",
   "status": "verification_pending",
@@ -183,6 +183,11 @@
         "installed_facts_to_generated_contract"
       ],
       "merge_base_at_execution": "634b8f5af4e464572436ed7c33549332816793c6"
+    },
+    "11684e237d693e19dd8a6ea3b6ed6fe89936b44d": {
+      "github_pr": 1305,
+      "configuration_scope": "blocked due to changed legacy XML files that mix native facts and procedural or deletion records",
+      "remediation": "retain existing report data scopes, declare the two product report actions in native-only reporting XML"
     }
   }
 }

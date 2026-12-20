@@ -1003,7 +1003,7 @@
         <field name="view_mode">tree,form,pivot,graph</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_comprehensive_cost_summary_search" />
         <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_cost_read')])]" />
+        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager'),             ref('smart_construction_core.group_sc_cap_cost_read'),             ref('smart_construction_core.group_sc_cap_cost_user'),             ref('smart_construction_core.group_sc_cap_cost_manager'),             ref('smart_construction_core.group_sc_cap_contract_read'),             ref('smart_construction_core.group_sc_cap_contract_user'),             ref('smart_construction_core.group_sc_cap_contract_manager')         ])]" />
     </record>
     <menuitem id="menu_sc_comprehensive_cost_statistics_report" name="成本统计表（综合）" parent="smart_construction_core.menu_sc_cost_report_group" action="smart_construction_core.action_sc_comprehensive_cost_statistics_report" sequence="40" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager,smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager,smart_construction_core.group_sc_cap_contract_read,smart_construction_core.group_sc_cap_contract_user,smart_construction_core.group_sc_cap_contract_manager" />
     <record id="action_sc_input_invoice_detail_report" model="ir.actions.act_window">
@@ -1035,7 +1035,7 @@
         <field name="res_model">sc.operating.metrics.project</field>
         <field name="view_mode">tree,form,pivot</field>
         <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_read')])]" />
+        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_cost_read'),             ref('smart_construction_core.group_sc_cap_finance_read')         ])]" />
     </record>
     <menuitem id="menu_sc_project_operation_statistics_report" name="项目经营统计表" parent="smart_construction_core.menu_sc_tax_finance_report_group" action="smart_construction_core.action_sc_project_operation_statistics_report" sequence="10" groups="smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_finance_read" />
     <menuitem id="menu_sc_company_operation_summary_report" name="公司经营情况表" parent="smart_construction_core.menu_sc_tax_finance_report_group" action="smart_construction_core.action_sc_company_operation_summary" sequence="15" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager,smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
