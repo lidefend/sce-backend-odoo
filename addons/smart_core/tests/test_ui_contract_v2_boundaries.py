@@ -983,6 +983,8 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             "company_currency_id": Field("many2one"),
             "currency_id": Field("many2one"),
             "journal_id": Field("many2one"),
+            "team_id": Field("many2one"),
+            "parent_id": Field("many2one"),
             "date": Field("date"),
             "posted_at": Field("datetime"),
             "line_ids": Field("one2many"),
@@ -1000,6 +1002,8 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
         class Draft:
             _fields = fields
+            existing_relation = Relation(object())
+            existing_relation._origin = Relation(17)
             values = {
                 "name": "BROWSER/0001",
                 "state": "draft",
@@ -1007,6 +1011,8 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 "company_currency_id": Relation(6),
                 "currency_id": Relation(6),
                 "journal_id": Relation(3),
+                "team_id": existing_relation,
+                "parent_id": Relation(object()),
                 "date": datetime.date(2026, 12, 19),
                 "posted_at": datetime.datetime(2026, 12, 19, 9, 30, 0),
                 "line_ids": [],
@@ -1043,6 +1049,8 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                     {"type": "field", "name": "name"},
                     {"type": "field", "name": "date"},
                     {"type": "field", "name": "posted_at"},
+                    {"type": "field", "name": "team_id"},
+                    {"type": "field", "name": "parent_id"},
                 ],
                 "fieldRequirements": {"x.move": ["name"]},
             },
@@ -1066,6 +1074,8 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertEqual(hydrated["company_id"], 1)
         self.assertEqual(hydrated["company_currency_id"], 6)
         self.assertEqual(hydrated["journal_id"], 3)
+        self.assertEqual(hydrated["team_id"], 17)
+        self.assertNotIn("parent_id", hydrated)
         self.assertEqual(hydrated["state"], "draft")
         self.assertEqual(hydrated["date"], "2026-12-19")
         self.assertEqual(hydrated["posted_at"], "2026-12-19 09:30:00")

@@ -59,7 +59,8 @@
     "addons/smart_construction_core/hooks.py",
     "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
   ],
   "environment": {
     "kind": "offline",
