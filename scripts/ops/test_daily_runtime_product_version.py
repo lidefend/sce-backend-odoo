@@ -52,6 +52,34 @@ class DailyRuntimeProductVersionTest(unittest.TestCase):
         self.assertEqual(plan["action"], "repair")
         self.assertEqual(plan["product_version"], "1.2.3-rc.41")
 
+    def test_new_release_line_starts_after_the_declared_rc(self):
+        plan = MODULE.version_plan(
+            [row("1.7.2-rc.20", "a" * 40), row("1.7.2-rc.20", "a" * 40)],
+            base_version="2.4.0-rc.1",
+            expected_sha="b" * 40,
+        )
+        self.assertEqual(plan["action"], "allocate")
+        self.assertEqual(plan["product_version"], "2.4.0-rc.2")
+        self.assertEqual(plan["previous_rc_number"], 1)
+
+    def test_new_release_line_partial_write_repairs(self):
+        plan = MODULE.version_plan(
+            [row("2.4.0-rc.2", "b" * 40), row("1.7.2-rc.20", "a" * 40)],
+            base_version="2.4.0-rc.1",
+            expected_sha="b" * 40,
+        )
+        self.assertEqual(plan["action"], "repair")
+        self.assertEqual(plan["product_version"], "2.4.0-rc.2")
+
+    def test_new_release_line_retry_reuses(self):
+        plan = MODULE.version_plan(
+            [row("2.4.0-rc.2", "b" * 40), row("2.4.0-rc.2", "b" * 40)],
+            base_version="2.4.0-rc.1",
+            expected_sha="b" * 40,
+        )
+        self.assertEqual(plan["action"], "reuse")
+        self.assertEqual(plan["product_version"], "2.4.0-rc.2")
+
     def test_base_drift_and_target_ambiguity_fail_closed(self):
         with self.assertRaisesRegex(MODULE.ProductVersionError, "BASE_DRIFT"):
             MODULE.version_plan(
