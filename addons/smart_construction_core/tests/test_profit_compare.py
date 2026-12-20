@@ -161,4 +161,6 @@ class TestProjectProfitCompare(TransactionCase):
         budget_revenue_action = budget_rec.action_open_budget_revenue_lines()
         self.assertEqual(budget_revenue_action["res_model"], "project.budget.boq.line")
         self.assertIn(("project_id", "=", self.project.id), budget_revenue_action["domain"])
-        self.assertIn(("budget_id.is_active", "=", True), budget_revenue_action["domain"])
+        reached_lines = self.env["project.budget.boq.line"].search(budget_revenue_action["domain"])
+        self.assertEqual(reached_lines, revision_line)
+        self.assertEqual(sum(reached_lines.mapped("amount_bidded")), budget_rec.revenue_budget_amount)

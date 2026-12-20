@@ -75,7 +75,8 @@
       "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
       "addons/smart_construction_core/hooks.py",
       "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
-      "addons/smart_core/handlers/ui_contract_v2.py"
+      "addons/smart_core/handlers/ui_contract_v2.py",
+      "scripts/verify/unified_page_contract_v2_assembler_guard.py"
     ],
     "exclusions": [
       "架构重构",
