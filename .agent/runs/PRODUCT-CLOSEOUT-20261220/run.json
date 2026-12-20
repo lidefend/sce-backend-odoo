@@ -99,16 +99,8 @@
       "kind": "offline"
     }
   },
-  "blockers": [
-    {
-      "check": "verify.product.fact_closure.orm",
-      "status": "not_run",
-      "classification": "environment_defect",
-      "reason": "隔离测试 Compose 创建网络时本机 Docker 默认地址池已耗尽，未启动数据库或收集测试。",
-      "evidence": ".runtime/frontend-dev-validation/executions/20261220T071735Z-3546786-797621216/verify.product.fact_closure.orm.log"
-    }
-  ],
-  "next_exact_step": "发布首批草稿候选并核对精确 HEAD PR 检查，随后回读受管报表和 Demo 数据。",
+  "blockers": [],
+  "next_exact_step": "回读 #1305 当前候选的四项集成检查，确认安装事实与契约的精确候选证据。",
   "id": "PRODUCT-CLOSEOUT-20261220",
   "branch": "fix/product-closeout-20261220",
   "status": "verification_pending",
@@ -124,5 +116,14 @@
     "CLOSE-07": "pending",
     "CLOSE-08": "pending",
     "CLOSE-09": "pending"
+  },
+  "candidate_history": {
+    "9576369ea960e772db49c5defd525265c5acb278": {
+      "product_fact_closure": "passed",
+      "test_count": 1,
+      "installation_and_contract_comparison": ".runtime/test-baseline/1797751448162284183/receipt.json",
+      "github_pr": 1305,
+      "professional_quality_gate": "blocked by unsupported group_operator field declaration keyword"
+    }
   }
 }

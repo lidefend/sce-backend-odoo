@@ -20,9 +20,7 @@ class ProjectProfitCompare(models.Model):
     }
 
     project_id = fields.Many2one("project.project", string="项目", readonly=True)
-    period = fields.Char(
-        "期间", readonly=True, help="TOTAL 为全周期预算；实际按发生月份列示。",
-    )
+    period = fields.Char("期间", readonly=True)
     wbs_id = fields.Many2one("construction.work.breakdown", string="工程结构", readonly=True)
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
 
@@ -38,7 +36,7 @@ class ProjectProfitCompare(models.Model):
         "预算毛利", currency_field="currency_id", readonly=True
     )
     gross_margin_rate = fields.Float(
-        "毛利率(%)", readonly=True, group_operator=False,
+        "毛利率(%)", readonly=True,
         help="实际毛利 / 实际收入，当实际收入为 0 时显示 0%。",
     )
 

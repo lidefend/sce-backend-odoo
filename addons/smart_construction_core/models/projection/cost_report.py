@@ -15,9 +15,7 @@ class ProjectCostCompare(models.Model):
     cost_code_id = fields.Many2one("project.cost.code", string="成本科目", readonly=True)
     wbs_id = fields.Many2one("construction.work.breakdown", string="工程结构", readonly=True)
     currency_id = fields.Many2one("res.currency", string="币种", readonly=True)
-    period = fields.Char(
-        "期间", readonly=True, help="TOTAL 为全周期预算；实际按发生月份列示。",
-    )
+    period = fields.Char("期间", readonly=True)
 
     budget_amount = fields.Monetary("预算成本", currency_field="currency_id", readonly=True)
     actual_amount = fields.Monetary("实际成本", currency_field="currency_id", readonly=True)
@@ -27,7 +25,7 @@ class ProjectCostCompare(models.Model):
         readonly=True,
     )
     diff_rate = fields.Float(
-        "偏差率(%)", readonly=True, group_operator=False,
+        "偏差率(%)", readonly=True,
         help="预算为 0 时偏差率显示为 0。",
     )
 
