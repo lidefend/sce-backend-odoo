@@ -4,7 +4,7 @@ goal:
   title: Complete Demo seed-chain compatibility with current mainline ownership rules
   status: active
   kind: governed_delivery
-  baseline_sha: e4bcfba2d6b9f44c8f7b4d05edd31537c291eff5
+  baseline_sha: 1b4f457268721ad3433fd9b988a51219ec3261b9
   formal_product_layer: P1
   layer_target: smart_construction_demo scenario organization and execution-seat setup
   module: smart_construction_demo
