@@ -21,11 +21,17 @@ export { default as EnterpriseInitializationPanel } from ${JSON.stringify(
 export { default as EnterpriseSidebarCatalog } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue'),
 )};
+export { default as ScenarioActivationPanel } from ${JSON.stringify(
+  path.join(root, 'frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue'),
+)};
 export { useSessionStore } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/stores/session.ts'),
 )};
 export { requireEnterpriseInitializationCatalog, requireEnterpriseInitializationDomain } from ${JSON.stringify(
   path.join(root, 'frontend/apps/web/src/composables/useEnterpriseReadiness.ts'),
+)};
+export { classifyRouteFailure, routeFailurePresentation } from ${JSON.stringify(
+  path.join(root, 'frontend/apps/web/src/app/routeFailure.ts'),
 )};
 export { createApp, createRenderer, defineComponent, h, nextTick, ref } from 'vue';
 export { createPinia, setActivePinia } from 'pinia';
@@ -44,6 +50,29 @@ import { defineComponent, h } from 'vue';
 export default defineComponent({
   name: 'ScInlineState', inheritAttrs: false,
   setup(_, { attrs, slots }) { return () => h('test-state', attrs, [attrs.label, slots.actions?.()]); },
+});`;
+const disclosureStub = `
+import { defineComponent, h } from 'vue';
+export default defineComponent({
+  name: 'ScDisclosure', inheritAttrs: false,
+  props: { title: { type: String, default: '' } },
+  setup(props, { attrs, slots }) {
+    return () => h('test-disclosure', attrs, [h('strong', props.title), slots.default?.()]);
+  },
+});`;
+const checkboxStub = `
+import { defineComponent, h } from 'vue';
+export default defineComponent({
+  name: 'ScCheckbox', inheritAttrs: false,
+  props: { checked: Boolean, disabled: Boolean, label: { type: String, default: '' } },
+  emits: ['update:checked'],
+  setup(props, { emit }) {
+    return () => h('test-checkbox', {
+      checked: props.checked,
+      disabled: props.disabled,
+      onClick: () => { if (!props.disabled) emit('update:checked', !props.checked); },
+    }, props.label);
+  },
 });`;
 
 await build({
@@ -64,6 +93,12 @@ await build({
         }
         if (args.path.endsWith('/ScInlineState.vue')) {
           return { contents: stateStub, loader: 'js', resolveDir: path.dirname(args.path) };
+        }
+        if (args.path.endsWith('/ScDisclosure.vue')) {
+          return { contents: disclosureStub, loader: 'js', resolveDir: path.dirname(args.path) };
+        }
+        if (args.path.endsWith('/ScCheckbox.vue')) {
+          return { contents: checkboxStub, loader: 'js', resolveDir: path.dirname(args.path) };
         }
         const { descriptor } = parse(fs.readFileSync(args.path, 'utf8'), { filename: args.path });
         return {
@@ -98,9 +133,12 @@ globalThis.window = {
 const {
   EnterpriseInitializationPanel,
   EnterpriseSidebarCatalog,
+  ScenarioActivationPanel,
   useSessionStore,
   requireEnterpriseInitializationCatalog,
   requireEnterpriseInitializationDomain,
+  classifyRouteFailure,
+  routeFailurePresentation,
   createApp,
   createRenderer,
   defineComponent,
@@ -110,6 +148,10 @@ const {
   createPinia,
   setActivePinia,
 } = await import(pathToFileURL(output));
+assert.equal(classifyRouteFailure({ status: 500 }).kind, 'service');
+assert.ok(routeFailurePresentation('service').message.trim());
+assert.equal(classifyRouteFailure({ status: 403 }).kind, 'forbidden');
+assert.ok(routeFailurePresentation('forbidden').message.trim());
 
 const pending = [];
 globalThis.fetch = ((_url, init) => new Promise((resolve, reject) => {
@@ -117,6 +159,10 @@ globalThis.fetch = ((_url, init) => new Promise((resolve, reject) => {
     body: JSON.parse(String(init.body)),
     resolve: data => resolve(new Response(JSON.stringify({ ok: true, data, meta: {} }), {
       status: 200,
+      headers: { 'content-type': 'application/json' },
+    })),
+    resolveHttp: (status, body) => resolve(new Response(JSON.stringify(body), {
+      status,
       headers: { 'content-type': 'application/json' },
     })),
     reject,
@@ -135,33 +181,6 @@ session.recordContext = {
 };
 
 const companies = { id: 1, name: '示例企业' };
-const catalogue = {
-  contract_version: 'enterprise_initialization.v1',
-  company: companies,
-  domains: [
-    ['D-01', 'enterprise.identity', '企业基本资料', 'foundation', '企业与组织', 10],
-    ['D-02', 'organization.department', '组织部门', 'foundation', '企业与组织', 20],
-    ['D-03', 'job.management', '岗位管理', 'foundation', '企业与组织', 30],
-    ['D-04', 'personnel.management', '人员管理', 'people_access', '人员与权限', 40],
-    ['D-05', 'enterprise.roles', '企业角色', 'people_access', '人员与权限', 50],
-    ['D-06', 'approval.configuration', '审批配置', 'business_controls', '业务管控', 60],
-    ['D-07', 'dictionary.management', '基础字典', 'business_foundation', '业务基础配置', 70],
-    ['D-08', 'cost.management', '成本科目', 'business_foundation', '业务基础配置', 80],
-    ['D-09', 'material.management', '物资管理', 'business_foundation', '业务基础配置', 90],
-    ['D-10', 'finance.settings', '财务设置', 'professional_operations', '专业业务配置', 100],
-    ['D-11', 'project.management', '项目管理', 'professional_operations', '专业业务配置', 110],
-    ['D-12', 'scenario.entry', '场景入口', 'scenario_delivery', '场景与入口', 120],
-  ].map(([domain_id, key, label, group_key, group_label, sequence]) => ({
-    domain_id,
-    key,
-    label,
-    group_key,
-    group_label,
-    sequence,
-    read_intent: 'enterprise.initialization.domain.get',
-  })),
-  evaluated_at: '2026-12-17 00:00:00',
-};
 const organizationAction = {
   key: 'smart_construction_core.action_sc_organization_department',
   label: '配置组织架构',
@@ -191,7 +210,14 @@ const systemParameterAction = {
 const departmentDomain = {
   contract_version: 'enterprise_initialization.v1',
   company: companies,
-  domain: catalogue.domains[1],
+  domain: {
+    domain_id: 'D-02',
+    key: 'organization.department',
+    label: '组织部门',
+    group_key: 'foundation',
+    group_label: '企业与组织',
+    sequence: 30,
+  },
   status: 'misconfigured',
   status_label: '配置存在问题',
   summary: '当前公司的组织部门、层级和负责人归属。',
@@ -205,13 +231,16 @@ const departmentDomain = {
     requirement: '部门上级和负责人必须属于当前公司。',
     source_ref: 'hr.department.parent_id/manager_id',
     action_key: 'organization.department',
+    required_for_start: true,
   }],
   issues: [{
     code: 'INITIALIZATION_FACT_INVALID',
     title: '部门负责人归属异常',
     severity: 'error',
     severity_label: '配置问题',
-    blocking: false,
+    blocking: true,
+    blocking_label: '必须处理',
+    blocking_reason: '部门归属异常会导致组织权限错误。',
     message: '部门上级和负责人必须属于当前公司。',
     fact_id: 'department_structure',
     action_key: 'organization.department',
@@ -220,10 +249,28 @@ const departmentDomain = {
   actions: [organizationAction, systemParameterAction],
   evaluated_at: '2026-12-17 00:00:01',
 };
+const departmentCatalogDomain = {
+  ...departmentDomain.domain,
+  read_intent: 'enterprise.initialization.domain.get',
+  status: departmentDomain.status,
+  status_label: departmentDomain.status_label,
+  summary: departmentDomain.summary,
+  facts: departmentDomain.facts,
+  facts_toggle_label: '查看当前配置（1 项）',
+  issues: departmentDomain.issues,
+  primary_action: organizationAction,
+};
 const identityDomain = {
   contract_version: 'enterprise_initialization.v1',
   company: companies,
-  domain: catalogue.domains[0],
+  domain: {
+    domain_id: 'D-01',
+    key: 'enterprise.identity',
+    label: '企业基本资料',
+    group_key: 'foundation',
+    group_label: '企业与组织',
+    sequence: 10,
+  },
   status: 'ready',
   status_label: '已具备办理条件',
   summary: '当前公司主体与必要业务参数。',
@@ -237,13 +284,99 @@ const identityDomain = {
     requirement: '默认付款条件已通过受控系统参数配置。',
     source_ref: 'res.company.sc_default_payment_terms',
     action_key: 'system.parameters',
+    required_for_start: false,
   }],
   issues: [],
   actions: [systemParameterAction],
   evaluated_at: '2026-12-17 00:00:02',
 };
+const identityCatalogDomain = {
+  ...identityDomain.domain,
+  read_intent: 'enterprise.initialization.domain.get',
+  status: identityDomain.status,
+  status_label: identityDomain.status_label,
+  summary: identityDomain.summary,
+  facts: identityDomain.facts,
+  facts_toggle_label: '查看当前配置（1 项）',
+  issues: identityDomain.issues,
+  primary_action: null,
+};
+const catalogue = {
+  contract_version: 'enterprise_initialization.v1',
+  company: companies,
+  domains: [identityCatalogDomain, departmentCatalogDomain],
+  blocking_issue_count: 1,
+  start_ready: false,
+  presentation: {
+    title: '企业初始化',
+    description: '按顺序确认配置。',
+    company_context: '当前公司：示例企业。',
+    refresh_label: '重新检查',
+    rechecking_label: '正在重新检查…',
+    loading_label: '正在检查企业配置…',
+    error_label: '企业配置检查失败',
+    retry_label: '重试',
+    forbidden_label: '当前账号无权查看企业初始化配置。',
+    issues_label: '需要处理的问题',
+    blocking_notice: '开始使用前，还有 1 项必须处理。',
+    start: {
+      label: '开始使用系统',
+      title: '暂时还不能开始使用',
+      description: '请先处理必须事项。',
+    },
+  },
+  evaluated_at: '2026-12-17 00:00:00',
+};
+const readyCatalogue = {
+  ...catalogue,
+  domains: catalogue.domains.map(domain => ({
+    ...domain,
+    status: 'ready',
+    status_label: '已就绪',
+    issues: [],
+    primary_action: null,
+  })),
+  blocking_issue_count: 0,
+  start_ready: true,
+  presentation: {
+    ...catalogue.presentation,
+    blocking_notice: '',
+    start: {
+      ...catalogue.presentation.start,
+      title: '已具备开始使用条件',
+      description: '企业基础配置已可支持首次使用。',
+    },
+  },
+};
 
 requireEnterpriseInitializationCatalog(catalogue);
+const businessScopeAction = {
+  ...organizationAction,
+  key: 'business.scope',
+  label: '选择业务中心',
+  target: {
+    ...organizationAction.target,
+    entry_target: {
+      type: 'admin_surface',
+      surface: 'business_config',
+      route: '/admin/enterprise-initialization/business-scope',
+    },
+  },
+};
+requireEnterpriseInitializationCatalog({
+  ...catalogue,
+  domains: [{
+    ...departmentCatalogDomain,
+    primary_action: businessScopeAction,
+  }],
+});
+assert.throws(
+  () => requireEnterpriseInitializationCatalog({
+    ...catalogue,
+    start_ready: 'yes',
+  }),
+  /企业初始化契约不完整/,
+);
 requireEnterpriseInitializationDomain(departmentDomain, 'D-02');
 assert.throws(
   () => requireEnterpriseInitializationDomain(departmentDomain, 'D-04'),
@@ -305,9 +438,11 @@ const renderer = createRenderer({
 });
 const rootNode = hostNode('root');
 const emitted = [];
+let started = 0;
 const wrapper = defineComponent({
   render: () => h(EnterpriseInitializationPanel, {
     onOpenAction: action => emitted.push(action),
+    onStart: () => { started += 1; },
   }),
 });
 const app = renderer.createApp(wrapper);
@@ -334,25 +469,22 @@ const waitFor = async (predicate, label) => {
 
 await waitFor(() => pending.length === 1, 'the light catalog request');
 assert.equal(pending[0].body.intent, 'enterprise.initialization.catalog.get');
+assert.match(textOf(rootNode), /正在加载企业初始化配置/);
 pending[0].resolve(catalogue);
 await waitFor(() => textOf(rootNode).includes('当前公司：示例企业'), 'the catalog response');
 assert.equal(pending.length, 1, 'opening the page must not diagnose any domain');
 assert.match(textOf(rootNode), /企业基本资料/);
-assert.match(textOf(rootNode), /审批配置/);
-assert.doesNotMatch(textOf(rootNode), /需要了解的事项/);
-
-buttonByText('组织部门').props.onClick();
-await waitFor(() => pending.length === 2, 'the selected domain request');
-assert.equal(pending[1].body.intent, 'enterprise.initialization.domain.get');
-assert.deepEqual(pending[1].body.params, { domain_id: 'D-02' });
-pending[1].resolve(departmentDomain);
-await waitFor(() => textOf(rootNode).includes('部门负责人归属异常'), 'the domain response');
+assert.match(textOf(rootNode), /组织部门/);
+assert.match(textOf(rootNode), /开始使用前，还有 1 项必须处理/);
 assert.match(textOf(rootNode), /配置存在问题/);
-assert.match(textOf(rootNode), /配置问题/);
-assert.match(textOf(rootNode), /已有 1 项部门归属异常需要处理/);
+assert.match(textOf(rootNode), /部门负责人归属异常/);
+assert.match(textOf(rootNode), /部门归属异常会导致组织权限错误/);
+assert.match(textOf(rootNode), /必须处理/);
+assert.match(textOf(rootNode), /查看当前配置/);
 assert.doesNotMatch(textOf(rootNode), /invalid_reference_count/);
+assert.doesNotMatch(textOf(rootNode), /打开一个领域后|日常配置维护/);
 const actionButtons = buttons().filter(node => textOf(node).includes('配置组织架构'));
-assert.equal(actionButtons.length, 1, 'the issue owns its remediation action');
+assert.equal(actionButtons.length, 1, 'the page shows the next action without another request');
 assert.equal(
   actionButtons[0].props['data-issue-action'],
   'smart_construction_core.action_sc_organization_department',
@@ -367,27 +499,43 @@ assert.equal(
   emitted[0].target.entry_target.scene_key,
   'entry.smart_construction_core.action_sc_organization_department',
 );
-const maintenanceButtons = buttons().filter(
-  node => node.props['data-maintenance-action'] === 'smart_construction_core.action_sc_product_system_parameter_v1',
-);
-assert.equal(maintenanceButtons.length, 1, 'ready-for-edit actions remain available');
-assert.match(textOf(rootNode), /日常配置维护/);
-maintenanceButtons[0].props.onClick();
-assert.equal(emitted.length, 2);
+assert.equal(buttonByText('开始使用系统').props.disabled, true);
+assert.equal(pending.length, 1, 'the next action must not fetch a second diagnosis');
 
-buttonByText('企业基本资料').props.onClick();
-await waitFor(() => pending.length === 3, 'the second domain request');
-assert.deepEqual(pending[2].body.params, { domain_id: 'D-01' });
-pending[2].resolve(identityDomain);
-await waitFor(() => textOf(rootNode).includes('账期 30 天'), 'the ready domain response');
-assert.doesNotMatch(textOf(rootNode), /待处理问题/);
-assert.match(textOf(rootNode), /日常配置维护/);
-assert.equal(
-  buttons().filter(node => node.props['data-maintenance-action'] === 'smart_construction_core.action_sc_product_system_parameter_v1').length,
-  1,
-);
-console.log('[enterprise_readiness_component_test] PASS catalog-on-demand, readable detail, issue and maintenance actions cases=9');
+buttonByText('重新检查').props.onClick();
+await waitFor(() => pending.length === 2, 'the readiness refresh request');
+assert.match(textOf(rootNode), /当前公司：示例企业/);
+assert.match(textOf(rootNode), /正在重新检查/);
+assert.equal(buttonByText('开始使用系统').props.disabled, true);
+pending[1].resolveHttp(500, {
+  ok: false,
+  error: { code: 500, reason_code: 'TEMPORARY_FAILURE', message: 'temporary failure' },
+});
+await waitFor(() => textOf(rootNode).includes('服务端暂时无法完成请求'), 'generic service feedback');
+assert.ok(buttonByText('重试'));
+buttonByText('重试').props.onClick();
+await waitFor(() => pending.length === 3, 'the retried readiness request');
+assert.match(textOf(rootNode), /重新检查/);
+pending[2].resolve(readyCatalogue);
+await waitFor(() => textOf(rootNode).includes('已具备开始使用条件'), 'the ready catalog');
+assert.equal(buttonByText('开始使用系统').props.disabled, false);
+buttonByText('开始使用系统').props.onClick();
+assert.equal(started, 1);
+session.recordContext = { ...session.recordContext, company_id: 2 };
+await waitFor(() => pending.length === 4, 'company transition request');
+assert.match(textOf(rootNode), /正在加载企业初始化配置/);
+pending[3].resolveHttp(403, {
+  ok: false,
+  error: { code: 403, reason_code: 'FORBIDDEN', message: 'forbidden' },
+});
+await waitFor(() => textOf(rootNode).includes('当前账号无权访问该内容'), 'generic forbidden feedback');
+console.log('[enterprise_readiness_component_test] PASS direct status, user action, progressive detail, generic feedback and readiness cases=14');
 app.unmount();
+session.recordContext = {
+  company_id: 1,
+  company_name: '示例企业',
+  selected: null,
+};
 fs.rmSync(temporary, { recursive: true, force: true });
 function scenarioCatalog(companyId, allowed) {
   const scene = (scene_key, name, tenant_enabled) => ({
@@ -417,7 +565,7 @@ function scenarioCatalog(companyId, allowed) {
       configured_enabled: true, status: 'partial', status_label: '部分启用', recommended: false, enable_allowed: true }],
     center_activation: { contract_version: 'scenario_center_activation.v2', title: '场景', description: '业务场景',
       selection_label: '请选择', selection_count_label: '业务中心', apply_label: '保存',
-      intent: 'scenario.activation.centers.set', recommended_center_keys: [] },
+      intent: 'scenario.activation.centers.set', selection_confirmed: false, recommended_center_keys: [] },
   };
 }
 
@@ -489,3 +637,34 @@ assert.match(textOf(sidebarNode), /产品配置/);
 assert.deepEqual(requests().map(request => request.body.intent), Array(5).fill('scenario.activation.catalog.get'));
 sidebar.unmount();
 console.log('[enterprise_scene_sidebar_component_test] PASS company changes, administrator eligibility, failure feedback and read-only retry');
+
+session.recordContext = {
+  company_id: 1,
+  company_name: '示例企业',
+  selected: null,
+};
+const scopeRoot = hostNode('root');
+const beforeScope = pending.length;
+const scopeApp = renderer.createApp(defineComponent({
+  render: () => h(ScenarioActivationPanel),
+}));
+scopeApp.mount(scopeRoot);
+await waitFor(() => pending.length === beforeScope + 1, 'the business scope catalog request');
+const scopeRequest = pending.at(-1);
+assert.equal(scopeRequest.body.intent, 'scenario.activation.catalog.get');
+scopeRequest.resolve(scenarioCatalog(1, true));
+await waitFor(
+  () => textOf(scopeRoot).includes('项目中心'),
+  'the business scope selection panel',
+);
+const saveSelection = all(scopeRoot).find(
+  node => node.type === 'test-button' && textOf(node) === '保存',
+);
+assert.ok(saveSelection);
+assert.equal(
+  saveSelection.props.disabled,
+  false,
+  'saving the default selection must remain available before explicit confirmation',
+);
+scopeApp.unmount();
+console.log('[enterprise_business_scope_component_test] PASS unchanged default selection can be explicitly confirmed');

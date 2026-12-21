@@ -836,7 +836,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         path = ROOT / 'addons/smart_core/core/workflow_contract_injection.py'
         method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'inject_workflow_contract')
         ns = {
-            '_logger': types.SimpleNamespace(exception=lambda *args, **kwargs: None),
+            'FormConfigurationError': ValueError,
             '_text': lambda value: str(value or '').strip(),
         }
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)

@@ -70,6 +70,20 @@ def resolve_form_write_fields(record, view_id, form_facts):
     return write_fields
 
 
+def apply_form_record_save_authority(contract, record):
+    """Apply the model's record-specific form constraint without changing button authority."""
+    if not record or (contract.get("pageInfo") or {}).get("viewType") != "form":
+        return
+    can_save = getattr(record, "_sc_can_save_form", None)
+    if not callable(can_save) or can_save() is not False:
+        return
+    status = contract["statusContract"]["globalStatus"]
+    status.setdefault("effectiveRecordCapabilities", {})["write"] = False
+    status["effectiveRenderProfile"] = "readonly"
+    if status.get("pageAuth") in {"edit", "admin"}:
+        status["pageAuth"] = "read"
+
+
 def project_action_group_entitlements(env, source_contract: dict[str, Any], logger) -> None:
     """Resolve backend group constraints into final client-safe button status."""
     policies = source_contract.get("action_policies")

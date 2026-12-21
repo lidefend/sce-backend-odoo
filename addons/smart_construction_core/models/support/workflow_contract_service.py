@@ -667,7 +667,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "sc.document.admin.document",
             "sc.hr.payroll.document",
             "sc.office.admin.document",
-            "sc.workbench.item",
         )),
         **_confirm_done_profiles((
             "sc.fund.account.operation",

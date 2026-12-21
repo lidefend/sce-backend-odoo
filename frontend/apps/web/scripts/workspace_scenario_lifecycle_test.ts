@@ -1,9 +1,6 @@
 /* eslint-disable vue/one-component-per-file -- lifecycle probes intentionally compose multiple inline test components */
 import assert from 'node:assert/strict';
-import type {
-  EnterpriseInitializationCatalog,
-  EnterpriseInitializationDomain,
-} from '../src/composables/useEnterpriseReadiness.ts';
+import type { EnterpriseInitializationCatalog } from '../src/composables/useEnterpriseReadiness.ts';
 import './browser_globals_shim.ts';
 import './scenario_surface_parser_test.ts';
 import { resolveActivityCacheKey } from '../src/app/activityPageCacheIdentity';
@@ -773,6 +770,7 @@ const catalogResponse = (company = 1, actions = true) => ({
     apply_label: '保存业务中心设置',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
+    selection_confirmed: false,
     recommended_center_keys: ['construction.center.project'],
   },
 });
@@ -793,6 +791,10 @@ const centerStateCatalog = (enabled: boolean) => ({
     status: enabled ? 'enabled' : 'not_enabled',
     status_label: enabled ? '已启用' : '未启用',
   })),
+  center_activation: {
+    ...catalogResponse().center_activation,
+    selection_confirmed: true,
+  },
 });
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 pending.at(-1)!.settle(catalogResponse());
@@ -1244,6 +1246,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     apply_label: '保存业务中心设置',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
+    selection_confirmed: false,
     recommended_center_keys: ['construction.center.project'],
   },
 });
@@ -1382,11 +1385,10 @@ for (const entryKey of [
   assert.equal(query.return_label, undefined);
 }
 
-// Initialization reads a light catalog, then exactly one selected domain.
+// Initialization reads one evaluated catalog and remains company-isolated.
 const {
   useEnterpriseReadiness,
   requireEnterpriseInitializationCatalog,
-  requireEnterpriseInitializationDomain,
 } = await import('../src/composables/useEnterpriseReadiness.ts');
 session.initStatus = 'ready';
 session.recordContext = {
@@ -1400,44 +1402,75 @@ const DiagnosisProbe = defineComponent({
     return () => h('div');
   },
 });
-const catalogueResponse = (company: number): EnterpriseInitializationCatalog => ({
+const catalogueResponse = (
+  company: number,
+  startReady = false,
+): EnterpriseInitializationCatalog => ({
   contract_version: 'enterprise_initialization.v1',
   company: { id: company, name: `Company ${company}` },
-  domains: [['D-01', 'enterprise.identity', '企业基本资料'], ['D-02', 'organization.department', '组织部门']]
-    .map(([domain_id, key, label], index) => ({
-      domain_id,
-      key,
-      label,
-      group_key: 'foundation',
-      group_label: '企业与组织',
-      sequence: (index + 1) * 10,
+  domains: [{
+      domain_id: 'D-12',
+      key: 'scenario.entry',
+      label: '业务范围与入口',
+      group_key: 'business_scope',
+      group_label: '业务范围',
+      sequence: 20,
       read_intent: 'enterprise.initialization.domain.get',
-    })),
-  evaluated_at: '2026-12-17 00:00:00',
-});
-const domainResponse = (company: number, label = '当前组织'): EnterpriseInitializationDomain => ({
-  contract_version: 'enterprise_initialization.v1',
-  company: { id: company, name: `Company ${company}` },
-  domain: {
-    domain_id: 'D-02', key: 'organization.department', label,
-    group_key: 'foundation', group_label: '企业与组织', sequence: 20,
+      status: 'not_configured',
+      status_label: startReady ? '已就绪' : '待配置',
+      summary: '核对当前企业选择使用的业务。',
+      facts: [{
+        fact_id: 'company_enabled_scenes',
+        label: '当前公司已启用业务',
+        state: startReady ? 'satisfied' : 'missing',
+        state_label: startReady ? '已满足' : '尚未配置',
+        observed: startReady ? 1 : 0,
+        observed_label: startReady ? '已启用 1 项业务' : '尚未选择业务',
+        requirement: '请选择企业准备使用的业务中心。',
+        source_ref: 'sc.scene.company.enablement',
+        action_key: 'scenario.enablement',
+        required_for_start: true,
+      }],
+      facts_toggle_label: '查看当前配置（1 项）',
+      issues: startReady ? [] : [{
+        code: 'INITIALIZATION_FACT_MISSING',
+        title: '尚未选择企业业务范围',
+        severity: 'warning',
+        severity_label: '提醒',
+        blocking: true,
+        blocking_label: '必须处理',
+        blocking_reason: '企业需要明确选择准备使用的业务范围。',
+        message: '请选择企业准备使用的业务中心。',
+        fact_id: 'company_enabled_scenes',
+        action_key: 'scenario.enablement',
+        actions: [],
+      }],
+      actions: [],
+      primary_action: null,
+  }],
+  blocking_issue_count: startReady ? 0 : 1,
+  start_ready: startReady,
+  presentation: {
+    title: '企业初始化',
+    description: '按顺序确认配置。',
+    company_context: `当前公司：Company ${company}。`,
+    refresh_label: '重新检查',
+    rechecking_label: '正在重新检查…',
+    loading_label: '正在检查企业配置…',
+    error_label: '企业配置检查失败',
+    retry_label: '重试',
+    forbidden_label: '当前账号无权查看企业初始化配置。',
+    issues_label: '需要处理的问题',
+    blocking_notice: startReady ? '' : '开始使用前，还有 1 项必须处理。',
+    start: {
+      label: '开始使用系统',
+      title: startReady ? '已具备开始使用条件' : '暂时还不能开始使用',
+      description: startReady
+        ? '企业基础配置已可支持首次使用。'
+        : '请先处理必须事项。',
+    },
   },
-  status: 'not_configured',
-  status_label: '尚未配置',
-  summary: '读取当前公司组织事实。',
-  facts: [{
-    fact_id: 'departments', label: '部门', state: 'missing', state_label: '尚未配置',
-    observed: 0, observed_label: '尚未建立部门', requirement: '当前公司尚未建立部门。',
-    source_ref: 'hr.department', action_key: 'organization.department',
-  }],
-  issues: [{
-    code: 'INITIALIZATION_FACT_MISSING', title: '尚未配置部门',
-    severity: 'warning', severity_label: '提醒',
-    blocking: false, message: '当前公司尚未建立部门。',
-    fact_id: 'departments', action_key: 'organization.department', actions: [],
-  }],
-  actions: [],
-  evaluated_at: '2026-12-17 00:00:01',
+  evaluated_at: '2026-12-17 00:00:00',
 });
 const catalogBase = pending.length;
 const diagnosisApp = renderer.createApp(DiagnosisProbe);
@@ -1450,10 +1483,11 @@ initialCatalog.settle(catalogueResponse(2));
 await flush();
 requireEnterpriseInitializationCatalog(diagnosis.catalog.value);
 assert.equal(diagnosis.catalog.value?.company.id, 2);
+assert.equal(diagnosis.catalog.value?.start_ready, false);
 assert.equal(
   pending.length,
   catalogBase + 1,
-  'catalog load must not issue domain facts',
+  'catalog load must evaluate everything in one request',
 );
 
 session.recordContext = {
@@ -1469,67 +1503,11 @@ switchedCatalog.settle(catalogueResponse(1));
 await flush();
 assert.equal(diagnosis.catalog.value?.company.id, 1);
 
-const domainRequest = await nextRequest(() => diagnosis.loadDomain('D-02'));
-assert.equal(domainRequest.request.intent, 'enterprise.initialization.domain.get');
-assert.deepEqual(domainRequest.request.params, { domain_id: 'D-02' });
-domainRequest.request.settle(domainResponse(2, 'Wrong company'));
-await domainRequest.result;
-assert.equal(diagnosis.detailState.value, 'error');
-assert.equal(diagnosis.detail.value, null);
-
-const wrongDomain = await nextRequest(() => diagnosis.loadDomain('D-04'));
-wrongDomain.request.settle({
-  ...domainResponse(1),
-  domain: {
-    ...domainResponse(1).domain,
-    domain_id: 'D-06',
-    key: 'approval.configuration',
-    label: '审批配置',
-  },
-});
-await wrongDomain.result;
-assert.equal(diagnosis.detailState.value, 'error');
-assert.equal(diagnosis.detail.value, null);
-
-const forbiddenWithData = await nextRequest(() => diagnosis.loadDomain('D-02'));
-forbiddenWithData.request.settle({
-  ...domainResponse(1),
-  status: 'forbidden',
-  status_label: '当前用户无权查看',
-  facts: domainResponse(1).facts,
-  issues: [],
-  actions: [],
-});
-await forbiddenWithData.result;
-assert.equal(diagnosis.detailState.value, 'error');
-assert.equal(diagnosis.detail.value, null);
-
-const forbidden = await nextRequest(() => diagnosis.loadDomain('D-02'));
-forbidden.request.settle({
-  ...domainResponse(1),
-  status: 'forbidden',
-  status_label: '当前用户无权查看',
-  facts: [],
-  issues: [],
-  actions: [],
-});
-await forbidden.result;
-assert.equal(diagnosis.detailState.value, 'ready');
-assert.equal(diagnosis.detail.value?.status, 'forbidden');
-assert.deepEqual(diagnosis.detail.value?.facts, []);
-
-const validDomain = await nextRequest(() => diagnosis.loadDomain('D-02'));
-validDomain.request.settle(domainResponse(1));
-await validDomain.result;
-requireEnterpriseInitializationDomain(diagnosis.detail.value);
-assert.equal(diagnosis.detail.value?.status, 'not_configured');
-assert.equal(diagnosis.detail.value?.facts[0].fact_id, 'departments');
-
-const afterUnmount = await nextRequest(() => diagnosis.loadDomain('D-02'));
+const afterUnmount = await nextRequest(() => diagnosis.loadCatalog());
 diagnosisApp.unmount();
-afterUnmount.request.settle(domainResponse(1));
+afterUnmount.request.settle(catalogueResponse(1, true));
 await afterUnmount.result;
-assert.equal(diagnosis.detail.value, null);
+assert.equal(diagnosis.catalog.value, null);
 assert.equal(
   'return_url' in withEnterpriseSetupReturnTarget({}, {
     sourceSceneKey: 'enterprise.setup',
@@ -1538,4 +1516,4 @@ assert.equal(
   }),
   false,
 );
-console.log('[enterprise_readiness_lifecycle_test] PASS catalog-context, domain-isolation, malformed and unmount cases=12');
+console.log('[enterprise_readiness_lifecycle_test] PASS catalog-context, stale-response and unmount cases=5');

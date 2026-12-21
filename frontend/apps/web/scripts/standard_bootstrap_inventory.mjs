@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { launchChromium } from '../../../../scripts/verify/playwright_runtime.mjs';
-import { assertInitializationActionProjection } from '../../../../scripts/verify/enterprise_initialization_consumer_contract.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const base = 'http://127.0.0.1:5180';
 const candidateStartup = process.env.BOOTSTRAP_SCOPE === 'candidate-startup';
@@ -119,7 +118,22 @@ try {
       const management = page.locator(`[data-center-key="${configCenter.key}"]`);
       await management.waitFor();
       for (const entry of configCenter.entries || []) await management.getByRole('button', { name: entry.label, exact: true }).waitFor();
-      assert.equal(new URL(observed.landing, base).pathname, '/s/enterprise.setup', 'administrator first hop reaches existing initialization scene');
+      assert.equal(new URL(observed.landing, base).pathname, '/admin/enterprise-initialization', 'administrator first hop reaches the registered initialization page');
+      const initializationPanel = page.locator('[data-semantic-component="EnterpriseInitializationPanel"][data-state="ready"]');
+      await initializationPanel.waitFor();
+      const initializationCatalog = observed.contracts
+        .filter(row => row.intent === 'enterprise.initialization.catalog.get')
+        .at(-1)?.payload?.data?.data
+        ?? observed.contracts
+          .filter(row => row.intent === 'enterprise.initialization.catalog.get')
+          .at(-1)?.payload?.data;
+      const scopeDomain = initializationCatalog?.domains?.find(domain => domain.domain_id === 'D-12');
+      const scopeAction = scopeDomain?.primary_action;
+      assert.ok(scopeAction?.target?.action_xmlid, 'D-12 exposes the business-scope entry');
+      await initializationPanel.locator(
+        `[data-domain-id="D-12"] [data-issue-action="${scopeAction.target.action_xmlid}"]`,
+      ).click();
+      await page.waitForURL(url => url.pathname.endsWith('/admin/enterprise-initialization/business-scope'));
       const catalogPanel = page.locator('[data-semantic-component="ScenarioActivationPanel"][data-state="ready"]');
       await catalogPanel.waitFor();
       const catalog = observed.contracts.find(row => row.intent === 'scenario.activation.catalog.get')?.payload?.data;
@@ -135,12 +149,6 @@ try {
         catalogCount: catalog.business_scenarios.length, mutationPerformed: false };
       await page.screenshot({ path: path.join(out, `${role}-configuration-entries.png`) });
       if (activationJourney) {
-        // Leave the first-hop page, then return using the persistent native menu.
-        await page.locator('.handling-surface').getByRole('button', { name: '企业信息', exact: true }).click();
-        await page.waitForURL(url => /^\/a\/\d+/.test(url.pathname));
-        await management.getByRole('button', { name: '企业初始化', exact: true }).click();
-        await page.waitForURL(url => url.pathname === '/s/enterprise.setup');
-        await catalogPanel.waitFor();
         const baseline = observed.contracts.filter(row => row.intent === 'scenario.activation.catalog.get').at(-1).payload.data;
         const selected = baseline.business_scenarios.find(row => row.scene_key === 'project.initiation');
         assert.ok(selected?.product_released && selected.actions.length);
@@ -188,50 +196,41 @@ try {
         );
         observed.initializationEntries = [];
         for (const domain of initializationCatalog.domains) {
-          const domainButton = panel.getByRole('button', { name: domain.label, exact: true });
-          await domainButton.waitFor();
-          const domainResponse = page.waitForResponse(response => (
-            response.url().includes('/api/v1/intent')
-            && intentBody(response.request()).intent === 'enterprise.initialization.domain.get'
-            && intentBody(response.request()).params?.domain_id === domain.domain_id
-          ));
-          await domainButton.click();
-          const domainBody = await (await domainResponse).json();
-          assert.equal(domainBody.ok, true, `${domain.domain_id} domain read failed`);
-          const detail = domainBody.data?.data ?? domainBody.data;
-          assert.equal(detail.domain.domain_id, domain.domain_id);
-          await panel.locator('.enterprise-initialization__summary').waitFor();
-          const issueActionXmlids = await panel.locator(
+          const domainPanel = panel.locator(
+            `[data-domain-id="${domain.domain_id}"]`,
+          );
+          await domainPanel.waitFor();
+          assert.equal(
+            await domainPanel.getAttribute('data-domain-status'),
+            domain.status,
+          );
+          const issueActionXmlids = await domainPanel.locator(
             '[data-issue-action]',
           ).evaluateAll(nodes => nodes.map(
             node => node.getAttribute('data-issue-action'),
           ));
-          const maintenanceActionXmlids = await panel.locator(
-            '[data-maintenance-action]',
-          ).evaluateAll(nodes => nodes.map(
-            node => node.getAttribute('data-maintenance-action'),
-          ));
-          assertInitializationActionProjection(
-            detail,
-            {
-              issueActionXmlids,
-              maintenanceActionXmlids,
-            },
+          const expectedIssueActions = (domain.issues || []).flatMap(
+            issue => (issue.actions || []).map(
+              action => action.target.action_xmlid,
+            ),
+          );
+          assert.deepEqual(
+            [...issueActionXmlids].sort(),
+            [...expectedIssueActions].sort(),
+            `${domain.domain_id} must render the catalog's next actions`,
           );
           observed.initializationEntries.push({
             domain_id: domain.domain_id,
             label: domain.label,
-            status: detail.status,
-            issue_count: detail.issues.length,
-            action_count: detail.actions.length,
+            status: domain.status,
+            issue_count: domain.issues.length,
+            action_count: expectedIssueActions.length,
             rendered_issue_action_count: issueActionXmlids.length,
-            rendered_maintenance_action_count: maintenanceActionXmlids.length,
-            issue_action_xmlids: issueActionXmlids,
-            maintenance_action_xmlids: maintenanceActionXmlids,
+            issue_action_xmlids: [...new Set(issueActionXmlids)].sort(),
           });
         }
         observed.initializationTraversal = {
-          mode: 'on_demand_domains',
+          mode: 'embedded_catalog_domains',
           catalog_domains: initializationCatalog.domains.length,
           domain_requests: observed.contracts.filter(
             row => row.intent === 'enterprise.initialization.domain.get',

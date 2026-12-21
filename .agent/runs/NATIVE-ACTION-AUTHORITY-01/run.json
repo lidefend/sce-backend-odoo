@@ -1,0 +1,135 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1f2b6c2ee56142129901e9f9afb47db083b0a83f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-ACTION-AUTHORITY-01.yaml",
+    ".agent/runs/NATIVE-ACTION-AUTHORITY-01/run.json",
+    "ARCHITECTURE_GUARD.md",
+    "addons/smart_construction_core/models/core/expense_claim.py",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/models/core/material_plan.py",
+    "addons/smart_construction_core/models/core/payment_execution.py",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/core/project_project_financial.py",
+    "addons/smart_construction_core/models/core/receipt_income.py",
+    "addons/smart_construction_core/models/core/self_funding_registration.py",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/models/core/tax_deduction_registration.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/contract_professional.py",
+    "addons/smart_construction_core/models/support/native_business_operations.py",
+    "addons/smart_construction_core/models/support/project_extend_boq.py",
+    "addons/smart_construction_core/services/native_business_action_contract.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/core/native_action_permission.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_native_action_permission_contract.py",
+    "config/ci/path_ownership_v1.json",
+    "config/contract/native_view_undeclared_actions.v1.json",
+    "docs/ops/iterations/native_action_authority_01.md",
+    "scripts/verify/native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify exact-model native button ownership and existing contract and execution access modes."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the independent topic on the exact current PR revision."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "coverage": {
+      "target": "verify.native_view.workflow_action_coverage",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/core/expense_claim.py",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/core/material_plan.py",
+        "addons/smart_construction_core/models/core/payment_execution.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/core/project_project_financial.py",
+        "addons/smart_construction_core/models/core/receipt_income.py",
+        "addons/smart_construction_core/models/core/self_funding_registration.py",
+        "addons/smart_construction_core/models/core/settlement_order.py",
+        "addons/smart_construction_core/models/core/tax_deduction_registration.py",
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/models/support/contract_professional.py",
+        "addons/smart_construction_core/models/support/native_business_operations.py",
+        "addons/smart_construction_core/models/support/project_extend_boq.py",
+        "addons/smart_construction_core/models/support/workflow_contract_service.py",
+        "addons/smart_construction_core/services/native_business_action_contract.py",
+        "addons/smart_core/core/native_action_permission.py",
+        "addons/smart_core/models/workflow_contract.py",
+        "scripts/verify/native_view_workflow_action_coverage_guard.py",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+        "scripts/verify/workflow_action_semantics_completeness_guard.py"
+      ]
+    },
+    "product": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/support/native_business_operations.py",
+        "addons/smart_construction_core/services/native_business_action_contract.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/core/native_action_permission.py"
+      ]
+    },
+    "assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models/support/native_business_operations.py",
+        "addons/smart_construction_core/services/native_business_action_contract.py",
+        "addons/smart_core/core/native_action_permission.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "execution": {
+      "target": "verify.execute_button.authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/native_action_permission.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify the simplified native action authority against the previous access behavior and existing product-fact and PR gates.",
+  "id": "NATIVE-ACTION-AUTHORITY-01",
+  "branch": "refactor/native-action-authority-01",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-ACTION-AUTHORITY-01.yaml",
+  "record": "docs/ops/iterations/native_action_authority_01.md"
+}

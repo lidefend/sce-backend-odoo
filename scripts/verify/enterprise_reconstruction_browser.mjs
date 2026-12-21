@@ -6,7 +6,8 @@ import { launchChromium } from './playwright_runtime.mjs';
 import {
   ENTERPRISE_INITIALIZATION_ACTIONS,
   assertInitializationActionAbsent,
-  assertInitializationActionProjection,
+  assertBusinessScopeReadback,
+  businessScopeNeedsConfirmation,
   requireInitializationAction,
 } from './enterprise_initialization_consumer_contract.mjs';
 
@@ -58,7 +59,29 @@ page.on('response', async response => {
 async function scenarioCatalog() {
   const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
     && bodyOf(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
-  await page.goto(`${BASE}/s/enterprise.setup`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/admin/enterprise-initialization/business-scope`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#enterprise-scenario-activation[data-state="ready"]').waitFor({ timeout: 45000 });
+  const catalogBody = await (await catalogResponse).json();
+  assert.equal(catalogBody.ok, true, JSON.stringify(catalogBody.error || {}));
+  return unwrap(catalogBody);
+}
+
+async function scenarioCatalogFromInitialization() {
+  const scopeDomain = await initializationDomain('D-12');
+  const action = scopeDomain.detail.primary_action;
+  assert.ok(
+    action?.target?.action_xmlid,
+    'D-12 must expose the business-scope action before confirmation',
+  );
+  const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
+    && bodyOf(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
+  await scopeDomain.panel.locator(
+    `[data-domain-id="D-12"] [data-issue-action="${action.target.action_xmlid}"]`,
+  ).click();
+  await page.waitForURL(
+    url => url.pathname.endsWith('/admin/enterprise-initialization/business-scope'),
+    { timeout: 45000 },
+  );
   await page.locator('#enterprise-scenario-activation[data-state="ready"]').waitFor({ timeout: 45000 });
   const catalogBody = await (await catalogResponse).json();
   assert.equal(catalogBody.ok, true, JSON.stringify(catalogBody.error || {}));
@@ -89,14 +112,20 @@ async function initializationDomain(domainId) {
     row => row.domain_id === domainId,
   );
   assert.ok(domain, `${domainId} must exist in the initialization catalog`);
-  const domainResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
-    && bodyOf(response.request()).intent === 'enterprise.initialization.domain.get'
-    && bodyOf(response.request()).params?.domain_id === domainId, { timeout: 45000 });
-  await panel.getByRole('button', { name: domain.label, exact: true }).click();
-  const domainBody = await (await domainResponse).json();
-  assert.equal(domainBody.ok, true, JSON.stringify(domainBody.error || {}));
-  const detail = unwrap(domainBody);
-  await panel.locator('.enterprise-initialization__summary').waitFor({ timeout: 30000 });
+  await panel.locator(`[data-domain-id="${domainId}"]`).waitFor({
+    timeout: 30000,
+  });
+  const detail = {
+    ...domain,
+    domain: {
+      domain_id: domain.domain_id,
+      key: domain.key,
+      label: domain.label,
+      group_key: domain.group_key,
+      group_label: domain.group_label,
+      sequence: domain.sequence,
+    },
+  };
   return { panel, detail };
 }
 
@@ -113,19 +142,23 @@ async function entry(target, create = true) {
     target.domainId,
     target.actionXmlid,
   );
-  const issueActionXmlids = await panel.locator('[data-issue-action]').evaluateAll(
+  const expectedIssueActions = (detail.issues || []).flatMap(
+    issue => (issue.actions || []).map(
+      action => action.target.action_xmlid,
+    ),
+  );
+  const issueActionXmlids = await panel.locator(
+    `[data-domain-id="${target.domainId}"] [data-issue-action]`,
+  ).evaluateAll(
     nodes => nodes.map(node => node.getAttribute('data-issue-action')),
   );
-  const maintenanceActionXmlids = await panel.locator('[data-maintenance-action]').evaluateAll(
-    nodes => nodes.map(node => node.getAttribute('data-maintenance-action')),
+  assert.deepEqual(
+    [...issueActionXmlids].sort(),
+    [...expectedIssueActions].sort(),
   );
-  assertInitializationActionProjection(detail, {
-    issueActionXmlids,
-    maintenanceActionXmlids,
-  });
   const actionButton = panel.locator(
-    `[data-issue-action="${target.actionXmlid}"], `
-    + `[data-maintenance-action="${target.actionXmlid}"]`,
+    `[data-domain-id="${target.domainId}"] `
+    + `[data-issue-action="${target.actionXmlid}"]`,
   ).first();
   await actionButton.waitFor({ timeout: 30000 });
   report.diagnosis = detail;
@@ -237,7 +270,7 @@ try {
   await page.locator('#login-password').fill(process.env.FRESH_DB_PASSWORD);
   await page.getByRole('button', { name: /^登录$/ }).click();
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 45000 });
-  const catalog = await scenarioCatalog();
+  const catalog = await scenarioCatalogFromInitialization();
   assert.equal(catalog.actor?.login, 'init_business_admin');
   assert.equal(catalog.actor?.platform_admin, false);
   await page.screenshot({ path: path.join(OUT, '00-initialization.png'), fullPage: true });
@@ -407,15 +440,20 @@ try {
     fs.writeFileSync(path.join(OUT, 'roles.failure.txt'), await page.locator('body').innerText());
   }
   try {
-    const catalog = await scenarioCatalog();
+    const catalog = await scenarioCatalogFromInitialization();
     const centers = catalog.business_centers;
     assert.equal(centers.length, 10, 'demo reference has ten enabled business centers');
     const sceneKeys = [...new Set(centers.flatMap(center => center.scene_keys))].sort();
     assert.equal(sceneKeys.length, 42, 'demo reference has 42 center-bound scenes');
-    if (centers.some(center => center.status !== 'enabled')) {
+    const selectionNeedsConfirmation = businessScopeNeedsConfirmation(
+      catalog,
+    );
+    if (selectionNeedsConfirmation) {
       for (const center of centers) {
         assert.equal(center.enable_allowed, true);
-        await checkVisible(page.locator(`article[data-center-key="${center.key}"]`));
+        if (center.status !== 'enabled') {
+          await checkVisible(page.locator(`li[data-center-key="${center.key}"]`));
+        }
       }
       const response = page.waitForResponse(res => bodyOf(res.request()).intent === catalog.center_activation.intent);
       await page.getByRole('button', { name: catalog.center_activation.apply_label, exact: true }).click();
@@ -428,7 +466,16 @@ try {
     }
     const refreshed = await scenarioCatalog();
     assert.ok(refreshed.business_centers.every(center => center.status === 'enabled'));
+    const scopeDiagnosis = await initializationDomain('D-12');
+    const scopeFact = assertBusinessScopeReadback(
+      refreshed,
+      {
+        domains: [scopeDiagnosis.detail],
+      },
+    );
     report.stages.scenarios = { status: 'passed', centers: 10, scene_keys: sceneKeys,
+      selection_confirmed: refreshed.center_activation.selection_confirmed,
+      d12_business_scope_state: scopeFact.state,
       reference: 'enterprise-initialization-final/report.json: ten enabled centers, 42 scenes',
       actor: refreshed.actor,
       project_member_scope: 'deferred_until_project_exists' };
