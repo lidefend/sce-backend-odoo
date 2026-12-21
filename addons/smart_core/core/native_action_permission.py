@@ -27,7 +27,17 @@ def action_rule_allows_execution(rule):
         and rule.get("enabled") is True
         and rule.get("disabled") is False
         and rule.get("entitlementEvaluated") is True
+        and rule.get("authorizationAllowed") is not False
+        and rule.get("businessAvailable") is not False
     )
+
+
+def window_action_target_matches(rule, button_name):
+    target = _dict(rule.get("target"))
+    action = _text(
+        target.get("action_id") or target.get("actionId") or target.get("action_ref") or target.get("xml_id")
+    )
+    return bool(action and action == _text(button_name))
 
 
 def _action_status_ids(rule):

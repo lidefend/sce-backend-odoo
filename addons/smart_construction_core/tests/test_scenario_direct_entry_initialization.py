@@ -96,7 +96,7 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
-        with self.env.cr.savepoint():
+        with self.env.cr.savepoint() as workbench_fixture:
             item = self.env["sc.workbench.item"].create({
                 "name": "工作台事项生命周期验证",
                 "fact_type": "my_todo",
@@ -124,6 +124,19 @@ class TestScenarioDirectInitialization(
                     transition()
                 item.invalidate_recordset(["state"])
                 self.assertEqual(item.state, "done")
+            from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+            menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
+            actor = item.with_user(self.env.ref("base.user_root")).env
+            completed_form = ProductCapabilityContractFacts._contract_for(
+                self, actor, menu.action, menu, "form", record_id=item.id, render_profile="edit",
+            )
+            self.assertEqual(completed_form["workflowContract"]["editability"], "locked")
+            ProductCapabilityContractFacts._assert_platform_persistence_alignment(
+                actor[item._name], completed_form, render_profile="edit",
+            )
+            workbench_fixture.rollback()
+        self.assertFalse(item.exists())
 
         configuration_scope = json.loads(
             os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"

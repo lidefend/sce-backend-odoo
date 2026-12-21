@@ -10,6 +10,7 @@ from .native_action_permission import (
     action_rule_allows_execution,
     action_status_allows_execution,
     resolve_action_status,
+    window_action_target_matches,
 )
 
 
@@ -88,10 +89,12 @@ def native_workflow_action_refs(contract, workflow):
             continue
         button = rule.get("button") or {}
         kind = button.get("type")
-        method = _text(button.get("name"))
-        if kind not in {"object", "action"} or not method or (kind == "object" and method in managed_methods):
+        name = _text(button.get("name"))
+        if kind not in {"object", "action"} or not name:
             continue
-        if rule.get("authorizationAllowed") is not True or rule.get("businessAvailable") is False:
+        if kind == "object" and name in managed_methods:
+            continue
+        if kind == "action" and not window_action_target_matches(rule, name):
             continue
         if not action_rule_allows_execution(rule):
             continue

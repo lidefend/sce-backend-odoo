@@ -651,7 +651,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                  "authorizationAllowed": True}
         second = {**first, "actionId": "a2", "backendIdentity": "native:2"}
         window = {**first, "actionId": "a3", "actionKey": "window", "backendIdentity": "native:3",
-                  "button": {"type": "action", "name": "45"}}
+                  "button": {"type": "action", "name": "45"}, "target": {"action_id": 45}}
         shown = {"btnId": "btn.a1", "visible": True, "disabled": False}
         window_status = {"backendIdentity": "native:3", "visible": True, "disabled": False}
         ref = {"actionId": "a1", "backendIdentity": "native:1"}
@@ -666,6 +666,10 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             ("hidden status matched by btnId", [second], [hidden], []),
             ("disabled status", [first], [{**shown, "disabled": True}], []),
             ("incomplete entitlement", [{**first, "entitlementEvaluated": False}], [shown], []),
+            ("legacy optional verdict", [{key: value for key, value in first.items()
+                                          if key != "authorizationAllowed"}], [shown], [ref]),
+            ("missing window target", [{**window, "target": {}}], [window_status], []),
+            ("mismatched window target", [{**window, "target": {"action_id": 46}}], [window_status], []),
             ("denied authorization", [{**first, "authorizationAllowed": False}], [shown], []),
             ("unavailable business action", [{**first, "businessAvailable": False}], [shown], []),
             ("duplicate status", [first], [shown, shown], []),
@@ -721,7 +725,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 "actionId": "a1", "backendIdentity": "native:1",
                 "nativeIdentity": {"authoritative": True}, "button": {"type": "action", "name": "45"},
                 "allowed": True, "enabled": True, "disabled": False, "entitlementEvaluated": True,
-                "authorizationAllowed": True,
+                "authorizationAllowed": True, "target": {"action_id": 45},
             }]},
             "statusContract": {"buttonStatus": [{
                 "btnId": "btn.a1", "visible": True, "disabled": False,

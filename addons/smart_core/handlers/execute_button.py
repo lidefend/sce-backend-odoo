@@ -23,6 +23,7 @@ from ..core.native_action_permission import (
     action_status_allows_execution,
     button_access_mode,
     resolve_action_status,
+    window_action_target_matches,
 )
 from ..core.page_block_action_contract import build_action_feedback_from_result
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
@@ -259,17 +260,8 @@ class ExecuteButtonHandler(BaseIntentHandler):
             if expected_server_id != requested_server_id or expected_xml_id != requested_xml_id:
                 raise AccessError("ACTION_CONTRACT_SERVER_ACTION_MISMATCH")
 
-        if expected_type == "action":
-            target = rule.get("target") if isinstance(rule.get("target"), dict) else {}
-            expected_target = str(
-                target.get("action_id")
-                or target.get("actionId")
-                or target.get("action_ref")
-                or target.get("xml_id")
-                or ""
-            ).strip()
-            if not expected_target or expected_target != method_name:
-                raise AccessError("ACTION_CONTRACT_WINDOW_ACTION_MISMATCH")
+        if expected_type == "action" and not window_action_target_matches(rule, method_name):
+            raise AccessError("ACTION_CONTRACT_WINDOW_ACTION_MISMATCH")
 
         validated_action_id = str(rule.get("actionId") or "").strip()
         if validated_action_id != authority_action_id:
