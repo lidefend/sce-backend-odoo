@@ -42,8 +42,6 @@ BUSINESS_DOCUMENT_PROFILE_MODELS = frozenset(
         "sc.quality.issue",
         "sc.safety.issue",
         "sc.subcontract.settlement",
-        "sc.hr.payroll.document",
-        "sc.office.admin.document",
         "sc.fund.account.operation",
         "sc.plan.version",
         "sc.plan.report",
@@ -80,7 +78,6 @@ BUSINESS_DOCUMENT_PROFILE_MODELS = frozenset(
 
 PROFILE_SURFACE_KIND_BY_MODEL = {
     **dict.fromkeys(BUSINESS_DOCUMENT_PROFILE_MODELS, "business_document"),
-    "sc.dashboard.cockpit.fact": "projection",
     "sc.workflow.instance": "governance",
     "sc.edition.release.snapshot": "product_configuration",
     "project.risk.action": "operational_task",

@@ -408,6 +408,7 @@
     "refactor/native-action-authority-01": ".agent/runs/NATIVE-ACTION-AUTHORITY-01/run.json",
     "refactor/workflow-native-projection-01": ".agent/runs/WORKFLOW-NATIVE-PROJECTION-01/run.json",
     "refactor/workflow-native-02": ".agent/runs/WORKFLOW-NATIVE-02/run.json",
-    "refactor/workflow-native-03": ".agent/runs/WORKFLOW-NATIVE-03/run.json"
+    "refactor/workflow-native-03": ".agent/runs/WORKFLOW-NATIVE-03/run.json",
+    "refactor/workflow-native-04": ".agent/runs/WORKFLOW-NATIVE-04/run.json"
   }
 }

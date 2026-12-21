@@ -450,7 +450,6 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         self.assertEqual(
             classified,
             {
-                "sc.dashboard.cockpit.fact": "projection",
                 "sc.workflow.instance": "governance",
                 "sc.edition.release.snapshot": "product_configuration",
                 "project.risk.action": "operational_task",

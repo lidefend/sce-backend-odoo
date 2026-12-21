@@ -32,6 +32,7 @@ OFFICE_ADMIN_SEAL_CANONICAL_FIELDS = {
 class ScOfficeAdminDocument(models.Model):
     _name = "sc.office.admin.document"
     _description = "人事行政审批单"
+    _sc_native_fact_lifecycle = True
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin", "sc.delete.guard.mixin"]
     _order = "business_date desc, id desc"
 

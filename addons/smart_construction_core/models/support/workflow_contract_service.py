@@ -102,30 +102,6 @@ def _submit_confirm_profiles(model_names):
     return {name: dict(profile) for name in model_names}
 
 
-def _in_progress_done_profiles(model_names):
-    profile = {
-        "state_field": "state",
-        "state_phase": {
-            "draft": "draft",
-            "in_progress": "open",
-            "done": "done",
-            "cancel": "cancelled",
-        },
-        "state_actions": {
-            "draft": ["submit", "complete", "cancel"],
-            "in_progress": ["complete", "reopen", "cancel"],
-            "cancel": ["reopen"],
-        },
-        "method_by_action": {
-            "submit": "action_submit",
-            "complete": "action_done",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        },
-    }
-    return {name: dict(profile) for name in model_names}
-
-
 def _confirm_done_profiles(model_names):
     profile = {
         "state_field": "state",
@@ -662,11 +638,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "approval_actions": ["approve", "reject"],
             "method_by_action": {"confirm_settlement": "action_confirm", "submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "cancel": "action_cancel", "reopen": "action_reset_draft"},
         },
-        **_in_progress_done_profiles((
-            "sc.dashboard.cockpit.fact",
-            "sc.hr.payroll.document",
-            "sc.office.admin.document",
-        )),
         **_confirm_done_profiles((
             "sc.fund.account.operation",
         )),
