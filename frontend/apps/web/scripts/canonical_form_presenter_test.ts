@@ -4048,6 +4048,14 @@ assert.equal(
   'the overlapping label must not steal the error from the field it names',
 );
 
+const nativeStatusbarOccurrences = [
+  { field: 'lifecycle_state', nodeIdentity: 'header.primary' },
+  { field: 'secondary_state', nodeIdentity: 'body.secondary' },
+];
+assert.equal(selectNativeStatusbarOccurrence(nativeStatusbarOccurrences)?.nodeIdentity, 'header.primary');
+assert.equal(selectNativeStatusbarOccurrence(nativeStatusbarOccurrences, 'secondary_state')?.nodeIdentity, 'body.secondary');
+assert.equal(selectNativeStatusbarOccurrence(nativeStatusbarOccurrences, 'missing_state'), undefined);
+
 assert.deepEqual(normalizeNativeFormStatusbar({
   recordId: 0,
   formView: { statusbar: { field: 'state', states: [{ value: 'draft', label: '草稿' }] } },
