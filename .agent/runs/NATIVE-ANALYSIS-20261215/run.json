@@ -1238,7 +1238,8 @@
       "product_fact_receipt": ".runtime/test-baseline/1797849139719478373/receipt.json",
       "native_analysis_scope": "actually_executed",
       "native_analysis_scope_sha256": "28a6e9b9c5f062bcdac1891484d219a6574fa72868f681ef247337d755afdc52",
-      "browser_integration": "required"
+      "browser_integration": "passed",
+      "browser_receipt": ".runtime/native-analysis-inventory/r4-browser/browser-receipt.json"
     }
   }
 }
