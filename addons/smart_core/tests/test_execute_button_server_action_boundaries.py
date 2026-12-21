@@ -628,6 +628,25 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
             button_type="object",
         )
 
+    def test_contract_action_authority_rejects_unresolved_or_denied_button_status(self):
+        module = _load_handler()
+        status = {"btnId": "btn.confirm", "visible": True, "disabled": False}
+        for label, rows, error in (
+            ("missing", [], "ACTION_STATUS_AUTHORITY_AMBIGUOUS"),
+            ("duplicate", [status, status], "ACTION_STATUS_AUTHORITY_AMBIGUOUS"),
+            ("conflict", [{**status, "backendIdentity": "button:object:other"}], "ACTION_STATUS_AUTHORITY_AMBIGUOUS"),
+            ("hidden by button identity", [{**status, "visible": False}], "ACTION_STATUS_NOT_AUTHORIZED"),
+        ):
+            with self.subTest(label=label):
+                contract = _authorized_contract()
+                contract["statusContract"]["buttonStatus"] = rows
+                handler = _authority_handler(module, contract)
+                with self.assertRaisesRegex(module.AccessError, error):
+                    handler._authorize_contract_action(
+                        _authority_button(), model="x.model", record_id=3,
+                        method_name="action_confirm", button_type="object",
+                    )
+
     def test_action_only_scene_identity_reaches_fresh_contract_authority(self):
         module = _load_handler()
         contract_calls = []

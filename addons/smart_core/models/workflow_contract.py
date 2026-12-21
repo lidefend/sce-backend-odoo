@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from odoo import api, models
 
-from odoo.addons.smart_core.core.workflow_contract_injection import native_workflow_action_refs
 from odoo.addons.smart_core.utils.contract_governance import (
     workflow_contract_profiles,
 )
@@ -334,7 +333,7 @@ class SmartCoreWorkflowContract(models.AbstractModel):
         }
 
     @api.model
-    def _assert_workflow_contract_consistency(self, contract, *, delivered=None):
+    def _assert_workflow_contract_consistency(self, contract):
         scope = str(contract.get("availabilityScope") or "")
         declared_by_key = {}
         for action in contract.get("actions") or []:
@@ -348,27 +347,16 @@ class SmartCoreWorkflowContract(models.AbstractModel):
             elif not str(action.get("method") or "").strip():
                 raise ValueError("WORKFLOW_OBJECT_ACTION_METHOD_MISSING")
             declared_by_key[key] = action
-        refs = contract.get("nativeActionRefs")
-        if "nativeActionRefs" in contract and (
-            scope not in {"record", "native_occurrences"}
-            or not refs or delivered is None
-            or refs != native_workflow_action_refs(delivered, contract)
-        ):
-            raise ValueError("WORKFLOW_NATIVE_ACTION_REFERENCE_INVALID")
         if scope == "declaration_only":
             if "record_id" in contract or "availableActions" in contract:
                 raise ValueError("WORKFLOW_CREATE_CATALOG_SCOPE_LEAK")
             return
-        if scope not in {"record", "native_occurrences"}:
+        if scope != "record":
             raise ValueError("WORKFLOW_AVAILABILITY_SCOPE_INVALID")
         model = str(contract.get("model") or "").strip()
         record_id = contract.get("record_id")
         if not model or type(record_id) is not int or record_id <= 0:
             raise ValueError("WORKFLOW_RECORD_IDENTITY_INVALID")
-        if scope == "native_occurrences":
-            if not refs or set(contract) != {"model", "record_id", "availabilityScope", "nativeActionRefs"}:
-                raise ValueError("WORKFLOW_NATIVE_OCCURRENCE_SCOPE_INVALID")
-            return
         state_field = str(contract.get("stateField") or "").strip()
         raw_state = str(contract.get("rawState") or "").strip()
         statusbar = contract.get("statusbar") or {}

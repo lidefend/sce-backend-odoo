@@ -32,14 +32,6 @@ def action_rule_allows_execution(rule):
     )
 
 
-def window_action_target_matches(rule, button_name):
-    target = _dict(rule.get("target"))
-    action = _text(
-        target.get("action_id") or target.get("actionId") or target.get("action_ref") or target.get("xml_id")
-    )
-    return bool(action and action == _text(button_name))
-
-
 def _action_status_ids(rule):
     values = {_text(rule.get(field)) for field in ("actionId", "actionKey")} - {""}
     return values | {f"btn.{value}" for value in values}

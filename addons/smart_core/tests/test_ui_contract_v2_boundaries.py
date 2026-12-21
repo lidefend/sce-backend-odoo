@@ -522,7 +522,6 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
         boundary = ast.parse("def validate_contract(contract_v2):\n    pass").body[0]
         boundary.body = [*segment, ast.parse("return node_validation_contract").body[0]]
         program = compile(ast.fix_missing_locations(ast.Module(body=[boundary], type_ignores=[])), str(path), "exec")
-        project = _load_handler().project_native_workflow_actions
         for record, create, key, token, copies, onchange in [
             (7, False, "key", "token", 0, False), (0, True, "key", "token", 0, False),
             (0, False, None, "token", 0, False), (0, False, "key", None, 0, False),
@@ -559,8 +558,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                               onchange_authorization=onchange, IntentExecutionResult=types.SimpleNamespace,
                               self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
-                              client_type="web", delivery_profile="full", limit_params={}, model="x.form", view_type="form",
-                              project_native_workflow_actions=project,
+                              client_type="web", delivery_profile="full", limit_params={},
                               time=types.SimpleNamespace(monotonic=lambda: 0), trim_unified_page_contract_v2=trim,
                               validate_final_nodes=lambda env, value, tree, **kw: validate("nodes", value),
                               validate_component_capabilities=lambda value, params: validate("capabilities", value),
@@ -644,111 +642,6 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
 
 
 class TestUiContractV2Boundaries(unittest.TestCase):
-    def test_workflow_references_only_certain_delivered_native_actions(self):
-        first = {"actionId": "a1", "actionKey": "open", "backendIdentity": "native:1",
-                 "nativeIdentity": {"authoritative": True}, "button": {"type": "object", "name": "action_open"},
-                 "allowed": True, "enabled": True, "disabled": False, "entitlementEvaluated": True,
-                 "authorizationAllowed": True}
-        second = {**first, "actionId": "a2", "backendIdentity": "native:2"}
-        window = {**first, "actionId": "a3", "actionKey": "window", "backendIdentity": "native:3",
-                  "button": {"type": "action", "name": "45"}, "target": {"action_id": 45}}
-        shown = {"btnId": "btn.a1", "visible": True, "disabled": False}
-        window_status = {"backendIdentity": "native:3", "visible": True, "disabled": False}
-        ref = {"actionId": "a1", "backendIdentity": "native:1"}
-        window_ref = {"actionId": "a3", "backendIdentity": "native:3"}
-        hidden = {"btnId": "btn.a2", "visible": False, "disabled": False}
-        service_name = "smart_core.workflow.contract"
-        validator = Mock()
-        service = types.SimpleNamespace(_assert_workflow_contract_consistency=validator)
-        for label, rules, statuses, refs in (
-            ("separate occurrences", [first, second, window], [shown, hidden, window_status], [ref, window_ref]),
-            ("missing status", [first], [], []),
-            ("hidden status matched by btnId", [second], [hidden], []),
-            ("disabled status", [first], [{**shown, "disabled": True}], []),
-            ("incomplete entitlement", [{**first, "entitlementEvaluated": False}], [shown], []),
-            ("legacy optional verdict", [{key: value for key, value in first.items()
-                                          if key != "authorizationAllowed"}], [shown], [ref]),
-            ("missing window target", [{**window, "target": {}}], [window_status], []),
-            ("mismatched window target", [{**window, "target": {"action_id": 46}}], [window_status], []),
-            ("denied authorization", [{**first, "authorizationAllowed": False}], [shown], []),
-            ("unavailable business action", [{**first, "businessAvailable": False}], [shown], []),
-            ("duplicate status", [first], [shown, shown], []),
-            ("conflicting status", [first], [{**shown, "backendIdentity": "foreign"}], []),
-            ("shared status alias", [first, second], [{**shown, "btnId": "btn.open"}], []),
-            ("duplicate action identity", [first, first], [shown], []),
-        ):
-            with self.subTest(label=label):
-                validator.reset_mock()
-                contract = {
-                    "actionContract": {"actionRuleList": rules},
-                    "statusContract": {"buttonStatus": statuses},
-                }
-                original = deepcopy(contract)
-                self.module.project_native_workflow_actions(
-                    {service_name: service}, contract, model="example.document", record_id=17, view_type="form"
-                )
-                if refs:
-                    workflow = contract.pop("workflowContract")
-                    self.assertEqual(workflow, {
-                        "model": "example.document", "record_id": 17,
-                        "availabilityScope": "native_occurrences", "nativeActionRefs": refs,
-                    })
-                    validator.assert_called_once_with(workflow, delivered=contract)
-                else:
-                    validator.assert_not_called()
-                self.assertEqual(contract, original)
-
-        managed = {"method": "action_open"}
-        contract = {"workflowContract": {"actions": [managed], "availableActions": []},
-                    "actionContract": {"actionRuleList": [first, window]},
-                    "statusContract": {"buttonStatus": [shown, window_status]}}
-        self.module.project_native_workflow_actions(
-            {service_name: service}, contract, model="example.document", record_id=17, view_type="form"
-        )
-        self.assertEqual(contract["workflowContract"]["actions"], [managed])
-        self.assertEqual(contract["workflowContract"]["availableActions"], [])
-        self.assertEqual(contract["workflowContract"]["nativeActionRefs"], [window_ref])
-
-    def test_final_workflow_consistency_rechecks_occurrence_references(self):
-        permission = sys.modules["odoo.addons.smart_core.core.workflow_contract_injection"]
-        path = Path(__file__).resolve().parents[1] / "models/workflow_contract.py"
-        method = next(
-            node for node in ast.walk(ast.parse(path.read_text()))
-            if isinstance(node, ast.FunctionDef) and node.name == "_assert_workflow_contract_consistency"
-        )
-        method.decorator_list = []
-        namespace = {"native_workflow_action_refs": permission.native_workflow_action_refs}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), "exec"), namespace)
-        validate = namespace[method.name]
-        contract = {
-            "actionContract": {"actionRuleList": [{
-                "actionId": "a1", "backendIdentity": "native:1",
-                "nativeIdentity": {"authoritative": True}, "button": {"type": "action", "name": "45"},
-                "allowed": True, "enabled": True, "disabled": False, "entitlementEvaluated": True,
-                "authorizationAllowed": True, "target": {"action_id": 45},
-            }]},
-            "statusContract": {"buttonStatus": [{
-                "btnId": "btn.a1", "visible": True, "disabled": False,
-            }]},
-        }
-        service = types.SimpleNamespace(
-            _assert_workflow_contract_consistency=lambda workflow, **kw: validate(None, workflow, **kw)
-        )
-        self.module.project_native_workflow_actions(
-            {"smart_core.workflow.contract": service}, contract, model="example.document", record_id=17, view_type="form"
-        )
-        workflow = contract["workflowContract"]
-        self.assertNotIn("statusbar", workflow)
-        self.assertNotIn("businessPhase", workflow)
-        with self.assertRaisesRegex(ValueError, "WORKFLOW_NATIVE_OCCURRENCE_SCOPE_INVALID"):
-            validate(None, {**workflow, "statusbar": {}}, delivered=contract)
-        with self.assertRaisesRegex(ValueError, "WORKFLOW_NATIVE_ACTION_REFERENCE_INVALID"):
-            validate(None, {**workflow, "nativeActionRefs": [{"actionId": "foreign", "backendIdentity": "native:1"}]},
-                     delivered=contract)
-        contract["statusContract"]["buttonStatus"][0]["visible"] = False
-        with self.assertRaisesRegex(ValueError, "WORKFLOW_NATIVE_ACTION_REFERENCE_INVALID"):
-            validate(None, workflow, delivered=contract)
-
     def test_workflow_distinguishes_profile_failure_from_unsupported_model(self):
         service_name = "smart_core.workflow.contract"
         model = "example.document"

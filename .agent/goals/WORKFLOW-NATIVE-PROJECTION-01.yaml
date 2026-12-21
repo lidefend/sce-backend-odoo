@@ -2,23 +2,23 @@ schema_version: 1
 
 goal:
   id: WORKFLOW-NATIVE-PROJECTION-01
-  title: Project workflow contracts from effective native action occurrences
+  title: Use native action and status contracts for ordinary workflow actions
   status: active
   formal_product_layer: P0
-  layer_target: P0 form contract projection and action identity with a P1 workbench authority pilot.
+  layer_target: P0 native action admission and P1 workbench terminal-state authority.
   module:
     - smart_core
     - smart_construction_core
   standard_vs_user_specific: platform_delivery_standard
-  objective: Reuse final Odoo-view action occurrences and evaluated status for native workflow delivery while preserving existing workflow-only and approval behavior during migration.
-  product_result: A native action keeps its actual view occurrence identity and does not require a profile entry to participate in the delivered form contract.
+  objective: Deliver ordinary native actions through ActionContract and StatusContract and keep the current Profile behavior used by product consumers during migration.
+  product_result: The executor uses the delivered action identity and resolved status. The completed workbench item remains terminal.
   why_here: The existing Contract V2 assembler owns resolved view identity, modifier status and authorization.
   why_not_elsewhere:
     - Business state transitions remain with their owning model.
     - Enterprise policies and live approval instances remain with existing OCA integration.
   blast_radius:
     behavior:
-      - Workflow delivery consumes delivered native form action and status facts.
+      - Ordinary actions use the existing native form action and status carriers.
       - Completed workbench items cannot leave the completed state.
     exclusions:
       - Automatic migration of unresolved state and approval policy conflicts.
@@ -27,4 +27,4 @@ goal:
     - Two native occurrences bound to one method retain distinct visibility and execution identities.
     - Ordinary native buttons participate without a new model profile or action registration.
     - Prior workflow gates and parameterized operations retain their authority while being migrated.
-  rollback: Revert the form projection and workbench state guard together.
+  rollback: Revert the action authority and workbench lifecycle changes.
