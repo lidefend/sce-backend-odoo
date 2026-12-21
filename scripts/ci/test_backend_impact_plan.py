@@ -84,7 +84,7 @@ class ImpactSelectionTest(unittest.TestCase):
 
     def test_test_declarations_and_selectors_select_registry_audit(self):
         for path in (
-            'addons/smart_core/tests/test_workflow_contract_platform.py',
+            'addons/smart_core/tests/test_native_view_parser_surfaces.py',
             'addons/smart_core/tests/__init__.py',
             'scripts/verify/test_coverage_registry.yaml',
             'scripts/ci/backend_impact_plan.py',

@@ -3,7 +3,7 @@
 // (project.project lifecycle). The correctness anchor is the runtime contract,
 // not a duplicated local declaration: the probe captures the record's
 // `ui.contract.v2` envelope and the startup `system.init` identity, then drives
-// exactly the actions `workflowContract.availableActions` declares for the state
+// exactly the actions the native form declares for the state
 // the runtime reports, asserting the declared successor `rawState` after every
 // refresh. A CSS selector string, a pixel literal or a handler-level diagnosis
 // is never treated as proof.
@@ -14,6 +14,7 @@
 // The owner explicitly authorized mutating the sc_demo acceptance fixture, so
 // this lane fails closed unless the caller presents the explicit write token and
 // a resolved record/company boundary. It never writes outside that boundary.
+import { captureNativeForm, visibleNativeObjectActions } from './business_entry_native_contract.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from './playwright_runtime.mjs';
@@ -45,12 +46,12 @@ const START_STATE = { lifecycle_state: 'draft', sc_approval_state: 'draft' };
 // produces. This names business states, never a selector string or a pixel value.
 // The action method is never declared here: it is read from the runtime contract.
 const CANONICAL_LADDER = [
-  { action: 'submit', expect_state: 'draft' },
-  { action: 'activate', expect_state: 'in_progress' },
-  { action: 'complete', expect_state: 'done' },
-  { action: 'advance_closing', expect_state: 'closing' },
-  { action: 'advance_warranty', expect_state: 'warranty' },
-  { action: 'close', expect_state: 'closed' },
+  { action: 'submit', method: 'action_sc_submit', expect_state: 'draft' },
+  { action: 'activate', method: 'action_sc_start', expect_state: 'in_progress' },
+  { action: 'complete', method: 'action_sc_mark_done', expect_state: 'done' },
+  { action: 'advance_closing', method: 'action_sc_begin_closing', expect_state: 'closing' },
+  { action: 'advance_warranty', method: 'action_sc_start_warranty', expect_state: 'warranty' },
+  { action: 'close', method: 'action_sc_close', expect_state: 'closed' },
 ];
 
 const problems = [];
@@ -106,14 +107,8 @@ function attachContractCapture(page) {
     try {
       const body = await response.json();
       const data = envelopeData(body);
-      const workflow = data && data.workflowContract;
-      if (!workflow || !Array.isArray(workflow.availableActions)) return;
-      contracts.push({
-        url: response.url(),
-        mainData: (data && data.dataContract && data.dataContract.mainData) || {},
-        pageInfo: (data && data.pageInfo) || {},
-        workflow,
-      });
+      const contract = captureNativeForm(data);
+      if (contract) contracts.push({ ...contract, url: response.url() });
     } catch { /* unparseable envelope is ignored, not trusted */ }
   });
 }
@@ -121,7 +116,7 @@ function attachContractCapture(page) {
 function latestRecordContract(recordId) {
   for (let index = contracts.length - 1; index >= 0; index -= 1) {
     const row = contracts[index];
-    if (row && Number(row.mainData && row.mainData.id) === recordId && row.workflow && row.workflow.stateField) return row;
+    if (row && Number(row.mainData && row.mainData.id) === recordId && row.statusbar?.field) return row;
   }
   return null;
 }
@@ -131,7 +126,7 @@ async function waitForRecordContract(recordId, sinceIndex = 0, timeout = 30000) 
   while (Date.now() < deadline) {
     for (let index = contracts.length - 1; index >= sinceIndex; index -= 1) {
       const row = contracts[index];
-      if (row && Number(row.mainData && row.mainData.id) === recordId && row.workflow && row.workflow.stateField) return row;
+      if (row && Number(row.mainData && row.mainData.id) === recordId && row.statusbar?.field) return row;
     }
     await sleep(250);
   }
@@ -145,11 +140,10 @@ async function servedRevision() {
 }
 
 function projectState(contract) {
-  const workflow = contract.workflow;
   const mainData = contract.mainData;
-  const rawState = String(workflow.rawState || '');
-  const declaredField = String(workflow.stateField || '');
-  const mainState = String((mainData && mainData[declaredField]) || '');
+  const declaredField = contract.statusbar.field;
+  const mainState = String(mainData[declaredField] || '');
+  const rawState = mainState;
   return {
     state_field: declaredField,
     raw_state: rawState,
@@ -160,14 +154,9 @@ function projectState(contract) {
 }
 
 function availableRows(contract) {
-  return (contract.workflow.availableActions || [])
-    .map((row) => ({
-      key: String((row && row.key) || '').trim(),
-      label: String((row && row.label) || '').trim(),
-      method: String((row && row.method) || (row && row.target && row.target.method) || '').trim(),
-      enabled: row.enabled !== false,
-    }))
-    .filter((row) => row.key && row.method);
+  return visibleNativeObjectActions(contract, [
+    ...CANONICAL_LADDER.map(({ method }) => method), 'validate_tier',
+  ]);
 }
 
 async function workflowSnapshot(page) {
@@ -378,9 +367,9 @@ async function main() {
       stateBefore = rungState.raw_state;
       const offered = availableRows(rungContract).filter((candidate) => candidate.enabled);
       lastOffered = offered.map((candidate) => candidate.key);
-      row = offered.find((candidate) => candidate.key === step.action) || null;
+      row = offered.find((candidate) => candidate.method === step.method) || null;
       if (row) break;
-      const approval = offered.find((candidate) => candidate.key === 'approve');
+      const approval = offered.find((candidate) => candidate.method === 'validate_tier');
       if (!approval) break;
       const approvalOutcome = await invoke(page, approval);
       if (!approvalOutcome.invoked) break;
@@ -390,7 +379,7 @@ async function main() {
       fail(`${step.action}: declared action not offered while ${stateBefore} (offered: ${lastOffered.join(', ') || 'none'})`);
       break;
     }
-    if (step.action === 'submit' && stateBefore === 'draft' && lastOffered.includes('activate')) {
+    if (step.action === 'submit' && stateBefore === 'draft' && lastOffered.includes('action_sc_start')) {
       fail('submit: activate must not be offered while sc_approval_state=draft (declared activate domain gate)');
       break;
     }
@@ -423,8 +412,8 @@ async function main() {
       halted = true;
       break;
     }
-    if (afterState.main_state !== afterState.raw_state) {
-      fail(`${step.action}: mainData.${afterState.state_field} ${afterState.main_state} != workflow rawState ${afterState.raw_state}`);
+    if (snapshot.statusbar_state !== afterState.raw_state) {
+      fail(`${step.action}: rendered status differs from the native record value ${afterState.raw_state}`);
       halted = true;
       break;
     }
@@ -441,7 +430,7 @@ async function main() {
   const finalContract = latestRecordContract(entry.record_id);
   const summary = {
     schema: 'frontend.business_entry.lifecycle.acceptance.v1',
-    declaration_source: 'runtime ui.contract.v2 workflowContract (project.project)',
+    declaration_source: 'runtime ui.contract.v2 native form (project.project)',
     canonical_ladder: CANONICAL_LADDER,
     base_url: BASE,
     database: DB,

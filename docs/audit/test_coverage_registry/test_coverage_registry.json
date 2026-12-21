@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 252,
+    "odoo_tags": 251,
     "gated": 5,
-    "on_demand": 122,
+    "on_demand": 121,
     "unwired": 125,
-    "odoo_tag_declarations": 504,
+    "odoo_tag_declarations": 503,
     "gated_declarations": 111,
-    "uncovered_declarations": 393,
+    "uncovered_declarations": 392,
     "ci_unit_scripts": 32,
     "ci_unit_scripts_wired": 32,
     "ci_unit_scripts_unwired": 0
@@ -892,20 +892,6 @@
       "owner": "construction-product",
       "evidence": [
         "make:verify.baseline.readiness :: baseline_readiness $(MAKE) --no-print-directory local.dev.test"
-      ],
-      "disposition": "class-selected"
-    },
-    {
-      "group": "be_close_01_workflow_contract",
-      "status": "on-demand",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_workflow_contract_backend.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [
-        "make:verify.workflow_contract.be_close_01.orm :: be_close_01_workflow_contract"
       ],
       "disposition": "class-selected"
     },

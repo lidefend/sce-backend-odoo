@@ -5041,7 +5041,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             Path(__file__).resolve().parents[1] / "handlers" / "ui_contract_v2.py"
         ).read_text(encoding="utf-8")
         guidance = source.index(
-            "project_native_action_guidance(contract_v2, read_action_fact)"
+            "project_native_action_guidance(contract_v2, read_action_fact, creating=is_create_request)"
         )
         rebind = source.index(
             "rebind_native_occurrence_identities(",

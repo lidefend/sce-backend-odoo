@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v303"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v304"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1753,7 +1753,7 @@ class UiContractV2Handler(BaseIntentHandler):
             fact_model.check_field_access_rights("read", [field_name])
             fact_id = contract_v2["dataContract"]["mainData"]["id"]
             return fact_model.browse(fact_id).read([field_name])[0][field_name]
-        project_native_action_guidance(contract_v2, read_action_fact)
+        project_native_action_guidance(contract_v2, read_action_fact, creating=is_create_request)
         rebind_native_occurrence_identities(
             contract_v2,
             source_contract,

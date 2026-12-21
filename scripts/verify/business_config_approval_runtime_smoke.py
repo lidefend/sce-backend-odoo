@@ -10,6 +10,7 @@ import os
 import json
 from base64 import b64encode
 from datetime import timedelta
+from lxml import etree
 from odoo import fields
 
 from odoo.exceptions import AccessError, UserError
@@ -18,6 +19,11 @@ from psycopg2 import IntegrityError
 
 def _env():
     return globals()["env"]
+
+
+def _native_form_methods(record):
+    arch = record.get_view(view_type="form")["arch"]
+    return set(etree.fromstring(arch.encode()).xpath("./header/button[@type='object']/@name"))
 
 
 def _policy(model_name):
@@ -182,7 +188,7 @@ def _contract_event_checks(project, group, created):
     rejected.write({"description": "Corrected event after real rejection"})
     rejected.invalidate_recordset()
     assert rejected.description == "Corrected event after real rejection"
-    assert env["sc.workflow.contract.service"].describe_record(rejected)["editability"] == "editable"
+    assert rejected._sc_can_save_form()
     print("APPROVAL_CHECK=contract_event_rejected_content_and_contract_editable")
     rejected.action_submit()
     assert rejected.state == "submitted" and previous_ids.isdisjoint(rejected.review_ids.ids)
@@ -323,8 +329,7 @@ def _plan_version_checks(project, group, created):
         denied(lambda: auto.with_context(sc_document_state_token=True, skip_validation_check=True).write({name: value}))
     assert auto.state == "draft" and not auto.approved_by
     print("APPROVAL_CHECK=version_forged_write_denied")
-    service = env["sc.workflow.contract.service"]
-    assert "submit" in {a["key"] for a in service.describe_record(auto)["availableActions"]}
+    assert auto._sc_can_save_form() and "action_submit" in _native_form_methods(auto)
     auto.action_submit()
     assert auto.state == "approved" and auto.approved_date and not auto.approved_by and not auto.review_ids
     assert plan.state == "draft" and plan.progress_rate == 0
@@ -458,10 +463,8 @@ def _plan_report_checks(project, group, created):
         denied(lambda: auto.with_context(sc_document_state_token=True, skip_validation_check=True).write({name: value}))
     assert auto.state == "draft" and not auto.approver_id
     print("APPROVAL_CHECK=report_forged_state_and_audit_write_denied")
-    service = env["sc.workflow.contract.service"]
     _plan_report_contract_check(auto, True, "draft")
-    contract = service.describe_record(auto)
-    assert contract["editability"] == "editable" and "submit" in {a["key"] for a in contract["availableActions"]}
+    assert auto._sc_can_save_form() and "action_submit" in _native_form_methods(auto)
     print("APPROVAL_CHECK=report_draft_contract_submit_available")
     auto.action_submit()
     assert auto.state == "accepted" and auto.approved_date and not auto.approver_id and not auto.review_ids
@@ -981,9 +984,8 @@ def _project_document_approval_checks(project, group, created):
     required = document()
     required.action_submit()
     assert required.state == "review" and required.review_ids
-    contract = env["sc.workflow.contract.service"].describe_record(required)
-    assert contract["approvalPhase"] in ("waiting", "pending")
-    assert any(action["method"] == "action_archive" and action["action_semantics"]["purpose"] == "complete" for action in contract["actions"])
+    assert required.validation_status in ("waiting", "pending")
+    assert "action_archive" in _native_form_methods(required)
     denied(required.action_archive)
     denied(required.action_reset_to_draft)
     policy.write({"approval_required": False})
@@ -1085,8 +1087,7 @@ def _receipt_income_checks(group, created):
         _approve_existing_reviews(record)
         assert record.state == "confirmed" and not record.treasury_ledger_id and request.state == "approved"
         denied(lambda: record.write({"amount": request.amount + 1}))
-        contract = env["sc.workflow.contract.service"].describe_record(record)
-        assert contract["editability"] == "readonly"
+        assert not record.sc_approval_form_editable
         print("APPROVAL_CHECK=receipt_approved_readonly_not_cash")
         record.action_received()
         request.invalidate_recordset()
@@ -1212,8 +1213,8 @@ def _finance_state_authority_checks(group, created, source_ledger=None, actor=No
             original_partner = settlement.partner_id
             assert actor.partner_id != original_partner, "distinct existing partner required for source mismatch check"
             settlement.write({"partner_id": actor.partner_id.id})
-            gates = env["sc.workflow.contract.service"]._settlement_adjustment_evidence_gate(required)
-            assert any(gate["reasonCode"] == "SETTLEMENT_ADJUSTMENT_PARTNER_MISMATCH" and "approve" in gate["actionKeys"] for gate in gates)
+            gate = required.review_action_guidance
+            assert gate["blocking"] and gate["reason_code"] == "SETTLEMENT_ADJUSTMENT_PARTNER_MISMATCH"
             denied(lambda: _approve_existing_reviews(required))
             required.invalidate_recordset()
             assert required.state == "draft" and required.validation_status != "validated" and settlement.adjustment_total == 0
@@ -1223,7 +1224,7 @@ def _finance_state_authority_checks(group, created, source_ledger=None, actor=No
         assert required.state == "confirmed" and required.validation_status == "validated"
         if adjustment_only:
             denied(lambda: required.write({"amount": 200}))
-            assert env["sc.workflow.contract.service"].describe_record(required)["editability"] == "readonly"
+            assert not required.sc_approval_form_editable
             required.write({"note": "Rollback adjustment supplement"})
             assert required.amount == 100 and required.signed_amount == -100
             assert settlement.adjustment_total == -100 and settlement.amount_after_adjustment == 900
@@ -1234,7 +1235,7 @@ def _finance_state_authority_checks(group, created, source_ledger=None, actor=No
         if model == "sc.treasury.reconciliation":
             if source_ledger is not None:
                 denied(lambda: required.write({"system_difference": 1}))
-                assert env["sc.workflow.contract.service"].describe_record(required)["editability"] == "readonly"
+                assert not required.sc_approval_form_editable
             required.action_reconcile()
             assert required.state == "reconciled"
             if source_ledger is not None:
@@ -1320,7 +1321,7 @@ def _self_funding_reconciliation_checks(group, created):
     denied(required.action_done)
     for values in ({"amount": 200}, {"funding_type": "refund"}, {"partner_id": False}, {"attachment_ids": [(5, 0, 0)]}):
         denied(lambda values=values: required.write(values))
-    assert required.env["sc.workflow.contract.service"].describe_record(required)["editability"] == "readonly"
+    assert not required.sc_approval_form_editable
     assert not ledger_for(required)
     print("APPROVAL_CHECK=self_funding_pending_cannot_post")
     _approve_existing_reviews(required)
@@ -1328,7 +1329,7 @@ def _self_funding_reconciliation_checks(group, created):
     print("APPROVAL_CHECK=self_funding_real_review_does_not_post")
     denied(lambda: required.write({"amount": 200}))
     denied(lambda: automatic.write({"amount": 200}))
-    assert required.env["sc.workflow.contract.service"].describe_record(required)["editability"] == "readonly"
+    assert not required.sc_approval_form_editable
     assert required.amount == 100
     print("APPROVAL_CHECK=self_funding_reviewed_content_and_contract_agree")
     required.action_done()
@@ -1432,7 +1433,7 @@ def _financing_approval_checks(group, created):
     denied(required.with_user(outsider).action_done)
     print("APPROVAL_CHECK=financing_completion_requires_finance_permission")
     denied(lambda: required.write({"amount": 200}))
-    assert required.env["sc.workflow.contract.service"].describe_record(required)["editability"] == "readonly"
+    assert not required.sc_approval_form_editable
     required.action_done()
     assert required.state == "done"
     for values in ({"amount": 200}, {"financing_loan_approved_amount": "200"}, {"direction": "borrowed_fund"}, {"active": False}):
@@ -1440,7 +1441,7 @@ def _financing_approval_checks(group, created):
     before_display = required.financing_loan_loan_type_display
     required.write({"note": "Rollback permitted supplement"})
     assert required.amount == 100 and required.financing_loan_loan_type_display == before_display
-    assert required.env["sc.workflow.contract.service"].describe_record(required)["editability"] == "locked"
+    assert not required.sc_approval_form_editable
     print("APPROVAL_CHECK=financing_review_then_explicit_completion")
     print("APPROVAL_CHECK=financing_reviewed_final_content_matches_contract")
     retry = document()
@@ -1481,9 +1482,7 @@ def _legacy_workflow_boundary_checks():
         else:
             raise AssertionError("disabled legacy transition executed: " + name)
     print("APPROVAL_CHECK=legacy_workflow_disabled_transitions_rejected")
-    gates = env["sc.workflow.contract.service"]._evidence_gate(Model)
-    gate = next(row for row in gates if row["reasonCode"] == "LEGACY_WORKFLOW_RUNTIME_DISABLED")
-    assert set(gate["actionKeys"]) == {"submit", "approve", "reject"} and gate["blocking"]
+    assert not Model._legacy_runtime_enabled()
     print("APPROVAL_CHECK=legacy_workflow_contract_matches_runtime_mode")
     params.set_param(key, "1")
     assert Model._legacy_runtime_enabled() and Definition._legacy_runtime_enabled()
@@ -1574,8 +1573,8 @@ def _red_flush_approval_checks(project, group, created, actor_env=None):
     ineligible = document(register=False)
     denied(ineligible.action_submit)
     assert ineligible.state == "draft"
-    contract = env["sc.workflow.contract.service"].describe_record(ineligible)
-    assert "RED_FLUSH_SOURCE_NOT_REGISTERED" in str(contract)
+    gate = ineligible.submit_action_guidance
+    assert gate["blocking"] and gate["reason_code"] == "RED_FLUSH_SOURCE_NOT_REGISTERED"
     original = ineligible._original_source_record(ineligible.original_ledger_id)
     original.action_cancel()
     original.flush_recordset()
@@ -1627,9 +1626,8 @@ def _red_flush_approval_checks(project, group, created, actor_env=None):
     required = document()
     required.action_submit()
     assert required.state == "submitted" and required.review_ids
-    contract = env["sc.workflow.contract.service"].describe_record(required)
-    assert contract["rawState"] == "submitted" and contract["approvalPhase"] in ("waiting", "pending")
-    assert {"validate_tier", "reject_tier"}.issubset({action["method"] for action in contract["actions"]})
+    assert required.validation_status in ("waiting", "pending")
+    assert {"validate_tier", "reject_tier"}.issubset(_native_form_methods(required))
     print("APPROVAL_CHECK=red_flush_configured_submission_has_real_review")
     policy.write({"approval_required": False})
     denied(required.action_submit)
@@ -1677,8 +1675,7 @@ def _red_flush_approval_checks(project, group, created, actor_env=None):
     recoverable.action_submit()
     _approve_existing_reviews(recoverable)
     reviews_before = recoverable.review_ids.ids
-    recovery_contract = env["sc.workflow.contract.service"].describe_record(recoverable)
-    assert any(action["method"] == "action_cancel" and not action.get("disabled", False) for action in recovery_contract["availableActions"])
+    assert "action_cancel" in _native_form_methods(recoverable)
     recoverable.action_cancel()
     assert recoverable.state == "cancel" and not recoverable.generated_invoice_id
     assert recoverable.review_ids.ids == reviews_before and recoverable.validation_status == "validated"
@@ -1767,9 +1764,8 @@ def _tender_guarantee_approval_checks(project, group, created):
     required = document()
     required.action_submit()
     assert required.state == "submitted" and required.review_ids
-    contract = env["sc.workflow.contract.service"].describe_record(required)
-    assert contract["rawState"] == "submitted" and contract["approvalPhase"] in ("waiting", "pending")
-    assert {"validate_tier", "reject_tier"}.issubset({action["method"] for action in contract["actions"]})
+    assert required.validation_status in ("waiting", "pending")
+    assert {"validate_tier", "reject_tier"}.issubset(_native_form_methods(required))
     print("APPROVAL_CHECK=tender_guarantee_configured_submission_has_real_review")
     policy.write({"approval_required": False})
     denied(required.action_submit)
@@ -1852,9 +1848,8 @@ def _tender_purchase_approval_checks(project, group, created):
     required = document()
     required.action_submit()
     assert required.state == "submitted" and required.review_ids
-    contract = env["sc.workflow.contract.service"].describe_record(required)
-    assert contract["rawState"] == "submitted" and contract["approvalPhase"] in ("waiting", "pending")
-    assert {"validate_tier", "reject_tier"}.issubset({action["method"] for action in contract["actions"]})
+    assert required.validation_status in ("waiting", "pending")
+    assert {"validate_tier", "reject_tier"}.issubset(_native_form_methods(required))
     print("APPROVAL_CHECK=tender_purchase_configured_submission_has_real_review")
     policy.write({"approval_required": False})
     denied(required.action_submit)
@@ -2866,18 +2861,14 @@ def _rental_settlement_cash_checks(_project_unused, _group_unused, created):
     print("APPROVAL_CHECK=rental_cash_overbooking_and_live_source_cancel_denied")
 
     if os.environ.get("SC_APPROVAL_RUNTIME_SCOPE") == "rental-cancellation-contract":
-        service = source.env["sc.workflow.contract.service"]
-        contract = service.describe_record(source)
-        cancel = next(row for row in contract["availableActions"] if row["key"] == "cancel")
-        assert cancel["enabled"] is False
-        assert cancel["reason_code"] == "RENTAL_PAYMENT_OBLIGATIONS_ACTIVE"
-        assert cancel["blocked_message"] and cancel["target"]["id"] == source.id
+        cancel = source.cancel_action_guidance
+        assert cancel["blocking"] and cancel["method"] == "action_cancel"
+        assert cancel["reason_code"] == "RENTAL_PAYMENT_OBLIGATIONS_ACTIVE" and cancel["message"]
         print("APPROVAL_CHECK=rental_cancel_contract_matches_active_obligation")
         request.action_cancel()
         source.invalidate_recordset()
-        contract = service.describe_record(source)
-        cancel = next(row for row in contract["availableActions"] if row["key"] == "cancel")
-        assert cancel["enabled"] is True and not cancel["reason_code"]
+        cancel = source.cancel_action_guidance
+        assert not cancel["blocking"] and not cancel["reason_code"]
         source.action_cancel()
         assert source.state == "cancel"
         print("APPROVAL_CHECK=rental_cancel_contract_recovers_after_release")
@@ -3448,10 +3439,8 @@ def _safety_approval_checks(project, group, created):
         required = document()
         required.action_submit()
         assert required.state == "submitted" and required.review_ids
-        contract = env["sc.workflow.contract.service"].describe_record(required)
-        assert contract["approvalPhase"] in ("waiting", "pending")
-        assert next(row for row in contract["actions"] if row["key"] == "approve")["method"] == "validate_tier"
-        assert not any(row["key"] == "submit" for row in contract["availableActions"])
+        assert required.validation_status in ("waiting", "pending")
+        assert "validate_tier" in _native_form_methods(required)
         print("APPROVAL_CHECK=%s_pending_contract_uses_real_review" % model)
         policy.write({"approval_required": False})
         denied(required.action_submit)
@@ -3544,10 +3533,8 @@ def _subcontract_approval_checks(project, group, created):
         parent = "plan_id" if model.endswith("plan") else "request_id"
         denied(lambda: env[model + ".line"].sudo().with_context(**{"default_" + parent: required.id}).create({"work_scope": "Unauthorized extra", "estimated_amount": 1000}))
 
-        contract = env["sc.workflow.contract.service"].describe_record(required)
-        assert contract["approvalPhase"] in ("waiting", "pending")
-        assert next(row for row in contract["actions"] if row["key"] == "approve")["method"] == "validate_tier"
-        assert not any(row["key"] == "submit" for row in contract["availableActions"])
+        assert required.validation_status in ("waiting", "pending")
+        assert "validate_tier" in _native_form_methods(required)
         print("APPROVAL_CHECK=%s_pending_contract_uses_real_review" % model)
         policy.write({"approval_required": False})
         denied(required.action_submit)
@@ -3645,10 +3632,8 @@ def _subcontract_settlement_approval_checks(project, group, created):
         parent = "settlement_id"
         denied(lambda: env[model + ".line"].sudo().with_context(**{"default_" + parent: required.id}).create({"work_scope": "Unauthorized extra", "unit_price": 1000}))
 
-        contract = env["sc.workflow.contract.service"].describe_record(required)
-        assert contract["approvalPhase"] in ("waiting", "pending")
-        assert next(row for row in contract["actions"] if row["key"] == "approve")["method"] == "validate_tier"
-        assert not any(row["key"] == "submit" for row in contract["availableActions"])
+        assert required.validation_status in ("waiting", "pending")
+        assert "validate_tier" in _native_form_methods(required)
         print("APPROVAL_CHECK=%s_pending_contract_uses_real_review" % model)
         denied(required.action_confirm)
         policy.write({"approval_required": False})
@@ -3812,10 +3797,7 @@ def _expense_finance_execution_checks(group, created):
     configured.action_submit()
     assert configured.state == "submit" and configured.review_ids and configured.validation_status in ("waiting", "pending")
     configured_domain = [("source_model", "=", model), ("source_res_id", "=", configured.id)]
-    service = env["sc.workflow.contract.service"]
-    pending_contract = service.describe_record(configured)
-    assert pending_contract["editability"] == "readonly"
-    assert not any(row["key"] == "complete" for row in pending_contract["availableActions"])
+    assert not configured.sc_approval_form_editable
     for attempt in (configured.action_done, lambda: configured.write({"amount": 101.0})):
         denied = False
         try:
@@ -3828,9 +3810,8 @@ def _expense_finance_execution_checks(group, created):
     _approve_existing_reviews(configured)
     assert configured.state == "approved" and configured.validation_status == "validated"
     assert all(review.status == "approved" for review in configured.review_ids)
-    approved_contract = service.describe_record(configured)
-    assert approved_contract["editability"] == "readonly"
-    assert any(row["key"] == "complete" and row["enabled"] for row in approved_contract["availableActions"])
+    assert not configured.sc_approval_form_editable
+    assert not configured.finish_action_guidance["blocking"]
     assert not Ledger.search_count(configured_domain)
     print("APPROVAL_CHECK=expense_finance_real_approval_enables_explicit_execution")
     configured.action_done()
@@ -3841,7 +3822,6 @@ def _expense_finance_execution_checks(group, created):
     assert configured_ledger.amount == 100.0 and configured_ledger.direction == ("in" if configured.direction == "inflow" else "out")
     assert configured_ledger != ledger
     created.append((configured_ledger._name, configured_ledger.id))
-    assert not any(row["key"] == "complete" for row in service.describe_record(configured)["availableActions"])
     print("APPROVAL_CHECK=expense_finance_configured_completion_posts_unique_ledger")
 
 
@@ -3854,9 +3834,8 @@ def _expense_readiness_checks(project, partner, created):
     created.append((claim._name, claim.id))
     _attach(claim, "expense-readiness-anchor")
     def denied_submission(record, code):
-        gates = env["sc.workflow.contract.service"].describe_record(record)["evidenceGate"]
-        gate = next((row for row in gates if row["reasonCode"] == code), None)
-        assert gate and gate["blocking"], (code, gates)
+        gate = record.submit_action_guidance
+        assert gate["reason_code"] == code and gate["blocking"], (code, gate)
         denied = False
         try:
             with env.cr.savepoint(): record.action_submit()
@@ -4003,8 +3982,8 @@ def _expense_create_request_checks():
         assert rec.company_id == finance.company_id and rec.amount == source.amount and rec.financial_flow == "cash_out"
         print("APPROVAL_CHECK=expense_browser_payload_created_with_finance_scope")
         assert category.attachment_policy == "required", "current captured case requires an attachment"
-        contract_before = user_env["sc.workflow.contract.service"].describe_record(rec)
-        attachment_gate = next(gate for gate in contract_before["evidenceGate"] if gate["reasonCode"] == "EXPENSE_ATTACHMENT_REQUIRED")
+        attachment_gate = rec.submit_action_guidance
+        assert attachment_gate["reason_code"] == "EXPENSE_ATTACHMENT_REQUIRED" and attachment_gate["blocking"]
         denied = False
         try:
             with user_env.cr.savepoint():
@@ -4020,8 +3999,7 @@ def _expense_create_request_checks():
         attachment_ids = rec.attachment_ids.ids
         rec.action_submit()
         assert rec.state in ("submit", "approved"), (rec.state, rec.validation_status)
-        contract = user_env["sc.workflow.contract.service"].describe_record(rec)
-        assert contract["editability"] in ("readonly", "locked"), contract
+        assert not rec.sc_approval_form_editable
         assert source.read(source_fields) == before and user_env["payment.ledger"].search(ledger_domain).ids == ledger_before
         print("APPROVAL_CHECK=expense_browser_payload_submit_projects_readonly_without_payment")
         print("EXPENSE_CREATE_PROBE_IDENTITY=" + json.dumps({"report_sha256": probe["report_sha256"], "uid": finance.id,

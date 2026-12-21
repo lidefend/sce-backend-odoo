@@ -6850,6 +6850,12 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                 action_guidance.project_native_action_guidance(contract, lambda _: fact)
         with self.assertRaisesRegex(PermissionError, "field denied"):
             action_guidance.project_native_action_guidance(deepcopy(base), lambda _: (_ for _ in ()).throw(PermissionError("field denied")))
+        unauthorized = deepcopy(base)
+        unauthorized["actionContract"]["actionRuleList"][0]["authorizationAllowed"] = False
+        self.assertEqual(action_guidance.project_native_action_guidance(
+            unauthorized, lambda _: self.fail("unauthorized action must not read its guidance")),
+            unauthorized,
+        )
         base["statusContract"]["globalStatus"]["effectiveRenderProfile"] = "create"
         action_guidance.project_native_action_guidance(base, lambda _: self.fail("create is explicitly outside binding profiles"))
 
@@ -6864,6 +6870,10 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             contract["pageInfo"]["viewType"] = view_type
             self.assertEqual(action_guidance.project_native_action_guidance(
                 contract, lambda _: self.fail("collection must not read a record fact")), base | {"pageInfo": contract["pageInfo"]})
+        self.assertEqual(action_guidance.project_native_action_guidance(
+            deepcopy(base), lambda _: self.fail("readonly create must not read a record fact"),
+            creating=True,
+        ), base)
         for view_type in ("form", None):
             contract = deepcopy(base)
             contract["pageInfo"]["viewType"] = view_type
