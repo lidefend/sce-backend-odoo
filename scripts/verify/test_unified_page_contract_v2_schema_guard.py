@@ -24,93 +24,6 @@ from unified_page_contract_v2_schema_guard import (
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = ROOT / "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
 
-VALID_ACTION_SEMANTICS = {
-    "kind": "business",
-    "purpose": "complete",
-    "executor": "contract.action",
-    "origin": "workflow.contract.service",
-}
-VALID_CREATE_CATALOG = {
-    "source": {
-        "kind": "sc_backend_workflow_action_catalog",
-        "projection_only": True,
-    },
-    "model": "payment.request",
-    "availabilityScope": "declaration_only",
-    "actions": [
-        {
-            "key": "done",
-            "method": "action_done",
-            "intent": "server.object",
-            "kind": "transition",
-            "action_semantics": VALID_ACTION_SEMANTICS,
-        },
-        {
-            "key": "save_draft",
-            "method": None,
-            "intent": "data.write",
-            "kind": "save",
-        },
-    ],
-    "submissionRequirements": [],
-}
-VALID_RECORD_CONTRACT = {
-    "source": {
-        "kind": "sc_backend_workflow_contract",
-        "authorities": ["odoo_model_state", "business_model_methods"],
-        "projection_only": True,
-        "rebuildable": True,
-        "runtime_carrier": "sc.workflow.contract.service",
-    },
-    "model": "payment.request",
-    "record_id": 101,
-    "availabilityScope": "record",
-    "stateField": "state",
-    "rawState": "approved",
-    "businessPhase": "approved",
-    "approvalPhase": "approved",
-    "editability": "readonly",
-    "statusbar": {
-        "field": "state",
-        "current": "approved",
-        "states": [
-            {"value": "approved", "label": "已批准"},
-            {"value": "done", "label": "已完成"},
-        ],
-        "readonly": True,
-        "source": "workflowContract",
-    },
-    "evidenceGate": [
-        {
-            "reasonCode": "PAYMENT_EXECUTION_REQUIRED",
-            "message": "付款申请必须通过专业付款登记完成实付。",
-            "actionKeys": ["done"],
-            "blocking": True,
-            "severity": "block",
-        }
-    ],
-    "submissionRequirements": [],
-    "actions": VALID_CREATE_CATALOG["actions"],
-    "availableActions": [
-        {
-            "key": "done",
-            "label": "完成",
-            "intent": "server.object",
-            "kind": "transition",
-            "action_semantics": VALID_ACTION_SEMANTICS,
-            "method": "action_done",
-            "enabled": False,
-            "reason_code": "PAYMENT_EXECUTION_REQUIRED",
-            "blocked_message": "付款申请必须通过专业付款登记完成实付。",
-            "target": {
-                "model": "payment.request",
-                "id": 101,
-                "method": "action_done",
-            },
-        }
-    ],
-}
-
 VALID_COLLABORATION = {
     "user_search_intent": "collaboration.users.search",
     "chatter": {
@@ -204,14 +117,6 @@ VALID_COLLABORATION = {
 }
 
 
-def workflow_validator() -> Draft202012Validator:
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-    return Draft202012Validator({
-        "$ref": "#/properties/workflowContract",
-        "properties": schema["properties"],
-        "$defs": schema["$defs"],
-    })
-
 def collaboration_validator() -> Draft202012Validator:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     return Draft202012Validator({
@@ -266,28 +171,28 @@ class BusinessPurposeDerivationTest(unittest.TestCase):
         self.assertIn("noticeContract", OPTIONAL_TOP_LEVEL_KEYS)
         self.assertIn("noticeContract", TOP_LEVEL_PROPERTIES)
 
-    def test_create_and_record_contract_shapes_are_schema_valid(self) -> None:
-        validator = workflow_validator()
-        for label, payload in (
-            ("create", VALID_CREATE_CATALOG),
-            ("record", VALID_RECORD_CONTRACT),
-        ):
-            with self.subTest(shape=label):
-                self.assertEqual(list(validator.iter_errors(payload)), [])
-
-    def test_create_catalog_cannot_claim_record_execution_authority(self) -> None:
-        validator = workflow_validator()
-        invalid = copy.deepcopy(VALID_CREATE_CATALOG)
-        invalid["record_id"] = 101
-        invalid["availableActions"] = []
-        self.assertTrue(list(validator.iter_errors(invalid)))
-
-    def test_disabled_action_requires_reason_and_message(self) -> None:
-        validator = workflow_validator()
-        invalid = copy.deepcopy(VALID_RECORD_CONTRACT)
-        invalid["availableActions"][0]["reason_code"] = ""
-        invalid["availableActions"][0]["blocked_message"] = ""
-        self.assertTrue(list(validator.iter_errors(invalid)))
+    def test_native_action_submission_requirements_are_wire_facts(self) -> None:
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        self.assertNotIn("workflowContract", schema["properties"])
+        validator = Draft202012Validator({
+            "$ref": "#/$defs/actionPresentation",
+            "$defs": schema["$defs"],
+        })
+        presentation = {
+            "tier": "primary",
+            "submission_requirements": [{
+                "kind": "relation_required",
+                "field": "attachment_ids",
+                "requiredWhen": {"field": "submission_attachment_policy", "equals": "required"},
+                "pendingSource": "native_attachment",
+                "reasonCode": "EXPENSE_ATTACHMENT_REQUIRED",
+                "message": "请上传附件。",
+            }],
+        }
+        self.assertEqual(list(validator.iter_errors(presentation)), [])
+        self.assertFalse(validator.is_valid({**presentation, "action_guidance": {"field": "guidance"}}))
+        presentation["submission_requirements"][0].pop("requiredWhen")
+        self.assertFalse(validator.is_valid(presentation))
 
     def test_collaboration_contract_is_closed_and_valid(self) -> None:
         validator = collaboration_validator()

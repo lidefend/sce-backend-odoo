@@ -42,6 +42,7 @@ export type ContractAction = {
   enabled: boolean;
   authorizationAllowed?: boolean;
   requiresSavedRecord?: boolean;
+  canExecuteAfterSave?: boolean;
   hint: string;
   intent: string;
   semantic: string;

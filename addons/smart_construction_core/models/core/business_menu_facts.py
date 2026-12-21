@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from odoo import _, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.core.published_record_navigation import published_form_record_target
 
@@ -11,6 +11,7 @@ class ScBusinessFactMixin(models.AbstractModel):
     _order = "business_date desc, id desc"
     _sc_scope_fact_type_changes = False
     _sc_native_fact_lifecycle = False
+    _sc_require_draft_creation = False
 
     name = fields.Char(string="名称", required=True, default="新建", tracking=True)
     document_no = fields.Char(string="业务编号", copy=False, readonly=True, index=True)
@@ -94,6 +95,18 @@ class ScBusinessFactMixin(models.AbstractModel):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if self._sc_native_fact_lifecycle or self._sc_require_draft_creation:
+            default_state = self.default_get(["state"]).get("state", "draft")
+            for vals in vals_list:
+                if vals.get("state", default_state) == "draft":
+                    continue
+                managed_import = (
+                    self.env.su and self.env.uid == SUPERUSER_ID
+                    and bool(vals.get("legacy_source_table") and vals.get("legacy_source_id"))
+                    and {"legacy_source_table", "legacy_source_id"}.issubset(self._fields)
+                )
+                if not managed_import:
+                    raise UserError(_("新建单据必须从草稿开始。"))
         type_labels = dict(self._selection_fact_type())
         for vals in vals_list:
             fact_type = vals.get("fact_type") or self.env.context.get("default_fact_type")
@@ -216,6 +229,7 @@ class ScDashboardCockpitFact(models.Model):
 
 class ScWorkbenchItem(models.Model):
     _name = "sc.workbench.item"
+    _sc_require_draft_creation = True
     _description = "工作台事项"
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin"]
     _sc_readonly_navigation_button_methods = {"action_open_source"}

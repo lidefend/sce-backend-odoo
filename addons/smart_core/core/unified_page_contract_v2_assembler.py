@@ -5779,50 +5779,37 @@ def _declared_action_input_contract(row: dict[str, Any]) -> dict[str, Any]:
     if requires_reason and "reason" not in required_params:
         required_params.append("reason")
     reason_input = _dict(presentation.get("reason_input") or presentation.get("reasonInput"))
-    if not required_params and not requires_reason and not reason_input:
-        return {}
+    submission_requirements = _list(presentation.get("submission_requirements"))
     return {
-        "required_params": sorted(set(required_params)),
-        "requires_reason": requires_reason,
+        **({"required_params": sorted(set(required_params))} if required_params else {}),
+        **({"requires_reason": True} if requires_reason else {}),
         **({"reason_input": deepcopy(reason_input)} if reason_input else {}),
+        **({"submission_requirements": deepcopy(submission_requirements)} if submission_requirements else {}),
     }
 
 
 def _merge_declared_action_inputs(current: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
-    current_input = _dict(current.get("reason_input"))
-    incoming_input = _dict(incoming.get("reason_input"))
-    reason_input = (
-        deepcopy(current_input)
-        if current_input and current_input == incoming_input
-        else {}
-    )
-    required_params = sorted(set(_list(current.get("required_params"))) | set(_list(incoming.get("required_params"))))
-    if current.get("requires_reason") is True or incoming.get("requires_reason") is True:
-        if "reason" not in required_params:
-            required_params.append("reason")
-        required_params = sorted(set(required_params))
-    return {
-        "required_params": required_params,
-        "requires_reason": current.get("requires_reason") is True or incoming.get("requires_reason") is True,
-        **({"reason_input": reason_input} if reason_input else {}),
-    }
+    merged = deepcopy(current)
+    for key, value in incoming.items():
+        if key in merged and merged[key] != value:
+            raise ValueError(f"NATIVE_ACTION_INPUT_CONFLICT:{key}")
+        merged[key] = deepcopy(value)
+    return merged
 
 
 def _bind_declared_action_input_contract(rule: dict[str, Any], declaration: dict[str, Any]) -> None:
-    required_params = sorted(
-        set(_list(rule.get("required_params")) or _list(rule.get("requiredParams")))
-        | set(_list(declaration.get("required_params")))
-    )
+    required_params = _list(declaration.get("required_params"))
     if required_params:
-        rule["required_params"] = required_params
+        rule["required_params"] = list(required_params)
+    presentation_fields = {
+        key: deepcopy(declaration[key])
+        for key in ("requires_reason", "reason_input", "submission_requirements")
+        if key in declaration
+    }
+    if presentation_fields:
+        rule["presentation"] = {**_dict(rule.get("presentation")), **presentation_fields}
     if declaration.get("requires_reason") is True:
         rule["requires_reason"] = True
-        presentation = deepcopy(_dict(rule.get("presentation")))
-        presentation["requires_reason"] = True
-        reason_input = _dict(declaration.get("reason_input"))
-        if reason_input:
-            presentation["reason_input"] = deepcopy(reason_input)
-        rule["presentation"] = presentation
 
 
 def _action_backend_identity(rule: dict[str, Any]) -> str:
@@ -6292,6 +6279,10 @@ def _merge_action_rules_by_backend_identity(contract: dict[str, Any]) -> None:
             }
         if not _dict(current.get("refreshPolicy")) and _dict(row.get("refreshPolicy")):
             current["refreshPolicy"] = deepcopy(row.get("refreshPolicy"))
+        declared_inputs = _merge_declared_action_inputs(
+            _declared_action_input_contract(current),
+            _declared_action_input_contract(row),
+        )
         native_guidance = _dict(current.get("presentation")).get("action_guidance")
         incoming_guidance = _dict(row.get("presentation")).get("action_guidance")
         if native_guidance is not None and incoming_guidance is not None and native_guidance != incoming_guidance:
@@ -6309,6 +6300,7 @@ def _merge_action_rules_by_backend_identity(contract: dict[str, Any]) -> None:
             current["presentationPriority"] = _action_presentation_priority(row)
         elif not _dict(current.get("presentation")) and _dict(row.get("presentation")):
             current["presentation"] = deepcopy(row.get("presentation"))
+        _bind_declared_action_input_contract(current, declared_inputs)
         if declared_guidance is not None:
             current.setdefault("presentation", {})["action_guidance"] = deepcopy(declared_guidance)
         if not _text(current.get("reasonCode")) and _text(row.get("reasonCode")):
@@ -6664,6 +6656,10 @@ def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id:
         button_type = _text(button.get("type") or button.get("buttonType"), "object").lower()
         runtime_business = runtime_business_by_button.get((button_type, button_name)) if button_name else None
         if runtime_business is not None and runtime_business is not row:
+            _bind_declared_action_input_contract(row, _merge_declared_action_inputs(
+                _declared_action_input_contract(row),
+                _declared_action_input_contract(runtime_business),
+            ))
             for field_name in (
                 "businessAvailable", "authorizationAllowed", "entitlementEvaluated",
                 "allowed", "enabled", "disabled",

@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v304"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v305"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1812,6 +1812,10 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         from ..core.node_component_capabilities import validate_component_capabilities
         validate_component_capabilities(contract_v2, params)
+        for action_rule in contract_v2.get("actionContract", {}).get("actionRuleList", []):
+            presentation = action_rule.get("presentation")
+            if isinstance(presentation, dict):
+                presentation.pop("action_guidance", None)
         contract_v2 = trim_unified_page_contract_v2(
             contract_v2,
             client_type=client_type,

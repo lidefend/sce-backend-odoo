@@ -67,7 +67,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
         },
       ),
     }).map((action: ContractAction) => route.query.preview_token
-      ? { ...action, enabled: false, hint: '未发布配置预览不执行业务动作' } : action);
+      ? { ...action, enabled: false, canExecuteAfterSave: false, hint: '未发布配置预览不执行业务动作' } : action);
   });
 
   const headerActions = computed(() => contractActions.value.filter((item) => item.level === 'header' || item.level === 'toolbar'));

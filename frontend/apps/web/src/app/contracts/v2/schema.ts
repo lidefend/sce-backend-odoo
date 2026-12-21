@@ -4506,7 +4506,7 @@ export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
   const issues: DecodeIssue[] = [];
   rejectUnknownKeys(root, [
     'pageInfo', 'sceneEnvelope', 'layoutContract', 'statusContract', 'actionContract', 'dataContract', 'runtimeContract',
-    'formStructureContract', 'searchContract', 'nativeActionContract', 'workflowContract', 'fieldOwnership', 'pageComposition', 'meta',
+    'formStructureContract', 'searchContract', 'nativeActionContract', 'fieldOwnership', 'pageComposition', 'meta',
     'noticeContract', 'createInitialization',
   ], '$', issues);
   const pageInfo = decodePageInfo(requiredRecord(root, 'pageInfo', '$', issues), issues);
@@ -4528,7 +4528,6 @@ export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
   );
   const searchContract = decodeSearchContract(root.searchContract, issues);
   const nativeActionContract = decodeNativeActionContract(root.nativeActionContract, issues);
-  const workflowContract = optionalRecord(root, 'workflowContract', '$', issues);
   const fieldOwnership = decodeFieldOwnership(root.fieldOwnership, issues);
   const pageComposition = decodePageComposition(root.pageComposition, issues);
   const noticeContract = decodeNoticeContract(root.noticeContract, issues);
@@ -4565,7 +4564,6 @@ export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
     ...(formStructureContract ? { formStructureContract } : {}),
     ...(searchContract ? { searchContract } : {}),
     ...(nativeActionContract ? { nativeActionContract } : {}),
-    ...(workflowContract ? { workflowContract } : {}),
     ...(fieldOwnership ? { fieldOwnership } : {}),
     ...(pageComposition ? { pageComposition } : {}),
     ...(noticeContract ? { noticeContract } : {}),

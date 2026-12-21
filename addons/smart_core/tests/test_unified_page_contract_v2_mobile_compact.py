@@ -1785,6 +1785,29 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(merged["actionSemantics"], {"conflict": True})
         self.assertEqual(merged["button"]["name"], "action_submit")
 
+    def test_native_and_runtime_action_merge_preserves_agreed_input(self):
+        button = {"type": "object", "name": "action_reject"}
+        reason_input = {"title": "驳回", "label": "原因"}
+        native = {"actionId": "native.reject", "actionKey": "native.reject", "button": button,
+                  "presentation": {"tier": "primary"}}
+        runtime = {"actionId": "runtime.reject", "actionKey": "runtime.reject", "button": button,
+                   "required_params": ["reason"], "presentation": {"reason_input": reason_input}}
+        for rows in ((native, runtime), (runtime, native), (runtime, runtime)):
+            with self.subTest(rows=rows):
+                contract = {"actionContract": {"actionRuleList": deepcopy(list(rows))}}
+                assembler._merge_action_rules_by_backend_identity(contract)
+                merged, = contract["actionContract"]["actionRuleList"]
+                self.assertEqual(merged["required_params"], ["reason"])
+                self.assertTrue(merged["requires_reason"])
+                self.assertEqual(merged["presentation"]["reason_input"], reason_input)
+        for conflict in (
+            {"required_params": ["note"], "presentation": {}},
+            {"presentation": {"reason_input": {"title": "Different reason"}}},
+        ):
+            contract = {"actionContract": {"actionRuleList": [deepcopy(runtime), {**runtime, **conflict}]}}
+            with self.assertRaisesRegex(ValueError, "NATIVE_ACTION_INPUT_CONFLICT"):
+                assembler._merge_action_rules_by_backend_identity(contract)
+
     def test_runtime_visibility_booleans_normalize_without_native_counterpart(self):
         for visible in (True, False):
             with self.subTest(visible=visible):

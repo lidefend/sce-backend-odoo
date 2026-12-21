@@ -59,10 +59,14 @@ def load_methods():
     names = {'_route_submitted_approval', '_complete_payment_approval',
              '_check_approval_state_transition', 'action_approval_decision',
              'action_approve', 'action_set_approved', 'action_on_tier_approved',
-             'action_approval_reject', 'action_on_tier_rejected', 'action_cancel'}
+             'action_approval_reject', 'action_on_tier_rejected', 'action_cancel',
+             '_payment_action_source_states', '_payment_review_status',
+             '_has_payment_review_action_access', '_workflow_business_blockers'}
     tree = ast.parse(MODEL.read_text())
     methods = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in names]
     assert len(methods) == len(names)
+    for method in methods:
+        method.decorator_list = []
     exec(compile(ast.Module(body=methods, type_ignores=[]), str(MODEL), 'exec'), namespace)
     for name in ('_start_submission_review', '_approve_submission_review', '_assert_submission_approved',
                  '_reject_submission_review', 'ensure_handling_ready'):
@@ -3762,7 +3766,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                      and any(getattr(t, 'id', None) == '_ACTION_SPECS' for t in n.targets))
         spec = next(row for row in ast.literal_eval(value) if row['key'] == 'approve')
         self.assertEqual(spec['method'], 'action_approval_decision')
-        self.assertEqual(spec['transition_target'], 'rejected')
+        self.assertEqual(self.record()._payment_action_source_states('approve'), ('approve', 'submit'))
+        self.assertNotIn('transition_target', spec)
         self.assertNotIn('allowed_states', spec)
 
     def test_native_cancellation_remains_a_form_action(self):
@@ -3813,6 +3818,15 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
     def test_producer_refuses_manual_approval_without_review_instance(self):
         rec = self.record(required=False)
         self.assertEqual(self.producer()._evaluate_prerequisites(rec, 'approve'), (False, 'FAILED'))
+
+    def test_payment_and_receipt_completion_use_model_blockers(self):
+        for request_type, code in (('pay', 'PAYMENT_EXECUTION_REQUIRED'),
+                                   ('receive', 'RECEIPT_EXECUTION_REQUIRED')):
+            rec = self.record(state='approved', status='validated')
+            rec.type = request_type
+            rec.sudo = lambda: rec
+            rec._payment_amount_feedback_message = lambda code, text: text
+            self.assertEqual(self.producer()._evaluate_prerequisites(rec, 'done'), (False, code))
 
     def test_producer_requires_current_step_reviewer(self):
         rec = self.record(reviews=['tier'], status='pending')

@@ -500,7 +500,7 @@ def validate(
         if not isinstance(spec, dict):
             continue
         method = str(spec.get("method") or "").strip()
-        if not method or not spec.get("transition_target"):
+        if not method:
             continue
         checked_specs += 1
         purpose = declared_purpose(spec.get("action_semantics"))
@@ -579,7 +579,7 @@ def validate_authorization_binding(
             continue
         key = str(spec.get("key") or "").strip()
         method = str(spec.get("method") or "").strip()
-        if not key or not method or not spec.get("transition_target"):
+        if not key or not method:
             continue
         offered.append(key)
         if key not in verdict:

@@ -11,6 +11,7 @@ class ScDocumentAdminDocument(models.Model):
     _order = "business_date desc, id desc"
     _check_company_auto = True
     _sc_scope_fact_type_changes = True
+    _sc_require_draft_creation = True
 
     company_id = fields.Many2one(
         "res.company", string="所属公司", readonly=True, index=True, ondelete="restrict",

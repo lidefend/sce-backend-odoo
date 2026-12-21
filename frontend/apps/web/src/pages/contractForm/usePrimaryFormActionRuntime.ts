@@ -28,6 +28,7 @@ export function usePrimaryFormActionRuntime(params: {
   navigateCreatedRecord?: (id: number, policy?: ContractAction['refreshPolicy'], recovery?: 'submit', feedback?: { result: unknown; owner: ActionFeedbackOwner }) => Promise<unknown>;
   primaryCreateFooterAction: () => ContractAction | null;
   primarySubmitAction: () => ContractAction | null;
+  resolveSavedRecordAction?: (id: number, original: ContractAction) => Promise<ContractAction | null>;
   recordId: Ref<number>;
   reload: () => Promise<void>;
   routeMenuId: () => unknown;
@@ -155,7 +156,7 @@ export function usePrimaryFormActionRuntime(params: {
       }
       if (!action.enabled || params.validateSubmissionRequirements?.(action) === false) return;
       const owner = params.beginActionFeedback?.();
-      const actionParams = await preparePrimaryAction(action, owner);
+      const actionParams = footerAction ? {} : await preparePrimaryAction(action, owner);
       if (actionParams === null || owner?.owns() === false || params.busyKind.value) return;
       let submittedRecordId = params.recordId.value;
       if (footerAction) {
@@ -179,7 +180,29 @@ export function usePrimaryFormActionRuntime(params: {
         });
         return;
       }
-      await submitPreparedAction(action, submittedRecordId, actionParams, Boolean(footerAction), owner);
+      if (!footerAction) {
+        await submitPreparedAction(action, submittedRecordId, actionParams, false, owner);
+        return;
+      }
+      let savedAction: ContractAction | null = null;
+      try {
+        savedAction = await params.resolveSavedRecordAction?.(submittedRecordId, action) ?? null;
+      } catch {
+        // Preserve the saved record even if its action contract cannot be read.
+      }
+      if (owner?.owns() === false) return;
+      const savedParams = savedAction?.enabled && params.validateSubmissionRequirements?.(savedAction) !== false
+        ? await preparePrimaryAction(savedAction, owner) : null;
+      if (savedAction && savedParams !== null) {
+        await submitPreparedAction(savedAction, submittedRecordId, savedParams, true, owner);
+      } else if (owner?.owns() !== false) {
+        params.submissionFeedback.value = {
+          kind: 'warn',
+          message: savedAction?.hint || '记录已保存，当前未执行后续操作。',
+        };
+        const navigated = await params.navigateCreatedRecord?.(submittedRecordId, action.refreshPolicy, 'submit');
+        if (navigated === true) params.completeCreatedActivity?.();
+      }
     } finally {
       running = false;
     }

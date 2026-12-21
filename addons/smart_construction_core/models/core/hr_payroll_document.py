@@ -183,13 +183,13 @@ class ScHrPayrollDocument(models.Model):
             is_legacy = bool(
                 values.get("legacy_source_table") or values.get("legacy_source_id")
             )
-            if not is_salary:
-                continue
             maintenance_import = is_legacy and self.env.su and self.env.uid == SUPERUSER_ID
             state = values.get("state", defaults.get("state", "draft"))
-            paid_amount = values.get("paid_amount", defaults.get("paid_amount", 0))
             if not maintenance_import and state != "draft":
-                raise UserError(_("新建薪资核算单必须从草稿开始。"))
+                raise UserError(_("新建薪酬单据必须从草稿开始。"))
+            if not is_salary:
+                continue
+            paid_amount = values.get("paid_amount", defaults.get("paid_amount", 0))
             if not maintenance_import and paid_amount:
                 raise UserError(_("新建薪资已付款金额必须由薪资发放登记形成。"))
             if not maintenance_import and any(
@@ -464,27 +464,16 @@ class ScHrPayrollDocument(models.Model):
             and (salary_records or any(record.state != vals["state"] for record in self))
         ):
             raise UserError(_("薪酬单据状态必须通过正式办理动作变更。"))
-        immutable_after_done = {
-            "fact_type",
-            "project_id",
-            "employee_user_id",
-            "employee_name",
-            "period_year",
-            "period_month",
-            "currency_id",
-            "gross_amount",
-            "deduction_amount",
-            "net_salary",
-        }
-        if immutable_after_done.intersection(vals) and salary_records.filtered(
-            lambda record: record.state == "done"
+        summary_fields = {"paid_amount", "payment_opening_amount", "payment_detail_initialized"}
+        summary_sync = (
+            self.env.context.get("sc_salary_payment_summary_sync") is _SALARY_PAYMENT_SUMMARY_TOKEN
+            and vals.keys() <= summary_fields
+        )
+        if vals and vals.keys() not in ({"active"}, {"state"}) and not summary_sync and any(
+            record.state in ("done", "cancel") for record in self
         ):
-            raise UserError(_("已完成的薪资核算核心数据不能直接修改。"))
-        if (
-            {"paid_amount", "payment_opening_amount", "payment_detail_initialized"}.intersection(vals)
-            and self.env.context.get("sc_salary_payment_summary_sync") is not _SALARY_PAYMENT_SUMMARY_TOKEN
-            and salary_records
-        ):
+            raise UserError(_("已取消或已完成的薪酬单据不能修改内容。"))
+        if summary_fields.intersection(vals) and not summary_sync and salary_records:
             raise UserError(_("项目薪资已付款金额必须由薪资发放登记汇总，不能直接修改。"))
         return super().write(vals)
 

@@ -144,7 +144,10 @@ class TestScenarioDirectInitialization(
         menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
         model = self.env["sc.workbench.item"]
         with self.env.cr.savepoint() as workbench_fixture:
-            item = model.create({"name": "工作台事项生命周期验证", "fact_type": "my_todo"})
+            values = {"name": "工作台事项生命周期验证", "fact_type": "my_todo"}
+            with self.assertRaisesRegex(UserError, "必须从草稿开始"):
+                model.with_context(default_state="done").create(values.copy())
+            item = model.create(values)
             for transition, state, denied in (
                 (None, "draft", item.action_reset_draft),
                 (item.action_submit, "in_progress", item.action_submit),
@@ -209,6 +212,8 @@ class TestScenarioDirectInitialization(
                 }),
             ):
                 menu = self.env.ref(f"smart_construction_core.{menu_xmlid}")
+                with self.assertRaisesRegex(UserError, "必须从草稿开始"):
+                    model.create({"name": "不能直接完成的资料证照", **facts, "state": "done"})
                 item = model.create({"name": "资料证照原生办理验证", **facts})
                 self.assertEqual(item.company_id, self.env.company)
                 records |= item
@@ -420,10 +425,14 @@ class TestScenarioDirectInitialization(
                 })
 
             actor = company_user("native-payroll-contributions", "group_sc_cap_config_admin")
-            item = model.with_user(actor).with_context(allowed_company_ids=company.ids).create({
+            contributions = model.with_user(actor).with_context(allowed_company_ids=company.ids)
+            values = {
                 "name": "公积金原生办理验证", "fact_type": "provident_fund_registration",
                 "provident_fund_base": 2000, "company_amount": 100, "individual_amount": 100,
-            })
+            }
+            with self.assertRaisesRegex(UserError, "必须从草稿开始"):
+                contributions.create({**values, "state": "done"})
+            item = contributions.create(values)
             with self.assertRaisesRegex(UserError, "只有办理中"):
                 item.action_done()
             with self.assertRaisesRegex(UserError, "正式办理动作"):
@@ -443,6 +452,14 @@ class TestScenarioDirectInitialization(
                 self._assert_native_fact_lifecycle_form(
                     item, menu, state, editable_field="name", expected_actions=expected, user=actor,
                 )
+                if state in ("cancel", "done"):
+                    with self.assertRaisesRegex(UserError, "不能修改内容"):
+                        item.write({"company_amount": 999})
+                    self.assertEqual(item.company_amount, 100)
+                    item.write({"active": False})
+                    self.assertFalse(item.active)
+                    item.write({"active": True})
+                    self.assertTrue(item.active)
             self._assert_project_salary_payment(company, company_user)
             fixture.rollback()
         self.assertFalse(item.exists())
@@ -742,6 +759,22 @@ class TestScenarioDirectInitialization(
             self.assertFalse(assigned.sc_approval_form_editable)
             fixture.rollback()
 
+    def _assert_payment_reject_action_inputs(self):
+        from .test_approval_contract_closure import TestApprovalContractClosure
+
+        with self.env.cr.savepoint() as fixture:
+            company = self.env["res.company"].create({"name": "付款审批输入验证"})
+            TestApprovalContractClosure.register_business_company(company, tenant_key="payment-reject-input")
+            case = TestApprovalContractClosure(
+                "test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
+            )
+            case.env = self.env["payment.request"].with_company(company).with_context(
+                allowed_company_ids=company.ids,
+            ).env
+            case._prepare_approval_fixture(case)
+            case.test_payment_reject_consumes_the_declared_reason_before_and_at_execution()
+            fixture.rollback()
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -761,6 +794,7 @@ class TestScenarioDirectInitialization(
         verified_native_views = self._assert_unpublished_native_fact_forms()
         self._assert_payroll_native_lifecycle()
         self._assert_approval_uses_actual_tier_review()
+        self._assert_payment_reject_action_inputs()
         verified_native_views.update(self._assert_native_issue_and_fund_operations())
 
         configuration_scope = json.loads(

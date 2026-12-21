@@ -730,6 +730,11 @@ const createdSubmitEvents: string[] = [];
 const createdSubmitRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { createdSubmitEvents.push('create'); return 902; },
+  resolveSavedRecordAction: async (id: number, original: typeof requirementAction) => {
+    assert.equal(id, 902);
+    createdSubmitEvents.push('revalidate');
+    return original;
+  },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async (request: { res_id: number }) => {
@@ -743,13 +748,18 @@ const createdSubmitRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await createdSubmitRuntime.runPrimaryFormAction();
-assert.deepEqual(createdSubmitEvents, ['create', 'submit', 'open-created', 'complete-created']);
+assert.deepEqual(createdSubmitEvents, ['create', 'revalidate', 'submit', 'open-created', 'complete-created']);
 console.log('[create-record-user-journey] created submit navigates generated identity PASS count=1');
 
 const navigatedCreateEvents: string[] = [];
 const navigatedCreateRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { navigatedCreateEvents.push('create'); return 904; },
+  resolveSavedRecordAction: async (id: number, original: typeof requirementAction) => {
+    assert.equal(id, 904);
+    navigatedCreateEvents.push('revalidate');
+    return original;
+  },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async () => { navigatedCreateEvents.push('submit'); return { result: { type: 'ir.actions.act_window', res_model: 'x.document', res_id: 904 } }; },
@@ -761,13 +771,18 @@ const navigatedCreateRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await navigatedCreateRuntime.runPrimaryFormAction();
-assert.deepEqual(navigatedCreateEvents, ['create', 'submit', 'action-navigation', 'complete-created']);
+assert.deepEqual(navigatedCreateEvents, ['create', 'revalidate', 'submit', 'action-navigation', 'complete-created']);
 console.log('[create-record-user-journey] created submit retires source after action navigation PASS count=1');
 
 const failedSubmitEvents: string[] = [];
 const failedCreatedSubmitRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { failedSubmitEvents.push('create'); return 903; },
+  resolveSavedRecordAction: async (id: number, original: typeof requirementAction) => {
+    assert.equal(id, 903);
+    failedSubmitEvents.push('revalidate');
+    return original;
+  },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async () => { failedSubmitEvents.push('submit-failed'); throw new Error('Temporary refusal'); },
@@ -777,8 +792,24 @@ const failedCreatedSubmitRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await failedCreatedSubmitRuntime.runPrimaryFormAction();
-assert.deepEqual(failedSubmitEvents, ['create', 'submit-failed', 'recover:903:submit', 'complete-created']);
+assert.deepEqual(failedSubmitEvents, ['create', 'revalidate', 'submit-failed', 'recover:903:submit', 'complete-created']);
 console.log('[create-record-user-journey] failed created submit preserves generated identity PASS count=1');
+
+const newlyDeniedEvents: string[] = [];
+const newlyDeniedRuntime = usePrimaryFormActionRuntime({
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true }),
+  saveRecord: async () => { newlyDeniedEvents.push('create'); return 905; },
+  resolveSavedRecordAction: async (id: number) => {
+    assert.equal(id, 905);
+    newlyDeniedEvents.push('revalidate');
+    return { ...requirementAction, enabled: false, hint: '当前业务条件未满足' };
+  },
+  executeButtonRequest: async () => { assert.fail('the saved record denied execution'); },
+  navigateCreatedRecord: async (id: number) => { newlyDeniedEvents.push(`recover:${id}`); return true; },
+  recordId: ref(0), busyKind: ref(null), submissionFeedback: ref(null),
+} as never);
+await newlyDeniedRuntime.runPrimaryFormAction();
+assert.deepEqual(newlyDeniedEvents, ['create', 'revalidate', 'recover:905']);
 
 for (const [dirty, owns, settlesAs, expected] of [
   [false, true, 'same', ['form']],

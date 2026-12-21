@@ -2238,6 +2238,34 @@ class PaymentRequest(models.Model):
             )
         )
 
+    @api.model
+    def _payment_action_source_states(self, action):
+        if action in ("approve", "reject"):
+            return ("approve", "submit")
+        return tuple(sorted(
+            source for source, targets in ScStateMachine.transitions("payment.request").items()
+            if action in targets
+        ))
+
+    def _payment_review_status(self, action):
+        self.ensure_one()
+        if self.state not in self._payment_action_source_states(action) or not self.review_ids:
+            return ""
+        if self.validation_status in ("waiting", "pending"):
+            return "pending"
+        if action == "approve" and self.validation_status == "validated":
+            return "validated"
+        return ""
+
+    def _has_payment_review_action_access(self, action):
+        self.ensure_one()
+        if self._payment_review_status(action) == "pending":
+            return bool(self.can_review)
+        return self._has_finance_approve_access()
+
+    def _has_payment_done_access(self):
+        return self.env.user.has_group("smart_construction_core.group_sc_cap_finance_manager")
+
     def _assert_finance_approve_access(self):
         if not self._has_finance_approve_access() and not any(self.mapped("can_review")):
             raise ValidationError(_("你没有审批付款/收款申请的权限。"))
@@ -3416,19 +3444,18 @@ class PaymentRequest(models.Model):
                     business_record._check_detail_amount_consistency()
                 except (UserError, ValidationError) as exc:
                     add("PAYMENT_DETAIL_AMOUNT_INCONSISTENT", str(exc), {"submit", "approve"})
+        if "submit" in keys:
             if not business_record.project_id:
-                add("PAYMENT_MISSING_PROJECT", "付款/收款申请必须关联项目。", {"submit", "approve"})
+                add("PAYMENT_MISSING_PROJECT", "付款/收款申请必须关联项目。", {"submit"})
             if (business_record.amount or 0.0) <= 0:
-                add("PAYMENT_INVALID_AMOUNT", "申请金额必须大于 0。", {"submit", "approve"})
+                add("PAYMENT_INVALID_AMOUNT", "申请金额必须大于 0。", {"submit"})
             if not business_record._has_payment_basis():
                 add(
                     "PAYMENT_MISSING_BASIS",
                     "请先选择关联合同或结算单后再提交付款/收款申请。",
-                    {"submit", "approve"},
+                    {"submit"},
                 )
-
-        if "submit" in keys:
-            if business_record.state not in ("draft", "rejected"):
+            if business_record.state not in self._payment_action_source_states("submit"):
                 add(
                     "PAYMENT_SUBMIT_STATE_INVALID",
                     "只有草稿或已驳回的付款/收款申请可以提交审批。",
@@ -3457,6 +3484,7 @@ class PaymentRequest(models.Model):
                 and business_record.contract_id.state == "cancel"
             ):
                 add("PAYMENT_CONTRACT_CANCELLED", "关联合同已取消，不能提交付款/收款申请。", {"submit"})
+        if keys & {"submit", "approve"}:
             try:
                 business_record._check_material_settlement_remaining_amount()
             except (UserError, ValidationError) as exc:
@@ -3465,7 +3493,7 @@ class PaymentRequest(models.Model):
                 add(
                     matched.group(1) if matched else "PAYMENT_MATERIAL_SETTLEMENT_BLOCKED",
                     text,
-                    {"submit"},
+                    {"submit", "approve"},
                 )
 
         if include_advisories and keys & {"submit", "approve"} and self.type == "pay":
@@ -3569,13 +3597,14 @@ class PaymentRequest(models.Model):
         self._assert_finance_approve_access()
         result = None
         for rec in self:
-            if rec.state not in ("submit", "approve"):
+            if rec.state not in rec._payment_action_source_states("approve"):
                 continue
             rec._check_detail_amount_consistency()
-            if not rec.review_ids:
+            review_status = rec._payment_review_status("approve")
+            if not review_status:
                 raise UserError(_("当前申请没有有效审批实例，请检查审批配置并重新提交。"))
-            if rec.validation_status in ("waiting", "pending"):
-                if not rec.can_review:
+            if review_status == "pending":
+                if not rec._has_payment_review_action_access("approve"):
                     raise AccessError(_("当前用户不是本审批步骤的审批人。"))
                 rec._check_material_settlement_remaining_amount()
                 rec._handle_payment_advisories("审批付款申请", rec._collect_payment_advisories("approve"))
@@ -3596,8 +3625,7 @@ class PaymentRequest(models.Model):
         return self.action_approval_decision()
 
     def action_done(self):
-        has_finance_done_access = self.env.user.has_group("smart_construction_core.group_sc_cap_finance_manager")
-        if not has_finance_done_access:
+        if not self._has_payment_done_access():
             raise ValidationError(_("你没有完成付款/收款申请的权限。"))
         advisory_result = {}
         for rec in self:
@@ -3905,8 +3933,10 @@ class PaymentRequest(models.Model):
         reason = str(reason or "").strip()
         if not reason:
             raise UserError(_("审批驳回必须填写原因。"))
-        if self.state not in ("submit", "approve") or self.validation_status not in ("waiting", "pending"):
+        if self._payment_review_status("reject") != "pending":
             raise UserError(_("只有审批中的付款/收款申请可以驳回。"))
+        if not self._has_payment_review_action_access("reject"):
+            raise AccessError(_("当前用户不是本审批步骤的审批人。"))
         self.env["sc.approval.policy"]._reject_submission_review(self, reason=reason)
         self.action_on_tier_rejected()
         return {}

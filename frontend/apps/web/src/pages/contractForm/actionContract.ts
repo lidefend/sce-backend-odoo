@@ -246,10 +246,10 @@ export function resolvePrimaryCreateFooterAction(params: {
     const isWizardRootAction = source === 'page.root' && level === 'header';
     const declaredHeaderSubmit = level === 'header' && action.actionSemantics?.kind === 'business'
       && action.actionSemantics.purpose === 'submit' && action.actionSemantics.executor === 'contract.action';
-    const nativePrimaryRecordAction = source === 'page.header' && level === 'header'
+    const nativeRecordAction = source === 'page.header' && level === 'header'
       && action.nativeIdentity?.type === 'object'
-      && action.presentationTier === 'primary' && action.requiresSavedRecord === true;
-    return (level === 'footer' || isWizardRootAction || declaredHeaderSubmit || nativePrimaryRecordAction)
+      && action.canExecuteAfterSave === true;
+    return (level === 'footer' || isWizardRootAction || declaredHeaderSubmit || nativeRecordAction)
       && (kind === 'object' || kind === 'server')
       && Boolean(action.methodName)
       && action.selection === 'none';
@@ -265,8 +265,8 @@ export function resolvePrimaryCreateFooterAction(params: {
   if (mappedCandidates.length !== 1) return null;
   const candidate = mappedCandidates[0];
   if (candidate.authorizationAllowed !== true) return null;
-  if (!candidate.enabled && !candidate.requiresSavedRecord) return null;
-  return candidate.requiresSavedRecord
+  if (!candidate.enabled && candidate.canExecuteAfterSave !== true) return null;
+  return candidate.canExecuteAfterSave
     ? { ...candidate, enabled: true, hint: '' }
     : { ...candidate };
 }

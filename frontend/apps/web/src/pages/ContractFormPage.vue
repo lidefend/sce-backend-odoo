@@ -1416,6 +1416,22 @@ const {
   navigateActionResponseResult: (result, owner) => navigateActionResponseResult(result, owner),
   primaryCreateFooterAction: () => primaryCreateFooterAction.value,
   primarySubmitAction: () => primarySubmitAction.value,
+  resolveSavedRecordAction: async (id, original) => {
+    if (!original.backendIdentity) return null;
+    const result = await readSavedRecordContract(id);
+    if (!result || result.snapshot.pageInfo.model !== model.value || result.snapshot.pageInfo.viewType !== 'form') return null;
+    const savedProfile = resolveContractV2GlobalStatus(result.store)?.effectiveRenderProfile;
+    if (savedProfile !== 'edit' && savedProfile !== 'readonly') return null;
+    const matches = buildContractFormActions({
+      model: model.value,
+      recordId: id,
+      renderProfile: savedProfile,
+      v2ButtonStatus: collectContractV2ButtonStatusById(result.store),
+      v2ActionRuleList: resolveContractV2ActionRules(result.store) as unknown as Array<Record<string, unknown>>,
+      values: resolveContractV2ModifierValues(result.store),
+    }).filter((candidate) => candidate.backendIdentity === original.backendIdentity);
+    return matches.length === 1 ? matches[0] : null;
+  },
   recordId,
   reload: () => reload(),
   routeMenuId: () => menuId.value,
@@ -2295,7 +2311,7 @@ onScopeDispose(() => {
   recordFormStateRuntime.adoptOnchangeSurface(null);
 });
 const {
-  resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
+  resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract, readSavedRecordContract,
   loadRecord, installingNativeDraft, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
   submissionFeedback, referenceDisplays,
