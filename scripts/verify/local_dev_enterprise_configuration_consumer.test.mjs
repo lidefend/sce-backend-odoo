@@ -5,6 +5,8 @@ import {
   ENTERPRISE_INITIALIZATION_ACTIONS,
   assertInitializationActionAbsent,
   assertInitializationActionProjection,
+  assertBusinessScopeReadback,
+  businessScopeNeedsConfirmation,
   requireInitializationAction,
 } from './enterprise_initialization_consumer_contract.mjs';
 
@@ -170,14 +172,19 @@ test('standard browser inventory compares authorization identities', () => {
   const script = repositoryFile(
     'frontend/apps/web/scripts/standard_bootstrap_inventory.mjs',
   );
-  assert.match(
-    script,
-    /assertInitializationActionProjection/,
-  );
-  assert.doesNotMatch(
-    script,
-    /actionCount\s*===\s*detail\.actions\.length/,
-  );
+  for (const expected of [
+    '[data-domain-id=',
+    'domain.issues',
+    'expectedIssueActions',
+    'embedded_catalog_domains',
+    '/admin/enterprise-initialization',
+    '/admin/enterprise-initialization/business-scope',
+    'scopeDomain?.primary_action',
+  ]) {
+    assert.ok(script.includes(expected), expected);
+  }
+  assert.doesNotMatch(script, /data-maintenance-action/);
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
 });
 
 test('enterprise reconstruction enters account and role actions by identity', () => {
@@ -185,20 +192,37 @@ test('enterprise reconstruction enters account and role actions by identity', ()
     'scripts/verify/enterprise_reconstruction_browser.mjs',
   );
   for (const expected of [
-    "domainId: 'D-02'",
-    "domainId: 'D-03'",
-    "domainId: 'D-04'",
-    "domainId: 'D-05'",
-    'ENTERPRISE_INITIALIZATION_ACTIONS.userManagement',
-    'ENTERPRISE_INITIALIZATION_ACTIONS.userRoleAssignment',
+    'catalog.domains.find',
+    '[data-domain-id=',
+    'detail.issues',
+    'expectedIssueActions',
     'assertInitializationActionAbsent',
-    'deferred_until_project_exists',
+    'li[data-center-key=',
+    'center_activation.selection_confirmed',
+    'd12_business_scope_state',
+    'scenarioCatalogFromInitialization',
+    '/admin/enterprise-initialization/business-scope',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
-  for (const retiredLabel of ['人员与账号', '业务权限分配']) {
-    assert.ok(!script.includes(retiredLabel), retiredLabel);
+  assert.doesNotMatch(script, /data-maintenance-action/);
+  assert.doesNotMatch(script, /article\[data-center-key/);
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
+});
+
+test('local dev consumer enters business scope through D-12 action', () => {
+  const script = repositoryFile(
+    'scripts/verify/local_dev_enterprise_configuration_consumer.mjs',
+  );
+  for (const expected of [
+    '/admin/enterprise-initialization',
+    '/admin/enterprise-initialization/business-scope',
+    'scopeDomain?.primary_action',
+    'data-domain-id="D-12"',
+  ]) {
+    assert.ok(script.includes(expected), expected);
   }
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
 });
 
 test('local clean probe uses domains and defers project member scope', () => {
@@ -206,23 +230,76 @@ test('local clean probe uses domains and defers project member scope', () => {
     'scripts/dev/local_clean_enterprise_setup_probe.mjs',
   );
   for (const expected of [
-    "'/admin/enterprise-initialization'",
-    "domainById.get('D-04')",
-    "domainById.get('D-05')",
-    "domainById.get('D-11')",
-    'ENTERPRISE_INITIALIZATION_ACTIONS.userManagement',
-    'ENTERPRISE_INITIALIZATION_ACTIONS.userRoleAssignment',
-    'ENTERPRISE_INITIALIZATION_ACTIONS.productDataPermission',
-    'report.project_member_scope.scenario_business_enabled = true',
-    'deferred_until_project_exists',
+    'catalog.domains',
+    '[data-domain-id=',
+    'expectedActions',
+    'scenario.activation.centers.set',
+    'confirm_current_center_selection',
+    'assertBusinessScopeReadback',
+    'd12_business_scope_state',
+    'daily product configuration remains outside enterprise initialization',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
-  for (const retiredLabel of [
-    '企业基础初始化',
-    '角色与权限初始化',
-    '人员与账号',
+  assert.doesNotMatch(script, /data-maintenance-action/);
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
+});
+
+test('all enabled centers still require explicit business scope confirmation', () => {
+  const catalog = {
+    center_activation: { selection_confirmed: false },
+    business_centers: [{ key: 'project', status: 'enabled' }],
+  };
+  assert.equal(businessScopeNeedsConfirmation(catalog), true);
+  assert.equal(
+    businessScopeNeedsConfirmation({
+      ...catalog,
+      center_activation: { selection_confirmed: true },
+    }),
+    false,
+  );
+  assert.throws(
+    () => assertBusinessScopeReadback(catalog, {
+      domains: [{
+        domain_id: 'D-12',
+        facts: [{
+          fact_id: 'company_enabled_scenes',
+          state: 'satisfied',
+        }],
+        issues: [],
+      }],
+    }),
+    /explicitly confirmed/,
+  );
+  assert.equal(
+    assertBusinessScopeReadback({
+      ...catalog,
+      center_activation: { selection_confirmed: true },
+    }, {
+      domains: [{
+        domain_id: 'D-12',
+        facts: [{
+          fact_id: 'company_enabled_scenes',
+          state: 'satisfied',
+        }],
+        issues: [],
+      }],
+    }).state,
+    'satisfied',
+  );
+});
+
+test('current business-scope route mounts the reused center selector', () => {
+  const router = repositoryFile('frontend/apps/web/src/router/index.ts');
+  const view = repositoryFile(
+    'frontend/apps/web/src/views/EnterpriseInitializationView.vue',
+  );
+  for (const path of [
+    '/admin/enterprise-initialization',
+    '/admin/enterprise-initialization/business-scope',
   ]) {
-    assert.ok(!script.includes(retiredLabel), retiredLabel);
+    assert.ok(router.includes(`path: '${path}'`), path);
   }
+  assert.match(view, /route\.name === 'enterprise-initialization-business-scope'/);
+  assert.match(view, /<ScenarioActivationPanel v-if="showBusinessScope"/);
 });

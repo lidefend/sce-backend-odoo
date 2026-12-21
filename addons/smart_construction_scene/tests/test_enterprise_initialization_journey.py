@@ -228,7 +228,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'personnel.record',
         )
         role_actions = {
-            row['target']['action_xmlid']
+            row['target']['action_xmlid']: row
             for row in domain('D-05')['actions']
         }
         self.assertIn(
@@ -238,6 +238,17 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertIn(
             'smart_construction_core.action_user_role_assignment',
             role_actions,
+        )
+        self.assertTrue(
+            role_actions[
+                'smart_construction_core.action_user_role_assignment'
+            ]['label'].strip(),
+            'the effective assignment entry must carry a user-facing label',
+        )
+        self.assertEqual(
+            facts('D-12')['authorized_scenes']['action_key'],
+            'user.role.assignment',
+            'missing scene authorization must lead to employee role assignment',
         )
         self.env['sc.scene.company.enablement'].create({'company_id': company.id, 'scene_key': 'enterprise.setup', 'enabled': True})
         self.assertEqual(
@@ -254,6 +265,38 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         from odoo.addons.smart_construction_core.services.scenario_surface_projection import load_runtime_surface
 
         all_scenes = load_runtime_surface(self.env)["scenarios"]
+        initial_center_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
+            'intent': 'scenario.activation.catalog.get',
+            'params': {'company_id': company.id},
+        })['data']
+        self.assertFalse(
+            initial_center_catalog['center_activation']['selection_confirmed'],
+        )
+        default_center_keys = [
+            center['key']
+            for center in initial_center_catalog['business_centers']
+            if center['configured_enabled']
+        ]
+        self.assertTrue(default_center_keys)
+        confirm_defaults = ScenarioCenterActivationSetHandler(actor).run(payload={
+            'intent': 'scenario.activation.centers.set',
+            'params': {
+                'company_id': company.id,
+                'center_keys': default_center_keys,
+            },
+        })
+        self.assertTrue(confirm_defaults['ok'], confirm_defaults)
+        confirmed_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
+            'intent': 'scenario.activation.catalog.get',
+            'params': {'company_id': company.id},
+        })['data']
+        self.assertTrue(
+            confirmed_catalog['center_activation']['selection_confirmed'],
+        )
+        self.assertEqual(
+            facts('D-12')['company_enabled_scenes']['state'],
+            'satisfied',
+        )
         for scene in all_scenes:
             write_tenant_enablement(self.env, company.id, business_key(scene["key"]), False)
         activation = ScenarioActivationSetHandler(actor)
@@ -266,6 +309,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
             1,
+        )
+        self.assertEqual(
+            facts('D-12')['company_enabled_scenes']['state'],
+            'satisfied',
         )
         project_member_scopes = facts('D-11')['project_member_scopes']
         self.assertEqual(project_member_scopes['state'], 'missing')
@@ -294,6 +341,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
             0,
+        )
+        self.assertEqual(
+            facts('D-12')['company_enabled_scenes']['state'],
+            'missing',
         )
 
         center_activation = ScenarioCenterActivationSetHandler(actor)
@@ -343,13 +394,14 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.catalog.get',
             'params': {'company_id': company.id},
         })['data']
-        self.assertEqual(
-            center_catalog['center_activation']['apply_label'],
-            '保存业务中心设置',
+        self.assertTrue(
+            center_catalog['center_activation']['apply_label'].strip(),
         )
-        self.assertIn(
-            '原有场景和菜单设置继续生效',
-            center_catalog['center_activation']['description'],
+        self.assertTrue(
+            center_catalog['center_activation']['description'].strip(),
+        )
+        self.assertTrue(
+            center_catalog['center_activation']['selection_confirmed'],
         )
         from odoo.addons.smart_construction_core.services.scenario_surface_projection import runtime_menu_scope
 

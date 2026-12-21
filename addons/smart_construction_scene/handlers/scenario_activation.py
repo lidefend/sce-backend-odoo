@@ -9,7 +9,9 @@ from odoo.addons.smart_construction_scene.services.workspace_scenario_projection
     bind_company_context,
 )
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+    BUSINESS_PREFIX,
     BUSINESS_SCOPE,
+    CENTER_SCOPE,
     MENU_SCOPE,
     business_catalog,
     business_key,
@@ -196,6 +198,11 @@ def _catalog(env, company_id=0, *, include_menus=True):
     index = runtime_menu_scope(env, surface)[0]
     selection = company_delivery_selection(env, company_id, surface, index)
     _, choices, _ = selection
+    selection_confirmed = any(
+        key.startswith(BUSINESS_PREFIX)
+        or key.startswith(CENTER_SCOPE + ":")
+        for key in choices
+    )
     can_manage = bool(env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"))
     menu_labels = {}
     for menu, location in (index.items() if include_menus else ()):
@@ -321,11 +328,15 @@ def _catalog(env, company_id=0, *, include_menus=True):
         "center_activation": {
             "contract_version": CENTER_ACTIVATION_VERSION,
             "title": "业务中心、场景和菜单",
-            "description": "中心停用期间，下属场景与菜单不生效。重新启用中心后，原有场景和菜单设置继续生效。",
+            "description": (
+                "请确认企业准备使用的业务中心。"
+                "未选择的中心及其场景不会生效。"
+            ),
             "selection_label": "已选择业务中心",
             "selection_count_label": "个业务中心",
             "apply_label": "保存业务中心设置",
             "intent": "scenario.activation.centers.set",
+            "selection_confirmed": selection_confirmed,
             "recommended_center_keys": [
                 center["key"]
                 for center in business_centers
@@ -558,8 +569,12 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
             with env.cr.savepoint():
                 for key, center in centers.items():
                     enabled = key in target_centers
-                    if enabled != center["configured_enabled"]:
-                        write_tenant_enablement(env, company_id, center_decision_key(key), enabled)
+                    write_tenant_enablement(
+                        env,
+                        company_id,
+                        center_decision_key(key),
+                        enabled,
+                    )
                 delivered = _catalog(env, company_id, include_menus=False)
                 if {row["key"] for row in delivered["business_centers"] if row["configured_enabled"]} != target_centers:
                     raise RuntimeError("business center enablement readback mismatch")

@@ -1,0 +1,186 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c9725348db04375e9a2c18dabf64b556b3ae31e4",
+  "scope": [
+    "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+    "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+    "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/app/routeFailure.ts",
+    "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "frontend/apps/web/src/router/index.ts",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+    "scripts/verify/enterprise_initialization_consumer_contract.mjs",
+    "scripts/verify/enterprise_reconstruction_browser.mjs",
+    "scripts/dev/local_clean_enterprise_setup_probe.mjs",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "config/ci/contract_mechanism_impact_v1.json",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
+    "docs/ops/iterations/enterprise_initialization_onboarding_20261221.md",
+    ".agent/goals/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221.yaml",
+    ".agent/runs/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Offline contract/component checks plus the existing governed local.test template for the sole product fact closure; no persistent database or service write."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm && make verify.frontend.workspace_scenario_lifecycle.unit && frontend lint/typecheck/build",
+      "reason": "The change owns the P1 initialization contract, its scene applicability contribution and its frontend consumer."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must pass current target-base public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "This iteration qualifies an incremental product candidate and does not select, deploy or qualify a release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend contract consumer consumes the same P1 enterprise_initialization.v1 catalog projection from this candidate."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py"
+      ],
+      "kind": "runtime"
+    },
+    "frontend_contract_consumer": {
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+        "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "governed_runtime_consumer": {
+      "target": "verify.local.dev.enterprise_configuration.consumer.unit",
+      "inputs": [
+        "scripts/verify/local_dev_enterprise_configuration_consumer.mjs"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "check": "product_fact_closure",
+      "status": "passed",
+      "test_count": 1,
+      "template_module": "smart_construction_scene",
+      "evidence": ".runtime/test-baseline/1797834860330652129/receipt.json",
+      "critical_assertions": [
+        "actionless_entry_rejected",
+        "authorized_renderability_pairing",
+        "business_scope_default_save",
+        "employee_account_role_route_chain",
+        "published_menu_action_pair",
+        "blocking_policy",
+        "request_reuse",
+        "viewer_independence"
+      ]
+    },
+    {
+      "check": "frontend_contract_consumer",
+      "status": "passed",
+      "evidence": "make verify.frontend.workspace_scenario_lifecycle.unit"
+    },
+    {
+      "check": "governed_runtime_consumer",
+      "status": "passed",
+      "test_count": 28,
+      "evidence": "make verify.local.dev.enterprise_configuration.consumer.unit"
+    },
+    {
+      "check": "frontend_static",
+      "status": "passed",
+      "evidence": "strict typecheck, affected-source lint and make verify.frontend.build sha256=768e320ed69c06ef5efcfb29b14d407299df3ef046d49138b3f9358081d6cace"
+    },
+    {
+      "check": "frontend_component_takeover",
+      "status": "passed",
+      "evidence": "make verify.frontend.component_driver_takeover.unit"
+    },
+    {
+      "check": "scene_contract_units",
+      "status": "passed",
+      "test_count": 109,
+      "evidence": "python3 addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+    },
+    {
+      "check": "native_initialization_contracts",
+      "status": "passed",
+      "test_count": 11,
+      "evidence": "python3 addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py"
+    },
+    {
+      "check": "generated_evidence",
+      "status": "passed",
+      "evidence": "make ci.delivery.freeze.prepare"
+    },
+    {
+      "check": "agent_ledger",
+      "status": "passed",
+      "test_count": 18,
+      "evidence": "make verify.agent.ledger.unit"
+    },
+    {
+      "check": "docs_links",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": "make verify.docs.links"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "failed",
+      "failure_owner": "baseline_evidence_defect",
+      "evidence": ".runtime/frontend-dev-validation/executions/20261221T025130Z-861068-593638646/receipt.json",
+      "reason": "verify.frontend.role_surface_exposure_declaration.guard reports a stale restricted role declaration unrelated to this diff; the same failure reproduces on clean origin/main 1f2b6c2ee56142129901e9f9afb47db083b0a83f"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Push the merged R4 candidate and verify all required PR checks on its exact HEAD.",
+  "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
+  "branch": "feature/enterprise-initialization-steps-20261221",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221.yaml",
+  "record": "docs/ops/iterations/enterprise_initialization_onboarding_20261221.md"
+}

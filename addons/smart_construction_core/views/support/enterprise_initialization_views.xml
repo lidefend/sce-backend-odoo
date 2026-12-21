@@ -76,9 +76,9 @@
                         <button name="%(action_sc_product_project_lifecycle_v1)d" type="action" string="项目生命周期" data-sc-remediation="project.lifecycle"/>
                     </group>
                     <group name="enterprise_role_authority" string="角色与权限初始化">
-                        <button name="%(action_business_role)d" type="action" string="企业角色配置" data-sc-remediation="business.role"/>
-                        <button name="%(action_user_role_assignment)d" type="action" string="企业角色分配" data-sc-remediation="user.role.assignment"/>
-                        <button name="%(action_sc_product_data_permission_v1)d" type="action" string="业务权限分配" data-sc-remediation="data.permission,project.member.permission"/>
+                        <button name="%(action_business_role)d" type="action" string="设置企业角色" data-sc-remediation="business.role"/>
+                        <button name="%(action_user_role_assignment)d" type="action" string="给员工分配角色" data-sc-remediation="user.role.assignment"/>
+                        <button name="%(action_sc_product_data_permission_v1)d" type="action" string="为员工设置业务权限" data-sc-remediation="data.permission,project.member.permission"/>
                         <button name="%(action_business_role_change)d" type="action" string="批量授权调整"/>
                         <button name="%(action_business_role_event)d" type="action" string="授权变更记录"/>
                     </group>
