@@ -19,7 +19,10 @@
     "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
     "addons/smart_core/models/platform_namespace.py",
     "scripts/ops/platform_namespace_register.py",
-    "scripts/ops/test_platform_namespace_register.py"
+    "scripts/ops/test_platform_namespace_register.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    "addons/smart_core/tests/test_platform_database_governance_orm.py"
   ],
   "environment": {
     "kind": "offline",
@@ -87,7 +90,8 @@
         "scripts/ops/test_daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
         "scripts/ops/test_daily_runtime_namespace_route_entry.py",
-        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py"
       ]
     },
     "namespace_registration": {
@@ -102,5 +106,5 @@
   },
   "goal": ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
   "record": "docs/ops/iterations/tenant_opening_closeout_20261221.md",
-  "next_exact_step": "Connect the managed business-opening executor to the existing sc.ops.job and rehearse two isolated customers."
+  "next_exact_step": "Run the dispatch entry on a reviewed isolated duty list and verify the public entry and company handoff for both customers."
 }

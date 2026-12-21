@@ -9,6 +9,7 @@ The registry never infers a namespace from whichever database a request reached.
 from __future__ import annotations
 
 import re
+import secrets
 
 from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -34,6 +35,7 @@ ALIAS_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 AUDIENCE_PLATFORM = "platform-admin"
 AUDIENCE_TENANT = "tenant"
 BUSINESS_OPENING_JOB_TYPE = "customer_business_opening"
+BUSINESS_OPENING_LEASE_MINUTES = 15
 BUSINESS_OPENING_PROOF_FIELDS = frozenset({"business_opened_at", "business_opening_proof"})
 
 LIFECYCLE_STATES = (
@@ -149,6 +151,7 @@ class ScPlatformNamespace(models.Model):
         [
             ("pending", "待完成开通"),
             ("queued", "等待受管开通"),
+            ("running", "正在开通"),
             ("failed", "开通失败"),
             ("ready", "业务已开通"),
         ],
@@ -215,7 +218,7 @@ class ScPlatformNamespace(models.Model):
                 if record.business_opened_at:
                     opening_state = "ready"
                 elif opening_job.status in ("queued", "running"):
-                    opening_state = "queued"
+                    opening_state = opening_job.status
                 elif opening_job.status == "failed":
                     opening_state = "failed"
             record.business_opening_state = opening_state
@@ -355,15 +358,16 @@ class ScPlatformNamespace(models.Model):
             "SELECT id FROM sc_platform_namespace WHERE id = %s FOR UPDATE",
             (self.id,),
         )
-        self.invalidate_recordset(["business_opened_at", "lifecycle_state"])
+        self.invalidate_recordset(["business_opened_at", "lifecycle_state", "duty_key", "tenant_key", "audience"])
 
-    def _create_business_opening_job(self):
+    def _create_business_opening_job(self, *, resume_receipt=False):
         return self.env["sc.ops.job"].sudo().create({
             "name": _("完成租户业务开通：%s") % self.display_name,
             "job_type": BUSINESS_OPENING_JOB_TYPE,
             "namespace_id": self.id,
             "status": "queued",
             "current_stage": _("等待受管开通"),
+            "payload_json": {"resume_receipt": resume_receipt},
             "status_message": _("等待企业登记、首位管理员及企业初始化入口验证。"),
             "started_at": fields.Datetime.now(),
         })
@@ -381,29 +385,112 @@ class ScPlatformNamespace(models.Model):
             raise UserError(_("请先完成客户租户建库。"))
         job = self._business_opening_job()
         if not self.business_opened_at and (not job or job.status in ("failed", "canceled")):
-            job = self._create_business_opening_job()
+            resume_receipt = bool(job and (
+                (job.result_json or {}).get("failure_stage") == "receipt"
+                or (job.payload_json or {}).get("resume_receipt") is True
+            ))
+            job = self._create_business_opening_job(resume_receipt=resume_receipt)
         if not job:
             raise UserError(_("当前租户没有业务开通记录。"))
         return job._platform_database_provision_action(title=_("租户业务开通"))
 
     @api.model
-    def _record_business_opening(self, *, database, tenant_key, proof):
+    def _business_opening_execution_target(self, *, database, tenant_key, duty_key=None, allow_missing=False):
         if self.env.uid != SUPERUSER_ID or not self.env.su or not is_declared_platform_control_database(
             self.env.cr.dbname, self.env,
         ):
             raise AccessError("PLATFORM_BUSINESS_OPENING_RECEIPT_OPERATOR_REQUIRED")
-        namespace = self.search([
-            ("audience", "=", AUDIENCE_TENANT), ("database_name", "=", database),
-            ("tenant_key", "=", tenant_key),
-        ])
+        namespace = self.search([("database_name", "=", database)])
+        if not namespace and allow_missing:
+            return namespace
         if len(namespace) != 1:
             raise ValidationError("PLATFORM_BUSINESS_OPENING_TARGET_MISMATCH")
         namespace._lock_business_opening()
-        registration = namespace._registration()
-        if registration.tenant_key != tenant_key or registration.data_purpose != "customer":
+        if (
+            namespace.audience != AUDIENCE_TENANT or namespace.tenant_key != tenant_key
+            or (duty_key is not None and namespace.duty_key != duty_key)
+        ):
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_TARGET_MISMATCH")
+        return namespace
+
+    def _assert_business_opening_registration(self):
+        registration = self._registration()
+        if registration.tenant_key != self.tenant_key or registration.data_purpose != "customer":
             raise ValidationError("PLATFORM_BUSINESS_OPENING_TARGET_MISMATCH")
         if registration.lifecycle_state not in ("provisioned", "active", "suspended"):
             raise ValidationError("PLATFORM_BUSINESS_OPENING_DATABASE_NOT_READY")
+
+    @api.model
+    def _claim_business_opening(self, *, database, tenant_key, duty_key):
+        namespace = self._business_opening_execution_target(
+            database=database, tenant_key=tenant_key, duty_key=duty_key, allow_missing=True,
+        )
+        if not namespace:
+            return {"state": "idle"}
+        if namespace.business_opened_at:
+            return {"state": "done"}
+        job = namespace._business_opening_job()
+        if not job or job.status not in ("queued", "running"):
+            return {"state": "idle"}
+        namespace._assert_business_opening_registration()
+        now = fields.Datetime.now()
+        cutoff = fields.Datetime.subtract(now, minutes=BUSINESS_OPENING_LEASE_MINUTES)
+        if job.status == "running" and job.heartbeat_at and job.heartbeat_at > cutoff:
+            return {"state": "busy"}
+        attempt = secrets.token_hex(16)
+        job.write({
+            "status": "running",
+            "progress": 10,
+            "heartbeat_at": now,
+            "current_stage": _("验证企业开通"),
+            "status_message": _("受管执行器正在验证企业登记、首位管理员和初始化入口。"),
+            "result_json": {"opening_attempt": attempt},
+            "error_message": False,
+        })
+        return {
+            "state": "claimed", "job_id": job.id, "attempt": attempt,
+            "resume_receipt": (job.payload_json or {}).get("resume_receipt") is True,
+        }
+
+    def _business_opening_claim_matches(self, job, claim):
+        return bool(
+            job and job.status == "running" and isinstance(claim, dict)
+            and claim.get("job_id") == job.id
+            and claim.get("attempt")
+            and claim["attempt"] == (job.result_json or {}).get("opening_attempt")
+        )
+
+    @api.model
+    def _fail_business_opening(self, *, database, tenant_key, duty_key, claim, stage):
+        namespace = self._business_opening_execution_target(
+            database=database, tenant_key=tenant_key, duty_key=duty_key,
+        )
+        job = namespace._business_opening_job()
+        if namespace.business_opened_at or not namespace._business_opening_claim_matches(job, claim):
+            return {"state": "unchanged"}
+        messages = {
+            "carrier": _("签名开通资料验证失败。"),
+            "tenant": _("企业开通或权限回读失败。"),
+            "receipt": _("租户已写入结果，平台回执未能确认。"),
+        }
+        if stage not in messages:
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_FAILURE_STAGE")
+        job.write({
+            "status": "failed",
+            "current_stage": _("开通失败"),
+            "status_message": messages[stage],
+            "error_message": messages[stage],
+            "result_json": {"failure_stage": stage},
+            "finished_at": fields.Datetime.now(),
+        })
+        return {"state": "failed"}
+
+    @api.model
+    def _record_business_opening(self, *, database, tenant_key, proof, duty_key=None, claim=None):
+        namespace = self._business_opening_execution_target(
+            database=database, tenant_key=tenant_key, duty_key=duty_key,
+        )
+        namespace._assert_business_opening_registration()
         identity = ("company_id", "registration_id", "admin_id")
         if not isinstance(proof, dict) or set(proof) != {*identity, "enterprise_initialization_allowed"}:
             raise ValidationError("PLATFORM_BUSINESS_OPENING_INVALID_RECEIPT")
@@ -416,7 +503,12 @@ class ScPlatformNamespace(models.Model):
                 raise ValidationError("PLATFORM_BUSINESS_OPENING_RECEIPT_CONFLICT")
             return namespace.namespace_id
         job = namespace._business_opening_job()
-        if not job or job.status not in ("queued", "running"):
+        if claim is not None:
+            if not namespace._business_opening_claim_matches(job, claim):
+                raise ValidationError("PLATFORM_BUSINESS_OPENING_CLAIM_MISMATCH")
+        elif job and job.status == "running":
+            raise ValidationError("PLATFORM_BUSINESS_OPENING_CLAIM_REQUIRED")
+        elif not job or job.status != "queued":
             job = namespace._create_business_opening_job()
         super(ScPlatformNamespace, namespace).write({
             "business_opened_at": fields.Datetime.now(),
@@ -425,6 +517,7 @@ class ScPlatformNamespace(models.Model):
         job.write({
             "status": "done", "progress": 100, "finished_at": fields.Datetime.now(),
             "current_stage": _("已验证"),
+            "result_json": {"enterprise_initialization_allowed": True},
             "status_message": _("企业登记、首位管理员及企业初始化入口均已验证。"),
         })
         return namespace.namespace_id

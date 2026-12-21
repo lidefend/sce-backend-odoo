@@ -239,13 +239,13 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
     def test_platform_proof_writes_only_minimal_verified_tenant_binding(self):
         control = {"duty": "platform_control", "database": "sc_platform_control",
                    "cluster": {"compose_project": "sc-platform-control-dev"}}
-        duty = {"database": "sc_tenant_practice_dev", "tenant_key": "practice"}
+        duty = {"duty": "customer_tenant_practice", "database": "sc_tenant_practice_dev", "tenant_key": "practice"}
         receipt = {
             "company": {"id": 11}, "registration": {"id": 12},
             "admin": {"id": 13, "password": "do-not-forward"},
             "enterprise_initialization_allowed": True,
         }
-        result = mock.Mock(returncode=0, stdout="PLATFORM_BUSINESS_OPENING=ns_0123456789ab\n")
+        result = mock.Mock(returncode=0, stdout='PLATFORM_BUSINESS_OPENING="ns_0123456789ab"\n')
         with mock.patch.object(bootstrap.subprocess, "run", return_value=result) as remote:
             published = bootstrap.publish_opening_proof("sc-root", {"duties": [control]}, duty, receipt)
         self.assertEqual(published, {"namespace_id": "ns_0123456789ab", "verified": True})
@@ -254,6 +254,55 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("sc_tenant_practice_dev", kwargs["input"])
         self.assertNotIn("do-not-forward", kwargs["input"])
         compile(kwargs["input"], "<platform-opening-proof>", "exec")
+
+    def test_dispatch_continues_to_second_customer_after_first_fails(self):
+        configured = multi_declaration()
+        for duty in configured["duties"]:
+            duty["stack"]["product_root"] = "/opt/sce/product"
+        sha = "a" * 40
+        failed_claim = {"state": "claimed", "job_id": 40, "attempt": "first"}
+        ready_claim = {"state": "claimed", "job_id": 41, "attempt": "second", "resume_receipt": True}
+        response = {"status": "PASS", "platform_opening": {"namespace_id": "ns_0123456789ab"}}
+        carrier = {field: Path(field) for field in ("manifest", "signature", "public_key")}
+        with (
+            mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
+            mock.patch.object(bootstrap, "_ssh", return_value=mock.Mock(returncode=0, stdout=sha)),
+            mock.patch.object(bootstrap, "opening_control", side_effect=[
+                failed_claim, {"state": "failed"}, ready_claim,
+            ]) as control,
+            mock.patch.object(bootstrap, "preflight_carrier", side_effect=[
+                bootstrap.BootstrapError("invalid signed carrier"), carrier,
+            ]),
+            mock.patch.object(bootstrap, "execute", return_value=response) as run,
+        ):
+            result = bootstrap.dispatch_opening_jobs(
+                ssh_host="sc-root", declaration_path=Path("duties.json"),
+                duty_names=[row["duty"] for row in configured["duties"]],
+                carrier_root=Path("/carriers"), expected_sha=sha,
+            )
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual([(row["tenant_key"], row["state"]) for row in result["jobs"]],
+                         [("tenant_b", "failed"), ("practice", "done")])
+        self.assertEqual(control.call_args_list[1].kwargs, {"claim": failed_claim, "stage": "carrier"})
+        self.assertEqual(run.call_args.kwargs["opening_claim"], ready_claim)
+        self.assertEqual(run.call_args.kwargs["operation"], "readback")
+        self.assertIs(run.call_args.kwargs["opening_declaration"], configured)
+
+    def test_dispatch_refuses_revision_drift_before_claiming_any_jobs(self):
+        configured = declaration()
+        configured["duties"][0]["stack"]["product_root"] = "/opt/sce/product"
+        with (
+            mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
+            mock.patch.object(bootstrap, "_ssh", return_value=mock.Mock(returncode=0, stdout="b" * 40)),
+            mock.patch.object(bootstrap, "opening_control") as control,
+            self.assertRaisesRegex(bootstrap.BootstrapError, "revision mismatch"),
+        ):
+            bootstrap.dispatch_opening_jobs(
+                ssh_host="sc-root", declaration_path=Path("duties.json"),
+                duty_names=[configured["duties"][0]["duty"]], carrier_root=Path("/carriers"),
+                expected_sha="a" * 40,
+            )
+        control.assert_not_called()
 
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")

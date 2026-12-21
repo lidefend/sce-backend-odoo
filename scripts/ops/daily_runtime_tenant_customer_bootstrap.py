@@ -412,6 +412,10 @@ if provisioning.environment_role(env) != "customer_production":
     raise RuntimeError("TCB_CUSTOMER_PRODUCTION_ROLE_REQUIRED")
 if env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key", "") != contract["tenant_key"]:
     raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
+if operation == "apply":
+    env.cr.execute("SELECT pg_try_advisory_xact_lock(302118, 1)")
+    if not env.cr.fetchone()[0]:
+        raise RuntimeError("TCB_OPENING_ALREADY_IN_PROGRESS")
 
 Company = env["res.company"].sudo().with_context(active_test=False)
 Users = env["res.users"].sudo().with_context(active_test=False)
@@ -868,10 +872,12 @@ def execute(
     evidence_path: Path | None = None,
     publish_platform_proof: bool = False,
     existing_admin_password: str = "",
+    opening_claim: dict | None = None,
+    opening_declaration: dict | None = None,
 ) -> dict:
     manifest = load_manifest(manifest_path)
     verify_signature(manifest, signature_path, public_key_path)
-    declaration = duty_identity.load_declaration(
+    declaration = opening_declaration or duty_identity.load_declaration(
         declaration_path,
         instances_reader=duty_identity.ssh_instances_reader(ssh_host),
     )
@@ -921,6 +927,7 @@ def execute(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
+        timeout=600 if opening_claim else None,
     )
     if result.returncode:
         raise BootstrapError(
@@ -937,8 +944,8 @@ def execute(
     status = "PASS"
     if publish_platform_proof:
         try:
-            proof = publish_opening_proof(ssh_host, declaration, duty, payload)
-        except BootstrapError as error:
+            proof = publish_opening_proof(ssh_host, declaration, duty, payload, claim=opening_claim)
+        except (BootstrapError, subprocess.TimeoutExpired) as error:
             # Tenant changes already committed. Persist the receipt so a retry
             # can complete the platform step without replaying the opening.
             status = "FAIL"
@@ -960,10 +967,8 @@ def execute(
     }
 
 
-def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dict) -> dict:
-    """Publish minimal, verified completion evidence to the declared platform control duty."""
-    if receipt.get("enterprise_initialization_allowed") is not True:
-        raise BootstrapError("the signed opening did not verify the enterprise initialization entry")
+def opening_control(host: str, declaration: dict, duty: dict, operation: str, **values):
+    """Execute one opening job operation on the declared control database."""
     platform = [row for row in declaration.get("duties", []) if row.get("duty") == "platform_control"]
     if len(platform) != 1:
         raise BootstrapError("platform control duty is not uniquely declared")
@@ -972,33 +977,116 @@ def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dic
     database = str(control["database"])
     if not COMPOSE_PROJECT.fullmatch(project) or not MODEL.fullmatch(database):
         raise BootstrapError("platform control duty has an invalid binding")
-    proof = {
-        "company_id": receipt["company"]["id"],
-        "registration_id": receipt["registration"]["id"],
-        "admin_id": receipt["admin"]["id"],
-        "enterprise_initialization_allowed": True,
+    method = {
+        "claim": "_claim_business_opening",
+        "failure": "_fail_business_opening",
+        "receipt": "_record_business_opening",
+    }[operation]
+    identity = {
+        "database": str(duty["database"]),
+        "tenant_key": str(duty["tenant_key"]),
+        "duty_key": str(duty["duty"]),
+        **values,
     }
-    identity = {"database": str(duty["database"]), "tenant_key": str(duty["tenant_key"]), "proof": proof}
+    marker = "PLATFORM_BUSINESS_OPENING="
     program = (
         "import json\n"
         "if env.cr.dbname != %r: raise RuntimeError('TCB_PLATFORM_DATABASE_MISMATCH')\n"
-        "namespace = env['sc.platform.namespace']._record_business_opening(**json.loads(%r))\n"
+        "result = env['sc.platform.namespace'].%s(**json.loads(%r))\n"
         "env.cr.commit()\n"
-        "print('PLATFORM_BUSINESS_OPENING=' + namespace)\n"
-    ) % (database, json.dumps(identity, sort_keys=True))
+        "print(%r + json.dumps(result))\n"
+    ) % (database, method, json.dumps(identity, sort_keys=True), marker)
     command = shlex.join([
         "docker", "exec", "-i", project + "-odoo-1", duty_runtime.APPLICATION_ENTRY,
         "shell", "-c", duty_runtime.ODOO_CONF, "-d", database, "--no-http", "--log-level=error",
     ])
     result = subprocess.run(
         ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, command],
-        input=program, text=True, capture_output=True, check=False,
+        input=program, text=True, capture_output=True, check=False, timeout=90,
     )
-    marker = "PLATFORM_BUSINESS_OPENING="
-    namespaces = [line[len(marker):] for line in result.stdout.splitlines() if line.startswith(marker)]
-    if result.returncode or len(namespaces) != 1:
-        raise BootstrapError("tenant opening verified but platform proof publication failed")
-    return {"namespace_id": namespaces[0], "verified": True}
+    marked = [line[len(marker):] for line in result.stdout.splitlines() if line.startswith(marker)]
+    if result.returncode or len(marked) != 1:
+        raise BootstrapError("platform opening %s could not be confirmed" % operation)
+    try:
+        return json.loads(marked[0])
+    except ValueError as error:
+        raise BootstrapError("platform opening returned invalid data") from error
+
+
+def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dict, *, claim=None) -> dict:
+    """Publish verified completion evidence to the declared platform control duty."""
+    if receipt.get("enterprise_initialization_allowed") is not True:
+        raise BootstrapError("the signed opening did not verify the enterprise initialization entry")
+    proof = {
+        "company_id": receipt["company"]["id"],
+        "registration_id": receipt["registration"]["id"],
+        "admin_id": receipt["admin"]["id"],
+        "enterprise_initialization_allowed": True,
+    }
+    namespace = opening_control(host, declaration, duty, "receipt", proof=proof, claim=claim)
+    if not isinstance(namespace, str) or not re.fullmatch(r"ns_[0-9a-f]{12}", namespace):
+        raise BootstrapError("platform opening returned an invalid namespace")
+    return {"namespace_id": namespace, "verified": True}
+
+
+def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_root, expected_sha):
+    """Process one pass of queued jobs for the explicitly configured customer duties."""
+    if not duty_names or not FULL_SHA.fullmatch(expected_sha or "") or not carrier_root.is_absolute():
+        raise BootstrapError("opening dispatch requires explicit duties, a full deployed SHA and an absolute carrier root")
+    declaration = duty_identity.load_declaration(
+        declaration_path,
+        instances_reader=duty_identity.ssh_instances_reader(ssh_host),
+    )
+    duties = select_customer_dev_duties(declaration, duty_names)
+    roots = {duty["stack"]["product_root"] for duty in duties}
+    for root in sorted(roots):
+        revision = _ssh(ssh_host, "git -C %s rev-parse HEAD" % shlex.quote(root))
+        if revision.returncode or revision.stdout.strip() != expected_sha:
+            raise BootstrapError("opening dispatch deployed revision mismatch")
+    results = []
+    errors = (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError, subprocess.TimeoutExpired)
+    for duty in duties:
+        result = {"duty": duty["duty"], "tenant_key": duty["tenant_key"]}
+        results.append(result)
+        try:
+            claim = opening_control(ssh_host, declaration, duty, "claim")
+            if not isinstance(claim, dict) or claim.get("state") not in ("idle", "busy", "done", "claimed"):
+                raise BootstrapError("platform returned an invalid opening claim")
+        except errors:
+            result.update(state="unconfirmed", stage="claim")
+            continue
+        result["state"] = claim["state"]
+        if claim["state"] != "claimed":
+            continue
+        stage = "carrier"
+        try:
+            carrier = preflight_carrier(carrier_root, duty)
+            resume_receipt = claim.get("resume_receipt") is True
+            stage = "receipt" if resume_receipt else "tenant"
+            opened = execute(
+                ssh_host=ssh_host, declaration_path=declaration_path, duty_name=duty["duty"],
+                manifest_path=carrier["manifest"], signature_path=carrier["signature"],
+                public_key_path=carrier["public_key"], operation="readback" if resume_receipt else "apply",
+                publish_platform_proof=True, opening_claim=claim,
+                opening_declaration=declaration,
+            )
+            if opened["status"] != "PASS":
+                stage = "receipt"
+                raise BootstrapError("opening proof could not be confirmed")
+            result.update(state="done", namespace_id=opened["platform_opening"]["namespace_id"])
+        except errors:
+            try:
+                settled = opening_control(ssh_host, declaration, duty, "failure", claim=claim, stage=stage)
+                state = settled.get("state") if isinstance(settled, dict) else None
+                result.update(state=state if state in ("failed", "unchanged") else "unconfirmed", stage=stage)
+            except errors:
+                result.update(state="unconfirmed", stage=stage)
+    return {
+        "schema_version": "daily_runtime_customer_opening_dispatch.v1",
+        "status": "PASS" if all(row["state"] in ("done", "idle", "busy") for row in results) else "FAIL",
+        "source_revision": expected_sha,
+        "jobs": results,
+    }
 
 
 def execute_all(
@@ -1130,7 +1218,7 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--signature", type=Path)
     parser.add_argument("--public-key", type=Path)
-    parser.add_argument("--operation", choices=("readback", "apply", "reset"), required=True)
+    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch"), required=True)
     parser.add_argument("--entry", type=Path)
     parser.add_argument("--publish-platform-proof", action="store_true")
     parser.add_argument("--existing-admin-password-stdin", action="store_true",
@@ -1143,6 +1231,22 @@ def main(argv=None) -> int:
     try:
         if not SSH_HOST.fullmatch(options.ssh_host):
             raise BootstrapError("ssh host is invalid")
+        if options.operation == "dispatch":
+            if not options.carrier_root or options.all_customer_dev or any((
+                options.manifest, options.signature, options.public_key, options.entry,
+                options.publish_platform_proof, options.existing_admin_password_stdin,
+                options.skip_recovery_point, options.reset_reason,
+            )):
+                raise BootstrapError("opening dispatch requires only explicit duties and a signed carrier root")
+            if os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
+                raise BootstrapError("%s must equal %s" % (CONFIRM_ENV, CONFIRM_VALUE))
+            report = dispatch_opening_jobs(
+                ssh_host=options.ssh_host, declaration_path=options.declaration,
+                duty_names=options.duty, carrier_root=options.carrier_root, expected_sha=options.expected_sha,
+            )
+            write_report(options.evidence, report)
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+            return 0 if report["status"] == "PASS" else 1
         batch_mode = options.all_customer_dev or options.carrier_root is not None
         if options.all_customer_dev and options.duty:
             raise BootstrapError("--all-customer-dev cannot be combined with --duty")

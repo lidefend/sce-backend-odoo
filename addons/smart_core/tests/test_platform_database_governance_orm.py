@@ -366,11 +366,34 @@ class TestPlatformDatabaseGovernance(TransactionCase):
         with self.assertRaises(AccessError):
             namespace.write({"business_opening_proof": proof})
 
+        idle_target = {"database": db_name, "tenant_key": namespace.tenant_key, "duty_key": namespace.duty_key}
+        self.assertEqual(namespace._claim_business_opening(**idle_target), {"state": "idle"})
+        self.assertEqual(namespace._claim_business_opening(
+            **dict(idle_target, database="sc_db_gov_not_registered"),
+        ), {"state": "idle"})
         request = manager.action_open_business_opening()
         self.assertEqual(manager.action_open_business_opening()["res_id"], request["res_id"])
         self.assertEqual(manager.business_opening_state, "queued")
         with self.assertRaisesRegex(ValidationError, "TARGET_MISMATCH"):
             namespace._record_business_opening(**dict(args, tenant_key="wrong-tenant"))
+        target = {key: args[key] for key in ("database", "tenant_key")}
+        target["duty_key"] = namespace.duty_key
+        claim = namespace._claim_business_opening(**target)
+        self.assertEqual(claim["job_id"], request["res_id"])
+        self.assertEqual(namespace._claim_business_opening(**target), {"state": "busy"})
+        self.assertEqual(namespace._fail_business_opening(
+            **target, claim=claim, stage="receipt",
+        ), {"state": "failed"})
+        retry = manager.action_open_business_opening()
+        retry_claim = namespace._claim_business_opening(**target)
+        self.assertNotEqual(retry["res_id"], request["res_id"])
+        self.assertEqual(retry_claim["job_id"], retry["res_id"])
+        self.assertTrue(retry_claim["resume_receipt"])
+        with self.assertRaisesRegex(ValidationError, "CLAIM_MISMATCH"):
+            namespace._record_business_opening(**args, claim=claim, duty_key=target["duty_key"])
+        self.assertEqual(namespace._record_business_opening(
+            **args, claim=retry_claim, duty_key=target["duty_key"],
+        ), namespace.namespace_id)
         self.assertEqual(namespace._record_business_opening(**args), namespace.namespace_id)
         self.assertEqual(namespace._record_business_opening(**args), namespace.namespace_id)
         self.assertEqual(namespace.business_opening_state, "ready")
