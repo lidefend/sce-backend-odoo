@@ -4,7 +4,7 @@
 - Baseline: `1f2b6c2ee56142129901e9f9afb47db083b0a83f`
 - Branch: `feature/enterprise-initialization-steps-20261221`
 - Product layer: P1 enterprise initialization
-- Status: active
+- Status: completed
 
 ## Product boundary
 
@@ -108,3 +108,20 @@ selector or full-module regression is introduced.
   can no longer repair an authorized but non-renderable entry for the same
   scene. Another entry is accepted only when both its menu/action pair and its
   renderability satisfy the same scene.
+
+## Completion
+
+- Batch: completed.
+- Mainline: PR #1314 squash-merged exact candidate
+  `54496349d54987f7115752475257bf0cb4f7cef5` against base
+  `c9725348db04375e9a2c18dabf64b556b3ae31e4` as
+  `586ee65c51c66879323bebfcb10d4a6475f2895c` at
+  `2026-12-21T06:48:42Z`.
+- Required checks on the accepted candidate: `public_guard`,
+  `frontend_release_gate`, `professional_quality_gate` and
+  `merge_policy_gate` all passed.
+- Mainline tree equality: the merged `main` tree and accepted candidate tree
+  are both `79375893e4ad443b19fd43216dc4981f9ffb8e2b`.
+- Deployment: not run.
+- User acceptance: not run; deployment and real-user acceptance require
+  separate authorization.
