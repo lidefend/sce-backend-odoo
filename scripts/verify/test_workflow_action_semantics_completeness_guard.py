@@ -223,7 +223,7 @@ class FinancialWorkspaceActionClassificationTest(unittest.TestCase):
 class AuthorizationAuthorityTest(unittest.TestCase):
     def _validate(self, *, verdict=None, declared_roles=None):
         return validate_authorization_binding(
-            specs=[{"key": "submit", "method": "action_submit", "allowed_states": {"draft"}}],
+            specs=[{"key": "submit", "method": "action_submit", "transition_target": "submit"}],
             role_hints={}, verdict={"submit"} if verdict is None else verdict,
             role_vocabulary={"finance"}, group_role_map={},
             declared_roles=declared_roles or set(), group_vocabulary={"module.finance"},

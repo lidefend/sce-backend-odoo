@@ -3762,7 +3762,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                      and any(getattr(t, 'id', None) == '_ACTION_SPECS' for t in n.targets))
         spec = next(row for row in ast.literal_eval(value) if row['key'] == 'approve')
         self.assertEqual(spec['method'], 'action_approval_decision')
-        self.assertEqual(spec['allowed_states'], {'submit', 'approve'})
+        self.assertEqual(spec['transition_target'], 'rejected')
+        self.assertNotIn('allowed_states', spec)
 
     def test_native_cancellation_remains_a_form_action(self):
         view = ROOT / 'addons/smart_construction_core/views/core/payment_request_views.xml'

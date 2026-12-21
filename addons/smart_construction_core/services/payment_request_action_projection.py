@@ -28,6 +28,8 @@ from odoo.addons.smart_construction_core.services.capability_registry import (
     role_code_for_group,
 )
 
+from odoo.addons.smart_construction_core.models.support.state_machine import ScStateMachine
+
 
 class PaymentActionProjection:
     def __init__(self, env, *, payload=None, context=None, request=None):
@@ -53,7 +55,7 @@ class PaymentActionProjection:
             "label": "提交审批",
             "intent": "execute_button",
             "method": "action_submit",
-            "allowed_states": {"draft", "rejected"},
+            "transition_target": "submit",
             "delivery_priority": 10,
             "presentation": {"tier": "primary", "semantic": "default"},
         },
@@ -63,7 +65,9 @@ class PaymentActionProjection:
             "label": "审批",
             "intent": "execute_button",
             "method": "action_approval_decision",
-            "allowed_states": {"submit", "approve"},
+            # A live review is a state from which the decision can also reject.
+            # Approval alone would match completed payments with a reversal path.
+            "transition_target": "rejected",
             "delivery_priority": 20,
             "presentation": {"tier": "primary", "semantic": "default"},
         },
@@ -73,7 +77,7 @@ class PaymentActionProjection:
             "label": "驳回",
             "intent": "execute_button",
             "method": "action_approval_reject",
-            "allowed_states": {"submit", "approve"},
+            "transition_target": "rejected",
             "required_params": ["reason"],
             "delivery_priority": 30,
             "presentation": {
@@ -94,7 +98,7 @@ class PaymentActionProjection:
             "label": "完成",
             "intent": "execute_button",
             "method": "action_done",
-            "allowed_states": {"approved"},
+            "transition_target": "done",
             "delivery_priority": 40,
             "presentation": {"tier": "primary", "semantic": "default"},
         },
@@ -351,7 +355,11 @@ class PaymentActionProjection:
         method_name = str(spec.get("method") or "")
         fn = getattr(record, method_name, None)
         method_ok = callable(fn)
-        state_ok = state in set(spec.get("allowed_states") or [])
+        allowed_states = sorted(
+            source for source, targets in ScStateMachine.transitions("payment.request").items()
+            if spec["transition_target"] in targets
+        )
+        state_ok = state in allowed_states
         authorization_allowed = self._authorization_for_action(record, action_key)
         if executable_only and not (method_ok and state_ok and authorization_allowed):
             return None
@@ -440,7 +448,7 @@ class PaymentActionProjection:
             "authorization_allowed": authorization_allowed,
             "entitlement_evaluated": True,
             "reason_code": reason_code,
-            "state_required": sorted(list(spec.get("allowed_states") or [])),
+            "state_required": allowed_states,
             "current_state": state,
             "next_state_hint": self._next_state_hint(record, action_key),
             "allowed_by_state": bool(state_ok),

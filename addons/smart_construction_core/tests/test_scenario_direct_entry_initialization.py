@@ -525,6 +525,17 @@ class TestScenarioDirectInitialization(
             for record, expected in ((draft, draft_methods), (finished, terminal_methods)):
                 self.assertEqual(buttons(record, xmlid, check_statusbar_readonly=False), expected)
 
+        for model_name, view, terminal in (
+            ("construction.contract", "view_construction_contract_form", "closed"),
+            ("sc.financing.loan", "view_sc_financing_loan_form", "done"),
+            ("sc.self.funding.registration", "view_sc_self_funding_registration_form", "done"),
+            ("sc.settlement.adjustment", "view_sc_settlement_adjustment_form", "confirmed"),
+            ("sc.treasury.reconciliation", "view_sc_treasury_reconciliation_form", "reconciled"),
+        ):
+            model = self.env[model_name]
+            self.assertIn("action_confirm", buttons(model.new({"state": "draft"}), view))
+            self.assertNotIn("action_confirm", buttons(model.new({"state": terminal}), view))
+
         event = self.env["sc.contract.event"]
         for state, expected in (
             ("draft", {"action_submit", "action_cancel"}),
