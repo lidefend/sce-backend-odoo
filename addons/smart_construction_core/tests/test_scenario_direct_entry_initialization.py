@@ -47,6 +47,41 @@ class TestScenarioDirectInitialization(
 ):
     """Run in local.test against installed declarations and isolated test records."""
 
+    def _assert_installed_native_button_authority(self):
+        from odoo.addons.smart_core.core.native_action_permission import (
+            AUTHORITY_ATTRIBUTES, BUSINESS_ACTIONS, READONLY_NAVIGATION, READ_SCOPED,
+            button_access_mode, declared_model, model_action_authority,
+        )
+
+        checked = set()
+        for model_name, registered in self.env.registry.models.items():
+            declarations = [
+                attributes for extension in registered.__mro__
+                if (attributes := vars(extension)).keys() & AUTHORITY_ATTRIBUTES
+                and declared_model(attributes.get("_name"), attributes.get("_inherit")) == model_name
+            ]
+            if not declarations:
+                continue
+            model = self.env[model_name]
+            authority = model_action_authority(model)
+            expected = {}
+            expected_business = {}
+            for attributes in declarations:
+                checked.update(attributes.keys() & AUTHORITY_ATTRIBUTES)
+                for access_attribute in (READONLY_NAVIGATION, READ_SCOPED):
+                    for method in attributes.get(access_attribute, ()):
+                        expected[method] = "read"
+                for method, mode, key, label, parameter in attributes.get(BUSINESS_ACTIONS, ()):
+                    expected[method] = mode
+                    expected_business[method] = (method, mode, key, label, parameter)
+            self.assertEqual(authority.business_actions, expected_business, model_name)
+            self.assertEqual({method: mode for method, (mode, _) in authority.access.items()}, expected, model_name)
+            for method, mode in expected.items():
+                self.assertTrue(callable(getattr(model, method, None)), f"{model_name}.{method}")
+                self.assertEqual(button_access_mode(model, method), mode, f"{model_name}.{method}")
+        self.assertTrue({READONLY_NAVIGATION, BUSINESS_ACTIONS} <= checked,
+                        "installation must include explicit readonly access and parameterized business operations")
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -89,6 +124,7 @@ class TestScenarioDirectInitialization(
         )
         self.assertEqual(len(module), 1)
         self.assertEqual(module.state, "installed")
+        self._assert_installed_native_button_authority()
 
         Scenario = self.env["sc.product.scenario"].sudo().with_context(
             active_test=False
