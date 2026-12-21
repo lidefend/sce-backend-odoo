@@ -78,12 +78,8 @@ class Fixture:
             },
         )
         fact_database = 'sc_test_0123456789ab_0123456789ab'
-        fact_case = (
-            'smart_construction_core.tests.'
-            'test_scenario_direct_entry_initialization:'
-            'TestScenarioDirectInitialization.'
-            'test_installed_database_facts_match_contract'
-        )
+        fact_identity = product_fact.identity()
+        fact_case = fact_identity['case']
         (
             fact_configuration_scope,
             fact_native_field_scope,
@@ -105,17 +101,24 @@ class Fixture:
                 'centers': 1,
                 'database': fact_database,
                 'direct_menus': 1,
-                'installed_module': 'smart_construction_core',
-                'obligations': [
-                    'database_installation',
-                    'installed_facts_to_generated_contract',
-                ],
+                'installed_module': fact_identity['module'],
+                'obligations': fact_identity['obligations'],
                 'published_snapshot_checked': False,
                 'result': 'matched',
                 'roles': 19,
                 'scenario_entries': 1,
                 'scenarios': 1,
                 'scope_sha256': fact_scope_sha256,
+                'enterprise_initialization_checks': {
+                    'actionless_entry_rejected': True,
+                    'authorized_renderability_pairing': True,
+                    'blocking_policy': True,
+                    'business_scope_default_save': True,
+                    'employee_account_role_route_chain': True,
+                    'published_menu_action_pair': True,
+                    'request_reuse': True,
+                    'viewer_independence': True,
+                },
             }, sort_keys=True)
             + '\n'
         ).encode()
@@ -130,18 +133,15 @@ class Fixture:
             'head': self.head,
             'image_unchanged': True,
             'log_sha256': hashlib.sha256(fact_log).hexdigest(),
-            'module': 'smart_construction_core',
+            'module': fact_identity['module'],
+            'template_module': fact_identity['template_module'],
             'process_status': 0,
             'profile_unchanged': True,
             'schema': 'local-test-execution/v1',
             'scope_sha256': fact_scope_sha256,
             'source_unchanged': True,
             'status': 'passed',
-            'tags': (
-                '/smart_construction_core:'
-                'TestScenarioDirectInitialization.'
-                'test_installed_database_facts_match_contract'
-            ),
+            'tags': fact_identity['tag'],
             'test_surface_unchanged': True,
             'guard_status': 0,
             'configuration_fact_scope': fact_configuration_scope,

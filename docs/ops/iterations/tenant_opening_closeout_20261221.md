@@ -40,4 +40,7 @@
 - `make ci.delivery.freeze.prepare` 通过，生成证据与当前候选一致。
 - 已在同一 PR 中收口 #1316：goal/run 标记 `completed`，并解除其 active-runs 映射，
   不单开收口 PR。
+- 控制面单测发现主线的合格证据夹具落后于当前产品事实契约；夹具现已从
+  `product_fact.identity()` 读取模块、模板和案例身份，并补齐当前初始化检查证据。
+  `make verify.ci.main_full_release.unit` 为 `6/6` 通过，未修改产品实现。
 - 本专题保持 Draft，等待独立评审；不执行合并、部署或真实客户验收。

@@ -40,6 +40,7 @@
     "scripts/ops/test_daily_runtime_namespace_route_entry.py",
     "scripts/ops/test_daily_runtime_duty_identity.py",
     "scripts/verify/test_extension_runtime_context.py",
+    "scripts/ci/test_main_full_release_evidence.py",
     "addons/smart_construction_core/models/support/business_role.py"
   ],
   "environment": {
@@ -146,6 +147,14 @@
       "inputs": [
         "scripts/verify/test_extension_runtime_context.py"
       ]
+    },
+    "main_full_release_evidence": {
+      "target": "verify.ci.main_full_release.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/product_fact_closure_evidence.py"
+      ]
     }
   },
   "results": [
@@ -166,6 +175,12 @@
       "check": "generated_evidence",
       "status": "passed",
       "evidence": "make ci.delivery.freeze.prepare"
+    },
+    {
+      "check": "main_full_release_evidence",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": "make verify.ci.main_full_release.unit"
     }
   ],
   "goal": ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
