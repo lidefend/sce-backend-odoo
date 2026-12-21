@@ -3,9 +3,7 @@
 
 from __future__ import annotations
 
-import logging
-
-_logger = logging.getLogger(__name__)
+from .form_configuration_compiler import FormConfigurationError
 
 
 def _text(value) -> str:
@@ -26,22 +24,23 @@ def inject_workflow_contract(env, contract, source, *, model, view_type):
         record_id = int(record_id or 0)
     except Exception:
         record_id = 0
+    if model not in env.registry:
+        return
+    service = env["smart_core.workflow.contract"]
     try:
-        service = env["smart_core.workflow.contract"]
-        if model not in env.registry:
-            return
         if record_id <= 0:
             workflow_contract = service.describe_model_actions(model)
         else:
             record = env[model].browse(record_id).exists()
             workflow_contract = service.describe_record(record) if record else {}
-    except Exception:
-        _logger.exception(
-            "Failed to produce platform workflow contract for %s,%s", model, record_id
-        )
-        return
-    if not isinstance(workflow_contract, dict) or not workflow_contract:
-        return
+        if not isinstance(workflow_contract, dict):
+            raise ValueError("WORKFLOW_PROFILE_PROJECTION_INVALID")
+        if not workflow_contract:
+            if service.is_model_supported(model):
+                raise ValueError("WORKFLOW_SUPPORTED_MODEL_PROJECTION_MISSING")
+            return
+    except Exception as exc:
+        raise FormConfigurationError("WORKFLOW_PROFILE_PROJECTION_FAILED", "workflowContract") from exc
 
     contract["workflowContract"] = workflow_contract
     status = contract.get("statusContract") if isinstance(contract.get("statusContract"), dict) else {}

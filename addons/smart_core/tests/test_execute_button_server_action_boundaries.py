@@ -628,6 +628,25 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
             button_type="object",
         )
 
+    def test_contract_action_authority_rejects_unresolved_or_denied_button_status(self):
+        module = _load_handler()
+        status = {"btnId": "btn.confirm", "visible": True, "disabled": False}
+        for label, rows, error in (
+            ("missing", [], "ACTION_STATUS_AUTHORITY_AMBIGUOUS"),
+            ("duplicate", [status, status], "ACTION_STATUS_AUTHORITY_AMBIGUOUS"),
+            ("conflict", [{**status, "backendIdentity": "button:object:other"}], "ACTION_STATUS_AUTHORITY_AMBIGUOUS"),
+            ("hidden by button identity", [{**status, "visible": False}], "ACTION_STATUS_NOT_AUTHORIZED"),
+        ):
+            with self.subTest(label=label):
+                contract = _authorized_contract()
+                contract["statusContract"]["buttonStatus"] = rows
+                handler = _authority_handler(module, contract)
+                with self.assertRaisesRegex(module.AccessError, error):
+                    handler._authorize_contract_action(
+                        _authority_button(), model="x.model", record_id=3,
+                        method_name="action_confirm", button_type="object",
+                    )
+
     def test_action_only_scene_identity_reaches_fresh_contract_authority(self):
         module = _load_handler()
         contract_calls = []
@@ -858,20 +877,31 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                 button_type="server",
             )
 
-    def test_contract_window_action_authority_rejects_target_mismatch(self):
+    def test_contract_authority_rejects_explicit_verdict_over_conflicting_summary(self):
         module = _load_handler()
-        contract = _authorized_contract(method="338", button_type="action")
-        contract["actionContract"]["actionRuleList"][0]["target"]["action_id"] = 339
-        handler = _authority_handler(module, contract)
+        for denied_field in ("authorizationAllowed", "businessAvailable"):
+            with self.subTest(denied_field=denied_field):
+                contract = _authorized_contract()
+                contract["actionContract"]["actionRuleList"][0][denied_field] = False
+                handler = _authority_handler(module, contract)
+                with self.assertRaisesRegex(module.AccessError, "ACTION_CONTRACT_NOT_AUTHORIZED"):
+                    handler._authorize_contract_action(
+                        _authority_button(), model="x.model", record_id=3,
+                        method_name="action_confirm", button_type="object",
+                    )
 
-        with self.assertRaisesRegex(module.AccessError, "ACTION_CONTRACT_WINDOW_ACTION_MISMATCH"):
-            handler._authorize_contract_action(
-                _authority_button(method="338", button_type="action"),
-                model="x.model",
-                record_id=3,
-                method_name="338",
-                button_type="action",
-            )
+    def test_contract_window_action_authority_rejects_missing_or_mismatched_target(self):
+        module = _load_handler()
+        for target in ({}, {"action_id": 339}):
+            with self.subTest(target=target):
+                contract = _authorized_contract(method="338", button_type="action")
+                contract["actionContract"]["actionRuleList"][0]["target"] = target
+                handler = _authority_handler(module, contract)
+                with self.assertRaisesRegex(module.AccessError, "ACTION_CONTRACT_WINDOW_ACTION_MISMATCH"):
+                    handler._authorize_contract_action(
+                        _authority_button(method="338", button_type="action"),
+                        model="x.model", record_id=3, method_name="338", button_type="action",
+                    )
 
     def test_handle_contract_window_action_loads_wizard_without_model_method_or_sudo(self):
         module = _load_handler()
