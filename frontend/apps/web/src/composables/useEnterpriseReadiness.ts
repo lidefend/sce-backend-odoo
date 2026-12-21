@@ -2,6 +2,10 @@ import { onActivated, onDeactivated, onScopeDispose, ref, watch } from 'vue';
 import { intentRequest } from '../api/intents';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
 import { contractGapError } from '../app/contract/contractGap';
+import {
+  classifyRouteFailure,
+  routeFailurePresentation,
+} from '../app/routeFailure';
 import { useSessionStore } from '../stores/session';
 
 export const ENTERPRISE_INITIALIZATION_CONTRACT = 'enterprise_initialization.v1';
@@ -25,8 +29,9 @@ export type EnterpriseInitializationAction = {
     view_modes?: string[];
     scene_key?: string;
     entry_target?: {
-      type: 'scene';
-      scene_key: string;
+      type: 'scene' | 'admin_surface';
+      scene_key?: string;
+      surface?: string;
       route?: string;
     };
   };
@@ -52,6 +57,7 @@ export type EnterpriseInitializationIssue = {
   severity_label: string;
   blocking: boolean;
   blocking_label: string;
+  blocking_reason: string;
   message: string;
   fact_id: string;
   action_key: string;
@@ -174,12 +180,26 @@ function enterpriseAction(value: unknown): EnterpriseInitializationAction {
   if (target.type !== 'action') gap('enterprise_initialization.domain.actions.target');
   const entryTargetRaw = target.entry_target;
   const entryTarget = entryTargetRaw == null ? undefined : record(entryTargetRaw);
-  if (entryTarget && (
-    entryTarget.type !== 'scene'
-    || typeof entryTarget.scene_key !== 'string'
+  if (
+    entryTarget
+    && entryTarget.type !== 'scene'
+    && entryTarget.type !== 'admin_surface'
+  ) {
+    gap('enterprise_initialization.domain.actions.target.entry_target');
+  }
+  if (entryTarget?.type === 'scene' && (
+    typeof entryTarget.scene_key !== 'string'
     || !entryTarget.scene_key.trim()
   )) {
-    gap('enterprise_initialization.domain.actions.target.entry_target');
+    gap('enterprise_initialization.domain.actions.target.entry_target.scene');
+  }
+  if (entryTarget?.type === 'admin_surface' && (
+    typeof entryTarget.surface !== 'string'
+    || !entryTarget.surface.trim()
+    || typeof entryTarget.route !== 'string'
+    || !entryTarget.route.trim().startsWith('/')
+  )) {
+    gap('enterprise_initialization.domain.actions.target.entry_target.surface');
   }
   const model = typeof target.model === 'string' && target.model.trim()
     ? target.model.trim()
@@ -197,13 +217,19 @@ function enterpriseAction(value: unknown): EnterpriseInitializationAction {
       ...(model ? { model } : {}),
       ...(viewModes?.length ? { view_modes: viewModes } : {}),
       ...(entryTarget ? {
-        entry_target: {
-          type: 'scene' as const,
-          scene_key: String(entryTarget.scene_key).trim(),
-          ...(typeof entryTarget.route === 'string' && entryTarget.route.trim()
-            ? { route: entryTarget.route.trim() }
-            : {}),
-        },
+        entry_target: entryTarget.type === 'scene'
+          ? {
+              type: 'scene' as const,
+              scene_key: String(entryTarget.scene_key).trim(),
+              ...(typeof entryTarget.route === 'string' && entryTarget.route.trim()
+                ? { route: entryTarget.route.trim() }
+                : {}),
+            }
+          : {
+              type: 'admin_surface' as const,
+              surface: String(entryTarget.surface).trim(),
+              route: String(entryTarget.route).trim(),
+            },
       } : {}),
     },
   };
@@ -242,6 +268,9 @@ function enterpriseIssue(value: unknown): EnterpriseInitializationIssue {
       'enterprise_initialization.issues.blocking',
     ),
     blocking_label: text(row.blocking_label),
+    blocking_reason: typeof row.blocking_reason === 'string'
+      ? row.blocking_reason
+      : '',
     message: text(row.message),
     fact_id: text(row.fact_id),
     action_key: typeof row.action_key === 'string' ? row.action_key : '',
@@ -408,6 +437,7 @@ export function useEnterpriseReadiness() {
   const catalogError = ref('');
   const busy = ref(false);
   let catalogSequence = 0;
+  let loadedContextKey = '';
   let disposed = false;
   let deactivated = false;
   const contextKey = () => JSON.stringify([
@@ -427,13 +457,21 @@ export function useEnterpriseReadiness() {
     const request = ++catalogSequence;
     const key = contextKey();
     const epoch = currentContextEpoch();
-    catalog.value = null;
     catalogError.value = '';
-    catalogState.value = 'loading';
+    if (catalog.value && loadedContextKey === key) {
+      catalogState.value = 'ready';
+    } else {
+      catalog.value = null;
+      catalogState.value = 'loading';
+      loadedContextKey = '';
+    }
     if (!session.token || deactivated) return;
     if (session.initStatus === 'error') {
       catalogState.value = 'error';
-      catalogError.value = session.initError || '会话初始化失败，请刷新重试';
+      catalogError.value = (
+        session.initError
+        || routeFailurePresentation('unknown').message
+      );
       return;
     }
     if (session.initStatus !== 'ready') return;
@@ -451,12 +489,15 @@ export function useEnterpriseReadiness() {
         throw new Error('企业初始化目录公司与当前上下文不一致');
       }
       catalog.value = data;
+      loadedContextKey = key;
       catalogState.value = 'ready';
     } catch (error) {
       if (!current(key, epoch, request)) return;
-      const status = Number((error as { status?: unknown })?.status || 0);
-      catalogState.value = status === 403 ? 'forbidden' : 'error';
-      catalogError.value = error instanceof Error ? error.message : '企业初始化目录读取失败';
+      const failure = classifyRouteFailure(error);
+      catalogState.value = failure.kind === 'forbidden'
+        ? 'forbidden'
+        : 'error';
+      catalogError.value = routeFailurePresentation(failure.kind).message;
     } finally {
       if (request === catalogSequence) busy.value = false;
     }
@@ -469,6 +510,7 @@ export function useEnterpriseReadiness() {
     deactivated = true;
     catalogSequence += 1;
     catalog.value = null;
+    loadedContextKey = '';
   });
   onActivated(() => {
     if (!deactivated) return;
@@ -478,6 +520,8 @@ export function useEnterpriseReadiness() {
   onScopeDispose(() => {
     disposed = true;
     catalogSequence += 1;
+    catalog.value = null;
+    loadedContextKey = '';
   });
   return {
     catalog,

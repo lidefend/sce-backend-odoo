@@ -308,7 +308,48 @@ class TestScenarioDirectInitialization(
         diagnosis_model = self.env[
             "sc.enterprise.initialization.diagnosis"
         ]
-        catalog = enterprise_initialization_catalog(self.env, company)
+        delivery_scope_calls = []
+        delivery_patch = None
+        if hasattr(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+        ):
+            original_delivery_scope = (
+                type(diagnosis_model)._company_delivery_scope
+            )
+
+            def counted_delivery_scope(record, target_company):
+                delivery_scope_calls.append(target_company.id)
+                return original_delivery_scope(record, target_company)
+
+            delivery_patch = patch.object(
+                type(diagnosis_model),
+                "_company_delivery_scope",
+                counted_delivery_scope,
+            )
+        from odoo.addons.smart_core.core import (
+            native_handling_entry_catalog,
+        )
+
+        with patch.object(
+            native_handling_entry_catalog,
+            "project_native_handling_catalog",
+            wraps=native_handling_entry_catalog.project_native_handling_catalog,
+        ) as project_native:
+            if delivery_patch:
+                with delivery_patch:
+                    catalog = enterprise_initialization_catalog(
+                        self.env,
+                        company,
+                    )
+            else:
+                catalog = enterprise_initialization_catalog(
+                    self.env,
+                    company,
+                )
+        self.assertEqual(project_native.call_count, 1)
+        if delivery_patch:
+            self.assertEqual(delivery_scope_calls, [company.id])
         self.assertEqual(
             catalog["contract_version"],
             "enterprise_initialization.v1",
@@ -350,6 +391,53 @@ class TestScenarioDirectInitialization(
                     facts[issue["fact_id"]]["required_for_start"],
                     "initialization blocking must come from the diagnosed fact",
                 )
+                self.assertEqual(
+                    issue["blocking_reason"],
+                    facts[issue["fact_id"]]["blocking_reason"],
+                )
+            for fact in facts.values():
+                if fact["required_for_start"]:
+                    self.assertTrue(
+                        fact["blocking_reason"].strip(),
+                        fact["fact_id"],
+                    )
+                else:
+                    self.assertFalse(fact["blocking_reason"])
+        catalog_facts = {
+            fact["fact_id"]: fact
+            for domain in catalog["domains"]
+            for fact in domain["facts"]
+        }
+        for optional_fact in (
+            "jobs",
+            "payment_terms",
+            "material_catalog",
+            "existing_projects",
+            "project_member_scopes",
+        ):
+            if optional_fact in catalog_facts:
+                self.assertFalse(
+                    catalog_facts[optional_fact]["required_for_start"],
+                    optional_fact,
+                )
+        business_scope = next(
+            domain
+            for domain in catalog["domains"]
+            if domain["domain_id"] == "D-12"
+        )
+        if "sc.scene.company.enablement" in self.env:
+            scope_targets = [
+                action["target"]["entry_target"]
+                for issue in business_scope["issues"]
+                for action in issue["actions"]
+                if action.get("target", {}).get("entry_target")
+                and action["target"]["entry_target"].get("type")
+                == "admin_surface"
+            ]
+            self.assertTrue(scope_targets)
+            self.assertTrue(
+                scope_targets[0]["route"].startswith("/"),
+            )
         self.assertEqual(
             self.env.ref("base.main_company").currency_id,
             self.env.ref("base.CNY"),
@@ -630,6 +718,148 @@ class TestScenarioDirectInitialization(
 
         if "sc.scene.company.enablement" not in self.env:
             return
+
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
+            ScenarioCenterActivationSetHandler,
+        )
+        from odoo.addons.smart_construction_scene.services import (
+            tenant_scene_activation,
+        )
+        center_selection_writes = []
+
+        def fake_scope_catalog(
+            env,
+            company_id=0,
+            include_menus=True,
+        ):
+            del env, include_menus
+            confirmed = any(
+                key == "business.center.v1:project"
+                and value is True
+                for _company, key, value in center_selection_writes
+            )
+            return {
+                "company_id": company_id,
+                "business_centers": [{
+                    "key": "project",
+                    "configured_enabled": confirmed,
+                    "enable_allowed": True,
+                    "scene_keys": ["project.management"],
+                }],
+                "business_scenarios": [{
+                    "scene_key": "project.management",
+                    "center_key": "project",
+                    "tenant_enabled": confirmed,
+                }],
+            }
+
+        def record_center_selection(_env, company_id, key, enabled):
+            center_selection_writes.append((
+                company_id,
+                key,
+                bool(enabled),
+            ))
+
+        with patch(
+            "odoo.addons.smart_construction_scene.handlers.scenario_activation._catalog",
+            new=fake_scope_catalog,
+        ), patch.object(
+            tenant_scene_activation,
+            "write_tenant_enablement",
+            record_center_selection,
+        ):
+            confirmation = ScenarioCenterActivationSetHandler(
+                self.env
+            ).handle(params={
+                "company_id": company.id,
+                "center_keys": ["project"],
+            })
+        self.assertEqual(
+            center_selection_writes,
+            [(company.id, "business.center.v1:project", True)],
+        )
+        self.assertTrue(
+            confirmation["data"]["readback"]["write_committed"],
+        )
+
+        from unittest.mock import MagicMock
+        base_delivery_scope = diagnosis_model._company_delivery_scope(
+            company
+        )
+        selected_key = ""
+        selected_menu_id = 0
+        for location in base_delivery_scope["scoped_index"].values():
+            placements = diagnosis_model._locations(location)
+            menu_id = int(location.get("menu_id") or 0)
+            if not placements or not menu_id:
+                continue
+            selected_key = str(
+                placements[0].get("scenario_key") or ""
+            )
+            selected_menu_id = menu_id
+            if selected_key:
+                break
+        self.assertTrue(selected_key and selected_menu_id)
+        assigned_user = self.env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "INIT-DATA personnel authorization",
+            "login": "init.data.personnel.authorization",
+            "company_id": company.id,
+            "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+            ])],
+        })
+        assignment_result = MagicMock()
+        assignment_result.mapped.return_value = assigned_user
+        restricted_scope = {
+            **base_delivery_scope,
+            "enabled_keys": {selected_key},
+            "selection_confirmed": True,
+        }
+
+        def assigned_user_visible_menu_ids(menu_model):
+            return (
+                {selected_menu_id}
+                if menu_model.env.user.id == assigned_user.id
+                else set()
+            )
+
+        viewer_results = []
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=restricted_scope,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch.object(
+            type(self.env["ir.ui.menu"]),
+            "_visible_menu_ids",
+            assigned_user_visible_menu_ids,
+        ):
+            for viewer in (self.env.user, assigned_user):
+                result = diagnosis_model.with_user(
+                    viewer
+                )._evaluate_scenario_domain(company)
+                viewer_results.append({
+                    row["fact_id"]: row
+                    for row in result["facts"]
+                })
+        self.assertEqual(
+            viewer_results[0]["authorized_scenes"]["state"],
+            viewer_results[1]["authorized_scenes"]["state"],
+        )
+        self.assertEqual(
+            viewer_results[0]["authorized_scenes"]["observed"],
+            viewer_results[1]["authorized_scenes"]["observed"],
+        )
+        self.assertEqual(
+            viewer_results[0]["renderable_scenes"]["state"],
+            viewer_results[1]["renderable_scenes"]["state"],
+        )
 
         default_view_action = self.env.ref(
             "smart_construction_core.action_sc_my_work"

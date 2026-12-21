@@ -47,6 +47,12 @@
       "The page directly shows domain status and expands existing facts, unresolved issues and the next action without loading a separate domain first.",
       "Daily maintenance actions are not enumerated as the initialization workflow.",
       "The Start using system action is explicitly gated by backend readiness.",
+      "Saving the recommended business centers without editing them confirms the enterprise business scope without a separate completion marker.",
+      "Enterprise readiness is invariant to the current configuration administrator's professional business permissions.",
+      "Only explicitly reviewed facts with a blocking reason prevent the Start using system action.",
+      "Loading, retry, service and forbidden feedback remain available when the initialization catalog cannot be read.",
+      "Initialization browser consumers use embedded catalog facts and issue actions rather than retired domain and maintenance selectors.",
+      "One catalog request reuses its native entry projection and company business scope.",
       "The sole product fact closure installs maintained XML facts and reconciles installed facts with generated contracts."
     ],
     "exclusions": [

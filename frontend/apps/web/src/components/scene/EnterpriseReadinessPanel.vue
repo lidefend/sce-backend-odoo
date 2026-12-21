@@ -26,23 +26,33 @@
     <ScInlineState
       v-if="catalogState === 'loading'"
       state="loading"
-      :label="catalog?.presentation.loading_label || ''"
+      :label="catalog?.presentation.loading_label || '正在加载企业初始化配置。'"
     />
     <div
       v-else-if="catalogState === 'error'"
       class="enterprise-initialization__error"
       role="alert"
     >
-      <span>{{ catalogError || catalog?.presentation.error_label || '' }}</span>
+      <span>
+        {{
+          catalogError
+          || catalog?.presentation.error_label
+          || '企业初始化配置暂时无法加载，请稍后重试。'
+        }}
+      </span>
       <ScButton type="button" size="small" variant="primary" @click="loadCatalog">
-        {{ catalog?.presentation.retry_label || '' }}
+        {{ catalog?.presentation.retry_label || '重试' }}
       </ScButton>
     </div>
     <div
       v-else-if="catalogState === 'forbidden'"
       class="enterprise-initialization__forbidden"
     >
-      {{ catalog?.presentation.forbidden_label || '' }}
+      {{
+        catalogError
+        || catalog?.presentation.forbidden_label
+        || '当前账号无权查看企业初始化配置。'
+      }}
     </div>
     <template v-else-if="catalog">
       <p
@@ -85,6 +95,9 @@
                 <span>{{ issue.blocking_label }}</span>
               </header>
               <p>{{ issue.message }}</p>
+              <small v-if="issue.blocking && issue.blocking_reason">
+                {{ issue.blocking_reason }}
+              </small>
               <div v-if="issue.actions.length" class="enterprise-initialization__actions">
                 <ScButton
                   v-for="action in issue.actions"

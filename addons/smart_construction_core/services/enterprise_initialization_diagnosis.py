@@ -7,11 +7,13 @@ completion flag, duplicate approval eligibility rules, or mutate configuration.
 from __future__ import annotations
 
 from ast import literal_eval
+from contextvars import ContextVar
 from typing import Any
 
 
 CONTRACT_VERSION = "enterprise_initialization.v1"
 READ_INTENT = "enterprise.initialization.domain.get"
+BUSINESS_SCOPE_ROUTE = "/admin/enterprise-initialization/business-scope"
 
 STATUS_LABELS = {
     "ready": "已就绪",
@@ -61,6 +63,43 @@ CATALOG_PRESENTATION = {
         ),
     },
 }
+REQUIRED_FOR_START_REASONS = {
+    "company_name": "企业必须能够被明确识别。",
+    "company_currency": "企业单据和金额必须具有有效币种。",
+    "cost_fact_source": "成本事实来源不能互相冲突。",
+    "departments": "员工和业务数据需要归属企业组织。",
+    "department_structure": "部门归属异常会导致组织和数据范围错误。",
+    "job_department_scope": "岗位关联了无效部门，需要先修正。",
+    "employees": "企业至少需要一名能够办理业务的实际员工。",
+    "internal_users": "实际员工需要有效的登录账号。",
+    "employee_user_link": "员工档案与登录账号需要正确关联。",
+    "business_roles": "企业需要有效的业务角色作为授权依据。",
+    "role_assignments": "实际员工需要获得业务角色后才能办理业务。",
+    "approval_people": "已启用的审批规则必须具有有效审批人员。",
+    "approval_execution": "已启用的审批规则必须能够形成有效审批链。",
+    "required_dictionary_types": "已选择业务必需的基础字典需要可用。",
+    "dictionary_scope_integrity": "范围引用错误的业务字典会产生错误配置。",
+    "cost_codes": "已启用成本业务需要可用的成本科目。",
+    "cost_source": "已启用成本业务需要唯一的成本归集来源。",
+    "budget_types": "已启用成本业务需要可用的预算类型。",
+    "product_categories": "已启用物资业务需要可用的材料分类。",
+    "units_of_measure": "已启用物资业务需要有效的计量单位。",
+    "warehouses": "已启用物资业务需要可用的仓库。",
+    "internal_locations": "已启用物资业务需要可用的内部库位。",
+    "currency": "财务相关业务必须具有有效公司币种。",
+    "accounts": "财务相关业务需要可用的会计科目。",
+    "journals": "财务相关业务需要可用的日记账。",
+    "project_stages": "已启用项目业务需要至少一个可用项目阶段。",
+    "published_scenes": "产品需要交付已发布的业务入口。",
+    "installed_scenes": "当前安装需要包含可交付的业务入口。",
+    "company_enabled_scenes": "企业需要明确选择准备使用的业务范围。",
+    "authorized_scenes": "已选择业务需要至少一名实际员工具备办理权限。",
+    "renderable_scenes": "已授权业务入口必须能够实际打开办理。",
+}
+_INITIALIZATION_REQUEST_CACHE: ContextVar[dict[str, Any] | None] = ContextVar(
+    "enterprise_initialization_request_cache",
+    default=None,
+)
 
 DOMAIN_CATALOG = (
     {
@@ -174,6 +213,11 @@ def _company_payload(company) -> dict[str, Any]:
     }
 
 
+def _initialization_request_cache() -> dict[str, Any] | None:
+    """Return facts reused only inside one catalog request."""
+    return _INITIALIZATION_REQUEST_CACHE.get()
+
+
 def _selection_label(record, field_name: str, value: Any) -> str:
     if not value:
         return "未填写"
@@ -258,11 +302,14 @@ def _observed_summary(observed: Any) -> str:
             "runtime_dependent",
             "authorized",
         } <= set(observed):
-            return "已授权 %s 个，已具备交付能力 %s 个，办理时判定 %s 个" % (
+            summary = "已授权 %s 个，已具备交付能力 %s 个，办理时判定 %s 个" % (
                 observed.get("authorized", 0),
                 observed.get("renderable", 0),
                 observed.get("runtime_dependent", 0),
             )
+            if observed.get("invalid"):
+                summary += "，无法打开 %s 个" % observed["invalid"]
+            return summary
         return "已记录 %s 项" % len(observed)
     return str(observed)
 
@@ -278,7 +325,8 @@ def _fact(
     action_key: str = "",
     observed_label: str = "",
     issue_title: str = "",
-    required_for_start: bool = True,
+    required_for_start: bool | None = None,
+    blocking_reason: str = "",
 ) -> dict[str, Any]:
     if isinstance(requirement, dict):
         requirement_text = str(requirement.get(state) or "").strip()
@@ -293,6 +341,19 @@ def _fact(
             raise ValueError(
                 "INITIALIZATION_FACT_REQUIREMENT_MISSING: %s" % fact_id
             )
+    policy_reason = str(
+        REQUIRED_FOR_START_REASONS.get(fact_id)
+        or ""
+    ).strip()
+    effective_reason = str(
+        blocking_reason or policy_reason
+    ).strip()
+    if required_for_start is None:
+        required_for_start = bool(effective_reason)
+    if required_for_start and not effective_reason:
+        raise ValueError(
+            "INITIALIZATION_BLOCKING_REASON_MISSING: %s" % fact_id
+        )
     return {
         "fact_id": fact_id,
         "label": label,
@@ -305,6 +366,9 @@ def _fact(
         "action_key": action_key,
         "issue_title": issue_title,
         "required_for_start": bool(required_for_start),
+        "blocking_reason": (
+            effective_reason if required_for_start else ""
+        ),
     }
 
 
@@ -328,7 +392,7 @@ def _issue_from_fact(
         if state == "missing"
         else "配置存在问题：%s" % fact["label"]
     )
-    blocking = bool(fact.get("required_for_start", True))
+    blocking = bool(fact.get("required_for_start", False))
     return {
         "code": code,
         "title": title,
@@ -336,6 +400,7 @@ def _issue_from_fact(
         "severity_label": SEVERITY_LABELS[severity],
         "blocking": blocking,
         "blocking_label": ISSUE_BLOCKING_LABELS[blocking],
+        "blocking_reason": fact.get("blocking_reason") or "",
         "message": fact["requirement"],
         "fact_id": fact["fact_id"],
         "action_key": fact.get("action_key") or "",
@@ -378,14 +443,19 @@ def _action_map(
     )
     if not view_xmlid:
         return {}
-    catalog = project_native_handling_catalog(env, {
-        "code": "enterprise.initialization",
-        "extensions": {
-            "native_handling_entry_source": {
-                "view_xmlid": view_xmlid,
+    cache = _initialization_request_cache()
+    catalog = cache.get("native_handling_catalog") if cache is not None else None
+    if catalog is None:
+        catalog = project_native_handling_catalog(env, {
+            "code": "enterprise.initialization",
+            "extensions": {
+                "native_handling_entry_source": {
+                    "view_xmlid": view_xmlid,
+                },
             },
-        },
-    }) or {}
+        }) or {}
+        if cache is not None:
+            cache["native_handling_catalog"] = catalog
     wanted = set(keys or [])
     if not wanted:
         return {}
@@ -420,14 +490,21 @@ def _action_map(
             ):
                 continue
             action_id = int(getattr(native_action, "id", 0) or 0)
+            target = dict(item.get("target") or {
+                "type": "action",
+                "action_xmlid": action_xmlid,
+                "action_id": action_id,
+            })
+            if "scenario.enablement" in matched_keys:
+                target["entry_target"] = {
+                    "type": "admin_surface",
+                    "surface": "business_config",
+                    "route": BUSINESS_SCOPE_ROUTE,
+                }
             action = {
                 "key": action_xmlid,
                 "label": str(item.get("label") or ""),
-                "target": dict(item.get("target") or {
-                    "type": "action",
-                    "action_xmlid": action_xmlid,
-                    "action_id": action_id,
-                }),
+                "target": target,
             }
             for remediation_key in matched_keys:
                 rows[remediation_key].append(action)
@@ -969,9 +1046,15 @@ def _approval_domain(env, company) -> dict[str, Any]:
 
 
 def _business_scope(env, company):
-    return env[
+    cache = _initialization_request_cache()
+    if cache is not None and "business_scope" in cache:
+        return cache["business_scope"]
+    scope = env[
         "sc.enterprise.initialization.diagnosis"
     ]._company_business_scope(company)
+    if cache is not None:
+        cache["business_scope"] = scope
+    return scope
 
 
 def _has_scene_family(scene_keys, prefixes=(), exact=()):
@@ -1959,37 +2042,41 @@ def _domain_result(
 def enterprise_initialization_catalog(env, company) -> dict[str, Any]:
     domains = []
     blocking_issue_count = 0
-    for definition in sorted(
-        DOMAIN_CATALOG,
-        key=lambda row: row["sequence"],
-    ):
-        result = DOMAIN_EVALUATORS[definition["domain_id"]](env, company)
-        blocking_issue_count += sum(
-            1
-            for issue in result["issues"]
-            if issue.get("blocking")
-        )
-        domains.append({
-            **dict(definition),
-            "read_intent": READ_INTENT,
-            "status": result["status"],
-            "status_label": result["status_label"],
-            "summary": result["summary"],
-            "facts": result["facts"],
-            "facts_toggle_label": (
-                CATALOG_PRESENTATION["facts_toggle_template"]
-                % len(result["facts"])
-            ),
-            "issues": result["issues"],
-            "primary_action": next(
-                (
-                    issue["actions"][0]
-                    for issue in result["issues"]
-                    if issue.get("actions")
+    cache_token = _INITIALIZATION_REQUEST_CACHE.set({})
+    try:
+        for definition in sorted(
+            DOMAIN_CATALOG,
+            key=lambda row: row["sequence"],
+        ):
+            result = DOMAIN_EVALUATORS[definition["domain_id"]](env, company)
+            blocking_issue_count += sum(
+                1
+                for issue in result["issues"]
+                if issue.get("blocking")
+            )
+            domains.append({
+                **dict(definition),
+                "read_intent": READ_INTENT,
+                "status": result["status"],
+                "status_label": result["status_label"],
+                "summary": result["summary"],
+                "facts": result["facts"],
+                "facts_toggle_label": (
+                    CATALOG_PRESENTATION["facts_toggle_template"]
+                    % len(result["facts"])
                 ),
-                None,
-            ),
-        })
+                "issues": result["issues"],
+                "primary_action": next(
+                    (
+                        issue["actions"][0]
+                        for issue in result["issues"]
+                        if issue.get("actions")
+                    ),
+                    None,
+                ),
+            })
+    finally:
+        _INITIALIZATION_REQUEST_CACHE.reset(cache_token)
     company = _company_payload(company)
     start_ready = blocking_issue_count == 0
     presentation = {

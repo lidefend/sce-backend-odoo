@@ -397,7 +397,7 @@
       "literal": "/",
       "path": "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
       "lines": [
-        66
+        72
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

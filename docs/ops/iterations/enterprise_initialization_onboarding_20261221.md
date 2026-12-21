@@ -44,3 +44,27 @@ raw checkout and evidence identities.
 Assertions bind effective contract relationships and action identities. Product
 copy is supplied by the fact layer and may change without changing test
 expectations. Local evidence does not claim remote integration or deployment.
+
+## Independent review remediation
+
+PR #1314 review identified enterprise-level readiness gaps. The remediation keeps
+the same architecture and completes the shared fact chain:
+
+- `R1-01`: business-scope selection opens the existing center selector; saving
+  the unchanged default selection persists the enterprise's explicit center
+  choices and confirms the scope without a completion marker.
+- `R1-02`: enterprise readiness evaluates active enterprise role assignments and
+  those assigned users' effective business entry authority. It no longer treats
+  the current configuration administrator's menus as enterprise readiness.
+- `R1-03`: blocking is opt-in by declared fact policy. Every blocking fact carries
+  a reason; projects, material catalog, payment terms and historical project
+  member scope no longer block enterprise startup by default.
+- `R1-04`: generic runtime feedback is available before and after contract load.
+  Manual refresh keeps page identity, while company changes discard stale state.
+- `R1-05`: browser consumers use embedded domain status/issues/action identities
+  and no longer wait for retired domain reads or maintenance action lists.
+- `R1-06`: one catalog call reuses the native handling catalog projection and
+  company delivery scope inside that request only.
+
+The same sole product fact closure verifies these behaviors; no additional ORM
+selector or full-module regression is introduced.

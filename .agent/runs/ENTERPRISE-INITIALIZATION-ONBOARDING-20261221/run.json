@@ -5,17 +5,28 @@
     "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
     "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
     "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
     "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
     "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
     "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/app/routeFailure.ts",
     "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "frontend/apps/web/src/router/index.ts",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
     "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
     "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
     "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
     "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+    "scripts/verify/enterprise_initialization_consumer_contract.mjs",
+    "scripts/verify/enterprise_reconstruction_browser.mjs",
+    "scripts/dev/local_clean_enterprise_setup_probe.mjs",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
     "docs/ops/iterations/enterprise_initialization_onboarding_20261221.md",
     ".agent/goals/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221.yaml",
     ".agent/runs/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221/run.json",
@@ -91,7 +102,7 @@
       "check": "product_fact_closure",
       "status": "passed",
       "test_count": 1,
-      "evidence": ".runtime/test-baseline/1797820595403169758/receipt.json"
+      "evidence": ".runtime/test-baseline/1797824888994211871/receipt.json"
     },
     {
       "check": "frontend_contract_consumer",
@@ -107,12 +118,29 @@
     {
       "check": "frontend_static",
       "status": "passed",
-      "evidence": "strict typecheck, affected-source lint and make verify.frontend.build sha256=960a8cb2a0f2dd61cc1375e8295ad5ebfb2e43ab5bc9c98fb7951b87f13c689a"
+      "evidence": "strict typecheck, affected-source lint and make verify.frontend.build sha256=ecab8f2029377ec8175ee3aca23ac7259c413277e512a407a5bd431b5a5f183e"
     },
     {
       "check": "frontend_component_takeover",
       "status": "passed",
       "evidence": "make verify.frontend.component_driver_takeover.unit"
+    },
+    {
+      "check": "scene_contract_units",
+      "status": "passed",
+      "test_count": 109,
+      "evidence": "python3 addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+    },
+    {
+      "check": "native_initialization_contracts",
+      "status": "passed",
+      "test_count": 11,
+      "evidence": "python3 addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py"
+    },
+    {
+      "check": "generated_evidence",
+      "status": "passed",
+      "evidence": "make ci.delivery.freeze.prepare"
     },
     {
       "check": "agent_ledger",
@@ -135,7 +163,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Publish the exact-head PR using explicit affected verification targets; preserve the reproduced baseline guard failure for independent review and remote integration.",
+  "next_exact_step": "Review and update PR #1314 with the six review remediation results.",
   "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
   "branch": "feature/enterprise-initialization-steps-20261221",
   "status": "active",

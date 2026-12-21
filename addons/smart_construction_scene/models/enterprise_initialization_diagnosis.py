@@ -7,6 +7,9 @@ from odoo.addons.smart_construction_core.services.scenario_surface_projection im
     load_maintained_runtime_surface,
     runtime_menu_scope,
 )
+from odoo.addons.smart_construction_core.services.enterprise_initialization_diagnosis import (
+    _initialization_request_cache,
+)
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
     BUSINESS_SCOPE,
     BUSINESS_PREFIX,
@@ -24,6 +27,9 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
     _inherit = "sc.enterprise.initialization.diagnosis"
 
     def _company_delivery_scope(self, company):
+        cache = _initialization_request_cache()
+        if cache is not None and "company_delivery_scope" in cache:
+            return cache["company_delivery_scope"]
         env = self.env
         installed_surface = load_maintained_runtime_surface(env)
         published_surface = load_published_runtime_surface(env)
@@ -64,7 +70,12 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             & published_keys
             & installed_keys
         )
-        return {
+        selection_confirmed = any(
+            key.startswith(BUSINESS_PREFIX)
+            or key.startswith(CENTER_SCOPE + ":")
+            for key in choices
+        )
+        scope = {
             "installed_surface": installed_surface,
             "published_surface": published_surface,
             "published_keys": published_keys,
@@ -74,7 +85,11 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             "company_enabled": company_enabled,
             "choices": choices,
             "enabled_keys": enabled_keys,
+            "selection_confirmed": selection_confirmed,
         }
+        if cache is not None:
+            cache["company_delivery_scope"] = scope
+        return scope
 
     @staticmethod
     def _locations(location):
@@ -90,6 +105,11 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
 
     def _company_business_scope(self, company):
         scope = self._company_delivery_scope(company)
+        if not scope["selection_confirmed"]:
+            return {
+                "scene_keys": (),
+                "models": (),
+            }
         enabled_keys = scope["enabled_keys"]
         models = set()
         for location in scope["scoped_index"].values():
@@ -144,15 +164,25 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
         published_surface = scope["published_surface"]
         scoped_index = scope["scoped_index"]
         enabled_keys = scope["enabled_keys"]
-        selection_recorded = any(
-            key.startswith(BUSINESS_PREFIX)
-            or key.startswith(CENTER_SCOPE + ":")
-            for key in scope["choices"]
-        )
+        selection_recorded = scope["selection_confirmed"]
         published_keys = scope["published_keys"]
-        visible_menu_ids = set(
-            self.env["ir.ui.menu"].with_user(self.env.user)._visible_menu_ids()
-        )
+        assignments = self.env["sc.user.role.assignment"].sudo().search([
+            ("company_id", "=", company.id),
+            ("state", "=", "active"),
+            ("user_id.active", "=", True),
+            ("user_id.company_ids", "in", [company.id]),
+            ("role_id.state", "=", "enabled"),
+            ("role_id.current_version_id.state", "=", "published"),
+            ("version_id.state", "=", "published"),
+        ])
+        assigned_users = assignments.mapped("user_id")
+        visible_menu_ids = set()
+        for user in assigned_users:
+            visible_menu_ids.update(
+                self.env["ir.ui.menu"].with_user(user).with_context(
+                    allowed_company_ids=company.ids,
+                )._visible_menu_ids()
+            )
         authorized_keys = set()
         renderability_by_key = {}
         for location in scoped_index.values():
@@ -197,11 +227,14 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             for key, status in renderability_by_key.items()
             if status == "runtime_dependent"
         }
+        invalid_renderable_keys = (
+            authorized_keys - renderable_keys - unproven_keys
+        )
         renderable_requirement = (
-            "当前用户已授权的场景均可交付。"
+            "已分配员工权限的业务入口可以正常打开。"
             if authorized_keys
-            and len(renderable_keys) == len(authorized_keys)
-            else "当前用户已授权的场景中有部分具备交付能力，其余仍需核对。"
+            and authorized_keys <= renderable_keys
+            else "已分配员工权限的部分业务入口仍需检查能否正常打开。"
         )
         installed_business_keys = scope["installed_keys"]
         facts = [
@@ -260,41 +293,60 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             ),
             self._initialization_fact(
                 "authorized_scenes",
-                "当前用户已授权场景",
+                "人员已覆盖的业务",
                 (
                     "not_applicable"
                     if not enabled_keys
-                    else "satisfied" if authorized_keys else "missing"
+                    else (
+                        "satisfied"
+                        if enabled_keys <= authorized_keys
+                        else "missing"
+                    )
                 ),
-                len(authorized_keys),
                 {
-                    "satisfied": "当前用户已获得已启用场景的入口授权。",
+                    "required": len(enabled_keys),
+                    "available": len(enabled_keys & authorized_keys),
+                    "missing": sorted(enabled_keys - authorized_keys),
+                },
+                {
+                    "satisfied": (
+                        "已选择业务均至少有一名实际员工具备办理权限。"
+                    ),
                     "missing": (
-                        "企业已选择业务，但还没有给员工分配对应角色。"
-                        "请先分配角色，再检查业务入口。"
+                        "部分已选择业务还没有分配给实际员工。"
+                        "请给员工分配对应业务角色，再检查业务入口。"
                     ),
                     "not_applicable": (
-                        "当前公司尚未启用场景，暂不需要核对用户授权。"
+                        "当前公司尚未选择业务，暂不需要核对员工授权。"
                     ),
                 },
-                "ir.ui.menu visible + company enablement",
+                (
+                    "active sc.user.role.assignment -> "
+                    "assigned user native menu authority"
+                ),
                 action_key="user.role.assignment",
+                issue_title="部分业务尚未分配给员工",
             ),
             self._initialization_fact(
                 "renderable_scenes",
-                "当前用户可交付场景",
+                "已分配业务可打开",
                 (
                     "not_applicable"
                     if not authorized_keys
-                    else "satisfied"
-                    if renderable_keys
+                    else "invalid"
+                    if invalid_renderable_keys
                     else "runtime_dependent"
                     if unproven_keys
-                    else "invalid"
+                    else (
+                        "satisfied"
+                        if authorized_keys <= renderable_keys
+                        else "invalid"
+                    )
                 ),
                 {
                     "renderable": len(renderable_keys),
                     "runtime_dependent": len(unproven_keys),
+                    "invalid": len(invalid_renderable_keys),
                     "authorized": len(authorized_keys),
                 },
                 {
@@ -307,7 +359,7 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                         "当前不能静态确认全部交付能力。"
                     ),
                     "not_applicable": (
-                        "当前用户没有已授权场景，暂不需要核对交付能力。"
+                        "目前没有分配给员工并已覆盖的业务。"
                     ),
                 },
                 "ir.actions.act_window.views + client capabilities",

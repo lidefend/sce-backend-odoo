@@ -770,6 +770,7 @@ const catalogResponse = (company = 1, actions = true) => ({
     apply_label: '保存业务中心设置',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
+    selection_confirmed: false,
     recommended_center_keys: ['construction.center.project'],
   },
 });
@@ -790,6 +791,10 @@ const centerStateCatalog = (enabled: boolean) => ({
     status: enabled ? 'enabled' : 'not_enabled',
     status_label: enabled ? '已启用' : '未启用',
   })),
+  center_activation: {
+    ...catalogResponse().center_activation,
+    selection_confirmed: true,
+  },
 });
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 pending.at(-1)!.settle(catalogResponse());
@@ -1241,6 +1246,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     apply_label: '保存业务中心设置',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
+    selection_confirmed: false,
     recommended_center_keys: ['construction.center.project'],
   },
 });
@@ -1433,6 +1439,7 @@ const catalogueResponse = (
         severity_label: '提醒',
         blocking: true,
         blocking_label: '必须处理',
+        blocking_reason: '企业需要明确选择准备使用的业务范围。',
         message: '请选择企业准备使用的业务中心。',
         fact_id: 'company_enabled_scenes',
         action_key: 'scenario.enablement',

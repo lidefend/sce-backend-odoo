@@ -89,6 +89,7 @@ export type ScenarioCenterActivation = {
   selection_count_label: string;
   apply_label: string;
   intent: string;
+  selection_confirmed: boolean;
   recommended_center_keys: string[];
 };
 export type ScenarioCenterGroup = {
@@ -267,6 +268,7 @@ function requireCatalog(value: Catalog): Catalog {
       key => typeof value.center_activation[key as keyof ScenarioCenterActivation] !== 'string'
         || !value.center_activation[key as keyof ScenarioCenterActivation],
     )
+    || typeof value.center_activation.selection_confirmed !== 'boolean'
     || !Array.isArray(value.center_activation.recommended_center_keys)
     || value.center_activation.recommended_center_keys.some(
       key => typeof key !== 'string' || !value.business_centers.some(center => center.key === key),

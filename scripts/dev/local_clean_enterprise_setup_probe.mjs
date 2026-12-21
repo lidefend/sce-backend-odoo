@@ -6,12 +6,6 @@ import { launchChromium } from '../verify/playwright_runtime.mjs';
 import { matrixLoginUrl } from '../verify/business_entry_matrix_model.mjs';
 import { fillLoginCredentials } from '../verify/frontend_authenticated_intent.mjs';
 import { captureReleasedNavigation } from '../verify/released_navigation_target.mjs';
-import {
-  ENTERPRISE_INITIALIZATION_ACTIONS,
-  assertInitializationActionAbsent,
-  assertInitializationActionProjection,
-  requireInitializationAction,
-} from '../verify/enterprise_initialization_consumer_contract.mjs';
 
 const BASE = String(
   process.env.SC_ACCEPTANCE_FRONTEND_URL || 'http://127.0.0.1:18083/t/clean',
@@ -98,54 +92,50 @@ function initializationPanel(page) {
 async function readInitializationDomain(page, domain) {
   const panel = initializationPanel(page);
   await panel.waitFor({ state: 'visible', timeout: 45000 });
-  const responsePromise = page.waitForResponse((response) => (
-    response.url().includes('/api/v1/intent')
-    && requestOf(response).intent
-      === 'enterprise.initialization.domain.get'
-    && requestOf(response).params?.domain_id === domain.domain_id
-  ), { timeout: 45000 });
-  await panel.getByRole('button', {
-    name: domain.label,
-    exact: true,
-  }).click();
-  const response = await responsePromise;
-  const body = await response.json().catch(() => ({}));
+  const domainPanel = panel.locator(`[data-domain-id="${domain.domain_id}"]`);
+  await domainPanel.waitFor({ state: 'visible', timeout: 30000 });
   check(
-    response.status() === 200 && body?.ok === true,
-    `enterprise initialization ${domain.domain_id} domain reads`,
-    { status: response.status(), body },
+    await domainPanel.getAttribute('data-domain-status') === domain.status,
+    `enterprise initialization ${domain.domain_id} renders its effective status`,
+    { status: domain.status },
   );
-  const detail = body?.data?.data ?? body?.data;
-  await panel.locator('.enterprise-initialization__summary').waitFor({
-    state: 'visible',
-    timeout: 30000,
-  });
-  const issueActionXmlids = await panel.locator(
+  const issueActionXmlids = await domainPanel.locator(
     '[data-issue-action]',
   ).evaluateAll(nodes => nodes.map(
     node => node.getAttribute('data-issue-action'),
   ));
-  const maintenanceActionXmlids = await panel.locator(
-    '[data-maintenance-action]',
-  ).evaluateAll(nodes => nodes.map(
-    node => node.getAttribute('data-maintenance-action'),
-  ));
-  assertInitializationActionProjection(detail, {
-    issueActionXmlids,
-    maintenanceActionXmlids,
-  });
+  const expectedActions = (domain.issues || []).flatMap(
+    issue => (issue.actions || []).map(
+      action => action.target.action_xmlid,
+    ),
+  );
+  check(
+    JSON.stringify([...issueActionXmlids].sort())
+      === JSON.stringify([...expectedActions].sort()),
+    `enterprise initialization ${domain.domain_id} renders its declared next actions`,
+    { expected: expectedActions, actual: issueActionXmlids },
+  );
+  const detail = {
+    ...domain,
+    domain: {
+      domain_id: domain.domain_id,
+      key: domain.key,
+      label: domain.label,
+      group_key: domain.group_key,
+      group_label: domain.group_label,
+      sequence: domain.sequence,
+    },
+  };
   return {
     panel,
     detail,
     issueActionXmlids,
-    maintenanceActionXmlids,
   };
 }
 
-function initializationActionButton(panel, actionXmlid) {
+function initializationActionButton(panel, domainId, actionXmlid) {
   return panel.locator(
-    `[data-issue-action="${actionXmlid}"], `
-    + `[data-maintenance-action="${actionXmlid}"]`,
+    `[data-domain-id="${domainId}"] [data-issue-action="${actionXmlid}"]`,
   ).first();
 }
 
@@ -293,59 +283,55 @@ page.on('response', async (response) => {
   });
 });
 
-async function activateEnterpriseScenarios(page) {
+async function activateEnterpriseScenarios(page, scopeDomain) {
   const enterpriseUrl = page.url();
-  await page.goto(`${BASE}/s/enterprise.setup`, { waitUntil: 'networkidle' });
+  const action = scopeDomain.detail.primary_action;
+  check(
+    Boolean(action?.target?.action_xmlid),
+    'business scope domain exposes its next action',
+    { domain: scopeDomain.detail.domain_id },
+  );
+  await initializationActionButton(
+    scopeDomain.panel,
+    scopeDomain.detail.domain_id,
+    action.target.action_xmlid,
+  ).click();
+  await page.waitForURL(
+    url => url.pathname.includes('/enterprise-initialization/business-scope'),
+    { timeout: 45000 },
+  );
   const panel = page.locator('#enterprise-scenario-activation[data-state="ready"]');
   await panel.waitFor({ state: 'visible', timeout: 45000 });
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (report.scenario_catalog_payload?.business_scenarios) break;
+    await page.waitForTimeout(50);
+  }
   let catalog = report.scenario_catalog_payload;
   check(Boolean(catalog && Array.isArray(catalog.business_scenarios)),
     'enterprise scenario catalog is available', { catalog });
-  const targets = catalog.business_scenarios
-    .filter((row) => row?.tenant_enabled !== true
-      && Array.isArray(row.actions)
-      && row.actions.some((action) => action.enabled === true));
-  const activated = [];
-  for (const initialRow of targets) {
-    const current = catalog.business_scenarios.find((row) => row.scene_key === initialRow.scene_key);
-    const action = current?.actions?.find((item) => item.enabled === true);
-    if (!action) continue;
-    const index = catalog.business_scenarios.findIndex((row) => row.scene_key === initialRow.scene_key);
-    const setResponsePromise = page.waitForResponse((response) => (
-      requestOf(response).intent === 'scenario.activation.set'
-    ), { timeout: 45000 });
-    const refreshResponsePromise = page.waitForResponse((response) => (
-      requestOf(response).intent === 'scenario.activation.catalog.get'
-    ), { timeout: 45000 });
-    await panel.locator('li').nth(index).getByRole('button', {
-      name: action.label,
-      exact: true,
-    }).click();
-    const setResponse = await setResponsePromise;
-    const setBody = await setResponse.json().catch(() => ({}));
-    check(setResponse.status() === 200 && setBody?.ok === true,
-      `enterprise scenario ${initialRow.scene_key} activates`, {
-        scene_key: initialRow.scene_key,
-        status: setResponse.status(),
-        body: setBody,
-      });
-    const refreshResponse = await refreshResponsePromise;
-    const refreshBody = await refreshResponse.json().catch(() => ({}));
-    catalog = refreshBody?.data?.data ?? refreshBody?.data;
-    report.scenario_catalog_payload = catalog;
-    const readback = (catalog?.business_scenarios || []).find(
-      (row) => row.scene_key === initialRow.scene_key,
-    );
-    check(readback?.tenant_enabled === true,
-      `enterprise scenario ${initialRow.scene_key} readback stays enabled`, {
-        scene_key: initialRow.scene_key,
-        readback,
-      });
-    activated.push(initialRow.scene_key);
-  }
+  const applyLabel = catalog.center_activation.apply_label;
+  const saveResponsePromise = page.waitForResponse((response) => (
+    requestOf(response).intent === 'scenario.activation.centers.set'
+  ), { timeout: 45000 });
+  await panel.getByRole('button', {
+    name: applyLabel,
+    exact: true,
+  }).click();
+  const saveResponse = await saveResponsePromise;
+  const saveBody = await saveResponse.json().catch(() => ({}));
+  check(
+    saveResponse.status() === 200 && saveBody?.ok === true,
+    'business scope confirmation saves the current center selection',
+    {
+      status: saveResponse.status(),
+      body: saveBody,
+    },
+  );
   report.scenario_activation = {
-    activated_count: activated.length,
-    activated,
+    mode: 'confirm_current_center_selection',
+    center_keys: saveBody?.data?.center_keys || [],
+    enabled_scene_count: saveBody?.data?.enabled_scene_count || 0,
+    selection_confirmed: true,
   };
   await shot(page, '01a-enterprise-scenarios');
   await page.goto(enterpriseUrl, { waitUntil: 'networkidle' });
@@ -422,28 +408,17 @@ try {
     },
   );
   const catalog = catalogBody?.data?.data ?? catalogBody?.data;
-  const expectedDomains = [
-    ['D-01', '企业基本资料'],
-    ['D-02', '组织部门'],
-    ['D-03', '岗位管理'],
-    ['D-04', '人员管理'],
-    ['D-05', '企业角色'],
-    ['D-06', '审批配置'],
-    ['D-07', '基础字典'],
-    ['D-08', '成本科目'],
-    ['D-09', '物资管理'],
-    ['D-10', '财务设置'],
-    ['D-11', '项目管理'],
-    ['D-12', '场景入口'],
-  ];
   const actualDomains = (catalog?.domains || []).map(
     domain => [domain.domain_id, domain.label],
   );
   check(
-    JSON.stringify(actualDomains) === JSON.stringify(expectedDomains),
-    'enterprise initialization exposes the twelve canonical domains',
+    catalog?.domains?.length === 12
+      && new Set(catalog.domains.map(domain => domain.domain_id)).size === 12
+      && catalog.domains.every(domain => (
+        domain.status && Array.isArray(domain.facts) && Array.isArray(domain.issues)
+      )),
+    'enterprise initialization exposes evaluated domains from the catalog contract',
     {
-      expected: expectedDomains,
       actual: actualDomains,
     },
   );
@@ -453,132 +428,36 @@ try {
     state: 'visible',
     timeout: 45000,
   });
-  const initialBody = String(await page.locator('#main-content').innerText());
-  const requiredSections = [
-    '企业与组织',
-    '人员与权限',
-    '业务管控',
-    '业务基础配置',
-    '专业业务配置',
-    '场景与入口',
-  ];
-  const missingSections = requiredSections.filter((label) => !initialBody.includes(label));
-  check(!missingSections.length, 'enterprise initialization exposes every declared configuration section', {
-    missing_sections: missingSections,
-  });
-  const domainById = new Map(
-    (catalog.domains || []).map(domain => [domain.domain_id, domain]),
+  check(
+    report.intent_responses.filter(
+      row => row.intent === 'enterprise.initialization.domain.get',
+    ).length === 0,
+    'opening enterprise initialization does not issue domain reads',
   );
-  const companyDomain = await readInitializationDomain(
-    page,
-    domainById.get('D-01'),
-  );
-  requireInitializationAction(
-    companyDomain.detail,
-    'D-01',
-    ENTERPRISE_INITIALIZATION_ACTIONS.company,
-  );
-  const personnelDomain = await readInitializationDomain(
-    page,
-    domainById.get('D-04'),
-  );
-  for (const actionXmlid of [
-    ENTERPRISE_INITIALIZATION_ACTIONS.employeeManagement,
-    ENTERPRISE_INITIALIZATION_ACTIONS.userManagement,
-  ]) {
-    requireInitializationAction(
-      personnelDomain.detail,
-      'D-04',
-      actionXmlid,
-    );
+  const domains = {};
+  for (const domain of catalog.domains) {
+    domains[domain.domain_id] = await readInitializationDomain(page, domain);
   }
-  const roleDomain = await readInitializationDomain(
-    page,
-    domainById.get('D-05'),
-  );
-  for (const actionXmlid of [
-    ENTERPRISE_INITIALIZATION_ACTIONS.businessRole,
-    ENTERPRISE_INITIALIZATION_ACTIONS.userRoleAssignment,
-  ]) {
-    requireInitializationAction(
-      roleDomain.detail,
-      'D-05',
-      actionXmlid,
-    );
-  }
-  const projectDomain = await readInitializationDomain(
-    page,
-    domainById.get('D-11'),
-  );
-  assertInitializationActionAbsent(
-    projectDomain.detail,
-    ENTERPRISE_INITIALIZATION_ACTIONS.productDataPermission,
-  );
-  report.project_member_scope = {
-    domain_id: 'D-11',
-    action_xmlid: ENTERPRISE_INITIALIZATION_ACTIONS.productDataPermission,
-    delivered_without_project: false,
-    verification: 'deferred_until_project_exists',
-  };
+  const scopeDomain = domains['D-12'];
   report.readback = {
     page: 'enterprise_initialization',
     domains: actualDomains,
-    sections: requiredSections,
-    D_01_actions: companyDomain.detail.actions.map(
-      action => action.target.action_xmlid,
-    ),
-    D_04_actions: personnelDomain.detail.actions.map(
-      action => action.target.action_xmlid,
-    ),
-    D_05_actions: roleDomain.detail.actions.map(
-      action => action.target.action_xmlid,
+    issue_actions: Object.fromEntries(
+      Object.entries(domains).map(([domainId, result]) => [
+        domainId,
+        result.issueActionXmlids,
+      ]),
     ),
     readonly_record_id: page.url().includes('record_id=1') ? 1 : null,
   };
   await shot(page, '01-enterprise-setup-ready');
-  await activateEnterpriseScenarios(page);
+  await activateEnterpriseScenarios(page, scopeDomain);
   await shot(page, '01b-enterprise-scenarios-enabled');
 
-  const projectAfterActivation = await readInitializationDomain(
-    page,
-    domainById.get('D-11'),
-  );
-  assertInitializationActionAbsent(
-    projectAfterActivation.detail,
-    ENTERPRISE_INITIALIZATION_ACTIONS.productDataPermission,
-  );
-  report.project_member_scope.scenario_business_enabled = true;
-  report.project_member_scope.delivered_without_project = false;
-
-  const companyAfterActivation = await readInitializationDomain(
-    page,
-    domainById.get('D-01'),
-  );
-  const companyAction = requireInitializationAction(
-    companyAfterActivation.detail,
-    'D-01',
-    ENTERPRISE_INITIALIZATION_ACTIONS.company,
-  );
-  await initializationActionButton(
-    companyAfterActivation.panel,
-    companyAction.target.action_xmlid,
-  ).click();
-  await page.waitForURL((url) => url.pathname !== releasedPath, {
-    timeout: 45000,
-  });
-  const companyNameField = page.locator('input[name="name"], textarea[name="name"], [data-field-name="name"] input').first();
-  await companyNameField.waitFor({ state: 'visible', timeout: 45000 });
-  check(await companyNameField.isEditable(), 'enterprise company information opens an editable maintenance form', {
-    url: page.url(),
-  });
   report.readback.maintenance_entry = {
-    domain_id: companyAfterActivation.detail.domain.domain_id,
-    action_xmlid: companyAction.target.action_xmlid,
-    label: companyAction.label,
-    route: page.url(),
-    editable_field: 'name',
+    kind: 'not_applicable',
+    reason: 'daily product configuration remains outside enterprise initialization',
   };
-  await shot(page, '02-enterprise-company-maintenance');
 
   await page.waitForFunction(
     () => !/正在加载场景/.test(document.body.innerText),

@@ -4,7 +4,9 @@
       <p v-if="actionError" class="enterprise-initialization-view__error" role="alert">
         {{ actionError }}
       </p>
+      <ScenarioActivationPanel v-if="showBusinessScope" />
       <EnterpriseReadinessPanel
+        v-else
         @open-action="openAction"
         @start="startUsingSystem"
       />
@@ -13,18 +15,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import ScCard from '../components/design-system/ScCard.vue';
 import EnterpriseReadinessPanel from '../components/scene/EnterpriseReadinessPanel.vue';
+import ScenarioActivationPanel from '../components/scene/ScenarioActivationPanel.vue';
 import type { EnterpriseInitializationAction } from '../composables/useEnterpriseReadiness';
 import { findAuthorizedActionByXmlid } from '../app/routeAuthority';
 import { openAction as openAuthorizedAction } from '../services/action_service';
 import { useSessionStore } from '../stores/session';
 
+const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 const actionError = ref('');
+const showBusinessScope = computed(
+  () => route.name === 'enterprise-initialization-business-scope',
+);
 
 function openAction(action: EnterpriseInitializationAction) {
   actionError.value = '';
@@ -33,19 +40,6 @@ function openAction(action: EnterpriseInitializationAction) {
     ?? session.recordContext?.selected?.company_id
     ?? 0,
   ) || null;
-  const authority = findAuthorizedActionByXmlid(
-    session.routeAuthority,
-    action.target.action_xmlid,
-    companyId,
-  );
-  if (authority) {
-    openAuthorizedAction(router, authority as never, authority.menu_id);
-    return;
-  }
-  // The on-demand diagnosis is the authorization owner for native form
-  // buttons. Many configuration actions have no standalone menu, so they are
-  // intentionally absent from the sidebar route-authority table. Consume only
-  // the identity and target already validated and returned by that diagnosis.
   if (action.target.entry_target && action.target.action_id) {
     openAuthorizedAction(router, {
       action_id: action.target.action_id,
@@ -58,6 +52,18 @@ function openAction(action: EnterpriseInitializationAction) {
     } as never, 0);
     return;
   }
+  const authority = findAuthorizedActionByXmlid(
+    session.routeAuthority,
+    action.target.action_xmlid,
+    companyId,
+  );
+  if (authority) {
+    openAuthorizedAction(router, authority as never, authority.menu_id);
+    return;
+  }
+  // The on-demand diagnosis is the authorization owner for native form
+  // buttons. Many configuration actions have no standalone menu, so they are
+  // intentionally absent from the sidebar route-authority table.
   actionError.value = '当前角色无权打开该配置入口，或导航契约已变化，请刷新后重试。';
 }
 

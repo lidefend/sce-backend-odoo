@@ -48,6 +48,12 @@ export function classifyRouteFailure(error: unknown): RouteFailure {
 }
 
 export function routeFailurePresentation(kind: RouteFailureKind): { title: string; message: string } {
+  if (kind === 'forbidden') {
+    return { title: '无权访问', message: '当前账号无权访问该内容。' };
+  }
+  if (kind === 'authentication') {
+    return { title: '登录状态已失效', message: '请重新登录后继续。' };
+  }
   if (kind === 'conflict') {
     return { title: '上下文已变化', message: '当前页面上下文已变化或发生冲突，请刷新后重试。' };
   }

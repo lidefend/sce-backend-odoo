@@ -32,11 +32,14 @@ export function requireInitializationAction(
   actionXmlid,
 ) {
   assert.equal(
-    detail?.domain?.domain_id,
+    detail?.domain?.domain_id || detail?.domain_id,
     domainId,
     `domain ${domainId} response identity mismatch`,
   );
-  const action = (detail.actions || []).find(
+  const action = [
+    ...(detail.actions || []),
+    ...(detail.issues || []).flatMap(issue => issue.actions || []),
+  ].find(
     row => row?.target?.action_xmlid === actionXmlid,
   );
   assert.ok(
@@ -50,7 +53,10 @@ export function assertInitializationActionAbsent(
   detail,
   actionXmlid,
 ) {
-  const action = (detail.actions || []).find(
+  const action = [
+    ...(detail.actions || []),
+    ...(detail.issues || []).flatMap(issue => issue.actions || []),
+  ].find(
     row => row?.target?.action_xmlid === actionXmlid,
   );
   assert.equal(

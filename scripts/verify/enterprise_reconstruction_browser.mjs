@@ -6,7 +6,6 @@ import { launchChromium } from './playwright_runtime.mjs';
 import {
   ENTERPRISE_INITIALIZATION_ACTIONS,
   assertInitializationActionAbsent,
-  assertInitializationActionProjection,
   requireInitializationAction,
 } from './enterprise_initialization_consumer_contract.mjs';
 
@@ -89,14 +88,20 @@ async function initializationDomain(domainId) {
     row => row.domain_id === domainId,
   );
   assert.ok(domain, `${domainId} must exist in the initialization catalog`);
-  const domainResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
-    && bodyOf(response.request()).intent === 'enterprise.initialization.domain.get'
-    && bodyOf(response.request()).params?.domain_id === domainId, { timeout: 45000 });
-  await panel.getByRole('button', { name: domain.label, exact: true }).click();
-  const domainBody = await (await domainResponse).json();
-  assert.equal(domainBody.ok, true, JSON.stringify(domainBody.error || {}));
-  const detail = unwrap(domainBody);
-  await panel.locator('.enterprise-initialization__summary').waitFor({ timeout: 30000 });
+  await panel.locator(`[data-domain-id="${domainId}"]`).waitFor({
+    timeout: 30000,
+  });
+  const detail = {
+    ...domain,
+    domain: {
+      domain_id: domain.domain_id,
+      key: domain.key,
+      label: domain.label,
+      group_key: domain.group_key,
+      group_label: domain.group_label,
+      sequence: domain.sequence,
+    },
+  };
   return { panel, detail };
 }
 
@@ -113,19 +118,23 @@ async function entry(target, create = true) {
     target.domainId,
     target.actionXmlid,
   );
-  const issueActionXmlids = await panel.locator('[data-issue-action]').evaluateAll(
+  const expectedIssueActions = (detail.issues || []).flatMap(
+    issue => (issue.actions || []).map(
+      action => action.target.action_xmlid,
+    ),
+  );
+  const issueActionXmlids = await panel.locator(
+    `[data-domain-id="${target.domainId}"] [data-issue-action]`,
+  ).evaluateAll(
     nodes => nodes.map(node => node.getAttribute('data-issue-action')),
   );
-  const maintenanceActionXmlids = await panel.locator('[data-maintenance-action]').evaluateAll(
-    nodes => nodes.map(node => node.getAttribute('data-maintenance-action')),
+  assert.deepEqual(
+    [...issueActionXmlids].sort(),
+    [...expectedIssueActions].sort(),
   );
-  assertInitializationActionProjection(detail, {
-    issueActionXmlids,
-    maintenanceActionXmlids,
-  });
   const actionButton = panel.locator(
-    `[data-issue-action="${target.actionXmlid}"], `
-    + `[data-maintenance-action="${target.actionXmlid}"]`,
+    `[data-domain-id="${target.domainId}"] `
+    + `[data-issue-action="${target.actionXmlid}"]`,
   ).first();
   await actionButton.waitFor({ timeout: 30000 });
   report.diagnosis = detail;
