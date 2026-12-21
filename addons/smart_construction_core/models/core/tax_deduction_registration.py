@@ -12,6 +12,9 @@ class ScTaxDeductionRegistration(models.Model):
     _name = "sc.tax.deduction.registration"
     _description = "抵扣登记"
     _inherit = ["mail.thread", "mail.activity.mixin", "sc.company.contractor.responsibility.context.mixin", "tier.validation"]
+    _sc_native_button_actions = (
+        ("action_view_company_contractor_responsibility_summary", "navigation", "write"),
+    )
     _order = "deduction_confirm_date desc, document_date desc, id desc"
 
     reject_reason = fields.Text(string="驳回原因", readonly=True, copy=False)

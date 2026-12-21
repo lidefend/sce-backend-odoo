@@ -12,6 +12,12 @@ class ProjectMaterialPlan(models.Model):
     _name = "project.material.plan"
     _description = "物资计划"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _sc_native_button_actions = (
+        ("action_create_purchase_request", "document_helper", "write"),
+        ("action_view_purchase_lines", "navigation", "write"),
+        ("action_view_purchase_orders", "navigation", "write"),
+        ("action_view_purchase_requests", "navigation", "write"),
+    )
     _order = "id desc"
 
     name = fields.Char("单号", default="新建", copy=False, readonly=True)

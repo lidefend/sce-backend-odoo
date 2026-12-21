@@ -617,9 +617,11 @@
       "local_targeted": true
     },
     {
-      "id": "native_view_workflow_action_registry",
+      "id": "native_view_workflow_action_coverage",
       "patterns": [
-        "config/contract/native_view_undeclared_actions.v1.json"
+        "config/contract/native_view_undeclared_actions.v1.json",
+        "scripts/verify/native_view_workflow_action_coverage_guard.py",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
       ],
       "risk": "standard",
       "frontend": false,

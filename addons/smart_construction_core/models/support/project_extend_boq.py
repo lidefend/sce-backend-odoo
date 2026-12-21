@@ -7,6 +7,10 @@ from odoo.exceptions import UserError
 
 class Project(models.Model):
     _inherit = "project.project"
+    _sc_native_button_actions = (
+        ("action_rebuild_boq_hierarchy", "document_helper", "write"),
+        ("action_validate_boq", "document_helper", "write"),
+    )
 
     def action_rebuild_boq_hierarchy(self):
         """重建工程量清单的层级：专业 -> 分部 -> 清单项（幂等）。"""

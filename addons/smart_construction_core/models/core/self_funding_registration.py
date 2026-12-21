@@ -10,6 +10,9 @@ class ScSelfFundingRegistration(models.Model):
     _name = "sc.self.funding.registration"
     _description = "自筹垫付/退回办理"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.company.contractor.responsibility.context.mixin"]
+    _sc_native_button_actions = (
+        ("action_view_company_contractor_responsibility_summary", "navigation", "write"),
+    )
     _order = "document_date desc, id desc"
 
     name = fields.Char(string="单据号", required=True, default="新建", copy=False)

@@ -47,6 +47,24 @@ class TestScenarioDirectInitialization(
 ):
     """Run in local.test against installed declarations and isolated test records."""
 
+    def _assert_installed_native_button_authority(self):
+        from odoo.addons.smart_core.core.native_action_permission import (
+            DECLARATION, declared_button_facts, declared_model, model_button_fact,
+        )
+
+        checked = set()
+        for model_name, registered in self.env.registry.models.items():
+            for extension in registered.__mro__:
+                attributes = vars(extension)
+                if DECLARATION not in attributes:
+                    continue
+                if declared_model(attributes.get("_name"), attributes.get("_inherit")) != model_name:
+                    continue
+                for method, expected in declared_button_facts(attributes[DECLARATION]).items():
+                    self.assertEqual(model_button_fact(self.env[model_name], method), expected)
+                    checked.add((model_name, method))
+        self.assertTrue(checked, "installation produced no model-owned button declarations")
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -89,6 +107,7 @@ class TestScenarioDirectInitialization(
         )
         self.assertEqual(len(module), 1)
         self.assertEqual(module.state, "installed")
+        self._assert_installed_native_button_authority()
 
         Scenario = self.env["sc.product.scenario"].sudo().with_context(
             active_test=False

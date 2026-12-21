@@ -1,28 +1,21 @@
 #!/usr/bin/env python3
-"""Pin the native-button coverage guard to a two-way, fail-closed registry.
-
-An uncovered native object button must be registered; a registration that has
-outlived its gap (method declared, button gone) or that carries no meaningful
-class/reason must not pass.  Each case below is a regression the guard exists
-to catch, so the registry cannot quietly rot into a rubber stamp.
-"""
+"""Verify native action ownership together with existing workflow projections."""
 from __future__ import annotations
 
 import ast
 import copy
 import json
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 from pathlib import Path
 
-from native_view_workflow_action_coverage_guard import REGISTRY, adopted_models, validate
+from native_view_workflow_action_coverage_guard import (
+    NativeButtonFact, _protocol, adopted_models, audit, model_declarations, validate,
+)
 from workflow_contract_profile_loader import DEFAULT_SERVICE, load_profiles
-
-
-def _baseline() -> dict:
-    return json.loads(Path(REGISTRY).read_text(encoding="utf-8"))
 
 
 class NativeViewActionCoverageGuardTest(unittest.TestCase):
@@ -656,10 +649,9 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         with patch("native_view_workflow_action_coverage_guard.adopted_models", return_value={"first", "second"}), patch(
             "native_view_workflow_action_coverage_guard.declared_methods", return_value={("first", "action_approve")}
         ), patch("native_view_workflow_action_coverage_guard.native_object_buttons", return_value={("second", "action_approve"): 1}):
-            errors = validate({"entries": []})
+            errors = validate()
             self.assertEqual(len(errors), 1)
             self.assertIn("second: native button 'action_approve'", errors[0])
-            self.assertEqual(validate({"entries": [{"model": "second", "method": "action_approve", "class": "state_transition_undeclared", "reason": "Unresolved approval integration"}]}), [])
 
     def test_expense_and_settlement_native_approval_match_contract_without_second_confirmation(self):
         root = DEFAULT_SERVICE.parents[2]
@@ -922,56 +914,123 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/tax_deduction_registration_views.xml')
         self.assertEqual(tree.find(".//button[@name='action_deduct']").get('invisible'), "state != 'confirmed'")
 
-    def test_the_shipped_registry_is_consistent(self) -> None:
-        self.assertEqual(validate(_baseline()), [])
+    def test_shipped_buttons_are_accounted_for_by_actual_model_and_view_facts(self):
+        coverage, errors = audit()
+        self.assertEqual(errors, [])
+        self.assertTrue(coverage)
+        by_key = {(row["model"], row["method"]): row for row in coverage}
+        self.assertEqual(len(by_key), len(coverage))
+        for model, method in (
+            ("sc.workbench.item", "action_open_source"),
+            ("tender.guarantee", "action_open_treasury_ledger"),
+        ):
+            row = by_key[model, method]
+            self.assertEqual((row["purpose"], row["access_mode"]), ("navigation", "read"))
+        for method in ("action_view_tasks", "project_update_all_action"):
+            row = by_key["project.project", method]
+            self.assertEqual((row["purpose"], row["access_mode"], row["implementation"]),
+                             ("navigation", "write", "odoo"))
+        occurrences = by_key["project.project", "action_open_project_contracts"]["occurrences"]
+        self.assertEqual(len({location["view"] for location in occurrences}), 2)
+        self.assertEqual(by_key["sc.material.acceptance", "action_load_purchase_order_lines"]["purpose"],
+                         "document_helper")
 
-    def test_an_unregistered_native_transition_fails(self) -> None:
-        payload = _baseline()
-        payload["entries"] = [e for e in payload["entries"] if e["method"] != "action_load_purchase_order_lines"]
-        self.assertTrue(any("action_load_purchase_order_lines" in error for error in validate(payload)))
+    def test_missing_or_conflicting_declaration_fails(self):
+        for key in (("sc.material.settlement", "action_create_remaining_payment_request"),
+                    ("sc.workbench.item", "action_open_source")):
+            with self.subTest(key=key):
+                facts, errors = model_declarations()
+                facts.pop(key)
+                with patch("native_view_workflow_action_coverage_guard.model_declarations",
+                           return_value=(facts, errors)):
+                    self.assertTrue(any(key[1] in error for error in validate()))
+                facts[("payment.request", "action_submit")] = NativeButtonFact("navigation", "write"), "fixture"
+                with patch("native_view_workflow_action_coverage_guard.model_declarations",
+                           return_value=(facts, errors)):
+                    self.assertTrue(any("workflow and model declarations conflict" in error for error in validate()))
 
-    def test_an_entry_with_no_native_button_is_stale(self) -> None:
-        payload = _baseline()
-        payload["entries"].append(
-            {"model": "sc.nothing.here", "method": "action_ghost", "class": "navigation", "reason": "probe"}
-        )
-        errors = validate(payload)
-        self.assertTrue(any("action_ghost" in error for error in errors))
+    def test_model_extensions_bind_mixin_methods_to_the_exact_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "addons/test_module/models/test_models.py"
+            source.parent.mkdir(parents=True)
+            source.write_text("""
+class Related:
+    _name = "test.mixin"
+    def inspect(self):
+        pass
 
-    def test_an_entry_whose_method_is_now_declared_is_stale(self) -> None:
-        payload = _baseline()
-        payload["entries"].append(
-            {"model": "payment.request", "method": "action_submit", "class": "navigation", "reason": "probe"}
-        )
-        errors = validate(payload)
-        self.assertTrue(any("now declares it" in error for error in errors))
+class Document:
+    _name = "test.document"
+    _inherit = ["test.mixin"]
 
-    def test_an_entry_without_a_reason_fails(self) -> None:
-        payload = _baseline()
-        for entry in payload["entries"]:
-            if entry["method"] == "action_load_purchase_order_lines":
-                entry.pop("reason", None)
-        self.assertTrue(any("without a reason" in error for error in validate(payload)))
+class Extension:
+    _inherit = ["test.document"]
+    _sc_native_button_actions = (("inspect", "navigation", "write"),)
 
-    def test_an_unknown_class_fails(self) -> None:
-        payload = _baseline()
-        for entry in payload["entries"]:
-            if entry["method"] == "action_load_purchase_order_lines":
-                entry["class"] = "not_a_class"
-        self.assertTrue(any("expected one of" in error for error in validate(payload)))
+class SceneConfig:
+    _name = "test.scene"
+    _sc_read_scoped_button_methods = ("action_open_scope",)
+    def action_open_scope(self):
+        pass
+""")
+            facts, errors = model_declarations(root)
+            self.assertEqual(errors, [])
+            self.assertEqual(list(facts), [("test.document", "inspect")])
+            self.assertEqual(facts["test.document", "inspect"][0], NativeButtonFact("navigation", "write"))
+            original = source.read_text()
+            source.write_text(original + """
+class ConflictingExtension:
+    _inherit = "test.document"
+    _sc_readonly_navigation_button_methods = ("inspect",)
+""")
+            self.assertRegex(str(model_declarations(root)[1]), "duplicate declaration")
+            source.write_text(original.replace('("inspect", "navigation", "write")',
+                                               '("unknown", "navigation", "write")'))
+            self.assertRegex(str(model_declarations(root)[1]), "method is unavailable")
 
-    def test_every_shipped_entry_declares_a_meaningful_class(self) -> None:
-        payload = _baseline()
-        allowed = {"state_transition_undeclared", "navigation", "document_helper"}
-        covered = {entry["class"] for entry in payload["entries"]}
-        self.assertTrue(covered <= allowed)
-        self.assertNotIn("state_transition_undeclared", covered)
+    def test_runtime_projection_and_execution_share_access_without_inferring_purpose(self):
+        class Base:
+            _name = "test.document"
 
-    def test_validate_does_not_mutate_the_registry_payload(self) -> None:
-        payload = _baseline()
-        before = copy.deepcopy(payload)
-        validate(payload)
-        self.assertEqual(payload, before)
+            def open_related(self):
+                return {"type": "ir.actions.act_window", "domain": [("owner_id", "=", 7)]}
+
+            def action_open_scope(self):
+                return True
+
+        class Extension(Base):
+            _inherit = "test.document"
+            _sc_native_button_actions = (("open_related", "navigation", "write"),)
+            _sc_read_scoped_button_methods = ("action_open_scope",)
+
+            def check_access_rights(self, operation, raise_exception=False):
+                return operation == "read"
+
+        model = Extension()
+        row = {"button": {"type": "object", "name": "open_related"}, "target": {"method": "open_related"}}
+        contract = {"actionContract": {"actionRuleList": [row]}}
+        _protocol["apply_native_action_permission_verdicts"]({"test.document": model}, contract,
+                                                             model="test.document")
+        self.assertEqual(row["sourceTrace"], [{"source": "model_native_button",
+                                               "purpose": "navigation", "accessMode": "write"}])
+        self.assertFalse(row["authorizationAllowed"])
+        self.assertEqual(_protocol["button_access_mode"](model, "open_related"), "write")
+        self.assertEqual(model.open_related()["domain"], [("owner_id", "=", 7)])
+        self.assertIsNone(_protocol["model_button_fact"](model, "action_open_scope"))
+        self.assertEqual(_protocol["button_access_mode"](model, "action_open_scope"), "read")
+
+        class OtherModel(Extension):
+            _name = "test.unrelated"
+
+        self.assertIsNone(_protocol["model_button_fact"](OtherModel(), "open_related"))
+
+        class Conflict(Extension):
+            _inherit = "test.document"
+            _sc_native_button_actions = (("open_related", "navigation", "read"),)
+
+        with self.assertRaises(_protocol["AccessError"]):
+            _protocol["button_access_mode"](Conflict(), "open_related")
 
     def test_helper_built_profiles_are_scanned_too(self) -> None:
         # Regression for the coverage hole that hid seven buttons: a regex over
@@ -985,13 +1044,6 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             "sc.material.settlement",
         ):
             self.assertIn(helper_built, models, "helper-built profile is missing from the scan")
-
-    def test_a_helper_built_model_transition_must_be_registered(self) -> None:
-        payload = _baseline()
-        payload["entries"] = [e for e in payload["entries"] if e["method"] != "action_create_remaining_payment_request"]
-        errors = validate(payload)
-        self.assertTrue(any("action_create_remaining_payment_request" in error for error in errors))
-
 
 if __name__ == "__main__":
     unittest.main()

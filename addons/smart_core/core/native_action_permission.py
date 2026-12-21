@@ -2,13 +2,89 @@
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from typing import Any, NamedTuple
 
 try:
     from odoo.exceptions import AccessError
 except ImportError:  # pragma: no cover - host-runnable contract guards stub odoo
     class AccessError(Exception):
         pass
+
+
+DECLARATION = "_sc_native_button_actions"
+READONLY_NAVIGATION = "_sc_readonly_navigation_button_methods"
+PURPOSES = {"navigation", "document_helper", "other"}
+ACCESS_MODES = {"read", "write"}
+_METHOD = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*")
+
+
+class NativeButtonDeclarationError(ValueError):
+    """The owner supplied ambiguous or invalid button authority."""
+
+
+class NativeButtonFact(NamedTuple):
+    purpose: str
+    access_mode: str
+    implementation: str = "model"
+
+
+def declared_model(name, inherits) -> str:
+    if isinstance(name, str) and name:
+        return name
+    if isinstance(inherits, str):
+        return inherits
+    if isinstance(inherits, (tuple, list)) and len(inherits) == 1 and isinstance(inherits[0], str):
+        return inherits[0]
+    return ""
+
+
+def declared_button_facts(rows) -> dict[str, NativeButtonFact]:
+    if not isinstance(rows, (tuple, list)):
+        raise NativeButtonDeclarationError(f"{DECLARATION} must be a sequence of declarations")
+    facts = {}
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) not in (3, 4):
+            raise NativeButtonDeclarationError("expected method, purpose and access mode")
+        method, purpose, access_mode, *implementation = row
+        if not isinstance(method, str) or not _METHOD.fullmatch(method):
+            raise NativeButtonDeclarationError(f"invalid public method: {method!r}")
+        if not isinstance(purpose, str) or purpose not in PURPOSES:
+            raise NativeButtonDeclarationError(f"{method}: invalid purpose {purpose!r}")
+        if not isinstance(access_mode, str) or access_mode not in ACCESS_MODES:
+            raise NativeButtonDeclarationError(f"{method}: invalid access mode {access_mode!r}")
+        if implementation and implementation != ["odoo"]:
+            raise NativeButtonDeclarationError(f"{method}: invalid implementation owner")
+        if method in facts:
+            raise NativeButtonDeclarationError(f"{method}: duplicate declaration")
+        facts[method] = NativeButtonFact(purpose, access_mode, *implementation)
+    return facts
+
+
+def model_button_fact(model, method: str) -> NativeButtonFact | None:
+    """Resolve explicit facts for this exact model, including same-model extensions."""
+    model_name = getattr(model, "_name", "")
+    fact = None
+    for cls in type(model).__mro__:
+        attrs = vars(cls)
+        if DECLARATION not in attrs:
+            continue
+        if declared_model(attrs.get("_name"), attrs.get("_inherit")) != model_name:
+            continue
+        declared = declared_button_facts(attrs[DECLARATION]).get(method)
+        if not declared:
+            continue
+        if fact is not None:
+            raise NativeButtonDeclarationError(f"{model_name}.{method}: duplicate declaration")
+        fact = declared
+    readonly = method in (getattr(model, READONLY_NAVIGATION, ()) or ())
+    if fact is not None:
+        if readonly:
+            raise NativeButtonDeclarationError(f"{model_name}.{method}: conflicts with readonly navigation")
+        if not callable(getattr(model, method, None)):
+            raise NativeButtonDeclarationError(f"{model_name}.{method}: method is unavailable")
+        return fact
+    return NativeButtonFact("navigation", "read") if readonly else None
 
 
 _REVIEW_DECISION_METHODS = {
@@ -25,10 +101,19 @@ def is_read_scoped_button(env_model, method_name: str) -> bool:
 
 def button_access_mode(env_model, method_name: str) -> str:
     """One access-mode authority shared by execution and contract production."""
-    readonly_methods = getattr(env_model, "_sc_readonly_navigation_button_methods", ())
-    if method_name in (readonly_methods or ()) or is_read_scoped_button(env_model, method_name):
+    try:
+        fact = model_button_fact(env_model, method_name)
+        return _effective_access_mode(env_model, method_name, fact)
+    except NativeButtonDeclarationError as error:
+        raise AccessError("ACTION_AUTHORITY_DECLARATION_INVALID") from error
+
+
+def _effective_access_mode(model, method: str, fact: NativeButtonFact | None) -> str:
+    if is_read_scoped_button(model, method):
+        if fact is not None and fact.access_mode != "read":
+            raise NativeButtonDeclarationError(f"{method}: conflicts with read-scoped access")
         return "read"
-    return "write"
+    return fact.access_mode if fact else "write"
 
 
 def _dict(value: Any) -> dict[str, Any]:
@@ -256,11 +341,33 @@ def apply_native_action_permission_verdicts(
                     reason_code="ACTION_METHOD_NOT_CALLABLE",
                 )
                 continue
-            access_mode = (
-                "read"
-                if method_name in _REVIEW_DECISION_METHODS
-                else button_access_mode(env_model, method_name)
-            )
+            try:
+                fact = model_button_fact(env_model, method_name)
+                access_mode = (
+                    "read" if method_name in _REVIEW_DECISION_METHODS
+                    else _effective_access_mode(env_model, method_name, fact)
+                )
+            except NativeButtonDeclarationError:
+                reason_code = "ACTION_AUTHORITY_DECLARATION_INVALID"
+                row.update(
+                    authorizationAllowed=False,
+                    entitlementEvaluated=True,
+                    allowed=False,
+                    enabled=False,
+                    disabled=True,
+                    reasonCode=reason_code,
+                )
+                _sync_status_contract(contract, row, allowed=False, reason_code=reason_code)
+                continue
+            if fact:
+                source = {
+                    "source": "model_native_button",
+                    "purpose": fact.purpose,
+                    "accessMode": access_mode,
+                }
+                trace = row.get("sourceTrace") or []
+                if source not in trace:
+                    row["sourceTrace"] = [*trace, source]
         else:
             row.update(
                 authorizationAllowed=False,
