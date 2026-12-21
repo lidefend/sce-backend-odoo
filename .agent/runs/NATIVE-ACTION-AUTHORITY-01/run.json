@@ -21,11 +21,13 @@
     "addons/smart_construction_core/models/support/project_extend_boq.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_core/core/native_action_permission.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
     "config/ci/path_ownership_v1.json",
     "config/contract/native_view_undeclared_actions.v1.json",
     "docs/ops/iterations/native_action_authority_01.md",
     "scripts/verify/native_view_workflow_action_coverage_guard.py",
-    "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -88,6 +90,15 @@
       "kind": "offline",
       "inputs": [
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ]
+    },
+    "assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/core/native_action_permission.py"
       ]
     }
   },
