@@ -2,13 +2,16 @@
   "schema_version": 1,
   "id": "TENANT-OPENING-CLOSEOUT-20261221",
   "branch": "fix/tenant-opening-closeout-20261221",
-  "status": "active",
-  "baseline_sha": "1f2b6c2ee56142129901e9f9afb47db083b0a83f",
+  "status": "verification_pending",
+  "baseline_sha": "440b86b4ddaf47bd387a3adfd5b09e658a82b919",
   "scope": [
     ".agent/active-runs.json",
+    ".agent/goals/LOCAL-TEST-NETWORK-POOL-01.yaml",
+    ".agent/runs/LOCAL-TEST-NETWORK-POOL-01/run.json",
     ".agent/runs/TENANT-OPENING-CLOSEOUT-20261221/run.json",
     ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
     "docs/ops/iterations/tenant_opening_closeout_20261221.md",
+    "docs/ops/iterations/local_test_network_pool_01.md",
     "addons/smart_core/models/platform_tenant_management.py",
     "addons/smart_core/views/platform_company_access_views.xml",
     "make/codex.mk",
@@ -145,7 +148,27 @@
       ]
     }
   },
+  "results": [
+    {
+      "check": "registered_offline_targets",
+      "status": "passed",
+      "test_count": 447,
+      "evidence": "make verify.daily.runtime.database.duty verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.projection.unit verify.daily.runtime.tenant.customer_bootstrap.unit verify.platform.namespace.register.unit verify.platform.database.rehearsal.unit verify.intent.execution_boundary.guard"
+    },
+    {
+      "check": "product_fact_closure",
+      "status": "passed",
+      "test_count": 1,
+      "template_module": "smart_construction_scene",
+      "evidence": ".runtime/test-baseline/1797838897836101449/receipt.json"
+    },
+    {
+      "check": "generated_evidence",
+      "status": "passed",
+      "evidence": "make ci.delivery.freeze.prepare"
+    }
+  ],
   "goal": ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
   "record": "docs/ops/iterations/tenant_opening_closeout_20261221.md",
-  "next_exact_step": "Validate the candidate remotely, then bind both rehearsal duties to a separately deployed candidate and carry out tenant login and first-project acceptance."
+  "next_exact_step": "Commit and push the synced Draft candidate, verify its exact-head remote checks, and wait for independent review without merging."
 }

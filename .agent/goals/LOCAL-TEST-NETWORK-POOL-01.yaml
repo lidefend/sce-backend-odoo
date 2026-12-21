@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: LOCAL-TEST-NETWORK-POOL-01
   title: Isolate local test network allocation from Docker defaults
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: Worktree-scoped local.test network lifecycle.
   module:
@@ -27,3 +27,7 @@ goal:
     - Concurrent subnet allocation retries only a reported overlap.
     - Explicit shutdown and standalone test exit release test containers and their bridge.
   rollback: Restore the previous runner. Existing project bridges and volumes remain compatible.
+  completion:
+    mainline: PR #1316 squash-merged as 440b86b4ddaf47bd387a3adfd5b09e658a82b919 from exact head f67be1411d2f626c9d73ddb5dbba41e05672cfff against base 3c8b473239d3674add1ca668354c16f53423ec2e; all required checks passed.
+    deployment: not_run
+    user_acceptance: not_run; deployment and real-user acceptance require separate authorization.
