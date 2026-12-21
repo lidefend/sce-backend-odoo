@@ -365,7 +365,7 @@
                                     <field name="rent_amount"/>
                                     <field name="damage_amount"/>
                                     <field name="currency_id" invisible="1"/>
-                                    <field name="note" readonly="not parent.sc_approval_form_editable"/>
+                                    <field name="note"/>
                                 </tree>
                             </field>
                         </page>

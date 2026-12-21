@@ -175,7 +175,7 @@
                                     <field name="contract_id"
                                            domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
                                            options="{'no_create': True}"
-                                           invisible="parent.contract_source_kind == 'general_contract'" readonly="not parent.sc_approval_form_editable"/>
+                                           invisible="parent.contract_source_kind == 'general_contract'"/>
                                     <field name="general_contract_id"
                                            options="{'no_create': True}"
                                            invisible="parent.contract_source_kind != 'general_contract'"/>
@@ -190,7 +190,7 @@
                                         <field name="contract_id"
                                                domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
                                                options="{'no_create': True}"
-                                               invisible="parent.contract_source_kind == 'general_contract'" readonly="not sc_approval_form_editable"/>
+                                               invisible="parent.contract_source_kind == 'general_contract'"/>
                                         <field name="general_contract_id"
                                                options="{'no_create': True}"
                                                invisible="parent.contract_source_kind != 'general_contract'"/>
@@ -251,8 +251,8 @@
                             <field name="payment_request_ids" readonly="1" context="{'create': False, 'edit': False}">
                                     <tree>
                                         <field name="name"/>
-                                        <field name="project_id" readonly="not parent.sc_approval_form_editable"/>
-                                        <field name="partner_id" readonly="not parent.sc_approval_form_editable"/>
+                                        <field name="project_id"/>
+                                        <field name="partner_id"/>
                                         <field name="amount"/>
                                         <field name="date_request"/>
                                         <field name="state"/>
@@ -261,8 +261,8 @@
                             <field name="payment_request_line_ids" readonly="1" context="{'create': False, 'edit': False}">
                                     <tree>
                                         <field name="request_id"/>
-                                        <field name="project_id" readonly="not parent.sc_approval_form_editable"/>
-                                        <field name="partner_id" readonly="not parent.sc_approval_form_editable"/>
+                                        <field name="project_id"/>
+                                        <field name="partner_id"/>
                                         <field name="source_document_no"/>
                                         <field name="source_line_type"/>
                                         <field name="current_pay_amount"/>
@@ -300,8 +300,8 @@
                                 <tree>
                                     <field name="name"/>
                                     <field name="date_order"/>
-                                    <field name="partner_id" readonly="not parent.sc_approval_form_editable"/>
-                                    <field name="amount_total" readonly="not parent.sc_approval_form_editable"/>
+                                    <field name="partner_id"/>
+                                    <field name="amount_total"/>
                                     <field name="state"/>
                                 </tree>
                             </field>
