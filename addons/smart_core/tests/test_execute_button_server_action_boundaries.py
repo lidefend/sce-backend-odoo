@@ -262,9 +262,8 @@ class _Recordset:
 
 
 class _ButtonModel:
-    def __init__(self, recordset=None, readonly_methods=()):
+    def __init__(self, recordset=None):
         self.recordset = recordset or _Recordset()
-        self._sc_readonly_navigation_button_methods = readonly_methods
         self.access_modes = []
 
     def check_access_rights(self, mode):
@@ -470,12 +469,19 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(action.run_calls, 1)
 
     def test_handle_server_action_name_collision_runs_only_server_action(self):
+        class ReadonlyButtonModel(_ButtonModel):
+            _name = "x.model"
+            _sc_readonly_navigation_button_methods = ("shared_action",)
+
+            def shared_action(self):
+                return self.recordset.shared_action()
+
         module = _load_handler()
         for button_type in ("server", "server_action"):
             with self.subTest(button_type=button_type):
                 action = _Action("x.model")
                 recordset = _Recordset()
-                button_model = _ButtonModel(recordset, readonly_methods=("shared_action",))
+                button_model = ReadonlyButtonModel(recordset)
                 env = _Env({
                     "x.model": button_model,
                     "ir.actions.server": _ActionModel(action),
@@ -497,6 +503,7 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                     button_type=button_type,
                 )
 
+                self.assertEqual(handler._button_access_mode(button_model, "shared_action"), "read")
                 result = handler.handle()
 
                 self.assertTrue(result["ok"])

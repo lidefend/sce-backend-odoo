@@ -125,10 +125,10 @@ Generated from repository source files. This report is informational during the 
 | 1471 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1448 | Python source | `addons/smart_core/utils/contract_governance.py` |
+| 1433 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1429 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1426 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
-| 1426 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1390 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
