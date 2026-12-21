@@ -18,7 +18,10 @@
     "addons/smart_construction_core/views/core/fund_account_operation_views.xml",
     "addons/smart_construction_core/views/core/quality_management_views.xml",
     "addons/smart_construction_core/views/core/safety_management_views.xml",
-    "docs/ops/iterations/workflow_native_03.md"
+    "docs/ops/iterations/workflow_native_03.md",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/test_workflow_contract_profile_loader.py",
+    "scripts/verify/workflow_inventory_profile_method_guard.py"
   ],
   "environment": {
     "kind": "offline",

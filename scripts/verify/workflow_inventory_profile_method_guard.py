@@ -7,80 +7,12 @@ import ast
 import sys
 from pathlib import Path
 
+from workflow_contract_profile_loader import load_profiles
+
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW_SERVICE = ROOT / "addons/smart_construction_core/models/support/workflow_contract_service.py"
 WORKFLOW_INVENTORY = ROOT / "scripts/audit/workflow_state_inventory.py"
-
-
-def _profile_from_helper_call(node: ast.AST):
-    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
-        raise ValueError("unsupported PROFILE_BY_MODEL expression: %r" % node)
-    if not node.args:
-        raise ValueError("profile helper requires model names: %s" % node.func.id)
-    model_names = ast.literal_eval(node.args[0])
-    if node.func.id == "_simple_approval_profiles":
-        method_by_action = {
-            "submit": "action_submit",
-            "approve": "action_approve",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        }
-    elif node.func.id == "_simple_close_issue_profiles":
-        method_by_action = {
-            "submit": "action_submit",
-            "complete": "action_close",
-            "cancel": "action_cancel",
-        }
-    elif node.func.id == "_submit_confirm_profiles":
-        method_by_action = {
-            "submit": "action_submit",
-            "complete": "action_confirm",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        }
-    elif node.func.id == "_in_progress_done_profiles":
-        method_by_action = {
-            "submit": "action_submit",
-            "complete": "action_done",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        }
-    elif node.func.id == "_confirm_done_profiles":
-        method_by_action = {
-            "submit": "action_confirm",
-            "complete": "action_done",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        }
-    else:
-        raise ValueError("unsupported profile helper: %s" % node.func.id)
-    return {name: {"method_by_action": method_by_action} for name in model_names}
-
-
-def _profile_dict(node: ast.AST):
-    if not isinstance(node, ast.Dict):
-        return ast.literal_eval(node)
-    out = {}
-    for key, value in zip(node.keys, node.values):
-        if key is None:
-            out.update(_profile_from_helper_call(value))
-            continue
-        out[ast.literal_eval(key)] = ast.literal_eval(value)
-    return out
-
-
-def _literal_class_attr(path: Path, class_name: str, attr_name: str):
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    for node in tree.body:
-        if not isinstance(node, ast.ClassDef) or node.name != class_name:
-            continue
-        for child in node.body:
-            if isinstance(child, ast.Assign):
-                for target in child.targets:
-                    if isinstance(target, ast.Name) and target.id == attr_name:
-                        return _profile_dict(child.value)
-    raise ValueError(f"missing {class_name}.{attr_name} in {path}")
 
 
 def _literal_module_attr(path: Path, attr_name: str):
@@ -95,7 +27,7 @@ def _literal_module_attr(path: Path, attr_name: str):
 
 
 def main() -> int:
-    profiles = _literal_class_attr(WORKFLOW_SERVICE, "ScWorkflowContractService", "PROFILE_BY_MODEL")
+    profiles = load_profiles(WORKFLOW_SERVICE)
     inventory_methods = set(_literal_module_attr(WORKFLOW_INVENTORY, "WORKFLOW_METHOD_NAMES"))
     profile_methods = {
         method

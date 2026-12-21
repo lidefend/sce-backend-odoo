@@ -642,9 +642,13 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             if archives:
                 self.assertEqual(archives[0]["action_semantics"]["purpose"], "complete")
 
-    def test_plan_fix_does_not_add_start_to_other_shared_profile_consumers(self):
-        profile = load_profiles()["sc.fund.account.operation"]
-        self.assertNotIn("action_start", profile["method_by_action"].values())
+    def test_fund_operation_uses_native_buttons(self):
+        root = DEFAULT_SERVICE.parents[2]
+        view = ET.parse(root / "views/core/fund_account_operation_views.xml")
+        form = view.find(".//record[@id='view_sc_fund_account_operation_form']")
+        buttons = {button.get("name") for button in form.findall(".//header/button")}
+        self.assertEqual(buttons, {"action_confirm", "action_done", "action_cancel", "action_reset_draft"})
+        self.assertNotIn("sc.fund.account.operation", load_profiles())
 
     def test_same_named_method_is_workflow_only_on_its_declared_model(self):
         profiles = {"first": {"method_by_action": {"approve": "action_approve"}}, "second": {}}
@@ -1110,19 +1114,6 @@ class Duplicate(Extension):
             registry.write_text("{}")
             with self.assertRaisesRegex(ValueError, "retired ordinary button registry"):
                 model_declarations(root)
-
-    def test_helper_built_profiles_are_scanned_too(self) -> None:
-        # Regression for the coverage hole that hid seven buttons: a regex over
-        # the source text only sees inline literals, so every model adopted
-        # through a **_helper(...) call was silently left unscanned.
-        models = adopted_models()
-        for helper_built in (
-            "sc.fund.account.operation",
-            "sc.equipment.plan",
-            "sc.quality.issue",
-            "sc.material.settlement",
-        ):
-            self.assertIn(helper_built, models, "helper-built profile is missing from the scan")
 
 if __name__ == "__main__":
     unittest.main()

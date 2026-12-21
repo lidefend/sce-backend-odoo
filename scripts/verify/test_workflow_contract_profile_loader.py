@@ -35,14 +35,7 @@ class WorkflowContractProfileLoaderTest(unittest.TestCase):
         self.assertEqual(len(profiles), len(adopted_models(profiles)))
         self.assertGreater(len(profiles), 40)
 
-    def test_helper_built_profiles_are_loaded(self) -> None:
-        profiles = load_profiles()
-        # sc.fund.account.operation arrives through **_confirm_done_profiles((...)), never as an
-        # inline literal, so a pattern-matching reader would drop it.
-        self.assertIn("sc.fund.account.operation", profiles)
-        self.assertIn("state_phase", profiles["sc.fund.account.operation"])
-
-    def test_declared_methods_include_helper_bindings(self) -> None:
+    def test_declared_methods_include_inline_bindings(self) -> None:
         methods = declared_methods(load_profiles())
         self.assertIn("action_submit", methods)
         self.assertIn("action_done", methods)

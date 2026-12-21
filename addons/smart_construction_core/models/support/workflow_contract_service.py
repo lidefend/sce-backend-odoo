@@ -18,64 +18,6 @@ from odoo.addons.smart_construction_core.services.workflow_surface_classificatio
 _logger = logging.getLogger(__name__)
 
 
-def _simple_approval_profiles(model_names):
-    """共享档案: 草稿 -> 已提交 -> 已确认/已取消.
-    `submit`/`rejected` were unreachable, and `reopen` belongs to 已取消.
-    See `test_the_shared_approval_family_declares_only_reachable_states`.
-    """
-    profile = {
-        "state_field": "state",
-        "state_phase": {
-            "draft": "draft",
-            "submitted": "under_review",
-            "approved": "approved",
-            "cancel": "cancelled",
-        },
-        "state_actions": {
-            "draft": ["submit", "cancel"],
-            # Members permit resubmission when no active review exists;
-            # their domains and approval_actions govern the review branch.
-            "submitted": ["submit", "cancel"],
-            "cancel": ["reopen"],
-        },
-        "method_by_action": {
-            "submit": "action_submit",
-            "approve": "action_approve",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        },
-    }
-    return {name: dict(profile) for name in model_names}
-
-
-def _submit_confirm_profiles(model_names):
-    profile = {
-        "state_field": "state",
-        "state_phase": {
-            "draft": "draft",
-            "submitted": "submitted",
-            "confirmed": "approved",
-            "cancel": "cancelled",
-        },
-        "state_actions": {
-            "draft": ["submit", "cancel"],
-            "submitted": ["complete", "cancel"],
-            "cancel": ["reopen"],
-        },
-        "method_by_action": {
-            "submit": "action_submit",
-            "complete": "action_confirm",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        },
-        "label_by_action": {
-            "complete": "确认",
-            "reopen": "退回草稿",
-        },
-    }
-    return {name: dict(profile) for name in model_names}
-
-
 class ScWorkflowContractService(models.AbstractModel):
     _name = "sc.workflow.contract.service"
     _description = "施工业务表单状态与审批流统一投影服务"
