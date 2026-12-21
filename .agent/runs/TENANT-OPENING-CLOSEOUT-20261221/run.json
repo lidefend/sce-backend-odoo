@@ -36,7 +36,8 @@
     "scripts/release/test_production_route_manifest.py",
     "scripts/ops/test_daily_runtime_namespace_route_entry.py",
     "scripts/ops/test_daily_runtime_duty_identity.py",
-    "scripts/verify/test_extension_runtime_context.py"
+    "scripts/verify/test_extension_runtime_context.py",
+    "addons/smart_construction_core/models/support/business_role.py"
   ],
   "environment": {
     "kind": "offline",
