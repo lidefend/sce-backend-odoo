@@ -1697,6 +1697,7 @@ class UiContractV2Handler(BaseIntentHandler):
             model=str(model or "").strip(),
             view_type=str(view_type or "").strip().lower(),
         )
+        _authority.apply_form_record_save_authority(contract_v2, record_fact_record)
         self._normalize_final_layout_contract(contract_v2)
         # Extension finalizers may append native form occurrences after the
         # assembler's initial status pass. Reconcile the final tree before

@@ -203,6 +203,10 @@ class ScWorkbenchItem(models.Model):
     def _business_specific_fields(self):
         return ["source_model", "source_res_id", "priority", "todo_deadline"]
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
     def _completed_items(self):
         return self.filtered(lambda item: item.state == "done")
 
@@ -229,6 +233,8 @@ class ScWorkbenchItem(models.Model):
                 ):
                     continue
                 raise UserError(_("工作台事项当前状态不允许此操作。"))
+        if vals.keys() - {"state"} and any(not item._sc_can_save_form() for item in self):
+            raise UserError(_("已取消的工作台事项须重置为草稿后才能修改内容。"))
         return super().write(vals)
 
     def action_open_source(self):

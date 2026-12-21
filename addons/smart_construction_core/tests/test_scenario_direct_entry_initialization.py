@@ -127,7 +127,7 @@ class TestScenarioDirectInitialization(
                 self.assertEqual(form["dataContract"]["mainData"]["state"], state)
                 status = form["statusContract"]
                 global_status = status["globalStatus"]
-                editable = state != "done"
+                editable = state in {"draft", "in_progress"}
                 self.assertNotIn("approvalPhase", global_status)
                 self.assertEqual(global_status["effectiveRecordCapabilities"]["write"], editable)
                 self.assertEqual(global_status["effectiveRenderProfile"], "edit" if editable else "readonly")
@@ -158,6 +158,11 @@ class TestScenarioDirectInitialization(
                 ]
                 self.assertTrue(name_states, "工作台事项名称必须有字段状态")
                 self.assertEqual(set(name_states), {not editable})
+                if state == "cancel":
+                    with self.assertRaisesRegex(UserError, "须重置为草稿"), self.env.cr.savepoint():
+                        item.write({"name": "不能修改"})
+                    item.invalidate_recordset(["name"])
+                    self.assertEqual(item.name, "工作台事项生命周期验证")
 
             for operation in (
                 item.action_submit, item.action_done, item.action_cancel, item.action_reset_draft,
