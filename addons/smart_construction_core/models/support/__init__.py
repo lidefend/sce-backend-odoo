@@ -11,6 +11,7 @@ from . import ir_module
 from . import quota_spec
 from . import contract_center
 from . import contract_professional
+from . import approval_reviewer_guard
 from . import document_center
 from . import audit_log
 from . import system_default_mixin
@@ -28,7 +29,6 @@ from . import res_config_settings
 from . import tier_definition_ext
 from . import sc_workflow
 from . import approval_policy
-from . import approval_reviewer_guard
 from . import approval_configuration_diagnostic
 from . import approval_scope
 from . import enterprise_initialization_diagnosis
