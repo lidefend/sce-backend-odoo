@@ -10,6 +10,7 @@ class ScBusinessFactMixin(models.AbstractModel):
     _description = "业务事实通用字段"
     _order = "business_date desc, id desc"
     _sc_scope_fact_type_changes = False
+    _sc_native_fact_lifecycle = False
 
     name = fields.Char(string="名称", required=True, default="新建", tracking=True)
     document_no = fields.Char(string="业务编号", copy=False, readonly=True, index=True)
@@ -102,7 +103,33 @@ class ScBusinessFactMixin(models.AbstractModel):
             vals.setdefault("document_no", self._next_document_no(fact_type))
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return not self._sc_native_fact_lifecycle or self.state not in ("done", "cancel")
+
     def write(self, vals):
+        if not self._sc_native_fact_lifecycle or not vals:
+            return self._write_business_fact(vals)
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        target = vals.get("state")
+        if "state" in vals:
+            self._check_fact_lifecycle_transition(target)
+        if vals.keys() - {"state"} and vals.keys() != {"active"} and any(
+            not record._sc_can_save_form() for record in self
+        ):
+            raise UserError(_("已取消或已完成的单据不能修改内容。"))
+        if target not in ("in_progress", "done"):
+            return self._write_business_fact(vals)
+        with self.env.cr.savepoint():
+            result = self._write_business_fact(vals)
+            if target == "done":
+                self._check_done_requirements()
+            else:
+                self._check_submit_requirements()
+        return result
+
+    def _write_business_fact(self, vals):
         if self._sc_scope_fact_type_changes and not self.env.su and "fact_type" in vals:
             reclassified = self.filtered(lambda record: record.fact_type != vals["fact_type"])
             if reclassified:
@@ -129,7 +156,8 @@ class ScBusinessFactMixin(models.AbstractModel):
         return "%s-%s" % (token[:24], self.env["ir.sequence"].sudo().next_by_code("sc.business.fact") or "NEW")
 
     def action_submit(self):
-        self._check_submit_requirements()
+        if not self._sc_native_fact_lifecycle:
+            self._check_submit_requirements()
         self.write({"state": "in_progress"})
         return True
 
@@ -137,7 +165,8 @@ class ScBusinessFactMixin(models.AbstractModel):
         return self.action_submit()
 
     def action_done(self):
-        self._check_done_requirements()
+        if not self._sc_native_fact_lifecycle:
+            self._check_done_requirements()
         self.write({"state": "done"})
         return True
 
@@ -153,6 +182,7 @@ class ScBusinessFactMixin(models.AbstractModel):
 class ScDashboardCockpitFact(models.Model):
     _name = "sc.dashboard.cockpit.fact"
     _description = "驾驶舱业务事实"
+    _sc_native_fact_lifecycle = True
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin"]
 
     def _selection_fact_type(self):

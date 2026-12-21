@@ -87,8 +87,9 @@ def select_configuration_consumer_rows(
     models=(),
     actions=(),
     menus=(),
+    verified_native_views=(),
 ):
-    """Validate entry declarations and resolve every changed-record consumer."""
+    """Resolve published consumers and accept directly verified native views without one."""
     all_rows = list(all_rows or ())
     identities = [row.get("menu_xmlid", "") for row in all_rows]
     if not identities or any(not identity for identity in identities):
@@ -135,6 +136,11 @@ def select_configuration_consumer_rows(
             source = requirement.get("source") or {}
             if not isinstance(source, dict):
                 source = {"path": str(source)}
+            if (
+                source.get("record_model") == "ir.ui.view"
+                and source.get("native_view_id") in verified_native_views
+            ):
+                continue
             unresolved.append(
                 {
                     "source": (
@@ -175,7 +181,7 @@ def select_configuration_consumer_rows(
 class ConfigurationFactReconciliationMixin:
     """Reconcile only the changed installed configuration declarations."""
 
-    def assert_scoped_configuration_facts(self, scope):
+    def assert_scoped_configuration_facts(self, scope, *, verified_native_views=()):
         scope = scope or {}
         if scope.get("unresolved_fact_scope"):
             self.fail(
@@ -287,14 +293,14 @@ class ConfigurationFactReconciliationMixin:
                 self.fact_scope = previous_scope
 
         if changed_records:
-            checked += self._assert_configuration_consumers(scope, changed_records)
+            checked += self._assert_configuration_consumers(scope, changed_records, verified_native_views)
         self.assertGreater(
             checked,
             0,
             "no installed native configuration facts checked",
         )
 
-    def _configuration_consumer_rows(self, scope, changed_records):
+    def _configuration_consumer_rows(self, scope, changed_records, verified_native_views=()):
         requirements = []
         for path, identity, model in changed_records:
             xmlid = (
@@ -356,6 +362,7 @@ class ConfigurationFactReconciliationMixin:
                     "xmlid": xmlid,
                     "record_model": model,
                     "target_model": target_model,
+                    "native_view_id": record.id if model == "ir.ui.view" else None,
                 },
                 "models": sorted(models),
                 "actions": sorted(actions),
@@ -380,11 +387,12 @@ class ConfigurationFactReconciliationMixin:
             return select_configuration_consumer_rows(
                 all_rows,
                 requirements=requirements,
+                verified_native_views=verified_native_views,
             )
         except ValueError as exc:
             self.fail(str(exc))
 
-    def _assert_configuration_consumers(self, scope, changed_records):
+    def _assert_configuration_consumers(self, scope, changed_records, verified_native_views=()):
         import unittest
 
         from .test_product_capability_contract_matrix import (
@@ -394,7 +402,10 @@ class ConfigurationFactReconciliationMixin:
         all_rows, rows = self._configuration_consumer_rows(
             scope,
             changed_records,
+            verified_native_views,
         )
+        if not rows:
+            return 0
         adapter = type(
             "_ScopedConfigurationConsumerAudit",
             (ProductCapabilityContractFacts,),
@@ -794,7 +805,8 @@ class ConfigurationFactReconciliationMixin:
                         ),
                         expected,
                     )
-                    parser = etree.XMLParser(remove_blank_text=True)
+                    # The Odoo loader stores the view without source comments.
+                    parser = etree.XMLParser(remove_blank_text=True, remove_comments=True)
                     actual = record.with_context(lang=None)[name]
                     actual_root = etree.fromstring(
                         ("<root>" + actual + "</root>").encode(), parser

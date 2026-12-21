@@ -68,61 +68,61 @@
             <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'"/>
             <button name="action_done" type="object" string="完成" class="btn-primary" invisible="state not in ['draft', 'in_progress']"/>
             <button name="action_cancel" type="object" string="取消" invisible="state in ['done', 'cancel']"/>
-            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state == 'draft'"/>
-            <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel"/>
+            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state in ['draft', 'done']"/>
+            <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,in_progress,done,cancel"/>
           </header>
           <sheet>
             <group>
               <group string="申请信息">
                 <field name="document_no"/>
-                <field name="name"/>
-                <field name="fact_type"/>
-                <field name="business_date"/>
-                <field name="requester_id"/>
-                <field name="department_id"/>
+                <field name="name" readonly="state in ['done', 'cancel']"/>
+                <field name="fact_type" readonly="state in ['done', 'cancel']"/>
+                <field name="business_date" readonly="state in ['done', 'cancel']"/>
+                <field name="requester_id" readonly="state in ['done', 'cancel']"/>
+                <field name="department_id" readonly="state in ['done', 'cancel']"/>
               </group>
               <group string="请假/休假" invisible="fact_type != 'leave_request'">
-                <field name="leave_type" required="fact_type == 'leave_request'"/>
-                <field name="start_datetime" required="fact_type == 'leave_request'"/>
-                <field name="end_datetime" required="fact_type == 'leave_request'"/>
-                <field name="duration_days"/>
+                <field name="leave_type" required="fact_type == 'leave_request'" readonly="state in ['done', 'cancel']"/>
+                <field name="start_datetime" required="fact_type == 'leave_request'" readonly="state in ['done', 'cancel']"/>
+                <field name="end_datetime" required="fact_type == 'leave_request'" readonly="state in ['done', 'cancel']"/>
+                <field name="duration_days" readonly="state in ['done', 'cancel']"/>
               </group>
               <group string="印章使用" invisible="fact_type != 'seal_use'">
-                <field name="seal_type" required="fact_type == 'seal_use'"/>
-                <field name="seal_type_name"/>
-                <field name="seal_text" required="fact_type == 'seal_use'"/>
-                <field name="seal_use_date" required="fact_type == 'seal_use'"/>
-                <field name="seal_return_date"/>
-                <field name="use_purpose" invisible="1"/>
-                <field name="use_date" invisible="1"/>
-                <field name="return_date" invisible="1"/>
-                <field name="seal_department_name"/>
-                <field name="seal_applicant_name"/>
-                <field name="seal_department_manager_sign"/>
-                <field name="seal_handler_sign"/>
-                <field name="seal_leader_sign"/>
-                <field name="seal_copy_count"/>
-                <field name="seal_contract_amount"/>
-                <field name="seal_contract_no"/>
-                <field name="seal_company_name"/>
-                <field name="seal_using_company_name"/>
-                <field name="seal_take_out_flag"/>
+                <field name="seal_type" required="fact_type == 'seal_use'" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_type_name" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_text" required="fact_type == 'seal_use'" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_use_date" required="fact_type == 'seal_use'" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_return_date" readonly="state in ['done', 'cancel']"/>
+                <field name="use_purpose" invisible="1" readonly="state in ['done', 'cancel']"/>
+                <field name="use_date" invisible="1" readonly="state in ['done', 'cancel']"/>
+                <field name="return_date" invisible="1" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_department_name" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_applicant_name" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_department_manager_sign" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_handler_sign" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_leader_sign" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_copy_count" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_contract_amount" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_contract_no" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_company_name" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_using_company_name" readonly="state in ['done', 'cancel']"/>
+                <field name="seal_take_out_flag" readonly="state in ['done', 'cancel']"/>
               </group>
             </group>
             <group>
               <group string="办理">
-                <field name="handler_id"/>
-                <field name="due_date"/>
-                <field name="active"/>
+                <field name="handler_id" readonly="state in ['done', 'cancel']"/>
+                <field name="due_date" readonly="state in ['done', 'cancel']"/>
+                <field name="active" readonly="state in ['done', 'cancel']"/>
               </group>
 </group>
             <notebook>
               <page string="说明">
-                <field name="description"/>
-                <field name="result_note"/>
+                <field name="description" readonly="state in ['done', 'cancel']"/>
+                <field name="result_note" readonly="state in ['done', 'cancel']"/>
               </page>
               <page string="附件">
-                <field name="attachment_ids" widget="many2many_binary"/>
+                <field name="attachment_ids" widget="many2many_binary" readonly="state in ['done', 'cancel']"/>
               </page>
             </notebook>
           </sheet>

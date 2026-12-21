@@ -4,9 +4,6 @@ from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
-_CONTRIBUTION_FACT_TYPES = frozenset((
-    "social_person_registration", "social_registration", "provident_fund_registration",
-))
 _PAYROLL_STATE_TOKEN = object()
 _SALARY_PAYMENT_STATE_TOKEN = object()
 _SALARY_PAYMENT_SUMMARY_TOKEN = object()
@@ -24,17 +21,12 @@ class ScHrPayrollDocument(models.Model):
     sc_show_payroll_submit = fields.Boolean(compute="_compute_payroll_workflow_visibility")
     sc_show_payroll_manage = fields.Boolean(compute="_compute_payroll_workflow_visibility")
 
-    @api.depends("fact_type")
+    @api.depends("fact_type", "project_id")
     @api.depends_context("uid")
     def _compute_payroll_workflow_visibility(self):
-        user = self.env.user
-        is_project_manager = user.has_group("smart_construction_core.group_sc_cap_project_manager")
-        is_initiator = user.has_group("smart_construction_core.group_sc_cap_business_initiator")
-        is_industry_config = user.has_group("smart_construction_core.group_sc_cap_config_admin")
         for record in self:
-            manages_contributions = is_industry_config and record.fact_type in _CONTRIBUTION_FACT_TYPES
-            record.sc_show_payroll_submit = is_project_manager or is_initiator or manages_contributions
-            record.sc_show_payroll_manage = is_project_manager or manages_contributions
+            record.sc_show_payroll_submit = record._is_payroll_operator()
+            record.sc_show_payroll_manage = record._is_payroll_manager()
 
     def _selection_fact_type(self):
         return [
@@ -372,35 +364,37 @@ class ScHrPayrollDocument(models.Model):
             if record.period_month and (record.period_month < 1 or record.period_month > 12):
                 raise ValidationError(_("月份必须在 1 到 12 之间。"))
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
+    def _is_payroll_operator(self):
+        self.ensure_one()
+        if self.env.su or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
+            return True
+        if self.fact_type == "salary_registration" and self.project_id:
+            return self.env.user.has_group("smart_construction_core.group_sc_cap_project_user") or self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_project_manager"
+            )
+        return self.env.user.has_group("smart_construction_core.group_sc_cap_business_initiator") or self.env.user.has_group(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+
+    def _is_payroll_manager(self):
+        self.ensure_one()
+        if self.env.su or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
+            return True
+        if self.fact_type == "salary_registration" and self.project_id:
+            return self.env.user.has_group("smart_construction_core.group_sc_cap_project_manager")
+        return self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin")
+
     def _check_payroll_operator(self):
-        for record in self:
-            if record.fact_type == "salary_registration" and record.project_id:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_project_user"
-                ) or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_project_manager"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            else:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_business_initiator"
-                ) or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_business_config_admin"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            if not allowed:
-                raise UserError(_("你没有权限办理该薪酬单据。"))
+        if any(not record._is_payroll_operator() for record in self):
+            raise UserError(_("你没有权限办理该薪酬单据。"))
 
     def _check_payroll_manager(self):
-        for record in self:
-            if record.fact_type == "salary_registration" and record.project_id:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_project_manager"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            else:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_business_config_admin"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            if not allowed:
-                raise UserError(_("只有对应审批人员可以完成该薪酬单据。"))
+        if any(not record._is_payroll_manager() for record in self):
+            raise UserError(_("只有对应审批人员可以完成该薪酬单据。"))
 
     def action_submit(self):
         self._check_payroll_operator()
@@ -465,10 +459,10 @@ class ScHrPayrollDocument(models.Model):
         )
         if (
             "state" in vals
-            and salary_records
             and self.env.context.get("sc_payroll_state_transition") is not _PAYROLL_STATE_TOKEN
+            and (salary_records or any(record.state != vals["state"] for record in self))
         ):
-            raise UserError(_("项目薪资状态必须通过正式办理动作变更。"))
+            raise UserError(_("薪酬单据状态必须通过正式办理动作变更。"))
         immutable_after_done = {
             "fact_type",
             "project_id",
