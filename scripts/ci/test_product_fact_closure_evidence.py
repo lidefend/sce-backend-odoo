@@ -35,6 +35,16 @@ def fixture(
         "centers": 1,
         "database": DATABASE,
         "direct_menus": 1,
+        "enterprise_initialization_checks": {
+            "actionless_entry_rejected": True,
+            "authorized_renderability_pairing": True,
+            "blocking_policy": True,
+            "business_scope_default_save": True,
+            "employee_account_role_route_chain": True,
+            "published_menu_action_pair": True,
+            "request_reuse": True,
+            "viewer_independence": True,
+        },
         "installed_module": "smart_construction_core",
         "obligations": [
             "database_installation",
@@ -73,6 +83,7 @@ def fixture(
         "image_unchanged": True,
         "log_sha256": hashlib.sha256(log).hexdigest(),
         "module": "smart_construction_core",
+        "template_module": identity["template_module"],
         "native_field_scope": native_field_scope,
         "process_status": 0,
         "profile_unchanged": True,
@@ -375,6 +386,44 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
             recipe,
         )
         self.assertNotIn("local.test.test", recipe)
+
+    def test_scene_environment_and_initialization_assertions_are_required(self):
+        receipt, log = fixture()
+        wrong_environment = copy.deepcopy(receipt)
+        wrong_environment["template_module"] = "smart_construction_core"
+        with self.assertRaisesRegex(
+            ValueError,
+            "receipt identity mismatch",
+        ):
+            evidence.validate_evidence(
+                json.dumps(wrong_environment).encode(),
+                log,
+                expected_head=HEAD,
+            )
+
+        alignment = json.loads(
+            log.split(b"CONFIG_FACT_ALIGNMENT=", 1)[1].splitlines()[0]
+        )
+        alignment["enterprise_initialization_checks"].pop(
+            "employee_account_role_route_chain"
+        )
+        changed_log = (
+            log.split(b"CONFIG_FACT_ALIGNMENT=", 1)[0]
+            + b"CONFIG_FACT_ALIGNMENT="
+            + json.dumps(alignment, sort_keys=True).encode()
+            + b"\n"
+        )
+        current = copy.deepcopy(receipt)
+        current["log_sha256"] = hashlib.sha256(changed_log).hexdigest()
+        with self.assertRaisesRegex(
+            ValueError,
+            "initialization assertion evidence",
+        ):
+            evidence.validate_evidence(
+                json.dumps(current).encode(),
+                changed_log,
+                expected_head=HEAD,
+            )
 
 
 if __name__ == "__main__":

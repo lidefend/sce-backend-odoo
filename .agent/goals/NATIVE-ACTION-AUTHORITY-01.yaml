@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: NATIVE-ACTION-AUTHORITY-01
+  title: 原生动作事实统一
+  status: active
+  execution_status: implementation
+  implementation_authorized: true
+  formal_product_layer: P0
+  layer_target: native action authority and contract projection
+  module: [smart_core, smart_construction_core]
+  standard_vs_user_specific: platform_standard
+  objective: Reuse model-owned native button facts in contracts, execution and automatic coverage.
+  why_here: P0 owns the declaration protocol and P1 owns its business meaning.
+  why_not_elsewhere:
+    - Frontend and verification tooling cannot infer a native action purpose.
+  blast_radius: Native button metadata, preserving the existing read and write boundaries.
+  exclusions:
+    - Tenant opening and enterprise initialization worktrees
+    - Deployment, product roles, ACL edits and additional ORM selectors
+  run: .agent/runs/NATIVE-ACTION-AUTHORITY-01/run.json
+  record: docs/ops/iterations/native_action_authority_01.md

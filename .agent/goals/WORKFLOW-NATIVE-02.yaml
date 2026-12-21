@@ -1,0 +1,30 @@
+schema_version: 1
+
+goal:
+  id: WORKFLOW-NATIVE-02
+  title: Deliver the workbench lifecycle from its native model and form
+  status: active
+  formal_product_layer: P1
+  layer_target: P1 workbench lifecycle and P0 consumption of final write authority.
+  module:
+    - smart_construction_core
+    - smart_core
+  standard_vs_user_specific: platform_delivery_standard
+  objective: Remove the workbench workflow Profile and deliver state transitions and form actions through their existing native authorities.
+  product_result: Each workbench state has the correct buttons, field editability and save eligibility without a workflow contract.
+  why_here: The owning model enforces transitions and completed-record writes. The native form and core contract consume that authority.
+  why_not_elsewhere:
+    - The platform supplies generic persistence eligibility and native action projection.
+    - Other profiles and approval rules continue serving their existing consumers.
+  blast_radius:
+    behavior:
+      - Workbench transitions, effective form capabilities and presentation across four states.
+      - The generic save action consumes final effective write authority.
+    exclusions:
+      - Other models' Profile migration and any new action or approval framework.
+      - New ORM selectors and browser matrix expansion.
+  acceptance:
+    - Workbench model writes enforce legal transitions and reject writes to completed items.
+    - Native ActionContract and StatusContract match the active buttons and save authority in all four states.
+    - Workbench records no longer receive workflow or approval projections.
+  rollback: Revert this migration commit to restore the workbench Profile and prior save reconciliation.

@@ -125,7 +125,7 @@
             <ScButton
               variant="primary"
               type="button"
-              :disabled="busy || !centerSelectionDirty"
+              :disabled="busy || (!centerSelectionDirty && centerActivation?.selection_confirmed !== false)"
               @click="applyCenters"
             >
               {{ centerActivation?.apply_label }}

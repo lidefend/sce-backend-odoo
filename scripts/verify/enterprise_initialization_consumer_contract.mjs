@@ -32,11 +32,14 @@ export function requireInitializationAction(
   actionXmlid,
 ) {
   assert.equal(
-    detail?.domain?.domain_id,
+    detail?.domain?.domain_id || detail?.domain_id,
     domainId,
     `domain ${domainId} response identity mismatch`,
   );
-  const action = (detail.actions || []).find(
+  const action = [
+    ...(detail.actions || []),
+    ...(detail.issues || []).flatMap(issue => issue.actions || []),
+  ].find(
     row => row?.target?.action_xmlid === actionXmlid,
   );
   assert.ok(
@@ -50,7 +53,10 @@ export function assertInitializationActionAbsent(
   detail,
   actionXmlid,
 ) {
-  const action = (detail.actions || []).find(
+  const action = [
+    ...(detail.actions || []),
+    ...(detail.issues || []).flatMap(issue => issue.actions || []),
+  ].find(
     row => row?.target?.action_xmlid === actionXmlid,
   );
   assert.equal(
@@ -94,4 +100,42 @@ export function assertInitializationActionProjection(
     [...new Set(declared)].sort(),
     `${domainId} rendered action identities must match the authorized actions`,
   );
+}
+
+export function businessScopeNeedsConfirmation(scenarioCatalog) {
+  const centers = scenarioCatalog?.business_centers;
+  assert.ok(Array.isArray(centers), 'scenario catalog must expose business centers');
+  return scenarioCatalog?.center_activation?.selection_confirmed !== true
+    || centers.some(center => center?.status !== 'enabled');
+}
+
+export function assertBusinessScopeReadback(
+  scenarioCatalog,
+  initializationCatalog,
+) {
+  assert.equal(
+    scenarioCatalog?.center_activation?.selection_confirmed,
+    true,
+    'saved business scope must be explicitly confirmed by the refreshed catalog',
+  );
+  const scopeDomain = (initializationCatalog?.domains || []).find(
+    domain => domain.domain_id === 'D-12',
+  );
+  assert.ok(scopeDomain, 'D-12 must be present in the initialization catalog');
+  const scopeFact = (scopeDomain.facts || []).find(
+    fact => fact.fact_id === 'company_enabled_scenes',
+  );
+  assert.equal(
+    scopeFact?.state,
+    'satisfied',
+    'D-12 must observe the saved enterprise business scope',
+  );
+  assert.equal(
+    (scopeDomain.issues || []).some(
+      issue => issue.fact_id === 'company_enabled_scenes',
+    ),
+    false,
+    'confirmed business scope must not retain a missing-scope issue',
+  );
+  return scopeFact;
 }

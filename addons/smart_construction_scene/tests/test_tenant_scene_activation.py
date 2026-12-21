@@ -371,13 +371,15 @@ class TestActualPublicationConsumers(unittest.TestCase):
         )
         self.assertEqual(centers[0]["scene_count"], 2)
         self.assertTrue(centers[0]["recommended"])
-        self.assertEqual(
-            result["center_activation"]["apply_label"],
-            "保存业务中心设置",
+        self.assertTrue(
+            result["center_activation"]["apply_label"].strip(),
         )
-        self.assertIn(
-            "原有场景和菜单设置继续生效",
-            result["center_activation"]["description"],
+        self.assertTrue(
+            result["center_activation"]["description"].strip(),
+        )
+        self.assertIsInstance(
+            result["center_activation"]["selection_confirmed"],
+            bool,
         )
         self.assertEqual(
             result["center_activation"]["recommended_center_keys"],

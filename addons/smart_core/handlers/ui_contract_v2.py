@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v293"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v301"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1697,6 +1697,7 @@ class UiContractV2Handler(BaseIntentHandler):
             model=str(model or "").strip(),
             view_type=str(view_type or "").strip().lower(),
         )
+        _authority.apply_form_record_save_authority(contract_v2, record_fact_record)
         self._normalize_final_layout_contract(contract_v2)
         # Extension finalizers may append native form occurrences after the
         # assembler's initial status pass. Reconcile the final tree before
