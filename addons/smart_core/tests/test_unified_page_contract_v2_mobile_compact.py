@@ -1802,6 +1802,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                 self.assertEqual(merged["presentation"]["reason_input"], reason_input)
         for conflict in (
             {"required_params": ["note"], "presentation": {}},
+            {"required_params": [], "presentation": {"requires_reason": False}},
             {"presentation": {"reason_input": {"title": "Different reason"}}},
         ):
             contract = {"actionContract": {"actionRuleList": [deepcopy(runtime), {**runtime, **conflict}]}}

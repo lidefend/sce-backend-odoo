@@ -142,7 +142,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/native_field_descriptor.py",
     "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = '2fa662da0530e7fce1effb9b447239d381824c72078968affe1fa78563293efc'
+ASSEMBLED_CACHE_INPUTS_SHA256 = '10088d472e0709811d95488ad51b85cf77990129aa013db6d537a88dadf61e40'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and

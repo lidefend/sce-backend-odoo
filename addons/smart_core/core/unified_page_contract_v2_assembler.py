@@ -5769,20 +5769,24 @@ def _declared_action_input_contract(row: dict[str, Any]) -> dict[str, Any]:
         if _text(item)
     ]
     presentation = _dict(row.get("presentation"))
-    requires_reason = (
-        row.get("requires_reason") is True
-        or row.get("requiresReason") is True
-        or presentation.get("requires_reason") is True
-        or presentation.get("requiresReason") is True
-        or "reason" in required_params
-    )
+    reason_flags = {
+        source[key]
+        for source in (row, presentation)
+        for key in ("requires_reason", "requiresReason")
+        if isinstance(source.get(key), bool)
+    }
+    if "reason" in required_params:
+        reason_flags.add(True)
+    if len(reason_flags) > 1:
+        raise ValueError("NATIVE_ACTION_INPUT_CONFLICT:requires_reason")
+    requires_reason = next(iter(reason_flags), None)
     if requires_reason and "reason" not in required_params:
         required_params.append("reason")
     reason_input = _dict(presentation.get("reason_input") or presentation.get("reasonInput"))
     submission_requirements = _list(presentation.get("submission_requirements"))
     return {
         **({"required_params": sorted(set(required_params))} if required_params else {}),
-        **({"requires_reason": True} if requires_reason else {}),
+        **({"requires_reason": requires_reason} if requires_reason is not None else {}),
         **({"reason_input": deepcopy(reason_input)} if reason_input else {}),
         **({"submission_requirements": deepcopy(submission_requirements)} if submission_requirements else {}),
     }
@@ -5808,8 +5812,8 @@ def _bind_declared_action_input_contract(rule: dict[str, Any], declaration: dict
     }
     if presentation_fields:
         rule["presentation"] = {**_dict(rule.get("presentation")), **presentation_fields}
-    if declaration.get("requires_reason") is True:
-        rule["requires_reason"] = True
+    if "requires_reason" in declaration:
+        rule["requires_reason"] = declaration["requires_reason"]
 
 
 def _action_backend_identity(rule: dict[str, Any]) -> str:

@@ -798,6 +798,7 @@ console.log('[create-record-user-journey] failed created submit preserves genera
 const newlyDeniedEvents: string[] = [];
 const newlyDeniedRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true }),
+  confirmActionSafety: async () => true,
   saveRecord: async () => { newlyDeniedEvents.push('create'); return 905; },
   resolveSavedRecordAction: async (id: number) => {
     assert.equal(id, 905);

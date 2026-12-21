@@ -13,12 +13,12 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8072 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8076 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7911 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7901 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7249 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7090 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7080 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7081 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5273 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 5013 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
@@ -314,12 +314,12 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
-| 8072 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8076 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7911 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7901 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7249 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7090 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7080 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7081 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5273 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 5013 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |

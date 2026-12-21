@@ -3,6 +3,7 @@ import type { ActionFeedbackOwner } from './useNativeActionFeedback';
 import { buildFormActionExecutionPlan, buildFormButtonRequest } from './actionExecutionPlan';
 import { nextTick, type Ref } from 'vue';
 import { actionFeedbackFor } from '../../app/contract/actionFeedback';
+import { contractActionConfirmationPrompt } from '../../app/contract/actionPrompt';
 import { executeButton } from '../../api/executeButton';
 import { sanitizeUiErrorMessage } from './fieldUtils';
 import {
@@ -44,6 +45,15 @@ export function usePrimaryFormActionRuntime(params: {
   validateSubmissionRequirements?: (action: ContractAction) => boolean;
 }) {
   let running = false;
+
+  function promptSignature(action: ContractAction) {
+    return JSON.stringify([
+      contractActionConfirmationPrompt(action),
+      action.requiredParams,
+      action.requiresReason,
+      action.reasonPresentation,
+    ]);
+  }
 
   async function preparePrimaryAction(action: ContractAction, owner?: ActionFeedbackOwner) {
     if (!action.enabled || params.busyKind.value || owner?.owns() === false) return null;
@@ -156,7 +166,7 @@ export function usePrimaryFormActionRuntime(params: {
       }
       if (!action.enabled || params.validateSubmissionRequirements?.(action) === false) return;
       const owner = params.beginActionFeedback?.();
-      const actionParams = footerAction ? {} : await preparePrimaryAction(action, owner);
+      const actionParams = await preparePrimaryAction(action, owner);
       if (actionParams === null || owner?.owns() === false || params.busyKind.value) return;
       let submittedRecordId = params.recordId.value;
       if (footerAction) {
@@ -191,8 +201,11 @@ export function usePrimaryFormActionRuntime(params: {
         // Preserve the saved record even if its action contract cannot be read.
       }
       if (owner?.owns() === false) return;
-      const savedParams = savedAction?.enabled && params.validateSubmissionRequirements?.(savedAction) !== false
-        ? await preparePrimaryAction(savedAction, owner) : null;
+      let savedParams = null;
+      if (savedAction?.enabled && params.validateSubmissionRequirements?.(savedAction) !== false) {
+        savedParams = promptSignature(savedAction) === promptSignature(action)
+          ? actionParams : await preparePrimaryAction(savedAction, owner);
+      }
       if (savedAction && savedParams !== null) {
         await submitPreparedAction(savedAction, submittedRecordId, savedParams, true, owner);
       } else if (owner?.owns() !== false) {
