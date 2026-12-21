@@ -10,8 +10,10 @@ template for that worktree. The template never records a test verdict.
 from __future__ import annotations
 import argparse
 import ast
+from contextlib import ExitStack
 import fcntl
 import hashlib
+from ipaddress import IPv4Network
 import json
 import os
 from pathlib import Path
@@ -29,6 +31,9 @@ from scripts.test.product_fact_scope_transport import decode_scope, encode_scope
 ORDER_DRIVER = ROOT / 'scripts/test/odoo_ordered_tests.py'
 SCOPE_TRANSPORT = ROOT / 'scripts/test/product_fact_scope_transport.py'
 PROFILE = Path('/home/lidefend/workspace/sce-backend-odoo/.env.local.test')
+# Local-only pool with room for independent worktrees and short-lived carriers.
+LOCAL_TEST_NETWORK_POOL = IPv4Network('10.250.0.0/16')
+LOCAL_TEST_NETWORK_PREFIX = 28
 TEMPLATE_DATABASE_PREFIX = 'sc_test_template__'
 TEMPLATE_MARKER = ROOT / '.runtime/test-baseline/sc-test-template.json'
 PROFILE_IDENTITY = dict(ENV='dev', COMPOSE_PROJECT_NAME='sc-local-test', DB_NAME='sc_test',
@@ -192,6 +197,47 @@ def selection(module: str, tags: str) -> tuple[str, str]:
 
 def command(argv, env, *, capture=True):
     return subprocess.run(argv, cwd=ROOT, env=env, text=True, capture_output=capture, check=True)
+
+
+def test_network(project, env, *, create=False):
+    """Find the exact project bridge or provision it with explicit IPAM."""
+    name = project + '_default'
+    labels = {'com.docker.compose.project': project, 'com.docker.compose.network': 'default'}
+    network_ids = command(['docker', 'network', 'ls', '-q'], env).stdout.split()
+    networks = json.loads(command(['docker', 'network', 'inspect', *network_ids], env).stdout)
+    matching = [network for network in networks if network['Name'] == name]
+    if matching:
+        network = matching[0]
+        if (len(matching) != 1 or network['Driver'] != 'bridge' or network['Scope'] != 'local'
+                or any((network.get('Labels') or {}).get(key) != value for key, value in labels.items())):
+            raise ValueError(f'unowned test network: {name}')
+        return name
+    if not create:
+        return None
+
+    routes = json.loads(command(['ip', '-j', '-4', 'route', 'show', 'table', 'all'], env).stdout)
+    occupied = [IPv4Network(route['dst'], strict=False) for route in routes if route.get('dst', 'default') != 'default']
+    occupied.extend(
+        IPv4Network(config['Subnet']) for network in networks for config in (network.get('IPAM') or {}).get('Config') or ()
+        if config.get('Subnet') and ':' not in config['Subnet']
+    )
+    for subnet in LOCAL_TEST_NETWORK_POOL.subnets(new_prefix=LOCAL_TEST_NETWORK_PREFIX):
+        if any(subnet.overlaps(used) for used in occupied):
+            continue
+        try:
+            command([
+                'docker', 'network', 'create', '--driver', 'bridge', '--subnet', str(subnet),
+                '--label', f'com.docker.compose.project={project}',
+                '--label', 'com.docker.compose.network=default', name,
+            ], env)
+        except subprocess.CalledProcessError as error:
+            if 'Pool overlaps with other one on this address space' not in (error.stderr or ''):
+                raise
+            # Another worktree acquired the subnet after discovery.
+            continue
+        print(f'[local.test] network={name} subnet={subnet}')
+        return name
+    raise ValueError(f'no free /{LOCAL_TEST_NETWORK_PREFIX} in local test network pool {LOCAL_TEST_NETWORK_POOL}')
 
 
 def compose_config(config: dict, identity: dict | None = None) -> None:
@@ -552,7 +598,7 @@ def main(argv=None):
         # The lock is worktree-scoped. Different worktrees use different Compose
         # projects and volumes, so they cannot contend for the same database.
         common = Path(command(['git', 'rev-parse', '--git-common-dir'], env).stdout.strip()).resolve()
-        with (common / ('local-test-' + worktree_key(ROOT) + '.lock')).open('w') as lock:
+        with (common / ('local-test-' + worktree_key(ROOT) + '.lock')).open('w') as lock, ExitStack() as teardown:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             # Existing named resources must be owned by this exact project.
             for name in (
@@ -580,9 +626,14 @@ def main(argv=None):
             if args.action == 'prepare':
                 print('[local.test] validated registered identity; no runtime writes')
                 return 0
+            test_network(identity['COMPOSE_PROJECT_NAME'], env, create=args.action != 'down')
             if args.action == 'down':
-                command(dc + ['stop', 'db', 'redis'], env)
+                command(dc + ['down'], env)
                 return 0
+            if args.action == 'test' and not running:
+                # Preserve explicitly running test services. Fresh attempts own
+                # their containers and network, while named volumes keep the template.
+                teardown.callback(command, dc + ['down'], env)
             command(dc + ['up', '-d', '--wait', 'db', 'redis'], env)
             if args.action == 'up':
                 return 0
