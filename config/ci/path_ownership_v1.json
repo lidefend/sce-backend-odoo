@@ -1419,7 +1419,6 @@
         "config/ops/daily_runtime_duty_stack.env",
         "config/nginx/templates/default.conf.template",
         "scripts/ops/daily_runtime_database_duty.py",
-        "scripts/ops/daily_runtime_entry_verify.py",
         "scripts/ops/test_daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_entry.py",
         "scripts/verify/daily_runtime_entry_guard.py"
@@ -1432,6 +1431,21 @@
       "tool_checks": [
         "verify.daily.runtime.database.duty",
         "verify.daily.runtime.namespace.route_entry.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "daily_runtime_entry_readback",
+      "patterns": [
+        "scripts/ops/daily_runtime_entry_verify.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.daily.runtime.entry"
       ],
       "local_targeted": true
     },
