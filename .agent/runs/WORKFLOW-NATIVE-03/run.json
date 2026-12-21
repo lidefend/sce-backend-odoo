@@ -33,6 +33,8 @@
     "addons/smart_construction_core/views/core/subcontract_management_views.xml",
     "config/contract/workflow_state_phase_dead_entries.v1.json",
     "docs/ops/iterations/workflow_native_03.md",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/src/pages/contractForm/actionContract.ts",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "scripts/verify/test_workflow_contract_profile_loader.py",
     "scripts/verify/workflow_inventory_profile_method_guard.py"

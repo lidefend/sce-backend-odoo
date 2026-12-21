@@ -1456,6 +1456,22 @@ assert.equal(resolvePrimaryCreateFooterAction({ actions: declaredHeaderSubmit.ma
 assert.equal(resolvePrimaryCreateFooterAction({ actions: [...declaredHeaderSubmit, ...declaredHeaderSubmit] }), null);
 console.log('[declared-header-create-submit] PASS cases=4');
 
+const nativeHeaderPrimary = {
+  ...declaredHeaderSubmit[0],
+  actionSemantics: undefined,
+  nativeIdentity: { type: 'object', locator: '/form[1]/header[1]/button[1]' },
+  presentationTier: 'primary',
+};
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [nativeHeaderPrimary] })?.enabled, true);
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [
+  { ...nativeHeaderPrimary, authorizationAllowed: false },
+] }), null);
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [
+  { ...nativeHeaderPrimary, presentationTier: 'secondary' },
+] }), null);
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [nativeHeaderPrimary, nativeHeaderPrimary] }), null);
+
+
 const platformSaveRule = {
   actionId: 'form.save',
   actionKey: 'form.save',

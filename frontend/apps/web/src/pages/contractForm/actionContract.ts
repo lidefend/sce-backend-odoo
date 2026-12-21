@@ -246,7 +246,10 @@ export function resolvePrimaryCreateFooterAction(params: {
     const isWizardRootAction = source === 'page.root' && level === 'header';
     const declaredHeaderSubmit = level === 'header' && action.actionSemantics?.kind === 'business'
       && action.actionSemantics.purpose === 'submit' && action.actionSemantics.executor === 'contract.action';
-    return (level === 'footer' || isWizardRootAction || declaredHeaderSubmit)
+    const nativePrimaryRecordAction = source === 'page.header' && level === 'header'
+      && action.nativeIdentity?.type === 'object'
+      && action.presentationTier === 'primary' && action.requiresSavedRecord === true;
+    return (level === 'footer' || isWizardRootAction || declaredHeaderSubmit || nativePrimaryRecordAction)
       && (kind === 'object' || kind === 'server')
       && Boolean(action.methodName)
       && action.selection === 'none';
