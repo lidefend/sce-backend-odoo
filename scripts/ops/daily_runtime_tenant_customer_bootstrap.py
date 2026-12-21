@@ -1100,7 +1100,7 @@ def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_roo
         stage = "carrier"
         try:
             carrier = preflight_carrier(carrier_root, duty)
-            stage = "receipt"
+            stage = "tenant"
             opening = dict(
                 ssh_host=ssh_host, declaration_path=declaration_path, duty_name=duty["duty"],
                 manifest_path=carrier["manifest"], signature_path=carrier["signature"],
@@ -1109,7 +1109,9 @@ def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_roo
             )
             opened = execute(operation="readback", **opening)
             if opened["status"] == "PENDING":
-                stage = "tenant"
+                if claim.get("resume_receipt") is True:
+                    result["error"] = "tenant registration missing during receipt recovery"
+                    raise BootstrapError(result["error"])
                 opened = execute(operation="apply", **opening)
             if opened["status"] != "PASS":
                 stage = "receipt"

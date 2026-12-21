@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5511`
 - Files requiring split plan: `103`
-- Files above warning threshold: `189`
+- Files above warning threshold: `190`
 
 ## Split Plan Required
 
@@ -133,7 +133,7 @@ Generated from repository source files. This report is informational during the 
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1390 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
-| 1382 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
+| 1384 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
@@ -239,6 +239,7 @@ Generated from repository source files. This report is informational during the 
 | 930 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 929 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 926 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
+| 926 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |

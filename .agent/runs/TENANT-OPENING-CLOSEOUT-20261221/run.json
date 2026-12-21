@@ -161,15 +161,15 @@
     {
       "check": "registered_offline_targets",
       "status": "passed",
-      "test_count": 447,
-      "evidence": "make verify.daily.runtime.database.duty verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.projection.unit verify.daily.runtime.tenant.customer_bootstrap.unit verify.platform.namespace.register.unit verify.platform.database.rehearsal.unit verify.intent.execution_boundary.guard"
+      "test_count": 346,
+      "evidence": "make verify.daily.runtime.database.duty verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.projection.unit verify.daily.runtime.tenant.customer_bootstrap.unit verify.platform.namespace.register.unit"
     },
     {
       "check": "product_fact_closure",
       "status": "passed",
       "test_count": 1,
       "template_module": "smart_construction_scene",
-      "evidence": ".runtime/test-baseline/1797838897836101449/receipt.json"
+      "evidence": ".runtime/test-baseline/1797840403844469384/receipt.json"
     },
     {
       "check": "generated_evidence",
@@ -181,6 +181,16 @@
       "status": "passed",
       "test_count": 6,
       "evidence": "make verify.ci.main_full_release.unit"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "target_count": 30,
+      "layers": [
+        "backend",
+        "governance"
+      ],
+      "evidence": ".runtime/frontend-dev-validation/executions/20261221T080424Z-3907170-414439327/receipt.json"
     }
   ],
   "goal": ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
