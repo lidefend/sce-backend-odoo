@@ -304,30 +304,35 @@
         <field name="model">sc.hazard.source</field>
         <field name="arch" type="xml">
             <form string="危险源">
+                <header>
+                    <button name="action_report" string="上报" type="object" invisible="state != 'draft'"/>
+                    <button name="action_control" string="标记管控" type="object" invisible="state != 'reported'"/>
+                    <button name="action_close" string="关闭" type="object" invisible="state != 'controlled'"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,reported,controlled,closed"/>
+                </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="risk_item_id"/>
-                            <field name="location"/>
-                            <field name="coordinate"/>
+                            <field name="name" readonly="state == 'closed'"/>
+                            <field name="project_id" readonly="state == 'closed'"/>
+                            <field name="risk_item_id" readonly="state == 'closed'"/>
+                            <field name="location" readonly="state == 'closed'"/>
+                            <field name="coordinate" readonly="state == 'closed'"/>
                         </group>
                         <group>
-                            <field name="valid_from"/>
-                            <field name="valid_to"/>
-                            <field name="owner_id"/>
-                            <field name="reporter_id"/>
-                            <field name="control_status"/>
-                            <field name="state"/>
+                            <field name="valid_from" readonly="state == 'closed'"/>
+                            <field name="valid_to" readonly="state == 'closed'"/>
+                            <field name="owner_id" readonly="state == 'closed'"/>
+                            <field name="reporter_id" readonly="state == 'closed'"/>
+                            <field name="control_status" readonly="state == 'closed'"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="说明">
-                            <field name="description" nolabel="1"/>
+                            <field name="description" nolabel="1" readonly="state == 'closed'"/>
                         </page>
                         <page string="现场附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="state == 'closed'"/>
                         </page>
 </notebook>
                 </sheet>
@@ -604,25 +609,31 @@
         <field name="model">sc.safety.patrol.task</field>
         <field name="arch" type="xml">
             <form string="安全巡检任务">
+                <header>
+                    <button name="action_plan" string="确定计划" type="object" invisible="state != 'draft'"/>
+                    <button name="action_done" string="完成" type="object" invisible="state != 'planned'"/>
+                    <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'planned')"/>
+                    <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,planned,done,cancel"/>
+                </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="patrol_type"/>
-                            <field name="check_standard_id"/>
-                            <field name="planned_date"/>
+                            <field name="name" readonly="state in ('done', 'cancel')"/>
+                            <field name="project_id" readonly="state in ('done', 'cancel')"/>
+                            <field name="patrol_type" readonly="state in ('done', 'cancel')"/>
+                            <field name="check_standard_id" readonly="state in ('done', 'cancel')"/>
+                            <field name="planned_date" readonly="state in ('done', 'cancel')"/>
                         </group>
                         <group>
-                            <field name="owner_id"/>
-                            <field name="member_ids" widget="many2many_tags"/>
-                            <field name="planned_scope"/>
-                            <field name="score"/>
-                            <field name="pass_rate"/>
-                            <field name="state"/>
+                            <field name="owner_id" readonly="state in ('done', 'cancel')"/>
+                            <field name="member_ids" widget="many2many_tags" readonly="state in ('done', 'cancel')"/>
+                            <field name="planned_scope" readonly="state in ('done', 'cancel')"/>
+                            <field name="score" readonly="state in ('done', 'cancel')"/>
+                            <field name="pass_rate" readonly="state in ('done', 'cancel')"/>
                         </group>
                     </group>
-                    <field name="note"/>
+                    <field name="note" readonly="state in ('done', 'cancel')"/>
                 </sheet>
                 <chatter/>
             </form>

@@ -573,32 +573,32 @@
         <field name="arch" type="xml">
             <form string="劳务价格库">
                 <header>
-                    <button name="action_activate" string="生效" type="object" class="btn-primary" invisible="state == 'active'"/>
+                    <button name="action_activate" string="生效" type="object" class="btn-primary" invisible="state != 'draft'"/>
                     <button name="action_deactivate" string="停用" type="object" invisible="state != 'active'"/>
-                    <button name="action_reset_draft" string="退回草稿" type="object" invisible="state == 'draft'"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,active,inactive"/>
+                    <button name="action_reset_draft" string="退回草稿" type="object" invisible="state != 'inactive'"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,active,inactive"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="contractor_id"/>
-                            <field name="labor_team"/>
-                            <field name="work_content"/>
+                            <field name="name" readonly="state == 'inactive'"/>
+                            <field name="project_id" readonly="state == 'inactive'"/>
+                            <field name="contractor_id" readonly="state == 'inactive'"/>
+                            <field name="labor_team" readonly="state == 'inactive'"/>
+                            <field name="work_content" readonly="state == 'inactive'"/>
                         </group>
                         <group>
-                            <field name="unit_name"/>
-                            <field name="currency_id" invisible="1"/>
-                            <field name="unit_price"/>
-                            <field name="tax_rate"/>
-                            <field name="effective_date"/>
-                            <field name="expire_date"/>
+                            <field name="unit_name" readonly="state == 'inactive'"/>
+                            <field name="currency_id" invisible="1" readonly="state == 'inactive'"/>
+                            <field name="unit_price" readonly="state == 'inactive'"/>
+                            <field name="tax_rate" readonly="state == 'inactive'"/>
+                            <field name="effective_date" readonly="state == 'inactive'"/>
+                            <field name="expire_date" readonly="state == 'inactive'"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="价格说明">
-                            <field name="note" nolabel="1"/>
+                            <field name="note" nolabel="1" readonly="state == 'inactive'"/>
                         </page>
 </notebook>
                 </sheet>

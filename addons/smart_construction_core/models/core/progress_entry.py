@@ -4,6 +4,9 @@ from odoo import api, fields, models
 from ..support.state_guard import raise_guard
 
 
+_PROGRESS_TRANSITION = object()
+
+
 class ProjectProgressEntry(models.Model):
     _name = "project.progress.entry"
     _description = "项目进度计量记录"
@@ -50,6 +53,10 @@ class ProjectProgressEntry(models.Model):
         string="附件",
     )
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state == "draft"
+
     def _ensure_manager_role(self):
         if not self.env.user.has_group("smart_construction_core.group_sc_cap_project_manager"):
             raise_guard(
@@ -61,7 +68,7 @@ class ProjectProgressEntry(models.Model):
 
     def _ensure_immutable(self, operation_label="Write"):
         for rec in self:
-            if rec.state == "submitted" and not self.env.context.get("allow_progress_edit"):
+            if rec.state == "submitted" and self.env.context.get("sc_progress_transition") is not _PROGRESS_TRANSITION:
                 raise_guard(
                     "PROGRESS_GUARD_IMMUTABLE",
                     rec.display_name or "Progress Entry",
@@ -70,7 +77,7 @@ class ProjectProgressEntry(models.Model):
                 )
 
     def _ensure_no_direct_state_write(self, vals):
-        if "state" in vals and not self.env.context.get("allow_progress_transition"):
+        if "state" in vals and self.env.context.get("sc_progress_transition") is not _PROGRESS_TRANSITION:
             raise_guard(
                 "PROGRESS_GUARD_DIRECT_STATE_WRITE",
                 "Progress Entry",
@@ -143,7 +150,7 @@ class ProjectProgressEntry(models.Model):
             rec._ensure_business_anchor()
             rec._ensure_immutable("Submit")
             before_state = rec.state
-            rec.with_context(allow_progress_transition=True, allow_progress_edit=True).write(
+            rec.with_context(sc_progress_transition=_PROGRESS_TRANSITION).write(
                 {"state": "submitted"}
             )
             rec._audit_transition("progress_submitted", "action_submit_progress", before_state, "submitted")
@@ -160,7 +167,7 @@ class ProjectProgressEntry(models.Model):
                     reasons=["only submitted record can be reverted"],
                 )
             before_state = rec.state
-            rec.with_context(allow_progress_transition=True, allow_progress_edit=True).write(
+            rec.with_context(sc_progress_transition=_PROGRESS_TRANSITION).write(
                 {"state": "draft"}
             )
             rec._audit_transition(

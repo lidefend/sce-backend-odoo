@@ -236,6 +236,9 @@ class ScRiskItem(models.Model):
     bottom_line = fields.Boolean(string="底线风险")
 
 
+_HAZARD_TRANSITION = object()
+
+
 class ScHazardSource(models.Model):
     _name = "sc.hazard.source"
     _description = "危险源"
@@ -259,12 +262,28 @@ class ScHazardSource(models.Model):
     legacy_fact_id = fields.Integer(string="来源通用记录ID", index=True)
     legacy_fact_type = fields.Char(string="来源业务类型", index=True)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state != "closed"
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_hazard_transition") is not _HAZARD_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("危险源状态必须通过正式办理动作变更。"))
+        return super().write(vals)
+
+    def _write_lifecycle_state(self, vals):
+        return self.with_context(sc_hazard_transition=_HAZARD_TRANSITION).write(vals)
+
     def action_report(self):
         for hazard in self:
             if hazard.state != "draft":
                 raise UserError(_("只有草稿状态的危险源可以上报。"))
             hazard._check_business_anchor(require_period=True)
-        self.write({"state": "reported"})
+        self._write_lifecycle_state({"state": "reported"})
         return True
 
     def action_control(self):
@@ -272,14 +291,14 @@ class ScHazardSource(models.Model):
             if hazard.state != "reported":
                 raise UserError(_("只有已上报状态的危险源可以标记管控。"))
             hazard._check_business_anchor(require_period=True)
-        self.write({"state": "controlled", "control_status": "controlled"})
+        self._write_lifecycle_state({"state": "controlled", "control_status": "controlled"})
         return True
 
     def action_close(self):
         for hazard in self:
             if hazard.state != "controlled":
                 raise UserError(_("只有已管控状态的危险源可以关闭。"))
-        self.write({"state": "closed", "control_status": "controlled"})
+        self._write_lifecycle_state({"state": "closed", "control_status": "controlled"})
         return True
 
     def _check_business_anchor(self, require_period=False):
@@ -566,6 +585,9 @@ class ScSafetyRecheck(models.Model):
         return records
 
 
+_PATROL_TRANSITION = object()
+
+
 class ScSafetyPatrolTask(models.Model):
     _name = "sc.safety.patrol.task"
     _description = "安全巡检任务"
@@ -585,13 +607,29 @@ class ScSafetyPatrolTask(models.Model):
     state = fields.Selection([("draft", "草稿"), ("planned", "已计划"), ("done", "已完成"), ("cancel", "已取消")], string="状态", default="draft", index=True)
     note = fields.Text(string="说明")
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_patrol_transition") is not _PATROL_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("巡检任务状态必须通过正式办理动作变更。"))
+        return super().write(vals)
+
+    def _write_lifecycle_state(self, vals):
+        return self.with_context(sc_patrol_transition=_PATROL_TRANSITION).write(vals)
+
     def action_plan(self):
         for task in self:
             if task.state != "draft":
                 raise UserError(_("只有草稿状态的安全巡检任务可以计划。"))
             if not task.planned_date:
                 raise UserError(_("安全巡检任务计划前必须维护计划巡检日期。"))
-        self.write({"state": "planned"})
+        self._write_lifecycle_state({"state": "planned"})
         return True
 
     def action_done(self):
@@ -600,19 +638,19 @@ class ScSafetyPatrolTask(models.Model):
                 raise UserError(_("只有已计划状态的安全巡检任务可以完成。"))
             if task.pass_rate < 0 or task.pass_rate > 100:
                 raise UserError(_("安全巡检任务合格率必须在 0 到 100 之间。"))
-        self.write({"state": "done"})
+        self._write_lifecycle_state({"state": "done"})
         return True
 
     def action_cancel(self):
         for task in self:
             if task.state not in ("draft", "planned"):
                 raise UserError(_("只有草稿或已计划状态的安全巡检任务可以取消。"))
-        self.write({"state": "cancel"})
+        self._write_lifecycle_state({"state": "cancel"})
         return True
 
     def action_reset_draft(self):
         for task in self:
             if task.state != "cancel":
                 raise UserError(_("只有已取消状态的安全巡检任务可以重置为草稿。"))
-        self.write({"state": "draft"})
+        self._write_lifecycle_state({"state": "draft"})
         return True

@@ -576,7 +576,7 @@
             <form string="进度计量">
                 <header>
                     <button name="action_submit_progress" type="object" string="提交" class="btn-primary" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" invisible="state == 'submitted'"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,submitted"/>
                 </header>
                 <sheet>
                     <!-- U-C4 G10: 原生 arch 持有本入口的章节身份。三个业务组带稳定
@@ -593,18 +593,18 @@
                          模型级镜像 45 本批保持 active：它是同模型上 586 唯一的结构载体，
                          退役属另一组的工作。 -->
                     <group name="project_progress_entry_object" data-sc-anchor="project_progress_entry_object" string="计量对象">
-                        <field name="project_id" required="1"/>
-                        <field name="wbs_id" required="1" domain="[('project_id','=',project_id)]"/>
-                        <field name="date"/>
+                        <field name="project_id" required="1" readonly="state != 'draft'"/>
+                        <field name="wbs_id" required="1" domain="[('project_id','=',project_id)]" readonly="state != 'draft'"/>
+                        <field name="date" readonly="state != 'draft'"/>
                     </group>
                     <group name="project_progress_entry_measure" data-sc-anchor="project_progress_entry_measure" string="计量数据">
-                        <field name="qty_done"/>
-                        <field name="qty_cum"/>
-                        <field name="progress_rate" placeholder="0-100（%）" widget="percentage" help="累计完成比例（0–100）。例如 35 表示 35%。" />
+                        <field name="qty_done" readonly="state != 'draft'"/>
+                        <field name="qty_cum" readonly="state != 'draft'"/>
+                        <field name="progress_rate" placeholder="0-100（%）" widget="percentage" help="累计完成比例（0–100）。例如 35 表示 35%。"  readonly="state != 'draft'"/>
                     </group>
                     <group name="project_progress_entry_note_attachment" data-sc-anchor="project_progress_entry_note_attachment" string="备注与附件">
-                        <field name="note"/>
-                        <field name="attachment_ids" widget="many2many_binary"/>
+                        <field name="note" readonly="state != 'draft'"/>
+                        <field name="attachment_ids" widget="many2many_binary" readonly="state != 'draft'"/>
                     </group>
                 </sheet>
                 <chatter/>

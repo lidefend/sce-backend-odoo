@@ -563,8 +563,75 @@ class TestScenarioDirectInitialization(
             self.assertEqual(account.current_account_balance, 250)
             self.assertEqual(account.balance_source_operation_id, operation)
             self.assertEqual(buttons(operation, view), set())
+            self._assert_native_catalog_and_safety_forms(project, buttons)
             fixture.rollback()
         return native_views
+
+    def _assert_native_catalog_and_safety_forms(self, project, buttons):
+        workflow = self.env["smart_core.workflow.contract"]
+        for family in ("equipment", "labor", "subcontract"):
+            key = f"sc.{family}.price"
+            self.assertFalse(workflow.is_model_supported(key))
+            model = self.env[key]
+            name_field = {
+                "equipment": "equipment_name", "labor": "work_content", "subcontract": "work_scope",
+            }[family]
+            price = model.create({name_field: "示例价格", "project_id": project.id, "unit_price": 20})
+            view = f"view_sc_{family}_price_form"
+            self.assertEqual(buttons(price, view), {"action_activate"})
+            with self.assertRaisesRegex(UserError, "正式办理动作"):
+                price.write({"state": "active"})
+            price.action_activate()
+            self.assertEqual(buttons(price, view), {"action_deactivate"})
+            price.action_deactivate()
+            self.assertEqual(buttons(price, view), {"action_reset_draft"})
+            price.action_reset_draft()
+            self.assertEqual(price.state, "draft")
+
+        hazard = self.env["sc.hazard.source"].create({
+            "name": "危险源示例", "project_id": project.id, "location": "现场",
+        })
+        self.assertFalse(workflow.is_model_supported(hazard._name))
+        view = "view_sc_hazard_source_form"
+        self.assertEqual(buttons(hazard, view), {"action_report"})
+        with self.assertRaisesRegex(UserError, "正式办理动作"):
+            hazard.write({"state": "closed"})
+        hazard.action_report()
+        self.assertEqual(buttons(hazard, view), {"action_control"})
+        hazard.action_control()
+        self.assertEqual(buttons(hazard, view), {"action_close"})
+        hazard.action_close()
+        self.assertEqual(buttons(hazard, view), set())
+
+        patrol = self.env["sc.safety.patrol.task"].create({
+            "name": "安全巡检示例", "project_id": project.id, "planned_date": "2026-12-21",
+        })
+        self.assertFalse(workflow.is_model_supported(patrol._name))
+        view = "view_sc_safety_patrol_task_form"
+        self.assertEqual(buttons(patrol, view), {"action_plan", "action_cancel"})
+        patrol.action_cancel()
+        self.assertEqual(buttons(patrol, view), {"action_reset_draft"})
+        patrol.action_reset_draft()
+        patrol.action_plan()
+        self.assertEqual(buttons(patrol, view), {"action_done", "action_cancel"})
+        patrol.action_done()
+        self.assertEqual(buttons(patrol, view), set())
+
+        wbs = self.env["construction.work.breakdown"].create({
+            "name": "进度计量验证结构", "code": "native-progress", "project_id": project.id,
+            "level_type": "work_package",
+        })
+        progress = self.env["project.progress.entry"].create({
+            "project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 10,
+        })
+        self.assertFalse(workflow.is_model_supported(progress._name))
+        self.assertEqual(buttons(progress, "view_project_progress_entry_form"), {"action_submit_progress"})
+        with self.assertRaisesRegex(UserError, "PROGRESS_GUARD_DIRECT_STATE_WRITE"):
+            progress.write({"state": "submitted"})
+        progress.action_submit_progress()
+        self.assertEqual(progress.state, "submitted")
+        self.assertFalse(progress._sc_can_save_form())
+        self.assertEqual(buttons(progress, "view_project_progress_entry_form"), set())
 
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""

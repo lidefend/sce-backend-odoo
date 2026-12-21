@@ -447,8 +447,6 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
                 "sc.workflow.instance": "governance",
                 "sc.edition.release.snapshot": "product_configuration",
                 "project.risk.action": "operational_task",
-                "sc.hazard.source": "master_data",
-                "sc.safety.patrol.task": "operational_task",
             },
         )
         for model_name in classified:

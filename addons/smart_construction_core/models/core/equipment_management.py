@@ -835,6 +835,9 @@ class ScEquipmentSettlementLine(models.Model):
                 raise ValidationError(_("税率不能为负数。"))
 
 
+_EQUIPMENT_PRICE_TRANSITION = object()
+
+
 class ScEquipmentPrice(models.Model):
     _name = "sc.equipment.price"
     _description = "设备价格库"
@@ -877,26 +880,42 @@ class ScEquipmentPrice(models.Model):
                 vals["name"] = seq.next_by_code("sc.equipment.price") or _("设备价格")
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state != "inactive"
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_equipment_price_transition") is not _EQUIPMENT_PRICE_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("设备价格状态必须通过正式办理动作变更。"))
+        return super().write(vals)
+
+    def _write_lifecycle_state(self, vals):
+        return self.with_context(sc_equipment_price_transition=_EQUIPMENT_PRICE_TRANSITION).write(vals)
+
     def action_activate(self):
         for record in self:
             if record.state != "draft":
                 raise UserError(_("只有草稿状态的设备价格可以生效。"))
         self._check_values()
-        self.write({"state": "active"})
+        self._write_lifecycle_state({"state": "active"})
         return True
 
     def action_deactivate(self):
         for record in self:
             if record.state != "active":
                 raise UserError(_("只有生效状态的设备价格可以停用。"))
-        self.write({"state": "inactive"})
+        self._write_lifecycle_state({"state": "inactive"})
         return True
 
     def action_reset_draft(self):
         for record in self:
             if record.state != "inactive":
                 raise UserError(_("只有停用状态的设备价格可以重置为草稿。"))
-        self.write({"state": "draft"})
+        self._write_lifecycle_state({"state": "draft"})
         return True
 
     @api.constrains("unit_price", "tax_rate", "effective_date", "expire_date")

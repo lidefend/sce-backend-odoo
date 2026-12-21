@@ -705,13 +705,6 @@ class ScWorkflowContractService(models.AbstractModel):
                 "reactivate": "重新打开",
             },
         },
-        "project.progress.entry": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "submitted": "submitted"},
-            "state_actions": {"draft": ["submit"]},
-            "method_by_action": {"submit": "action_submit_progress"},
-            "label_by_action": {"submit": "提交"},
-        },
         "project.risk.action": {
             "state_field": "state",
             "state_phase": {"open": "open", "claimed": "open", "escalated": "open", "closed": "closed"},
@@ -744,46 +737,6 @@ class ScWorkflowContractService(models.AbstractModel):
                 "cancel": "action_supersede",
             },
             "label_by_action": {"complete": "发布", "cancel": "废弃"},
-        },
-        "sc.equipment.price": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "active": "effective", "inactive": "cancelled"},
-            "state_actions": {"draft": ["submit"], "active": ["complete"], "inactive": ["reopen"]},
-            "method_by_action": {
-                "submit": "action_activate",
-                "complete": "action_deactivate",
-                "reopen": "action_reset_draft",
-            },
-            "label_by_action": {"submit": "生效", "complete": "停用"},
-        },
-        "sc.labor.price": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "active": "effective", "inactive": "cancelled"},
-            "state_actions": {"draft": ["submit"], "active": ["complete"], "inactive": ["reopen"]},
-            "method_by_action": {
-                "submit": "action_activate",
-                "complete": "action_deactivate",
-                "reopen": "action_reset_draft",
-            },
-            "label_by_action": {"submit": "生效", "complete": "停用"},
-        },
-        "sc.subcontract.price": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "active": "effective", "inactive": "cancelled"},
-            "state_actions": {"draft": ["submit"], "active": ["complete"], "inactive": ["reopen"]},
-            "method_by_action": {
-                "submit": "action_activate",
-                "complete": "action_deactivate",
-                "reopen": "action_reset_draft",
-            },
-            "label_by_action": {"submit": "生效", "complete": "停用"},
-        },
-        "sc.hazard.source": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "reported": "submitted", "controlled": "open", "closed": "closed"},
-            "state_actions": {"draft": ["complete"], "reported": ["complete"], "controlled": ["complete"]},
-            "method_by_action": {"complete": "action_close"},
-            "label_by_action": {"complete": "关闭"},
         },
         "sc.material.acceptance": {
             "state_field": "state",
@@ -940,12 +893,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "approval_actions": ["approve", "reject"],
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_archive", "cancel": "action_cancel", "reopen": "action_reset_to_draft"},
             "label_by_action": {"complete": "归档", "cancel": "作废"},
-        },
-        "sc.safety.patrol.task": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "planned": "submitted", "done": "done", "cancel": "cancelled"},
-            "state_actions": {"draft": ["complete", "cancel"], "planned": ["complete", "reopen", "cancel"], "cancel": ["reopen"]},
-            "method_by_action": {"complete": "action_done", "reopen": "action_reset_draft", "cancel": "action_cancel"},
         },
         "sc.workflow.instance": {
             "state_field": "state",
