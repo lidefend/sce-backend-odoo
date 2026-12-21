@@ -82,6 +82,106 @@ class TestScenarioDirectInitialization(
         self.assertTrue({READONLY_NAVIGATION, BUSINESS_ACTIONS} <= checked,
                         "installation must include explicit readonly access and parameterized business operations")
 
+    def _assert_workbench_native_lifecycle(self):
+        from odoo.addons.smart_core.core.native_action_permission import (
+            action_rule_allows_execution,
+            action_status_allows_execution,
+            resolve_action_status,
+        )
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        matrix = ProductCapabilityContractFacts
+        menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
+        model = self.env["sc.workbench.item"]
+        expected_actions = {
+            "draft": {"action_submit", "action_done", "action_cancel"},
+            "in_progress": {"action_done", "action_cancel", "action_reset_draft"},
+            "cancel": {"action_reset_draft"},
+            "done": set(),
+        }
+        lifecycle_buttons = set().union(*expected_actions.values())
+        with self.env.cr.savepoint() as workbench_fixture:
+            item = model.create({"name": "工作台事项生命周期验证", "fact_type": "my_todo"})
+            actor = item.with_user(self.env.ref("base.user_root")).env
+            for transition, state, denied in (
+                (None, "draft", item.action_reset_draft),
+                (item.action_submit, "in_progress", item.action_submit),
+                (item.action_cancel, "cancel", item.action_done),
+                (item.action_reset_draft, "draft", None),
+                (item.action_done, "done", None),
+            ):
+                if transition:
+                    transition()
+                item.invalidate_recordset(["state"])
+                self.assertEqual(item.state, state)
+                if denied:
+                    with self.assertRaisesRegex(UserError, "当前状态不允许此操作"), self.env.cr.savepoint():
+                        denied()
+                    item.invalidate_recordset(["state"])
+                    self.assertEqual(item.state, state)
+
+                form = matrix._contract_for(
+                    self, actor, menu.action, menu, "form", record_id=item.id, render_profile="edit",
+                )
+                self.assertNotIn("workflowContract", form)
+                self.assertEqual(form["dataContract"]["mainData"]["state"], state)
+                status = form["statusContract"]
+                global_status = status["globalStatus"]
+                editable = state != "done"
+                self.assertNotIn("approvalPhase", global_status)
+                self.assertEqual(global_status["effectiveRecordCapabilities"]["write"], editable)
+                self.assertEqual(global_status["effectiveRenderProfile"], "edit" if editable else "readonly")
+                self.assertEqual(bool(matrix._assert_platform_persistence_alignment(
+                    actor[model._name], form, render_profile="edit",
+                )), editable)
+                native_view = matrix._native_view(actor, menu.action, "form", record_id=item.id)
+                visible_buttons = {
+                    row["name"] for row in matrix._native_buttons(native_view, actor=actor, record=item)
+                }
+                self.assertEqual(visible_buttons & lifecycle_buttons, expected_actions[state])
+                statusbar, = native_view._get_combined_arch().xpath("//field[@name='state'][@widget='statusbar']")
+                self.assertEqual(statusbar.get("statusbar_visible"), "draft,in_progress,done,cancel")
+                statuses = status["buttonStatus"]
+                rules = form["actionContract"]["actionRuleList"]
+                actionable = set()
+                for button in matrix._contract_buttons(form):
+                    if button["name"] not in lifecycle_buttons:
+                        continue
+                    rule = button["rule"]
+                    button_status = resolve_action_status(rule, statuses, action_rules=rules)
+                    if button_status and action_status_allows_execution(button_status) and action_rule_allows_execution(rule):
+                        actionable.add(button["name"])
+                self.assertEqual(actionable, expected_actions[state])
+                name_states = [
+                    row["readonly"] for row in status["widgetStatus"]
+                    if row["widgetId"] == "field.name" or row["widgetId"].startswith("field.name.occ.")
+                ]
+                self.assertTrue(name_states, "工作台事项名称必须有字段状态")
+                self.assertEqual(set(name_states), {not editable})
+
+            for operation in (
+                item.action_submit, item.action_done, item.action_cancel, item.action_reset_draft,
+                lambda: item.write({"state": "draft"}),
+                lambda: item.write({"name": "不能修改"}),
+            ):
+                with self.assertRaisesRegex(AccessError, "已完成的工作台事项不能修改"), self.env.cr.savepoint():
+                    operation()
+                item.invalidate_recordset(["state", "name"])
+                self.assertEqual(item.state, "done")
+                self.assertEqual(item.name, "工作台事项生命周期验证")
+
+            alternate = model.create({"name": "工作台事项合法转换验证", "fact_type": "my_todo"})
+            for transition, state in (
+                (alternate.action_cancel, "cancel"), (alternate.action_reset_draft, "draft"),
+                (alternate.action_submit, "in_progress"), (alternate.action_reset_draft, "draft"),
+                (alternate.action_submit, "in_progress"), (alternate.action_done, "done"),
+            ):
+                transition()
+                alternate.invalidate_recordset(["state"])
+                self.assertEqual(alternate.state, state)
+            workbench_fixture.rollback()
+        self.assertFalse((item | alternate).exists())
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -96,47 +196,7 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
-        with self.env.cr.savepoint() as workbench_fixture:
-            item = self.env["sc.workbench.item"].create({
-                "name": "工作台事项生命周期验证",
-                "fact_type": "my_todo",
-            })
-            for transition, expected in (
-                (item.action_submit, "in_progress"),
-                (item.action_reset_draft, "draft"),
-                (item.action_cancel, "cancel"),
-                (item.action_reset_draft, "draft"),
-                (item.action_submit, "in_progress"),
-                (item.action_done, "done"),
-            ):
-                transition()
-                item.invalidate_recordset(["state"])
-                self.assertEqual(item.state, expected)
-            for transition in (
-                item.action_reset_draft,
-                item.action_cancel,
-                item.action_submit,
-                lambda: item.write({"state": "draft"}),
-            ):
-                with self.subTest(transition=transition), self.assertRaisesRegex(
-                    UserError, "已完成的工作台事项不能变更状态"
-                ), self.env.cr.savepoint():
-                    transition()
-                item.invalidate_recordset(["state"])
-                self.assertEqual(item.state, "done")
-            from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
-
-            menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
-            actor = item.with_user(self.env.ref("base.user_root")).env
-            completed_form = ProductCapabilityContractFacts._contract_for(
-                self, actor, menu.action, menu, "form", record_id=item.id, render_profile="edit",
-            )
-            self.assertEqual(completed_form["workflowContract"]["editability"], "locked")
-            ProductCapabilityContractFacts._assert_platform_persistence_alignment(
-                actor[item._name], completed_form, render_profile="edit",
-            )
-            workbench_fixture.rollback()
-        self.assertFalse(item.exists())
+        self._assert_workbench_native_lifecycle()
 
         configuration_scope = json.loads(
             os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"

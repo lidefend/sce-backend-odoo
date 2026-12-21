@@ -406,6 +406,7 @@
     "fix/enterprise-scene-status-20261220": ".agent/runs/ENTERPRISE-SCENE-STATUS-20261220/run.json",
     "fix/enterprise-scenes-in-business-sidebar-20261220": ".agent/runs/ENTERPRISE-SCENES-IN-SIDEBAR-20261220/run.json",
     "refactor/native-action-authority-01": ".agent/runs/NATIVE-ACTION-AUTHORITY-01/run.json",
-    "refactor/workflow-native-projection-01": ".agent/runs/WORKFLOW-NATIVE-PROJECTION-01/run.json"
+    "refactor/workflow-native-projection-01": ".agent/runs/WORKFLOW-NATIVE-PROJECTION-01/run.json",
+    "refactor/workflow-native-02": ".agent/runs/WORKFLOW-NATIVE-02/run.json"
   }
 }

@@ -82,7 +82,6 @@ BUSINESS_DOCUMENT_PROFILE_MODELS = frozenset(
 PROFILE_SURFACE_KIND_BY_MODEL = {
     **dict.fromkeys(BUSINESS_DOCUMENT_PROFILE_MODELS, "business_document"),
     "sc.dashboard.cockpit.fact": "projection",
-    "sc.workbench.item": "projection",
     "sc.workflow.instance": "governance",
     "sc.edition.release.snapshot": "product_configuration",
     "project.risk.action": "operational_task",
