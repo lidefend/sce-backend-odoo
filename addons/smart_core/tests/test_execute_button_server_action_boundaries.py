@@ -262,9 +262,8 @@ class _Recordset:
 
 
 class _ButtonModel:
-    def __init__(self, recordset=None, readonly_methods=()):
+    def __init__(self, recordset=None):
         self.recordset = recordset or _Recordset()
-        self._sc_readonly_navigation_button_methods = readonly_methods
         self.access_modes = []
 
     def check_access_rights(self, mode):
@@ -470,12 +469,19 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(action.run_calls, 1)
 
     def test_handle_server_action_name_collision_runs_only_server_action(self):
+        class ReadonlyButtonModel(_ButtonModel):
+            _name = "x.model"
+            _sc_readonly_navigation_button_methods = ("shared_action",)
+
+            def shared_action(self):
+                return self.recordset.shared_action()
+
         module = _load_handler()
         for button_type in ("server", "server_action"):
             with self.subTest(button_type=button_type):
                 action = _Action("x.model")
                 recordset = _Recordset()
-                button_model = _ButtonModel(recordset, readonly_methods=("shared_action",))
+                button_model = ReadonlyButtonModel(recordset)
                 env = _Env({
                     "x.model": button_model,
                     "ir.actions.server": _ActionModel(action),
@@ -497,6 +503,7 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                     button_type=button_type,
                 )
 
+                self.assertEqual(handler._button_access_mode(button_model, "shared_action"), "read")
                 result = handler.handle()
 
                 self.assertTrue(result["ok"])
@@ -1241,9 +1248,12 @@ class WorkItemActionOriginTest(unittest.TestCase):
         from unittest.mock import Mock
         path = Path(__file__).resolve().parents[1] / 'security/intent_permission.py'
         nodes = [n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in {'check_intent_permission', 'check_intent_target_permission'}]
-        model = Mock()
-        model._sc_read_scoped_button_methods = ("action_enable_for_company",)
-        model._sc_readonly_navigation_button_methods = ("action_open_project_partner_rows",)
+        class Model(Mock):
+            _name = "x.record"
+            _sc_read_scoped_button_methods = ("action_enable_for_company",)
+            _sc_readonly_navigation_button_methods = ("action_open_project_partner_rows",)
+
+        model = Model()
         acl_path = path.parents[1] / "core/native_action_permission.py"
         acl_spec = importlib.util.spec_from_file_location("native_button_acl_test", acl_path)
         acl = importlib.util.module_from_spec(acl_spec)
