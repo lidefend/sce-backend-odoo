@@ -239,16 +239,68 @@ class TestScenarioDirectInitialization(
                 self.assertTrue(item.active)
                 self.assertEqual(item.state, "done")
 
-            invalid_policy = model.create({
-                "name": "制度日期反例", "fact_type": "policy_document",
-                "policy_effective_date": "2027-01-01", "policy_expiry_date": "2026-01-01",
-            })
-            records |= invalid_policy
-            with self.assertRaisesRegex(ValidationError, "制度生效日期"), self.env.cr.savepoint():
-                invalid_policy.action_done()
-            self.assertEqual(invalid_policy.state, "draft")
+            records |= self._assert_document_admin_state_requirements(model)
             document_fixture.rollback()
         self.assertFalse(records.exists())
+
+    def _assert_document_admin_state_requirements(self, model):
+        certificate = {
+            "fact_type": "certificate_registration",
+            "certificate_name": "证照校验",
+            "certificate_no": "FACT-CERT-VALID",
+            "holder_name": "资料验证企业",
+            "issue_date": "2026-01-01",
+            "valid_until": "2027-01-01",
+        }
+        policy = {
+            "fact_type": "policy_document",
+            "document_title": "制度校验",
+            "policy_effective_date": "2026-01-01",
+            "policy_expiry_date": "2027-01-01",
+        }
+        records = model.browse()
+        for good_values, invalid_values, error in (
+            (policy, {"policy_expiry_date": "2025-01-01"}, "制度生效日期"),
+            (certificate, {"valid_until": "2025-01-01"}, "发证日期"),
+            (certificate, {"certificate_no": False}, "证照编号"),
+        ):
+            with self.subTest(requirement=error):
+                corrected_values = {field: good_values[field] for field in invalid_values}
+                checked_fields = ["state", "description", *invalid_values]
+                item = model.create({"name": "资料证照状态校验", **good_values, **invalid_values})
+                records |= item
+                original = item.read(checked_fields)
+                for state, action in (("in_progress", item.action_submit), ("done", item.action_done)):
+                    with self.subTest(target=state):
+                        # Keep the assertion outside any test savepoint to verify model rollback.
+                        with self.assertRaisesRegex(ValidationError, error):
+                            action()
+                        with self.assertRaisesRegex(ValidationError, error):
+                            item.write({"state": state})
+                        item.invalidate_recordset(checked_fields)
+                        self.assertEqual(item.read(checked_fields), original)
+
+                item.write({**corrected_values, "state": "in_progress"})
+                self.assertEqual(item.state, "in_progress")
+                valid_progress = item.read(checked_fields)
+                with self.assertRaisesRegex(ValidationError, error):
+                    item.write({**invalid_values, "state": "done", "description": "不得保留"})
+                item.invalidate_recordset(checked_fields)
+                self.assertEqual(item.read(checked_fields), valid_progress)
+                item.write({"state": "done"})
+                self.assertEqual(item.state, "done")
+
+                draft = model.create({"name": "资料证照组合写入校验", **good_values})
+                records |= draft
+                valid_draft = draft.read(checked_fields)
+                with self.assertRaisesRegex(ValidationError, error):
+                    draft.write({**invalid_values, "state": "in_progress", "description": "不得保留"})
+                draft.invalidate_recordset(checked_fields)
+                self.assertEqual(draft.read(checked_fields), valid_draft)
+                draft.write(invalid_values)
+                draft.write({**corrected_values, "state": "done"})
+                self.assertEqual(draft.state, "done")
+        return records
 
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""

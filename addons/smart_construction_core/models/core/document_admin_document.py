@@ -60,7 +60,24 @@ class ScDocumentAdminDocument(models.Model):
             not record._sc_can_save_form() for record in self
         ):
             raise UserError(_("已取消或已完成的资料证照办理单不能修改内容。"))
-        return super().write(vals)
+        target_state = vals.get("state")
+        if target_state not in ("in_progress", "done"):
+            return super().write(vals)
+
+        # Check the values written together with the state and roll back both on failure.
+        with self.env.cr.savepoint():
+            result = super().write(vals)
+            if target_state == "done":
+                self._check_done_requirements()
+            else:
+                self._check_submit_requirements()
+        return result
+
+    def action_submit(self):
+        return self.write({"state": "in_progress"})
+
+    def action_done(self):
+        return self.write({"state": "done"})
 
     @api.constrains("project_id", "company_id")
     def _check_document_project_company(self):

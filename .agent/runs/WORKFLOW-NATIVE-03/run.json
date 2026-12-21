@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c9725348db04375e9a2c18dabf64b556b3ae31e4",
+  "baseline_sha": "586ee65c51c66879323bebfcb10d4a6475f2895c",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/WORKFLOW-NATIVE-03.yaml",
@@ -16,7 +16,7 @@
   ],
   "environment": {
     "kind": "offline",
-    "authority": "native view guards and the existing single product-fact ORM on disposable PostgreSQL"
+    "authority": "targeted guards and the sole product-fact ORM on the smart_construction_scene template"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -27,7 +27,7 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Run the four existing checks on the exact Draft candidate based on main."
+      "reason": "Verify the exact Draft head based on main after #1314 with its installed enterprise initialization assertions."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -44,7 +44,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Verify the migrated document lifecycle and its two published forms in the existing product-fact ORM, then publish a Draft for independent review.",
+  "next_exact_step": "Verify state-only and combined write rollback and the synced enterprise initialization on the smart_construction_scene template, then submit the exact Draft for final review.",
   "id": "WORKFLOW-NATIVE-03",
   "branch": "refactor/workflow-native-03",
   "status": "active",
