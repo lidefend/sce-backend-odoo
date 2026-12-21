@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1f2b6c2ee56142129901e9f9afb47db083b0a83f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-TEST-NETWORK-POOL-01.yaml",
+    ".agent/runs/LOCAL-TEST-NETWORK-POOL-01/run.json",
+    "scripts/dev/local_test_runner.py",
+    "scripts/verify/test_local_test_runner.py",
+    "docs/ops/iterations/local_test_network_pool_01.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "worktree scoped local test runner and disposable Compose projects"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The test runner needs allocation and lifecycle checks plus existing product-fact validation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The changed test carrier configuration must pass required checks on its exact candidate head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a disposable local-test environment repair and does not claim release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The change affects only the isolated backend test container resources."
+    }
+  },
+  "checks": {
+    "runtime_unit": {
+      "target": "verify.local.development_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Reproduce startup and teardown in a worktree and run the existing single product-fact check.",
+  "id": "LOCAL-TEST-NETWORK-POOL-01",
+  "branch": "fix/local-test-network-pool",
+  "status": "active",
+  "goal": ".agent/goals/LOCAL-TEST-NETWORK-POOL-01.yaml",
+  "record": "docs/ops/iterations/local_test_network_pool_01.md"
+}
