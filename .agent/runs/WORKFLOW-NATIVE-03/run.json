@@ -4,16 +4,24 @@
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/WORKFLOW-NATIVE-03.yaml",
+    ".agent/goals/WORKFLOW-NATIVE-04.yaml",
     ".agent/runs/WORKFLOW-NATIVE-03/run.json",
+    ".agent/runs/WORKFLOW-NATIVE-04/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    "AGENTS.md",
     "addons/smart_construction_core/models/core/business_menu_facts.py",
     "addons/smart_construction_core/models/core/construction_diary.py",
+    "addons/smart_construction_core/models/core/contract_event.py",
     "addons/smart_construction_core/models/core/document_admin_document.py",
     "addons/smart_construction_core/models/core/equipment_management.py",
     "addons/smart_construction_core/models/core/fund_account_operation.py",
+    "addons/smart_construction_core/models/core/general_contract.py",
+    "addons/smart_construction_core/models/core/hr_payroll_document.py",
     "addons/smart_construction_core/models/core/labor_management.py",
     "addons/smart_construction_core/models/core/material_acceptance.py",
     "addons/smart_construction_core/models/core/material_plan.py",
     "addons/smart_construction_core/models/core/material_rental.py",
+    "addons/smart_construction_core/models/core/office_admin_document.py",
     "addons/smart_construction_core/models/core/plan_management.py",
     "addons/smart_construction_core/models/core/progress_entry.py",
     "addons/smart_construction_core/models/core/quality_management.py",
@@ -21,22 +29,32 @@
     "addons/smart_construction_core/models/core/settlement.py",
     "addons/smart_construction_core/models/core/subcontract_management.py",
     "addons/smart_construction_core/models/core/tax_deduction_registration.py",
+    "addons/smart_construction_core/models/support/__init__.py",
     "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
     "addons/smart_construction_core/models/support/document_center.py",
     "addons/smart_construction_core/models/support/sc_workflow.py",
+    "addons/smart_construction_core/models/support/task_extend.py",
+    "addons/smart_construction_core/models/support/tender.py",
     "addons/smart_construction_core/models/support/workflow_contract_service.py",
     "addons/smart_construction_core/services/workflow_surface_classification.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "addons/smart_construction_core/tests/test_policy_document_capability.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
+    "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
     "addons/smart_construction_core/views/core/construction_diary_views.xml",
+    "addons/smart_construction_core/views/core/contract_event_views.xml",
     "addons/smart_construction_core/views/core/cost_domain_views.xml",
     "addons/smart_construction_core/views/core/document_admin_document_views.xml",
     "addons/smart_construction_core/views/core/equipment_management_views.xml",
     "addons/smart_construction_core/views/core/fund_account_operation_views.xml",
+    "addons/smart_construction_core/views/core/general_contract_views.xml",
+    "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
     "addons/smart_construction_core/views/core/labor_management_views.xml",
     "addons/smart_construction_core/views/core/material_acceptance_views.xml",
     "addons/smart_construction_core/views/core/material_plan_views.xml",
     "addons/smart_construction_core/views/core/material_rental_views.xml",
+    "addons/smart_construction_core/views/core/office_admin_document_views.xml",
     "addons/smart_construction_core/views/core/plan_management_views.xml",
     "addons/smart_construction_core/views/core/quality_management_views.xml",
     "addons/smart_construction_core/views/core/safety_management_views.xml",
@@ -44,14 +62,29 @@
     "addons/smart_construction_core/views/core/tax_deduction_registration_views.xml",
     "addons/smart_construction_core/views/core/workflow_views.xml",
     "addons/smart_construction_core/views/support/document_views.xml",
+    "addons/smart_construction_core/views/support/task_sc_state_views.xml",
+    "addons/smart_construction_core/views/support/tender_views.xml",
+    "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/models/release_management.py",
     "addons/smart_core/views/platform_company_access_views.xml",
     "config/contract/workflow_state_phase_dead_entries.v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "docs/ops/iterations/workflow_native_03.md",
+    "docs/ops/iterations/workflow_native_04.md",
     "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
     "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+    "scripts/ci/owned_logic_validation_plan.py",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/test/odoo_ordered_tests.py",
+    "scripts/test/product_fact_scope_transport.py",
+    "scripts/verify/native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/test_local_test_runner.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "scripts/verify/test_workflow_contract_profile_loader.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/workflow_inventory_profile_method_guard.py"
   ],
   "environment": {
@@ -62,17 +95,17 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Verify the installed certificate and policy document forms and persisted lifecycle in the existing product-fact test."
+      "reason": "Reconcile native model, effective view, tier reviews, and generated contracts using the existing product-fact selector."
     },
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Verify the exact Draft head based on main after #1314 with its installed enterprise initialization assertions."
+      "reason": "Verify the unified migration candidate against main, including the installed enterprise initialization assertions."
     },
     "scheduled_release": {
       "status": "excluded",
       "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
-      "reason": "Single model migration within the current release."
+      "reason": "This iteration delivers workflow architecture in the existing PR."
     }
   },
   "channel_handoff": {
@@ -82,7 +115,13 @@
       "reason": "The affected native form facts use the existing ActionContract and StatusContract client."
     }
   },
-  "checks": {},
+  "checks": {
+    "local_operational_profiles_27": {
+      "status": "passed",
+      "sha": "fca481ac9",
+      "scope_sha256": "136a4a7013641ce15bbacaec4ae746c29b059948f0437b5f778272274a1e2c71"
+    }
+  },
   "blockers": [],
   "next_exact_step": "Migrate the remaining native workflow constraints on this branch and qualify the final candidate in #1319.",
   "id": "WORKFLOW-NATIVE-03",

@@ -227,9 +227,9 @@
         <field name="arch" type="xml">
             <form string="计划汇报">
                 <header>
-                    <button name="action_submit" string="提交" type="object" class="oe_highlight" invisible="state not in ('draft', 'rejected')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="state != 'submitted' or not can_review"/>
-                    <button name="reject_tier" string="退回" type="object" invisible="state != 'submitted' or not can_review"/>
+                    <button name="action_submit" string="提交" type="object" class="oe_highlight" invisible="state not in ('draft', 'rejected') or validation_status in ('waiting', 'pending', 'validated')"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="state != 'submitted' or not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="退回" type="object" invisible="state != 'submitted' or not can_review or validation_status not in ('waiting', 'pending')"/>
                     <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,submitted,accepted,rejected"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>

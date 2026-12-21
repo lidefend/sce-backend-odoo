@@ -26,21 +26,10 @@ BUSINESS_DOCUMENT_PROFILE_MODELS = frozenset(
         "sc.self.funding.registration",
         "sc.financing.loan",
         "sc.treasury.reconciliation",
-        "sc.general.contract",
         "sc.settlement.adjustment",
-        "sc.plan.report",
-        "sc.plan",
-        "sc.contract.event",
         "project.project",
-        "project.task",
-        "sc.subcontract.register",
-        "sc.material.acceptance",
-        "sc.material.rental.order",
         "sc.material.rental.settlement",
-        "sc.material.rfq",
         "sc.output.invoice.adjustment",
-        "tender.doc.purchase",
-        "tender.guarantee",
     }
 )
 

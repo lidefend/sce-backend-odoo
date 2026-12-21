@@ -557,7 +557,7 @@ class TenderBidLine(models.Model):
 class TenderDocPurchase(models.Model):
     _name = "tender.doc.purchase"
     _description = "投标文件购买申请"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["submitted"]
     _state_to = ["approved"]
 
@@ -688,6 +688,10 @@ class TenderDocPurchase(models.Model):
                     if not vals.get(key):
                         vals[key] = value
         return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state in ("draft", "rejected") and self.validation_status not in ("waiting", "pending", "validated")
 
     def write(self, vals):
         vals = dict(vals or {})
@@ -831,7 +835,7 @@ class TenderOpeningCompetitor(models.Model):
 class TenderGuarantee(models.Model):
     _name = "tender.guarantee"
     _description = "投标保证金"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _sc_readonly_navigation_button_methods = {"action_open_treasury_ledger"}
     _state_from = ["submitted"]
     _state_to = ["approved"]
@@ -1115,6 +1119,10 @@ class TenderGuarantee(models.Model):
             vals["currency_id"] = bid.currency_id.id
             vals["finance_identity_state"] = "normalized"
         return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state in ("draft", "rejected") and self.validation_status not in ("waiting", "pending", "validated")
 
     def write(self, vals):
         authoritative = self.env.context.get("sc_tender_guarantee_authority_token") is _TENDER_GUARANTEE_AUTHORITY_TOKEN

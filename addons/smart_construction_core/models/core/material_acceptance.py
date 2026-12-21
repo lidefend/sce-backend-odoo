@@ -821,7 +821,7 @@ class ScMaterialPurchaseRequestLine(models.Model):
 class ScMaterialAcceptance(models.Model):
     _name = "sc.material.acceptance"
     _description = "材料进场验收"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.material.system.default.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -898,6 +898,10 @@ class ScMaterialAcceptance(models.Model):
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.material.acceptance") or _("材料进场验收")
         return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state == "approved" or super()._sc_can_save_form()
 
     def write(self, vals):
         if "state" in vals and self.env.context.get("sc_acceptance_state_token") is not _ACCEPTANCE_STATE_TOKEN:
@@ -2283,7 +2287,7 @@ class ScMaterialOutboundLine(models.Model):
 class ScMaterialRfq(models.Model):
     _name = "sc.material.rfq"
     _description = "材料询比价"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.material.system.default.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -2335,6 +2339,10 @@ class ScMaterialRfq(models.Model):
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.material.rfq") or _("材料询比价")
         return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state == "approved" or super()._sc_can_save_form()
 
     def write(self, vals):
         if "state" in vals and self.env.context.get("sc_rfq_state_token") is not _RFQ_STATE_TOKEN:

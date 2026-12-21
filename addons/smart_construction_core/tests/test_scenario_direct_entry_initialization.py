@@ -528,6 +528,39 @@ class TestScenarioDirectInitialization(
             for record, expected in ((draft, draft_methods), (finished, terminal_methods)):
                 self.assertEqual(buttons(record, xmlid, check_statusbar_readonly=False), expected)
 
+        event = self.env["sc.contract.event"]
+        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(event._name))
+        for state, expected in (
+            ("draft", {"action_submit", "action_cancel"}),
+            ("rejected", {"action_submit", "action_cancel"}),
+            ("approved", {"action_done"}),
+            ("done", set()),
+        ):
+            record = event.new({"state": state})
+            self.assertEqual(buttons(record, "view_sc_contract_event_form"), expected)
+            self.assertEqual(record._sc_can_save_form(), state in ("draft", "rejected"))
+
+        task = self.env["project.task"]
+        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(task._name))
+        extension = self.env.ref("smart_construction_core.view_task_form_sc_state")
+        effective = task.get_view(view_id=extension.inherit_id.id, view_type="form")
+        root = etree.fromstring(effective["arch"].encode())
+        statusbar, = root.xpath("//header/field[@name='sc_state'][@widget='statusbar']")
+        self.assertEqual(statusbar.get("readonly"), "1")
+        lifecycle = {"action_prepare_task", "action_start_task", "action_mark_done"}
+        for node in root.xpath("//button"):
+            if node.get("name") not in lifecycle:
+                node.getparent().remove(node)
+        native = SimpleNamespace(_get_combined_arch=lambda: root)
+        for state, names in (
+            ("draft", {"action_prepare_task"}), ("ready", {"action_start_task"}),
+            ("in_progress", {"action_mark_done"}), ("done", set()), ("cancelled", set()),
+        ):
+            record = task.new({"sc_state": state})
+            self.assertEqual({row["name"] for row in ProductCapabilityContractFacts._native_buttons(native, record=record)}, names)
+            self.assertEqual(record._sc_can_save_form(), state == "draft")
+        native_views.add(extension.id)
+
         legacy = self.env["sc.workflow.instance"]
         self.assertFalse(legacy._legacy_runtime_enabled())
         self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(legacy._name))

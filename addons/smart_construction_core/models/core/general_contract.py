@@ -9,7 +9,7 @@ from ..support.state_machine import ScStateMachine
 class ScGeneralContract(models.Model):
     _name = "sc.general.contract"
     _description = "综合合同"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"

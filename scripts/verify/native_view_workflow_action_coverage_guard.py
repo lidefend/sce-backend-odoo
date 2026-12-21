@@ -85,7 +85,7 @@ def workflow_declarations(profiles, actions, semantics):
     return methods, errors
 
 
-def native_object_buttons(models: set[str], root: Path = ROOT):
+def native_object_buttons(root: Path = ROOT):
     found = defaultdict(list)
     for path in sorted(root.glob("addons/**/views/**/*.xml")):
         if path.stat().st_size == 0:
@@ -99,7 +99,7 @@ def native_object_buttons(models: set[str], root: Path = ROOT):
                 continue
             model = record.findtext("field[@name='model']", "").strip()
             arch = record.find("field[@name='arch']")
-            if model not in models or arch is None:
+            if not model or arch is None:
                 continue
             for ordinal, button in enumerate(arch.iter("button"), start=1):
                 if button.get("type") != "object":
@@ -189,17 +189,16 @@ def audit():
     conflicts = explicit & workflow.keys()
     errors.extend(f"{model}.{method}: workflow and model declarations conflict"
                   for model, method in sorted(conflicts))
-    models = profiles.keys() | authorities.keys()
-    buttons = native_object_buttons(models)
-    if not any(model in profiles for model, _ in buttons):
-        errors.append("no native object button was found on an adopted model")
+    buttons = native_object_buttons()
+    if not buttons:
+        errors.append("no native object buttons were found")
     coverage = []
     for identity, locations in sorted(buttons.items()):
         model, method = identity
         if identity in business:
             errors.append(f"{model}.{method}: parameterized business operation is bound as an XML button")
             continue
-        if identity in conflicts or (model not in profiles and identity not in explicit):
+        if identity in conflicts:
             continue
         row = {"model": model, "method": method, "occurrence_count": len(locations),
                "occurrences": [asdict(location) for location in locations]}

@@ -267,14 +267,15 @@
         <field name="arch" type="xml">
             <form string="分包成本登记">
                 <header>
-                    <button name="action_register" string="确认登记" type="object" class="btn-primary" invisible="state != 'draft'" groups="smart_construction_core.group_sc_cap_project_manager"/>
-                    <button name="action_close" string="关闭" type="object" class="btn-primary" invisible="state != 'active'" groups="smart_construction_core.group_sc_cap_project_manager"/>
+                    <button name="action_register" string="确认登记" type="object" class="btn-primary" invisible="state != 'draft'" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_super_admin"/>
+                    <button name="action_close" string="关闭" type="object" class="btn-primary" invisible="state != 'active'" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_super_admin"/>
                     <!-- U-C4 G09 575 状态规则：`已登记`(active) 是结算的合法锚点，
                          事实仍可调整；`已关闭`(closed) 才冻结，回到可调整状态走这个
                          受控动作（已登记明细被结算引用时后端拒绝重开）。 -->
-                    <button name="action_reopen" string="重新打开" type="object" class="btn-primary" invisible="state != 'closed'" groups="smart_construction_core.group_sc_cap_project_manager"/>
-                    <button name="action_reset_draft" string="退回草稿" type="object" invisible="state != 'cancel'" groups="smart_construction_core.group_sc_cap_project_manager"/>
-                    <button name="action_cancel" string="取消" type="object" invisible="state in ('closed', 'cancel')" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager"/>
+                    <button name="action_reopen" string="重新打开" type="object" class="btn-primary" invisible="state != 'closed'" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_super_admin"/>
+                    <button name="action_reset_draft" string="退回草稿" type="object" invisible="state != 'cancel'" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_super_admin"/>
+                    <button name="action_cancel" string="取消" type="object" invisible="state != 'draft'" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_super_admin"/>
+                    <button name="action_cancel" string="取消" type="object" invisible="state != 'active'" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_super_admin"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,active,closed" readonly="1"/>
                 </header>
                 <sheet>

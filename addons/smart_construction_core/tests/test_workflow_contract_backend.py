@@ -3,6 +3,7 @@ from lxml import etree
 
 from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
+from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
 
 from odoo.addons.smart_construction_core import core_extension
 from odoo.addons.smart_construction_core.tests.business_case import BusinessTransactionCase
@@ -93,37 +94,9 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         return record
 
     def test_reset_to_draft_is_declared_where_the_model_accepts_it(self):
-        """`声明了必然拒绝的动作` is a control that can only fail.
-
-        `reopen` maps to `action_reset_draft`, and every model in the map refuses
-        that method outside `已取消`, so a profile that declared it in
-        `已提交`/`已登记` shipped a dead button while `已取消` - the only state the
-        model accepts - declared no way back at all.  The Vue form reads the
-        contract and the native form renders the arch header, so both surfaces are
-        compared to the model's own precondition here; the entries that can build a
-        record also run the declared action in the entry test file
-        (`test_the_reset_to_draft_action_is_declared_where_it_runs`).
-        """
-        service = self.env["sc.workflow.contract.service"]
-        self.assertEqual(
-            set(RESET_TO_DRAFT_ENTRIES) - set(service.PROFILE_BY_MODEL), set(),
-            "every listed model must be contract-governed",
-        )
+        """The native form delivers reset only where the owning model permits it."""
         for model_name, view_xmlid in sorted(RESET_TO_DRAFT_ENTRIES.items()):
-            profile = service.PROFILE_BY_MODEL[model_name]
-            declared = {
-                state for state, actions in profile["state_actions"].items()
-                if "reopen" in actions
-            }
-            with self.subTest(model=model_name, surface="contract"):
-                self.assertEqual(
-                    declared, {"cancel"},
-                    "%s may declare 退回草稿 only where the model accepts it" % model_name,
-                )
-                self.assertEqual(
-                    profile["method_by_action"].get("reopen"), "action_reset_draft",
-                    "%s must keep the delivered method identity" % model_name,
-                )
+            self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model_name))
             with self.subTest(model=model_name, surface="arch"):
                 view = self.env.ref("smart_construction_core.%s" % view_xmlid)
                 buttons = etree.fromstring(view.arch.encode("utf-8")).xpath(
@@ -144,23 +117,7 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         contract through `describe_record()`, so the declaration, the arch header
         and the model's own precondition are compared here.
         """
-        service = self.env["sc.workflow.contract.service"]
-        profile = service.PROFILE_BY_MODEL["sc.subcontract.register"]
-        with self.subTest(surface="contract declaration"):
-            self.assertIn("reactivate", service.ACTIONS)
-            self.assertEqual(
-                {
-                    state for state, actions in profile["state_actions"].items()
-                    if "reactivate" in actions
-                },
-                {"closed"},
-                "重新打开 belongs to 已关闭 only",
-            )
-            self.assertEqual(profile["method_by_action"].get("reactivate"), "action_reopen")
-            self.assertEqual(profile["label_by_action"].get("reactivate"), "重新打开")
-            # The delivered 退回草稿 identity is untouched.
-            self.assertEqual(profile["method_by_action"].get("reopen"), "action_reset_draft")
-            self.assertEqual(profile["label_by_action"].get("reopen"), "退回草稿")
+        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported("sc.subcontract.register"))
 
         view = self.env.ref("smart_construction_core.view_sc_subcontract_register_form")
         buttons = etree.fromstring(view.arch.encode("utf-8")).xpath(
@@ -180,32 +137,17 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
         with self.subTest(surface="runtime"):
-            def keys():
-                register.invalidate_recordset()
-                return {
-                    row["key"]: row
-                    for row in service.describe_record(register)["availableActions"]
-                }
+            native = ProductCapabilityContractFacts._native_buttons
 
-            self.assertNotIn(
-                "reactivate", keys(), "草稿 must not advertise 重新打开"
-            )
+            self.assertNotIn("action_reopen", {row["name"] for row in native(view, record=register)})
             register.action_register()
             self.assertEqual(register.state, "active")
-            self.assertNotIn(
-                "reactivate", keys(), "已登记 must not advertise 重新打开"
-            )
+            self.assertNotIn("action_reopen", {row["name"] for row in native(view, record=register)})
             register.action_close()
             self.assertEqual(register.state, "closed")
-            closed_keys = keys()
-            self.assertIn("reactivate", closed_keys, "已关闭 must declare the way back")
-            self.assertNotIn(
-                "reopen", closed_keys,
-                "已关闭 may not advertise 退回草稿: the model refuses it outside 已取消",
-            )
-            self.assertTrue(closed_keys["reactivate"]["enabled"])
-            self.assertEqual(closed_keys["reactivate"]["method"], "action_reopen")
-            # Declared, and actually runnable on the same record.
+            methods = {row["name"] for row in native(view, record=register)}
+            self.assertIn("action_reopen", methods)
+            self.assertNotIn("action_reset_draft", methods)
             register.action_reopen()
             self.assertEqual(register.state, "active")
 
@@ -237,9 +179,7 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         added to the Selection would not be.  The declaration is asserted
         directly so the fallback cannot stand in for it again.
         """
-        profile = self.service.profile_by_model()["sc.general.contract"]
-        self.assertEqual(profile["state_phase"].get("legacy_confirmed"), "legacy_confirmed")
-
+        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported("sc.general.contract"))
         contract_record = self.env["sc.general.contract"].create(
             {
                 "project_id": self.project.id,
@@ -250,20 +190,12 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
                 "state": "legacy_confirmed",
             }
         )
-        contract = self.service.describe_record(contract_record)
-
-        self.assertEqual(contract["rawState"], "legacy_confirmed")
-        self.assertEqual(contract["businessPhase"], "legacy_confirmed")
-        self.assertEqual(contract["editability"], "locked")
-        self.assertEqual(contract["availableActions"], [])
-        self.assertIn(
-            "legacy_confirmed",
-            {row["value"] for row in contract["statusbar"]["states"]},
-        )
-        self.assertIn(
-            "历史已确认",
-            {row["label"] for row in contract["statusbar"]["states"]},
-        )
+        self.assertEqual(contract_record.state, "legacy_confirmed")
+        self.assertFalse(contract_record._sc_can_save_form())
+        selection = dict(contract_record.fields_get(["state"])["state"]["selection"])
+        self.assertEqual(selection["legacy_confirmed"], "历史已确认")
+        view = self.env.ref("smart_construction_core.view_sc_general_contract_form")
+        self.assertFalse(ProductCapabilityContractFacts._native_buttons(view, record=contract_record))
 
     def test_general_contract_signed_declares_no_transition(self):
         """A signed 一般合同（公司）must not advertise a transition it refuses.
@@ -290,15 +222,8 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         )
         self.assertEqual(contract_record.state, "signed")
 
-        contract = self.service.describe_record(contract_record)
-
-        self.assertEqual(contract["rawState"], "signed")
-        self.assertEqual(contract["businessPhase"], "effective")
-        self.assertEqual(
-            contract["availableActions"], [],
-            "signed must declare no transition: action_cancel refuses it",
-        )
-        # Declared-absent and actually-refused describe the same product truth.
+        view = self.env.ref("smart_construction_core.view_sc_general_contract_form")
+        self.assertFalse(ProductCapabilityContractFacts._native_buttons(view, record=contract_record))
         with self.assertRaises(UserError):
             contract_record.action_cancel()
 

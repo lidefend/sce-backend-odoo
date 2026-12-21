@@ -358,35 +358,6 @@ class ScWorkflowContractService(models.AbstractModel):
                 "complete": "对账完成",
             },
         },
-        "sc.general.contract": {
-            "state_field": "state",
-            "state_phase": {
-                "draft": "draft",
-                "confirmed": "approved",
-                "signed": "effective",
-                "legacy_confirmed": "legacy_confirmed",
-                "cancel": "cancelled",
-            },
-            "state_actions": {
-                "draft": ["submit", "complete", "cancel"],
-                "confirmed": ["complete", "cancel"],
-                # `action_cancel` refuses anything past `confirmed`, and
-                # `test_p0_state_closure.test_general_contract_blocks_invalid_anchor_or_terminal_cancel`
-                # locks that refusal as a terminal-state violation. Declaring
-                # `cancel` here published a button whose only outcome was a
-                # UserError, so a signed contract declares no transition at all.
-                "signed": [],
-            },
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {
-                "submit": "action_confirm",
-                "approve": "validate_tier",
-                "reject": "reject_tier",
-                "complete": "action_signed",
-                "cancel": "action_cancel",
-            },
-            "label_by_action": {"complete": "已签署"},
-        },
         "sc.settlement.adjustment": {
             "state_field": "state",
             "state_phase": {
@@ -404,62 +375,6 @@ class ScWorkflowContractService(models.AbstractModel):
                 "submit": "action_confirm",
                 "approve": "validate_tier",
                 "reject": "reject_tier",
-                "cancel": "action_cancel",
-            },
-        },
-        "sc.plan.report": {
-            "state_field": "state",
-            "editable_phases": ["draft", "rejected"],
-            "state_phase": {"draft": "draft", "submitted": "under_review", "accepted": "approved", "rejected": "rejected"},
-            "state_actions": {"draft": ["submit"], "rejected": ["submit"]},
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier"},
-        },
-        "sc.plan": {
-            "state_field": "state",
-            "field_editable_phases": ["open"],
-            "state_phase": {
-                "draft": "draft", "confirmed": "approved", "in_progress": "open",
-                "done": "done", "cancel": "cancelled",
-            },
-            "state_actions": {
-                "draft": ["submit", "cancel"],
-                "confirmed": ["activate", "cancel"],
-                "in_progress": ["complete", "cancel"],
-                "cancel": ["reopen"],
-            },
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {
-                "approve": "validate_tier", "reject": "reject_tier",
-                "submit": "action_confirm", "activate": "action_start",
-                "complete": "action_done", "cancel": "action_cancel",
-                "reopen": "action_reset_draft",
-            },
-            "label_by_action": {"submit": "确认"},
-        },
-        "sc.contract.event": {
-            "state_field": "state",
-            "editable_phases": ["draft", "rejected"],
-            "state_phase": {
-                "draft": "draft",
-                "submitted": "under_review",
-                "approved": "approved",
-                "rejected": "rejected",
-                "done": "done",
-                "cancel": "cancelled",
-            },
-            "state_actions": {
-                "draft": ["submit", "cancel"],
-                "submitted": ["cancel"],
-                "approved": ["complete"],
-                "rejected": ["submit", "cancel"],
-            },
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {
-                "submit": "action_submit",
-                "approve": "validate_tier",
-                "reject": "reject_tier",
-                "complete": "action_done",
                 "cancel": "action_cancel",
             },
         },
@@ -499,71 +414,6 @@ class ScWorkflowContractService(models.AbstractModel):
             },
             "label_by_action": {"submit": "提交立项", "activate": "启动项目", "pause": "暂停项目", "resume": "恢复项目", "complete": "标记竣工", "advance_closing": "进入结算", "advance_warranty": "进入保修期", "close": "关闭项目"},
         },
-        "project.task": {
-            "state_field": "sc_state",
-            "state_phase": {"draft": "draft", "ready": "approved", "in_progress": "effective", "done": "done", "cancelled": "cancelled"},
-            "state_actions": {"draft": ["submit"], "ready": ["activate"], "in_progress": ["complete"]},
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {"submit": "action_prepare_task", "activate": "action_start_task", "complete": "action_mark_done", "approve": "validate_tier", "reject": "reject_tier"},
-        },
-        "sc.subcontract.register": {
-            "state_field": "state",
-            "state_phase": {
-                "draft": "draft",
-                "active": "effective",
-                "closed": "closed",
-                "cancel": "cancelled",
-            },
-            # `已登记` 仍可调整事实（登记单是分包结算的合法来源）；`已关闭` 冻结后
-            # 唯一合法的回到可调整状态的路径是 `重新打开`（closed -> active），
-            # 与 `已取消` -> `草稿` 的 `退回草稿` 是两个不同的动作与标签。
-            "state_actions": {
-                "draft": ["submit", "cancel"],
-                "active": ["complete", "cancel"],
-                "closed": ["reactivate"],
-                "cancel": ["reopen"],
-            },
-            "method_by_action": {
-                "submit": "action_register",
-                "complete": "action_close",
-                "reopen": "action_reset_draft",
-                "reactivate": "action_reopen",
-                "cancel": "action_cancel",
-            },
-            "label_by_action": {
-                "submit": "确认登记",
-                "complete": "关闭",
-                "reopen": "退回草稿",
-                "reactivate": "重新打开",
-            },
-        },
-        "sc.material.acceptance": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "accepted": "done", "rejected": "rejected", "cancel": "cancelled"},
-            "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "approve", "reject", "cancel"], "approved": ["accept_result", "reject_result", "cancel"], "rejected": ["reopen"], "cancel": ["reopen"]},
-            "field_editable_phases": ["approved"],
-            "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {
-                "submit": "action_submit",
-                "approve": "validate_tier",
-                "accept_result": "action_accept",
-                "reject": "reject_tier",
-                "reject_result": "action_reject",
-                "reopen": "action_reset_draft",
-                "cancel": "action_cancel",
-            },
-            "label_by_action": {"accept_result": "验收通过", "reject_result": "验收不通过"},
-        },
-        "sc.material.rental.order": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "active": "effective", "returned": "open", "settled": "done", "cancel": "cancelled"},
-            "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["activate", "cancel"], "active": ["return_rental", "cancel"], "returned": ["complete"]},
-            "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "activate": "action_activate", "return_rental": "action_return", "complete": "action_settle", "cancel": "action_cancel"},
-            "label_by_action": {"activate": "确认租赁", "return_rental": "确认退还", "complete": "完成结算"},
-        },
         "sc.material.rental.settlement": {
             "state_field": "state",
             "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "confirmed": "approved", "paid": "done", "cancel": "cancelled"},
@@ -573,23 +423,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "confirm_settlement": "action_confirm", "complete": "action_paid", "cancel": "action_cancel"},
             "label_by_action": {"confirm_settlement": "确认结算", "complete": "确认支付"},
         },
-        "sc.material.rfq": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "selected": "done", "cancel": "cancelled"},
-            "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
-            "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
-            "approval_actions": ["approve", "reject"],
-            "field_editable_phases": ["approved"],
-            "method_by_action": {
-                "submit": "action_submit",
-                "approve": "validate_tier",
-                "reject": "reject_tier",
-                "complete": "action_select",
-                "reopen": "action_reset_draft",
-                "cancel": "action_cancel",
-            },
-            "label_by_action": {"submit": "发起询价", "complete": "确定报价"},
-        },
         "sc.output.invoice.adjustment": {
             "state_field": "state",
             "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "rejected": "rejected", "confirmed": "done", "cancel": "cancelled"},
@@ -598,23 +431,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "approval_actions": ["approve", "reject"],
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel"},
             "label_by_action": {"complete": "确认红冲"},
-        },
-        "tender.doc.purchase": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "rejected": "rejected"},
-            "state_actions": {"draft": ["submit"], "submitted": ["submit"], "rejected": ["submit", "reopen"]},
-            "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "reopen": "action_reset_draft"},
-        },
-        "tender.guarantee": {
-            "state_field": "state",
-            "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "rejected": "rejected", "confirmed": "done", "cancel": "cancelled"},
-            "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit"], "approved": ["complete"], "rejected": ["submit", "cancel", "reopen"], "cancel": ["reopen"]},
-            "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
-            "approval_actions": ["approve", "reject"],
-            "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "reopen": "action_reset_draft", "cancel": "action_cancel"},
-            "label_by_action": {"complete": "确认入账"},
         },
     }
 

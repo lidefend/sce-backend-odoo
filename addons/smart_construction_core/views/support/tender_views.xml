@@ -364,31 +364,32 @@
                     <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submitted,approved,rejected"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                 </header>
                 <sheet>
                     <group>
                         <group string="申请信息">
-                            <field name="bid_id" required="1"/>
+                            <field name="bid_id" required="1" readonly="not sc_approval_form_editable"/>
                             <field name="project_id" readonly="1"/>
-                            <field name="applicant_id"/>
-                            <field name="apply_date" required="1"/>
+                            <field name="applicant_id" readonly="not sc_approval_form_editable"/>
+                            <field name="apply_date" required="1" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group string="费用">
-                            <field name="amount"/>
+                            <field name="amount" readonly="not sc_approval_form_editable"/>
                             <field name="currency_id" invisible="1"/>
-                            <field name="payment_method"/>
-                            <field name="invoice_no"/>
+                            <field name="payment_method" readonly="not sc_approval_form_editable"/>
+                            <field name="invoice_no" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group string="收款信息">
                         <group>
-                            <field name="receipt_partner_id"/>
+                            <field name="receipt_partner_id" readonly="not sc_approval_form_editable"/>
                             <field name="receipt_partner_name" readonly="1"/>
-                            <field name="receipt_payee_name"/>
+                            <field name="receipt_payee_name" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="receipt_bank_name"/>
-                            <field name="receipt_bank_account"/>
+                            <field name="receipt_bank_name" readonly="not sc_approval_form_editable"/>
+                            <field name="receipt_bank_account" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group string="来源追溯" name="tender_purchase_source_trace">
@@ -449,23 +450,24 @@
                     <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submitted,approved,confirmed"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="bid_id" required="1"/>
+                            <field name="bid_id" required="1" readonly="not sc_approval_form_editable"/>
                             <field name="project_id" readonly="1"/>
-                            <field name="type"/>
+                            <field name="type" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="date" required="1"/>
-                            <field name="amount"/>
+                            <field name="date" required="1" readonly="not sc_approval_form_editable"/>
+                            <field name="amount" readonly="not sc_approval_form_editable"/>
                             <field name="currency_id" invisible="1"/>
                         </group>
                     </group>
                     <group string="账户信息">
-                        <field name="receipt_bank_account_id"/>
-                        <field name="bank_account_id"/>
+                        <field name="receipt_bank_account_id" readonly="not sc_approval_form_editable"/>
+                        <field name="bank_account_id" readonly="not sc_approval_form_editable"/>
                     </group>
                     <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
                     <group string="备注与附件">

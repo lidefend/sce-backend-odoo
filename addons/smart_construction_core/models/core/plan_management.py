@@ -11,7 +11,7 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScPlan(models.Model):
     _name = "sc.plan"
     _description = "计划"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "planned_start desc, id desc"
 
     reject_reason = fields.Text(string="驳回原因", readonly=True, copy=False)
@@ -112,6 +112,10 @@ class ScPlan(models.Model):
             if any(values.get(name, self.env.context.get("default_" + name)) for name in ("actual_start", "actual_finish")):
                 raise UserError(_("计划实际起止日期只能由开始执行和完成动作产生。"))
         return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state == "in_progress" or super()._sc_can_save_form()
 
     def write(self, vals):
         authoritative = self.env.context.get("sc_document_state_token") is _DOCUMENT_STATE_TOKEN
@@ -498,7 +502,7 @@ class ScPlanVersion(models.Model):
 class ScPlanReport(models.Model):
     _name = "sc.plan.report"
     _description = "计划汇报"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["submitted"]
     _state_to = ["accepted"]
     _order = "report_date desc, id desc"
@@ -536,6 +540,10 @@ class ScPlanReport(models.Model):
             if any(values.get(name, self.env.context.get("default_" + name)) for name in ("approver_id", "approved_date", "reject_reason")):
                 raise UserError(_("计划汇报审核结果只能由正式审批动作写入。"))
         return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state in ("draft", "rejected") and self.validation_status not in ("waiting", "pending", "validated")
 
     def write(self, vals):
         authoritative = self.env.context.get("sc_document_state_token") is _DOCUMENT_STATE_TOKEN
