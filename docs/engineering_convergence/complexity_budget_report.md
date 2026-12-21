@@ -50,11 +50,11 @@ Generated from repository source files. This report is informational during the 
 | 2305 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2304 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2278 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2261 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2159 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
-| 2154 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2146 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2141 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
@@ -352,11 +352,11 @@ Generated from repository source files. This report is informational during the 
 | 2305 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2304 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2278 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 2261 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2159 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
-| 2154 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2146 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2141 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |

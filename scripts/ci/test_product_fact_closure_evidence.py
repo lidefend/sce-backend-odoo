@@ -37,6 +37,7 @@ def fixture(
         "direct_menus": 1,
         "enterprise_initialization_checks": {
             "actionless_entry_rejected": True,
+            "authorized_renderability_pairing": True,
             "blocking_policy": True,
             "business_scope_default_save": True,
             "employee_account_role_route_chain": True,

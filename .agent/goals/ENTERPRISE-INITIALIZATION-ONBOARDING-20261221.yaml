@@ -58,6 +58,7 @@
       "Browser acceptance explicitly confirms recommended defaults, rereads the saved scope and verifies D-12 before passing.",
       "The sole product fact closure installs Scene and records that all enterprise initialization counterexamples actually ran.",
       "An actionless menu or mismatched Action never counts as an executable business entry; another valid entry for the same scene may still authorize it.",
+      "Renderability is evaluated only for the same authorized menu/action pairs; an unauthorized renderable entry cannot repair an authorized invalid entry.",
       "All browser consumers enter business scope from D-12 and use only the registered initialization routes.",
       "The sole product fact closure installs maintained XML facts and reconciles installed facts with generated contracts."
     ],

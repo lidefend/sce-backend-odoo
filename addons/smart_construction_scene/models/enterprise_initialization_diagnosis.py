@@ -25,6 +25,7 @@ from odoo.addons.smart_core.core.native_action_view_set import (
     build_action_view_set,
 )
 from odoo.addons.smart_core.delivery.runtime_route_authority import (
+    published_pairs,
     published_route_authority,
 )
 
@@ -243,12 +244,16 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     "target": {"menu_xmlid": menu_ref},
                 })
         authorized_keys = set()
+        authorized_pairs = set()
 
         def resolve_menu_reference(reference, raise_if_not_found=False):
             del raise_if_not_found
             return menu_refs.get(reference, False)
 
         for authority in published_authorities:
+            authorized_pairs.update(
+                published_pairs(authority)
+            )
             authorized_keys.update(
                 authorized_scene_candidates(
                     entries=scene_entries,
@@ -267,6 +272,12 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 menu_id
             ).exists()
             action = menu.action if menu else False
+            action_id = int(getattr(action, "id", 0) or 0)
+            if (
+                not action_id
+                or (menu_id, action_id) not in authorized_pairs
+            ):
+                continue
             active_keys = {
                 placement.get("scenario_key")
                 for placement in placements

@@ -106,9 +106,10 @@
       "status": "passed",
       "test_count": 1,
       "template_module": "smart_construction_scene",
-      "evidence": ".runtime/test-baseline/1797831329155298696/receipt.json",
+      "evidence": ".runtime/test-baseline/1797832614907750757/receipt.json",
       "critical_assertions": [
         "actionless_entry_rejected",
+        "authorized_renderability_pairing",
         "business_scope_default_save",
         "employee_account_role_route_chain",
         "published_menu_action_pair",
@@ -176,7 +177,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Refresh generated evidence, commit and update PR #1314 with R3 remediation results.",
+  "next_exact_step": "Refresh generated evidence, commit and update PR #1314 with R4 remediation results.",
   "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
   "branch": "feature/enterprise-initialization-steps-20261221",
   "status": "active",

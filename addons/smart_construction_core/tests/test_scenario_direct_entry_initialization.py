@@ -1014,6 +1014,112 @@ class TestScenarioDirectInitialization(
             "missing",
             "an actionless menu container cannot authorize business execution",
         )
+        renderable_action = self.env.ref(
+            "smart_construction_core.action_sc_my_work"
+        )
+        if renderable_action.id == selected_action_id:
+            renderable_action = self.env.ref(
+                "smart_construction_core.action_sc_enterprise_company"
+            )
+        self.assertNotEqual(
+            renderable_action.id,
+            selected_action_id,
+        )
+        renderable_menu = self.env["ir.ui.menu"].sudo().create({
+            "name": "INIT-DATA unauthorized renderable entry",
+            "parent_id": self.env.ref(
+                "smart_construction_core.menu_sc_root"
+            ).id,
+            "sequence": 10000,
+            "action": "ir.actions.act_window,%s" % renderable_action.id,
+        })
+        scope_with_renderable_alternative = {
+            **scope_with_alternative,
+            "scoped_index": {
+                **scope_with_alternative["scoped_index"],
+                "renderable:%s" % renderable_menu.id: {
+                    "menu_id": renderable_menu.id,
+                    "scenario_locations": [{
+                        "scenario_key": selected_key,
+                        "company_center_enabled": True,
+                        "company_menu_enabled": True,
+                    }],
+                },
+            },
+        }
+
+        def split_renderability(action):
+            if action.id == selected_action_id:
+                return "invalid"
+            if action.id == renderable_action.id:
+                return "renderable"
+            return "runtime_dependent"
+
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_renderable_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch.object(
+            type(diagnosis_model),
+            "_action_renderability",
+            side_effect=split_renderability,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=valid_authority,
+        ):
+            split_renderability_result = (
+                diagnosis_model._evaluate_scenario_domain(company)
+            )
+            split_renderability_facts = {
+                row["fact_id"]: row
+                for row in split_renderability_result["facts"]
+            }
+        self.assertEqual(
+            split_renderability_facts["renderable_scenes"]["state"],
+            "invalid",
+            "an unauthorized renderable entry cannot repair an authorized invalid entry",
+        )
+        both_entry_authority = {
+            "primary_actions": [
+                *valid_authority["primary_actions"],
+                {
+                    "menu_id": renderable_menu.id,
+                    "action_id": renderable_action.id,
+                },
+            ],
+        }
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_renderable_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch.object(
+            type(diagnosis_model),
+            "_action_renderability",
+            side_effect=split_renderability,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=both_entry_authority,
+        ):
+            both_entries = diagnosis_model._evaluate_scenario_domain(
+                company
+            )
+            both_entry_facts = {
+                row["fact_id"]: row
+                for row in both_entries["facts"]
+            }
+        self.assertEqual(
+            both_entry_facts["renderable_scenes"]["state"],
+            "satisfied",
+            "an authorized renderable entry may satisfy the same scene",
+        )
         self.assertEqual(
             viewer_results[0]["authorized_scenes"]["state"],
             "satisfied",
@@ -1154,6 +1260,7 @@ class TestScenarioDirectInitialization(
         )
         return {
             "actionless_entry_rejected": True,
+            "authorized_renderability_pairing": True,
             "blocking_policy": True,
             "business_scope_default_save": True,
             "employee_account_role_route_chain": True,

@@ -100,3 +100,11 @@ selector or full-module regression is introduced.
   inventory scripts enter the business-scope page from the D-12 action. They use
   the registered initialization and business-scope routes, and no script
   references the retired `/s/enterprise.setup` address.
+
+## Final R4 remediation
+
+- `R4-01`: D-12 reads the qualified employee's exact `published_pairs()` and uses
+  that pair set while evaluating renderability. An unauthorized renderable entry
+  can no longer repair an authorized but non-renderable entry for the same
+  scene. Another entry is accepted only when both its menu/action pair and its
+  renderability satisfy the same scene.
