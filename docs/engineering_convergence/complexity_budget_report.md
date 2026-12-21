@@ -265,6 +265,7 @@ Generated from repository source files. This report is informational during the 
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
 | 858 | Python source | `addons/smart_core/tests/test_relation_entry_contract.py` |
 | 858 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
+| 855 | Python source | `scripts/dev/local_test_runner.py` |
 | 854 | Python source | `scripts/ops/test_daily_runtime_duty_operator_grant.py` |
 | 849 | Python source | `scripts/verify/guard_registry_audit.py` |
 | 849 | Python source | `scripts/verify/test_system_performance_baseline.py` |
@@ -291,7 +292,6 @@ Generated from repository source files. This report is informational during the 
 | 813 | Python source | `addons/smart_construction_core/services/capability_registry.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
-| 804 | Python source | `scripts/dev/local_test_runner.py` |
 | 803 | Python source | `scripts/verify/repository_clean_history_guard.py` |
 | 802 | Python source | `addons/smart_construction_core/tests/test_intent_runtime_first_batch.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
