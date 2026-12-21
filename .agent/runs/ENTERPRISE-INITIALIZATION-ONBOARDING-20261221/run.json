@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "0a95c3ec53ec42b0462f0b433f918dd74b8ff571",
+  "baseline_sha": "0a656f9fcc6f94ffbd61f18bbb36473cc3ebfdb4",
   "scope": [
     "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
     "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
@@ -106,7 +106,7 @@
       "status": "passed",
       "test_count": 1,
       "template_module": "smart_construction_scene",
-      "evidence": ".runtime/test-baseline/1797832614907750757/receipt.json",
+      "evidence": ".runtime/test-baseline/1797833508448977663/receipt.json",
       "critical_assertions": [
         "actionless_entry_rejected",
         "authorized_renderability_pairing",
@@ -177,10 +177,10 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Refresh generated evidence, commit and update PR #1314 with R4 remediation results.",
+  "next_exact_step": "Push the merged R4 candidate and verify all required PR checks on its exact HEAD.",
   "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
   "branch": "feature/enterprise-initialization-steps-20261221",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221.yaml",
   "record": "docs/ops/iterations/enterprise_initialization_onboarding_20261221.md"
 }
