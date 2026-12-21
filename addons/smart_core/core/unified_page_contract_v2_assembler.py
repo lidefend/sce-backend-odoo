@@ -5273,6 +5273,22 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
 
     runtime_governance = _dict(_dict(contract.get("runtimeContract")).get("governance"))
     workflow = _dict(contract.get("workflowContract"))
+    if (_dict(save_rule.get("target")).get("operation") == "write"
+            and _text(workflow.get("editability")) in {"readonly", "locked"}):
+        action_contract = contract["actionContract"]
+        action_contract["actionRuleList"].remove(save_rule)
+        dependency_graph = _dict(action_contract.get("dependencyGraph"))
+        for action_ids in dependency_graph.values():
+            if isinstance(action_ids, list):
+                action_ids[:] = [action_id for action_id in action_ids if action_id != "form.save"]
+        status_contract = _dict(contract.get("statusContract"))
+        status_contract["buttonStatus"] = [
+            row for row in _list(status_contract.get("buttonStatus"))
+            if _dict(row).get("backendIdentity") != save_rule["backendIdentity"]
+            and _dict(row).get("btnId") != "btn.form.save"
+        ]
+        return contract
+
     runtime_form_governance = _dict(runtime_governance.get("form_governance"))
     workflow_form_governance = _dict(workflow.get("form_governance"))
     form_governance = {

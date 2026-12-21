@@ -174,7 +174,7 @@
             <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'"/>
             <button name="action_done" type="object" string="完成" class="btn-primary" invisible="state not in ['draft', 'in_progress']"/>
             <button name="action_cancel" type="object" string="取消" invisible="state in ['done', 'cancel']"/>
-            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state == 'draft'"/>
+            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state in ['draft', 'done']"/>
             <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel"/>
           </header>
           <sheet>

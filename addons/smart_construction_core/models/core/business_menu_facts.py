@@ -203,6 +203,14 @@ class ScWorkbenchItem(models.Model):
     def _business_specific_fields(self):
         return ["source_model", "source_res_id", "priority", "todo_deadline"]
 
+    def write(self, vals):
+        if "state" in vals and vals["state"] != "done":
+            self.check_access_rights("write")
+            self.check_access_rule("write")
+            if self.filtered(lambda item: item.state == "done"):
+                raise UserError(_("已完成的工作台事项不能变更状态。"))
+        return super().write(vals)
+
     def action_open_source(self):
         self.ensure_one()
         self.check_access_rights("read")

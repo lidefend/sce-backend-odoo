@@ -21,6 +21,51 @@ ACCESS_MODES = {"read", "write"}
 _METHOD = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*")
 
 
+def action_rule_allows_execution(rule):
+    return (
+        rule.get("allowed") is True
+        and rule.get("enabled") is True
+        and rule.get("disabled") is False
+        and rule.get("entitlementEvaluated") is True
+        and rule.get("authorizationAllowed") is not False
+        and rule.get("businessAvailable") is not False
+    )
+
+
+def _action_status_ids(rule):
+    values = {_text(rule.get(field)) for field in ("actionId", "actionKey")} - {""}
+    return values | {f"btn.{value}" for value in values}
+
+
+def resolve_action_status(rule, statuses, *, action_rules):
+    backend_identity = _text(rule.get("backendIdentity"))
+    if not backend_identity:
+        return None
+    status_ids = _action_status_ids(rule)
+    matches = [
+        row for row in statuses
+        if isinstance(row, dict) and (
+            _text(row.get("backendIdentity")) == backend_identity
+            or _text(row.get("btnId")) in status_ids
+        )
+    ]
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    status_identity = _text(row.get("backendIdentity"))
+    if status_identity:
+        return row if status_identity == backend_identity else None
+    button_id = _text(row.get("btnId"))
+    if any(isinstance(peer, dict) and peer is not rule and button_id in _action_status_ids(peer)
+           for peer in action_rules):
+        return None
+    return row
+
+
+def action_status_allows_execution(status):
+    return status.get("visible") is True and status.get("disabled") is False
+
+
 class NativeButtonDeclarationError(ValueError):
     """The owner supplied ambiguous or invalid button authority."""
 
