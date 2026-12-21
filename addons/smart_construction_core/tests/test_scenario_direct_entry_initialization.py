@@ -49,21 +49,42 @@ class TestScenarioDirectInitialization(
 
     def _assert_installed_native_button_authority(self):
         from odoo.addons.smart_core.core.native_action_permission import (
-            DECLARATION, declared_button_facts, declared_model, model_button_fact,
+            AUTHORITY_ATTRIBUTES, BUSINESS_ACTIONS, DECLARATION, READONLY_NAVIGATION, READ_SCOPED,
+            NativeButtonFact, declared_model, model_action_authority,
         )
 
         checked = set()
         for model_name, registered in self.env.registry.models.items():
-            for extension in registered.__mro__:
-                attributes = vars(extension)
-                if DECLARATION not in attributes:
-                    continue
-                if declared_model(attributes.get("_name"), attributes.get("_inherit")) != model_name:
-                    continue
-                for method, expected in declared_button_facts(attributes[DECLARATION]).items():
-                    self.assertEqual(model_button_fact(self.env[model_name], method), expected)
-                    checked.add((model_name, method))
-        self.assertTrue(checked, "installation produced no model-owned button declarations")
+            declarations = [
+                attributes for extension in registered.__mro__
+                if (attributes := vars(extension)).keys() & AUTHORITY_ATTRIBUTES
+                and declared_model(attributes.get("_name"), attributes.get("_inherit")) == model_name
+            ]
+            if not declarations:
+                continue
+            model = self.env[model_name]
+            authority = model_action_authority(model)
+            expected = {}
+            for attributes in declarations:
+                checked.update(attributes.keys() & AUTHORITY_ATTRIBUTES)
+                for method in attributes.get(READONLY_NAVIGATION, ()):
+                    expected[method] = NativeButtonFact("navigation", "read")
+                for method, purpose, mode, *implementation in attributes.get(DECLARATION, ()):
+                    expected[method] = NativeButtonFact(purpose, mode, *implementation)
+                for method, purpose, mode, result, key, label, parameter in attributes.get(BUSINESS_ACTIONS, ()):
+                    expected[method] = NativeButtonFact(
+                        purpose, mode, result=result, surface="business_operation",
+                    )
+                    action = authority.business_actions[method]
+                    self.assertEqual((action.key, action.label, action.parameter), (key, label, parameter))
+                for method in attributes.get(READ_SCOPED, ()):
+                    self.assertEqual(authority.access_mode(method), "read", f"{model_name}.{method}")
+            self.assertEqual({method: fact for method, (fact, _) in authority.facts.items()}, expected, model_name)
+            for method, fact in expected.items():
+                self.assertTrue(callable(getattr(model, method, None)), f"{model_name}.{method}")
+                self.assertEqual(authority.access_mode(method), fact.access_mode, f"{model_name}.{method}")
+        self.assertTrue({DECLARATION, READONLY_NAVIGATION, BUSINESS_ACTIONS} <= checked,
+                        "installation must include native buttons, readonly navigation and business operations")
 
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""

@@ -1032,6 +1032,126 @@ class ConflictingExtension:
         with self.assertRaises(_protocol["AccessError"]):
             _protocol["button_access_mode"](Conflict(), "open_related")
 
+    def test_same_model_readonly_extensions_and_cross_model_owner_match_runtime(self):
+        fixture = """
+class Base:
+    _name = "test.base"
+    _sc_readonly_navigation_button_methods = ("open_a",)
+    _sc_read_scoped_button_methods = ("apply_scope",)
+    def open_a(self): pass
+    def apply_scope(self): pass
+
+class Extension(Base):
+    _inherit = "test.base"
+    _sc_readonly_navigation_button_methods = ("open_b",)
+    def open_b(self): pass
+
+class Child(Extension):
+    _name = "test.child"
+    _inherit = "test.base"
+    _sc_native_button_actions = (("open_a", "navigation", "write"),)
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "addons/test_module/models/test_models.py"
+            source.parent.mkdir(parents=True)
+            source.write_text(fixture)
+            facts, errors = model_declarations(root)
+            runtime = {}
+            exec(fixture, runtime)
+            self.assertEqual(errors, [])
+            self.assertEqual({identity: fact for identity, (fact, _) in facts.items()}, {
+                ("test.base", "open_a"): NativeButtonFact("navigation", "read"),
+                ("test.base", "open_b"): NativeButtonFact("navigation", "read"),
+                ("test.child", "open_a"): NativeButtonFact("navigation", "write"),
+            })
+            access = _protocol["button_access_mode"]
+            for class_name in ("Extension", "Child"):
+                model = runtime[class_name]()
+                for method in ("open_a", "open_b", "apply_scope"):
+                    with self.subTest(model=model._name, method=method):
+                        expected = facts.get((model._name, method))
+                        self.assertEqual(_protocol["model_button_fact"](model, method),
+                                         expected[0] if expected else None)
+                        mode = expected[0].access_mode if expected else (
+                            "read" if (model._name, method) == ("test.base", "apply_scope") else "write"
+                        )
+                        self.assertEqual(access(model, method), mode)
+            duplicate = fixture + """
+class Duplicate(Extension):
+    _inherit = "test.base"
+    _sc_readonly_navigation_button_methods = ("open_a",)
+"""
+            source.write_text(duplicate)
+            exec(duplicate, runtime)
+            self.assertRegex(str(model_declarations(root)[1]), "test.base.open_a: duplicate declaration")
+            with self.assertRaises(_protocol["AccessError"]):
+                access(runtime["Duplicate"](), "open_a")
+
+    def test_payment_business_operations_classify_data_without_changing_access_or_delivery(self):
+        owners = Path("addons/smart_construction_core/models/support/native_business_operations.py")
+        provider = Path("addons/smart_construction_core/services/native_business_action_contract.py")
+        namespace = {
+            "models": SimpleNamespace(Model=object),
+            "model_action_authority": _protocol["model_action_authority"],
+            "AccessError": _protocol["AccessError"],
+            "SettlementPreview": lambda env: SimpleNamespace(_assert_access=lambda: None),
+            "IntroduceSettlementLines": lambda env: SimpleNamespace(_assert_access=lambda: None),
+        }
+        for path in (owners, provider):
+            tree = ast.parse(path.read_text())
+            tree.body = [node for node in tree.body if not isinstance(node, (ast.Import, ast.ImportFrom))]
+            exec(compile(tree, str(path), "exec"), namespace)
+
+        class Payment(namespace["PaymentRequest"]):
+            _name = "payment.request"
+            state = "draft"
+
+            def browse(self, record_id):
+                return self
+
+            def exists(self):
+                return self
+
+            def check_access_rights(self, mode):
+                if mode != "read":
+                    raise namespace["AccessError"]("denied")
+
+            def check_access_rule(self, mode):
+                pass
+
+        payment = Payment()
+        facts, errors = model_declarations()
+        self.assertEqual(errors, [])
+        expectations = {
+            "action_search_settlement_sources": ("query", "read", "settlement_search", "query"),
+            "action_preview_settlement_source": ("preview", "read", "settlement_preview", "settlement_id"),
+            "action_introduce_settlement_lines": ("document_helper", "write", "settlement_introduce", "selection"),
+        }
+        rows = namespace["native_business_action_rows"]({"payment.request": payment}, "payment.request", 5)
+        self.assertEqual(len(rows), len(expectations))
+        for row in rows:
+            method = row["method"]
+            purpose, mode, key, parameter = expectations[method]
+            fact = NativeButtonFact(purpose, mode, result="business_data", surface="business_operation")
+            self.assertEqual(facts["payment.request", method][0], fact)
+            self.assertEqual(_protocol["model_button_fact"](payment, method), fact)
+            self.assertEqual(_protocol["button_access_mode"](payment, method), mode)
+            self.assertEqual((row["key"], row["required_params"], row["allowed"]), (key, [parameter], mode == "read"))
+            self.assertEqual((row["kind"], row["intent"]), ("object", "execute_button"))
+
+    def test_workflow_conflicts_are_detected_without_xml_occurrences(self):
+        conflict = ("project.project", "action_open_project_budgets")
+        business = ("payment.request", "action_preview_settlement_source")
+        with patch("native_view_workflow_action_coverage_guard.native_object_buttons", return_value={}), patch(
+            "native_view_workflow_action_coverage_guard.declared_methods", return_value={conflict, business}
+        ):
+            self.assertEqual(audit(), ([], [
+                "no native object button was found on an adopted model",
+                "payment.request.action_preview_settlement_source: workflow and model declarations conflict",
+                "project.project.action_open_project_budgets: workflow and model declarations conflict",
+            ]))
+
     def test_helper_built_profiles_are_scanned_too(self) -> None:
         # Regression for the coverage hole that hid seven buttons: a regex over
         # the source text only sees inline literals, so every model adopted

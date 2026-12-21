@@ -22,6 +22,7 @@ class _Record:
 
 
 class _Model:
+    _name = "record.model"
     _sc_readonly_navigation_button_methods = {"action_open_source"}
 
     def __init__(self, rights, record=None):

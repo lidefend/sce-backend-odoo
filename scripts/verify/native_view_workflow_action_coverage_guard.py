@@ -19,14 +19,11 @@ import workflow_contract_profile_loader as profile_loader  # noqa: E402
 
 # Load the pure declaration protocol without importing the Odoo addon package.
 _protocol = runpy.run_path(str(ROOT / "addons/smart_core/core/native_action_permission.py"))
-DECLARATION = _protocol["DECLARATION"]
-READONLY_NAVIGATION = _protocol["READONLY_NAVIGATION"]
 NativeButtonFact = _protocol["NativeButtonFact"]
 NativeButtonDeclarationError = _protocol["NativeButtonDeclarationError"]
 declared_model = _protocol["declared_model"]
-declared_button_facts = _protocol["declared_button_facts"]
-READ_SCOPED = "_sc_read_scoped_button_methods"
-_AUTHORITY_ATTRIBUTES = {DECLARATION, READONLY_NAVIGATION, READ_SCOPED}
+merge_action_declarations = _protocol["merge_action_declarations"]
+_AUTHORITY_ATTRIBUTES = _protocol["AUTHORITY_ATTRIBUTES"]
 _ATTRIBUTES = {"_name", "_inherit"} | _AUTHORITY_ATTRIBUTES
 
 
@@ -166,42 +163,25 @@ def model_declarations(root: Path = ROOT):
         elif has_authority:
             raise NativeButtonDeclarationError(f"{cls.source}: button declaration has no unambiguous model")
 
-    facts, scoped, errors = {}, set(), []
+    facts, errors = {}, []
     for model, classes in by_model.items():
-        for cls in classes:
-            if not (_AUTHORITY_ATTRIBUTES & cls.attributes.keys()):
+        sources = [cls for cls in classes if _AUTHORITY_ATTRIBUTES & cls.attributes.keys()]
+        if not sources:
+            continue
+        try:
+            authority = merge_action_declarations(model, (
+                ({name: cls.value(name) for name in cls.attributes}, cls.source)
+                for cls in sources
+            ))
+        except (ValueError, TypeError) as exc:
+            errors.append(f"{model}: {exc}")
+            continue
+        known = _method_implementations(model, by_model, by_file, set())
+        for method, (fact, source) in authority.facts.items():
+            if fact.implementation == "model" and method not in known:
+                errors.append(f"{model}.{method}: method is unavailable through its model or mixins ({source})")
                 continue
-            try:
-                declarations = declared_button_facts(cls.value(DECLARATION, ()))
-                for attr in (READONLY_NAVIGATION, READ_SCOPED):
-                    methods = cls.value(attr, ())
-                    if not isinstance(methods, (tuple, set, list)) or any(
-                        not isinstance(method, str) or not method for method in methods
-                    ):
-                        raise ValueError(f"{attr} requires literal public method names")
-                    if len(set(methods)) != len(methods):
-                        raise ValueError(f"{attr} contains duplicate methods")
-                    if attr == READ_SCOPED:
-                        scoped.update((model, method) for method in methods)
-                    else:
-                        for method in methods:
-                            if method in declarations:
-                                raise ValueError(f"{method}: conflicts with readonly navigation")
-                            declarations[method] = NativeButtonFact("navigation", "read")
-                known = _method_implementations(model, by_model, by_file, set())
-                for method, fact in declarations.items():
-                    identity = model, method
-                    if identity in facts:
-                        errors.append(f"{model}.{method}: duplicate declaration at {facts[identity][1]} and {cls.source}")
-                    elif fact.implementation == "model" and method not in known:
-                        errors.append(f"{model}.{method}: method is unavailable through its model or mixins ({cls.source})")
-                    else:
-                        facts[identity] = fact, cls.source
-            except (ValueError, TypeError) as exc:
-                errors.append(f"{cls.source}: {exc}")
-    for identity in scoped & facts.keys():
-        if facts[identity][0].access_mode != "read":
-            errors.append(f"{'.'.join(identity)}: conflicts with read-scoped access")
+            facts[model, method] = fact, source
     return facts, errors
 
 
@@ -211,15 +191,20 @@ def audit():
         return [], ["no workflow projection profile was found"]
     workflow = declared_methods()
     buttons = native_object_buttons(models)
-    if not buttons:
-        return [], ["no native object button was found on an adopted model"]
     facts, errors = model_declarations()
+    if not buttons:
+        errors.append("no native object button was found on an adopted model")
+    conflicts = facts.keys() & workflow
+    errors.extend(f"{model}.{method}: workflow and model declarations conflict"
+                  for model, method in sorted(conflicts))
     coverage = []
     for (model, method), locations in sorted(buttons.items()):
         identity = model, method
         fact = facts.get(identity)
-        if fact and identity in workflow:
-            errors.append(f"{model}.{method}: workflow and model declarations conflict")
+        if identity in conflicts:
+            continue
+        if fact and fact[0].surface == "business_operation":
+            errors.append(f"{model}.{method}: parameterized business operation is declared as an XML button")
             continue
         if not fact and identity not in workflow:
             errors.append(f"{model}: native button {method!r} has no workflow or model declaration")

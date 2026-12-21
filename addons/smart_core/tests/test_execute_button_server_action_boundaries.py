@@ -1241,9 +1241,12 @@ class WorkItemActionOriginTest(unittest.TestCase):
         from unittest.mock import Mock
         path = Path(__file__).resolve().parents[1] / 'security/intent_permission.py'
         nodes = [n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in {'check_intent_permission', 'check_intent_target_permission'}]
-        model = Mock()
-        model._sc_read_scoped_button_methods = ("action_enable_for_company",)
-        model._sc_readonly_navigation_button_methods = ("action_open_project_partner_rows",)
+        class Model(Mock):
+            _name = "x.record"
+            _sc_read_scoped_button_methods = ("action_enable_for_company",)
+            _sc_readonly_navigation_button_methods = ("action_open_project_partner_rows",)
+
+        model = Model()
         acl_path = path.parents[1] / "core/native_action_permission.py"
         acl_spec = importlib.util.spec_from_file_location("native_button_acl_test", acl_path)
         acl = importlib.util.module_from_spec(acl_spec)

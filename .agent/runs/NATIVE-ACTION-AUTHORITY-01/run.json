@@ -18,10 +18,14 @@
     "addons/smart_construction_core/models/core/tax_deduction_registration.py",
     "addons/smart_construction_core/models/support/contract_center.py",
     "addons/smart_construction_core/models/support/contract_professional.py",
+    "addons/smart_construction_core/models/support/native_business_operations.py",
     "addons/smart_construction_core/models/support/project_extend_boq.py",
+    "addons/smart_construction_core/services/native_business_action_contract.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_core/core/native_action_permission.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_native_action_permission_contract.py",
     "config/ci/path_ownership_v1.json",
     "config/contract/native_view_undeclared_actions.v1.json",
     "docs/ops/iterations/native_action_authority_01.md",
@@ -79,31 +83,46 @@
         "addons/smart_construction_core/models/core/tax_deduction_registration.py",
         "addons/smart_construction_core/models/support/contract_center.py",
         "addons/smart_construction_core/models/support/contract_professional.py",
+        "addons/smart_construction_core/models/support/native_business_operations.py",
         "addons/smart_construction_core/models/support/project_extend_boq.py",
+        "addons/smart_construction_core/services/native_business_action_contract.py",
+        "addons/smart_core/core/native_action_permission.py",
         "scripts/verify/native_view_workflow_action_coverage_guard.py",
-        "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
-        "addons/smart_core/core/native_action_permission.py"
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
       ]
     },
     "product": {
       "target": "verify.product.fact_closure.orm",
       "kind": "offline",
       "inputs": [
-        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+        "addons/smart_construction_core/models/support/native_business_operations.py",
+        "addons/smart_construction_core/services/native_business_action_contract.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/core/native_action_permission.py"
       ]
     },
     "assembler": {
       "target": "verify.unified_page_contract.v2.assembler",
       "kind": "offline",
       "inputs": [
+        "addons/smart_construction_core/models/support/native_business_operations.py",
+        "addons/smart_construction_core/services/native_business_action_contract.py",
+        "addons/smart_core/core/native_action_permission.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
-        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-        "addons/smart_core/core/native_action_permission.py"
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "execution": {
+      "target": "verify.execute_button.authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/native_action_permission.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
       ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Reconcile installed model button declarations with native views and preserve execution access.",
+  "next_exact_step": "Check the current candidate on the existing single product fact selector and four required PR gates.",
   "id": "NATIVE-ACTION-AUTHORITY-01",
   "branch": "refactor/native-action-authority-01",
   "status": "active",

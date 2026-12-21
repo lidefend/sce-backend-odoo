@@ -14,7 +14,10 @@ except ImportError:  # pragma: no cover - host-runnable contract guards stub odo
 
 DECLARATION = "_sc_native_button_actions"
 READONLY_NAVIGATION = "_sc_readonly_navigation_button_methods"
-PURPOSES = {"navigation", "document_helper", "other"}
+READ_SCOPED = "_sc_read_scoped_button_methods"
+BUSINESS_ACTIONS = "_sc_native_business_actions"
+AUTHORITY_ATTRIBUTES = frozenset({DECLARATION, READONLY_NAVIGATION, READ_SCOPED, BUSINESS_ACTIONS})
+PURPOSES = {"navigation", "document_helper", "query", "preview", "other"}
 ACCESS_MODES = {"read", "write"}
 _METHOD = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*")
 
@@ -27,6 +30,8 @@ class NativeButtonFact(NamedTuple):
     purpose: str
     access_mode: str
     implementation: str = "model"
+    result: str | None = None
+    surface: str = "native_button"
 
 
 def declared_model(name, inherits) -> str:
@@ -61,30 +66,109 @@ def declared_button_facts(rows) -> dict[str, NativeButtonFact]:
     return facts
 
 
-def model_button_fact(model, method: str) -> NativeButtonFact | None:
-    """Resolve explicit facts for this exact model, including same-model extensions."""
+class NativeBusinessAction(NamedTuple):
+    method: str
+    purpose: str
+    access_mode: str
+    result: str
+    key: str
+    label: str
+    parameter: str
+
+
+class ModelActionAuthority(NamedTuple):
+    facts: dict[str, tuple[NativeButtonFact, str]]
+    read_scoped: set[str]
+    business_actions: dict[str, NativeBusinessAction]
+
+    def access_mode(self, method: str) -> str:
+        entry = self.facts.get(method)
+        if entry:
+            return entry[0].access_mode
+        return "read" if method in self.read_scoped else "write"
+
+
+def _method_names(value, attribute):
+    if not isinstance(value, (tuple, set, list)) or any(
+        not isinstance(method, str) or not _METHOD.fullmatch(method) for method in value
+    ):
+        raise NativeButtonDeclarationError(f"{attribute} requires literal public method names")
+    if len(set(value)) != len(value):
+        raise NativeButtonDeclarationError(f"{attribute} contains duplicate methods")
+    return value
+
+
+def _business_actions(rows):
+    if not isinstance(rows, (tuple, list)):
+        raise NativeButtonDeclarationError(f"{BUSINESS_ACTIONS} must be a sequence of declarations")
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) != 7:
+            raise NativeButtonDeclarationError("expected method, purpose, access, result, key, label and parameter")
+        if any(not isinstance(value, str) or not value.strip() for value in row):
+            raise NativeButtonDeclarationError("business action values must be non-empty strings")
+        action = NativeBusinessAction(*row)
+        if action.result not in {"business_data", "feedback", "window_action"}:
+            raise NativeButtonDeclarationError(f"{action.method}: invalid result {action.result!r}")
+        yield action
+
+
+def merge_action_declarations(model_name, classes) -> ModelActionAuthority:
+    """Merge only declarations owned by the exact model, regardless of extension order.
+
+    A class can inherit an implementation from another model or mixin. The parent
+    declaration stays with its owner. Static and installed readers supply class
+    attributes to this same merge.
+    """
+    facts, scoped, business_actions = {}, set(), {}
+    business_keys = set()
+
+    def add(method, fact, source):
+        if method in facts:
+            raise NativeButtonDeclarationError(
+                f"{model_name}.{method}: duplicate declaration at {facts[method][1]} and {source}"
+            )
+        facts[method] = fact, source
+
+    for attributes, source in classes:
+        if not AUTHORITY_ATTRIBUTES.intersection(attributes):
+            continue
+        owner = declared_model(attributes.get("_name"), attributes.get("_inherit"))
+        if not owner:
+            raise NativeButtonDeclarationError(f"{source}: action declaration has no unambiguous model")
+        if owner != model_name:
+            continue
+        for method, fact in declared_button_facts(attributes.get(DECLARATION, ())).items():
+            add(method, fact, source)
+        for method in _method_names(attributes.get(READONLY_NAVIGATION, ()), READONLY_NAVIGATION):
+            add(method, NativeButtonFact("navigation", "read"), source)
+        scoped.update(_method_names(attributes.get(READ_SCOPED, ()), READ_SCOPED))
+        for action in _business_actions(attributes.get(BUSINESS_ACTIONS, ())):
+            if action.key in business_keys:
+                raise NativeButtonDeclarationError(f"{model_name}.{action.key}: duplicate business action key")
+            fact = declared_button_facts(((action.method, action.purpose, action.access_mode),))[action.method]
+            add(action.method, fact._replace(result=action.result, surface="business_operation"), source)
+            business_keys.add(action.key)
+            business_actions[action.method] = action
+    for method in sorted(scoped & facts.keys()):
+        if facts[method][0].access_mode != "read":
+            raise NativeButtonDeclarationError(f"{model_name}.{method}: conflicts with read-scoped access")
+    return ModelActionAuthority(facts, scoped, business_actions)
+
+
+def model_action_authority(model) -> ModelActionAuthority:
     model_name = getattr(model, "_name", "")
-    fact = None
-    for cls in type(model).__mro__:
-        attrs = vars(cls)
-        if DECLARATION not in attrs:
-            continue
-        if declared_model(attrs.get("_name"), attrs.get("_inherit")) != model_name:
-            continue
-        declared = declared_button_facts(attrs[DECLARATION]).get(method)
-        if not declared:
-            continue
-        if fact is not None:
-            raise NativeButtonDeclarationError(f"{model_name}.{method}: duplicate declaration")
-        fact = declared
-    readonly = method in (getattr(model, READONLY_NAVIGATION, ()) or ())
-    if fact is not None:
-        if readonly:
-            raise NativeButtonDeclarationError(f"{model_name}.{method}: conflicts with readonly navigation")
+    authority = merge_action_declarations(
+        model_name, ((vars(cls), cls.__name__) for cls in type(model).__mro__),
+    )
+    for method in authority.facts:
         if not callable(getattr(model, method, None)):
             raise NativeButtonDeclarationError(f"{model_name}.{method}: method is unavailable")
-        return fact
-    return NativeButtonFact("navigation", "read") if readonly else None
+    return authority
+
+
+def model_button_fact(model, method: str) -> NativeButtonFact | None:
+    entry = model_action_authority(model).facts.get(method)
+    return entry[0] if entry else None
 
 
 _REVIEW_DECISION_METHODS = {
@@ -95,25 +179,12 @@ _REVIEW_DECISION_METHODS = {
 }
 
 
-def is_read_scoped_button(env_model, method_name: str) -> bool:
-    return method_name in (getattr(env_model, "_sc_read_scoped_button_methods", ()) or ())
-
-
 def button_access_mode(env_model, method_name: str) -> str:
     """One access-mode authority shared by execution and contract production."""
     try:
-        fact = model_button_fact(env_model, method_name)
-        return _effective_access_mode(env_model, method_name, fact)
+        return model_action_authority(env_model).access_mode(method_name)
     except NativeButtonDeclarationError as error:
         raise AccessError("ACTION_AUTHORITY_DECLARATION_INVALID") from error
-
-
-def _effective_access_mode(model, method: str, fact: NativeButtonFact | None) -> str:
-    if is_read_scoped_button(model, method):
-        if fact is not None and fact.access_mode != "read":
-            raise NativeButtonDeclarationError(f"{method}: conflicts with read-scoped access")
-        return "read"
-    return fact.access_mode if fact else "write"
 
 
 def _dict(value: Any) -> dict[str, Any]:
@@ -342,10 +413,11 @@ def apply_native_action_permission_verdicts(
                 )
                 continue
             try:
-                fact = model_button_fact(env_model, method_name)
+                authority = model_action_authority(env_model)
+                entry = authority.facts.get(method_name)
                 access_mode = (
                     "read" if method_name in _REVIEW_DECISION_METHODS
-                    else _effective_access_mode(env_model, method_name, fact)
+                    else authority.access_mode(method_name)
                 )
             except NativeButtonDeclarationError:
                 reason_code = "ACTION_AUTHORITY_DECLARATION_INVALID"
@@ -359,10 +431,10 @@ def apply_native_action_permission_verdicts(
                 )
                 _sync_status_contract(contract, row, allowed=False, reason_code=reason_code)
                 continue
-            if fact:
+            if entry:
                 source = {
                     "source": "model_native_button",
-                    "purpose": fact.purpose,
+                    "purpose": entry[0].purpose,
                     "accessMode": access_mode,
                 }
                 trace = row.get("sourceTrace") or []
