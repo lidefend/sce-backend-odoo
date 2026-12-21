@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "f5f091ecb2502765243681cd7bfafd5e255a24bd",
+  "baseline_sha": "5559323f7399406ab5e02e3185e5ba2df30f7a9b",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/WORKFLOW-NATIVE-03.yaml",
@@ -242,7 +242,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Review the funding freeze and native draft boundaries on #1319. Preserve Draft while the independently owned #1271 lands, then integrate against the new main.",
+  "next_exact_step": "Verify the integrated #1319 candidate against the #1271 main baseline, including native workflow and the planned native analysis scope, before independent review.",
   "id": "WORKFLOW-NATIVE-03",
   "branch": "refactor/workflow-native-03",
   "status": "active",
