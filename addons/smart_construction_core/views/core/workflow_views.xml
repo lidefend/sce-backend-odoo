@@ -141,11 +141,11 @@
                 <header>
                     <field name="legacy_runtime_enabled" invisible="1"/>
                     <button name="action_submit" type="object" string="提交审批" class="oe_highlight"
-                            invisible="not legacy_runtime_enabled or state != 'draft'"/>
+                            invisible="not (legacy_runtime_enabled and state == 'draft')"/>
                     <button name="action_approve" type="object" string="审批通过" class="btn-primary"
-                            invisible="not legacy_runtime_enabled or state != 'running'"/>
+                            invisible="not (legacy_runtime_enabled and state == 'running')"/>
                     <button name="action_reject" type="object" string="驳回" class="btn-secondary"
-                            invisible="not legacy_runtime_enabled or state != 'running'"/>
+                            invisible="not (legacy_runtime_enabled and state == 'running')"/>
                     <button name="action_cancel" type="object" string="取消" class="btn-secondary"
                             invisible="state not in ['draft','running']"/>
                     <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,running,done,rejected,cancelled"/>
