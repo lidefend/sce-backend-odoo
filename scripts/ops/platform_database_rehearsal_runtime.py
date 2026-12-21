@@ -366,7 +366,112 @@ def exercise(env, resume=False):
             target_session.close()
 
 
-def readback(env):
+def exercise_customer_opening_queue(env):
+    """Exercise two synthetic control-plane requests inside one rollback-only transaction."""
+    from odoo.exceptions import ValidationError
+
+    declared = spec()
+    if env.cr.dbname != declared["control_database"]:
+        raise ValueError("REHEARSAL_CONTROL_DATABASE_MISMATCH")
+    Namespace = env["sc.platform.namespace"].sudo()
+    Registry = env["sc.platform.database.registration"].sudo()
+    database_names = [f"sc_tenant_opening{suffix}_dev" for suffix in ("a", "b")]
+    with closing(connect("maintenance")) as connection:
+        verify_binding(connection)
+        if scalar(connection, "SELECT COUNT(*) FROM pg_database WHERE datname = ANY(%s)", (database_names,)):
+            raise ValueError("REHEARSAL_OPENING_TARGET_DATABASE_ALREADY_EXISTS")
+
+    proof = {"company_id": 1, "registration_id": 2, "admin_id": 3, "enterprise_initialization_allowed": True}
+    outcomes = []
+    try:
+        control = Namespace.create({
+            "namespace_id": "ns_" + uuid.uuid4().hex[:12],
+            "display_name": "Isolated opening rehearsal control",
+            "database_name": declared["control_database"],
+            "duty_key": "platform_control",
+            "lifecycle_state": "active",
+            "audience": "platform-admin",
+        })
+        control.alias_ids.create({
+            "namespace_id": control.id, "alias": "opening-control-rehearsal",
+            "alias_kind": "path", "is_primary": True,
+        })
+        env["ir.config_parameter"].sudo().set_param("sc.platform.control_db", declared["control_database"])
+        platform_admin = env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Isolated opening rehearsal administrator",
+            "login": "opening-rehearsal-platform-admin",
+            "groups_id": [(6, 0, [
+                env.ref("base.group_user").id,
+                env.ref("smart_core.group_smart_core_admin").id,
+            ])],
+        })
+        attempts = []
+        for suffix, database in zip(("a", "b"), database_names):
+            tenant = f"opening{suffix}"
+            duty = f"customer_tenant_{tenant}"
+            wizard = env["sc.platform.tenant.onboard.wizard"].with_user(platform_admin).create({
+                "tenant_name": f"Opening rehearsal {suffix.upper()}",
+                "tenant_key": tenant, "alias": tenant, "database_name": database, "duty_key": duty,
+                "data_purpose": "customer", "reason": "Isolated control-plane opening rehearsal",
+            })
+            action = wizard.action_create_tenant()
+            record = Namespace.browse(action["res_id"])
+            target = {"database": database, "tenant_key": tenant, "duty_key": duty}
+            if record.duty_key != duty or Namespace._claim_business_opening(**target) != {"state": "idle"}:
+                raise ValueError("REHEARSAL_OPENING_DUTY_OR_IDLE_MISMATCH")
+            Registry._apply_operation(database, "provision")
+            job_id = record.with_user(platform_admin).action_open_business_opening()["res_id"]
+            claim = Namespace._claim_business_opening(**target)
+            if claim.get("job_id") != job_id or Namespace._claim_business_opening(**target) != {"state": "busy"}:
+                raise ValueError("REHEARSAL_OPENING_CLAIM_MISMATCH")
+            attempts.append((record, target, claim))
+
+        first, first_target, first_claim = attempts[0]
+        second, second_target, second_claim = attempts[1]
+        if Namespace._fail_business_opening(**second_target, claim=first_claim, stage="tenant") != {"state": "unchanged"}:
+            raise ValueError("REHEARSAL_OPENING_CROSS_CUSTOMER_WRITE")
+        if Namespace._fail_business_opening(**first_target, claim=first_claim, stage="receipt") != {"state": "failed"}:
+            raise ValueError("REHEARSAL_OPENING_FAILURE_NOT_RECORDED")
+        retry = first.with_user(platform_admin).action_open_business_opening()["res_id"]
+        retry_claim = Namespace._claim_business_opening(**first_target)
+        if retry_claim.get("job_id") != retry or retry == first_claim["job_id"] or not retry_claim["resume_receipt"]:
+            raise ValueError("REHEARSAL_OPENING_RECEIPT_RETRY_MISMATCH")
+        try:
+            Namespace._record_business_opening(**first_target, claim=first_claim, proof=proof)
+        except ValidationError as error:
+            if str(error) != "PLATFORM_BUSINESS_OPENING_CLAIM_MISMATCH":
+                raise
+        else:
+            raise ValueError("REHEARSAL_OPENING_STALE_RECEIPT_ACCEPTED")
+        for record, target, claim in (
+            (second, second_target, second_claim), (first, first_target, retry_claim),
+        ):
+            if Namespace._record_business_opening(**target, claim=claim, proof=proof) != record.namespace_id:
+                raise ValueError("REHEARSAL_OPENING_RECEIPT_IDENTITY_MISMATCH")
+            if record._business_opening_job().status != "done":
+                raise ValueError("REHEARSAL_OPENING_JOB_DID_NOT_COMPLETE")
+            outcomes.append({
+                "tenant_key": target["tenant_key"],
+                "duty_key": target["duty_key"],
+                "job_status": "done",
+                "receipt_retry": claim["resume_receipt"],
+            })
+    finally:
+        env.cr.rollback()
+        env.invalidate_all()
+    if Registry.search_count([("db_name", "in", database_names)]):
+        raise ValueError("REHEARSAL_OPENING_TRANSACTION_NOT_ROLLED_BACK")
+    return {
+        "scope": "isolated control database; synthetic receipt; no tenant application login",
+        "customers": outcomes,
+        "cross_customer_write_refused": True,
+        "duplicate_claim_refused": True,
+        "stale_receipt_refused": True,
+        "rolled_back": True,
+    }
+
+
+def readback(env, opening_queue=False):
     declared = spec()
     if env.cr.dbname != declared["control_database"]:
         raise ValueError("READBACK_CONTROL_IDENTITY_MISMATCH")
@@ -430,6 +535,8 @@ def readback(env):
               "target_empty": True, "application_roles_unprivileged": True,
               "namespace": projection,
               "readback_scope": "request/audit/cluster identity and database isolation; no physical replay"}
+    if opening_queue:
+        result["customer_opening_queue"] = exercise_customer_opening_queue(env)
     (EVIDENCE / ("readback-" + uuid.uuid4().hex + ".json")).write_text(json.dumps(result, indent=2) + "\n")
     print("[platform.database.rehearsal] readback PASS audit=5 state=active cross_database_denied=true")
 
