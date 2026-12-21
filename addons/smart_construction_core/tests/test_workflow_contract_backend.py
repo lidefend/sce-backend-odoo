@@ -451,7 +451,6 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             classified,
             {
                 "sc.dashboard.cockpit.fact": "projection",
-                "sc.workbench.item": "projection",
                 "sc.workflow.instance": "governance",
                 "sc.edition.release.snapshot": "product_configuration",
                 "project.risk.action": "operational_task",

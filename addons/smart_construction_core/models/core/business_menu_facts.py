@@ -203,12 +203,38 @@ class ScWorkbenchItem(models.Model):
     def _business_specific_fields(self):
         return ["source_model", "source_res_id", "priority", "todo_deadline"]
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
+    def _completed_items(self):
+        return self.filtered(lambda item: item.state == "done")
+
+    def check_access_rule(self, operation):
+        super().check_access_rule(operation)
+        if operation == "write" and self._completed_items():
+            raise AccessError(_("已完成的工作台事项不能修改。"))
+
+    def _filter_access_rules(self, operation):
+        records = super()._filter_access_rules(operation)
+        return records - records._completed_items() if operation == "write" else records
+
     def write(self, vals):
-        if "state" in vals and vals["state"] != "done":
+        if vals:
             self.check_access_rights("write")
             self.check_access_rule("write")
-            if self.filtered(lambda item: item.state == "done"):
-                raise UserError(_("已完成的工作台事项不能变更状态。"))
+        if "state" in vals:
+            target = vals["state"]
+            for current in set(self.mapped("state")):
+                if (
+                    (current == "draft" and target in ("in_progress", "done", "cancel"))
+                    or (current == "in_progress" and target in ("draft", "done", "cancel"))
+                    or (current == "cancel" and target == "draft")
+                ):
+                    continue
+                raise UserError(_("工作台事项当前状态不允许此操作。"))
+        if vals.keys() - {"state"} and any(not item._sc_can_save_form() for item in self):
+            raise UserError(_("已取消的工作台事项须重置为草稿后才能修改内容。"))
         return super().write(vals)
 
     def action_open_source(self):

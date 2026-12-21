@@ -189,7 +189,7 @@ def audit():
     conflicts = explicit & workflow.keys()
     errors.extend(f"{model}.{method}: workflow and model declarations conflict"
                   for model, method in sorted(conflicts))
-    models = profiles.keys() | {model for model, _ in business}
+    models = profiles.keys() | authorities.keys()
     buttons = native_object_buttons(models)
     if not any(model in profiles for model, _ in buttons):
         errors.append("no native object button was found on an adopted model")
@@ -199,7 +199,7 @@ def audit():
         if identity in business:
             errors.append(f"{model}.{method}: parameterized business operation is bound as an XML button")
             continue
-        if model not in profiles or identity in conflicts:
+        if identity in conflicts or (model not in profiles and identity not in explicit):
             continue
         row = {"model": model, "method": method, "occurrence_count": len(locations),
                "occurrences": [asdict(location) for location in locations]}
