@@ -5,6 +5,12 @@ import random
 import sys
 import unittest
 
+from product_fact_scope_transport import decode_scope
+
+for scope_name in ("SC_CONFIGURATION_FACT_SCOPE", "SC_NATIVE_FIELD_SCOPE"):
+    if scope_name in os.environ:
+        os.environ[scope_name] = decode_scope(os.environ[scope_name])
+
 order = os.environ['SC_TEST_ORDER']
 seed = int(os.environ['SC_TEST_ORDER_SEED'])
 original = unittest.TestLoader.getTestCaseNames

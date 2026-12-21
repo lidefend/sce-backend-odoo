@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5511`
+- Scanned files: `5512`
 - Files requiring split plan: `102`
 - Files above warning threshold: `190`
 
@@ -109,7 +109,7 @@ Generated from repository source files. This report is informational during the 
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
-| 995 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 1002 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 927 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
 | 794 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
@@ -290,8 +290,8 @@ Generated from repository source files. This report is informational during the 
 | 821 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 813 | Python source | `addons/smart_construction_core/services/capability_registry.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
+| 806 | Python source | `scripts/dev/local_test_runner.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
-| 804 | Python source | `scripts/dev/local_test_runner.py` |
 | 803 | Python source | `scripts/verify/repository_clean_history_guard.py` |
 | 802 | Python source | `addons/smart_construction_core/tests/test_intent_runtime_first_batch.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |

@@ -24,8 +24,10 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.dev.local_test_inputs import fingerprint as test_surface_fingerprint
+from scripts.test.product_fact_scope_transport import decode_scope, encode_scope
 
 ORDER_DRIVER = ROOT / 'scripts/test/odoo_ordered_tests.py'
+SCOPE_TRANSPORT = ROOT / 'scripts/test/product_fact_scope_transport.py'
 PROFILE = Path('/home/lidefend/workspace/sce-backend-odoo/.env.local.test')
 TEMPLATE_DATABASE_PREFIX = 'sc_test_template__'
 TEMPLATE_MARKER = ROOT / '.runtime/test-baseline/sc-test-template.json'
@@ -86,8 +88,8 @@ def attempt_identity(database: str, root: Path = ROOT) -> dict:
 def selected_test_scope_environment():
     """Return only exact, JSON-scoped environment inputs passed to the carrier."""
     return [
-        'SC_CONFIGURATION_FACT_SCOPE=' + os.environ.get('SC_CONFIGURATION_FACT_SCOPE', ''),
-        'SC_NATIVE_FIELD_SCOPE=' + os.environ.get('SC_NATIVE_FIELD_SCOPE', ''),
+        'SC_CONFIGURATION_FACT_SCOPE=' + encode_scope(os.environ.get('SC_CONFIGURATION_FACT_SCOPE', '')),
+        'SC_NATIVE_FIELD_SCOPE=' + encode_scope(os.environ.get('SC_NATIVE_FIELD_SCOPE', '')),
     ]
 
 
@@ -96,7 +98,7 @@ def normalized_test_scope(env_name: str, label: str):
     if not raw.strip() or raw.strip() == 'null':
         return None
     try:
-        value = json.loads(raw)
+        value = json.loads(decode_scope(raw))
     except json.JSONDecodeError as exc:
         raise ValueError(label + ' is invalid JSON') from exc
     if value is not None and not isinstance(value, dict):
@@ -736,7 +738,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 for value in selected_test_scope_environment()
                 for part in ('-e', value)
             ]
-            run = dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(ORDER_DRIVER) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(ROOT / 'config') + ':/mnt/config:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
+            run = dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(ORDER_DRIVER) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(SCOPE_TRANSPORT) + ':/tmp/product_fact_scope_transport.py:ro', '-v', str(ROOT / 'config') + ':/mnt/config:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
             process_status = 1
             cleanup = 'not_run'
             try:

@@ -400,6 +400,8 @@ jobs:
               Path(os.environ["RUNNER_TEMP"], "owned-logic-backend-plan.json")
               .read_text(encoding="utf-8")
           )
+          from scripts.test.product_fact_scope_transport import decode_scope
+
           closure = plan.get("product_fact_closure") or {}
           for key, env_name in (
               ("configuration_fact_scope", "CONFIGURATION_FACT_SCOPE_JSON"),
@@ -407,7 +409,7 @@ jobs:
           ):
               planned = closure.get(key)
               raw = os.environ.get(env_name) or "null"
-              emitted = json.loads(raw)
+              emitted = json.loads(decode_scope(raw))
               assert planned == emitted, f"{key} differs between plan and execution input"
           PY
 
@@ -438,16 +440,21 @@ jobs:
           set -euo pipefail
           evidence="${RUNNER_TEMP}/product-fact-closure"
           mkdir -p "${evidence}"
-          if [ -n "${CONFIGURATION_FACT_SCOPE_JSON:-}" ] &&
-            [ "${CONFIGURATION_FACT_SCOPE_JSON}" != null ]; then
-            printf '%s\n' "${CONFIGURATION_FACT_SCOPE_JSON}" \
-              > "${evidence}/configuration-scope.json"
-          fi
-          if [ -n "${NATIVE_FIELD_SCOPE_JSON:-}" ] &&
-            [ "${NATIVE_FIELD_SCOPE_JSON}" != null ]; then
-            printf '%s\n' "${NATIVE_FIELD_SCOPE_JSON}" \
-              > "${evidence}/native-field-scope.json"
-          fi
+          python3 - "${evidence}" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          from scripts.test.product_fact_scope_transport import decode_scope
+
+          evidence = Path(sys.argv[1])
+          for name, filename in (
+              ("SC_CONFIGURATION_FACT_SCOPE", "configuration-scope.json"),
+              ("SC_NATIVE_FIELD_SCOPE", "native-field-scope.json"),
+          ):
+              scope = decode_scope(os.environ.get(name) or "null")
+              if scope != "null":
+                  (evidence / filename).write_text(scope + "\n", encoding="utf-8")
+          PY
           command_log="${evidence}/make.log"
           make --no-print-directory verify.product.fact_closure.orm \
             | tee "${command_log}"

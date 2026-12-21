@@ -17,6 +17,7 @@ from scripts.ci.contract_mechanism_impact import (
     product_fact_closure_scope,
 )
 from scripts.ops.owned_logic_validation import load_baseline, offline_targets
+from scripts.test.product_fact_scope_transport import encode_scope
 
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -101,26 +102,12 @@ def main() -> int:
             closure = plan.get("product_fact_closure") or {}
             configuration_scope = closure.get("configuration_fact_scope")
             native_field_scope = closure.get("native_field_scope")
-            handle.write(
-                "configuration_fact_scope_json="
-                + json.dumps(
-                    configuration_scope,
-                    ensure_ascii=True,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                )
-                + "\n"
-            )
-            handle.write(
-                "native_field_scope_json="
-                + json.dumps(
-                    native_field_scope,
-                    ensure_ascii=True,
-                    sort_keys=True,
-                    separators=(",", ":"),
-                )
-                + "\n"
-            )
+            for key, scope in (
+                ("configuration_fact_scope_json", configuration_scope),
+                ("native_field_scope_json", native_field_scope),
+            ):
+                raw = json.dumps(scope, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+                handle.write(f"{key}={encode_scope(raw)}\n")
             handle.write(
                 "product_fact_only="
                 + str(closure.get("product_fact_only") is True).lower()

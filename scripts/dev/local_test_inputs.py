@@ -12,6 +12,7 @@ import subprocess
 INCLUDE_PATHS = {
     "config/requirements-test.txt",
     "scripts/test/odoo_ordered_tests.py",
+    "scripts/test/product_fact_scope_transport.py",
     "scripts/test/payment_approval_upgrade_rehearsal.py",
 }
 
