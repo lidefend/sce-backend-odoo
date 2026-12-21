@@ -697,22 +697,21 @@ for (const [data, expectedError] of [
 }
 console.log(`[scene-mutation-outcome] PASS cases=${mutationChecks}`);
 
-const requirementAction = { actionSemantics: { kind: 'business', purpose: 'submit', executor: 'contract.action' } } as never;
 const submissionRule = { kind: 'relation_required', field: 'documents', requiredWhen: { field: 'policy', equals: 'required' },
   pendingSource: 'native_attachment', reasonCode: 'DOCUMENT_REQUIRED', message: '请先选择凭证' };
-const requirementWorkflow = { submissionRequirements: [submissionRule] };
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required', documents: [] }, 0), ['请先选择凭证']);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required', documents: [] }, 1), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required' }, 0), ['请先选择凭证']);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required' }, 1), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required', documents: [12] }, 0), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'recommended', documents: [] }, 0), []);
-assert.deepEqual(submissionRequirementErrors({ actionSemantics: { kind: 'system', purpose: 'save' } } as never, requirementWorkflow, {}, 0), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, {}, {}, 0), []);
-assert.equal(submissionRequirementErrors(requirementAction, requirementWorkflow, { documents: [] }, 0).length, 1);
-assert.equal(submissionRequirementErrors(requirementAction, { submissionRequirements: 'invalid' }, {}, 0).length, 1);
-assert.equal(submissionRequirementErrors(requirementAction, { submissionRequirements: [{ ...submissionRule, kind: 'unsupported' }] }, {}, 0).length, 1);
-assert.deepEqual(submissionRequirementErrors(requirementAction, { submissionRequirements: [{ ...submissionRule, pendingSource: undefined }] }, { policy: 'required', documents: [] }, 3), ['请先选择凭证']);
+const requirementAction = { submissionRequirements: [submissionRule] };
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required', documents: [] }, 0), ['请先选择凭证']);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required', documents: [] }, 1), []);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required' }, 0), ['请先选择凭证']);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required' }, 1), []);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required', documents: [12] }, 0), []);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'recommended', documents: [] }, 0), []);
+assert.deepEqual(submissionRequirementErrors({}, {}, 0), []);
+assert.deepEqual(submissionRequirementErrors({}, {}, 0), []);
+assert.equal(submissionRequirementErrors(requirementAction, { documents: [] }, 0).length, 1);
+assert.equal(submissionRequirementErrors({ submissionRequirements: 'invalid' }, {}, 0).length, 1);
+assert.equal(submissionRequirementErrors({ submissionRequirements: [{ ...submissionRule, kind: 'unsupported' }] }, {}, 0).length, 1);
+assert.deepEqual(submissionRequirementErrors({ submissionRequirements: [{ ...submissionRule, pendingSource: undefined }] }, { policy: 'required', documents: [] }, 3), ['请先选择凭证']);
 for (const create of [true, false]) {
   let writes = 0;
   const guarded = usePrimaryFormActionRuntime({
@@ -731,6 +730,11 @@ const createdSubmitEvents: string[] = [];
 const createdSubmitRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { createdSubmitEvents.push('create'); return 902; },
+  resolveSavedRecordAction: async (id: number, original: typeof requirementAction) => {
+    assert.equal(id, 902);
+    createdSubmitEvents.push('revalidate');
+    return original;
+  },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async (request: { res_id: number }) => {
@@ -744,13 +748,18 @@ const createdSubmitRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await createdSubmitRuntime.runPrimaryFormAction();
-assert.deepEqual(createdSubmitEvents, ['create', 'submit', 'open-created', 'complete-created']);
+assert.deepEqual(createdSubmitEvents, ['create', 'revalidate', 'submit', 'open-created', 'complete-created']);
 console.log('[create-record-user-journey] created submit navigates generated identity PASS count=1');
 
 const navigatedCreateEvents: string[] = [];
 const navigatedCreateRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { navigatedCreateEvents.push('create'); return 904; },
+  resolveSavedRecordAction: async (id: number, original: typeof requirementAction) => {
+    assert.equal(id, 904);
+    navigatedCreateEvents.push('revalidate');
+    return original;
+  },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async () => { navigatedCreateEvents.push('submit'); return { result: { type: 'ir.actions.act_window', res_model: 'x.document', res_id: 904 } }; },
@@ -762,13 +771,18 @@ const navigatedCreateRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await navigatedCreateRuntime.runPrimaryFormAction();
-assert.deepEqual(navigatedCreateEvents, ['create', 'submit', 'action-navigation', 'complete-created']);
+assert.deepEqual(navigatedCreateEvents, ['create', 'revalidate', 'submit', 'action-navigation', 'complete-created']);
 console.log('[create-record-user-journey] created submit retires source after action navigation PASS count=1');
 
 const failedSubmitEvents: string[] = [];
 const failedCreatedSubmitRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { failedSubmitEvents.push('create'); return 903; },
+  resolveSavedRecordAction: async (id: number, original: typeof requirementAction) => {
+    assert.equal(id, 903);
+    failedSubmitEvents.push('revalidate');
+    return original;
+  },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async () => { failedSubmitEvents.push('submit-failed'); throw new Error('Temporary refusal'); },
@@ -778,8 +792,25 @@ const failedCreatedSubmitRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await failedCreatedSubmitRuntime.runPrimaryFormAction();
-assert.deepEqual(failedSubmitEvents, ['create', 'submit-failed', 'recover:903:submit', 'complete-created']);
+assert.deepEqual(failedSubmitEvents, ['create', 'revalidate', 'submit-failed', 'recover:903:submit', 'complete-created']);
 console.log('[create-record-user-journey] failed created submit preserves generated identity PASS count=1');
+
+const newlyDeniedEvents: string[] = [];
+const newlyDeniedRuntime = usePrimaryFormActionRuntime({
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true }),
+  confirmActionSafety: async () => true,
+  saveRecord: async () => { newlyDeniedEvents.push('create'); return 905; },
+  resolveSavedRecordAction: async (id: number) => {
+    assert.equal(id, 905);
+    newlyDeniedEvents.push('revalidate');
+    return { ...requirementAction, enabled: false, hint: '当前业务条件未满足' };
+  },
+  executeButtonRequest: async () => { assert.fail('the saved record denied execution'); },
+  navigateCreatedRecord: async (id: number) => { newlyDeniedEvents.push(`recover:${id}`); return true; },
+  recordId: ref(0), busyKind: ref(null), submissionFeedback: ref(null),
+} as never);
+await newlyDeniedRuntime.runPrimaryFormAction();
+assert.deepEqual(newlyDeniedEvents, ['create', 'revalidate', 'recover:905']);
 
 for (const [dirty, owns, settlesAs, expected] of [
   [false, true, 'same', ['form']],

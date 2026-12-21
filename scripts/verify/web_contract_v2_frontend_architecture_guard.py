@@ -334,13 +334,9 @@ FORBIDDEN_FORM_LOCAL_SELECTOR_TOKENS: tuple[str, ...] = (
     "function v2SourceContextFromStore",
 )
 
-# The workflow contract must still be resolved from the Contract V2 store and
-# consumed by the record form. The 2026-10-13 batch retired the frontend
-# warning/evidence body surface: executable availability is joined into Contract
-# V2 action authority, so the presentation layer must not recompute it.
+# Workflow presentation follows the native action and status authority.
+# The frontend must not reintroduce record-level workflow adjudication.
 REQUIRED_WORKFLOW_CONTRACT_PROJECTION_TOKENS: tuple[tuple[str, str], ...] = (
-    ("app/contracts/v2/store.ts", "resolveContractV2WorkflowContract"),
-    ("pages/ContractFormPage.vue", "resolveWorkflowContractFromStore(v2ContractStore.value)"),
     ("app/presentation/contractFormPresenter.ts", "const explicitAuthority = identityUnique"),
     ("pages/contractForm/contractActionPresentation.ts", "row.entitlementEvaluated !== true"),
     ("pages/contractForm/contractActionPresentation.ts", "resolveContractActionForNativeOccurrence"),
@@ -349,31 +345,23 @@ REQUIRED_WORKFLOW_CONTRACT_PROJECTION_TOKENS: tuple[tuple[str, str], ...] = (
 )
 
 FORBIDDEN_WORKFLOW_EVIDENCE_RECOMPUTE_TOKENS: tuple[tuple[str, str], ...] = (
+    ("app/contracts/v2/store.ts", "resolveContractV2WorkflowContract"),
+    ("pages/ContractFormPage.vue", "resolveWorkflowContractFromStore"),
+    ("app/presentation/contractFormPresenter.ts", "resolveWorkflowActionAvailability"),
     ("pages/contractForm/useRecordActionPresentation.ts", "workflowEvidenceGateRows"),
     ("pages/contractForm/useRecordActionPresentation.ts", "normalizeWorkflowEvidenceGateRows("),
     ("pages/ContractFormPage.vue", "workflowEvidenceGateRows"),
 )
 
 REQUIRED_WORKFLOW_STATUSBAR_CONTRACT_TOKENS: tuple[tuple[Path, str], ...] = (
-    (ROOT / "addons/smart_core/models/workflow_contract.py", '"statusbar": self._statusbar_projection'),
-    (ROOT / "addons/smart_core/models/workflow_contract.py", '"field": state_field'),
-    (ROOT / "addons/smart_core/models/workflow_contract.py", 'record.fields_get([state_field])'),
-    (ROOT / "addons/smart_core/models/workflow_contract.py", '"source": "workflowContract"'),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "function normalizeWorkflowPhaseStatusbar"),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "function normalizeNativeFormStatusbar"),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "const raw = workflow.statusbar;"),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "missing: 'workflowContract.statusbar'"),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "if (!field) gap("),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "if (!current) gap("),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "if (statusbar.readonly !== true) gap("),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "if (statusbar.source !== 'workflowContract') gap("),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "if (!seen.has(current)) gap("),
-    (WEB_ROOT / "pages/contractForm/workflowContract.ts", "if (!input.recordId)"),
+    (WEB_ROOT / "pages/contractForm/nativeStatusbar.ts", "function normalizeNativeFormStatusbar"),
+    (WEB_ROOT / "pages/contractForm/nativeStatusbar.ts", "if (!input.recordId)"),
+    (WEB_ROOT / "pages/contractForm/useRecordFormLayout.ts", "selectNativeStatusbarOccurrence(canonicalNativeStatusbars.value)"),
     (WEB_ROOT / "pages/contractForm/useRecordFormLayout.ts", "fallback:{visible:false,field:'',current:'',states:[],reachedValues:[],readonly:true}"),
     (WEB_ROOT / "pages/ContractFormPage.vue", "recordId: recordId.value"),
-    (ROOT / "docs/audit/workflow_state_unification_plan.md", "New-record forms must not render workflow statusbar"),
     (ROOT / "make/ci.mk", "verify.workflow_contract.browser.create_statusbar.host"),
 )
+
 
 
 def read(path: Path) -> str:

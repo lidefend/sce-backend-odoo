@@ -153,6 +153,7 @@
         <field name="arch" type="xml">
             <form string="采购申请">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
@@ -168,25 +169,25 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button class="oe_stat_button" type="object" name="action_view_rfqs" icon="fa-comments-o">
-                            <field name="rfq_count" widget="statinfo" string="询价单"/>
+                            <field name="rfq_count" widget="statinfo" string="询价单" readonly="not sc_approval_form_editable"/>
                         </button>
                         <button class="oe_stat_button" type="object" name="action_view_purchase_orders" icon="fa-shopping-cart">
-                            <field name="purchase_order_count" widget="statinfo" string="采购订单"/>
+                            <field name="purchase_order_count" widget="statinfo" string="采购订单" readonly="not sc_approval_form_editable"/>
                         </button>
                     </div>
                     <group>
                         <group>
                             <field name="name" readonly="1" invisible="not id"/>
-                            <field name="project_id"/>
-                            <field name="request_date"/>
-                            <field name="required_date"/>
-                            <field name="source_material_plan_id"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="request_date" readonly="not sc_approval_form_editable"/>
+                            <field name="required_date" readonly="not sc_approval_form_editable"/>
+                            <field name="source_material_plan_id" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="requester_id"/>
-                            <field name="department_id"/>
-                            <field name="supplier_id"/>
-                            <field name="purpose"/>
+                            <field name="requester_id" readonly="not sc_approval_form_editable"/>
+                            <field name="department_id" readonly="not sc_approval_form_editable"/>
+                            <field name="supplier_id" readonly="not sc_approval_form_editable"/>
+                            <field name="purpose" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group string="默认值来源" invisible="not sc_has_system_default">
@@ -195,7 +196,7 @@
                     </group>
                     <notebook>
                         <page string="申请明细">
-                            <field name="line_ids">
+                            <field name="line_ids" readonly="not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="source_material_plan_line_id"/>
@@ -213,11 +214,11 @@
                             </field>
                         </page>
                         <page string="申请说明">
-                            <field name="note" nolabel="1"/>
+                            <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="来源追溯">
                             <group>
-                                <field name="source_material_plan_id"/>
+                                <field name="source_material_plan_id" readonly="not sc_approval_form_editable"/>
                             </group>
                         </page>
                     </notebook>
@@ -273,6 +274,7 @@
         <field name="arch" type="xml">
             <form string="材料进场验收">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
@@ -283,28 +285,28 @@
                     <button name="action_reject" string="验收不通过" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'approved'"/>
                     <button name="action_reset_draft" string="退回草稿" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('cancel', 'rejected')"/>
                     <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted', 'approved')"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,accepted,rejected"/>
+                    <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submitted,approved,accepted,rejected"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="acceptance_date"/>
-                            <field name="supplier_id"/>
-                            <field name="purchase_request_id"/>
-                            <button name="action_load_purchase_request_lines" string="带入申请明细" type="object" class="btn-secondary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
-                            <field name="acceptance_flow"/>
-                            <field name="source_channel"/>
+                            <field name="name" readonly="not sc_approval_form_editable"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="acceptance_date" readonly="not sc_approval_form_editable"/>
+                            <field name="supplier_id" readonly="not sc_approval_form_editable"/>
+                            <field name="purchase_request_id" readonly="not sc_approval_form_editable"/>
+                            <button name="action_load_purchase_request_lines" invisible="not sc_approval_form_editable" string="带入申请明细" type="object" class="btn-secondary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
+                            <field name="acceptance_flow" readonly="not sc_approval_form_editable"/>
+                            <field name="source_channel" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="purchase_order_id"/>
-                            <button name="action_load_purchase_order_lines" string="带入采购明细" type="object" class="btn-secondary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
-                            <field name="inspector_id"/>
-                            <field name="supervisor_inspector_id"/>
-                            <field name="owner_inspector_id"/>
-                            <field name="sampling_required"/>
-                            <field name="sampling_report_ref"/>
+                            <field name="purchase_order_id" readonly="not sc_approval_form_editable"/>
+                            <button name="action_load_purchase_order_lines" invisible="not sc_approval_form_editable" string="带入采购明细" type="object" class="btn-secondary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
+                            <field name="inspector_id" readonly="not sc_approval_form_editable"/>
+                            <field name="supervisor_inspector_id" readonly="not sc_approval_form_editable"/>
+                            <field name="owner_inspector_id" readonly="not sc_approval_form_editable"/>
+                            <field name="sampling_required" readonly="not sc_approval_form_editable"/>
+                            <field name="sampling_report_ref" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group string="默认值来源" invisible="not sc_has_system_default">
@@ -336,12 +338,12 @@
                         </page>
                         <page string="验收说明">
                             <group>
-                                <field name="note" nolabel="1"/>
+                                <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                                 <field name="rejection_reason" nolabel="1"/>
                             </group>
                         </page>
                         <page string="验收附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>
@@ -408,6 +410,7 @@
         <field name="arch" type="xml">
             <form string="入库办理">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
@@ -416,15 +419,15 @@
                     <button name="action_submit" string="提交" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
                     <button name="action_receive" string="确认入库" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'approved'"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'cancel'"/>
-                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state in ('received', 'cancel')"/>
+                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted', 'approved')"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,received"/>
                 </header>
                 <sheet>
                     <group string="入库主信息">
                         <group>
-                            <field name="name"/>
+                            <field name="name" readonly="not sc_approval_form_editable"/>
                             <field name="operation_strategy" readonly="1"/>
-                            <field name="inbound_date"/>
+                            <field name="inbound_date" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
                             <field name="total_qty" readonly="1"/>
@@ -434,16 +437,16 @@
                     </group>
                     <group string="项目与供应商">
                         <group>
-                            <field name="project_id"/>
-                            <field name="supplier_id"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="supplier_id" readonly="not sc_approval_form_editable"/>
                             <field name="buyer_name" readonly="1"/>
-                            <field name="acceptance_id"/>
+                            <field name="acceptance_id" readonly="not sc_approval_form_editable"/>
                             <button name="action_load_acceptance_lines" string="带入验收明细" type="object" class="btn-secondary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager"/>
                         </group>
                         <group>
-                            <field name="warehouse_id"/>
-                            <field name="dest_location_id"/>
-                            <field name="keeper_id"/>
+                            <field name="warehouse_id" readonly="not sc_approval_form_editable"/>
+                            <field name="dest_location_id" readonly="not sc_approval_form_editable"/>
+                            <field name="keeper_id" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group string="默认值来源" invisible="not sc_has_system_default">
@@ -452,7 +455,7 @@
                     </group>
                     <notebook>
                         <page string="入库明细">
-                            <field name="line_ids">
+                            <field name="line_ids" readonly="not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="material_catalog_id" required="1"/>
@@ -471,8 +474,8 @@
                         <page string="说明与附件">
                             <group>
                                 <field name="line_note_summary" readonly="1"/>
-                                <field name="note" nolabel="1"/>
-                                <field name="attachment_ids" widget="many2many_binary" nolabel="1"/>
+                                <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
+                                <field name="attachment_ids" widget="many2many_binary" nolabel="1" readonly="not sc_approval_form_editable"/>
                             </group>
                         </page>
                         <page string="来源追溯">
@@ -556,6 +559,7 @@
         <field name="arch" type="xml">
             <form string="出库办理">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <button name="validate_tier" string="审批通过" type="object" invisible="state != 'submitted' or not can_review or validation_status not in ('waiting', 'pending')"/>
@@ -563,30 +567,30 @@
                     <button name="action_submit" string="提交" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager" invisible="state != 'draft'"/>
                     <button name="action_issue" string="确认出库" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'approved'"/>
                     <button name="action_reset_draft" string="退回草稿" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'cancel'"/>
-                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state in ('issued', 'cancel')"/>
+                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted', 'approved')"/>
                     <button name="action_open_transfer_inbound" string="查看调入入库" type="object" groups="smart_construction_core.group_sc_cap_material_read,smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager" invisible="outbound_type != 'transfer' or not transfer_inbound_id"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,issued"/>
                 </header>
                 <sheet>
                     <group string="出退库主信息">
                         <group>
-                            <field name="name"/>
-                            <field name="outbound_type" readonly="state != 'draft'"/>
-                            <field name="project_id" readonly="state != 'draft'"/>
-                            <field name="outbound_date" readonly="state != 'draft'"/>
-                            <field name="purpose"/>
+                            <field name="name" readonly="not sc_approval_form_editable"/>
+                            <field name="outbound_type" readonly="(state != 'draft') or not sc_approval_form_editable"/>
+                            <field name="project_id" readonly="(state != 'draft') or not sc_approval_form_editable"/>
+                            <field name="outbound_date" readonly="(state != 'draft') or not sc_approval_form_editable"/>
+                            <field name="purpose" readonly="not sc_approval_form_editable"/>
                             <field name="validation_status" readonly="1" invisible="outbound_type != 'loss'"/>
                             <field name="reject_reason" readonly="1" invisible="outbound_type != 'loss' or not reject_reason"/>
                             <field name="amount_total" readonly="1"/>
                         </group>
                         <group>
-                            <field name="warehouse_id"/>
-                            <field name="source_location_id"/>
-                            <field name="dest_warehouse_id" invisible="outbound_type != 'transfer'"/>
-                            <field name="dest_location_id" invisible="outbound_type != 'transfer'"/>
-                            <field name="receiver_id" readonly="state != 'draft'"/>
-                            <field name="receiver_user_id"/>
-                            <field name="keeper_id"/>
+                            <field name="warehouse_id" readonly="not sc_approval_form_editable"/>
+                            <field name="source_location_id" readonly="not sc_approval_form_editable"/>
+                            <field name="dest_warehouse_id" invisible="outbound_type != 'transfer'" readonly="not sc_approval_form_editable"/>
+                            <field name="dest_location_id" invisible="outbound_type != 'transfer'" readonly="not sc_approval_form_editable"/>
+                            <field name="receiver_id" readonly="(state != 'draft') or not sc_approval_form_editable"/>
+                            <field name="receiver_user_id" readonly="not sc_approval_form_editable"/>
+                            <field name="keeper_id" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group string="默认值来源" invisible="not sc_has_system_default">
@@ -595,7 +599,7 @@
                     </group>
                     <notebook>
                         <page string="材料明细">
-                            <field name="line_ids" string="材料明细" readonly="state != 'draft'">
+                            <field name="line_ids" string="材料明细" readonly="(state != 'draft') or not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="project_id" invisible="1"/>
@@ -615,8 +619,8 @@
                         </page>
                         <page string="说明与附件">
                             <group>
-                                <field name="note" nolabel="1"/>
-                                <field name="attachment_ids" widget="many2many_binary" nolabel="1"/>
+                                <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
+                                <field name="attachment_ids" widget="many2many_binary" nolabel="1" readonly="not sc_approval_form_editable"/>
                             </group>
                         </page>
                         <page string="来源追溯">
@@ -694,6 +698,7 @@
         <field name="arch" type="xml">
             <form string="询比价">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
@@ -703,23 +708,23 @@
                     <button name="action_select" string="确定报价" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_purchase_manager,smart_construction_core.group_sc_cap_material_manager" invisible="state != 'approved'"/>
                     <button name="action_create_purchase_order" string="生成采购订单" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_purchase_manager,smart_construction_core.group_sc_cap_material_manager" invisible="state != 'selected'"/>
                     <button name="action_reset_draft" string="退回草稿" type="object" groups="smart_construction_core.group_sc_cap_purchase_manager,smart_construction_core.group_sc_cap_material_manager" invisible="state != 'cancel'"/>
-                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_purchase_manager,smart_construction_core.group_sc_cap_material_manager" invisible="state in ('selected', 'cancel')"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,selected"/>
+                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_purchase_manager,smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted', 'approved')"/>
+                    <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submitted,approved,selected"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
                             <field name="name" readonly="1" invisible="not id"/>
                             <field name="project_id" readonly="state != 'draft'"/>
-                            <field name="purchase_request_id"/>
-                            <field name="source_material_plan_id"/>
-                            <field name="rfq_date"/>
+                            <field name="purchase_request_id" readonly="not sc_approval_form_editable"/>
+                            <field name="source_material_plan_id" readonly="not sc_approval_form_editable"/>
+                            <field name="rfq_date" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="due_date"/>
-                            <field name="owner_id"/>
-                            <field name="contact_name"/>
-                            <field name="contact_phone"/>
+                            <field name="due_date" readonly="not sc_approval_form_editable"/>
+                            <field name="owner_id" readonly="not sc_approval_form_editable"/>
+                            <field name="contact_name" readonly="not sc_approval_form_editable"/>
+                            <field name="contact_phone" readonly="not sc_approval_form_editable"/>
                             <field name="supplier_ids" widget="many2many_tags" readonly="1"/>
                             <field name="selected_supplier_id" readonly="1"/>
                         </group>
@@ -749,16 +754,16 @@
                                     <field name="amount"/>
                                     <field name="tax_rate"/>
                                     <field name="selected"/>
-                                    <field name="note"/>
+                                    <field name="note" readonly="not parent.sc_approval_form_editable"/>
                                     <field name="sc_has_system_default"/>
                                 </tree>
                             </field>
                         </page>
                         <page string="询价说明">
-                            <field name="note" nolabel="1"/>
+                            <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="附件">
-                            <field name="attachment_ids" widget="many2many_binary" nolabel="1"/>
+                            <field name="attachment_ids" widget="many2many_binary" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>
@@ -819,6 +824,7 @@
         <field name="arch" type="xml">
             <form string="材料结算">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
@@ -828,33 +834,33 @@
                     <button name="action_confirm" string="确认结算" type="object" class="btn-primary" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'approved'"/>
                     <button name="action_create_remaining_payment_request" string="生成剩余付款申请" type="object" class="btn-secondary" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'confirmed'"/>
                     <button name="action_reset_draft" string="退回草稿" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state != 'cancel'"/>
-                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state in ('confirmed', 'cancel')"/>
+                    <button name="action_cancel" string="取消" type="object" groups="smart_construction_core.group_sc_cap_material_manager" invisible="state not in ('draft', 'submitted', 'approved')"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,confirmed"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_open_payment_request" type="object" class="oe_stat_button" icon="fa-money" invisible="payment_request_count == 0" groups="smart_construction_core.group_sc_cap_project_funding_read">
-                            <field name="payment_request_count" widget="statinfo" string="付款申请" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
+                            <field name="payment_request_count" widget="statinfo" string="付款申请" groups="smart_construction_core.group_sc_cap_project_funding_read" readonly="not sc_approval_form_editable"/>
                         </button>
                     </div>
                     <group>
                         <group>
                             <field name="name" readonly="1" invisible="not id"/>
-                            <field name="project_id"/>
-                            <field name="supplier_id" readonly="state != 'draft'"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="supplier_id" readonly="(state != 'draft') or not sc_approval_form_editable"/>
                             <field name="purchase_order_id" readonly="1"/>
                         </group>
                         <group>
-                            <field name="settlement_date" readonly="state != 'draft'"/>
-                            <field name="owner_id"/>
+                            <field name="settlement_date" readonly="(state != 'draft') or not sc_approval_form_editable"/>
+                            <field name="owner_id" readonly="not sc_approval_form_editable"/>
                             <field name="payment_request_id" readonly="1" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
-                            <field name="currency_id" invisible="1"/>
+                            <field name="currency_id" invisible="1" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group>
-                        <field name="amount_untaxed"/>
-                        <field name="tax_amount"/>
-                        <field name="amount_total"/>
+                        <field name="amount_untaxed" readonly="not sc_approval_form_editable"/>
+                        <field name="tax_amount" readonly="not sc_approval_form_editable"/>
+                        <field name="amount_total" readonly="not sc_approval_form_editable"/>
                         <field name="payment_requested_amount" readonly="1" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
                         <field name="payment_paid_amount" readonly="1" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
                         <field name="payment_remaining_amount" readonly="1" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
@@ -865,7 +871,7 @@
                     </group>
                     <notebook>
                         <page string="结算明细">
-                            <field name="line_ids" readonly="state != 'draft'">
+                            <field name="line_ids" readonly="(state != 'draft') or not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="material_catalog_id" required="1"/>
@@ -884,7 +890,7 @@
                             </field>
                         </page>
                         <page string="采购范围">
-                            <field name="purchase_scope_ids" readonly="state != 'draft'" context="{'default_settlement_id': id}">
+                            <field name="purchase_scope_ids" readonly="(state != 'draft') or not sc_approval_form_editable" context="{'default_settlement_id': id}">
                                 <tree editable="bottom">
                                     <field name="settlement_line_id" domain="[('settlement_id', '=', parent.id)]"/>
                                     <field name="purchase_order_line_id"/>
@@ -898,7 +904,7 @@
                             </field>
                         </page>
                         <page string="结算说明">
-                            <field name="note" nolabel="1"/>
+                            <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>

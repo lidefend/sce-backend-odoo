@@ -7071,13 +7071,11 @@ require(
 )
 record_form_layout = (WEB_SRC / "pages/contractForm/useRecordFormLayout.ts").read_text(encoding="utf-8")
 require(
-    "fallback:{visible:false,field:'',current:'',states:[],reachedValues:[],readonly:true}" in record_form_layout
-    and "const workflowProjection=normalizeWorkflowPhaseStatusbar(workflow);" in record_form_layout
-    and "selectNativeStatusbarOccurrence(" in record_form_layout
-    and "canonicalNativeStatusbars.value.length&&!workflowSelected" in record_form_layout
-    and "workflowContract.statusbar.field conflicts with the native statusbar occurrence" in record_form_layout
-    and "return occurrence?.invisible?{...workflowProjection,visible:false,readonly:true}:workflowProjection;" in record_form_layout,
-    "form statusbar may fabricate a workflow fallback without native field identity or conflict fail-closed",
+    "selectNativeStatusbarOccurrence(canonicalNativeStatusbars.value)" in record_form_layout
+    and "normalizeNativeFormStatusbar(" in record_form_layout
+    and "return occurrence?.invisible?{...status,visible:false,readonly:true}:status;" in record_form_layout
+    and "normalizeWorkflowPhaseStatusbar" not in record_form_layout,
+    "form statusbar must consume the native view occurrence and its runtime status",
 )
 
 collection_surface = (UI_SRC / "components/SceneCollectionSurface.vue").read_text(encoding="utf-8")

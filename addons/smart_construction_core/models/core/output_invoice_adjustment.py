@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo.exceptions import UserError
 
 
@@ -9,12 +10,38 @@ _RED_FLUSH_STATE_TOKEN = object()
 class ScOutputInvoiceAdjustment(models.Model):
     _name = "sc.output.invoice.adjustment"
     _description = "销项变更登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one(related="project_id.company_id", store=True, readonly=True)
     reject_reason = fields.Text("驳回原因", readonly=True, copy=False)
     _order = "adjustment_date desc, id desc"
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state in ("draft", "rejected") and self.validation_status not in ("waiting", "pending", "validated")
+
+
+    submit_action_guidance = fields.Json(compute="_compute_red_flush_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_red_flush_guidance", sc_ui_usage="interaction")
+    confirm_action_guidance = fields.Json(compute="_compute_red_flush_guidance", sc_ui_usage="interaction")
+
+    @api.depends("state", "original_ledger_id.active", "original_ledger_id.adjustment_kind", "original_ledger_id.invoice_document_state")
+    @api.depends_context("uid")
+    def _compute_red_flush_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "submitted", "rejected", "approved"):
+                blocker = record._original_invoice_eligibility_blocker() or record._duplicate_red_flush_blocker()
+            record.submit_action_guidance = blocking_action_guidance("action_submit", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            if (not blocker and record.state == "approved"
+                    and not record.env["sc.invoice.registration"]._has_finance_register_access()):
+                blocker = {
+                    "reason_code": "INVOICE_REGISTER_ACCESS_DENIED",
+                    "message": _("你没有完成发票登记的财务确认权限。"),
+                }
+            record.confirm_action_guidance = blocking_action_guidance("action_confirm", blocker)
 
     confirmed_source_key = fields.Char(compute="_compute_confirmed_source_key", store=True, copy=False)
     _sql_constraints = [

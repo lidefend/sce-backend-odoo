@@ -9,7 +9,7 @@ class ScProjectDocument(models.Model):
     """F. 工程资料中心"""
     _name = 'sc.project.document'
     _description = '工程资料'
-    _inherit = ['mail.thread', 'mail.activity.mixin', 'tier.validation']
+    _inherit = ['mail.thread', 'mail.activity.mixin', 'tier.validation', "sc.approval.draft.form.mixin"]
     _state_from = ['review']
     _state_to = ['approved']
 

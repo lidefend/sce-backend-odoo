@@ -37,50 +37,51 @@
         <field name="arch" type="xml">
             <form string="合同履约事件">
                 <header>
-                    <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'rejected')"/>
+                    <field name="sc_approval_form_editable" invisible="1"/>
+                    <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'rejected') or validation_status in ('waiting', 'pending', 'validated')"/>
                     <button name="validate_tier" string="审批通过" type="object" class="btn-primary" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="reject_tier" string="驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_done" string="完成" type="object" class="btn-primary" invisible="state != 'approved'"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'submitted', 'rejected')"/>
                     <field name="can_review" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,done"/>
+                    <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submitted,approved,done"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="event_no"/>
-                            <field name="event_type"/>
-                            <field name="source_channel"/>
-                            <field name="project_id"/>
-                            <field name="contract_id"/>
-                            <field name="partner_id"/>
+                            <field name="name" readonly="not sc_approval_form_editable"/>
+                            <field name="event_no" readonly="not sc_approval_form_editable"/>
+                            <field name="event_type" readonly="not sc_approval_form_editable"/>
+                            <field name="source_channel" readonly="not sc_approval_form_editable"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="contract_id" readonly="not sc_approval_form_editable"/>
+                            <field name="partner_id" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="event_date"/>
-                            <field name="applicant_id"/>
-                            <field name="department_id"/>
-                            <field name="cost_code_id"/>
-                            <field name="currency_id" invisible="1"/>
-                            <field name="amount_impact"/>
-                            <field name="tax_excluded_amount"/>
-                            <field name="tax_amount"/>
-                            <field name="change_limit_amount"/>
-                            <field name="limit_control_result"/>
-                            <field name="settlement_included"/>
+                            <field name="event_date" readonly="not sc_approval_form_editable"/>
+                            <field name="applicant_id" readonly="not sc_approval_form_editable"/>
+                            <field name="department_id" readonly="not sc_approval_form_editable"/>
+                            <field name="cost_code_id" readonly="not sc_approval_form_editable"/>
+                            <field name="currency_id" invisible="1" readonly="not sc_approval_form_editable"/>
+                            <field name="amount_impact" readonly="not sc_approval_form_editable"/>
+                            <field name="tax_excluded_amount" readonly="not sc_approval_form_editable"/>
+                            <field name="tax_amount" readonly="not sc_approval_form_editable"/>
+                            <field name="change_limit_amount" readonly="not sc_approval_form_editable"/>
+                            <field name="limit_control_result" readonly="not sc_approval_form_editable"/>
+                            <field name="settlement_included" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="说明">
                             <field name="reject_reason" invisible="not reject_reason"/>
-                            <field name="description" nolabel="1"/>
+                            <field name="description" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="依据">
-                            <field name="basis" nolabel="1"/>
+                            <field name="basis" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>

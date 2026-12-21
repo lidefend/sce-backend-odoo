@@ -1,0 +1,28 @@
+schema_version: 1
+
+goal:
+  id: WORKFLOW-NATIVE-04
+  title: Retire the shared lifecycle Profile template
+  status: active
+  formal_product_layer: P1
+  layer_target: P1 model and effective native view ownership for cockpit, office and payroll.
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: platform_delivery_standard
+  objective: Deliver these three lifecycles from installed model methods and views. Retire their Profile entries and the unused template.
+  product_result: The cockpit and office models work in their native views. Payroll retains professional state, operator, manager and payment constraints.
+  why_here: Record ownership and state eligibility belong to the owning Odoo model and native view.
+  why_not_elsewhere:
+    - The existing contract and action executor carry native actions.
+    - Enterprise approval rules and payroll payment aggregation keep their own authority.
+  blast_radius:
+    behavior:
+      - Dashboard facts, office leave and seal use, and the payroll parent form.
+      - The existing scoped test accepts effective native views verified within the same ORM for unpublished entries.
+    exclusions:
+      - New published entries, client model checks, approval policies or a second ORM selector.
+  acceptance:
+    - The three models have native state and save behavior without workflowContract.
+    - Payroll approval roles and salary payment aggregation retain their guards.
+    - The obsolete shared Profile template has no consumers.
+  rollback: Revert this migration commit to restore the three former Profile entries.

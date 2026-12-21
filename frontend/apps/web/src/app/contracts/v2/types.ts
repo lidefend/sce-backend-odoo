@@ -1239,7 +1239,6 @@ export interface ContractV2Snapshot {
   meta: ContractV2Meta;
   formStructureContract?: ContractV2FormStructureContract;
   searchContract?: ContractV2Dictionary;
-  workflowContract?: ContractV2Dictionary;
   fieldOwnership?: ContractV2FieldOwnership;
   pageComposition?: ContractV2PageComposition;
   noticeContract?: ContractV2NoticeContract;

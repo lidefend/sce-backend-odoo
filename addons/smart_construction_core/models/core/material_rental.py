@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
 
@@ -10,7 +11,7 @@ _RENTAL_APPROVAL_STATE_TOKEN = object()
 class ScMaterialRentalPlan(models.Model):
     _name = "sc.material.rental.plan"
     _description = "周转材料租赁计划"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -200,7 +201,7 @@ class ScMaterialRentalPlanLine(models.Model):
 class ScMaterialRentalOrder(models.Model):
     _name = "sc.material.rental.order"
     _description = "周转材料租赁单"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -449,12 +450,23 @@ class ScMaterialRentalOrderLine(models.Model):
 class ScMaterialRentalSettlement(models.Model):
     _name = "sc.material.rental.settlement"
     _description = "周转材料租赁结算"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)
     _order = "settlement_date desc, id desc"
+
+    paid_action_guidance = fields.Json(compute="_compute_payment_action_guidance", sc_ui_usage="interaction")
+    cancel_action_guidance = fields.Json(compute="_compute_payment_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends("state", "payment_request_ids.state", "payment_request_ids.ledger_line_ids.state")
+    def _compute_payment_action_guidance(self):
+        for record in self:
+            paid_blocker = record._payment_confirmation_blocker() if record.state == "confirmed" else None
+            cancel_blocker = record._payment_cancellation_blocker() if record.state in ("draft", "submitted", "approved", "confirmed") else None
+            record.paid_action_guidance = blocking_action_guidance("action_paid", paid_blocker)
+            record.cancel_action_guidance = blocking_action_guidance("action_cancel", cancel_blocker)
 
     name = fields.Char(string="结算单号", required=True, default="新建", tracking=True)
     project_id = fields.Many2one("project.project", string="项目", required=True, index=True, tracking=True)

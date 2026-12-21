@@ -42,6 +42,7 @@ export type ContractAction = {
   enabled: boolean;
   authorizationAllowed?: boolean;
   requiresSavedRecord?: boolean;
+  canExecuteAfterSave?: boolean;
   hint: string;
   intent: string;
   semantic: string;
@@ -50,6 +51,7 @@ export type ContractAction = {
   visibleProfiles: Array<'create' | 'edit' | 'readonly'>;
   requiredParams: string[];
   requiresReason: boolean;
+  submissionRequirements?: unknown;
   reasonPresentation?: ReasonPresentation;
   presentationTier?: 'primary' | 'secondary' | 'overflow' | string;
   presentationPriority?: number;

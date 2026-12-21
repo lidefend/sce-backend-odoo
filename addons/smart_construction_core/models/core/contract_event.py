@@ -9,7 +9,7 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScContractEvent(models.Model):
     _name = "sc.contract.event"
     _description = "合同履约事件"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["submitted"]
     _state_to = ["approved"]
 
@@ -72,6 +72,10 @@ class ScContractEvent(models.Model):
             if values.get("state", self.env.context.get("default_state", "draft")) != "draft":
                 raise UserError(_("合同履约事件必须从草稿通过正式审批和业务动作流转。"))
         return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state in ("draft", "rejected") and self.validation_status not in ("waiting", "pending", "validated")
 
     def write(self, vals):
         authoritative = self.env.context.get("sc_document_state_token") is _DOCUMENT_STATE_TOKEN

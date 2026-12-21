@@ -3,6 +3,8 @@ import logging
 import re
 
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
+from ..support.state_guard import readiness_blocker, raise_guard
 from odoo.exceptions import AccessError, UserError
 
 _logger = logging.getLogger(__name__)
@@ -38,8 +40,23 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScFinancingLoan(models.Model):
     _name = "sc.financing.loan"
     _description = "融资与借款登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "document_date desc, id desc"
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "project_id", "partner_id", "document_date", "amount"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "confirmed"):
+                blocker = readiness_blocker(record._check_done_ready, "FINANCING_LOAN_NOT_READY")
+            record.submit_action_guidance = blocking_action_guidance("action_confirm", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            record.finish_action_guidance = blocking_action_guidance("action_done", blocker)
 
     name = fields.Char(string="单据号", required=True, default="新建", copy=False)
     source_origin = fields.Selection(
@@ -613,7 +630,10 @@ class ScFinancingLoan(models.Model):
     def _check_done_ready(self):
         self.ensure_one()
         if not self.partner_id:
-            raise UserError(_("请先选择往来单位后再完成融资借款。"))
+            raise_guard(
+                "FINANCING_LOAN_MISSING_PARTNER", self.display_name, _("办理融资借款"),
+                reasons=[_("请先选择往来单位后再完成融资借款。")],
+            )
         if not self.document_date:
             raise UserError(_("请先填写单据日期后再完成融资借款。"))
         if self.amount <= 0:

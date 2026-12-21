@@ -3,6 +3,7 @@ import type { ActionFeedbackOwner } from './useNativeActionFeedback';
 import { buildFormActionExecutionPlan, buildFormButtonRequest } from './actionExecutionPlan';
 import { nextTick, type Ref } from 'vue';
 import { actionFeedbackFor } from '../../app/contract/actionFeedback';
+import { contractActionConfirmationPrompt } from '../../app/contract/actionPrompt';
 import { executeButton } from '../../api/executeButton';
 import { sanitizeUiErrorMessage } from './fieldUtils';
 import {
@@ -28,6 +29,7 @@ export function usePrimaryFormActionRuntime(params: {
   navigateCreatedRecord?: (id: number, policy?: ContractAction['refreshPolicy'], recovery?: 'submit', feedback?: { result: unknown; owner: ActionFeedbackOwner }) => Promise<unknown>;
   primaryCreateFooterAction: () => ContractAction | null;
   primarySubmitAction: () => ContractAction | null;
+  resolveSavedRecordAction?: (id: number, original: ContractAction) => Promise<ContractAction | null>;
   recordId: Ref<number>;
   reload: () => Promise<void>;
   routeMenuId: () => unknown;
@@ -43,6 +45,15 @@ export function usePrimaryFormActionRuntime(params: {
   validateSubmissionRequirements?: (action: ContractAction) => boolean;
 }) {
   let running = false;
+
+  function promptSignature(action: ContractAction) {
+    return JSON.stringify([
+      contractActionConfirmationPrompt(action),
+      action.requiredParams,
+      action.requiresReason,
+      action.reasonPresentation,
+    ]);
+  }
 
   async function preparePrimaryAction(action: ContractAction, owner?: ActionFeedbackOwner) {
     if (!action.enabled || params.busyKind.value || owner?.owns() === false) return null;
@@ -179,7 +190,32 @@ export function usePrimaryFormActionRuntime(params: {
         });
         return;
       }
-      await submitPreparedAction(action, submittedRecordId, actionParams, Boolean(footerAction), owner);
+      if (!footerAction) {
+        await submitPreparedAction(action, submittedRecordId, actionParams, false, owner);
+        return;
+      }
+      let savedAction: ContractAction | null = null;
+      try {
+        savedAction = await params.resolveSavedRecordAction?.(submittedRecordId, action) ?? null;
+      } catch {
+        // Preserve the saved record even if its action contract cannot be read.
+      }
+      if (owner?.owns() === false) return;
+      let savedParams = null;
+      if (savedAction?.enabled && params.validateSubmissionRequirements?.(savedAction) !== false) {
+        savedParams = promptSignature(savedAction) === promptSignature(action)
+          ? actionParams : await preparePrimaryAction(savedAction, owner);
+      }
+      if (savedAction && savedParams !== null) {
+        await submitPreparedAction(savedAction, submittedRecordId, savedParams, true, owner);
+      } else if (owner?.owns() !== false) {
+        params.submissionFeedback.value = {
+          kind: 'warn',
+          message: savedAction?.hint || '记录已保存，当前未执行后续操作。',
+        };
+        const navigated = await params.navigateCreatedRecord?.(submittedRecordId, action.refreshPolicy, 'submit');
+        if (navigated === true) params.completeCreatedActivity?.();
+      }
     } finally {
       running = false;
     }

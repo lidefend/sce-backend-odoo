@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "06e95bf0b4f6aa5f897291798944fe1b766431b1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/WORKFLOW-NATIVE-04.yaml",
+    ".agent/runs/WORKFLOW-NATIVE-04/run.json",
+    "docs/ops/iterations/workflow_native_04.md",
+    "addons/smart_construction_core/models/core/business_menu_facts.py",
+    "addons/smart_construction_core/models/core/hr_payroll_document.py",
+    "addons/smart_construction_core/models/core/office_admin_document.py",
+    "addons/smart_construction_core/models/support/workflow_contract_service.py",
+    "addons/smart_construction_core/services/workflow_surface_classification.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
+    "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
+    "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
+    "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+    "AGENTS.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "single product-fact ORM on the smart_construction_scene template and focused guards"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify installed native lifecycle for cockpit and office and the published payroll form in the existing ORM."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run existing main-target checks after the prerequisite branch is reviewed and merged."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Lifecycle migration within the current release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The existing frontend interprets native action and status facts."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Verify the three native lifecycles with the single installed facts ORM and review them independently of the document correction.",
+  "id": "WORKFLOW-NATIVE-04",
+  "branch": "refactor/workflow-native-04",
+  "status": "active",
+  "goal": ".agent/goals/WORKFLOW-NATIVE-04.yaml",
+  "record": "docs/ops/iterations/workflow_native_04.md"
+}

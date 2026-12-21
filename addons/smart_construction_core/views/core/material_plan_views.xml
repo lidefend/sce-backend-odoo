@@ -29,6 +29,7 @@
         <field name="arch" type="xml">
             <form string="物资计划">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <button name="action_submit"
                             type="object"
                             string="提交审批"
@@ -75,19 +76,19 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button class="oe_stat_button" type="object" name="action_view_purchase_orders" icon="fa-shopping-cart">
-                            <field name="purchase_order_count" widget="statinfo" string="采购单"/>
+                            <field name="purchase_order_count" widget="statinfo" string="采购单" readonly="not sc_approval_form_editable"/>
                         </button>
                         <button class="oe_stat_button" type="object" name="action_view_purchase_requests" icon="fa-file-text-o">
-                            <field name="purchase_request_count" widget="statinfo" string="采购申请"/>
+                            <field name="purchase_request_count" widget="statinfo" string="采购申请" readonly="not sc_approval_form_editable"/>
                         </button>
                         <button class="oe_stat_button" type="object" name="action_view_purchase_lines" icon="fa-list">
-                            <field name="purchase_line_count" widget="statinfo" string="采购明细"/>
+                            <field name="purchase_line_count" widget="statinfo" string="采购明细" readonly="not sc_approval_form_editable"/>
                         </button>
                     </div>
                     <group>
                         <field name="name" readonly="1"/>
-                        <field name="project_id" required="1"/>
-                        <field name="date_plan"/>
+                        <field name="project_id" required="1" readonly="not sc_approval_form_editable"/>
+                        <field name="date_plan" readonly="not sc_approval_form_editable"/>
                     </group>
                     <group>
                         <field name="submitted_by" readonly="1"/>
@@ -98,9 +99,9 @@
                     </group>
                     <notebook>
                         <page string="明细">
-                            <field name="state" invisible="1"/>
+                            <field name="state" invisible="1" readonly="not sc_approval_form_editable"/>
                             <field name="line_ids" context="{}"
-                                   modifiers='{"readonly": [["state","!=","draft"]]}'>
+                                   modifiers='{"readonly": [["state","!=","draft"]]}' readonly="not sc_approval_form_editable">
                                 <tree editable="bottom" create="1" delete="1">
                                     <field name="material_catalog_id" required="1"/>
                                     <field name="product_id" invisible="1"/>
@@ -137,7 +138,7 @@
                             <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
                         </page>
                         <page string="附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
                     </notebook>
                 </sheet>

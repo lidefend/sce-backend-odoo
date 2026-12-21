@@ -17,34 +17,37 @@ class TestApprovalContractClosure(BusinessTransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.company = cls.env.company
-        # Both product finance roles include the capability used to read payment amounts.
-        funding_read = cls.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
-        cls.reviewer = cls._create_user(
-            cls,
+        cls._prepare_approval_fixture(cls)
+
+    @staticmethod
+    def _prepare_approval_fixture(owner):
+        owner.company = owner.env.company
+        funding_read = owner.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
+        owner.reviewer = TestApprovalContractClosure._create_user(
+            owner,
             "synthetic_approval_contract_reviewer",
-            cls.env.ref("smart_construction_core.group_sc_cap_finance_manager") | funding_read,
+            owner.env.ref("smart_construction_core.group_sc_cap_finance_manager") | funding_read,
         )
-        cls.contract_submitter = cls._create_user(
-            cls,
+        owner.contract_submitter = TestApprovalContractClosure._create_user(
+            owner,
             "synthetic_approval_contract_submitter",
-            cls.env.ref("smart_construction_core.group_sc_cap_contract_user"),
+            owner.env.ref("smart_construction_core.group_sc_cap_contract_user"),
         )
-        cls.payment_submitter = cls._create_user(
-            cls,
+        owner.payment_submitter = TestApprovalContractClosure._create_user(
+            owner,
             "synthetic_approval_payment_submitter",
-            cls.env.ref("smart_construction_core.group_sc_cap_finance_user") | funding_read,
+            owner.env.ref("smart_construction_core.group_sc_cap_finance_user") | funding_read,
         )
         for model_name, label in (
             ("sc.general.contract", "Synthetic general contract approval"),
             ("payment.request", "Synthetic payment request approval"),
         ):
-            cls.env["sc.approval.policy"].sudo().create(
+            owner.env["sc.approval.policy"].sudo().create(
                 {
                     "name": label,
-                    "code": "synthetic_u06_%s_%s" % (model_name.replace(".", "_"), cls.company.id),
+                    "code": "synthetic_u06_%s_%s" % (model_name.replace(".", "_"), owner.company.id),
                     "target_model": model_name,
-                    "company_id": cls.company.id,
+                    "company_id": owner.company.id,
                     "approval_required": True,
                     "mode": "single",
                     "manager_scope_key": "finance_manager",
@@ -484,6 +487,22 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         reject = actions["action_approval_reject"]
         self.assertEqual(reject.get("required_params"), ["reason"], reject)
         self.assertIs(reject.get("requires_reason"), True, reject)
+
+        prompt = reject["presentation"]["reason_input"]
+        self.assertTrue(prompt["title"])
+        self.assertTrue(prompt["label"])
+        self.assertTrue(prompt["submit_label"])
+        work_item = self._current_review_item(reviewer_env, payment._name, payment.id, review.id)
+        work_item_reject = next(row for row in work_item["actions"] if row["key"] == "reject")
+        work_item_key = work_item_reject["params"]["button"]["source_action_key"]
+        work_contract = self._final_contract(reviewer_env, payment._name, payment.id, origin)
+        work_reject = next(
+            row for row in work_contract["actionContract"]["actionRuleList"]
+            if row.get("sourceChannel") == "assigned_work_item_action" and row.get("sourceActionKey") == work_item_key
+        )
+        self.assertEqual(work_reject.get("required_params"), ["reason"], work_reject)
+        self.assertEqual(work_reject["presentation"]["reason_input"], prompt)
+        self.assertTrue(self._decision_is_available(work_contract, work_reject))
 
         missing = self._execute_contract_action(reviewer_env, payment.with_user(self.reviewer), reject, review)
         self.assertFalse(missing.get("ok"), missing)

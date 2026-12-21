@@ -319,13 +319,12 @@ export function buildContractFormActions(params: {
         String(declaredEntryTarget.type || '').trim() !== 'scene'
         || !String(declaredEntryTarget.scene_key || declaredEntryTarget.sceneKey || '').trim()
       );
-    const enabled = authorizationAllowed
+    const qualifiesForExecution = authorizationAllowed
       && declaredDenial === ''
       && contractAllowed
       && contractEnabled
       && !contractDisabled
       && status.disabled !== true
-      && !requiresSavedRecord
       && !navigationTargetMissing;
     out.push({
       key,
@@ -368,9 +367,10 @@ export function buildContractFormActions(params: {
         intent: String(row.intent || '').trim(),
         target: targetRaw,
       }),
-      enabled,
+      enabled: qualifiesForExecution && !requiresSavedRecord,
       authorizationAllowed,
       requiresSavedRecord,
+      canExecuteAfterSave: qualifiesForExecution && requiresSavedRecord,
       hint: status.disabled === true
         ? status.reasonMessage || status.reasonCode || 'disabled_by_status_contract'
         : needRecord && !params.recordId
@@ -390,6 +390,7 @@ export function buildContractFormActions(params: {
       ...prompts,
       requiredParams: prompts.requiredParams ?? [],
       requiresReason: prompts.requiresReason === true || prompts.requiredParams?.includes('reason') === true,
+      submissionRequirements: presentation.submission_requirements,
       presentationTier,
       presentationPriority,
       destructive: presentation.semantic === 'destructive',

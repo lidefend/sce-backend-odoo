@@ -3768,8 +3768,7 @@ RULES = (
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
     ), (
-        "verify.workflow_contract.be_close_01.unit",
-        "verify.workflow_contract.be_close_01.orm",
+        "verify.native_view.workflow_action_coverage",
         "verify.payment.approval_state_machine.unit",
     )),
     Rule(("scripts/verify/test_payment_approval_state_machine.py",), (
@@ -3783,19 +3782,6 @@ RULES = (
         "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
         "addons/smart_construction_core/tests/test_payment_request_available_actions_backend.py",
     ), ("verify.payment.work_projection.orm",)),
-    # HTTP sample validation is authoritative only when the probe or its
-    # executable fixture changes. Backend model and ORM contract edits must not
-    # require unrelated acceptance samples that may not exist in every worktree.
-    Rule((
-        "scripts/verify/test_be_close_01_workflow_contract_http_probe.py",
-        "scripts/verify/be_close_01_workflow_contract_http_probe.py",
-        "scripts/verify/be_close_01_workflow_contract_runtime_ids.py",
-    ), (
-        "verify.workflow_contract.be_close_01.unit",
-        "verify.workflow_contract.be_close_01.orm",
-        "verify.workflow_contract.be_close_01.samples",
-        "verify.payment.approval_state_machine.unit",
-    )),
     Rule((
         "scripts/dev/frontend_acceptance_operation_entry.sh",
     ), (
@@ -3852,8 +3838,6 @@ RULES = (
         "verify.project.dashboard.snapshot",
     )),
     Rule((
-        "addons/smart_construction_core/models/support/workflow_contract_service.py",
-        "addons/smart_construction_core/services/workflow_surface_classification.py",
         "addons/smart_construction_core/views/core/payment_request_views.xml",
     ), (
         "verify.approval.contract_closure.orm",
@@ -3861,13 +3845,6 @@ RULES = (
         "verify.unified_page_contract.v2.action",
         "verify.unified_page_contract.v2.status",
         "verify.unified_page_contract.v2.runtime",
-    )),
-    Rule((
-        "addons/smart_core/core/workflow_contract_injection.py",
-        "addons/smart_core/models/workflow_contract.py",
-        "addons/smart_core/tests/test_workflow_contract_platform.py",
-    ), (
-        "verify.workflow_contract.platform.orm",
     )),
     Rule((
         "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
@@ -4176,11 +4153,6 @@ RULES = (
     ), (
         "verify.execute_button.authority.unit",
         "verify.approval.contract_closure.orm",
-    )),
-    Rule((
-        "scripts/audit/workflow_state_inventory.py",
-    ), (
-        "verify.workflow_action_semantics.guard",
     )),
     # The relation acceptance runner owns the placeholder classification used
     # by its public-control assertion; changing it requires the real journey.

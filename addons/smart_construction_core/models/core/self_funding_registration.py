@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
+from ..support.state_guard import readiness_blocker, raise_guard
 from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_compare
 
@@ -9,8 +11,23 @@ _SELF_FUNDING_AUTHORITY_TOKEN = object()
 class ScSelfFundingRegistration(models.Model):
     _name = "sc.self.funding.registration"
     _description = "自筹垫付/退回办理"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.company.contractor.responsibility.context.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.company.contractor.responsibility.context.mixin"]
     _order = "document_date desc, id desc"
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "project_id", "partner_id", "document_date", "amount", "finance_identity_state", "company_id", "funding_type", "source_origin", "attachment_ids", "payment_account_name", "partner_account_name"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "confirmed"):
+                blocker = readiness_blocker(record._check_done_ready, "SELF_FUNDING_NOT_READY")
+            record.submit_action_guidance = blocking_action_guidance("action_confirm", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            record.finish_action_guidance = blocking_action_guidance("action_done", blocker)
 
     name = fields.Char(string="单据号", required=True, default="新建", copy=False)
     source_origin = fields.Selection(
@@ -241,7 +258,7 @@ class ScSelfFundingRegistration(models.Model):
         if self.source_origin != "manual":
             return
         if not self.attachment_ids:
-            raise UserError(_("请上传自筹办理附件，作为公司与承包人资金责任的办理依据。"))
+            raise_guard("SELF_FUNDING_ATTACHMENT_REQUIRED", self.display_name, _("办理自筹资金"), reasons=[_("请上传自筹办理附件，作为公司与承包人资金责任的办理依据。")])
         if not self.payment_account_name:
             raise UserError(_("请填写公司账户/户名。"))
         if not self.partner_account_name:

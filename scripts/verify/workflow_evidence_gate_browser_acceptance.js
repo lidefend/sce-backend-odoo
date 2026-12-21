@@ -27,7 +27,6 @@ const TARGET_BUTTON_LABEL = process.env.TARGET_BUTTON_LABEL || TARGET_BUTTON_PAT
 const FORBIDDEN_BUTTON_PATTERN = process.env.FORBIDDEN_BUTTON_PATTERN || '';
 const UNIQUE_BUTTON_PATTERN = process.env.UNIQUE_BUTTON_PATTERN || '';
 const EXPECT_EVIDENCE_BLOCK = process.env.EXPECT_EVIDENCE_BLOCK !== '0';
-const EXPECT_WORKFLOW_CONTRACT = process.env.EXPECT_WORKFLOW_CONTRACT !== '0';
 const CLICK_BUTTON_PATTERN = process.env.CLICK_BUTTON_PATTERN || '';
 const EXPECT_EXECUTE_METHOD = process.env.EXPECT_EXECUTE_METHOD || '';
 const WORKFLOW_BUTTON_LABELS = (process.env.WORKFLOW_BUTTON_LABELS || '提交审批,审批通过,审批驳回,批准,完成,已付款,已收款,已登记,对账完成,开始执行,重置为草稿')
@@ -104,7 +103,8 @@ async function main() {
     try {
       const body = await response.json();
       const data = body && body.data && typeof body.data === 'object' ? body.data : {};
-      const workflow = data.workflowContract || null;
+      const actionRules = data.actionContract?.actionRuleList;
+      const buttonStatus = data.statusContract?.buttonStatus;
       const pageInfo = data.pageInfo && typeof data.pageInfo === 'object'
         ? data.pageInfo
         : {};
@@ -112,21 +112,15 @@ async function main() {
         status: response.status(),
         intent: body && body.meta ? body.meta.intent : '',
         source: body && body.meta ? body.meta.source_intent || body.meta.source_kind || '' : '',
-        model: data.model || pageInfo.model || (workflow && workflow.model) || '',
+        model: data.model || pageInfo.model || '',
         viewType: data.view_type || pageInfo.viewType || '',
-        recordId: data.record_id || pageInfo.recordId || pageInfo.record_id || (workflow && workflow.record_id) || '',
-        workflowModel: workflow && workflow.model || '',
-        workflowRecordId: workflow && workflow.record_id || '',
-        dataKeys: Object.keys(data).slice(0, 30),
-        hasDataWorkflowContract: Boolean(data.workflowContract),
-        hasWorkflowContract: Boolean(workflow),
-        evidenceCount: workflow && Array.isArray(workflow.evidenceGate) ? workflow.evidenceGate.length : 0,
-        evidenceReasonCodes: workflow && Array.isArray(workflow.evidenceGate)
-          ? workflow.evidenceGate.map((item) => item && (item.reasonCode || item.reason_code)).filter(Boolean)
-          : [],
-        availableActionKeys: workflow && Array.isArray(workflow.availableActions)
-          ? workflow.availableActions.map((item) => item && item.key).filter(Boolean)
-          : [],
+        recordId: data.record_id || pageInfo.recordId || data.dataContract?.mainData?.id || '',
+        hasNativeContracts: Array.isArray(actionRules) && Array.isArray(buttonStatus),
+        hasWorkflowContract: Boolean(data.workflowContract),
+        evidenceReasonCodes: (Array.isArray(actionRules) ? actionRules : [])
+          .filter((rule) => rule.disabled === true)
+          .map((rule) => rule.reasonCode)
+          .filter(Boolean),
       });
     } catch (_err) {
       intentResponses.push({ status: response.status(), parseError: true });
@@ -141,11 +135,8 @@ async function main() {
       waitUntil: 'domcontentloaded',
       timeout: 60000,
     });
-    if (EXPECT_EVIDENCE_BLOCK) {
-      await page.getByText('办理前置条件', { exact: false }).waitFor({ timeout: 60000 });
-      await page.getByText(EXPECTED_TEXT, { exact: false }).waitFor({ timeout: 60000 });
-    }
     const targetButtonRegex = new RegExp(TARGET_BUTTON_PATTERN);
+    await page.locator('button', { hasText: targetButtonRegex }).first().waitFor({ timeout: 60000 });
     const targetButtons = await page.locator('button', { hasText: targetButtonRegex }).evaluateAll((buttons) => (
       buttons.map((button) => ({
         text: button.textContent.trim(),
@@ -213,38 +204,18 @@ async function main() {
         throw new Error(`workflow button missing blocked title: ${missingTitleButton.text}`);
       }
     }
-    const targetWorkflowResponses = intentResponses.filter((item) => (
-      item
-      && item.hasWorkflowContract
-      && (item.model === MODEL || item.workflowModel === MODEL)
-      && (
-        String(item.recordId || '') === String(RECORD_ID)
-        || String(item.workflowRecordId || '') === String(RECORD_ID)
-      )
+    const targetActionResponses = intentResponses.filter((item) => (
+      item && item.hasNativeContracts && item.model === MODEL && item.viewType === 'form'
+      && String(item.recordId || '') === String(RECORD_ID)
     ));
-    if (EXPECT_WORKFLOW_CONTRACT && !targetWorkflowResponses.length) {
-      const targetResponses = intentResponses.filter((item) => (
-        item
-        && item.model === MODEL
-        && (
-          String(item.recordId || '') === String(RECORD_ID)
-          || String(item.workflowRecordId || '') === String(RECORD_ID)
-        )
-      ));
-      throw new Error(
-        `target ui contract response missing workflowContract for ${MODEL}#${RECORD_ID}; `
-        + `targetResponses=${JSON.stringify(targetResponses.map((item) => ({
-          status: item.status,
-          intent: item.intent,
-          source: item.source,
-          viewType: item.viewType,
-          dataKeys: item.dataKeys,
-          rawV2Keys: item.rawV2Keys,
-        })))}`
-      );
+    if (!targetActionResponses.length) {
+      throw new Error(`target form missing native ActionContract or StatusContract for ${MODEL}#${RECORD_ID}`);
+    }
+    if (targetActionResponses.some((item) => item.hasWorkflowContract)) {
+      throw new Error(`target form contains retired workflowContract for ${MODEL}#${RECORD_ID}`);
     }
     const targetEvidenceReasonCodes = Array.from(new Set(
-      targetWorkflowResponses.flatMap((item) => Array.isArray(item.evidenceReasonCodes) ? item.evidenceReasonCodes : [])
+      targetActionResponses.flatMap((item) => item.evidenceReasonCodes)
     )).sort();
     const missingReasonCodes = EXPECTED_REASON_CODES.filter((code) => !targetEvidenceReasonCodes.includes(code));
     if (missingReasonCodes.length) {
@@ -333,7 +304,6 @@ async function main() {
       expectedReasonCodes: EXPECTED_REASON_CODES,
       targetEvidenceReasonCodes,
       expectEvidenceBlock: EXPECT_EVIDENCE_BLOCK,
-      expectWorkflowContract: EXPECT_WORKFLOW_CONTRACT,
       targetButtonPattern: TARGET_BUTTON_PATTERN,
       targetButtons,
       uniqueButtonPattern: UNIQUE_BUTTON_PATTERN,
@@ -346,7 +316,7 @@ async function main() {
       executeButtonRequest,
       executeButtonResponse,
       workflowButtons,
-      targetWorkflowResponses,
+      targetActionResponses,
       intentRequests,
       intentResponses,
       consoleErrors,

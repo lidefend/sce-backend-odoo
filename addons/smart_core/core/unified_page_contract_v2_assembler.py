@@ -5270,7 +5270,7 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
     The platform persistence action always targets record create/write. Its
     business meaning is:
 
-    - ``save_draft`` only when the owning form/workflow declaration explicitly
+    - ``save_draft`` only when the owning form declaration explicitly
       selects that purpose;
     - ``save`` for every other persisted form.
 
@@ -5290,7 +5290,6 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
         return contract
 
     runtime_governance = _dict(_dict(contract.get("runtimeContract")).get("governance"))
-    workflow = _dict(contract.get("workflowContract"))
     status_contract = _dict(contract.get("statusContract"))
     capabilities = _dict(_dict(status_contract.get("globalStatus")).get("effectiveRecordCapabilities"))
     if _dict(save_rule.get("target")).get("operation") == "write" and capabilities.get("write") is False:
@@ -5307,12 +5306,7 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
         ]
         return contract
 
-    runtime_form_governance = _dict(runtime_governance.get("form_governance"))
-    workflow_form_governance = _dict(workflow.get("form_governance"))
-    form_governance = {
-        **workflow_form_governance,
-        **runtime_form_governance,
-    }
+    form_governance = _dict(runtime_governance.get("form_governance"))
     declared_purpose = _text(form_governance.get("primary_action_purpose"))
     declared_label = _text(form_governance.get("primary_action_label"))
     if declared_purpose and not action_semantics_purpose_is_declared(
@@ -5786,84 +5780,6 @@ def declared_action_meaning(semantics: Any) -> tuple[str, ...]:
     )
 
 
-def project_workflow_action_semantics(contract: dict[str, Any]) -> dict[str, Any]:
-    """Bind each declared purpose to the native occurrence that declares the method.
-
-    A business owner declares, per available action, both the purpose
-    (`action_semantics`) and the Odoo method that purpose belongs to (`method`).
-    The native occurrence declares the same method in `button.name`.  Binding the
-    two is a projection: it carries a declaration onto the rule the Web consumes.
-
-    The platform never derives a purpose here.  A method no authority declared
-    keeps no semantics, and a genuine disagreement is marked `{"conflict": true}`
-    so the consumer sees the ambiguity instead of a guess.  A purpose the platform
-    itself declared (`record.save`) is never overwritten.
-    """
-    workflow = _dict(contract.get("workflowContract"))
-    declared: dict[str, dict[str, Any]] = {}
-    declared_inputs: dict[str, dict[str, Any]] = {}
-    ambiguous: set[str] = set()
-    for row in _list(workflow.get("availableActions")) + _list(workflow.get("actions")):
-        if not isinstance(row, dict):
-            continue
-        method = _text(row.get("method") or row.get("method_name"))
-        input_contract = _declared_action_input_contract(row)
-        if method and input_contract:
-            current_input = declared_inputs.get(method)
-            declared_inputs[method] = (
-                input_contract
-                if current_input is None
-                else _merge_declared_action_inputs(current_input, input_contract)
-            )
-        semantics = declared_action_semantics(
-            row.get("action_semantics") or row.get("actionSemantics")
-        )
-        if not method or not semantics:
-            continue
-        current = declared.get(method)
-        if current is None:
-            declared[method] = semantics
-        elif declared_action_meaning(current) != declared_action_meaning(semantics):
-            ambiguous.add(method)
-    if not declared and not ambiguous and not declared_inputs:
-        return reconcile_form_persistence_action(contract)
-    action_contract = _dict(contract.get("actionContract"))
-    rules = _list(action_contract.get("actionRuleList"))
-    if not isinstance(rules, list):
-        return contract
-    for rule in rules:
-        if not isinstance(rule, dict):
-            continue
-        existing = rule.get("actionSemantics")
-        # Platform persistence keeps the purpose the platform declared for it.
-        if _dict(existing).get("executor") == "record.save":
-            continue
-        button = _dict(rule.get("button"))
-        if _text(button.get("type"), "object").lower() != "object":
-            continue
-        method = _action_rule_declared_method(rule)
-        if not method:
-            continue
-        if method in ambiguous:
-            rule["actionSemantics"] = {"conflict": True}
-            input_contract = declared_inputs.get(method)
-            if input_contract:
-                _bind_declared_action_input_contract(rule, input_contract)
-            continue
-        semantics = declared.get(method)
-        if semantics:
-            declared_meaning = declared_action_meaning(semantics)
-            if existing is None:
-                rule["actionSemantics"] = deepcopy(semantics)
-            elif _dict(existing).get("conflict") is not True and declared_action_meaning(existing) != declared_meaning:
-                rule["actionSemantics"] = {"conflict": True}
-        input_contract = declared_inputs.get(method)
-        if input_contract:
-            _bind_declared_action_input_contract(rule, input_contract)
-    reconcile_form_persistence_action(contract)
-    return contract
-
-
 def _declared_action_input_contract(row: dict[str, Any]) -> dict[str, Any]:
     required_params = [
         _text(item)
@@ -5871,60 +5787,51 @@ def _declared_action_input_contract(row: dict[str, Any]) -> dict[str, Any]:
         if _text(item)
     ]
     presentation = _dict(row.get("presentation"))
-    requires_reason = (
-        row.get("requires_reason") is True
-        or row.get("requiresReason") is True
-        or presentation.get("requires_reason") is True
-        or presentation.get("requiresReason") is True
-        or "reason" in required_params
-    )
+    reason_flags = {
+        source[key]
+        for source in (row, presentation)
+        for key in ("requires_reason", "requiresReason")
+        if isinstance(source.get(key), bool)
+    }
+    if "reason" in required_params:
+        reason_flags.add(True)
+    if len(reason_flags) > 1:
+        raise ValueError("NATIVE_ACTION_INPUT_CONFLICT:requires_reason")
+    requires_reason = next(iter(reason_flags), None)
     if requires_reason and "reason" not in required_params:
         required_params.append("reason")
     reason_input = _dict(presentation.get("reason_input") or presentation.get("reasonInput"))
-    if not required_params and not requires_reason and not reason_input:
-        return {}
+    submission_requirements = _list(presentation.get("submission_requirements"))
     return {
-        "required_params": sorted(set(required_params)),
-        "requires_reason": requires_reason,
+        **({"required_params": sorted(set(required_params))} if required_params else {}),
+        **({"requires_reason": requires_reason} if requires_reason is not None else {}),
         **({"reason_input": deepcopy(reason_input)} if reason_input else {}),
+        **({"submission_requirements": deepcopy(submission_requirements)} if submission_requirements else {}),
     }
 
 
 def _merge_declared_action_inputs(current: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
-    current_input = _dict(current.get("reason_input"))
-    incoming_input = _dict(incoming.get("reason_input"))
-    reason_input = (
-        deepcopy(current_input)
-        if current_input and current_input == incoming_input
-        else {}
-    )
-    required_params = sorted(set(_list(current.get("required_params"))) | set(_list(incoming.get("required_params"))))
-    if current.get("requires_reason") is True or incoming.get("requires_reason") is True:
-        if "reason" not in required_params:
-            required_params.append("reason")
-        required_params = sorted(set(required_params))
-    return {
-        "required_params": required_params,
-        "requires_reason": current.get("requires_reason") is True or incoming.get("requires_reason") is True,
-        **({"reason_input": reason_input} if reason_input else {}),
-    }
+    merged = deepcopy(current)
+    for key, value in incoming.items():
+        if key in merged and merged[key] != value:
+            raise ValueError(f"NATIVE_ACTION_INPUT_CONFLICT:{key}")
+        merged[key] = deepcopy(value)
+    return merged
 
 
 def _bind_declared_action_input_contract(rule: dict[str, Any], declaration: dict[str, Any]) -> None:
-    required_params = sorted(
-        set(_list(rule.get("required_params")) or _list(rule.get("requiredParams")))
-        | set(_list(declaration.get("required_params")))
-    )
+    required_params = _list(declaration.get("required_params"))
     if required_params:
-        rule["required_params"] = required_params
-    if declaration.get("requires_reason") is True:
-        rule["requires_reason"] = True
-        presentation = deepcopy(_dict(rule.get("presentation")))
-        presentation["requires_reason"] = True
-        reason_input = _dict(declaration.get("reason_input"))
-        if reason_input:
-            presentation["reason_input"] = deepcopy(reason_input)
-        rule["presentation"] = presentation
+        rule["required_params"] = list(required_params)
+    presentation_fields = {
+        key: deepcopy(declaration[key])
+        for key in ("requires_reason", "reason_input", "submission_requirements")
+        if key in declaration
+    }
+    if presentation_fields:
+        rule["presentation"] = {**_dict(rule.get("presentation")), **presentation_fields}
+    if "requires_reason" in declaration:
+        rule["requires_reason"] = declaration["requires_reason"]
 
 
 def _action_backend_identity(rule: dict[str, Any]) -> str:
@@ -6394,6 +6301,10 @@ def _merge_action_rules_by_backend_identity(contract: dict[str, Any]) -> None:
             }
         if not _dict(current.get("refreshPolicy")) and _dict(row.get("refreshPolicy")):
             current["refreshPolicy"] = deepcopy(row.get("refreshPolicy"))
+        declared_inputs = _merge_declared_action_inputs(
+            _declared_action_input_contract(current),
+            _declared_action_input_contract(row),
+        )
         native_guidance = _dict(current.get("presentation")).get("action_guidance")
         incoming_guidance = _dict(row.get("presentation")).get("action_guidance")
         if native_guidance is not None and incoming_guidance is not None and native_guidance != incoming_guidance:
@@ -6411,6 +6322,7 @@ def _merge_action_rules_by_backend_identity(contract: dict[str, Any]) -> None:
             current["presentationPriority"] = _action_presentation_priority(row)
         elif not _dict(current.get("presentation")) and _dict(row.get("presentation")):
             current["presentation"] = deepcopy(row.get("presentation"))
+        _bind_declared_action_input_contract(current, declared_inputs)
         if declared_guidance is not None:
             current.setdefault("presentation", {})["action_guidance"] = deepcopy(declared_guidance)
         if not _text(current.get("reasonCode")) and _text(row.get("reasonCode")):
@@ -6692,116 +6604,6 @@ def _enforce_single_effective_primary_action(contract: dict[str, Any]) -> None:
     }
 
 
-def _tighten_workflow_action_denials(contract: dict[str, Any]) -> None:
-    """Carry explicit same-record workflow vetoes after native visibility resolves.
-
-    Visibility and authorization are separate authorities. An available-action
-    denial may only narrow executability; catalog absence or enabled=True cannot
-    grant it. The original workflow retains its user-facing explanation.
-    """
-    workflow = _dict(contract.get("workflowContract"))
-    model = _text(_dict(contract.get("pageInfo")).get("model"))
-    record_id = _dict(_dict(contract.get("dataContract")).get("mainData")).get("id")
-    if (not model or type(record_id) is not int or record_id <= 0
-            or _text(workflow.get("model")) != model
-            or type(workflow.get("record_id")) is not int or workflow["record_id"] != record_id):
-        return
-
-    def matches_record(target: Any, method: str) -> bool:
-        target = _dict(target)
-        return (not target.get("model") or _text(target.get("model")) == model) and (
-            target.get("id") is None or type(target.get("id")) is int and target["id"] == record_id
-        ) and (not target.get("method") or _text(target.get("method")) == method)
-
-    denied = {}
-    advisories = {}
-    for available in _list(workflow.get("availableActions")):
-        if not isinstance(available, dict):
-            continue
-        method = _text(available.get("method") or available.get("method_name"))
-        explicit_deny = available.get("enabled") is False or available.get("allowed") is False or available.get("disabled") is True
-        if method and explicit_deny and matches_record(available.get("target"), method):
-            denied.setdefault(method, available)
-        presentation = _dict(available.get("presentation"))
-        if method and matches_record(available.get("target"), method) and presentation.get("requires_confirmation") is True:
-            message = _text(presentation.get("warning_message"))
-            if not message:
-                raise ValueError("ACTION_CONFIRMATION_MESSAGE_REQUIRED")
-            advisories.setdefault(method, []).append(message)
-    if not denied and not advisories:
-        return
-    status_contract = _dict(contract.get("statusContract"))
-    statuses = _list(status_contract.get("buttonStatus"))
-    for rule in _list(_dict(contract.get("actionContract")).get("actionRuleList")):
-        if not isinstance(rule, dict) or _dict(rule.get("actionSemantics")).get("executor") == "record.save":
-            continue
-        if _text(_dict(rule.get("button")).get("type")).lower() != "object":
-            continue
-        method = _action_rule_declared_method(rule)
-        if method in advisories and matches_record(rule.get("target"), method):
-            presentation = dict(_dict(rule.get("presentation")))
-            messages = [presentation.get("warning_message"), *advisories[method]]
-            presentation.update(requires_confirmation=True,
-                                warning_message="\n".join(dict.fromkeys(message for message in messages if message)))
-            rule["presentation"] = presentation
-        declaration = denied.get(method)
-        if not declaration or not matches_record(rule.get("target"), method):
-            continue
-        authorization_denied = (
-            declaration.get("authorization_allowed") is False
-            or declaration.get("authorizationAllowed") is False
-        )
-        authorization_allowed = declaration.get(
-            "authorization_allowed",
-            declaration.get("authorizationAllowed"),
-        )
-        identity = _text(rule.get("backendIdentity"))
-        btn_id = "btn." + _text(rule.get("actionKey"))
-        matches = [status for status in statuses if isinstance(status, dict) and (
-            bool(identity) and _text(status.get("backendIdentity")) == identity
-            or not status.get("backendIdentity") and status.get("btnId") == btn_id
-        )]
-        if not matches:
-            status = {"btnId": btn_id}
-            if identity:
-                status["backendIdentity"] = identity
-            statuses.append(status)
-            matches = [status]
-        reason = _text(declaration.get("reason_code") or declaration.get("reasonCode"), "WORKFLOW_ACTION_NOT_AVAILABLE")
-        was_denied = rule.get("allowed") is False or rule.get("enabled") is False or rule.get("disabled") is True
-        if not was_denied or _text(rule.get("reasonCode")) in {"", "OK", "ACTION_NOT_ALLOWED", reason}:
-            rule["reasonCode"] = reason
-            message = _text(
-                declaration.get("blocked_message")
-                or declaration.get("reason_message")
-                or declaration.get("reasonMessage")
-            )
-            if message:
-                rule["reasonMessage"] = message
-            else:
-                rule.pop("reasonMessage", None)
-        rule.update({"allowed": False, "enabled": False, "disabled": True})
-        if authorization_denied:
-            rule["authorizationAllowed"] = False
-            rule["entitlementEvaluated"] = True
-        else:
-            if isinstance(authorization_allowed, bool):
-                rule["authorizationAllowed"] = authorization_allowed
-                rule["entitlementEvaluated"] = True
-            rule["businessAvailable"] = False
-        for status in matches:
-            if status.get("disabled") is not True or _text(status.get("reasonCode")) in {"", "OK", "ACTION_NOT_ALLOWED", _text(rule.get("reasonCode"))}:
-                status["reasonCode"] = rule.get("reasonCode") or reason
-                if rule.get("reasonMessage"):
-                    status["reasonMessage"] = rule["reasonMessage"]
-                else:
-                    status.pop("reasonMessage", None)
-            status["disabled"] = True
-    status_contract["buttonStatus"] = statuses
-    contract["statusContract"] = status_contract
-    _enforce_action_authorization_visibility(contract)
-
-
 def _enforce_action_authorization_visibility(contract: dict[str, Any]) -> None:
     """Actor denial hides the action; business-state denial may stay visible."""
     statuses = _list(_dict(contract.get("statusContract")).get("buttonStatus"))
@@ -6876,6 +6678,10 @@ def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id:
         button_type = _text(button.get("type") or button.get("buttonType"), "object").lower()
         runtime_business = runtime_business_by_button.get((button_type, button_name)) if button_name else None
         if runtime_business is not None and runtime_business is not row:
+            _bind_declared_action_input_contract(row, _merge_declared_action_inputs(
+                _declared_action_input_contract(row),
+                _declared_action_input_contract(runtime_business),
+            ))
             for field_name in (
                 "businessAvailable", "authorizationAllowed", "entitlementEvaluated",
                 "allowed", "enabled", "disabled",
@@ -7011,7 +6817,6 @@ def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id:
                     status.pop("reasonCode", None)
     status_contract["buttonStatus"] = statuses
     contract["statusContract"] = status_contract
-    _tighten_workflow_action_denials(contract)
     _enforce_single_effective_primary_action(contract)
     _enforce_action_authorization_visibility(contract)
 

@@ -83,7 +83,7 @@ class TestScenarioDirectInitialization(
         self.assertTrue({READONLY_NAVIGATION, BUSINESS_ACTIONS} <= checked,
                         "installation must include explicit readonly access and parameterized business operations")
 
-    def _assert_workbench_native_lifecycle(self):
+    def _assert_native_fact_lifecycle_form(self, item, menu, state, *, editable_field, expected_actions=None, user=None):
         from odoo.addons.smart_core.core.native_action_permission import (
             action_rule_allows_execution,
             action_status_allows_execution,
@@ -92,18 +92,63 @@ class TestScenarioDirectInitialization(
         from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
 
         matrix = ProductCapabilityContractFacts
-        menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
-        model = self.env["sc.workbench.item"]
-        expected_actions = {
+        item = item.with_user(user or self.env.ref("base.user_root"))
+        actor = item.env
+        expected_actions = expected_actions or {
             "draft": {"action_submit", "action_done", "action_cancel"},
             "in_progress": {"action_done", "action_cancel", "action_reset_draft"},
             "cancel": {"action_reset_draft"},
             "done": set(),
         }
         lifecycle_buttons = set().union(*expected_actions.values())
+        form = matrix._contract_for(
+            self, actor, menu.action, menu, "form", record_id=item.id, render_profile="edit",
+        )
+        self.assertNotIn("workflowContract", form)
+        self.assertEqual(form["dataContract"]["mainData"]["state"], state)
+        status = form["statusContract"]
+        global_status = status["globalStatus"]
+        editable = state in {"draft", "in_progress"}
+        self.assertNotIn("approvalPhase", global_status)
+        self.assertEqual(global_status["effectiveRecordCapabilities"]["write"], editable)
+        self.assertEqual(global_status["effectiveRenderProfile"], "edit" if editable else "readonly")
+        self.assertEqual(bool(matrix._assert_platform_persistence_alignment(
+            actor[item._name], form, render_profile="edit",
+        )), editable)
+        native_view = matrix._native_view(actor, menu.action, "form", record_id=item.id)
+        visible_buttons = {
+            row["name"] for row in matrix._native_buttons(native_view, actor=actor, record=item)
+        }
+        self.assertEqual(visible_buttons & lifecycle_buttons, expected_actions[state])
+        statusbar, = native_view._get_combined_arch().xpath("//field[@name='state'][@widget='statusbar']")
+        self.assertEqual(statusbar.get("statusbar_visible"), "draft,in_progress,done,cancel")
+        statuses = status["buttonStatus"]
+        rules = form["actionContract"]["actionRuleList"]
+        actionable = set()
+        for button in matrix._contract_buttons(form):
+            if button["name"] not in lifecycle_buttons:
+                continue
+            rule = button["rule"]
+            button_status = resolve_action_status(rule, statuses, action_rules=rules)
+            if button_status and action_status_allows_execution(button_status) and action_rule_allows_execution(rule):
+                actionable.add(button["name"])
+        self.assertEqual(actionable, expected_actions[state])
+        widget_key = f"field.{editable_field}"
+        field_states = [
+            row["readonly"] for row in status["widgetStatus"]
+            if row["widgetId"] == widget_key or row["widgetId"].startswith(f"{widget_key}.occ.")
+        ]
+        self.assertTrue(field_states, f"{editable_field} must have a form field status")
+        self.assertEqual(set(field_states), {not editable})
+
+    def _assert_workbench_native_lifecycle(self):
+        menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
+        model = self.env["sc.workbench.item"]
         with self.env.cr.savepoint() as workbench_fixture:
-            item = model.create({"name": "工作台事项生命周期验证", "fact_type": "my_todo"})
-            actor = item.with_user(self.env.ref("base.user_root")).env
+            values = {"name": "工作台事项生命周期验证", "fact_type": "my_todo"}
+            with self.assertRaisesRegex(UserError, "必须从草稿开始"):
+                model.with_context(default_state="done").create(values.copy())
+            item = model.create(values)
             for transition, state, denied in (
                 (None, "draft", item.action_reset_draft),
                 (item.action_submit, "in_progress", item.action_submit),
@@ -121,44 +166,7 @@ class TestScenarioDirectInitialization(
                     item.invalidate_recordset(["state"])
                     self.assertEqual(item.state, state)
 
-                form = matrix._contract_for(
-                    self, actor, menu.action, menu, "form", record_id=item.id, render_profile="edit",
-                )
-                self.assertNotIn("workflowContract", form)
-                self.assertEqual(form["dataContract"]["mainData"]["state"], state)
-                status = form["statusContract"]
-                global_status = status["globalStatus"]
-                editable = state in {"draft", "in_progress"}
-                self.assertNotIn("approvalPhase", global_status)
-                self.assertEqual(global_status["effectiveRecordCapabilities"]["write"], editable)
-                self.assertEqual(global_status["effectiveRenderProfile"], "edit" if editable else "readonly")
-                self.assertEqual(bool(matrix._assert_platform_persistence_alignment(
-                    actor[model._name], form, render_profile="edit",
-                )), editable)
-                native_view = matrix._native_view(actor, menu.action, "form", record_id=item.id)
-                visible_buttons = {
-                    row["name"] for row in matrix._native_buttons(native_view, actor=actor, record=item)
-                }
-                self.assertEqual(visible_buttons & lifecycle_buttons, expected_actions[state])
-                statusbar, = native_view._get_combined_arch().xpath("//field[@name='state'][@widget='statusbar']")
-                self.assertEqual(statusbar.get("statusbar_visible"), "draft,in_progress,done,cancel")
-                statuses = status["buttonStatus"]
-                rules = form["actionContract"]["actionRuleList"]
-                actionable = set()
-                for button in matrix._contract_buttons(form):
-                    if button["name"] not in lifecycle_buttons:
-                        continue
-                    rule = button["rule"]
-                    button_status = resolve_action_status(rule, statuses, action_rules=rules)
-                    if button_status and action_status_allows_execution(button_status) and action_rule_allows_execution(rule):
-                        actionable.add(button["name"])
-                self.assertEqual(actionable, expected_actions[state])
-                name_states = [
-                    row["readonly"] for row in status["widgetStatus"]
-                    if row["widgetId"] == "field.name" or row["widgetId"].startswith("field.name.occ.")
-                ]
-                self.assertTrue(name_states, "工作台事项名称必须有字段状态")
-                self.assertEqual(set(name_states), {not editable})
+                self._assert_native_fact_lifecycle_form(item, menu, state, editable_field="name")
                 if state == "cancel":
                     with self.assertRaisesRegex(UserError, "须重置为草稿"), self.env.cr.savepoint():
                         item.write({"name": "不能修改"})
@@ -188,6 +196,652 @@ class TestScenarioDirectInitialization(
             workbench_fixture.rollback()
         self.assertFalse((item | alternate).exists())
 
+    def _assert_document_admin_native_lifecycle(self):
+        model = self.env["sc.document.admin.document"]
+        with self.env.cr.savepoint() as document_fixture:
+            records = model.browse()
+            for menu_xmlid, editable_field, facts in (
+                ("menu_sc_certificate_registration", "certificate_no", {
+                    "fact_type": "certificate_registration", "certificate_name": "证照验证",
+                    "certificate_no": "FACT-CERT", "holder_name": "资料验证企业",
+                    "issue_date": "2026-01-01", "valid_until": "2027-01-01",
+                }),
+                ("menu_sc_product_policy_document_v1", "policy_version", {
+                    "fact_type": "policy_document", "document_title": "制度验证",
+                    "policy_version": "V1", "policy_effective_date": "2026-01-01",
+                    "policy_expiry_date": "2027-01-01",
+                }),
+            ):
+                menu = self.env.ref(f"smart_construction_core.{menu_xmlid}")
+                with self.assertRaisesRegex(UserError, "必须从草稿开始"):
+                    model.create({"name": "不能直接完成的资料证照", **facts, "state": "done"})
+                item = model.create({"name": "资料证照原生办理验证", **facts})
+                self.assertEqual(item.company_id, self.env.company)
+                records |= item
+                for operation, state in (
+                    (None, "draft"), (item.action_submit, "in_progress"),
+                    (item.action_cancel, "cancel"), (item.action_reset_draft, "draft"),
+                    (item.action_done, "done"),
+                ):
+                    if operation:
+                        operation()
+                    item.invalidate_recordset(["state"])
+                    self.assertEqual(item.state, state)
+                    self._assert_native_fact_lifecycle_form(item, menu, state, editable_field=editable_field)
+                    if state == "cancel":
+                        with self.assertRaisesRegex(UserError, "不能修改内容"), self.env.cr.savepoint():
+                            item.write({"state": "draft", editable_field: "不能同时修改"})
+                        self.assertEqual(item.state, "cancel")
+                        with self.assertRaisesRegex(UserError, "当前状态不允许此操作"), self.env.cr.savepoint():
+                            item.action_done()
+
+                with self.assertRaisesRegex(UserError, "当前状态不允许此操作"), self.env.cr.savepoint():
+                    item.action_reset_draft()
+                with self.assertRaisesRegex(UserError, "不能修改内容"), self.env.cr.savepoint():
+                    item.write({editable_field: "不能修改"})
+                self.assertEqual(item[editable_field], facts[editable_field])
+                item.action_archive()
+                self.assertFalse(item.active)
+                item.action_unarchive()
+                self.assertTrue(item.active)
+                self.assertEqual(item.state, "done")
+
+            records |= self._assert_document_admin_state_requirements(model)
+            document_fixture.rollback()
+        self.assertFalse(records.exists())
+
+    def _assert_document_admin_state_requirements(self, model):
+        certificate = {
+            "fact_type": "certificate_registration",
+            "certificate_name": "证照校验",
+            "certificate_no": "FACT-CERT-VALID",
+            "holder_name": "资料验证企业",
+            "issue_date": "2026-01-01",
+            "valid_until": "2027-01-01",
+        }
+        policy = {
+            "fact_type": "policy_document",
+            "document_title": "制度校验",
+            "policy_effective_date": "2026-01-01",
+            "policy_expiry_date": "2027-01-01",
+        }
+        records = model.browse()
+        for good_values, invalid_values, error in (
+            (policy, {"policy_expiry_date": "2025-01-01"}, "制度生效日期"),
+            (certificate, {"valid_until": "2025-01-01"}, "发证日期"),
+            (certificate, {"certificate_no": False}, "证照编号"),
+        ):
+            with self.subTest(requirement=error):
+                corrected_values = {field: good_values[field] for field in invalid_values}
+                checked_fields = ["state", "description", *invalid_values]
+                item = model.create({"name": "资料证照状态校验", **good_values, **invalid_values})
+                records |= item
+                original = item.read(checked_fields)
+                for state, action in (("in_progress", item.action_submit), ("done", item.action_done)):
+                    with self.subTest(target=state):
+                        # Keep the assertion outside any test savepoint to verify model rollback.
+                        with self.assertRaisesRegex(ValidationError, error):
+                            action()
+                        with self.assertRaisesRegex(ValidationError, error):
+                            item.write({"state": state})
+                        item.invalidate_recordset(checked_fields)
+                        self.assertEqual(item.read(checked_fields), original)
+
+                item.write({**corrected_values, "state": "in_progress"})
+                self.assertEqual(item.state, "in_progress")
+                valid_progress = item.read(checked_fields)
+                with self.assertRaisesRegex(ValidationError, error):
+                    item.write({**invalid_values, "state": "done", "description": "不得保留"})
+                item.invalidate_recordset(checked_fields)
+                self.assertEqual(item.read(checked_fields), valid_progress)
+                item.write({"state": "done"})
+                self.assertEqual(item.state, "done")
+
+                draft = model.create({"name": "资料证照组合写入校验", **good_values})
+                records |= draft
+                valid_draft = draft.read(checked_fields)
+                with self.assertRaisesRegex(ValidationError, error):
+                    draft.write({**invalid_values, "state": "in_progress", "description": "不得保留"})
+                draft.invalidate_recordset(checked_fields)
+                self.assertEqual(draft.read(checked_fields), valid_draft)
+                draft.write(invalid_values)
+                draft.write({**corrected_values, "state": "done"})
+                self.assertEqual(draft.state, "done")
+        return records
+
+    def _assert_unpublished_native_fact_forms(self):
+        from lxml import etree
+        from odoo.tools.safe_eval import safe_eval
+        from types import SimpleNamespace
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        expected = {
+            "draft": {"action_submit", "action_done", "action_cancel"},
+            "in_progress": {"action_done", "action_cancel", "action_reset_draft"},
+            "cancel": {"action_reset_draft"},
+            "done": set(),
+        }
+        observed_views = set()
+        with self.env.cr.savepoint() as fixture:
+            department = self.env["hr.department"].create({"name": "行政办理验证"})
+            for model_name, view_xmlid, facts, field in (
+                ("sc.dashboard.cockpit.fact", "view_sc_dashboard_cockpit_fact_form",
+                 {"fact_type": "fund_cockpit", "metric_value": 25}, "metric_value"),
+                ("sc.office.admin.document", "view_sc_office_admin_document_form", {
+                    "fact_type": "leave_request", "department_id": department.id,
+                    "leave_type": "annual", "start_datetime": "2026-01-01 08:00:00",
+                    "end_datetime": "2026-01-02 08:00:00",
+                }, "start_datetime"),
+                ("sc.office.admin.document", "view_sc_office_admin_document_form", {
+                    "fact_type": "seal_use", "department_id": department.id,
+                    "seal_type": "company", "use_purpose": "归档验证", "use_date": "2026-01-01",
+                }, "use_purpose"),
+            ):
+                model = self.env[model_name]
+                item = model.create({"name": "原生办理验证", **facts})
+                view_id = self.env.ref(f"smart_construction_core.{view_xmlid}").id
+                native = model.get_view(view_id=view_id, view_type="form")
+                root = etree.fromstring(native["arch"].encode())
+                view = SimpleNamespace(_get_combined_arch=lambda: root)
+                effective_id = int(native.get("id") or native.get("view_id") or 0)
+                self.assertEqual(effective_id, view_id)
+                observed_views.add(effective_id)
+                statusbar, = root.xpath("//field[@name='state'][@widget='statusbar']")
+                self.assertEqual(statusbar.get("statusbar_visible"), "draft,in_progress,done,cancel")
+                field_node, = root.xpath(f"//field[@name='{field}']")
+                for transition, state in (
+                    (None, "draft"), (item.action_submit, "in_progress"),
+                    (item.action_cancel, "cancel"), (item.action_reset_draft, "draft"),
+                    (item.action_done, "done"),
+                ):
+                    if transition:
+                        transition()
+                    item.invalidate_recordset(["state"])
+                    self.assertEqual(item.state, state)
+                    self.assertEqual(
+                        {button["name"] for button in ProductCapabilityContractFacts._native_buttons(view, record=item)},
+                        expected[state],
+                    )
+                    self.assertEqual(item._sc_can_save_form(), state in ("draft", "in_progress"))
+                    self.assertEqual(safe_eval(field_node.get("readonly"), {"state": state}), not item._sc_can_save_form())
+                    if state == "cancel":
+                        with self.assertRaisesRegex(UserError, "不能修改内容"), self.env.cr.savepoint():
+                            item.write({"name": "不能修改"})
+                with self.assertRaisesRegex(UserError, "当前状态不允许此操作"), self.env.cr.savepoint():
+                    item.action_reset_draft()
+                item.action_archive()
+                item.action_unarchive()
+                self.assertTrue(item.active)
+                self.assertEqual(item.state, "done")
+                if item.fact_type == "seal_use":
+                    self.assertEqual(item.use_date, item.seal_use_date)
+                    self.assertEqual(item.use_purpose, item.seal_text)
+
+            invalid = self.env["sc.office.admin.document"].create({
+                "name": "请假日期反例", "fact_type": "leave_request", "department_id": department.id,
+                "leave_type": "annual", "start_datetime": "2026-01-02 08:00:00",
+                "end_datetime": "2026-01-01 08:00:00",
+            })
+            with self.assertRaisesRegex(ValidationError, "请假开始时间"):
+                invalid.write({"state": "done"})
+            self.assertEqual(invalid.state, "draft")
+            seal = self.env["sc.office.admin.document"].create({
+                "name": "用印日期反例", "fact_type": "seal_use", "department_id": department.id,
+                "seal_type": "company", "seal_text": "用印字段同步", "seal_use_date": "2026-01-02",
+            })
+            with self.assertRaisesRegex(ValidationError, "印章归还日期"):
+                seal.write({"seal_return_date": "2026-01-01", "state": "done"})
+            self.assertFalse(seal.return_date)
+            self.assertEqual(seal.state, "draft")
+            seal.write({"return_date": "2026-01-02", "state": "done"})
+            self.assertEqual(seal.return_date, seal.seal_return_date)
+            self.assertEqual(seal.state, "done")
+            fixture.rollback()
+        return observed_views
+
+    def _assert_payroll_native_lifecycle(self):
+        from .business_case import BusinessTransactionCase
+
+        model = self.env["sc.hr.payroll.document"]
+        menu = self.env.ref("smart_construction_core.menu_sc_product_social_fund_v1")
+        expected = {
+            "draft": {"action_submit", "action_cancel"},
+            "in_progress": {"action_done", "action_cancel"},
+            "cancel": {"action_reset_draft"},
+            "done": set(),
+        }
+        with self.env.cr.savepoint() as fixture:
+            company = self.env["res.company"].create({"name": "薪酬原生办理测试企业"})
+            BusinessTransactionCase.register_business_company(company, tenant_key="native-payroll-workflow")
+            def company_user(login, *capabilities):
+                return self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": login,
+                    "login": login,
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, company.ids)],
+                    "groups_id": [(6, 0, [
+                        self.env.ref("base.group_user").id,
+                        *(self.env.ref(f"smart_construction_core.{key}").id for key in capabilities),
+                    ])],
+                })
+
+            actor = company_user("native-payroll-contributions", "group_sc_cap_config_admin")
+            contributions = model.with_user(actor).with_context(allowed_company_ids=company.ids)
+            values = {
+                "name": "公积金原生办理验证", "fact_type": "provident_fund_registration",
+                "provident_fund_base": 2000, "company_amount": 100, "individual_amount": 100,
+            }
+            with self.assertRaisesRegex(UserError, "必须从草稿开始"):
+                contributions.create({**values, "state": "done"})
+            item = contributions.create(values)
+            with self.assertRaisesRegex(UserError, "只有办理中"):
+                item.action_done()
+            with self.assertRaisesRegex(UserError, "正式办理动作"):
+                item.write({"state": "in_progress"})
+            for transition, state in (
+                (None, "draft"), (item.action_submit, "in_progress"),
+                (item.action_cancel, "cancel"), (item.action_reset_draft, "draft"),
+                (item.action_submit, "in_progress"), (item.action_done, "done"),
+            ):
+                if transition:
+                    transition()
+                item.invalidate_recordset(["state"])
+                self.assertEqual(item.state, state)
+                if state == "in_progress":
+                    with self.assertRaisesRegex(UserError, "只有已取消"):
+                        item.action_reset_draft()
+                self._assert_native_fact_lifecycle_form(
+                    item, menu, state, editable_field="name", expected_actions=expected, user=actor,
+                )
+                if state in ("cancel", "done"):
+                    with self.assertRaisesRegex(UserError, "不能修改内容"):
+                        item.write({"company_amount": 999})
+                    self.assertEqual(item.company_amount, 100)
+                    item.write({"active": False})
+                    self.assertFalse(item.active)
+                    item.write({"active": True})
+                    self.assertTrue(item.active)
+            self._assert_project_salary_payment(company, company_user)
+            fixture.rollback()
+        self.assertFalse(item.exists())
+
+    def _assert_project_salary_payment(self, company, company_user):
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        manager = company_user("native-payroll-manager", "group_sc_cap_project_manager")
+        member = company_user("native-payroll-member", "group_sc_cap_project_user", "group_sc_cap_business_initiator")
+        project = self.env["project.project"].with_context(allowed_company_ids=company.ids).create({
+            "name": "薪资核算与发放", "company_id": company.id, "user_id": manager.id,
+            "operation_strategy": "direct",
+        })
+        doc = self.env["sc.hr.payroll.document"].with_user(member).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            "fact_type": "salary_registration", "project_id": project.id, "employee_name": "示例人员",
+            "period_year": 2026, "period_month": 12, "gross_amount": 1200,
+            "deduction_amount": 200, "net_salary": 1000,
+        })
+        menu = self.env.ref("smart_construction_core.menu_sc_product_project_payroll_v1")
+        matrix = ProductCapabilityContractFacts
+
+        def native_buttons(record):
+            view = matrix._native_view(record.env, menu.action, "form", record_id=record.id)
+            return {
+                row["name"] for row in matrix._native_buttons(view, actor=record.env, record=record)
+            } & {"action_submit", "action_done", "action_cancel", "action_reset_draft"}
+
+        self.assertEqual(native_buttons(doc), {"action_submit", "action_cancel"})
+        doc.action_submit()
+        self.assertEqual(native_buttons(doc), set())
+        with self.assertRaises(UserError):
+            doc.action_cancel()
+        managed = doc.with_user(manager)
+        self.assertEqual(native_buttons(managed), {"action_done", "action_cancel"})
+        managed.action_done()
+        self.assertFalse(managed._sc_can_save_form())
+        self.assertEqual(native_buttons(managed), set())
+
+        payment = managed.env["sc.hr.salary.payment"].create({
+            "payroll_document_id": managed.id, "payment_amount": 600,
+        })
+        payment.action_submit()
+        payment.action_confirm()
+        self.assertEqual(managed.state, "done")
+        self.assertEqual((managed.paid_amount, managed.unpaid_amount, managed.payment_state), (600, 400, "partial"))
+
+    def _assert_native_draft_creation(self, model, values, target):
+        with self.assertRaisesRegex(UserError, "必须从草稿开始"), self.env.cr.savepoint():
+            model.create([values, {**values, "state": target}])
+        with self.assertRaisesRegex(UserError, "必须从草稿开始"), self.env.cr.savepoint():
+            model.with_context(default_state=target).create(values.copy())
+
+    def _assert_native_issue_and_fund_operations(self):
+        from lxml import etree
+        from types import SimpleNamespace
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        native_views = set()
+
+        def buttons(record, xmlid, *, check_statusbar_readonly=True):
+            view = self.env.ref(f"smart_construction_core.{xmlid}")
+            effective = record.get_view(view_id=view.id, view_type="form")
+            root = etree.fromstring(effective["arch"].encode())
+            self.assertEqual(int(effective.get("id") or effective.get("view_id") or 0), view.id)
+            native_views.add(view.id)
+            native = SimpleNamespace(_get_combined_arch=lambda: root)
+            statusbar, = root.xpath("//field[@name='state'][@widget='statusbar']")
+            if check_statusbar_readonly:
+                self.assertEqual(statusbar.get("readonly"), "1")
+            return {
+                row["name"] for row in ProductCapabilityContractFacts._native_buttons(native, record=record)
+            }
+
+        for model_name, xmlid, draft_methods, terminal, terminal_methods in (
+            ("sc.plan.version", "view_sc_plan_version_form", {"action_submit"}, "approved", set()),
+            ("sc.attendance.checkin", "view_sc_attendance_checkin_form",
+             {"action_submit", "action_cancel"}, "confirmed", set()),
+        ):
+            model = self.env[model_name]
+            draft = model.new({"state": "draft"})
+            finished = model.new({"state": terminal})
+            self.assertTrue(draft._sc_can_save_form())
+            self.assertFalse(finished._sc_can_save_form())
+            for record, expected in ((draft, draft_methods), (finished, terminal_methods)):
+                self.assertEqual(buttons(record, xmlid, check_statusbar_readonly=False), expected)
+
+        for model_name, view, terminal in (
+            ("construction.contract", "view_construction_contract_form", "closed"),
+            ("sc.financing.loan", "view_sc_financing_loan_form", "done"),
+            ("sc.self.funding.registration", "view_sc_self_funding_registration_form", "done"),
+            ("sc.settlement.adjustment", "view_sc_settlement_adjustment_form", "confirmed"),
+            ("sc.treasury.reconciliation", "view_sc_treasury_reconciliation_form", "reconciled"),
+        ):
+            model = self.env[model_name]
+            self.assertIn("action_confirm", buttons(model.new({"state": "draft"}), view))
+            self.assertNotIn("action_confirm", buttons(model.new({"state": terminal}), view))
+
+        event = self.env["sc.contract.event"]
+        for state, expected in (
+            ("draft", {"action_submit", "action_cancel"}),
+            ("rejected", {"action_submit", "action_cancel"}),
+            ("approved", {"action_done"}),
+            ("done", set()),
+        ):
+            record = event.new({"state": state})
+            self.assertEqual(buttons(record, "view_sc_contract_event_form"), expected)
+            self.assertEqual(record._sc_can_save_form(), state in ("draft", "rejected"))
+
+        task = self.env["project.task"]
+        extension = self.env.ref("smart_construction_core.view_task_form_sc_state")
+        effective = task.get_view(view_id=extension.inherit_id.id, view_type="form")
+        root = etree.fromstring(effective["arch"].encode())
+        statusbar, = root.xpath("//header/field[@name='sc_state'][@widget='statusbar']")
+        self.assertEqual(statusbar.get("readonly"), "1")
+        native_statusbars = root.xpath("//header/field[starts-with(@widget, 'statusbar')]")
+        self.assertEqual(native_statusbars[0].get("name"), "sc_state")
+        lifecycle = {"action_prepare_task", "action_start_task", "action_mark_done"}
+        for node in root.xpath("//button"):
+            if node.get("name") not in lifecycle:
+                node.getparent().remove(node)
+        native = SimpleNamespace(_get_combined_arch=lambda: root)
+        for state, names in (
+            ("draft", {"action_prepare_task"}), ("ready", {"action_start_task"}),
+            ("in_progress", {"action_mark_done"}), ("done", set()), ("cancelled", set()),
+        ):
+            record = task.new({"sc_state": state})
+            self.assertEqual({row["name"] for row in ProductCapabilityContractFacts._native_buttons(native, record=record)}, names)
+            self.assertEqual(record._sc_can_save_form(), state == "draft")
+        native_views.add(extension.id)
+
+        legacy = self.env["sc.workflow.instance"]
+        self.assertFalse(legacy._legacy_runtime_enabled())
+        for state in ("draft", "running"):
+            instance = legacy.new({"state": state})
+            self.assertEqual(buttons(instance, "view_sc_workflow_instance_form"), {"action_cancel"})
+
+        with self.env.cr.savepoint() as fixture:
+            project = self.env["project.project"].create({
+                "name": "现场整改与资金验证", "company_id": self.env.company.id, "operation_strategy": "direct",
+            })
+            for kind in ("quality", "safety"):
+                model = self.env[f"sc.{kind}.issue"]
+                values = {"name": "发现问题", "project_id": project.id, "location": "现场"}
+                self._assert_native_draft_creation(model, values, "closed")
+                issue = model.create(values)
+                view = f"view_sc_{kind}_issue_form"
+                self.assertEqual(buttons(issue, view), {"action_submit", "action_cancel"})
+                with self.assertRaisesRegex(UserError, "正式办理动作"):
+                    issue.write({"state": "closed"})
+                issue.action_submit()
+                self.assertEqual(buttons(issue, view), {"action_cancel"})
+                self.env[f"sc.{kind}.rectification"].create({"issue_id": issue.id, "result": "整改已登记"})
+                self.assertEqual(issue.state, "rectifying")
+                self.assertEqual(buttons(issue, view), {"action_cancel", "action_request_recheck"})
+                issue.action_request_recheck()
+                self.assertEqual(buttons(issue, view), {"action_cancel"})
+                self.assertFalse(issue._sc_can_save_form())
+                self.env[f"sc.{kind}.recheck"].create({"issue_id": issue.id, "result": "failed"})
+                self.assertEqual(issue.state, "rectifying")
+                issue.action_request_recheck()
+                self.env[f"sc.{kind}.recheck"].create({"issue_id": issue.id, "result": "passed"})
+                self.assertEqual(issue.state, "closed")
+                self.assertTrue(issue.closed_date)
+                self.assertEqual(buttons(issue, view), set())
+                with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+                    issue.write({"location": "不能修改的现场"})
+                self.assertEqual(issue.location, "现场")
+
+            account = self.env["sc.fund.account"].create({"name": "资金账户验证"})
+            model = self.env["sc.fund.account.operation"]
+            values = {
+                "operation_type": "balance_adjustment", "fund_account_id": account.id,
+                "before_balance": 0, "after_balance": 250, "operation_reason": "余额对账",
+            }
+            self._assert_native_draft_creation(model, values, "done")
+            operation = model.create(values)
+            view = "view_sc_fund_account_operation_form"
+            self.assertEqual(buttons(operation, view), {"action_confirm", "action_cancel"})
+            operation.action_cancel()
+            self.assertEqual(buttons(operation, view), {"action_reset_draft"})
+            with self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                operation.write({"after_balance": 300})
+            operation.action_reset_draft()
+            with self.assertRaisesRegex(UserError, "正式办理动作"):
+                operation.write({"state": "done"})
+            operation.action_confirm()
+            self.assertEqual(buttons(operation, view), {"action_done", "action_cancel"})
+            with self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                operation.write({"operation_date": "2026-12-31"})
+            operation.action_done()
+            self.assertEqual(operation.state, "done")
+            self.assertFalse(operation._sc_can_save_form())
+            self.assertEqual(account.current_account_balance, 250)
+            self.assertEqual(account.balance_source_operation_id, operation)
+            self.assertEqual(buttons(operation, view), set())
+            for changes in (
+                {"after_balance": 300}, {"fund_account_id": False},
+                {"operation_type": "fund_daily_report"}, {"amount": 400}, {"before_balance": 99},
+            ):
+                with self.subTest(changes=changes), self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                    operation.write(changes)
+            operation.invalidate_recordset()
+            account.invalidate_recordset()
+            self.assertEqual(operation.after_balance, 250)
+            self.assertEqual(operation.fund_account_id, account)
+            self.assertEqual(account.current_account_balance, 250)
+            self.assertEqual(account.balance_source_operation_id, operation)
+
+            daily = model.create({
+                "operation_type": "fund_daily_report", "operation_reason": "资金日报对账",
+                "project_id": project.id, "fund_account_id": account.id,
+                "daily_income": 35, "daily_expense": 14,
+                "account_balance": 271, "bank_balance": 270,
+            })
+            daily.action_confirm()
+            daily.action_done()
+            ledger = self.env["sc.treasury.ledger"]
+            ledger_domain = [("source_model", "=", daily._name), ("source_res_id", "=", daily.id)]
+            entries = ledger.search(ledger_domain)
+            self.assertEqual(sorted((row.direction, row.amount) for row in entries), [("in", 35), ("out", 14)])
+            with self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                daily.write({"daily_income": 90, "account_balance": 300})
+            daily.invalidate_recordset()
+            account.invalidate_recordset()
+            entries.invalidate_recordset()
+            self.assertEqual(ledger.search(ledger_domain), entries)
+            self.assertEqual(sorted((row.direction, row.amount) for row in entries), [("in", 35), ("out", 14)])
+            self.assertEqual((daily.daily_income, daily.account_balance), (35, 271))
+            self.assertEqual(account.current_account_balance, 271)
+            self.assertEqual(account.balance_source_operation_id, daily)
+            self._assert_native_catalog_and_safety_forms(project, buttons)
+            fixture.rollback()
+        return native_views
+
+    def _assert_native_catalog_and_safety_forms(self, project, buttons):
+        for family in ("equipment", "labor", "subcontract"):
+            key = f"sc.{family}.price"
+            model = self.env[key]
+            name_field = {
+                "equipment": "equipment_name", "labor": "work_content", "subcontract": "work_scope",
+            }[family]
+            values = {name_field: "示例价格", "project_id": project.id, "unit_price": 20}
+            self._assert_native_draft_creation(model, values, "active")
+            price = model.create(values)
+            view = f"view_sc_{family}_price_form"
+            self.assertEqual(buttons(price, view), {"action_activate"})
+            with self.assertRaisesRegex(UserError, "正式办理动作"):
+                price.write({"state": "active"})
+            price.action_activate()
+            self.assertEqual(buttons(price, view), {"action_deactivate"})
+            price.action_deactivate()
+            self.assertEqual(buttons(price, view), {"action_reset_draft"})
+            with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+                price.write({"unit_price": 99})
+            self.assertEqual(price.unit_price, 20)
+            price.action_reset_draft()
+            self.assertEqual(price.state, "draft")
+
+        hazard_model = self.env["sc.hazard.source"]
+        values = {"name": "危险源示例", "project_id": project.id, "location": "现场"}
+        self._assert_native_draft_creation(hazard_model, values, "closed")
+        hazard = hazard_model.create(values)
+        view = "view_sc_hazard_source_form"
+        self.assertEqual(buttons(hazard, view), {"action_report"})
+        with self.assertRaisesRegex(UserError, "正式办理动作"):
+            hazard.write({"state": "closed"})
+        hazard.action_report()
+        self.assertEqual(buttons(hazard, view), {"action_control"})
+        hazard.action_control()
+        self.assertEqual(buttons(hazard, view), {"action_close"})
+        hazard.action_close()
+        self.assertEqual(buttons(hazard, view), set())
+        with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+            hazard.write({"location": "不能修改的现场"})
+
+        patrol_model = self.env["sc.safety.patrol.task"]
+        values = {"name": "安全巡检示例", "project_id": project.id, "planned_date": "2026-12-21"}
+        self._assert_native_draft_creation(patrol_model, values, "done")
+        patrol = patrol_model.create(values)
+        with self.assertRaisesRegex(UserError, "正式办理动作"):
+            patrol.write({"state": "done"})
+        view = "view_sc_safety_patrol_task_form"
+        self.assertEqual(buttons(patrol, view), {"action_plan", "action_cancel"})
+        patrol.action_cancel()
+        self.assertEqual(buttons(patrol, view), {"action_reset_draft"})
+        patrol.action_reset_draft()
+        patrol.action_plan()
+        self.assertEqual(buttons(patrol, view), {"action_done", "action_cancel"})
+        patrol.action_done()
+        self.assertEqual(buttons(patrol, view), set())
+        with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+            patrol.write({"pass_rate": 99})
+
+        wbs = self.env["construction.work.breakdown"].create({
+            "name": "进度计量验证结构", "code": "native-progress", "project_id": project.id,
+            "level_type": "work_package",
+        })
+        progress_model = self.env["project.progress.entry"]
+        values = {"project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 10}
+        self._assert_native_draft_creation(progress_model, values, "submitted")
+        progress = progress_model.create(values)
+        self.assertEqual(buttons(progress, "view_project_progress_entry_form"), {"action_submit_progress"})
+        with self.assertRaisesRegex(UserError, "PROGRESS_GUARD_DIRECT_STATE_WRITE"):
+            progress.write({"state": "submitted"})
+        progress.action_submit_progress()
+        self.assertEqual(progress.state, "submitted")
+        self.assertFalse(progress._sc_can_save_form())
+        self.assertEqual(buttons(progress, "view_project_progress_entry_form"), set())
+
+    def _assert_approval_uses_actual_tier_review(self):
+        from .business_case import BusinessTransactionCase
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        with self.env.cr.savepoint() as fixture:
+            company = self.env["res.company"].create({"name": "企业审批原生办理验证"})
+            BusinessTransactionCase.register_business_company(company, tenant_key="native-approval-workflow")
+            project_group = self.env.ref("smart_construction_core.group_sc_cap_project_manager")
+            safety_group = self.env.ref("smart_construction_core.group_sc_cap_safety_manager")
+            internal_group = self.env.ref("base.group_user")
+
+            def actor(login, groups):
+                return self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": login, "login": login, "company_id": company.id,
+                    "company_ids": [(6, 0, company.ids)], "groups_id": [(6, 0, groups.ids)],
+                })
+
+            author = actor("native-approval-author", internal_group | safety_group)
+            reviewer = actor("native-approval-reviewer", internal_group | safety_group | project_group)
+            project = self.env["project.project"].with_context(allowed_company_ids=company.ids).create({
+                "name": "审批方案验证", "user_id": reviewer.id, "company_id": company.id,
+                "operation_strategy": "direct",
+            })
+            self.env["sc.approval.policy"].with_company(company).create({
+                "name": "安全方案项目审批", "code": "test-native-safety-review", "target_model": "sc.safety.plan",
+                "approval_required": True, "mode": "single", "company_id": company.id,
+                "step_ids": [(0, 0, {
+                    "name": "项目经理审批", "approval_scope_key": "project_manager",
+                    "approve_group_id": project_group.id,
+                })],
+            })
+            model = self.env["sc.safety.plan"].with_user(author).with_context(allowed_company_ids=company.ids)
+            plan = model.create({"name": "安全方案", "project_id": project.id, "description": "验证审批实际办理"})
+            self.assertTrue(plan.sc_approval_form_editable)
+            plan.action_submit()
+            self.assertEqual(plan.state, "submitted")
+            self.assertTrue(plan.review_ids)
+            self.assertFalse(plan.sc_approval_form_editable)
+            self.assertFalse(plan.can_review)
+            assigned = plan.with_user(reviewer)
+            self.assertTrue(assigned.can_review)
+            matrix = ProductCapabilityContractFacts
+            menu = self.env.ref("smart_construction_core.menu_sc_safety_plan_v2")
+            for record, expected in ((plan, False), (assigned, True)):
+                native = matrix._native_view(record.env, menu.action, "form", record_id=record.id)
+                visible = {row["name"] for row in matrix._native_buttons(native, actor=record.env, record=record)}
+                self.assertEqual(visible & {"validate_tier", "reject_tier"},
+                                 {"validate_tier", "reject_tier"} if expected else set())
+            assigned.validate_tier()
+            self.assertEqual(assigned.validation_status, "validated")
+            self.assertEqual(assigned.state, "approved")
+            self.assertFalse(assigned.sc_approval_form_editable)
+            fixture.rollback()
+
+    def _assert_payment_reject_action_inputs(self):
+        from .test_approval_contract_closure import TestApprovalContractClosure
+
+        with self.env.cr.savepoint() as fixture:
+            company = self.env["res.company"].create({"name": "付款审批输入验证"})
+            TestApprovalContractClosure.register_business_company(company, tenant_key="payment-reject-input")
+            case = TestApprovalContractClosure(
+                "test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
+            )
+            case.env = self.env["payment.request"].with_company(company).with_context(
+                allowed_company_ids=company.ids,
+            ).env
+            case._prepare_approval_fixture(case)
+            case.test_payment_reject_consumes_the_declared_reason_before_and_at_execution()
+            fixture.rollback()
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -203,12 +857,18 @@ class TestScenarioDirectInitialization(
         )
 
         self._assert_workbench_native_lifecycle()
+        self._assert_document_admin_native_lifecycle()
+        verified_native_views = self._assert_unpublished_native_fact_forms()
+        self._assert_payroll_native_lifecycle()
+        self._assert_approval_uses_actual_tier_review()
+        self._assert_payment_reject_action_inputs()
+        verified_native_views.update(self._assert_native_issue_and_fund_operations())
 
         configuration_scope = json.loads(
             os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"
         )
         if configuration_scope is not None:
-            self.assert_scoped_configuration_facts(configuration_scope)
+            self.assert_scoped_configuration_facts(configuration_scope, verified_native_views=verified_native_views)
         analysis = None
         analysis_required = (
             configuration_scope is None
@@ -1631,7 +2291,7 @@ class TestScenarioDirectInitialization(
         from time import perf_counter_ns
         from odoo.addons.smart_core.core import (
             draft_feedback, unified_page_contract_v2_assembler, unified_page_contract_v2_modifier_dependencies,
-            unified_page_contract_v2_status, workflow_contract_injection,
+            unified_page_contract_v2_status,
         )
         from odoo.addons.smart_core.handlers import api_onchange, ui_contract_v2_authority, ui_contract_v2_projection
         from odoo.addons.smart_core.delivery import runtime_route_authority
@@ -1658,8 +2318,7 @@ class TestScenarioDirectInitialization(
             (draft_feedback, "_native_layout"),
             (unified_page_contract_v2_assembler, "_normalize_native_layout_nodes"),
             (unified_page_contract_v2_assembler, "_append_standard_form_save_action"),
-            (workflow_contract_injection, "inject_workflow_contract"),
-            (unified_page_contract_v2_assembler, "project_workflow_action_semantics"),
+            (unified_page_contract_v2_assembler, "reconcile_form_persistence_action"),
             (unified_page_contract_v2_status, "build_status_contract_v2"),
             (unified_page_contract_v2_modifier_dependencies, "hydrate_final_modifier_dependencies"),
             (unified_page_contract_v2_assembler, "hydrate_final_layout_modifier_status"),

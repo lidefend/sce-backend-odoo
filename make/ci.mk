@@ -366,16 +366,9 @@ verify.payment.approval_state_machine.unit: guard.prod.forbid
 
 .PHONY: verify.native_view.workflow_action_coverage
 verify.native_view.workflow_action_coverage: guard.prod.forbid verify.native_form.declarations.unit
-	@python3 -m py_compile scripts/verify/workflow_contract_profile_loader.py scripts/verify/native_view_workflow_action_coverage_guard.py
+	@python3 -m py_compile scripts/verify/native_view_workflow_action_coverage_guard.py
 	@python3 scripts/verify/native_view_workflow_action_coverage_guard.py
-	@PYTHONPATH=scripts/verify python3 scripts/verify/test_workflow_contract_profile_loader.py
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_native_view_workflow_action_coverage_guard.py
-
-.PHONY: verify.workflow_state_phase_coverage
-verify.workflow_state_phase_coverage: guard.prod.forbid
-	@python3 -m py_compile scripts/verify/workflow_state_phase_coverage_guard.py scripts/verify/test_workflow_state_phase_coverage_guard.py
-	@python3 scripts/verify/workflow_state_phase_coverage_guard.py
-	@PYTHONPATH=scripts/verify python3 scripts/verify/test_workflow_state_phase_coverage_guard.py
 
 .PHONY: verify.unified_page_contract.v2.data
 verify.unified_page_contract.v2.data: guard.prod.forbid
@@ -614,72 +607,11 @@ verify.unified_page_contract.v2.web_visual_acceptance.host: guard.prod.forbid
 verify.unified_page_contract.v2.web_form_shadow_browser.host: guard.prod.forbid
 	@node scripts/verify/web_contract_v2_form_shadow_browser_smoke.js
 
-.PHONY: audit.workflow_state.inventory
-audit.workflow_state.inventory: guard.prod.forbid
-	@mkdir -p "$$(dirname "$(WORKFLOW_CONTRACT_INVENTORY_OUT)")"
-	@$(RUN_ENV) DB_NAME="$${DB_NAME:-$(WORKFLOW_CONTRACT_DB_NAME)}" bash scripts/ops/odoo_shell_exec.sh < scripts/audit/workflow_state_inventory.py > "$(WORKFLOW_CONTRACT_INVENTORY_OUT)"
-
-# Action semantics completeness reads only source trees and runs its unit
-# tests in-process.  Keeping it as its own target lets the contract lanes
-# consume it without pulling in the container-backed inventory audit that
-# verify.workflow_contract.backend needs, so the guard can no longer exist
-# without any automatic lane calling it.
 .PHONY: verify.workflow_action_semantics.guard
 verify.workflow_action_semantics.guard: guard.prod.forbid
 	@python3 -m py_compile scripts/verify/workflow_action_semantics_completeness_guard.py
 	@python3 scripts/verify/workflow_action_semantics_completeness_guard.py
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_workflow_action_semantics_completeness_guard.py
-
-.PHONY: verify.workflow_contract.be_close_01 verify.workflow_contract.be_close_01.unit verify.workflow_contract.be_close_01.orm verify.workflow_contract.be_close_01.samples verify.workflow_contract.be_close_01.samples.capture
-verify.workflow_contract.be_close_01:
-	@$(MAKE) --no-print-directory verify.workflow_contract.be_close_01.unit
-	@$(MAKE) --no-print-directory verify.workflow_contract.be_close_01.orm
-	@$(MAKE) --no-print-directory verify.workflow_contract.be_close_01.samples.capture
-	@$(MAKE) --no-print-directory verify.workflow_contract.be_close_01.samples
-
-verify.workflow_contract.be_close_01.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/verify/be_close_01_workflow_contract_runtime_ids.py scripts/verify/be_close_01_workflow_contract_http_probe.py scripts/verify/test_be_close_01_workflow_contract_http_probe.py
-	@PYTHONPATH=scripts/verify python3 scripts/verify/test_be_close_01_workflow_contract_http_probe.py
-	@$(MAKE) --no-print-directory verify.unified_page_contract.v2.schema
-
-verify.workflow_contract.be_close_01.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=be_close_01_workflow_contract
-
-verify.workflow_contract.be_close_01.samples: guard.prod.forbid
-	@python3 scripts/verify/be_close_01_workflow_contract_http_probe.py --validate-only \
-	  .runtime/agent-runs/BE-CLOSE-01-WORKFLOW-CONTRACT-20261118/be_close_01_workflow_contract_samples_v1.json
-
-verify.workflow_contract.be_close_01.samples.capture: guard.prod.forbid
-	@test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}" || { echo "SC_ACCEPTANCE_FIXTURE_PASSWORD is required"; exit 2; }
-	@set -eu; \
-	reset_fixture() { \
-	  SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" \
-	  SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}" \
-	  $(MAKE) --no-print-directory acceptance.frontend.fixture \
-	    SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" \
-	    SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}"; \
-	}; \
-	trap 'status=$$?; if reset_fixture; then exit $$status; else echo "BE-CLOSE-01 fixture reset failed" >&2; exit 2; fi' EXIT; \
-	reset_fixture; \
-	$(MAKE) --no-print-directory backend.acceptance.up \
-	  SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)"; \
-	runtime_ids_log=".runtime/agent-runs/BE-CLOSE-01-WORKFLOW-CONTRACT-20261118/runtime_ids.log"; \
-	runtime_ids_json=".runtime/agent-runs/BE-CLOSE-01-WORKFLOW-CONTRACT-20261118/be_close_01_workflow_contract_runtime_ids_v1.json"; \
-	mkdir -p "$$(dirname "$$runtime_ids_json")"; \
-	SC_FRONTEND_RELEASE_CI_ENTRY=1 \
-	SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" \
-	  bash scripts/dev/frontend_acceptance_operation_entry.sh be-close-01-runtime-ids \
-	  > "$$runtime_ids_log"; \
-	runtime_ids="$$(sed -n 's/^BE_CLOSE_01_RUNTIME_IDS=//p' "$$runtime_ids_log" | tail -n 1)"; \
-	test -n "$$runtime_ids" || { cat "$$runtime_ids_log" >&2; echo "BE-CLOSE-01 runtime IDs missing" >&2; exit 2; }; \
-	printf '%s\n' "$$runtime_ids" | jq . > "$$runtime_ids_json"; \
-	SC_ACCEPTANCE_BE_CLOSE01_BASE_URL="http://127.0.0.1:18082" \
-	SC_ACCEPTANCE_BE_CLOSE01_EXPECTED_SHA="$$(git rev-parse HEAD)" \
-	SC_ACCEPTANCE_BE_CLOSE01_LOGIN="fixture_role_config_admin" \
-	SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}" \
-	SC_ACCEPTANCE_BE_CLOSE01_IDS="$$runtime_ids_json" \
-	SC_ACCEPTANCE_BE_CLOSE01_OUTPUT=".runtime/agent-runs/BE-CLOSE-01-WORKFLOW-CONTRACT-20261118/be_close_01_workflow_contract_samples_v1.json" \
-	  python3 scripts/verify/be_close_01_workflow_contract_http_probe.py
 
 # Workflow instance company ownership is a source-level fact: the instance
 # inherits the owning company from the business document, never from the workflow
@@ -757,19 +689,9 @@ verify.native_selection.reflection.guard: guard.prod.forbid
 	@PYTHONPATH=scripts/verify python3 scripts/verify/native_selection_declaration_guard.py
 
 .PHONY: verify.workflow_contract.backend
-verify.workflow_contract.backend: guard.prod.forbid audit.workflow_state.inventory verify.workflow_action_semantics.guard verify.workflow_instance.ownership_boundary
-	@python3 -m py_compile addons/smart_core/core/action_semantics_vocabulary.py addons/smart_core/core/workflow_contract_injection.py addons/smart_core/models/workflow_contract.py addons/smart_core/tests/test_workflow_contract_platform.py addons/smart_core/tests/test_workflow_contract_profile_registry.py addons/smart_construction_core/models/support/workflow_contract_service.py addons/smart_construction_core/tests/test_workflow_contract_backend.py addons/smart_construction_core/tests/test_user_feedback_business_views.py scripts/audit/workflow_state_inventory.py scripts/verify/workflow_inventory_profile_method_guard.py scripts/verify/workflow_contract_custom_coverage_guard.py scripts/verify/workflow_action_semantics_completeness_guard.py
-	@python3 scripts/verify/workflow_inventory_profile_method_guard.py
-	@python3 scripts/verify/workflow_contract_custom_coverage_guard.py
-	@python3 addons/smart_core/tests/test_workflow_contract_profile_registry.py
+verify.workflow_contract.backend: verify.native_view.workflow_action_coverage verify.workflow_action_semantics.guard verify.workflow_instance.ownership_boundary
 	@DOCS_MOUNT_HOST=./docs DOCS_MOUNT_CONT=/mnt/docs ADDONS_EXTERNAL_MOUNT=/mnt/addons_external/oca_server_ux DB_NAME="$${DB_NAME:-$(WORKFLOW_CONTRACT_DB_NAME)}" MODULE=smart_construction_core TEST_TAGS='/smart_construction_core:TestWorkflowContractBackend' bash scripts/test/test_safe.sh
 	@DOCS_MOUNT_HOST=./docs DOCS_MOUNT_CONT=/mnt/docs ADDONS_EXTERNAL_MOUNT=/mnt/addons_external/oca_server_ux DB_NAME="$${DB_NAME:-$(WORKFLOW_CONTRACT_DB_NAME)}" MODULE=smart_construction_core TEST_TAGS='/smart_construction_core:TestUserFeedbackBusinessViews.test_deduction_registration_action_creates_deduction_bill_lines' bash scripts/test/test_safe.sh
-
-.PHONY: verify.workflow_contract.platform.orm
-verify.workflow_contract.platform.orm: guard.prod.forbid
-	@LOCAL_TEST_TEMPLATE_MODULE=smart_core \
-	  $(MAKE) --no-print-directory local.test.test \
-	  MODULE=smart_core TEST_TAGS=/smart_core:TestWorkflowContractPlatform
 
 .PHONY: verify.workflow_contract.browser.syntax
 verify.workflow_contract.browser.syntax: guard.prod.forbid
@@ -801,13 +723,13 @@ verify.workflow_contract.frontend: verify.contract.page_v1_zero_residue.guard ve
 verify.workflow_contract: verify.workflow_contract.backend verify.workflow_contract.frontend verify.workflow_contract.browser.host
 
 .PHONY: verify.unified_page_contract.v2
-verify.unified_page_contract.v2: verify.contract.page_v1_zero_residue.guard verify.unified_page_contract.v2.guard_inventory verify.unified_page_contract.v2.schema verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.status verify.unified_page_contract.v2.action verify.native_view.workflow_action_coverage verify.workflow_state_phase_coverage verify.workflow_action_semantics.guard verify.unified_page_contract.v2.data verify.unified_page_contract.v2.runtime verify.unified_page_contract.v2.client verify.unified_page_contract.v2.intent verify.unified_page_contract.v2.web_consumer verify.unified_page_contract.v2.web_architecture verify.unified_page_contract.v2.stable_projection verify.unified_page_contract.v2.frontend_static
+verify.unified_page_contract.v2: verify.contract.page_v1_zero_residue.guard verify.unified_page_contract.v2.guard_inventory verify.unified_page_contract.v2.schema verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.status verify.unified_page_contract.v2.action verify.native_view.workflow_action_coverage verify.workflow_action_semantics.guard verify.unified_page_contract.v2.data verify.unified_page_contract.v2.runtime verify.unified_page_contract.v2.client verify.unified_page_contract.v2.intent verify.unified_page_contract.v2.web_consumer verify.unified_page_contract.v2.web_architecture verify.unified_page_contract.v2.stable_projection verify.unified_page_contract.v2.frontend_static
 
 # The professional backend lane verifies every contract carrier and frontend
 # policy projection without duplicating the install/typecheck/build authority of
 # frontend_release_gate.
 .PHONY: verify.unified_page_contract.v2.professional_backend
-verify.unified_page_contract.v2.professional_backend: verify.contract.page_v1_zero_residue.guard verify.unified_page_contract.v2.guard_inventory verify.unified_page_contract.v2.schema verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.status verify.unified_page_contract.v2.action verify.native_view.workflow_action_coverage verify.workflow_state_phase_coverage verify.workflow_action_semantics.guard verify.unified_page_contract.v2.data verify.unified_page_contract.v2.runtime verify.unified_page_contract.v2.client verify.unified_page_contract.v2.intent verify.unified_page_contract.v2.web_consumer verify.unified_page_contract.v2.web_architecture verify.unified_page_contract.v2.stable_projection
+verify.unified_page_contract.v2.professional_backend: verify.contract.page_v1_zero_residue.guard verify.unified_page_contract.v2.guard_inventory verify.unified_page_contract.v2.schema verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.status verify.unified_page_contract.v2.action verify.native_view.workflow_action_coverage verify.workflow_action_semantics.guard verify.unified_page_contract.v2.data verify.unified_page_contract.v2.runtime verify.unified_page_contract.v2.client verify.unified_page_contract.v2.intent verify.unified_page_contract.v2.web_consumer verify.unified_page_contract.v2.web_architecture verify.unified_page_contract.v2.stable_projection
 
 .PHONY: verify.unified_page_contract.lite.api_onchange_interface verify.unified_page_contract.lite.api_onchange_intent.container verify.unified_page_contract.lite.startup_negative.container verify.unified_page_contract.lite.load_contract_negative.container verify.unified_page_contract.lite.load_contract_preview_interface verify.unified_page_contract.lite.load_contract_preview_intent.container verify.unified_page_contract.lite.load_contract_preview_matrix.container verify.unified_page_contract.lite.frontend_runtime_negative verify.unified_page_contract.lite.frontend_pilot_implementation verify.unified_page_contract.lite.frontend_pilot_browser.host verify.unified_page_contract.lite.all_tree_browser.host verify.unified_page_contract.lite.all_tree_legacy_browser.host verify.unified_page_contract.lite.all_tree_matrix_browser.host verify.unified_page_contract.lite.all_tree_acceptance_browser.host verify.unified_page_contract.lite.api_onchange_live_scope.container verify.unified_page_contract.lite.load_contract_live_scope.container verify.unified_page_contract.lite.runtime_scope_closure verify.unified_page_contract.lite.phase1_closure verify.unified_page_contract.lite.phase2_candidate_plan verify.unified_page_contract.lite.phase2_load_contract_gate verify.unified_page_contract.lite.phase3_ui_contract_risk verify.unified_page_contract.lite.frontend_pilot_readiness verify.unified_page_contract.lite.contract_freeze_v2_0 verify.unified_page_contract.lite.mainline_absorption verify.unified_page_contract.lite.rollout_switch verify.unified_page_contract.lite.mainline_readiness verify.unified_page_contract.lite.terminal_client_parity verify.unified_page_contract.lite.terminal_coverage_matrix verify.unified_page_contract.lite.terminal_consumer_boundary verify.unified_page_contract.lite.wx_mini_renderer_input_pilot.host verify.unified_page_contract.lite.harmony_h5_renderer_input_pilot.host verify.unified_page_contract.lite.wx_mini_ui_renderer_pilot.host verify.unified_page_contract.lite.harmony_h5_ui_renderer_pilot.host verify.unified_page_contract.lite.wx_mini_page_integration_pilot.host verify.unified_page_contract.lite.harmony_h5_page_integration_pilot.host verify.unified_page_contract.lite.wx_mini_runtime_mount_pilot.host verify.unified_page_contract.lite.harmony_h5_runtime_mount_pilot.host verify.unified_page_contract.lite.wx_mini_compile_pilot.host verify.unified_page_contract.lite.wx_mini_real_compile_pilot.host verify.unified_page_contract.lite.wx_mini_runtime_acceptance_pilot.host verify.unified_page_contract.lite.wx_mini_device_acceptance_pilot.host verify.unified_page_contract.lite.harmony_h5_compile_pilot.host verify.unified_page_contract.lite.harmony_h5_runtime_acceptance_pilot.host verify.unified_page_contract.lite.harmony_h5_device_acceptance_pilot.host verify.unified_page_contract.lite
 verify.unified_page_contract.lite.api_onchange_interface: guard.prod.forbid

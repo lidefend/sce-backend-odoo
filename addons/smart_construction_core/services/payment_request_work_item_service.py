@@ -92,8 +92,6 @@ class PaymentRequestWorkItemService:
             return list(self._allowed_actions_cache[cache_key])
         rows = []
         for spec in self._action_specs:
-            if str(record.state or "") not in set(spec.get("allowed_states") or []):
-                continue
             try:
                 action = self._action_handler._action_entry(
                     record, spec, include_handoff=False, executable_only=True,

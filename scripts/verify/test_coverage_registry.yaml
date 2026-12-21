@@ -168,15 +168,6 @@ entries:
   gate: 'make:verify.baseline.readiness :: baseline_readiness $(MAKE) --no-print-directory local.dev.test'
   reason: Governed on-demand readiness entry; manual execution evidence is in PRODUCT-ITERATION-V2-20261020,
     not recurring CI coverage.
-- group: be_close_01_workflow_contract
-  kind: odoo_tag
-  status: on-demand
-  owner: construction-product
-  dispose: class-selected
-  gate: 'make:verify.workflow_contract.be_close_01 :: be_close_01_workflow_contract'
-  reason: Selected by the complete BE-CLOSE-01 contract gate together with its schema/probe unit and authenticated
-    final-API sample capture. The tag is intentionally scoped to payment and project lifecycle; the broader
-    workflow_contract_backend group remains separate.
 - group: boq_version
   kind: odoo_tag
   status: unwired
@@ -2002,14 +1993,6 @@ entries:
   gate: 'make:verify.workflow_contract.backend :: /TestWorkflowContractBackend (class selection)'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
-- group: workflow_contract_platform
-  kind: odoo_tag
-  status: on-demand
-  owner: platform-team
-  dispose: class-selected
-  gate: 'make:verify.workflow_contract.platform.orm :: /smart_core:TestWorkflowContractPlatform'
-  reason: 'Added by #996 and executed by the dedicated smart_core test-class entry; the ordinary module
-    suite remains additive, while test-file and selector changes now require the registry audit.'
 - group: workspace_processing_feedback
   kind: odoo_tag
   status: on-demand

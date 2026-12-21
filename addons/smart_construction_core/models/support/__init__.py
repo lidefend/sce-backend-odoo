@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from . import approval_reviewer_guard
 from . import base_dictionary
 from . import delete_guard_mixin
 from . import project_dictionary
@@ -28,14 +29,12 @@ from . import res_config_settings
 from . import tier_definition_ext
 from . import sc_workflow
 from . import approval_policy
-from . import approval_reviewer_guard
 from . import approval_configuration_diagnostic
 from . import approval_scope
 from . import enterprise_initialization_diagnosis
 from . import sc_data_validator
 from . import operating_metrics
 from . import state_machine
-from . import workflow_contract_service
 from . import state_guard
 from . import signup_throttle
 from . import project_stage_requirements

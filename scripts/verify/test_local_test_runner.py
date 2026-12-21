@@ -291,6 +291,16 @@ class LocalTestRunnerTest(unittest.TestCase):
             ],
         )
 
+    def test_large_scope_roundtrips_without_changing_receipt_identity(self):
+        raw = json.dumps({"arch": "有效视图" * 40000})
+        name = 'SC_CONFIGURATION_FACT_SCOPE'
+        with patch.dict(runner.os.environ, {name: raw}):
+            packed = runner.selected_test_scope_environment()[0].split("=", 1)[1]
+            expected = runner.test_scope_receipt_values()
+        self.assertLess(len(packed), 64 * 1024)
+        with patch.dict(runner.os.environ, {name: packed}):
+            self.assertEqual(runner.test_scope_receipt_values(), expected)
+
     def test_exact_contract_scopes_are_recorded_with_one_identity(self):
         scopes = {
             'SC_CONFIGURATION_FACT_SCOPE': '{"b":2,"a":1}',

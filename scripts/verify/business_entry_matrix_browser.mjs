@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { visibleNativeObjectActions } from './business_entry_native_contract.mjs';
 import { matrixLoginUrl } from './business_entry_matrix_model.mjs';
 // Declaration-driven product-surface acceptance for the formal business entry
 // matrix (docs/product/frontend_business_entry_acceptance_v1.csv).
@@ -280,7 +281,10 @@ function attachCapture(page, state) {
             scope: String(rule.targetScope || ''),
             target: rule.target && typeof rule.target === 'object' ? rule.target : {},
           })),
-        workflow: (data && data.workflowContract) || null,
+        nativeObjectMethods: visibleNativeObjectActions({
+          actionRules, buttonStatus: data?.statusContract?.buttonStatus || [],
+        }, actionRules.map((rule) => rule.button?.name))
+          .filter((action) => action.enabled).map((action) => action.method),
         layoutContract: (data && data.layoutContract) || {},
       });
     } catch { /* unparseable envelope is ignored, not trusted */ }
@@ -515,9 +519,7 @@ function runtimeFailureDiagnostics(state, contractBaseline, responseBaseline) {
       main_data_keys: row.mainDataKeys,
       global_status: row.globalStatus,
       row_rules: row.rowRules,
-      workflow_action_count: row.workflow && Array.isArray(row.workflow.availableActions)
-        ? row.workflow.availableActions.length
-        : 0,
+      workflow_action_count: row.nativeObjectMethods.length,
     })),
     response_failures: state.responseFailures.slice(responseBaseline).slice(-8),
   };
@@ -849,9 +851,7 @@ function applyRecordContract(record, contract, behaviour, sessionCompany, entryK
   const companyId = Number(contract.mainData.company_id || 0) || null;
   record.record_id = Number(contract.mainData.id);
   record.record_company_id = companyId;
-  record.workflow_actions = contract.workflow && Array.isArray(contract.workflow.availableActions)
-    ? contract.workflow.availableActions.map((action) => String((action && action.key) || '')).filter(Boolean)
-    : null;
+  record.workflow_actions = contract.nativeObjectMethods;
   if (sessionCompany && companyId && companyId !== sessionCompany) {
     fail(`${entryKey}: record company ${companyId} != session company ${sessionCompany}`);
   }

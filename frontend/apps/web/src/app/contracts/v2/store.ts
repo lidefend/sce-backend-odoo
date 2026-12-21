@@ -170,11 +170,6 @@ export function resolveContractV2SearchContract(store: ContractV2NormalizedStore
   return asDict(store.snapshot.searchContract);
 }
 
-export function resolveContractV2WorkflowContract(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
-  if (!store) return {};
-  return asDict(store.snapshot.workflowContract);
-}
-
 export function resolveContractV2Collaboration(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
   if (!store) return {};
   return asDict(store.snapshot.runtimeContract.collaboration);

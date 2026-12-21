@@ -2558,8 +2558,11 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
         collaboration = (contract.get("runtimeContract") or {}).get("collaboration") or {}
         self.assertTrue((collaboration.get("attachments") or {}).get("enabled"))
         self.assertTrue((collaboration.get("chatter") or {}).get("enabled"))
-        workflow = contract.get("workflowContract") or {}
-        self.assertTrue((workflow.get("statusbar") or {}).get("states"))
+        self.assertNotIn("workflowContract", contract)
+        self.assertTrue(any(
+            node.get("widget") == "statusbar" or (node.get("attributes") or {}).get("widget") == "statusbar"
+            for node in native_field_nodes["state"]
+        ), native_field_nodes["state"])
 
         draft_request = self._request()
         edit_result = UiContractV2Handler(

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from ..support.state_guard import require_draft_creation
 
 
 _SAFETY_APPROVAL_STATE_TOKEN = object()
@@ -9,7 +10,7 @@ _SAFETY_APPROVAL_STATE_TOKEN = object()
 class ScSafetyPlan(models.Model):
     _name = "sc.safety.plan"
     _description = "安全施工方案"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -111,7 +112,7 @@ class ScSafetyPlan(models.Model):
 class ScSafetyDisclosure(models.Model):
     _name = "sc.safety.disclosure"
     _description = "安全交底"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -236,6 +237,9 @@ class ScRiskItem(models.Model):
     bottom_line = fields.Boolean(string="底线风险")
 
 
+_HAZARD_TRANSITION = object()
+
+
 class ScHazardSource(models.Model):
     _name = "sc.hazard.source"
     _description = "危险源"
@@ -259,12 +263,40 @@ class ScHazardSource(models.Model):
     legacy_fact_id = fields.Integer(string="来源通用记录ID", index=True)
     legacy_fact_type = fields.Char(string="来源业务类型", index=True)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
+        return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state != "closed"
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_hazard_transition") is not _HAZARD_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("危险源状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "project_id", "risk_item_id", "location", "coordinate", "valid_from",
+            "valid_to", "owner_id", "reporter_id", "control_status", "attachment_ids",
+            "description", "legacy_fact_model", "legacy_fact_id", "legacy_fact_type",
+        }
+        if business_fields.intersection(vals) and any(not record._sc_can_save_form() for record in self):
+            raise UserError(_("单据已结束，不能修改业务内容。"))
+        return super().write(vals)
+
+    def _write_lifecycle_state(self, vals):
+        return self.with_context(sc_hazard_transition=_HAZARD_TRANSITION).write(vals)
+
     def action_report(self):
         for hazard in self:
             if hazard.state != "draft":
                 raise UserError(_("只有草稿状态的危险源可以上报。"))
             hazard._check_business_anchor(require_period=True)
-        self.write({"state": "reported"})
+        self._write_lifecycle_state({"state": "reported"})
         return True
 
     def action_control(self):
@@ -272,14 +304,14 @@ class ScHazardSource(models.Model):
             if hazard.state != "reported":
                 raise UserError(_("只有已上报状态的危险源可以标记管控。"))
             hazard._check_business_anchor(require_period=True)
-        self.write({"state": "controlled", "control_status": "controlled"})
+        self._write_lifecycle_state({"state": "controlled", "control_status": "controlled"})
         return True
 
     def action_close(self):
         for hazard in self:
             if hazard.state != "controlled":
                 raise UserError(_("只有已管控状态的危险源可以关闭。"))
-        self.write({"state": "closed", "control_status": "controlled"})
+        self._write_lifecycle_state({"state": "closed", "control_status": "controlled"})
         return True
 
     def _check_business_anchor(self, require_period=False):
@@ -288,6 +320,9 @@ class ScHazardSource(models.Model):
                 raise UserError(_("危险源上报前必须维护位置或说明。"))
             if require_period and hazard.valid_from and hazard.valid_to and hazard.valid_from > hazard.valid_to:
                 raise UserError(_("危险源有效期开始日期不能晚于结束日期。"))
+
+
+_SAFETY_ISSUE_STATE_TRANSITION = object()
 
 
 class ScSafetyIssue(models.Model):
@@ -331,6 +366,7 @@ class ScSafetyIssue(models.Model):
         tracking=True,
     )
     rectification_ids = fields.One2many("sc.safety.rectification", "issue_id", string="整改记录")
+    has_rectification = fields.Boolean(compute="_compute_has_rectification")
     recheck_ids = fields.One2many("sc.safety.recheck", "issue_id", string="复验记录")
     photo_batch_ids = fields.One2many("sc.site.photo.batch", "safety_issue_id", string="照片批次")
     legacy_fact_model = fields.Char(string="来源通用模型", index=True)
@@ -349,13 +385,51 @@ class ScSafetyIssue(models.Model):
                 issue.overdue_days = 0
                 issue.is_overdue = False
 
+    @api.depends("rectification_ids")
+    def _compute_has_rectification(self):
+        for issue in self:
+            issue.has_rectification = bool(issue.rectification_ids)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
+        return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("rechecking", "closed", "cancel")
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_issue_state_transition") is not _SAFETY_ISSUE_STATE_TRANSITION
+            and any(issue.state != vals["state"] for issue in self)
+        ):
+            raise UserError(_("安全问题状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "project_id", "hazard_source_id", "issue_date", "source_channel",
+            "issue_category", "location", "coordinate", "issue_level", "responsible_party_id",
+            "owner_id", "rechecker_id", "cc_user_ids", "rectification_deadline",
+            "reminder_before_days", "closed_date", "description", "voice_text", "attachment_ids",
+            "rectification_ids", "recheck_ids", "photo_batch_ids", "legacy_fact_model",
+            "legacy_fact_id", "legacy_fact_type",
+        }
+        if self.env.context.get("sc_issue_state_transition") is _SAFETY_ISSUE_STATE_TRANSITION:
+            business_fields.remove("closed_date")
+        if business_fields.intersection(vals) and any(not issue._sc_can_save_form() for issue in self):
+            raise UserError(_("待复验、已关闭或已取消的问题不能修改业务内容。"))
+        return super().write(vals)
+
+    def _write_issue_state(self, vals):
+        return self.with_context(sc_issue_state_transition=_SAFETY_ISSUE_STATE_TRANSITION).write(vals)
+
     def action_submit(self):
         for issue in self:
             if issue.state != "draft":
                 raise UserError(_("只有草稿状态的安全问题可以提交。"))
             issue._check_business_anchor()
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "submitted"})
+        self._write_issue_state({"state": "submitted"})
         for issue in self:
             issue._audit_transition("safety_issue_submitted", snapshots[issue.id], issue._snapshot_audit_payload(), "action_submit")
         return True
@@ -365,7 +439,7 @@ class ScSafetyIssue(models.Model):
             if issue.state != "submitted":
                 raise UserError(_("只有已提交状态的安全问题可以开始整改。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "rectifying"})
+        self._write_issue_state({"state": "rectifying"})
         for issue in self:
             issue._audit_transition("safety_rectification_started", snapshots[issue.id], issue._snapshot_audit_payload(), "action_start_rectification")
         return True
@@ -374,10 +448,10 @@ class ScSafetyIssue(models.Model):
         for issue in self:
             if issue.state != "rectifying":
                 raise UserError(_("只有整改中的安全问题可以申请复验。"))
-            if not issue.rectification_ids:
+            if not issue.has_rectification:
                 raise UserError(_("申请复验前必须登记整改记录。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "rechecking"})
+        self._write_issue_state({"state": "rechecking"})
         for issue in self:
             issue._audit_transition("safety_recheck_requested", snapshots[issue.id], issue._snapshot_audit_payload(), "action_request_recheck")
         return True
@@ -389,7 +463,7 @@ class ScSafetyIssue(models.Model):
             if not issue.recheck_ids.filtered(lambda recheck: recheck.result == "passed"):
                 raise UserError(_("安全问题闭环前必须有通过的复验记录。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "closed", "closed_date": fields.Date.context_today(self)})
+        self._write_issue_state({"state": "closed", "closed_date": fields.Date.context_today(self)})
         for issue in self:
             issue._audit_transition("safety_issue_closed", snapshots[issue.id], issue._snapshot_audit_payload(), "action_close")
         return True
@@ -399,7 +473,7 @@ class ScSafetyIssue(models.Model):
             if issue.state not in ("draft", "submitted", "rectifying", "rechecking"):
                 raise UserError(_("只有未闭环的安全问题可以取消。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "cancel"})
+        self._write_issue_state({"state": "cancel"})
         for issue in self:
             issue._audit_transition("safety_issue_cancelled", snapshots[issue.id], issue._snapshot_audit_payload(), "action_cancel")
         return True
@@ -467,7 +541,7 @@ class ScSafetyRectification(models.Model):
             raise UserError(_("只有已提交或整改中的安全问题可以登记整改。"))
         submitted_issues = records.mapped("issue_id").filtered(lambda issue: issue.state == "submitted")
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in submitted_issues}
-        submitted_issues.write({"state": "rectifying"})
+        submitted_issues._write_issue_state({"state": "rectifying"})
         for issue in submitted_issues:
             issue._audit_transition(
                 "safety_rectification_started",
@@ -520,10 +594,10 @@ class ScSafetyRecheck(models.Model):
                 raise UserError(_("只有待复验的安全问题可以登记复验。"))
             before = record.issue_id._snapshot_audit_payload()
             if record.result == "passed":
-                record.issue_id.write({"state": "closed", "closed_date": fields.Date.context_today(record)})
+                record.issue_id._write_issue_state({"state": "closed", "closed_date": fields.Date.context_today(record)})
                 event_code = "safety_issue_closed"
             elif record.result == "failed":
-                record.issue_id.write({"state": "rectifying"})
+                record.issue_id._write_issue_state({"state": "rectifying"})
                 event_code = "safety_recheck_failed"
             else:
                 event_code = "safety_recheck_registered"
@@ -539,6 +613,9 @@ class ScSafetyRecheck(models.Model):
             )
             record.issue_id._audit_transition(event_code, before, after, "safety_recheck_create")
         return records
+
+
+_PATROL_TRANSITION = object()
 
 
 class ScSafetyPatrolTask(models.Model):
@@ -560,13 +637,40 @@ class ScSafetyPatrolTask(models.Model):
     state = fields.Selection([("draft", "草稿"), ("planned", "已计划"), ("done", "已完成"), ("cancel", "已取消")], string="状态", default="draft", index=True)
     note = fields.Text(string="说明")
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list)
+        return super().create(vals_list)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_patrol_transition") is not _PATROL_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("巡检任务状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "project_id", "planned_date", "patrol_type", "check_standard_id", "owner_id",
+            "member_ids", "planned_scope", "score", "pass_rate", "note",
+        }
+        if business_fields.intersection(vals) and any(not record._sc_can_save_form() for record in self):
+            raise UserError(_("单据已结束，不能修改业务内容。"))
+        return super().write(vals)
+
+    def _write_lifecycle_state(self, vals):
+        return self.with_context(sc_patrol_transition=_PATROL_TRANSITION).write(vals)
+
     def action_plan(self):
         for task in self:
             if task.state != "draft":
                 raise UserError(_("只有草稿状态的安全巡检任务可以计划。"))
             if not task.planned_date:
                 raise UserError(_("安全巡检任务计划前必须维护计划巡检日期。"))
-        self.write({"state": "planned"})
+        self._write_lifecycle_state({"state": "planned"})
         return True
 
     def action_done(self):
@@ -575,19 +679,19 @@ class ScSafetyPatrolTask(models.Model):
                 raise UserError(_("只有已计划状态的安全巡检任务可以完成。"))
             if task.pass_rate < 0 or task.pass_rate > 100:
                 raise UserError(_("安全巡检任务合格率必须在 0 到 100 之间。"))
-        self.write({"state": "done"})
+        self._write_lifecycle_state({"state": "done"})
         return True
 
     def action_cancel(self):
         for task in self:
             if task.state not in ("draft", "planned"):
                 raise UserError(_("只有草稿或已计划状态的安全巡检任务可以取消。"))
-        self.write({"state": "cancel"})
+        self._write_lifecycle_state({"state": "cancel"})
         return True
 
     def action_reset_draft(self):
         for task in self:
             if task.state != "cancel":
                 raise UserError(_("只有已取消状态的安全巡检任务可以重置为草稿。"))
-        self.write({"state": "draft"})
+        self._write_lifecycle_state({"state": "draft"})
         return True

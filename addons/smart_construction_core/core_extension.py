@@ -702,30 +702,6 @@ def _sc_plan_delete_denial(env, source, *, model):
     return {"reason_code": "BUSINESS_DOCUMENT_STATE_NOT_DELETABLE", "message": denial}
 
 
-def smart_core_workflow_contract_profiles(env):
-    """P1 supplies workflow profiles; P0 owns the canonical contract shape."""
-    if env is None or not getattr(env, "registry", None):
-        return {}
-    return env["sc.workflow.contract.service"].profile_by_model()
-
-
-def smart_core_workflow_contract_evidence(env, record):
-    """P1 supplies business evidence; P0 owns approval/action projection."""
-    if env is None or not getattr(env, "registry", None) or not record:
-        return []
-    return env["sc.workflow.contract.service"]._evidence_gate(record)
-
-
-def smart_core_workflow_approval_required(env, record):
-    """Expose configured approval presence without coupling P0 to the P1 model."""
-    if env is None or not getattr(env, "registry", None) or not record:
-        return False
-    if "sc.approval.policy" not in env:
-        return False
-    company = getattr(record, "company_id", False) or env.company
-    return bool(env["sc.approval.policy"].is_approval_required(record._name, company=company))
-
-
 ROLE_SURFACE_OVERRIDES = _policy_maps.ROLE_SURFACE_OVERRIDES
 
 def _contract_role_surface_overrides(env=None, *, load_contract=None) -> dict:

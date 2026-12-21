@@ -1164,6 +1164,23 @@ assert.equal(
 );
 const allowedCreateAction = resolvePrimaryCreateFooterAction({ actions: allowedCreateBuilt });
 assert.equal(allowedCreateAction?.enabled, true);
+for (const denial of ['business', 'status']) {
+  const denied = buildContractFormActions({
+    model: 'res.partner',
+    recordId: 0,
+    renderProfile: 'create',
+    v2ActionRuleList: [{
+      ...allowedCreateRule,
+      ...(denial === 'business' ? { businessAvailable: false } : {}),
+    }],
+    v2ButtonStatus: denial === 'status'
+      ? { 'btn.allowed-page-submit': { visible: true, disabled: true, reasonCode: 'BLOCKED' } }
+      : explicitStatuses(allowedCreateRule),
+  });
+  assert.equal(denied[0]?.requiresSavedRecord, true);
+  assert.equal(denied[0]?.canExecuteAfterSave, false);
+  assert.equal(resolvePrimaryCreateFooterAction({ actions: denied }), null);
+}
 const wizardFooterPrimary = resolvePrimaryCreateFooterAction({
   actions: [
     allowedCreateBuilt[0],
@@ -1455,6 +1472,22 @@ assert.equal(resolvePrimaryCreateFooterAction({ actions: declaredHeaderSubmit.ma
 assert.equal(resolvePrimaryCreateFooterAction({ actions: declaredHeaderSubmit.map(action => ({ ...action, actionSemantics: undefined })) }), null);
 assert.equal(resolvePrimaryCreateFooterAction({ actions: [...declaredHeaderSubmit, ...declaredHeaderSubmit] }), null);
 console.log('[declared-header-create-submit] PASS cases=4');
+
+const nativeHeaderPrimary = {
+  ...declaredHeaderSubmit[0],
+  actionSemantics: undefined,
+  nativeIdentity: { type: 'object', locator: '/form[1]/header[1]/button[1]' },
+  presentationTier: 'primary',
+};
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [nativeHeaderPrimary] })?.enabled, true);
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [
+  { ...nativeHeaderPrimary, authorizationAllowed: false },
+] }), null);
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [
+  { ...nativeHeaderPrimary, presentationTier: 'secondary' },
+] }), null);
+assert.equal(resolvePrimaryCreateFooterAction({ actions: [nativeHeaderPrimary, nativeHeaderPrimary] }), null);
+
 
 const platformSaveRule = {
   actionId: 'form.save',

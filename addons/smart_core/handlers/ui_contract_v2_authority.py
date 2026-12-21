@@ -246,13 +246,12 @@ def resolve_native_create_onchange_facts(record, request):
     from ..core.unified_page_contract_v2_assembler import (
         _append_standard_form_save_action, _normalize_native_layout_nodes,
         hydrate_final_action_modifier_status, hydrate_final_layout_modifier_status,
-        project_workflow_action_semantics,
+        reconcile_form_persistence_action,
     )
     from ..core.unified_page_contract_v2_modifier_dependencies import (
         hydrate_final_modifier_dependencies,
     )
     from ..core.unified_page_contract_v2_status import build_status_contract_v2
-    from ..core.workflow_contract_injection import inject_workflow_contract
     from ..delivery.runtime_route_authority import published_native_scene_rows, published_route_authority
     from ..utils.extension_hooks import call_extension_hook_first
     from .ui_contract_v2 import authoritative_form_role_key
@@ -386,8 +385,7 @@ def resolve_native_create_onchange_facts(record, request):
         },
     }
     _append_standard_form_save_action(facts, source, source, render_profile="create", layout_type="form")
-    inject_workflow_contract(env, facts, source, model=name, view_type="form")
-    facts = project_workflow_action_semantics(facts)
+    facts = reconcile_form_persistence_action(facts)
     hydrate_final_action_modifier_status(facts)
     writable = resolve_form_write_fields(model, view_id, facts)
     if not writable:

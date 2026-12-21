@@ -78,20 +78,21 @@
             <field name="arch" type="xml">
                 <form string="收款与收入办理">
                     <header>
-                        <button name="action_confirm" string="提交审批" type="object" class="btn-primary"
+                        <field name="sc_approval_form_editable" invisible="1"/>
+                        <button name="action_confirm" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="提交审批" type="object" class="btn-primary"
                                 invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <button name="validate_tier" string="审批通过" type="object" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="审批通过" type="object" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                         <button name="reject_tier" string="审批驳回" type="object"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
-                        <button name="action_received" string="已收款" type="object" class="btn-primary"
+                        <button name="action_received" options="{'action_guidance': {'field': 'finish_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="已收款" type="object" class="btn-primary"
                                 groups="smart_construction_core.group_sc_cap_finance_manager"
                                 invisible="state != 'confirmed'"/>
                         <button name="action_cancel" string="取消" type="object"
-                                invisible="state in ('received', 'cancel', 'legacy_confirmed')"/>
+                                invisible="state not in ('draft', 'confirmed') or source_origin == 'legacy'"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar"
+                        <field name="state" readonly="1" widget="statusbar"
                                statusbar_visible="draft,confirmed,received,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
@@ -105,16 +106,16 @@
                                 <field name="document_no" readonly="state in ('received', 'legacy_confirmed')"/>
                             </group>
                             <group name="receipt_project" data-sc-anchor="receipt_project" string="项目与合同">
-                                <field name="project_id" readonly="state in ('received', 'legacy_confirmed')"/>
+                                <field name="project_id" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
                                 <field name="legacy_project_name" readonly="1" groups="smart_construction_core.group_sc_cap_config_admin"/>
                                 <field name="company_id" readonly="1"/>
                                 <field name="legacy_company_name" readonly="1" groups="smart_construction_core.group_sc_cap_config_admin"/>
                                 <field name="operation_strategy" readonly="1"/>
-                                <field name="partner_id" readonly="state in ('received', 'legacy_confirmed')"/>
+                                <field name="partner_id" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
                                 <field name="legacy_partner_name" readonly="1" groups="smart_construction_core.group_sc_cap_config_admin"/>
-                                <field name="contract_id" readonly="state in ('received', 'legacy_confirmed')"/>
+                                <field name="contract_id" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
                                 <field name="legacy_contract_no" readonly="1" groups="smart_construction_core.group_sc_cap_config_admin"/>
-                                <field name="payment_request_id" readonly="state in ('received', 'legacy_confirmed')"/>
+                                <field name="payment_request_id" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
                             </group>
                         </group>
                         <group name="receipt_income_items" data-sc-anchor="receipt_income_items" string="收款事项">
@@ -128,20 +129,20 @@
                         </group>
                         <group name="receipt_account" data-sc-anchor="receipt_account" string="收款账户">
                             <field name="receiving_account" readonly="state in ('received', 'legacy_confirmed')"/>
-                            <field name="receiving_account_name" readonly="state in ('received', 'legacy_confirmed')"/>
-                            <field name="receiving_account_no" readonly="state in ('received', 'legacy_confirmed')"/>
-                            <field name="receiving_bank_name" readonly="state in ('received', 'legacy_confirmed')"/>
+                            <field name="receiving_account_name" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
+                            <field name="receiving_account_no" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
+                            <field name="receiving_bank_name" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
                         </group>
                         <group name="receipt_amount" data-sc-anchor="receipt_amount" string="金额与抵扣">
-                            <field name="amount" readonly="state in ('received', 'legacy_confirmed')"/>
+                            <field name="amount" readonly="(state in ('received', 'legacy_confirmed')) or not sc_approval_form_editable"/>
                             <field name="deducted_invoice_amount" readonly="state in ('received', 'legacy_confirmed')"/>
                             <field name="deducted_tax_amount" readonly="state in ('received', 'legacy_confirmed')"/>
                             <field name="settlement_amount" readonly="state in ('received', 'legacy_confirmed')"/>
                             <field name="currency_id" invisible="1"/>
                         </group>
                         <group name="receipt_note_attachment" data-sc-anchor="receipt_note_attachment" string="说明与附件">
-                            <field name="note"/>
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="note" readonly="not sc_approval_form_editable"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                             <field name="reject_reason" readonly="1"/>
                         </group>
                         <group name="receipt_source_trace" data-sc-anchor="receipt_source_trace" string="来源追溯" groups="smart_construction_core.group_sc_cap_config_admin">

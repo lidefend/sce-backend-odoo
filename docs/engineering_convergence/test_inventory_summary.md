@@ -4,20 +4,20 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1802`
+- Total assets: `1794`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `257`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1320`
+- PR dedupe candidates: `1312`
 
 ## By Layer
 
 | Layer | Count |
 | --- | ---: |
-| governance | 633 |
-| contract | 450 |
+| governance | 630 |
+| contract | 445 |
 | unit | 377 |
 | odoo_integration | 169 |
 | e2e | 59 |
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1539 |
+| pr_candidate | 1531 |
 | integration_candidate | 197 |
 | release_candidate | 57 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1320 |
+| deduplicate_before_required | 1312 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 196 |
 | keep_release_only | 57 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1541 |
+| <5m | 1533 |
 | 10-30m | 198 |
 | 30-60m | 59 |
 | unknown | 3 |
@@ -152,8 +152,8 @@ Generated from `test_inventory.csv`.
 
 | Owner | Count |
 | --- | ---: |
-| architecture owner | 633 |
-| platform owner | 450 |
+| architecture owner | 630 |
+| platform owner | 445 |
 | test owner | 378 |
 | backend owner | 169 |
 | qa owner | 59 |
@@ -165,7 +165,7 @@ Generated from `test_inventory.csv`.
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1519 |
+| scripts/verify | 1511 |
 | scripts/ops | 132 |
 | frontend/apps/web/scripts | 64 |
 | scripts/ci | 54 |
@@ -276,7 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-020ef8e1 | unit | `scripts/ci/run_mixed_python_tests.py` | test owner |
 | T-ASSET-ac0ebfd4 | unit | `scripts/ci/summarize_test_inventory.py` | test owner |
 | T-ASSET-1e42886c | unit | `scripts/ci/test_backend_changed_test_coverage.py` | test owner |
-| ... | ... | 1240 more | ... |
+| ... | ... | 1232 more | ... |
 
 ## Dedupe Hotspots
 
@@ -354,7 +354,6 @@ Generated from `test_inventory.csv`.
 | `scripts/ci/test_main_full` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/ci/test_owned_logic` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/ci/test_trusted_scan` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
-| `scripts/verify/be_close_01` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/business_entry_matrix` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/close_02_backend` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/contract_form_runtime` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |

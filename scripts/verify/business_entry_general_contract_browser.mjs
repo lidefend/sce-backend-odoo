@@ -3,7 +3,7 @@
 // (sc.general.contract). The correctness anchor is the runtime contract, not a
 // duplicated local declaration: the probe captures the record's `ui.contract.v2`
 // envelope and the startup `system.init` identity, then drives exactly the
-// transitions `workflowContract.availableActions` declares for the state the
+// transitions the native form declares for the state the
 // runtime reports, asserting the declared successor `rawState` after every
 // refresh. A CSS selector string, a pixel literal or a handler-level diagnosis
 // is never treated as proof.
@@ -14,6 +14,7 @@
 // The owner explicitly authorized mutating the sc_demo acceptance fixture, so
 // this lane fails closed unless the caller presents the explicit write token and
 // a resolved record/company boundary. It never writes outside that boundary.
+import { captureNativeForm, visibleNativeObjectActions } from './business_entry_native_contract.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from './playwright_runtime.mjs';
@@ -49,8 +50,8 @@ const START_STATE = 'draft';
 // This names business states, never a selector string or a pixel value. The action
 // method is never declared here: it is read from the runtime contract.
 const CANONICAL_LADDER = [
-  { action: 'submit', expect_state: 'confirmed' },
-  { action: 'complete', expect_state: 'signed' },
+  { action: 'submit', method: 'action_confirm', expect_state: 'confirmed' },
+  { action: 'complete', method: 'action_signed', expect_state: 'signed' },
 ];
 
 const problems = [];
@@ -110,15 +111,8 @@ function attachContractCapture(page) {
     try {
       const body = await response.json();
       const data = envelopeData(body);
-      const workflow = data && data.workflowContract;
-      if (!workflow || !Array.isArray(workflow.availableActions)) return;
-      contracts.push({
-        url: response.url(),
-        mainData: (data && data.dataContract && data.dataContract.mainData) || {},
-        pageInfo: (data && data.pageInfo) || {},
-        layoutContract: (data && data.layoutContract) || {},
-        workflow,
-      });
+      const contract = captureNativeForm(data);
+      if (contract) contracts.push({ ...contract, url: response.url() });
     } catch { /* unparseable envelope is ignored, not trusted */ }
   });
 }
@@ -126,7 +120,7 @@ function attachContractCapture(page) {
 function latestRecordContract(recordId) {
   for (let index = contracts.length - 1; index >= 0; index -= 1) {
     const row = contracts[index];
-    if (row && Number(row.mainData && row.mainData.id) === recordId && row.workflow && row.workflow.stateField) return row;
+    if (row && Number(row.mainData && row.mainData.id) === recordId && row.statusbar?.field) return row;
   }
   return null;
 }
@@ -136,7 +130,7 @@ async function waitForRecordContract(recordId, sinceIndex = 0, timeout = 30000) 
   while (Date.now() < deadline) {
     for (let index = contracts.length - 1; index >= sinceIndex; index -= 1) {
       const row = contracts[index];
-      if (row && Number(row.mainData && row.mainData.id) === recordId && row.workflow && row.workflow.stateField) return row;
+      if (row && Number(row.mainData && row.mainData.id) === recordId && row.statusbar?.field) return row;
     }
     await sleep(250);
   }
@@ -150,30 +144,24 @@ async function servedRevision() {
 }
 
 function recordState(contract) {
-  const workflow = contract.workflow;
   const mainData = contract.mainData;
-  const rawState = String(workflow.rawState || '');
-  const declaredField = String(workflow.stateField || '');
-  const mainState = String((mainData && mainData[declaredField]) || '');
+  const declaredField = contract.statusbar.field;
+  const mainState = String(mainData[declaredField] || '');
+  const rawState = mainState;
   return {
     state_field: declaredField,
     raw_state: rawState,
     main_state: mainState,
-    approval_phase: String(workflow.approvalPhase || ''),
-    editability: String(workflow.editability || ''),
+    approval_phase: String(mainData.validation_status || ''),
+    editability: String(contract.globalStatus.effectiveRenderProfile || ''),
     company_id: Number((Array.isArray(mainData.company_id) ? mainData.company_id[0] : mainData.company_id) || 0) || null,
   };
 }
 
 function availableRows(contract) {
-  return (contract.workflow.availableActions || [])
-    .map((row) => ({
-      key: String((row && row.key) || '').trim(),
-      label: String((row && row.label) || '').trim(),
-      method: String((row && row.method) || (row && row.target && row.target.method) || '').trim(),
-      enabled: row.enabled !== false,
-    }))
-    .filter((row) => row.key && row.method);
+  return visibleNativeObjectActions(contract, [
+    ...CANONICAL_LADDER.map(({ method }) => method), 'validate_tier',
+  ]);
 }
 
 // The published form structure is the authority for which field widgets the entry
@@ -501,7 +489,7 @@ async function main() {
     const beforeContract = await refreshRecord(page, entry);
     const beforeState = recordState(beforeContract);
     const offered = availableRows(beforeContract).filter((candidate) => candidate.enabled);
-    const row = offered.find((candidate) => candidate.key === step.action) || null;
+    const row = offered.find((candidate) => candidate.method === step.method) || null;
     if (!row) {
       fail(`${step.action}: declared action not offered while ${beforeState.raw_state} (offered: ${offered.map((candidate) => candidate.key).join(', ') || 'none'})`);
       break;
@@ -534,8 +522,8 @@ async function main() {
       halted = true;
       break;
     }
-    if (afterState.main_state !== afterState.raw_state) {
-      fail(`${step.action}: mainData.${afterState.state_field} ${afterState.main_state} != workflow rawState ${afterState.raw_state}`);
+    if (snapshot.statusbar_state !== afterState.raw_state) {
+      fail(`${step.action}: rendered status differs from the native record value ${afterState.raw_state}`);
       halted = true;
       break;
     }
@@ -552,7 +540,7 @@ async function main() {
       stage: 'terminal',
       state: finalState.raw_state,
       offered: stillOffered.map((row) => row.key),
-      declared_actions: (finalContract.workflow.availableActions || []).map((row) => row.key),
+      declared_actions: availableRows(finalContract).map((row) => row.method),
     });
     if (finalState.raw_state !== CANONICAL_LADDER[CANONICAL_LADDER.length - 1].expect_state) {
       fail(`final declared state ${finalState.raw_state} != ${CANONICAL_LADDER[CANONICAL_LADDER.length - 1].expect_state}`);
@@ -569,7 +557,7 @@ async function main() {
   const finalContract = latestRecordContract(entry.record_id);
   const summary = {
     schema: 'frontend.business_entry.general_contract.acceptance.v1',
-    declaration_source: 'runtime ui.contract.v2 workflowContract (sc.general.contract)',
+    declaration_source: 'runtime ui.contract.v2 native form (sc.general.contract)',
     canonical_ladder: CANONICAL_LADDER,
     base_url: BASE,
     database: DB,

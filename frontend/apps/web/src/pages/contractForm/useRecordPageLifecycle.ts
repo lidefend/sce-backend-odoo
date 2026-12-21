@@ -1,3 +1,5 @@
+import { sceneNavigationOptions } from '../../app/contracts/v2/pageNavigationRead';
+import { loadSceneContractV2 } from '../../app/contracts/v2/client';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, nextTick, ref, type ShallowRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
@@ -226,7 +228,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     { label: '联动提醒数', value: onchangeWarnings.value.length },
     { label: '明细联动补丁数', value: onchangeLinePatches.value.length },
   ]);
-  async function readStandaloneFormContract(currentModel: string) {
+  async function readStandaloneFormContract(currentModel: string, targetRecordId = recordId.value) {
     const routeSceneKey = resolveSceneRouteKey({
       params: route.params as Record<string, unknown>,
       meta: route.meta as Record<string, unknown>,
@@ -246,8 +248,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       menuId: menuId.value || undefined,
       viewType: 'form',
       viewId: toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || undefined,
-      recordId: recordId.value,
-      ...contractLoadProfileOptions(renderProfile.value),
+      recordId: targetRecordId,
+      ...contractLoadProfileOptions(targetRecordId && !recordId.value ? 'edit' : renderProfile.value),
       surface: requestedSurface.value,
       sourceMode: requestedSourceMode.value,
       context: buildRouteContractContext(route.query as Record<string, unknown>),
@@ -255,7 +257,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       previewToken: String(route.query.preview_token || '').trim() || undefined,
       previewRoleKey: String(route.query.preview_role_key || '').trim() || undefined,
     };
-    if (actionId.value && recordId.value) {
+    if (actionId.value && targetRecordId) {
       const response = await loadActionContractV2(actionId.value, options);
       if (!response?.snapshot || !response.store) return response;
       const { pageInfo } = response.snapshot;
@@ -267,6 +269,18 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     return currentModel
       ? loadModelContractV2(currentModel, { ...options, actionId: actionId.value || undefined })
       : null;
+  }
+
+  async function readSavedRecordContract(targetRecordId: number) {
+    if (route.name !== 'page') return readStandaloneFormContract(model.value, targetRecordId);
+    const sceneKey = String(route.params.sceneKey || '').trim();
+    return loadSceneContractV2(sceneKey, {
+      ...sceneNavigationOptions(route.query, sceneKey),
+      viewType: 'form',
+      renderProfile: 'edit',
+      recordId: targetRecordId,
+      initializeCreate: false,
+    });
   }
 
   async function loadContract(
@@ -667,6 +681,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     viewOrchestrationHudSummary,
     hudEntries,
     loadContract,
+    readSavedRecordContract,
     loadRecord,
     installingNativeDraft,
     applyRecordWriteProjection,

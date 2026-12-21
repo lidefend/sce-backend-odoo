@@ -191,27 +191,29 @@
                 <header>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state != 'draft'"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state in ('closed', 'cancel')"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,rectifying,rechecking,closed"/>
+                    <button name="action_request_recheck" string="申请复验" type="object" invisible="state != 'rectifying' or not has_rectification"/>
+                    <field name="has_rectification" invisible="1"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,submitted,rectifying,rechecking,closed"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="issue_category"/>
-                            <field name="source_channel"/>
-                            <field name="issue_level"/>
-                            <field name="issue_date"/>
+                            <field name="name" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="project_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="issue_category" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="source_channel" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="issue_level" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="issue_date" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </group>
                         <group>
-                            <field name="location"/>
-                            <field name="coordinate"/>
-                            <field name="responsible_party_id"/>
-                            <field name="owner_id"/>
-                            <field name="rechecker_id"/>
-                            <field name="cc_user_ids" widget="many2many_tags"/>
-                            <field name="rectification_deadline"/>
-                            <field name="reminder_before_days"/>
+                            <field name="location" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="coordinate" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="responsible_party_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="owner_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="rechecker_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="cc_user_ids" widget="many2many_tags" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="rectification_deadline" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="reminder_before_days" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                             <field name="closed_date" readonly="1"/>
                             <field name="overdue_days" readonly="1"/>
                             <field name="is_overdue" readonly="1"/>
@@ -219,22 +221,22 @@
                     </group>
                     <notebook>
                         <page string="问题描述">
-                            <field name="description" nolabel="1"/>
-                            <field name="voice_text" nolabel="1"/>
+                            <field name="description" nolabel="1" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="voice_text" nolabel="1" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </page>
                         <page string="问题附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </page>
                         <page string="检查照片">
-                            <field name="photo_batch_ids"/>
+                            <field name="photo_batch_ids" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </page>
                         <page string="检查信息">
                             <group>
-                                <field name="standard_id"/>
-                                <field name="standard_item_id"/>
-                                <field name="building"/>
-                                <field name="room"/>
-                                <field name="coordinate"/>
+                                <field name="standard_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                                <field name="standard_item_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                                <field name="building" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                                <field name="room" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                                <field name="coordinate" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                             </group>
                         </page>
 </notebook>

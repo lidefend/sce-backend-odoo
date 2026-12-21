@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from ..support.state_guard import require_draft_creation
 
 from .equipment_management import (
     _COST_SOURCE_STATE_CONTEXT_KEY,
@@ -14,7 +15,7 @@ _LABOR_APPROVAL_STATE_TOKEN = object()
 class ScLaborPlan(models.Model):
     _name = "sc.labor.plan"
     _description = "劳务计划"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -144,7 +145,7 @@ class ScLaborPlanLine(models.Model):
 class ScLaborRequest(models.Model):
     _name = "sc.labor.request"
     _description = "劳务申请"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -334,7 +335,7 @@ class ScLaborRequestLine(models.Model):
 class ScAttendanceCheckin(models.Model):
     _name = "sc.attendance.checkin"
     _description = "考勤记录"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)
@@ -446,7 +447,7 @@ class ScAttendanceCheckin(models.Model):
 class ScLaborUsage(models.Model):
     _name = "sc.labor.usage"
     _description = "劳务用工"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)
@@ -667,7 +668,7 @@ class ScLaborUsage(models.Model):
 class ScLaborSettlement(models.Model):
     _name = "sc.labor.settlement"
     _description = "劳务结算"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)
@@ -888,6 +889,9 @@ class ScLaborSettlementLine(models.Model):
                 raise ValidationError(_("来源用工已经被其他未取消劳务结算引用，不能重复结算。"))
 
 
+_LABOR_PRICE_TRANSITION = object()
+
+
 class ScLaborPrice(models.Model):
     _name = "sc.labor.price"
     _description = "劳务价格库"
@@ -924,32 +928,56 @@ class ScLaborPrice(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
         seq = self.env["ir.sequence"]
         for vals in vals_list:
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.labor.price") or _("劳务价格")
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state != "inactive"
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_labor_price_transition") is not _LABOR_PRICE_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("劳务价格状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "company_id", "project_id", "contractor_id", "labor_team", "work_content",
+            "unit_name", "currency_id", "unit_price", "tax_rate", "effective_date", "expire_date",
+            "note", "legacy_fact_model", "legacy_fact_id", "legacy_fact_type",
+        }
+        if business_fields.intersection(vals) and any(not record._sc_can_save_form() for record in self):
+            raise UserError(_("单据已结束，不能修改业务内容。"))
+        return super().write(vals)
+
+    def _write_lifecycle_state(self, vals):
+        return self.with_context(sc_labor_price_transition=_LABOR_PRICE_TRANSITION).write(vals)
+
     def action_activate(self):
         for record in self:
             if record.state != "draft":
                 raise UserError(_("只有草稿状态的劳务价格可以生效。"))
         self._check_values()
-        self.write({"state": "active"})
+        self._write_lifecycle_state({"state": "active"})
         return True
 
     def action_deactivate(self):
         for record in self:
             if record.state != "active":
                 raise UserError(_("只有生效状态的劳务价格可以停用。"))
-        self.write({"state": "inactive"})
+        self._write_lifecycle_state({"state": "inactive"})
         return True
 
     def action_reset_draft(self):
         for record in self:
             if record.state != "inactive":
                 raise UserError(_("只有停用状态的劳务价格可以重置为草稿。"))
-        self.write({"state": "draft"})
+        self._write_lifecycle_state({"state": "draft"})
         return True
 
     @api.constrains("unit_price", "tax_rate", "effective_date", "expire_date")

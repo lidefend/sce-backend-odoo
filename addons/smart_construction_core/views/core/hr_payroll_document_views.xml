@@ -104,13 +104,13 @@
       <field name="arch" type="xml">
         <form string="人事薪酬办理">
           <header>
-            <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft' or not sc_show_payroll_submit" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
-            <button name="action_done" type="object" string="完成核算" class="btn-primary" invisible="state != 'in_progress' or not sc_show_payroll_manage" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
-            <button name="action_cancel" type="object" string="取消" invisible="state not in ['draft', 'in_progress'] or not sc_show_payroll_submit" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
-            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state != 'cancel' or not sc_show_payroll_manage" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
+            <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft' or not sc_show_payroll_submit"/>
+            <button name="action_done" type="object" string="完成核算" class="btn-primary" invisible="state != 'in_progress' or not sc_show_payroll_manage"/>
+            <button name="action_cancel" type="object" string="取消" invisible="state not in ['draft', 'in_progress'] or (state == 'draft' and not sc_show_payroll_submit) or (state == 'in_progress' and not sc_show_payroll_manage)"/>
+            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state != 'cancel' or not sc_show_payroll_manage"/>
             <field name="sc_show_payroll_submit" invisible="1"/>
             <field name="sc_show_payroll_manage" invisible="1"/>
-            <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel"/>
+            <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,in_progress,done,cancel"/>
           </header>
           <sheet>
             <div class="alert alert-info" role="status" invisible="not processing_advisory">
@@ -119,75 +119,75 @@
             <group>
               <group name="payroll_application_info" data-sc-anchor="payroll_application_info" string="申请信息">
                 <field name="document_no"/>
-                <field name="name"/>
-                <field name="fact_type"/>
-                <field name="business_date"/>
-                <field name="project_id"/>
-                <field name="requester_id"/>
-                <field name="department_id"/>
+                <field name="name" readonly="state in ['done', 'cancel']"/>
+                <field name="fact_type" readonly="state in ['done', 'cancel']"/>
+                <field name="business_date" readonly="state in ['done', 'cancel']"/>
+                <field name="project_id" readonly="state in ['done', 'cancel']"/>
+                <field name="requester_id" readonly="state in ['done', 'cancel']"/>
+                <field name="department_id" readonly="state in ['done', 'cancel']"/>
               </group>
               <group name="payroll_personnel" data-sc-anchor="payroll_personnel" string="人员">
-                <field name="employee_user_id"/>
-                <field name="employee_name"/>
-                <field name="employee_status"/>
-                <field name="employee_type"/>
-                <field name="id_number"/>
-                <field name="contact_phone"/>
+                <field name="employee_user_id" readonly="state in ['done', 'cancel']"/>
+                <field name="employee_name" readonly="state in ['done', 'cancel']"/>
+                <field name="employee_status" readonly="state in ['done', 'cancel']"/>
+                <field name="employee_type" readonly="state in ['done', 'cancel']"/>
+                <field name="id_number" readonly="state in ['done', 'cancel']"/>
+                <field name="contact_phone" readonly="state in ['done', 'cancel']"/>
               </group>
             </group>
             <group>
               <group name="payroll_social_security" data-sc-anchor="payroll_social_security" string="社保" invisible="fact_type not in ['social_person_registration', 'social_registration']">
-                <field name="period_year" required="fact_type in ['social_person_registration', 'social_registration']"/>
-                <field name="period_month" required="fact_type in ['social_person_registration', 'social_registration']"/>
-                <field name="payer_unit" required="fact_type in ['social_person_registration', 'social_registration']"/>
-                <field name="people_count"/>
-                <field name="social_security_base" required="fact_type == 'social_person_registration'"/>
-                <field name="company_amount" required="fact_type == 'social_registration'"/>
-                <field name="individual_amount" required="fact_type == 'social_registration'"/>
-                <field name="certificate_fee"/>
+                <field name="period_year" required="fact_type in ['social_person_registration', 'social_registration']" readonly="state in ['done', 'cancel']"/>
+                <field name="period_month" required="fact_type in ['social_person_registration', 'social_registration']" readonly="state in ['done', 'cancel']"/>
+                <field name="payer_unit" required="fact_type in ['social_person_registration', 'social_registration']" readonly="state in ['done', 'cancel']"/>
+                <field name="people_count" readonly="state in ['done', 'cancel']"/>
+                <field name="social_security_base" required="fact_type == 'social_person_registration'" readonly="state in ['done', 'cancel']"/>
+                <field name="company_amount" required="fact_type == 'social_registration'" readonly="state in ['done', 'cancel']"/>
+                <field name="individual_amount" required="fact_type == 'social_registration'" readonly="state in ['done', 'cancel']"/>
+                <field name="certificate_fee" readonly="state in ['done', 'cancel']"/>
               </group>
               <group name="payroll_salary" data-sc-anchor="payroll_salary" string="工资" invisible="fact_type != 'salary_registration'">
-                <field name="period_year" required="fact_type == 'salary_registration'"/>
-                <field name="period_month" required="fact_type == 'salary_registration'"/>
-                <field name="payout_unit"/>
-                <field name="people_count"/>
-                <field name="salary_base"/>
-                <field name="gross_amount" required="fact_type == 'salary_registration'"/>
-                <field name="deduction_amount"/>
-                <field name="net_salary" required="fact_type == 'salary_registration'"/>
+                <field name="period_year" required="fact_type == 'salary_registration'" readonly="state in ['done', 'cancel']"/>
+                <field name="period_month" required="fact_type == 'salary_registration'" readonly="state in ['done', 'cancel']"/>
+                <field name="payout_unit" readonly="state in ['done', 'cancel']"/>
+                <field name="people_count" readonly="state in ['done', 'cancel']"/>
+                <field name="salary_base" readonly="state in ['done', 'cancel']"/>
+                <field name="gross_amount" required="fact_type == 'salary_registration'" readonly="state in ['done', 'cancel']"/>
+                <field name="deduction_amount" readonly="state in ['done', 'cancel']"/>
+                <field name="net_salary" required="fact_type == 'salary_registration'" readonly="state in ['done', 'cancel']"/>
                 <field name="payment_state" readonly="1"/>
                 <field name="paid_amount" readonly="1"/>
                 <field name="unpaid_amount" readonly="1"/>
               </group>
               <group name="payroll_provident_fund" data-sc-anchor="payroll_provident_fund" string="公积金" invisible="fact_type != 'provident_fund_registration'">
-                <field name="period_year"/>
-                <field name="period_month"/>
-                <field name="payer_unit"/>
+                <field name="period_year" readonly="state in ['done', 'cancel']"/>
+                <field name="period_month" readonly="state in ['done', 'cancel']"/>
+                <field name="payer_unit" readonly="state in ['done', 'cancel']"/>
                 <!-- The person of this record is presented once, by the 人员 group
                      above, which is visible for every `fact_type` including this
                      one.  Repeating the name here would show the same fact twice
                      in the same body for a 公积金 record; the retired entry body
                      presented it once, in the person/period section. -->
-                <field name="provident_fund_account"/>
-                <field name="provident_fund_base"/>
-                <field name="company_contribution_rate"/>
-                <field name="individual_contribution_rate"/>
-                <field name="company_amount"/>
-                <field name="individual_amount"/>
+                <field name="provident_fund_account" readonly="state in ['done', 'cancel']"/>
+                <field name="provident_fund_base" readonly="state in ['done', 'cancel']"/>
+                <field name="company_contribution_rate" readonly="state in ['done', 'cancel']"/>
+                <field name="individual_contribution_rate" readonly="state in ['done', 'cancel']"/>
+                <field name="company_amount" readonly="state in ['done', 'cancel']"/>
+                <field name="individual_amount" readonly="state in ['done', 'cancel']"/>
               </group>
               <group name="payroll_subsidy_bonus" data-sc-anchor="payroll_subsidy_bonus" string="补助/奖金" invisible="fact_type not in ['subsidy', 'bonus']">
-                <field name="payout_unit"/>
-                <field name="people_count"/>
-                <field name="item_type" required="fact_type in ['subsidy', 'bonus']"/>
-                <field name="amount" required="fact_type in ['subsidy', 'bonus']"/>
-                <field name="occurrence_date" required="fact_type in ['subsidy', 'bonus']"/>
+                <field name="payout_unit" readonly="state in ['done', 'cancel']"/>
+                <field name="people_count" readonly="state in ['done', 'cancel']"/>
+                <field name="item_type" required="fact_type in ['subsidy', 'bonus']" readonly="state in ['done', 'cancel']"/>
+                <field name="amount" required="fact_type in ['subsidy', 'bonus']" readonly="state in ['done', 'cancel']"/>
+                <field name="occurrence_date" required="fact_type in ['subsidy', 'bonus']" readonly="state in ['done', 'cancel']"/>
               </group>
             </group>
             <group>
               <group name="payroll_handling" data-sc-anchor="payroll_handling" string="办理">
-                <field name="handler_id"/>
-                <field name="due_date"/>
-                <field name="active"/>
+                <field name="handler_id" readonly="state in ['done', 'cancel']"/>
+                <field name="due_date" readonly="state in ['done', 'cancel']"/>
+                <field name="active" readonly="state in ['done', 'cancel']"/>
               </group>
               <!-- 历史来源 is the one place the migrated predecessor facts live; a
                    record that was not migrated has none of them, so the section is
@@ -207,11 +207,11 @@
             <field name="currency_id" invisible="1" readonly="1"/>
             <notebook>
               <page string="说明">
-                <field name="description"/>
-                <field name="result_note"/>
+                <field name="description" readonly="state in ['done', 'cancel']"/>
+                <field name="result_note" readonly="state in ['done', 'cancel']"/>
               </page>
               <page string="附件">
-                <field name="attachment_ids" widget="many2many_binary"/>
+                <field name="attachment_ids" widget="many2many_binary" readonly="state in ['done', 'cancel']"/>
               </page>
               <page string="发放记录" invisible="fact_type != 'salary_registration'">
                 <field name="payment_ids" readonly="1">

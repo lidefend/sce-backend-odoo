@@ -84,31 +84,32 @@
         <field name="arch" type="xml">
             <form string="安全施工方案">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review"/>
-                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'submitted')"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved" readonly="1"/>
                 </header>
                 <sheet>
                     <group>
-                        <field name="name"/>
-                        <field name="plan_type"/>
-                        <field name="project_id"/>
-                        <field name="owner_id"/>
-                        <field name="plan_date"/>
-                        <field name="approval_deadline"/>
-                        <field name="copied_user_ids" widget="many2many_tags"/>
+                        <field name="name" readonly="not sc_approval_form_editable"/>
+                        <field name="plan_type" readonly="not sc_approval_form_editable"/>
+                        <field name="project_id" readonly="not sc_approval_form_editable"/>
+                        <field name="owner_id" readonly="not sc_approval_form_editable"/>
+                        <field name="plan_date" readonly="not sc_approval_form_editable"/>
+                        <field name="approval_deadline" readonly="not sc_approval_form_editable"/>
+                        <field name="copied_user_ids" widget="many2many_tags" readonly="not sc_approval_form_editable"/>
                     </group>
                     <notebook>
                         <page string="方案说明">
-                            <field name="description" nolabel="1"/>
+                            <field name="description" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="方案附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>
@@ -139,11 +140,12 @@
         <field name="arch" type="xml">
             <form string="安全交底">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review"/>
-                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'submitted')"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved" readonly="1"/>
@@ -151,25 +153,25 @@
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="safety_plan_id"/>
-                            <field name="disclosure_date"/>
-                            <field name="approval_deadline"/>
+                            <field name="name" readonly="not sc_approval_form_editable"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="safety_plan_id" readonly="not sc_approval_form_editable"/>
+                            <field name="disclosure_date" readonly="not sc_approval_form_editable"/>
+                            <field name="approval_deadline" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="owner_id"/>
-                            <field name="copied_user_ids" widget="many2many_tags"/>
+                            <field name="owner_id" readonly="not sc_approval_form_editable"/>
+                            <field name="copied_user_ids" widget="many2many_tags" readonly="not sc_approval_form_editable"/>
                             <field name="state" readonly="1"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="交底内容">
-                            <field name="participant_note"/>
-                            <field name="content"/>
+                            <field name="participant_note" readonly="not sc_approval_form_editable"/>
+                            <field name="content" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="交底附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>
@@ -304,30 +306,35 @@
         <field name="model">sc.hazard.source</field>
         <field name="arch" type="xml">
             <form string="危险源">
+                <header>
+                    <button name="action_report" string="上报" type="object" invisible="state != 'draft'"/>
+                    <button name="action_control" string="标记管控" type="object" invisible="state != 'reported'"/>
+                    <button name="action_close" string="关闭" type="object" invisible="state != 'controlled'"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,reported,controlled,closed"/>
+                </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="risk_item_id"/>
-                            <field name="location"/>
-                            <field name="coordinate"/>
+                            <field name="name" readonly="state == 'closed'"/>
+                            <field name="project_id" readonly="state == 'closed'"/>
+                            <field name="risk_item_id" readonly="state == 'closed'"/>
+                            <field name="location" readonly="state == 'closed'"/>
+                            <field name="coordinate" readonly="state == 'closed'"/>
                         </group>
                         <group>
-                            <field name="valid_from"/>
-                            <field name="valid_to"/>
-                            <field name="owner_id"/>
-                            <field name="reporter_id"/>
-                            <field name="control_status"/>
-                            <field name="state"/>
+                            <field name="valid_from" readonly="state == 'closed'"/>
+                            <field name="valid_to" readonly="state == 'closed'"/>
+                            <field name="owner_id" readonly="state == 'closed'"/>
+                            <field name="reporter_id" readonly="state == 'closed'"/>
+                            <field name="control_status" readonly="state == 'closed'"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="说明">
-                            <field name="description" nolabel="1"/>
+                            <field name="description" nolabel="1" readonly="state == 'closed'"/>
                         </page>
                         <page string="现场附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="state == 'closed'"/>
                         </page>
 </notebook>
                 </sheet>
@@ -383,7 +390,10 @@
             <form string="安全问题">
                 <header>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state != 'draft'"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,rectifying,rechecking,closed"/>
+                    <button name="action_cancel" string="取消" type="object" invisible="state in ('closed', 'cancel')"/>
+                    <button name="action_request_recheck" string="申请复验" type="object" invisible="state != 'rectifying' or not has_rectification"/>
+                    <field name="has_rectification" invisible="1"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,submitted,rectifying,rechecking,closed"/>
                 </header>
                 <sheet>
                     <!-- U-C4 G10: 原生 arch 持有本入口的章节身份。两个概览组带稳定
@@ -396,22 +406,22 @@
                          不再承载任何事实，随本批移除（同 G09 对 1461 的处理）。 -->
                     <group name="safety_issue_overview">
                         <group name="safety_issue_identification" data-sc-anchor="safety_issue_identification" string="问题识别">
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="issue_category"/>
-                            <field name="source_channel"/>
-                            <field name="issue_level"/>
-                            <field name="issue_date"/>
+                            <field name="name" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="project_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="issue_category" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="source_channel" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="issue_level" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="issue_date" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </group>
                         <group name="safety_issue_location_responsibility" data-sc-anchor="safety_issue_location_responsibility" string="位置与责任">
-                            <field name="location"/>
-                            <field name="coordinate"/>
-                            <field name="responsible_party_id"/>
-                            <field name="owner_id"/>
-                            <field name="rechecker_id"/>
-                            <field name="cc_user_ids" widget="many2many_tags"/>
-                            <field name="rectification_deadline"/>
-                            <field name="reminder_before_days"/>
+                            <field name="location" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="coordinate" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="responsible_party_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="owner_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="rechecker_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="cc_user_ids" widget="many2many_tags" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="rectification_deadline" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="reminder_before_days" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                             <field name="closed_date" readonly="1"/>
                             <field name="overdue_days" readonly="1"/>
                             <field name="is_overdue" readonly="1"/>
@@ -419,17 +429,17 @@
                     </group>
                     <notebook>
                         <page string="问题描述">
-                            <field name="description" nolabel="1"/>
-                            <field name="voice_text" nolabel="1"/>
+                            <field name="description" nolabel="1" readonly="state in ('rechecking', 'closed', 'cancel')"/>
+                            <field name="voice_text" nolabel="1" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </page>
                         <page string="问题附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </page>
                         <page string="检查照片">
-                            <field name="photo_batch_ids"/>
+                            <field name="photo_batch_ids" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </page>
                         <page string="隐患信息">
-                            <field name="hazard_source_id"/>
+                            <field name="hazard_source_id" readonly="state in ('rechecking', 'closed', 'cancel')"/>
                         </page>
                     </notebook>
                 </sheet>
@@ -601,25 +611,31 @@
         <field name="model">sc.safety.patrol.task</field>
         <field name="arch" type="xml">
             <form string="安全巡检任务">
+                <header>
+                    <button name="action_plan" string="确定计划" type="object" invisible="state != 'draft'"/>
+                    <button name="action_done" string="完成" type="object" invisible="state != 'planned'"/>
+                    <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'planned')"/>
+                    <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,planned,done,cancel"/>
+                </header>
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="patrol_type"/>
-                            <field name="check_standard_id"/>
-                            <field name="planned_date"/>
+                            <field name="name" readonly="state in ('done', 'cancel')"/>
+                            <field name="project_id" readonly="state in ('done', 'cancel')"/>
+                            <field name="patrol_type" readonly="state in ('done', 'cancel')"/>
+                            <field name="check_standard_id" readonly="state in ('done', 'cancel')"/>
+                            <field name="planned_date" readonly="state in ('done', 'cancel')"/>
                         </group>
                         <group>
-                            <field name="owner_id"/>
-                            <field name="member_ids" widget="many2many_tags"/>
-                            <field name="planned_scope"/>
-                            <field name="score"/>
-                            <field name="pass_rate"/>
-                            <field name="state"/>
+                            <field name="owner_id" readonly="state in ('done', 'cancel')"/>
+                            <field name="member_ids" widget="many2many_tags" readonly="state in ('done', 'cancel')"/>
+                            <field name="planned_scope" readonly="state in ('done', 'cancel')"/>
+                            <field name="score" readonly="state in ('done', 'cancel')"/>
+                            <field name="pass_rate" readonly="state in ('done', 'cancel')"/>
                         </group>
                     </group>
-                    <field name="note"/>
+                    <field name="note" readonly="state in ('done', 'cancel')"/>
                 </sheet>
                 <chatter/>
             </form>

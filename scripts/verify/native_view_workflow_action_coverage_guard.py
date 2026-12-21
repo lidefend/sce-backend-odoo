@@ -15,11 +15,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import workflow_contract_profile_loader as profile_loader  # noqa: E402
-from workflow_action_semantics_completeness_guard import (  # noqa: E402
-    declares_published_pair, literal_assignments, load_action_semantics_authority,
-)
-
 # Load the pure declaration protocol without importing the Odoo addon package.
 _protocol = runpy.run_path(str(ROOT / "addons/smart_core/core/native_action_permission.py"))
 NativeButtonDeclarationError = _protocol["NativeButtonDeclarationError"]
@@ -57,35 +52,7 @@ class ModelClass:
         return declared_model(self.value("_name"), self.value("_inherit"))
 
 
-def adopted_models() -> set[str]:
-    return profile_loader.adopted_models(profile_loader.load_profiles())
-
-
-def workflow_declarations(profiles, actions, semantics):
-    """Resolve existing workflow facts before looking at buttons in XML."""
-    methods, errors = {}, []
-    for model, profile in profiles.items():
-        bindings = profile.get("method_by_action") or {}
-        keys = set(bindings) | set(profile.get("approval_actions") or ()) | set(profile.get("action_inputs") or {})
-        for state_keys in (profile.get("state_actions") or {}).values():
-            keys.update(state_keys)
-        for key in sorted(keys):
-            spec = actions.get(key) or {}
-            method = bindings.get(key, spec.get("method"))
-            if not isinstance(method, str) or not method:
-                errors.append(f"{model}.{key}: workflow action has no method binding")
-                continue
-            if not declares_published_pair(semantics, spec.get("action_semantics")):
-                errors.append(f"{model}.{key}: workflow action has no valid published semantics")
-            identity = model, method
-            if identity in methods:
-                errors.append(f"{model}.{method}: workflow actions {methods[identity]} and {key} conflict")
-            else:
-                methods[identity] = key
-    return methods, errors
-
-
-def native_object_buttons(models: set[str], root: Path = ROOT):
+def native_object_buttons(root: Path = ROOT):
     found = defaultdict(list)
     for path in sorted(root.glob("addons/**/views/**/*.xml")):
         if path.stat().st_size == 0:
@@ -99,7 +66,7 @@ def native_object_buttons(models: set[str], root: Path = ROOT):
                 continue
             model = record.findtext("field[@name='model']", "").strip()
             arch = record.find("field[@name='arch']")
-            if model not in models or arch is None:
+            if not model or arch is None:
                 continue
             for ordinal, button in enumerate(arch.iter("button"), start=1):
                 if button.get("type") != "object":
@@ -118,7 +85,7 @@ def _classes(root):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         retired = next((node for node in ast.walk(tree)
                         if isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Store)
-                        and (node.id if isinstance(node, ast.Name) else node.attr) == _RETIRED_DECLARATION), None)
+                        and (node.id if isinstance(node, ast.Name) else node.attr) in {_RETIRED_DECLARATION, "PROFILE_BY_MODEL"}), None)
         if retired is not None:
             raise NativeButtonDeclarationError(f"{path}:{retired.lineno}: retired ordinary button purpose declaration")
         for node in tree.body:
@@ -175,39 +142,21 @@ def model_declarations(root: Path = ROOT):
 
 
 def audit():
-    profiles = profile_loader.load_profiles()
-    registry, registry_errors = literal_assignments(ROOT / "addons/smart_core/models/workflow_contract.py", {"ACTIONS"})
-    semantics = load_action_semantics_authority(ROOT)
-    if registry_errors or not registry.get("ACTIONS") or semantics is None:
-        return [], registry_errors or ["no published workflow action registry or semantics found"]
-    workflow, errors = workflow_declarations(profiles, registry["ACTIONS"], semantics)
-    authorities, declaration_errors = model_declarations()
-    errors.extend(declaration_errors)
-    explicit = {(model, method) for model, authority in authorities.items() for method in authority.access}
+    authorities, errors = model_declarations()
     business = {(model, method) for model, authority in authorities.items() for method in authority.business_actions}
-    # Check both directions, including model operations without an XML occurrence.
-    conflicts = explicit & workflow.keys()
-    errors.extend(f"{model}.{method}: workflow and model declarations conflict"
-                  for model, method in sorted(conflicts))
-    models = profiles.keys() | authorities.keys()
-    buttons = native_object_buttons(models)
-    if not any(model in profiles for model, _ in buttons):
-        errors.append("no native object button was found on an adopted model")
+    buttons = native_object_buttons()
+    if not buttons:
+        errors.append("no native object buttons were found")
     coverage = []
     for identity, locations in sorted(buttons.items()):
         model, method = identity
         if identity in business:
             errors.append(f"{model}.{method}: parameterized business operation is bound as an XML button")
             continue
-        if identity in conflicts or (model not in profiles and identity not in explicit):
-            continue
         row = {"model": model, "method": method, "occurrence_count": len(locations),
                "occurrences": [asdict(location) for location in locations]}
-        if identity in workflow:
-            row.update(authority="workflow", workflow_action=workflow[identity])
-        else:
-            authority = authorities.get(model)
-            row.update(authority="odoo_view", access_mode=authority.access_mode(method) if authority else "write")
+        authority = authorities.get(model)
+        row.update(authority="odoo_view", access_mode=authority.access_mode(method) if authority else "write")
         coverage.append(row)
     return coverage, errors
 
@@ -222,7 +171,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         coverage, errors = audit()
-    except (profile_loader.ProfileSourceError, NativeButtonDeclarationError, SyntaxError, ET.ParseError) as exc:
+    except (NativeButtonDeclarationError, SyntaxError, ET.ParseError) as exc:
         coverage, errors = [], [str(exc)]
     if errors:
         print("Native view workflow action coverage guard failed:")

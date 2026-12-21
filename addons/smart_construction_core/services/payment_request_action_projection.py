@@ -28,7 +28,6 @@ from odoo.addons.smart_construction_core.services.capability_registry import (
     role_code_for_group,
 )
 
-
 class PaymentActionProjection:
     def __init__(self, env, *, payload=None, context=None, request=None):
         self.env = env
@@ -53,7 +52,6 @@ class PaymentActionProjection:
             "label": "提交审批",
             "intent": "execute_button",
             "method": "action_submit",
-            "allowed_states": {"draft", "rejected"},
             "delivery_priority": 10,
             "presentation": {"tier": "primary", "semantic": "default"},
         },
@@ -63,7 +61,6 @@ class PaymentActionProjection:
             "label": "审批",
             "intent": "execute_button",
             "method": "action_approval_decision",
-            "allowed_states": {"submit", "approve"},
             "delivery_priority": 20,
             "presentation": {"tier": "primary", "semantic": "default"},
         },
@@ -73,7 +70,6 @@ class PaymentActionProjection:
             "label": "驳回",
             "intent": "execute_button",
             "method": "action_approval_reject",
-            "allowed_states": {"submit", "approve"},
             "required_params": ["reason"],
             "delivery_priority": 30,
             "presentation": {
@@ -94,7 +90,6 @@ class PaymentActionProjection:
             "label": "完成",
             "intent": "execute_button",
             "method": "action_done",
-            "allowed_states": {"approved"},
             "delivery_priority": 40,
             "presentation": {"tier": "primary", "semantic": "default"},
         },
@@ -216,18 +211,9 @@ class PaymentActionProjection:
         if key == "submit":
             return bool(getattr(record, '_has_submit_access', lambda: True)())
         if key in {"approve", "reject"}:
-            if str(getattr(record, "validation_status", "") or "") in ("waiting", "pending"):
-                return bool(getattr(record, "can_review", False))
-            finance_allowed = bool(
-                getattr(record, "_has_finance_approve_access", lambda: False)()
-            )
-            return finance_allowed
+            return record._has_payment_review_action_access(key)
         if key == "done":
-            return bool(
-                self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_finance_manager"
-                )
-            )
+            return record._has_payment_done_access()
         return False
 
     def _reason_from_exception(self, exc: Exception) -> str:
@@ -250,44 +236,17 @@ class PaymentActionProjection:
             blocking = [item for item in checks if item["status"] == "blocked"]
             self._submission_readiness_block = blocking[0] if blocking else None
             return (False, blocking[0]["reason_code"]) if blocking else (True, REASON_OK)
-        if key == "approve":
-            validation_status = str(record.validation_status or "").strip()
-            if not record.review_ids or validation_status not in ("waiting", "pending", "validated"):
-                return False, REASON_BUSINESS_RULE_FAILED
-            resolved_advisories = (
-                advisories
-                if advisories is not None
-                else record._collect_payment_advisories("approve")
-                if hasattr(record, "_collect_payment_advisories")
-                else []
-            )
-            blocking = [item for item in resolved_advisories if item.get("force_block_enabled")]
-            if blocking:
-                return False, str(blocking[0].get("reason_code") or REASON_BUSINESS_RULE_FAILED)
-            return True, REASON_OK
-        if key == "reject":
-            if not record.review_ids or record.validation_status not in ("waiting", "pending"):
-                return False, REASON_BUSINESS_RULE_FAILED
-            return True, REASON_OK
-        if key == "done":
-            if str(record.type or "") == "pay":
-                return False, "PAYMENT_EXECUTION_REQUIRED"
-            if str(record.validation_status or "") != "validated":
-                return False, REASON_BUSINESS_RULE_FAILED
-            if str(record.state or "") != "approved":
-                return False, REASON_BUSINESS_RULE_FAILED
-            resolved_advisories = (
-                advisories
-                if advisories is not None
-                else record._collect_payment_advisories("done")
-                if hasattr(record, "_collect_payment_advisories")
-                else []
-            )
-            blocking = [item for item in resolved_advisories if item.get("force_block_enabled")]
-            if blocking:
-                return False, str(blocking[0].get("reason_code") or REASON_BUSINESS_RULE_FAILED)
-            return True, REASON_OK
-        return False, REASON_BUSINESS_RULE_FAILED
+        if key in {"approve", "reject"} and not record._payment_review_status(key):
+            return False, REASON_BUSINESS_RULE_FAILED
+        if key in {"approve", "done"}:
+            for blocker in record._workflow_business_blockers({key}, include_advisories=False):
+                if blocker.get("blocking") is True:
+                    self._business_action_block = blocker
+                    return False, blocker["reasonCode"]
+            for advisory in advisories or []:
+                if advisory.get("force_block_enabled"):
+                    return False, str(advisory.get("reason_code") or REASON_BUSINESS_RULE_FAILED)
+        return True, REASON_OK
 
     def _advisories_for_action(self, record, action_key: str) -> list[dict]:
         key = str(action_key or "").strip()
@@ -351,11 +310,13 @@ class PaymentActionProjection:
         method_name = str(spec.get("method") or "")
         fn = getattr(record, method_name, None)
         method_ok = callable(fn)
-        state_ok = state in set(spec.get("allowed_states") or [])
+        allowed_states = list(record._payment_action_source_states(action_key))
+        state_ok = state in allowed_states
         authorization_allowed = self._authorization_for_action(record, action_key)
         if executable_only and not (method_ok and state_ok and authorization_allowed):
             return None
 
+        self._business_action_block = None
         advisories = []
         precheck_ok = False
         precheck_reason = REASON_BUSINESS_RULE_FAILED
@@ -405,7 +366,8 @@ class PaymentActionProjection:
             )
             suggested_action = str(advisories[0].get("suggested_action") or "")
         if not allowed:
-            blocked_message = str(reason_meta.get("message") or reason_code)
+            blocker = self._business_action_block or {}
+            blocked_message = str(blocker.get("message") or reason_meta.get("message") or reason_code)
             suggested_action = str(reason_meta.get("suggested_action") or "")
             block = getattr(self, "_submission_readiness_block", None)
             if action_key == "submit" and method_ok and state_ok and block and authorization_allowed:
@@ -440,7 +402,7 @@ class PaymentActionProjection:
             "authorization_allowed": authorization_allowed,
             "entitlement_evaluated": True,
             "reason_code": reason_code,
-            "state_required": sorted(list(spec.get("allowed_states") or [])),
+            "state_required": allowed_states,
             "current_state": state,
             "next_state_hint": self._next_state_hint(record, action_key),
             "allowed_by_state": bool(state_ok),

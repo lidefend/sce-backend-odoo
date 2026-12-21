@@ -3,13 +3,11 @@ import type { ContractAction } from './types';
 
 /** Submission-only prerequisites; draft saving never invokes this check. */
 export function submissionRequirementErrors(
-  action: Pick<ContractAction, 'actionSemantics'>,
-  workflow: Record<string, unknown>,
+  action: Pick<ContractAction, 'submissionRequirements'>,
   values: Record<string, unknown>,
   pendingNativeAttachmentCount: number,
 ): string[] {
-  if (action.actionSemantics?.kind !== 'business' || action.actionSemantics.purpose !== 'submit') return [];
-  const raw = workflow.submissionRequirements;
+  const raw = action.submissionRequirements;
   if (raw === undefined) return [];
   const invalid = ['提交条件契约无效，请刷新后重试。'];
   if (!Array.isArray(raw)) return invalid;

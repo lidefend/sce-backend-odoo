@@ -11,7 +11,7 @@ _TAX_FACT_AUTHORITY_TOKEN = object()
 class ScTaxDeductionRegistration(models.Model):
     _name = "sc.tax.deduction.registration"
     _description = "抵扣登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "sc.company.contractor.responsibility.context.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "sc.company.contractor.responsibility.context.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "deduction_confirm_date desc, document_date desc, id desc"
 
     reject_reason = fields.Text(string="驳回原因", readonly=True, copy=False)

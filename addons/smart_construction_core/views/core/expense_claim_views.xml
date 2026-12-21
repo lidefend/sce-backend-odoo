@@ -151,14 +151,14 @@
             <field name="arch" type="xml">
                 <form string="扣款登记">
                     <header>
-                        <button name="action_submit" type="object" string="提交审批" class="btn-primary"
+                        <button name="action_submit" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}, 'submission_requirements': [{'kind': 'relation_required', 'field': 'attachment_ids', 'requiredWhen': {'field': 'submission_attachment_policy', 'equals': 'required'}, 'pendingSource': 'native_attachment', 'reasonCode': 'EXPENSE_ATTACHMENT_REQUIRED', 'message': '当前业务分类要求上传附件后才能提交、批准或完成。'}]}" type="object" string="提交审批" class="btn-primary"
                                 invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"
                                 groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_finance_user"/>
-                        <button name="validate_tier" type="object" string="审批通过" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="审批通过" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                         <button name="reject_tier" type="object" string="审批驳回"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
-                        <button name="action_done" type="object" string="完成"
+                        <button name="action_done" options="{'action_guidance': {'field': 'finish_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="完成"
                                 invisible="state != 'approved'"
                                 groups="smart_construction_core.group_sc_cap_finance_manager"/>
                         <button name="action_cancel" type="object" string="取消"
@@ -166,7 +166,7 @@
                                 groups="smart_construction_core.group_sc_cap_finance_manager"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar" statusbar_visible="draft,submit,approved,done,legacy_confirmed,cancel"/>
+                        <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submit,approved,done,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
                         <field name="source_origin" invisible="1"/>
@@ -280,14 +280,14 @@
             <field name="arch" type="xml">
                 <form string="费用、保证金与还款办理">
                     <header>
-                        <button name="action_submit" type="object" string="提交审批" class="btn-primary"
+                        <button name="action_submit" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}, 'submission_requirements': [{'kind': 'relation_required', 'field': 'attachment_ids', 'requiredWhen': {'field': 'submission_attachment_policy', 'equals': 'required'}, 'pendingSource': 'native_attachment', 'reasonCode': 'EXPENSE_ATTACHMENT_REQUIRED', 'message': '当前业务分类要求上传附件后才能提交、批准或完成。'}]}" type="object" string="提交审批" class="btn-primary"
                                 invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"
                                 groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_finance_user"/>
-                        <button name="validate_tier" type="object" string="审批通过" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="审批通过" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                         <button name="reject_tier" type="object" string="审批驳回"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
-                        <button name="action_done" type="object" string="完成"
+                        <button name="action_done" options="{'action_guidance': {'field': 'finish_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="完成"
                                 invisible="state != 'approved'"
                                 groups="smart_construction_core.group_sc_cap_finance_manager"/>
                         <button name="action_cancel" type="object" string="取消"
@@ -295,7 +295,7 @@
                                 groups="smart_construction_core.group_sc_cap_finance_manager"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar" statusbar_visible="draft,submit,approved,done,legacy_confirmed,cancel"/>
+                        <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submit,approved,done,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
                         <group>

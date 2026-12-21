@@ -91,6 +91,7 @@ FIELD_STATIC_KWARGS = {
     "relation",
     "related",
     "required",
+    "sc_ui_usage",
     "selection",
     "store",
     "string",

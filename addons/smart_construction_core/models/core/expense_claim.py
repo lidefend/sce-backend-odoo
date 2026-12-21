@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import logging
 
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_compare
@@ -14,7 +15,7 @@ _EXPENSE_FACT_AUTHORITY_TOKEN = object()
 class ScExpenseClaim(models.Model):
     _name = "sc.expense.claim"
     _description = "费用与保证金单据"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.company.contractor.responsibility.context.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.company.contractor.responsibility.context.mixin", "sc.approval.draft.form.mixin"]
     _order = "date_claim desc, id desc"
 
     name = fields.Char(string="单据号", required=True, default="新建", copy=False)
@@ -900,6 +901,24 @@ class ScExpenseClaim(models.Model):
     def _assert_finance_approve_access(self):
         if not self._has_finance_confirm_access():
             raise UserError(_("你没有批准费用/保证金单据的权限。"))
+
+    submit_action_guidance = fields.Json(compute="_compute_expense_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_expense_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_expense_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends("state", "amount", "project_id", "partner_id", "payment_request_id",
+                 "deduction_line_ids.amount", "attachment_ids", "submission_attachment_policy")
+    def _compute_expense_action_guidance(self):
+        for claim in self:
+            errors = claim._business_readiness_errors() if claim.state in ("draft", "submit", "approved") else []
+            submit_errors = [error for error in errors if error[0] != "EXPENSE_ATTACHMENT_REQUIRED"]
+
+            def primary_issue(rows):
+                return {"reason_code": rows[0][0], "message": rows[0][1]} if rows else None
+
+            claim.submit_action_guidance = blocking_action_guidance("action_submit", primary_issue(submit_errors))
+            claim.review_action_guidance = blocking_action_guidance("validate_tier", primary_issue(errors))
+            claim.finish_action_guidance = blocking_action_guidance("action_done", primary_issue(errors))
 
     def _business_readiness_errors(self):
         self.ensure_one()

@@ -31,7 +31,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v303"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v306"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -56,6 +56,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/model/ui_business_config_contract.py",
     "addons/smart_core/core/native_subview_descriptors.py",
     "addons/smart_core/core/form_configuration_compiler.py",
+    "addons/smart_core/core/action_guidance.py",
     "addons/smart_construction_core/core_extension.py",
     "addons/smart_construction_core/services/role_catalog_contract.py",
     "addons/smart_construction_core/services/role_surface_contract.py",
@@ -103,7 +104,6 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/delivery/scene_identity.py",
     "addons/smart_core/core/navigation_entry_target.py",
     "addons/smart_core/core/native_action_permission.py",
-    "addons/smart_core/core/workflow_contract_injection.py",
     "addons/smart_construction_core/models/support/native_business_operations.py",
     "addons/smart_construction_core/services/native_business_action_contract.py",
     "addons/smart_core/handlers/execute_button.py",
@@ -146,7 +146,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/native_field_descriptor.py",
     "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = '2b3ddf68793f76e2ea5315282e39b43bd45f6b388744b6686f9ddf90778989d2'
+ASSEMBLED_CACHE_INPUTS_SHA256 = '6e5e5db7006e70323c62dc32a11c307a0fc86377e0863750dfbe52b2494596f5'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -435,7 +435,7 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
             "_project_action_group_entitlements",
             "_apply_field_policies_to_v2_status",
             "project_runtime_business_actions",
-            "project_workflow_action_semantics",
+            "reconcile_form_persistence_action",
             "hydrate_final_modifier_dependencies",
             "hydrate_final_action_modifier_status",
             "trim_unified_page_contract_v2",
@@ -697,7 +697,7 @@ def validate_contract(
         "runtimeContract",
         "meta",
     }
-    optional = {"formStructureContract", "searchContract", "workflowContract", "fieldOwnership", "pageComposition"}
+    optional = {"formStructureContract", "searchContract", "fieldOwnership", "pageComposition"}
     payload_keys = set(payload.keys())
     if not required <= payload_keys or payload_keys - required - optional:
         fail(errors, f"contract top-level mismatch: {sorted(payload.keys())}")

@@ -32,6 +32,7 @@ OFFICE_ADMIN_SEAL_CANONICAL_FIELDS = {
 class ScOfficeAdminDocument(models.Model):
     _name = "sc.office.admin.document"
     _description = "人事行政审批单"
+    _sc_native_fact_lifecycle = True
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin", "sc.delete.guard.mixin"]
     _order = "business_date desc, id desc"
 
@@ -268,6 +269,8 @@ class ScOfficeAdminDocument(models.Model):
                     raise ValidationError(_("请假开始时间不能晚于结束时间。"))
             elif record.fact_type == "seal_use":
                 record._require_fields(["requester_id", "department_id", "seal_type", "use_purpose", "use_date"])
+                if record.return_date and record.return_date < record.use_date:
+                    raise ValidationError(_("印章归还日期不能早于使用日期。"))
 
     def unlink(self):
         locked = self.filtered(lambda rec: rec.state not in ("draft", "cancel"))

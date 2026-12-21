@@ -65,19 +65,20 @@
             <field name="arch" type="xml">
                 <form string="借款办理">
                     <header>
-                        <button name="action_confirm" string="提交审批" type="object" class="btn-primary"
+                        <field name="sc_approval_form_editable" invisible="1"/>
+                        <button name="action_confirm" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="提交审批" type="object" class="btn-primary"
                                 invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <button name="validate_tier" string="审批通过" type="object" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="审批通过" type="object" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                         <button name="reject_tier" string="审批驳回" type="object"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
-                        <button name="action_done" string="完成" type="object" class="btn-primary"
+                        <button name="action_done" groups="smart_construction_core.group_sc_cap_finance_manager,smart_construction_core.group_sc_super_admin" options="{'action_guidance': {'field': 'finish_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="完成" type="object" class="btn-primary"
                                 invisible="state != 'confirmed'"/>
                         <button name="action_cancel" string="取消" type="object"
-                                invisible="state in ('cancel', 'legacy_confirmed')"/>
+                                invisible="state not in ('draft', 'confirmed') or source_origin == 'legacy'"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar"
+                        <field name="state" readonly="1" widget="statusbar"
                                statusbar_visible="draft,confirmed,done,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
@@ -87,25 +88,25 @@
                                     <field name="name" readonly="1"/>
                                     <field name="loan_flow_label" readonly="1"/>
                                     <field name="source_origin" invisible="1"/>
-                                    <field name="loan_type" readonly="state == 'legacy_confirmed'"/>
-                                    <field name="direction" readonly="state == 'legacy_confirmed'"/>
+                                    <field name="loan_type" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                    <field name="direction" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                     <field name="document_no" readonly="state == 'legacy_confirmed'"/>
                                 </group>
                             </page>
                             <page string="项目与借款方">
                                 <group>
-                                    <field name="project_id" readonly="state == 'legacy_confirmed'"/>
+                                    <field name="project_id" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                     <field name="operation_strategy" readonly="1"/>
-                                    <field name="partner_id"/>
+                                    <field name="partner_id" readonly="not sc_approval_form_editable"/>
                                 </group>
                             </page>
                             <page string="项目借公司款">
                                 <group>
-                                    <field name="document_date" required="1" readonly="state == 'legacy_confirmed'"/>
-                                    <field name="due_date" readonly="state == 'legacy_confirmed'"/>
-                                    <field name="amount" string="借款金额" readonly="state == 'legacy_confirmed'"/>
+                                    <field name="document_date" required="1" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                    <field name="due_date" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                    <field name="amount" string="借款金额" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                     <field name="currency_id" invisible="1"/>
-                                    <field name="purpose" readonly="state == 'legacy_confirmed'"/>
+                                    <field name="purpose" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                     <field name="rate_label" readonly="state == 'legacy_confirmed'"/>
                                     <field name="extra_ref" readonly="state == 'legacy_confirmed'"/>
                                     <field name="extra_label" readonly="state == 'legacy_confirmed'"/>
@@ -128,8 +129,8 @@
                             </page>
                             <page string="办理说明">
                                 <group>
-                                    <field name="note"/>
-                                    <field name="attachment_ids" widget="many2many_binary"/>
+                                    <field name="note" readonly="not sc_approval_form_editable"/>
+                                    <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                                 </group>
                             </page>
                             <page string="迁移来源" invisible="source_origin != 'legacy'" groups="smart_construction_core.group_sc_cap_config_admin">

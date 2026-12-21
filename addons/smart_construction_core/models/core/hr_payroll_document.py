@@ -4,9 +4,6 @@ from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
-_CONTRIBUTION_FACT_TYPES = frozenset((
-    "social_person_registration", "social_registration", "provident_fund_registration",
-))
 _PAYROLL_STATE_TOKEN = object()
 _SALARY_PAYMENT_STATE_TOKEN = object()
 _SALARY_PAYMENT_SUMMARY_TOKEN = object()
@@ -24,17 +21,13 @@ class ScHrPayrollDocument(models.Model):
     sc_show_payroll_submit = fields.Boolean(compute="_compute_payroll_workflow_visibility")
     sc_show_payroll_manage = fields.Boolean(compute="_compute_payroll_workflow_visibility")
 
-    @api.depends("fact_type")
+    @api.depends("fact_type", "project_id")
     @api.depends_context("uid")
     def _compute_payroll_workflow_visibility(self):
-        user = self.env.user
-        is_project_manager = user.has_group("smart_construction_core.group_sc_cap_project_manager")
-        is_initiator = user.has_group("smart_construction_core.group_sc_cap_business_initiator")
-        is_industry_config = user.has_group("smart_construction_core.group_sc_cap_config_admin")
+        can_write = self.check_access_rights("write", raise_exception=False)
         for record in self:
-            manages_contributions = is_industry_config and record.fact_type in _CONTRIBUTION_FACT_TYPES
-            record.sc_show_payroll_submit = is_project_manager or is_initiator or manages_contributions
-            record.sc_show_payroll_manage = is_project_manager or manages_contributions
+            record.sc_show_payroll_submit = can_write and record._is_payroll_operator()
+            record.sc_show_payroll_manage = can_write and record._is_payroll_manager()
 
     def _selection_fact_type(self):
         return [
@@ -190,13 +183,13 @@ class ScHrPayrollDocument(models.Model):
             is_legacy = bool(
                 values.get("legacy_source_table") or values.get("legacy_source_id")
             )
-            if not is_salary:
-                continue
             maintenance_import = is_legacy and self.env.su and self.env.uid == SUPERUSER_ID
             state = values.get("state", defaults.get("state", "draft"))
-            paid_amount = values.get("paid_amount", defaults.get("paid_amount", 0))
             if not maintenance_import and state != "draft":
-                raise UserError(_("新建薪资核算单必须从草稿开始。"))
+                raise UserError(_("新建薪酬单据必须从草稿开始。"))
+            if not is_salary:
+                continue
+            paid_amount = values.get("paid_amount", defaults.get("paid_amount", 0))
             if not maintenance_import and paid_amount:
                 raise UserError(_("新建薪资已付款金额必须由薪资发放登记形成。"))
             if not maintenance_import and any(
@@ -372,35 +365,37 @@ class ScHrPayrollDocument(models.Model):
             if record.period_month and (record.period_month < 1 or record.period_month > 12):
                 raise ValidationError(_("月份必须在 1 到 12 之间。"))
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
+    def _is_payroll_operator(self):
+        self.ensure_one()
+        if self.env.su or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
+            return True
+        if self.fact_type == "salary_registration" and self.project_id:
+            return self.env.user.has_group("smart_construction_core.group_sc_cap_project_user") or self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_project_manager"
+            )
+        return self.env.user.has_group("smart_construction_core.group_sc_cap_business_initiator") or self.env.user.has_group(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+
+    def _is_payroll_manager(self):
+        self.ensure_one()
+        if self.env.su or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
+            return True
+        if self.fact_type == "salary_registration" and self.project_id:
+            return self.env.user.has_group("smart_construction_core.group_sc_cap_project_manager")
+        return self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin")
+
     def _check_payroll_operator(self):
-        for record in self:
-            if record.fact_type == "salary_registration" and record.project_id:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_project_user"
-                ) or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_project_manager"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            else:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_business_initiator"
-                ) or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_business_config_admin"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            if not allowed:
-                raise UserError(_("你没有权限办理该薪酬单据。"))
+        if any(not record._is_payroll_operator() for record in self):
+            raise UserError(_("你没有权限办理该薪酬单据。"))
 
     def _check_payroll_manager(self):
-        for record in self:
-            if record.fact_type == "salary_registration" and record.project_id:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_project_manager"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            else:
-                allowed = self.env.su or self.env.user.has_group(
-                    "smart_construction_core.group_sc_cap_business_config_admin"
-                ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
-            if not allowed:
-                raise UserError(_("只有对应审批人员可以完成该薪酬单据。"))
+        if any(not record._is_payroll_manager() for record in self):
+            raise UserError(_("只有对应审批人员可以完成该薪酬单据。"))
 
     def action_submit(self):
         self._check_payroll_operator()
@@ -465,31 +460,20 @@ class ScHrPayrollDocument(models.Model):
         )
         if (
             "state" in vals
-            and salary_records
             and self.env.context.get("sc_payroll_state_transition") is not _PAYROLL_STATE_TOKEN
+            and (salary_records or any(record.state != vals["state"] for record in self))
         ):
-            raise UserError(_("项目薪资状态必须通过正式办理动作变更。"))
-        immutable_after_done = {
-            "fact_type",
-            "project_id",
-            "employee_user_id",
-            "employee_name",
-            "period_year",
-            "period_month",
-            "currency_id",
-            "gross_amount",
-            "deduction_amount",
-            "net_salary",
-        }
-        if immutable_after_done.intersection(vals) and salary_records.filtered(
-            lambda record: record.state == "done"
+            raise UserError(_("薪酬单据状态必须通过正式办理动作变更。"))
+        summary_fields = {"paid_amount", "payment_opening_amount", "payment_detail_initialized"}
+        summary_sync = (
+            self.env.context.get("sc_salary_payment_summary_sync") is _SALARY_PAYMENT_SUMMARY_TOKEN
+            and vals.keys() <= summary_fields
+        )
+        if vals and vals.keys() not in ({"active"}, {"state"}) and not summary_sync and any(
+            record.state in ("done", "cancel") for record in self
         ):
-            raise UserError(_("已完成的薪资核算核心数据不能直接修改。"))
-        if (
-            {"paid_amount", "payment_opening_amount", "payment_detail_initialized"}.intersection(vals)
-            and self.env.context.get("sc_salary_payment_summary_sync") is not _SALARY_PAYMENT_SUMMARY_TOKEN
-            and salary_records
-        ):
+            raise UserError(_("已取消或已完成的薪酬单据不能修改内容。"))
+        if summary_fields.intersection(vals) and not summary_sync and salary_records:
             raise UserError(_("项目薪资已付款金额必须由薪资发放登记汇总，不能直接修改。"))
         return super().write(vals)
 

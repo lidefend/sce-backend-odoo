@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Focused product-surface acceptance for the 付款申请 workflow.
-// The runtime ui.contract.v2 workflowContract is the authority for the current
+// The runtime ui.contract.v2 native form is the authority for the current
 // state, stable action identities and business denial reasons. The probe opens
 // the real menu/list entry, executes the declared submit and approval actions,
 // proves automatic server readback, and retains local input after an injected
 // transport failure before retrying the same declared action.
+import { captureNativeForm, visibleNativeObjectActions } from './business_entry_native_contract.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from './playwright_runtime.mjs';
@@ -95,17 +96,9 @@ function attachContractCapture(page) {
     if (request.intent !== 'ui.contract.v2' || response.status() !== 200) return;
     try {
       const data = envelopeData(await response.json());
-      const workflow = data?.workflowContract;
-      const mainData = data?.dataContract?.mainData || {};
-      if (!workflow || !Array.isArray(workflow.availableActions)) return;
-      if (Number(mainData.id) !== Number(request?.params?.record_id || mainData.id)) return;
-      contracts.push({
-        mainData,
-        workflow,
-        actionRules: data?.actionContract?.actionRuleList || [],
-        buttonStatus: data?.statusContract?.buttonStatus || [],
-        pageInfo: data?.pageInfo || {},
-      });
+      const contract = captureNativeForm(data);
+      if (!contract || Number(contract.mainData.id) !== Number(request?.params?.record_id || contract.mainData.id)) return;
+      contracts.push(contract);
     } catch {
       // Invalid network payloads are caught by the UI contract gap state.
     }
@@ -115,7 +108,7 @@ function attachContractCapture(page) {
 function latestContract(recordId) {
   for (let index = contracts.length - 1; index >= 0; index -= 1) {
     const contract = contracts[index];
-    if (Number(contract?.mainData?.id) === Number(recordId) && contract?.workflow?.stateField) return contract;
+    if (Number(contract?.mainData?.id) === Number(recordId) && contract?.statusbar?.field) return contract;
   }
   return null;
 }
@@ -125,7 +118,7 @@ async function waitForContract(recordId, since = 0, timeout = 30000) {
   while (Date.now() < deadline) {
     for (let index = contracts.length - 1; index >= since; index -= 1) {
       const contract = contracts[index];
-      if (Number(contract?.mainData?.id) === Number(recordId) && contract?.workflow?.stateField) return contract;
+      if (Number(contract?.mainData?.id) === Number(recordId) && contract?.statusbar?.field) return contract;
     }
     await sleep(200);
   }
@@ -138,8 +131,8 @@ async function waitForContractState(recordId, expectedState, since = 0, timeout 
     for (let index = contracts.length - 1; index >= since; index -= 1) {
       const contract = contracts[index];
       if (Number(contract?.mainData?.id) === Number(recordId)
-        && contract?.workflow?.stateField
-        && String(contract?.workflow?.rawState || '') === expectedState) {
+        && contract?.statusbar?.field
+        && String(contract.mainData?.[contract.statusbar.field] || '') === expectedState) {
         return contract;
       }
     }
@@ -193,31 +186,18 @@ async function enterRecordFromList(page, entry) {
 }
 
 function workflowState(contract) {
-  const workflow = contract.workflow;
-  const field = String(workflow.stateField || '').trim();
-  const current = String(workflow.rawState || '').trim();
-  const mainValue = String(contract.mainData?.[field] ?? '').trim();
-  const statusbar = workflow.statusbar || {};
+  const field = String(contract.statusbar?.field || '').trim();
   return {
     field,
-    current,
-    mainValue,
-    statusbarField: String(statusbar.field || ''),
-    statusbarCurrent: String(statusbar.current || ''),
-    statusbarReadonly: statusbar.readonly,
-    statusbarSource: statusbar.source,
+    current: String(contract.mainData?.[field] ?? '').trim(),
+    statusbarReadonly: contract.statusbar?.readonly,
   };
 }
 
 function availableRows(contract) {
-  return (contract.workflow.availableActions || []).map((row) => ({
-    key: String(row?.key || '').trim(),
-    label: String(row?.label || '').trim(),
-    method: String(row?.method || row?.target?.method || '').trim(),
-    enabled: row?.enabled === true,
-    reasonCode: String(row?.reason_code || '').trim(),
-    blockedMessage: String(row?.blocked_message || '').trim(),
-  })).filter((row) => row.key);
+  return visibleNativeObjectActions(contract, [
+    'action_submit', 'action_approval_decision', 'action_approval_reject', 'action_done',
+  ]);
 }
 
 async function statusbarSnapshot(page) {
@@ -236,14 +216,11 @@ async function statusbarSnapshot(page) {
 async function assertAuthoritativeSurface(page, contract, stage) {
   const state = workflowState(contract);
   check(state.field && state.current, `${stage}: workflow state identity is missing`, state);
-  check(state.mainValue === state.current, `${stage}: mainData state differs from workflow rawState`, state);
-  check(state.statusbarField === state.field, `${stage}: workflow statusbar field differs`, state);
-  check(state.statusbarCurrent === state.current, `${stage}: workflow statusbar current differs`, state);
-  check(state.statusbarReadonly === true && state.statusbarSource === 'workflowContract',
-    `${stage}: workflow statusbar authority is incomplete`, state);
+  check(state.statusbarReadonly === true, `${stage}: native statusbar must be readonly`, state);
   const bars = await statusbarSnapshot(page);
   check(bars.length === 1, `${stage}: expected one visible primary statusbar`, bars);
   if (bars.length === 1) {
+    check(bars[0].readonly === "true", `${stage}: rendered statusbar must be readonly`, bars[0]);
     check(bars[0].current === state.current, `${stage}: rendered status differs from workflow state`, bars[0]);
     check(bars[0].stateCount > 0, `${stage}: rendered status has no declared options`, bars[0]);
   }
@@ -471,7 +448,7 @@ async function main() {
   const initialState = await assertAuthoritativeSurface(page, initial, 'initial');
   const initialRows = availableRows(initial);
   observations.push({ stage: 'initial', state: initialState, actions: initialRows });
-  const submitRow = initialRows.find((row) => row.key === 'submit' && row.enabled);
+  const submitRow = initialRows.find((row) => row.method === 'action_submit' && row.enabled);
   check(Boolean(submitRow), 'initial contract does not expose enabled submit', initialRows);
   if (!submitRow) throw new Error('payment submit action is not contract-declared');
   await page.screenshot({ path: path.join(OUT_DIR, 'initial.png'), fullPage: true });
@@ -482,14 +459,14 @@ async function main() {
   // that user input; the next click executes the same declared workflow action.
   const submit = await invokeAndWaitForReadback(page, entry, submitRow, 'submit', 2, true);
   const submittedRows = availableRows(submit.contract);
-  const approveRow = submittedRows.find((row) => row.key === 'approve' && row.enabled);
+  const approveRow = submittedRows.find((row) => row.method === 'action_approval_decision' && row.enabled);
   check(Boolean(approveRow), 'submitted contract does not expose enabled approve', submittedRows);
   if (!approveRow) throw new Error('payment approve action is not contract-declared');
   await page.screenshot({ path: path.join(OUT_DIR, 'submitted.png'), fullPage: true });
 
   const approval = await invokeAndWaitForReadback(page, entry, approveRow, 'approved');
   const approvedRows = availableRows(approval.contract);
-  const doneRow = approvedRows.find((row) => row.key === 'done');
+  const doneRow = approvedRows.find((row) => row.method === 'action_done');
   check(Boolean(doneRow), 'approved contract does not retain the declared done action', approvedRows);
   if (doneRow) await assertBlockedAction(page, approval.contract, doneRow, 'approved');
   await page.screenshot({ path: path.join(OUT_DIR, 'approved-blocked-done.png'), fullPage: true });

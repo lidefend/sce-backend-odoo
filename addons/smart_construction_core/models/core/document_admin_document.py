@@ -11,6 +11,7 @@ class ScDocumentAdminDocument(models.Model):
     _order = "business_date desc, id desc"
     _check_company_auto = True
     _sc_scope_fact_type_changes = True
+    _sc_require_draft_creation = True
 
     company_id = fields.Many2one(
         "res.company", string="所属公司", readonly=True, index=True, ondelete="restrict",
@@ -42,12 +43,42 @@ class ScDocumentAdminDocument(models.Model):
                 values["currency_id"] = self.env["res.company"].browse(company_id).currency_id.id
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
     def write(self, vals):
+        if vals:
+            self.check_access_rights("write")
+            self.check_access_rule("write")
         if self.filtered(lambda record: not record.company_id):
             raise ValidationError(_("资料公司归属未核实，禁止继续办理。"))
         if "company_id" in vals and any(record.company_id.id != vals["company_id"] for record in self):
             raise ValidationError(_("资料公司归属不能直接修改。"))
-        return super().write(vals)
+        if "state" in vals:
+            self._check_fact_lifecycle_transition(vals["state"])
+        if vals.keys() - {"state"} and vals.keys() != {"active"} and any(
+            not record._sc_can_save_form() for record in self
+        ):
+            raise UserError(_("已取消或已完成的资料证照办理单不能修改内容。"))
+        target_state = vals.get("state")
+        if target_state not in ("in_progress", "done"):
+            return super().write(vals)
+
+        # Check the values written together with the state and roll back both on failure.
+        with self.env.cr.savepoint():
+            result = super().write(vals)
+            if target_state == "done":
+                self._check_done_requirements()
+            else:
+                self._check_submit_requirements()
+        return result
+
+    def action_submit(self):
+        return self.write({"state": "in_progress"})
+
+    def action_done(self):
+        return self.write({"state": "done"})
 
     @api.constrains("project_id", "company_id")
     def _check_document_project_company(self):

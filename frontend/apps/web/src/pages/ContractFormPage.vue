@@ -107,10 +107,8 @@
         :busy="busy"
         :is-intake-create-mode="isIntakeCreateMode"
         :show-hud="showHud"
-        :suppress-workflow-transitions="actionPlaceholderGate.suppressWorkflowTransitions"
         :suppress-body-actions="actionPlaceholderGate.suppressBodyActions"
         :use-native-form-tree="useNativeFormTree"
-        :workflow-transitions="workflowTransitions"
         @run-action="runAction"
       />
       <section v-if="pageSectionEnabled('details_fallback', true) && pageSectionTagIs('details_fallback', 'section')" class="form-grid" :class="{ 'form-grid--designer-workspace': showCurrentFormFieldConfigScope }" :style="pageSectionStyle('details_fallback')">
@@ -424,7 +422,6 @@ import {
   resolveContractV2FormFieldMap,
   resolveContractV2FormStructureSurfaces,
   resolveContractV2RuntimeContract,
-  resolveContractV2WorkflowContract,
   loadActionContractV2,
   loadModelContractV2,
   clearContractV2Cache,
@@ -616,9 +613,6 @@ import {
   collectSceneValidationPrecheckErrors as collectSceneValidationPrecheckErrorsFromRules,
 } from './contractForm/sceneValidation';
 import {
-  resolveWorkflowContractFromStore,
-} from './contractForm/workflowContract';
-import {
   formUiLabelFromLabels,
   formUiLabelsFromFormView,
   renderProfileLabel,
@@ -763,7 +757,6 @@ import {
   resolveCreateDefaults as resolveCreateDefaultsFromState,
 } from './contractForm/createDefaults';
 import {
-  buildWorkflowTransitions,
   buildRouteContractContext,
   buildContractFormPolicyContext,
   resolveContractFormReadContext,
@@ -1348,8 +1341,7 @@ const requestedSourceMode = computed(() => (
 ));
 const busy = computed(() => busyKind.value !== null || one2manyDefaultsPending.value);
 function validateSubmissionRequirements(action: ContractAction): boolean {
-  const errors = submissionRequirementErrors(action, resolveWorkflowContractFromStore(v2ContractStore.value),
-    formData, pendingNativeAttachments.value.length);
+  const errors = submissionRequirementErrors(action, formData, pendingNativeAttachments.value.length);
   if (!errors.length) return true;
   validationErrors.value = errors;
   submissionFeedback.value = { kind: 'error', message: errors.join('；') };
@@ -1424,6 +1416,22 @@ const {
   navigateActionResponseResult: (result, owner) => navigateActionResponseResult(result, owner),
   primaryCreateFooterAction: () => primaryCreateFooterAction.value,
   primarySubmitAction: () => primarySubmitAction.value,
+  resolveSavedRecordAction: async (id, original) => {
+    if (!original.backendIdentity) return null;
+    const result = await readSavedRecordContract(id);
+    if (!result || result.snapshot.pageInfo.model !== model.value || result.snapshot.pageInfo.viewType !== 'form') return null;
+    const savedProfile = resolveContractV2GlobalStatus(result.store)?.effectiveRenderProfile;
+    if (savedProfile !== 'edit' && savedProfile !== 'readonly') return null;
+    const matches = buildContractFormActions({
+      model: model.value,
+      recordId: id,
+      renderProfile: savedProfile,
+      v2ButtonStatus: collectContractV2ButtonStatusById(result.store),
+      v2ActionRuleList: resolveContractV2ActionRules(result.store) as unknown as Array<Record<string, unknown>>,
+      values: resolveContractV2ModifierValues(result.store),
+    }).filter((candidate) => candidate.backendIdentity === original.backendIdentity);
+    return matches.length === 1 ? matches[0] : null;
+  },
   recordId,
   reload: () => reload(),
   routeMenuId: () => menuId.value,
@@ -1968,12 +1976,6 @@ const contractAccessPolicy = computed<ContractAccessPolicy>(() => {
   // the page only projects that fact and never invents its own verdict.
   return resolveContractPageAccessPolicy(v2ContractStore.value);
 });
-const workflowTransitions = computed(() => buildWorkflowTransitions({
-  rows: resolveContractV2WorkflowContract(v2ContractStore.value).transitions,
-  actions: contractActions.value,
-  profile: renderProfile.value,
-  showHud: showHud.value,
-}));
 const nativeStructureAuthority = computed(() => resolveNativeStructureAuthority(v2ContractStore.value));
 // Record-list queries stay on the record list, and action placeholders close
 // only when their actions provably have another carrier (the native tree or
@@ -1989,7 +1991,7 @@ const actionPlaceholderGate = computed(() => resolveFormActionPlaceholderGate({
     primaryCreateFooterAction.value?.key,
     primarySubmitAction.value?.key,
   ],
-  workflowTransitionActionKeys: workflowTransitions.value.map((item) => item.action?.key),
+  workflowTransitionActionKeys: [],
   bodyActionKeys: bodyActions.value.map((action) => action.key),
 }));
 function bindRelationQuickCreate(field: string, widgetId: string) {
@@ -2136,7 +2138,7 @@ const {
   removePendingNativeAttachment, removedOne2manyRows, renderProfile,
   resolveContractFormFieldLabels, resolveContractV2ActionRules, resolveContractV2RuntimeContract,
   resolveInputPlaceholder, resolvePrimaryCreateFooterAction,
-  resolveSelectPlaceholder, resolveWorkflowContractFromStore,
+  resolveSelectPlaceholder,
   restoreOne2manyRow, rights, route,
   runAction, runtimeRoleCode, removeMessageAttachment, selectMentionUser, selectMessageAttachment,
   selectedMentionUsers, selectedRelationOptions, sendNativeChatter,
@@ -2309,7 +2311,7 @@ onScopeDispose(() => {
   recordFormStateRuntime.adoptOnchangeSurface(null);
 });
 const {
-  resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
+  resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract, readSavedRecordContract,
   loadRecord, installingNativeDraft, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
   submissionFeedback, referenceDisplays,

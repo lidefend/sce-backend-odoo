@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from odoo import _, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.core.published_record_navigation import published_form_record_target
 
@@ -10,6 +10,8 @@ class ScBusinessFactMixin(models.AbstractModel):
     _description = "业务事实通用字段"
     _order = "business_date desc, id desc"
     _sc_scope_fact_type_changes = False
+    _sc_native_fact_lifecycle = False
+    _sc_require_draft_creation = False
 
     name = fields.Char(string="名称", required=True, default="新建", tracking=True)
     document_no = fields.Char(string="业务编号", copy=False, readonly=True, index=True)
@@ -93,6 +95,18 @@ class ScBusinessFactMixin(models.AbstractModel):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if self._sc_native_fact_lifecycle or self._sc_require_draft_creation:
+            default_state = self.default_get(["state"]).get("state", "draft")
+            for vals in vals_list:
+                if vals.get("state", default_state) == "draft":
+                    continue
+                managed_import = (
+                    self.env.su and self.env.uid == SUPERUSER_ID
+                    and bool(vals.get("legacy_source_table") and vals.get("legacy_source_id"))
+                    and {"legacy_source_table", "legacy_source_id"}.issubset(self._fields)
+                )
+                if not managed_import:
+                    raise UserError(_("新建单据必须从草稿开始。"))
         type_labels = dict(self._selection_fact_type())
         for vals in vals_list:
             fact_type = vals.get("fact_type") or self.env.context.get("default_fact_type")
@@ -102,7 +116,33 @@ class ScBusinessFactMixin(models.AbstractModel):
             vals.setdefault("document_no", self._next_document_no(fact_type))
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return not self._sc_native_fact_lifecycle or self.state not in ("done", "cancel")
+
     def write(self, vals):
+        if not self._sc_native_fact_lifecycle or not vals:
+            return self._write_business_fact(vals)
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        target = vals.get("state")
+        if "state" in vals:
+            self._check_fact_lifecycle_transition(target)
+        if vals.keys() - {"state"} and vals.keys() != {"active"} and any(
+            not record._sc_can_save_form() for record in self
+        ):
+            raise UserError(_("已取消或已完成的单据不能修改内容。"))
+        if target not in ("in_progress", "done"):
+            return self._write_business_fact(vals)
+        with self.env.cr.savepoint():
+            result = self._write_business_fact(vals)
+            if target == "done":
+                self._check_done_requirements()
+            else:
+                self._check_submit_requirements()
+        return result
+
+    def _write_business_fact(self, vals):
         if self._sc_scope_fact_type_changes and not self.env.su and "fact_type" in vals:
             reclassified = self.filtered(lambda record: record.fact_type != vals["fact_type"])
             if reclassified:
@@ -114,12 +154,23 @@ class ScBusinessFactMixin(models.AbstractModel):
                 return result
         return super().write(vals)
 
+    def _check_fact_lifecycle_transition(self, target):
+        for current in set(self.mapped("state")):
+            if (
+                (current == "draft" and target in ("in_progress", "done", "cancel"))
+                or (current == "in_progress" and target in ("draft", "done", "cancel"))
+                or (current == "cancel" and target == "draft")
+            ):
+                continue
+            raise UserError(_("当前状态不允许此操作。"))
+
     def _next_document_no(self, fact_type):
         token = (fact_type or self._name).upper().replace(".", "_").replace("-", "_")
         return "%s-%s" % (token[:24], self.env["ir.sequence"].sudo().next_by_code("sc.business.fact") or "NEW")
 
     def action_submit(self):
-        self._check_submit_requirements()
+        if not self._sc_native_fact_lifecycle:
+            self._check_submit_requirements()
         self.write({"state": "in_progress"})
         return True
 
@@ -127,7 +178,8 @@ class ScBusinessFactMixin(models.AbstractModel):
         return self.action_submit()
 
     def action_done(self):
-        self._check_done_requirements()
+        if not self._sc_native_fact_lifecycle:
+            self._check_done_requirements()
         self.write({"state": "done"})
         return True
 
@@ -143,6 +195,7 @@ class ScBusinessFactMixin(models.AbstractModel):
 class ScDashboardCockpitFact(models.Model):
     _name = "sc.dashboard.cockpit.fact"
     _description = "驾驶舱业务事实"
+    _sc_native_fact_lifecycle = True
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin"]
 
     def _selection_fact_type(self):
@@ -176,6 +229,7 @@ class ScDashboardCockpitFact(models.Model):
 
 class ScWorkbenchItem(models.Model):
     _name = "sc.workbench.item"
+    _sc_require_draft_creation = True
     _description = "工作台事项"
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin"]
     _sc_readonly_navigation_button_methods = {"action_open_source"}
@@ -224,15 +278,7 @@ class ScWorkbenchItem(models.Model):
             self.check_access_rights("write")
             self.check_access_rule("write")
         if "state" in vals:
-            target = vals["state"]
-            for current in set(self.mapped("state")):
-                if (
-                    (current == "draft" and target in ("in_progress", "done", "cancel"))
-                    or (current == "in_progress" and target in ("draft", "done", "cancel"))
-                    or (current == "cancel" and target == "draft")
-                ):
-                    continue
-                raise UserError(_("工作台事项当前状态不允许此操作。"))
+            self._check_fact_lifecycle_transition(vals["state"])
         if vals.keys() - {"state"} and any(not item._sc_can_save_form() for item in self):
             raise UserError(_("已取消的工作台事项须重置为草稿后才能修改内容。"))
         return super().write(vals)

@@ -1196,20 +1196,14 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 targets = set(select_targets([path]))
                 self.assertIn("verify.payment.work_projection.orm", targets)
-                self.assertNotIn("verify.workflow_contract.be_close_01.samples", targets)
 
-    def test_backend_workflow_contract_does_not_select_http_samples(self):
+    def test_native_form_changes_select_workflow_authority_guards(self):
         targets = set(select_targets([
             "addons/smart_construction_core/models/core/project_core.py",
             "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
         ]))
-        self.assertIn("verify.workflow_contract.be_close_01.orm", targets)
-        self.assertNotIn("verify.workflow_contract.be_close_01.samples", targets)
-
-        probe_targets = set(select_targets([
-            "scripts/verify/be_close_01_workflow_contract_http_probe.py",
-        ]))
-        self.assertIn("verify.workflow_contract.be_close_01.samples", probe_targets)
+        self.assertIn("verify.native_view.workflow_action_coverage", targets)
+        self.assertIn("verify.payment.approval_state_machine.unit", targets)
 
     def test_baseline_debt_routes_are_owning_module_checks(self):
         cases = {
@@ -3043,10 +3037,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ]),
             ["verify.approval.contract_closure.orm", "verify.execute_button.authority.unit"],
         )
-        self.assertEqual(
-            select_targets(["scripts/audit/workflow_state_inventory.py"]),
-            ["verify.workflow_action_semantics.guard"],
-        )
 
     def test_fidelity_target_selects_actual_inputs_without_historical_handler_hashes(self):
         from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS
@@ -3433,9 +3423,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         self.assertEqual(
             select_targets(["addons/smart_construction_core/models/core/payment_request.py"]),
-            ["verify.payment.approval_state_machine.unit", "verify.payment.authorization_boundary.orm",
-             "verify.payment.work_projection.orm", "verify.workflow_contract.be_close_01.orm",
-             "verify.workflow_contract.be_close_01.unit"],
+            ["verify.native_view.workflow_action_coverage", "verify.payment.approval_state_machine.unit",
+             "verify.payment.authorization_boundary.orm", "verify.payment.work_projection.orm"],
         )
 
     def test_capability_identity_paths_select_their_owning_check(self) -> None:
@@ -5038,7 +5027,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
 
     def test_test_declarations_and_imports_select_registry_audit(self) -> None:
         for path in (
-            "addons/smart_core/tests/test_workflow_contract_platform.py",
+            "addons/smart_core/tests/test_native_view_parser_surfaces.py",
             "addons/smart_core/tests/__init__.py",
             "scripts/verify/test_coverage_registry.yaml",
             "scripts/ci/backend_impact_plan.py",
@@ -5048,14 +5037,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     "verify.test.coverage.registry",
                     select_iteration_targets([path]),
                 )
-
-    def test_workflow_contract_platform_has_exact_orm_owner(self) -> None:
-        self.assertIn(
-            "verify.workflow_contract.platform.orm",
-            select_targets([
-                "addons/smart_core/tests/test_workflow_contract_platform.py",
-            ]),
-        )
 
     def test_native_field_descriptor_selects_producer_and_registry_checks(self) -> None:
         self.assertEqual(

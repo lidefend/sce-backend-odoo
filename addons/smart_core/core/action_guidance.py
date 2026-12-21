@@ -9,6 +9,18 @@ def _gap(path):
     raise FormConfigurationError('NATIVE_ACTION_GUIDANCE_INVALID', path)
 
 
+def blocking_action_guidance(method, blocker):
+    """Adapt a model's readiness blocker to the existing action-guidance field."""
+    return {
+        "method": method,
+        "blocking": bool(blocker),
+        "requires_confirmation": False,
+        "message": str(blocker["message"]) if blocker else "",
+        "reason_code": str(blocker["reason_code"]) if blocker else "",
+        "severity": "error" if blocker else "none",
+    }
+
+
 def declared_fact(action):
     presentation = action.get('presentation') or {}
     if 'action_guidance' not in presentation:
@@ -27,7 +39,7 @@ def declared_fact(action):
     return binding
 
 
-def project_native_action_guidance(contract, read_fact):
+def project_native_action_guidance(contract, read_fact, *, creating=False):
     """read_fact(field) enforces actor field/read ACL before returning native JSON."""
     profile = contract.get('statusContract', {}).get('globalStatus', {}).get('effectiveRenderProfile')
     model = contract.get('pageInfo', {}).get('model')
@@ -44,9 +56,15 @@ def project_native_action_guidance(contract, read_fact):
         # single-record fact. Evaluate the binding only on its form surface.
         if view_type != 'form':
             continue
+        # A create request can project as readonly for an actor without create
+        # permission. Its form still has no real record from which to read facts.
+        if creating:
+            if record_id not in (None, False, 0):
+                _gap('action_guidance.record_identity')
+            continue
         if profile not in ('create', 'edit', 'readonly'):
             _gap('action_guidance.effectiveRenderProfile')
-        if profile not in binding['profiles']:
+        if profile not in binding['profiles'] or action.get('authorizationAllowed') is False:
             continue
         if type(record_id) is not int or record_id <= 0 or not model:
             _gap('action_guidance.record_identity')

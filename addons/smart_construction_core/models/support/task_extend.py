@@ -220,6 +220,10 @@ class ProjectTask(models.Model):
             self._ensure_no_direct_state_write(vals)
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.sc_state == "draft" and self.validation_status not in ("waiting", "pending", "validated")
+
     def write(self, vals):
         self._ensure_no_direct_state_write(vals)
         if (

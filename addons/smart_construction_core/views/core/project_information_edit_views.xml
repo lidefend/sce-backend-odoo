@@ -19,7 +19,8 @@
                 <field name="validation_status" invisible="1"/>
                 <field name="can_review" invisible="1"/>
                 <field name="reject_reason" invisible="not reject_reason" readonly="1"/>
-                    <button name="action_sc_submit" type="object" string="提交立项" class="btn-secondary" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" invisible="lifecycle_state != 'draft' or sc_approval_state != 'draft' or validation_status in ('waiting', 'pending', 'validated')" />
+                    <field name="can_submit_initiation" invisible="1"/>
+                    <button name="action_sc_submit" type="object" string="提交立项" class="btn-secondary" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" invisible="not can_submit_initiation or lifecycle_state != 'draft' or sc_approval_state != 'draft' or validation_status in ('waiting', 'pending', 'validated')" />
                     <field name="lifecycle_state" widget="statusbar" readonly="1" statusbar_visible="draft,in_progress,paused,done,closing,warranty,closed" />
                 </header>
                 <sheet>
@@ -74,6 +75,31 @@
                 </sheet>
                 <chatter groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager,smart_construction_core.group_sc_cap_contract_user,smart_construction_core.group_sc_cap_contract_manager,smart_construction_core.group_sc_super_admin"/>
             </form>
+        </field>
+    </record>
+    <record id="view_sc_product_project_lifecycle_guidance_form" model="ir.ui.view">
+        <field name="name">project.project.lifecycle.form.action.guidance</field>
+        <field name="model">project.project</field>
+        <field name="inherit_id" ref="view_sc_product_project_lifecycle_form_v1"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_sc_submit']" position="before">
+                <field name="can_submit_initiation" invisible="1"/>
+            </xpath>
+            <xpath expr="//header/button[@name='action_sc_submit']" position="attributes">
+                <attribute name="invisible" add="not can_submit_initiation" separator=" or "/>
+            </xpath>
+            <xpath expr="//header/button[@name='action_sc_start']" position="attributes">
+                <attribute name="options">{'action_guidance': {'field': 'start_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_sc_pause']" position="attributes">
+                <attribute name="options">{'action_guidance': {'field': 'pause_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_sc_start_warranty']" position="attributes">
+                <attribute name="options">{'action_guidance': {'field': 'warranty_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_sc_close']" position="attributes">
+                <attribute name="options">{'action_guidance': {'field': 'close_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}</attribute>
+            </xpath>
         </field>
     </record>
 </odoo>
