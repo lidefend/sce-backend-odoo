@@ -18,13 +18,12 @@ class TestApprovalContractClosure(BusinessTransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.company = cls.env.company
+        # Both product finance roles include the capability used to read payment amounts.
+        funding_read = cls.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
         cls.reviewer = cls._create_user(
             cls,
             "synthetic_approval_contract_reviewer",
-            (
-                cls.env.ref("smart_construction_core.group_sc_cap_finance_manager")
-                | cls.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
-            ),
+            cls.env.ref("smart_construction_core.group_sc_cap_finance_manager") | funding_read,
         )
         cls.contract_submitter = cls._create_user(
             cls,
@@ -34,10 +33,7 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         cls.payment_submitter = cls._create_user(
             cls,
             "synthetic_approval_payment_submitter",
-            (
-                cls.env.ref("smart_construction_core.group_sc_cap_finance_user")
-                | cls.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
-            ),
+            cls.env.ref("smart_construction_core.group_sc_cap_finance_user") | funding_read,
         )
         for model_name, label in (
             ("sc.general.contract", "Synthetic general contract approval"),

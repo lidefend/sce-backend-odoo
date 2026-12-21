@@ -23,6 +23,7 @@ EXPECTED = {
     ),
     "pageComposition": "class diagnostics schemaVersion permissionSemanticsPreserved",
     "noticeContract": "submissionReadiness",
+    "createInitialization": "status values changedFields onchange",
     "nativeActionContract": (
         "schemaVersion identity entryRefs actionScope projectionAvailability search viewSet readiness capabilities sourceAuthority"
     ),
@@ -227,6 +228,7 @@ CONSUMERS = {
     "formStructureContract": "contractFormPresenter / ContractFormDriverHost",
     "pageComposition": "ContractV2 decoder / form presentation policy",
     "noticeContract": "ContractFormPage submission readiness runtime",
+    "createInitialization": "ContractPageRoute / contract form create initialization runtime",
     "nativeActionContract": "ActionView view navigation runtime",
     "nativeActionView": "ActionView view navigation runtime",
     "nativeActionSearch": "ContractV2 decoder / Action contract authority guard",

@@ -257,6 +257,70 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 file.write_text(invalid)
                 self.assertIn('unresolved_fact_scope', impact.native_configuration_scope([path], root=root, base=base))
 
+    def test_repeated_native_record_declarations_follow_update_semantics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            path = 'addons/smart_construction_core/views/repeated.xml'
+            file = root / path
+            file.parent.mkdir(parents=True)
+            (file.parents[1] / '__manifest__.py').write_text(
+                repr({'data': ['views/repeated.xml']}),
+                encoding='utf-8',
+            )
+            original = (
+                '<odoo>'
+                '<record id="action" model="ir.actions.act_window">'
+                '<field name="name">Repeated action</field>'
+                '<field name="res_model">x.model</field>'
+                '</record>'
+                '<record id="action" model="ir.actions.act_window">'
+                '<field name="context">{"search_default_active": 1}</field>'
+                '</record>'
+                '</odoo>'
+            )
+            file.write_text(original, encoding='utf-8')
+            git('add', '.')
+            git('commit', '-qm', 'baseline')
+            base = git('rev-parse', 'HEAD')
+
+            file.write_text(
+                original.replace('search_default_active', 'search_default_archived'),
+                encoding='utf-8',
+            )
+            scope = impact.native_configuration_scope([path], root=root, base=base)
+
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual(
+                [['action', 'ir.actions.act_window'], ['action', 'ir.actions.act_window']],
+                scope['record_identities'][path],
+            )
+            self.assertEqual({'context'}, set(scope['changed_values'][path]['action']))
+
+            file.write_text(
+                original.replace(
+                    '</odoo>',
+                    '<record id="action" model="ir.ui.view"><field name="name">Conflict</field></record></odoo>',
+                ),
+                encoding='utf-8',
+            )
+            self.assertIn(
+                'unresolved_fact_scope',
+                impact.native_configuration_scope([path], root=root, base=base),
+            )
+
     def test_native_model_field_declarations_do_not_select_orm(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -1200,6 +1264,69 @@ class ContractMechanismImpactTests(unittest.TestCase):
             self.assertEqual([model], mixed.native_field_scope['source_paths'])
             self.assertFalse(mixed.product_fact_only)
             self.assertTrue(mixed.backend_runtime_changed)
+
+    def test_mixed_configuration_and_native_analysis_keeps_analysis_in_the_sole_orm(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            core = root / 'addons/smart_construction_core'
+            smart_core = root / 'addons/smart_core'
+            core.mkdir(parents=True)
+            smart_core.mkdir(parents=True)
+            (core / '__manifest__.py').write_text(
+                repr({'data': ['views/report.xml']}),
+                encoding='utf-8',
+            )
+            (smart_core / '__manifest__.py').write_text(
+                repr({'data': []}),
+                encoding='utf-8',
+            )
+            view_path = 'addons/smart_construction_core/views/report.xml'
+            analysis_path = 'addons/smart_core/handlers/api_data_aggregate.py'
+            view = root / view_path
+            view.parent.mkdir(parents=True)
+            view.write_text(
+                '<odoo><record id="report_view" model="ir.ui.view">'
+                '<field name="name">Report before</field>'
+                '</record></odoo>',
+                encoding='utf-8',
+            )
+            analysis = root / analysis_path
+            analysis.parent.mkdir(parents=True)
+            analysis.write_text('VALUE = 1\n', encoding='utf-8')
+            git('add', '.')
+            git('commit', '-qm', 'baseline')
+            base = git('rev-parse', 'HEAD')
+
+            view.write_text(
+                view.read_text(encoding='utf-8').replace('Report before', 'Report after'),
+                encoding='utf-8',
+            )
+            analysis.write_text('VALUE = 2\n', encoding='utf-8')
+            closure = impact.product_fact_closure_scope(
+                [view_path, analysis_path],
+                root=root,
+                base=base,
+            )
+
+            configuration = closure['configuration_fact_scope']
+            self.assertEqual([view_path], configuration['paths'])
+            self.assertIs(True, configuration['native_analysis_required'])
+            self.assertIs(True, closure['native_analysis_required'])
+            self.assertFalse(closure['product_fact_only'])
+            self.assertEqual([analysis_path], closure['residual_runtime_paths'])
 
 
 if __name__ == '__main__':

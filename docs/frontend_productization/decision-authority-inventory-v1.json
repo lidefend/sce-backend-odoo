@@ -284,6 +284,22 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
+      "decisionKey": "R2_intent_literal|api.data.aggregate|frontend/apps/web/src/views/ActionView.vue",
+      "rule": "R2_intent_literal",
+      "literal": "api.data.aggregate",
+      "path": "frontend/apps/web/src/views/ActionView.vue",
+      "lines": [
+        2278,
+        2317,
+        2366,
+        2495
+      ],
+      "occurrences": 4,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/handlers/api_data_aggregate.py",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R2_intent_literal|release.operator.surface|frontend/apps/web/src/views/ReleaseOperatorView.vue",
       "rule": "R2_intent_literal",
       "literal": "release.operator.surface",
@@ -717,7 +733,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1977
+        2014
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -730,7 +746,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1977
+        2014
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -743,7 +759,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1977
+        2014
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -756,7 +772,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1666
+        1703
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -769,7 +785,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1977
+        2014
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -783,7 +799,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1666
+        1703
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -797,7 +813,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1666
+        1703
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1544,6 +1560,19 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
+      "decisionKey": "R4_business_state_literal|available|frontend/apps/web/src/views/ActionView.vue",
+      "rule": "R4_business_state_literal",
+      "literal": "available",
+      "path": "frontend/apps/web/src/views/ActionView.vue",
+      "lines": [
+        2117
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "config/industry_product_configuration_capability_v1.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|error|frontend/apps/web/src/views/ActionView.vue",
       "rule": "R4_business_state_literal",
       "literal": "error",
@@ -1563,7 +1592,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1323
+        1414
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1571,29 +1600,14 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
-      "decisionKey": "R4_business_state_literal|idle|frontend/apps/web/src/views/ActionView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "idle",
-      "path": "frontend/apps/web/src/views/ActionView.vue",
-      "lines": [
-        527
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
       "decisionKey": "R4_business_state_literal|loading|frontend/apps/web/src/views/ActionView.vue",
       "rule": "R4_business_state_literal",
       "literal": "loading",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3,
-        527
+        3
       ],
-      "occurrences": 2,
+      "occurrences": 1,
       "classification": "excluded-render-interaction",
       "reason": "declared UI state-machine value",
       "declaredClass": "ui_state_machine",
@@ -1605,7 +1619,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3033
+        3486
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1989,21 +2003,21 @@
     }
   ],
   "summary": {
-    "totalFindings": 171,
-    "distinctDecisions": 137,
+    "totalFindings": 174,
+    "distinctDecisions": 138,
     "byRule": {
-      "R2_intent_literal": 23,
+      "R2_intent_literal": 27,
       "R3_router_literal_destination": 12,
-      "R4_business_state_literal": 136
+      "R4_business_state_literal": 135
     },
     "byClassification": {
-      "contract-derived": 86,
-      "excluded-render-interaction": 85
+      "contract-derived": 91,
+      "excluded-render-interaction": 83
     },
     "unclassified": 0,
-    "contractDerived": 86,
+    "contractDerived": 91,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 85
+    "excludedRenderInteraction": 83
   }
 }

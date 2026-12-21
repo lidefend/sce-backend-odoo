@@ -59,3 +59,41 @@ def build_search_native_identity(
         "authority": normalized_authority,
         "sourceLocator": source_locator,
     }
+
+
+def native_search_items(container, is_group_by, path="/search"):
+    """Resolve ordered native occurrences and the OR boundary of ordinary filters."""
+    group_start = None
+    for index, node in enumerate(child for child in container if isinstance(child.tag, str)):
+        occurrence = f"{path}/{index}"
+        if node.tag == "filter":
+            if is_group_by(node):
+                group_start = None
+                yield node, occurrence, None
+            else:
+                group_start = group_start or occurrence
+                yield node, occurrence, group_start
+        elif node.tag == "group":
+            group_start = None
+            yield from native_search_items(node, is_group_by, occurrence)
+        elif node.tag in ("field", "separator"):
+            group_start = None
+        elif node.tag == "searchpanel":
+            yield node, occurrence, None
+
+
+def project_native_search_panel_section(field, panel, occurrence):
+    """Preserve the native section controls from the effective search view."""
+    name = (field.get("name") or "").strip()
+    return {
+        "field": name,
+        "name": name,
+        "label": field.get("string") or name,
+        "domain_raw": field.get("domain") or "",
+        "groupby": field.get("groupby") or "",
+        "hierarchize": field.get("hierarchize"),
+        "select": field.get("select"),
+        "limit": field.get("limit"),
+        "view_types": [item.strip() for item in (panel.get("view_types") or "kanban,list").split(",") if item.strip()],
+        **occurrence,
+    }

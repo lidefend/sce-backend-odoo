@@ -22,6 +22,15 @@ def load_entry_target_projection():
     return load_entry_target_module().build_web_surface_entry_target
 
 
+def load_scene_identity_rules():
+    path = ROOT / "delivery/scene_identity.py"
+    spec = importlib.util.spec_from_file_location("scene_identity_rules_test", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_projection():
     path = ROOT / "delivery/menu_service.py"
     cls = next(node for node in ast.parse(path.read_text()).body if isinstance(node, ast.ClassDef) and node.name == "MenuService")
@@ -281,6 +290,7 @@ class EntryPublicationTest(unittest.TestCase):
         cls = next(n for n in ast.parse(path.read_text()).body
                    if isinstance(n, ast.ClassDef) and n.name == "MenuService")
         scope = vars(load_entry_target_module()).copy()
+        scope["native_delegate_scene_key"] = load_scene_identity_rules().native_delegate_scene_key
         scope["MenuFactService"] = SimpleNamespace(ACTION_MODELS={"ir.actions.act_window", "ir.actions.server"})
         tree = ast.Module(body=[ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0), cls], type_ignores=[])
         exec(compile(ast.fix_missing_locations(tree), str(path), "exec"), scope)

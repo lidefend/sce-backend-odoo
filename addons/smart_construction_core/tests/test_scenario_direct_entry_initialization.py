@@ -6,6 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
+from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
@@ -208,6 +209,20 @@ class TestScenarioDirectInitialization(
         )
         if configuration_scope is not None:
             self.assert_scoped_configuration_facts(configuration_scope)
+        analysis = None
+        analysis_required = (
+            configuration_scope is None
+            or configuration_scope.get("native_analysis_required") is True
+        )
+        if analysis_required:
+            with self.env.cr.savepoint() as analysis_fixture:
+                self._assert_boolean_analysis()
+                analysis = self._assert_installed_report_aggregation()
+                analysis_fixture.rollback()
+            print(
+                "NATIVE_ANALYSIS_SCOPE=" + json.dumps(analysis, sort_keys=True),
+                flush=True,
+            )
         field_scope = json.loads(
             os.environ.get("SC_NATIVE_FIELD_SCOPE") or "null"
         )
@@ -435,6 +450,7 @@ class TestScenarioDirectInitialization(
                     "enterprise_initialization_checks": (
                         enterprise_initialization_checks
                     ),
+                    "native_analysis_scope": analysis,
                     "result": "matched",
                     "scope_sha256": scope_sha256,
                     "obligations": [
@@ -2366,3 +2382,724 @@ class TestScenarioDirectInitialization(
         self.assertTrue(entry)
         self.assertEqual(entry.scenario_id.code, "admin.organization")
         self.assertTrue(menu.sc_scenario_exempt)
+
+    def _assert_boolean_analysis(self):
+        from base64 import b64decode
+        from io import BytesIO
+        from xml.etree import ElementTree
+        from zipfile import ZipFile
+
+        from odoo.addons.smart_core.core.native_analysis_export import export_pivot_window
+        from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
+
+        partners = self.env["res.partner"].with_context(active_test=False)
+        samples = partners.create([{"name": "Boolean analysis setting", "active": value} for value in (True, False)])
+        field = {"name": "active", "label": "Active", "fieldType": "boolean"}
+        for operator, total in (("bool_and", False), ("bool_or", True)):
+            profile = {"dimensions": [field], "measures": [{**field, "aggregate": operator}]}
+            params = {"view_type": "pivot", "dimensions": ["active"], "measures": ["active"]}
+            aggregate = run_native_analysis(partners, [("id", "in", samples.ids)], profile, params)
+            self.assertEqual({group["values"][0] for group in aggregate["groups"]}, {True, False})
+            for group in aggregate["groups"]:
+                [value] = group["values"]
+                self.assertIsInstance(value, bool)
+                self.assertIs(group["measures"]["active"], value)
+            self.assertIs(aggregate["totals"]["measures"]["active"], total)
+            empty = run_native_analysis(partners, [("id", "=", 0)], profile, {**params, "dimensions": []})
+            self.assertIsNone(empty["totals"]["measures"]["active"])
+
+        rows = [{"key": str(index), "values": [value]} for index, value in enumerate((True, False, None))]
+        result = {
+            "dimensions": [{"name": "done", "label": "Completed", "fieldType": "boolean"}],
+            "measures": [{"name": "all_done", "label": "All complete", "fieldType": "boolean"}],
+            "pivotAxisEntries": {"row": rows, "column": [{"key": "all", "values": []}]},
+            "groups": [
+                {"axisKeys": {"row": row["key"], "column": "all"}, "measures": {"all_done": row["values"][0]}}
+                for row in rows
+            ],
+            "pivotMargins": {"row": [], "column": [{"key": "all", "measures": {"all_done": False}}]},
+            "totals": {"recordCount": len(rows), "measures": {"all_done": False}},
+        }
+        namespaces = {"sheet": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        for search, labels in (
+            ({}, ("是", "否", "—")),
+            ({"ui_labels": {"boolean_true": "Yes"}, "custom": {"ui_labels": {"boolean_false": "No"}}},
+             ("Yes", "No", "—")),
+        ):
+            file = export_pivot_window(result, {"row": ["done"], "column": []}, "Analysis", search=search)
+            with ZipFile(BytesIO(b64decode(file["content_b64"]))) as archive:
+                strings = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
+                sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+            cells = {cell.attrib["r"]: cell for cell in sheet.findall(".//sheet:c", namespaces)}
+            for row, label in enumerate(labels, start=6):
+                index = int(cells[f"A{row}"].findtext("sheet:v", namespaces=namespaces))
+                self.assertEqual(strings[index].findtext("sheet:t", namespaces=namespaces), label)
+            for address, value in (("B6", "1"), ("B7", "0"), ("B9", "0")):
+                self.assertEqual(cells[address].attrib["t"], "b")
+                self.assertEqual(cells[address].findtext("sheet:v", namespaces=namespaces), value)
+            self.assertNotIn("B8", cells)
+
+    def _assert_installed_report_aggregation(self):
+        from base64 import b64decode
+        from io import BytesIO
+        from zipfile import ZipFile
+
+        from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
+        from odoo.addons.smart_core.core.native_analysis_search_panel import resolve_analysis_search_panel
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            evaluate_published_action_data_scope,
+            iter_published_entries,
+            published_route_authority,
+        )
+        from odoo.addons.smart_core.handlers.api_data_aggregate import (
+            ApiDataAggregateHandler, _search_analysis_layout, _search_scope,
+        )
+
+        self._ensure_published_scenario_fixture()
+        analysis_search_view = self.env["ir.ui.view"].create({
+            "name": "Native report search combination test", "model": "sc.labor.subcontract.report",
+            "inherit_id": self.env.ref("smart_construction_core.view_sc_labor_subcontract_report_search").id,
+            "arch_db": """<xpath expr="//search" position="inside"><separator/>
+                <filter name="after_mid_feb" string="二月中旬起" domain="[('fact_date','&gt;=','2026-02-15')]"/>
+                <separator/><filter name="fact_period" string="发生期间" date="fact_date" default_period="last_month"/>
+                <searchpanel view_types="pivot, graph">
+                    <field name="fact_type" string="业务分类" enable_counters="1"/>
+                    <field name="project_id" string="项目筛选" select="multi" enable_counters="1"/>
+                    <field name="partner_id" string="单位层级" hierarchize="1" enable_counters="1"/>
+                    <field name="company_id" string="公司扩展" select="multi" expand="1"/>
+                </searchpanel>
+            </xpath>""",
+        })
+        registration = self.env["sc.tenant.company.registration"]
+        company = registration._create_non_customer_space(
+            tenant_key="native-analysis-facts", purpose="test", company_name="Native analysis fact test",
+        ).company_id
+        foreign = self.env.company
+        groups = self.env.ref("base.group_user") | self.env.ref("smart_core.group_smart_core_non_customer_data_user")
+        groups |= self.env.ref("smart_construction_core.group_sc_role_project_manager")
+        groups |= self.env.ref("smart_construction_core.group_sc_cap_labor_read")
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Native analysis fact tester", "login": "native-analysis-fact-tester",
+            "company_id": company.id, "company_ids": [(6, 0, (company | foreign).ids)],
+            "groups_id": [(6, 0, groups.ids)],
+        })
+        env = company.with_user(actor).with_context(allowed_company_ids=[company.id, foreign.id]).env
+        timezone_env = env.user.with_context(tz="Asia/Shanghai").env
+        for local_day, expected_month in (
+            (fields.Date.to_date("2026-04-01"), "2026-04"),
+            (fields.Date.to_date("2027-01-01"), "2027-01"),
+        ):
+            def context_today(record):
+                self.assertEqual(record.env.context.get("tz"), "Asia/Shanghai")
+                return local_day
+
+            with patch.object(fields.Date, "context_today", side_effect=context_today):
+                _, date_domain, _ = evaluate_published_action_data_scope(
+                    timezone_env,
+                    {
+                        "model": "sc.tax.filing",
+                        "domain": "[('period_start', '=', context_today().strftime('%Y-%m'))]",
+                    },
+                )
+            self.assertEqual(
+                date_domain,
+                [("period_start", "=", expected_month)],
+            )
+        projects = [
+            self.env["project.project"].with_company(owner).create({
+                "name": f"Analysis fact {code}", "code": code, "company_id": owner.id, "user_id": actor.id,
+            })
+            for owner, code in ((company, "ANALYSIS-A"), (company, "ANALYSIS-B"), (foreign, "ANALYSIS-C"))
+        ]
+        for project, count, date, amount in (
+            (projects[0], 21, "2026-02-11", 11),
+            (projects[0], 1, "2026-03-11", 31),
+            (projects[1], 1, "2026-03-11", 9),
+            (projects[2], 1, "2026-02-11", 800),
+        ):
+            self.env["sc.labor.usage"].with_company(project.company_id).create([{
+                "name": f"Analysis fact {project.code} {date} {index}",
+                "project_id": project.id, "usage_date": date, "labor_team": "Analysis test",
+                "work_content": "Analysis test", "worker_qty": 1, "work_hours": 1, "price_unit": amount,
+            } for index in range(count)])
+        for owner, amount in ((company, 52), (foreign, 9765)):
+            self.env["sc.tax.filing"].with_company(owner).create({
+                "name": f"Analysis tax fact {owner.id}", "company_id": owner.id,
+                "period_start": "2026-02-01", "period_end": "2026-02-28", "other_tax_adjustment": amount,
+            })
+        self.env.flush_all()
+
+        handler = ApiDataAggregateHandler(env)
+
+        def query(params, error=None):
+            result = handler.run(payload={"params": params})
+            if error:
+                self.assertEqual(result.get("error", {}).get("reason_code"), error, result)
+                return
+            self.assertIsInstance(result, tuple, result)
+            return result[0]
+
+        authority = published_route_authority(env)
+        checks = {}
+        pinned_search_queries = {}
+
+        def analysis_contract(scene, view_type):
+            delivery = UiContractV2Handler(env).handle({"params": {
+                "source_type": "scene_contract", "scene_key": scene, "view_type": view_type,
+                "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            }}).to_legacy_dict()
+            self.assertTrue(delivery["ok"], delivery)
+            return delivery["data"]
+
+        for menu_key, dimension, measure, count, amount, rows, graph_measure in (
+            ("labor_subcontract_report", "fact_date", "labor_amount", 23, 271,
+             ["project_id", "fact_type", "partner_id"], "subcontract_settled_amount"),
+            ("tax_report", "period_end", "declared_payable_amount", 1, 52,
+             ["company_id", "state"], "output_tax_amount"),
+        ):
+            menu = self.env.ref(f"smart_construction_core.menu_sc_product_{menu_key}_v1")
+            matches = [entry for entry in iter_published_entries(authority) if entry.get("menu_id") == menu.id]
+            self.assertEqual(len(matches), 1, matches)
+            scene = matches[0]["scene_key"]
+            for view_type in ("pivot", "graph"):
+                view = analysis_contract(scene, view_type)
+                declared = view["layoutContract"][f"{view_type}Profile"]
+                self.assertTrue(any(
+                    item["viewType"] == "form"
+                    for item in view["nativeActionContract"]["viewSet"]["orderedViews"]
+                ))
+                controls = view["actionContract"]["surfacePolicies"]
+                self.assertIn("filters_primary_max", controls)
+                self.assertGreaterEqual(controls["filters_max"], controls["filters_primary_max"])
+                self.assertIn("actions_primary_max", controls)
+                self.assertGreaterEqual(controls["actions_max"], controls["actions_primary_max"])
+                self.assertIn(dimension, {item["name"] for item in declared["dimensions"] if item.get("interval") == "month"})
+                defaults = declared["defaults"]
+                self.assertIs(defaults["disableLinking"], False)
+                if view_type == "pivot":
+                    self.assertEqual(defaults["rowGroupBy"], rows)
+                    self.assertEqual(defaults["columnGroupBy"], [f"{dimension}:month"])
+                    self.assertIn(measure, defaults["measures"])
+                else:
+                    self.assertEqual(defaults["measure"], graph_measure)
+                    self.assertTrue(defaults["stacked"])
+                    self.assertEqual(defaults["groupBy"][0], f"{dimension}:month")
+                params = {
+                    "scene_key": scene, "view_type": view_type, "query_revision": declared["queryRevision"],
+                    "dimensions": [dimension], "measures": [measure], "limit": 1,
+                    "company_id": company.id, "context": {"current_company_id": company.id},
+                }
+                if view_type == "pivot":
+                    axes = {"row": rows[:1], "column": [dimension]}
+                    pivot_request = {**params, "pivot_axes": axes, "dimensions": axes["row"] + axes["column"]}
+                    pivot = query(pivot_request)
+                    cell = pivot["groups"][0]
+                    margins = {
+                        axis: {item["key"]: item["measures"][measure] for item in items}
+                        for axis, items in pivot["pivotMargins"].items()
+                    }
+                    if menu_key == "labor_subcontract_report":
+                        self.assertEqual(margins["row"][cell["axisKeys"]["row"]], 262)
+                        self.assertEqual(margins["column"][cell["axisKeys"]["column"]], 231)
+                        self.assertEqual(pivot["nextOffset"], 1)
+                        self.assertEqual(query({**pivot_request, "drilldown": cell["key"]})["recordCount"], 21)
+                        custom_layout = {"row": ["project_id", "partner_id"], "column": [dimension]}
+                        custom_request = {
+                            **pivot_request, "pivot_layout": custom_layout,
+                            "pivot_window": {"row": 0, "column": 0}, "measures": [measure, "__count"],
+                        }
+                        custom = query(custom_request)
+                        self.assertEqual(custom["pivotOptions"]["axes"], custom_layout)
+                        self.assertIn("partner_id", {item["name"] for item in custom["pivotOptions"]["dimensions"]})
+                        self.assertIn("__count", {item["name"] for item in custom["pivotOptions"]["measures"]})
+                        self.assertEqual(custom["totals"], {"recordCount": 23, "measures": {measure: 271, "__count": 23}})
+                        project_cell = next(item for item in custom["groups"] if item["values"][0][0] == projects[0].id)
+                        custom_key = custom["pivotLinks"]["row"][project_cell["axisKeys"]["row"]]
+                        custom_branch_request = {**custom_request, "pivot_branch": {
+                            "axis": "row", "path": [{"key": custom_key, "offset": 0}], "offset": 0,
+                        }}
+                        custom_branch = query(custom_branch_request)
+                        self.assertEqual(custom_branch["pivotBranch"]["axes"], custom_layout)
+                        self.assertEqual(custom_branch["totals"]["measures"], {measure: 262, "__count": 22})
+                        custom_cell = custom_branch["groups"][0]
+                        self.assertEqual(
+                            query({**custom_branch_request, "drilldown": custom_cell["key"]})["recordCount"],
+                            custom_cell["recordCount"],
+                        )
+                        for request, expected_name in ((custom_request, "pivot.xlsx"),
+                                                       (custom_branch_request, "pivot-branch.xlsx")):
+                            workbook = query({**request, "pivot_export": "xlsx"})
+                            self.assertEqual(workbook["file_name"], expected_name)
+                            self.assertEqual(
+                                workbook["mime_type"],
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            )
+                            with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                                self.assertIn("xl/worksheets/sheet1.xml", archive.namelist())
+                                sheet = archive.read("xl/worksheets/sheet1.xml")
+                                self.assertNotIn(b"<f>", sheet)
+                                self.assertIn(b"<v>271</v>" if expected_name == "pivot.xlsx" else b"<v>262</v>", sheet)
+                        query({**custom_request, "pivot_export": "csv"}, "ANALYSIS_EXPORT_UNAVAILABLE")
+                        query({**custom_request, "pivot_export": "xlsx", "drilldown": "stale"},
+                              "ANALYSIS_EXPORT_UNAVAILABLE")
+                        enum_axes = {"row": ["fact_type"], "column": []}
+                        enum_request = {**custom_request, "dimensions": ["fact_type"],
+                                        "pivot_axes": enum_axes, "pivot_layout": enum_axes}
+                        enum_result = query(enum_request)
+                        [enum_field] = enum_result["dimensions"]
+                        enum_labels = dict(enum_field["selection"])
+                        [enum_group] = enum_result["groups"]
+                        [enum_value] = enum_group["values"]
+                        workbook = query({**enum_request, "pivot_export": "xlsx"})
+                        with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                            strings = archive.read("xl/sharedStrings.xml").decode()
+                            self.assertIn(enum_labels[enum_value], strings)
+                            self.assertNotIn(f">{enum_value}<", strings)
+                        query({**custom_branch_request, "pivot_layout": {"row": rows, "column": [dimension]}},
+                              "ANALYSIS_BRANCH_CHANGED")
+                        query({**custom_request, "pivot_layout": {"row": [rows[0], "id"], "column": [dimension]}},
+                              "ANALYSIS_FIELD_DENIED")
+                        query({**custom_request, "pivot_layout": {"row": [rows[0], dimension], "column": [dimension]}},
+                              "ANALYSIS_AXES_INVALID")
+                        query({**custom_request, "measures": []}, "ANALYSIS_SELECTION_INVALID")
+                        query({**custom_request, "measures": ["id"]}, "ANALYSIS_FIELD_DENIED")
+                        row_key = pivot["pivotLinks"]["row"][cell["axisKeys"]["row"]]
+                        branch_request = {**pivot_request, "pivot_branch": {
+                            "axis": "row", "path": [{"key": row_key, "offset": 0}], "offset": 0,
+                        }}
+                        branch = query(branch_request)
+                        self.assertEqual(branch["totals"], {"recordCount": 22, "measures": {measure: 262}})
+                        self.assertEqual(branch["groups"][0]["measures"][measure], 231)
+                        self.assertEqual(branch["pivotBranch"]["axes"], {
+                            "row": ["project_id", "fact_type"], "column": [dimension],
+                        })
+                        self.assertEqual(query({**branch_request, "drilldown": branch["groups"][0]["key"]})["recordCount"], 21)
+                        query({**pivot_request, "drilldown": branch["groups"][0]["key"]}, "ANALYSIS_DRILLDOWN_CHANGED")
+                        query({**branch_request, "project_id": projects[1].id}, "ANALYSIS_BRANCH_CHANGED")
+                        child_key = branch["pivotLinks"]["row"][branch["groups"][0]["axisKeys"]["row"]]
+                        deeper = query({**branch_request, "pivot_branch": {
+                            **branch_request["pivot_branch"], "path": [
+                                {"key": row_key, "offset": 0}, {"key": child_key, "offset": 0},
+                            ],
+                        }})
+                        self.assertEqual(deeper["totals"], branch["totals"])
+                        self.assertEqual(deeper["pivotBranch"]["axes"]["row"], rows)
+                        self.assertEqual(deeper["pivotLinks"], {})
+                        native = env[menu.action.res_model].with_context(allowed_company_ids=[company.id])
+                        average_profile = {**declared, "measures": [
+                            {**next(item for item in declared["measures"] if item["name"] == measure), "aggregate": "avg"},
+                        ]}
+                        average = run_native_analysis(native, [("company_id", "=", company.id)],
+                                                      average_profile, pivot_request)
+                        self.assertAlmostEqual(average["pivotMargins"]["row"][0]["measures"][measure], 262 / 22)
+                        self.assertAlmostEqual(average["totals"]["measures"][measure], 271 / 23)
+                    else:
+                        self.assertEqual(margins["row"][cell["axisKeys"]["row"]], 52)
+                        self.assertEqual(margins["column"][cell["axisKeys"]["column"]], 52)
+                    self.assertEqual(pivot["totals"]["measures"][measure], amount)
+                    transposed = query({**pivot_request, "limit": 10,
+                        "pivot_axes": {"row": axes["column"], "column": axes["row"]},
+                        "dimensions": [dimension, rows[0]],
+                    })
+                    self.assertEqual(transposed["totals"], pivot["totals"])
+                    if menu_key == "labor_subcontract_report":
+                        column_request = {**pivot_request, "limit": 10,
+                                          "pivot_axes": {"row": [dimension], "column": [rows[0]]},
+                                          "dimensions": [dimension, rows[0]]}
+                        project_cells = [item for item in transposed["groups"] if item["values"][1][0] == projects[0].id]
+                        column_key = transposed["pivotLinks"]["column"][project_cells[0]["axisKeys"]["column"]]
+                        column_branch = query({**column_request, "pivot_branch": {
+                            "axis": "column", "path": [{"key": column_key, "offset": 0}], "offset": 0,
+                        }})
+                        self.assertEqual(column_branch["totals"]["measures"][measure], 262)
+                        self.assertEqual({item["measures"][measure] for item in column_branch["groups"]}, {231, 31})
+                        self.assertEqual(column_branch["pivotBranch"]["axes"]["column"], ["project_id", "fact_type"])
+                    self.assertEqual({item["measures"][measure] for item in transposed["pivotMargins"]["row"]},
+                                     {231, 40} if menu_key == "labor_subcontract_report" else {52})
+                    collapsed = query({**pivot_request, "pivot_axes": {"row": [], "column": [dimension]},
+                                       "dimensions": [dimension]})
+                    self.assertEqual(collapsed["totals"], pivot["totals"])
+                    query({**pivot_request, "pivot_axes": {"row": rows[1:2], "column": [dimension]},
+                           "dimensions": [rows[1], dimension]}, "ANALYSIS_AXES_INVALID")
+                result = query(params)
+                self.assertEqual(result["dimensions"][0]["intervalOptions"], ["year", "quarter", "month", "week", "day"])
+                annual_request = {**params, "intervals": {dimension: "year"}}
+                annual = query(annual_request)
+                self.assertEqual(annual["dimensions"][0]["interval"], "year")
+                self.assertEqual(annual["groups"][0]["measures"][measure], amount)
+                self.assertEqual(annual["totals"], result["totals"])
+                self.assertIsNone(annual["nextOffset"])
+                self.assertEqual(query({**annual_request, "drilldown": annual["groups"][0]["key"]})["recordCount"], count)
+                query({**params, "intervals": {dimension: "hour"}}, "ANALYSIS_INTERVAL_UNSUPPORTED")
+                query({**params, "intervals": {measure: "day"}}, "ANALYSIS_INTERVAL_UNSUPPORTED")
+                self.assertEqual(result["totals"], {"recordCount": count, "measures": {measure: amount}})
+                self.assertEqual(result["measures"][0]["currencyId"], company.currency_id.id)
+                count_result = query({**params, "dimensions": [], "measures": ["__count"]})
+                self.assertEqual(count_result["groups"], [])
+                self.assertEqual(count_result["totals"], {"recordCount": count, "measures": {"__count": count}})
+                self.assertEqual(query({**params, "dimensions": []})["totals"], result["totals"])
+                grouped_count = query({**params, "measures": ["__count"]})
+                self.assertEqual(grouped_count["groups"][0]["measures"]["__count"],
+                                 result["groups"][0]["recordCount"])
+                for dimensions in (params["dimensions"], []):
+                    native_count = run_native_analysis(
+                        env[menu.action.res_model], [("company_id", "=", company.id)],
+                        {**declared, "measures": []}, {**params, "dimensions": dimensions, "measures": []},
+                    )
+                    self.assertEqual(native_count["measures"][0]["name"], "__count")
+                    self.assertEqual(native_count["totals"]["measures"]["__count"], count)
+                self.assertEqual(result["groups"][0]["ranges"][f"{dimension}:month"]["from"], "2026-02-01")
+                if menu_key == "labor_subcontract_report":
+                    self.assertEqual(result["nextOffset"], 1)
+                    selected = query({**params, "search_group": "group_project", "limit": 10})
+                    self.assertEqual(selected["search"]["selectedGroups"], ["group_project"])
+                    expected_dimensions = ["project_id", dimension] if view_type == "pivot" else ["project_id"]
+                    self.assertEqual([item["name"] for item in selected["dimensions"]], expected_dimensions)
+                    self.assertEqual(selected["totals"], result["totals"])
+                    cell = selected["groups"][0]
+                    drill_selected = query({**params, "search_group": "group_project", "limit": 10,
+                                            "drilldown": cell["key"]})
+                    self.assertEqual(drill_selected["recordCount"], cell["recordCount"])
+                    query({**params, "search_group": "", "limit": 10, "drilldown": cell["key"]},
+                          "ANALYSIS_DRILLDOWN_CHANGED")
+                    query({**params, "search_group": "id"}, "ANALYSIS_SEARCH_GROUP_UNAVAILABLE")
+                    native = env[menu.action.res_model].with_context(allowed_company_ids=[company.id])
+                    scope, search_fields, groups, default_groups, labels, _active, _date_controls = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {"search_default_group_project": 1, "search_default_labor": 1}, params,
+                    )
+                    self.assertEqual(default_groups, ["group_project"])
+                    self.assertTrue(labels)
+                    default_profile, execution = _search_analysis_layout(declared, params, groups, default_groups)
+                    report = run_native_analysis(native, scope, default_profile, execution, search_fields=search_fields)
+                    self.assertEqual(report["totals"], selected["totals"])
+                    self.assertEqual([item["name"] for item in report["dimensions"]], expected_dimensions)
+                    narrowed, _, _, _, field_labels, _active, _date_controls = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {"search_default_project_id": projects[0].id}, params,
+                    )
+                    self.assertTrue(field_labels)
+                    self.assertEqual(native.search_count(narrowed), 22)
+                    drill_params = {**params, "drilldown": result["groups"][0]["key"]}
+                    pages = [query({**drill_params, "drilldown_page": {"offset": offset, "limit": 10}})
+                             for offset in (0, 10, 20)]
+                    self.assertEqual([page["recordCount"] for page in pages], [21] * 3)
+                    self.assertEqual([len(page["recordIds"]) for page in pages], [10, 10, 1])
+                    self.assertEqual([page["previousOffset"] for page in pages], [None, 0, 10])
+                    self.assertEqual([page["nextOffset"] for page in pages], [10, 20, None])
+                    self.assertTrue(all(page["groupKey"] == drill_params["drilldown"] for page in pages))
+                    detail_ids = [record_id for page in pages for record_id in page["recordIds"]]
+                    self.assertEqual(detail_ids, sorted(set(detail_ids)))
+                    self.assertEqual(set(native.browse(detail_ids).mapped("company_id").ids), {company.id})
+                    self.assertEqual(query(drill_params)["recordIds"], detail_ids)
+                    query({**drill_params, "drilldown_page": {"offset": 0, "limit": 101}},
+                          "ANALYSIS_DRILLDOWN_PAGE_INVALID")
+                    query({**params, "drilldown_page": {"offset": 0, "limit": 10}}, "ANALYSIS_DRILLDOWN_PAGE_INVALID")
+                    query({**drill_params, "project_id": projects[0].id,
+                           "drilldown_page": {"offset": 10, "limit": 10}}, "ANALYSIS_DRILLDOWN_CHANGED")
+                    march = query({**params, "offset": 1})
+                    self.assertEqual(march["groups"][0]["measures"][measure], 40)
+                    self.assertEqual(march["totals"], result["totals"])
+                    project_total = query({**params, "project_id": projects[0].id})
+                    self.assertEqual(project_total["totals"]["measures"][measure], 262)
+                    march_filter = query({**params, "filters": [
+                        {"field": dimension, "operator": ">=", "value": "2026-03-01"},
+                    ]})
+                    self.assertEqual(march_filter["totals"], {"recordCount": 2, "measures": {measure: 40}})
+                    query({**params, "company_id": foreign.id}, "ANALYSIS_SCOPE_DENIED")
+                    foreign_scope = handler.run(payload={"params": {**params, "project_id": projects[2].id}})
+                    if isinstance(foreign_scope, tuple):
+                        self.assertEqual(foreign_scope[0]["totals"]["recordCount"], 0)
+                    else:
+                        self.assertEqual(foreign_scope["error"]["reason_code"], "ANALYSIS_SCOPE_DENIED")
+                    query({**params, "query_revision": "stale"}, "ANALYSIS_CONTRACT_CHANGED")
+                    query({**params, "measures": ["id"]}, "ANALYSIS_FIELD_DENIED")
+                    query({**params, "model": menu.action.res_model}, "ANALYSIS_REQUEST_INVALID")
+                    self.assertEqual(query({**params, "search_filter": "labor"})["totals"], result["totals"])
+                    search_rows = {item["key"]: item for item in view["searchContract"]["filters"]}
+                    self.assertTrue(search_rows["labor"].get("combination_group"), search_rows["labor"])
+                    self.assertEqual(search_rows["labor"]["combination_group"], search_rows["subcontract"]["combination_group"])
+                    self.assertNotEqual(search_rows["labor"]["combination_group"], search_rows["after_mid_feb"]["combination_group"])
+                    same_group = query({**params, "search_filters": ["labor", "subcontract"]})
+                    self.assertEqual(same_group["totals"], result["totals"])
+                    keys = ["labor", "subcontract", "after_mid_feb"]
+                    combined_request = {**params, "search_filters": keys}
+                    if view_type == "pivot":
+                        combined_request.update(pivot_axes={"row": [], "column": [dimension]},
+                                                pivot_window={"row": 0, "column": 0})
+                    combined = query(combined_request)
+                    self.assertEqual(combined["search"]["activeFilters"], keys)
+                    self.assertEqual(combined["totals"], {"recordCount": 2, "measures": {measure: 40}})
+                    self.assertEqual(query({**combined_request, "drilldown": combined["groups"][0]["key"]})["recordCount"], 2)
+                    pinned_search_queries[view_type] = (
+                        combined_request, combined["groups"][0]["key"],
+                        view["searchContract"]["nativeIdentity"]["viewId"],
+                    )
+
+                    query({**combined_request, "search_filters": ["labor"], "drilldown": combined["groups"][0]["key"]},
+                          "ANALYSIS_DRILLDOWN_CHANGED")
+                    default_scope, _, _, _, labels, active, _date_controls = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {f"search_default_{key}": 1 for key in keys}, params,
+                    )
+                    self.assertEqual(active, keys)
+                    self.assertEqual(len(labels), 3)
+                    self.assertEqual(native.search_count(default_scope), 2)
+                    cleared, _, _, _, _, active, _date_controls = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {f"search_default_{key}": 1 for key in keys}, {**params, "search_filters": []},
+                    )
+                    self.assertEqual(active, [])
+                    self.assertEqual(native.search_count(cleared), 23)
+                    cleared_field_default, _, _, _, _, active, _date_controls = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {"search_default_project_id": projects[0].id}, {**params, "search_filters": []},
+                    )
+                    self.assertEqual(active, [])
+                    self.assertEqual(native.search_count(cleared_field_default), 23)
+                    if view_type == "pivot":
+                        workbook = query({**combined_request, "pivot_export": "xlsx"})
+                        with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                            sheet = archive.read("xl/worksheets/sheet1.xml")
+                            self.assertIn(b"<v>40</v>", sheet)
+                            self.assertNotIn(b"<v>271</v>", sheet)
+                    self.assertEqual(search_rows["fact_period"]["date"], dimension)
+                    self.assertEqual(search_rows["fact_period"]["attributes"]["default_period"], "last_month")
+                    date_request = {**combined_request, "search_filters": ["labor", "fact_period"]}
+                    override = {**date_request, "search_periods": {"fact_period": ["this_month"]}}
+                    with patch.object(fields.Date, "context_today", return_value=fields.Date.to_date("2026-03-20")):
+                        default_period = query(date_request)
+                        date_control = default_period["search"]["dateFilters"][0]
+                        self.assertEqual(date_control["key"], "fact_period")
+                        self.assertEqual(date_control["activePeriods"], ["last_month"])
+                        self.assertIn("this_month", {item["key"] for item in date_control["options"]})
+                        self.assertEqual(default_period["totals"], {"recordCount": 21, "measures": {measure: 231}})
+                        this_month = query(override)
+                        self.assertEqual(this_month["search"]["dateFilters"][0]["activePeriods"], ["this_month"])
+                        self.assertEqual(this_month["totals"], {"recordCount": 2, "measures": {measure: 40}})
+                        date_cell = this_month["groups"][0]["key"]
+                        self.assertEqual(query({**override, "drilldown": date_cell})["recordCount"], 2)
+                        query({**date_request, "drilldown": date_cell}, "ANALYSIS_DRILLDOWN_CHANGED")
+                        action_default = _search_scope(
+                            native, [("company_id", "=", company.id)], view["searchContract"],
+                            {"search_default_fact_period": True}, params,
+                        )
+                        self.assertEqual(action_default[-1][0]["activePeriods"], ["last_month"])
+                        self.assertEqual(native.search_count(action_default[0]), 21)
+                        if view_type == "pivot":
+                            workbook = query({**override, "pivot_export": "xlsx"})
+                            with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                                sheet = archive.read("xl/worksheets/sheet1.xml")
+                                self.assertIn(b"<v>40</v>", sheet)
+                                self.assertNotIn(b"<v>231</v>", sheet)
+                    for invalid in ({"labor": ["this_month"]}, {"fact_period": []}, {"fact_period": ["next_month"]},
+                                    {"fact_period": ["this_month", "this_month"]}):
+                        query({**date_request, "search_periods": invalid}, "ANALYSIS_DATE_FILTER_UNAVAILABLE")
+                    query({**override, "search_filters": ["labor"]}, "ANALYSIS_DATE_FILTER_UNAVAILABLE")
+                    query({**params, "search_filters": ["labor", "labor"]}, "ANALYSIS_FILTER_UNAVAILABLE")
+                    query({**params, "search_filters": ["labor", "id"]}, "ANALYSIS_FILTER_UNAVAILABLE")
+                    query({**params, "search_filter": "labor", "search_filters": []}, "ANALYSIS_FILTER_UNAVAILABLE")
+                    published_panel = view["searchContract"]["search_panel"]
+                    selectors = {section["field"]: section for section in published_panel["sections"]}
+                    self.assertEqual(selectors["project_id"]["view_types"], ["pivot", "graph"])
+                    self.assertEqual(selectors["project_id"]["attributes"]["enable_counters"], "1")
+                    project_key = selectors["project_id"]["native_locator"]
+                    category_key = selectors["fact_type"]["native_locator"]
+                    unsupported_key = selectors["company_id"]["native_locator"]
+                    options = {row["id"]: row for row in result["search"]["panel"]}
+                    self.assertEqual({row["id"]: row["count"] for row in options[project_key]["values"]},
+                                     {projects[0].id: 22, projects[1].id: 1})
+                    self.assertEqual(options[category_key]["values"][0]["id"], "labor_usage")
+                    self.assertEqual(options[unsupported_key]["reason_code"], "ANALYSIS_SEARCH_PANEL_UNSUPPORTED")
+                    panel_request = {**params, "search_panel": {
+                        project_key: [projects[1].id], category_key: ["labor_usage"],
+                    }}
+                    if view_type == "pivot":
+                        panel_request.update(pivot_axes={"row": [], "column": [dimension]},
+                                             pivot_window={"row": 0, "column": 0})
+                    panel_result = query(panel_request)
+                    self.assertEqual(panel_result["totals"], {"recordCount": 1, "measures": {measure: 9}})
+                    selected_panel = {row["id"]: row for row in panel_result["search"]["panel"]}
+                    self.assertEqual(selected_panel[project_key]["activeValues"], [projects[1].id])
+                    self.assertEqual({row["id"]: row["count"] for row in selected_panel[category_key]["values"]},
+                                     {"labor_usage": 1})
+                    self.assertEqual({row["id"]: row["count"] for row in selected_panel[project_key]["values"]},
+                                     {projects[0].id: 22, projects[1].id: 1})
+                    panel_cell = panel_result["groups"][0]["key"]
+                    self.assertEqual(query({**panel_request, "drilldown": panel_cell})["recordCount"], 1)
+                    query({**panel_request, "search_panel": {}, "drilldown": panel_cell}, "ANALYSIS_DRILLDOWN_CHANGED")
+                    if view_type == "pivot":
+                        workbook = query({**panel_request, "pivot_export": "xlsx"})
+                        with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                            self.assertIn(b"<v>9</v>", archive.read("xl/worksheets/sheet1.xml"))
+                    both_projects = query({**params, "search_panel": {project_key: [project.id for project in projects[:2]]}})
+                    self.assertEqual(both_projects["totals"], result["totals"])
+                    for denied in ({project_key: [projects[2].id]}, {"id": [projects[0].id]},
+                                   {category_key: ["missing"]}, {unsupported_key: [1]}, {project_key: [True]}):
+                        query({**params, "search_panel": denied}, "ANALYSIS_SEARCH_PANEL_UNAVAILABLE")
+                    authority_domain = [("company_id", "=", company.id)]
+                    default_domain, defaults = resolve_analysis_search_panel(
+                        native, published_panel, authority_domain, authority_domain,
+                        {"searchpanel_default_project_id": [projects[1].id]}, params, controls=True,
+                    )
+                    self.assertEqual(native.search_count(default_domain), 1)
+                    self.assertEqual(next(item for item in defaults if item["id"] == project_key)["activeValues"],
+                                     [projects[1].id])
+                    clear_domain, _ = resolve_analysis_search_panel(
+                        native, published_panel, authority_domain, authority_domain,
+                        {"searchpanel_default_project_id": [projects[1].id]},
+                        {**params, "search_panel": {}}, controls=False,
+                    )
+                    self.assertEqual(native.search_count(clear_domain), 23)
+                    excluded = query({**params, "search_filter": "subcontract"})
+                    self.assertEqual(excluded["totals"]["recordCount"], 0)
+                    query({**params, "search_filter": "missing-native-filter"}, "ANALYSIS_FILTER_UNAVAILABLE")
+                checks[f"{menu_key}.{view_type}"] = {"amount": amount, "records": count}
+        # Keep the Action, Search View, filter name and dimensions unchanged while editing its native domain.
+        original_search_arch = analysis_search_view.arch_db
+        analysis_search_view.write({"arch_db": original_search_arch.replace("2026-02-15", "2026-02-01")})
+        for view_type, (previous, drill_key, search_view_id) in pinned_search_queries.items():
+            changed = analysis_contract(previous["scene_key"], view_type)
+            changed_search = changed["searchContract"]
+            matching_filter = next(row for row in changed_search["filters"] if row["key"] == "after_mid_feb")
+            self.assertIn("2026-02-01", matching_filter["domain_raw"])
+            self.assertEqual(changed_search["nativeIdentity"]["viewId"], search_view_id)
+            current_revision = changed["layoutContract"][f"{view_type}Profile"]["queryRevision"]
+            self.assertNotEqual(previous["query_revision"], current_revision)
+            query(previous, "ANALYSIS_CONTRACT_CHANGED")
+            query({**previous, "drilldown": drill_key}, "ANALYSIS_CONTRACT_CHANGED")
+            if view_type == "pivot":
+                query({**previous, "pivot_export": "xlsx"}, "ANALYSIS_CONTRACT_CHANGED")
+            updated = {**previous, "query_revision": current_revision}
+            self.assertEqual(query(updated)["totals"], {"recordCount": 23, "measures": {"labor_amount": 271}})
+            query({**updated, "drilldown": drill_key}, "ANALYSIS_DRILLDOWN_CHANGED")
+        analysis_search_view.write({"arch_db": original_search_arch})
+        checks["search_revision"] = {"views": sorted(pinned_search_queries), "old_amount": 40, "new_amount": 271}
+        # Exercise child pagination with native date buckets from the installed report.
+        paging_project = self.env["project.project"].with_company(company).create({
+            "name": "Analysis branch paging", "code": "ANALYSIS-PAGING", "company_id": company.id, "user_id": actor.id,
+        })
+        self.env["sc.labor.usage"].with_company(company).create([{
+            "name": f"Analysis branch day {day}", "project_id": paging_project.id, "usage_date": f"2026-04-{day:02d}",
+            "labor_team": "Analysis branch paging", "work_content": "Analysis branch paging",
+            "worker_qty": 1, "work_hours": 1, "price_unit": 2,
+        } for day in range(1, 27)])
+        self.env.flush_all()
+        native = env["sc.labor.subcontract.report"].with_context(allowed_company_ids=[company.id])
+        profile = {
+            "dimensions": [
+                {"name": "project_id", "label": "Project", "fieldType": "many2one"},
+                {"name": "fact_date", "label": "Date", "fieldType": "date"},
+            ],
+            "measures": [{"name": "labor_amount", "label": "Amount", "fieldType": "monetary"}],
+            "defaults": {"rowGroupBy": ["project_id", "fact_date:day"], "columnGroupBy": [], "disableLinking": False},
+        }
+        paging_params = {
+            "view_type": "pivot", "dimensions": ["project_id"], "measures": ["labor_amount"],
+            "pivot_axes": {"row": ["project_id"], "column": []},
+        }
+        scope = [("company_id", "=", company.id), ("project_id", "=", paging_project.id)]
+        root = run_native_analysis(native, scope, profile, paging_params)
+        key = next(iter(root["pivotLinks"]["row"].values()))
+        path = [{"key": key, "offset": 0}]
+        first = run_native_analysis(native, scope, profile, {
+            **paging_params, "pivot_branch": {"axis": "row", "path": path, "offset": 0},
+        })
+        last = run_native_analysis(native, scope, profile, {
+            **paging_params, "pivot_branch": {"axis": "row", "path": path, "offset": first["nextOffset"]},
+        })
+        self.assertEqual([len(first["groups"]), len(last["groups"])], [25, 1])
+        self.assertIsNone(last["nextOffset"])
+        self.assertEqual(root["totals"], first["totals"])
+        self.assertEqual(root["totals"], last["totals"])
+        self.assertEqual(root["totals"], {"recordCount": 26, "measures": {"labor_amount": 52}})
+        axis_profile = {**profile, "defaults": {**profile["defaults"],
+                                                "rowGroupBy": ["project_id"], "columnGroupBy": ["fact_date:day"]}}
+        axis_params = {**paging_params, "dimensions": ["project_id", "fact_date"],
+                       "pivot_axes": {"row": ["project_id"], "column": ["fact_date"]},
+                       "intervals": {"fact_date": "day"}, "pivot_window": {"row": 0, "column": 0}}
+        first_columns = run_native_analysis(native, scope, axis_profile, axis_params)
+        next_column = first_columns["pivotWindow"]["column"]["nextOffset"]
+        self.assertEqual(next_column, 24)
+        self.assertEqual(first_columns["pivotWindow"]["row"]["offset"], 0)
+        last_columns = run_native_analysis(native, scope, axis_profile, {
+            **axis_params, "pivot_window": {"row": 0, "column": next_column},
+        })
+        self.assertEqual(last_columns["pivotWindow"]["column"]["previousOffset"], 0)
+        self.assertEqual(first_columns["pivotAxisEntries"]["row"], last_columns["pivotAxisEntries"]["row"])
+        self.assertEqual([len(first_columns["groups"]), len(last_columns["groups"])], [24, 2])
+        self.assertEqual(first_columns["totals"], last_columns["totals"])
+        self.assertEqual(first_columns["totals"], root["totals"])
+        hierarchy_project = self.env["project.project"].with_company(company).create({
+            "name": "Analysis hierarchy scope", "code": "ANALYSIS-HIERARCHY", "company_id": company.id,
+            "user_id": actor.id,
+        })
+        partner_fixture = self.env["res.partner"]
+        hierarchy_root = partner_fixture.create({"name": "Analysis hierarchy root", "is_company": True})
+        middle, hidden, other_project, other_company = partner_fixture.create([
+            {"name": label, "parent_id": hierarchy_root.id}
+            for label in ("Analysis hierarchy middle", "Analysis hierarchy denied", "Analysis other project",
+                          "Analysis other company")
+        ])
+        leaf, detached, outside = partner_fixture.create([
+            {"name": "Analysis hierarchy leaf", "parent_id": middle.id},
+            {"name": "Analysis readable below denied", "parent_id": hidden.id},
+            {"name": "Analysis unrelated contractor"},
+        ])
+        for scope_project, partner, amount in (
+            (hierarchy_project, middle, 19), (hierarchy_project, leaf, 11), (hierarchy_project, outside, 60),
+            (hierarchy_project, hidden, 800), (hierarchy_project, detached, 300),
+            (projects[1], other_project, 600), (projects[2], other_company, 700),
+        ):
+            self.env["sc.labor.usage"].with_company(scope_project.company_id).create({
+                "name": partner.name, "project_id": scope_project.id, "contractor_id": partner.id,
+                "usage_date": "2026-05-11", "labor_team": "Analysis hierarchy", "work_content": "Scope comparison",
+                "worker_qty": 1, "work_hours": 1, "price_unit": amount,
+            })
+        hierarchy_rule = self.env["ir.rule"].create({
+            "name": "Native analysis hierarchy unreadable intermediate fixture",
+            "model_id": self.env.ref("base.model_res_partner").id,
+            "domain_force": repr([("id", "!=", hidden.id)]),
+        })
+        self.env.flush_all()
+        self.assertEqual(native.env["res.partner"].search([("id", "in", (hidden | detached).ids)]), detached.with_env(native.env))
+        for view_type, (previous, _, _) in pinned_search_queries.items():
+            current = analysis_contract(previous["scene_key"], view_type)
+            hierarchy_section = next(row for row in current["searchContract"]["search_panel"]["sections"]
+                                     if row["field"] == "partner_id")
+            hierarchy_key = hierarchy_section["native_locator"]
+            request = {**previous, "search_filters": [], "project_id": hierarchy_project.id,
+                       "query_revision": current["layoutContract"][f"{view_type}Profile"]["queryRevision"]}
+            initial = query(request)
+            self.assertEqual(initial["totals"], {"recordCount": 5, "measures": {"labor_amount": 1190}})
+            panel = next(row for row in initial["search"]["panel"] if row["id"] == hierarchy_key)
+            self.assertTrue(panel["hierarchical"])
+            self.assertEqual(
+                {item["id"]: (item["parentId"], item["count"]) for item in panel["values"]},
+                {hierarchy_root.id: (None, 2), middle.id: (hierarchy_root.id, 2), leaf.id: (middle.id, 1),
+                 outside.id: (None, 1)},
+            )
+            by_root = {**request, "search_panel": {hierarchy_key: [hierarchy_root.id]}}
+            result = query(by_root)
+            self.assertEqual(result["totals"], {"recordCount": 2, "measures": {"labor_amount": 30}})
+            drill_key = result["groups"][0]["key"]
+            drill_receipt = query({**by_root, "drilldown": drill_key})
+            self.assertEqual(drill_receipt["recordCount"], 2)
+            allowed_details = native.browse(drill_receipt["recordIds"])
+            self.assertTrue(allowed_details)
+            self.assertTrue({detail.partner_id.id for detail in allowed_details} <= {middle.id, leaf.id})
+            by_leaf = {**request, "search_panel": {hierarchy_key: [leaf.id]}}
+            self.assertEqual(query(by_leaf)["totals"], {"recordCount": 1, "measures": {"labor_amount": 11}})
+            query({**by_leaf, "drilldown": drill_key}, "ANALYSIS_DRILLDOWN_CHANGED")
+            for denied in (hidden, detached, other_project, other_company):
+                query({**request, "search_panel": {hierarchy_key: denied.ids}}, "ANALYSIS_SEARCH_PANEL_UNAVAILABLE")
+            if view_type == "pivot":
+                workbook = query({**by_root, "pivot_export": "xlsx"})
+                with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                    sheet = archive.read("xl/worksheets/sheet1.xml")
+                    self.assertIn(b"<v>30</v>", sheet)
+                    self.assertNotIn(b"<v>800</v>", sheet)
+        hierarchy_rule.unlink()
+        checks["search_panel_hierarchy"] = {"views": sorted(pinned_search_queries), "amount": 30, "records": 2}
+        return checks

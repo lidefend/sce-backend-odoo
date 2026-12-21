@@ -118,9 +118,14 @@ function verifyGroupedListControls(runtime) {
     group_sort: 'asc', group_collapsed: 'old', group_page: 'old:1', group_sample_limit: '6', group_offset: '8',
     group_fp: 'fingerprint', group_wid: 'window', group_wdg: 'digest', group_wik: 'identity', ctx_source: 'workspace',
   }, runtime.buildActionViewClearListConditionsPatch());
-  assert.deepEqual({ ...cleared }, {
-    order: 'name asc', saved_filter_cleared: '1', group_by_cleared: '1', ctx_source: 'workspace',
-  }, 'clear-all preserves order and navigation context, and clears every filter and group query');
+  assert.equal(cleared.order, 'name asc', 'clear-all preserves current order');
+  assert.equal(cleared.ctx_source, 'workspace', 'clear-all preserves navigation context');
+  assert.equal(cleared.saved_filter_cleared, '1');
+  assert.equal(cleared.group_by_cleared, '1');
+  assert.equal(cleared.analysis_filters_cleared, '1', 'clear-all clears list and analysis filters together');
+  assert.equal(cleared.analysis_panel, '{}', 'clear-all clears the dependent analysis panel selection');
+  assert.equal(cleared.preset_filter, undefined);
+  assert.equal(cleared.analysis_filters, undefined);
   const reopened = new URL(mergeActivityRuntimeRouteQuery('/p/list#board', cleared), 'https://test.invalid');
   assert.equal(reopened.searchParams.get('saved_filter_cleared'), '1');
   assert.equal(reopened.hash, '#board');

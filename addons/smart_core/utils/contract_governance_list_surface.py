@@ -47,6 +47,9 @@ def _as_dict(value: Any) -> dict:
 # projects no tone here, and no profile may declare one (see
 # contract_governance_list_surface_split_guard).
 
+BOOLEAN_FIELD_LABELS = {"boolean_true": "是", "boolean_false": "否"}
+
+
 def apply_standard_search_toolbar_labels(data: dict) -> None:
     search = _as_dict(data.get("search"))
     labels = _as_dict(search.get("ui_labels"))
@@ -67,8 +70,7 @@ def apply_standard_search_toolbar_labels(data: dict) -> None:
         "create": "新建",
         "select_field": "选择字段",
         "select_value": "选择值",
-        "boolean_true": "是",
-        "boolean_false": "否",
+        **BOOLEAN_FIELD_LABELS,
         "input_value": "输入值",
         "custom_filter": "添加自定义筛选",
         "custom_group": "添加自定义分组",

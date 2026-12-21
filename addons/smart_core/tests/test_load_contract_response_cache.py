@@ -254,6 +254,56 @@ class TestLoadContractResponseCache(unittest.TestCase):
         self.assertNotEqual(first, second)
 
 
+    def test_search_view_content_invalidates_even_when_latest_view_and_write_date_are_unchanged(self):
+        class FakeModel:
+            _fields = {"write_date": object()}
+
+            def sudo(self):
+                return self
+
+            def with_context(self, **_kwargs):
+                return self
+
+            def search(self, _domain, **kwargs):
+                if kwargs.get("order") == "id":
+                    return []
+                return SimpleNamespace(id=99, write_date="2026-08-21 00:00:00")
+
+        class ViewModel(FakeModel):
+            _fields = {**FakeModel._fields, "arch_db": object()}
+
+            def __init__(self):
+                self.parent_arch = "<search><filter name='current'/></search>"
+
+            def search_read(self, domain, fields, **kwargs):
+                self_test.assertEqual(fields, TARGET._SEARCH_VIEW_SOURCE_FIELDS)
+                self_test.assertIsNone(kwargs["load"])
+                if domain[0] == ("id", "in", [4]):
+                    return [{"id": 4, "model": "x.base", "inherit_id": False, "arch_db": self.parent_arch}]
+                if domain[0] == ("model", "in", ["x.record"]):
+                    return [{"id": 7, "model": "x.record", "inherit_id": 4, "arch_db": "<search/>"}]
+                return [{"id": 4, "model": "x.base", "inherit_id": False, "arch_db": self.parent_arch}]
+
+        class Env:
+            user = SimpleNamespace(id=7)
+            company = SimpleNamespace(id=1)
+
+            def __contains__(self, _code):
+                return True
+
+            def __getitem__(self, code):
+                return view if code == "ir.ui.view" else FakeModel()
+
+        self_test = self
+        view = ViewModel()
+        env = Env()
+        before = TARGET.build_projection_source_token(env, model_name="x.record")
+        self.assertTrue(before)
+        self.assertEqual(before, TARGET.build_projection_source_token(env, model_name="x.record"))
+        view.parent_arch = "<search><filter name='next'/></search>"
+        self.assertNotEqual(before, TARGET.build_projection_source_token(env, model_name="x.record"))
+
+
 class TestFieldPolicyProjectionSourceToken(unittest.TestCase):
     """A field-policy change must invalidate the projection source token.
 

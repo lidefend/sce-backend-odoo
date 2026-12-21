@@ -153,6 +153,7 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     test_path = closure.get('test_path')
     obligations = closure.get('evidence_obligations')
     patterns = closure.get('trigger_patterns')
+    analysis_patterns = closure.get('native_analysis_trigger_patterns')
     forbidden = closure.get('forbidden_native_validation')
     if (
         module != CONFIG_MODULE
@@ -164,6 +165,9 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         or not isinstance(patterns, list)
         or not patterns
         or not all(isinstance(pattern, str) and pattern for pattern in patterns)
+        or not isinstance(analysis_patterns, list)
+        or not analysis_patterns
+        or not all(isinstance(pattern, str) and pattern for pattern in analysis_patterns)
         or not isinstance(forbidden, list)
         or 'TestBusinessRole class execution' not in forbidden
     ):
@@ -229,6 +233,19 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         - field_paths
         - test_paths
     )
+    native_analysis_required = any(
+        _matches(path, analysis_patterns)
+        for path in selected
+    )
+    if (
+        configuration_scope
+        and not configuration_scope.get('unresolved_fact_scope')
+        and native_analysis_required
+    ):
+        configuration_scope = {
+            **configuration_scope,
+            'native_analysis_required': True,
+        }
     scope_payload = {
         'configuration_fact_scope': configuration_scope,
         'native_field_scope': native_field_scope,
@@ -255,6 +272,7 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         'residual_runtime_paths': residual_runtime_paths,
         'test_paths': sorted(test_paths),
         'product_fact_only': not residual_runtime_paths,
+        'native_analysis_required': native_analysis_required,
         'base': base,
         'head': head,
         'evidence_obligations': obligations,
@@ -1118,18 +1136,27 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         records = {}
         changed_values = {}
         authorization_paths = []
-        def values(text):
+        def values(text, *, allow_native_update=False):
             result = {}
+            declarations = {}
             for node in ElementTree.fromstring(text).iter():
                 if node.tag not in ('record', 'menuitem'):
                     continue
                 identity = node.get('id')
-                if identity in result:
-                    raise ValueError('repeated declaration requires separate reconciliation')
+                if not identity:
+                    continue
                 if node.tag == 'menuitem':
-                    result[identity] = {key: value for key, value in node.attrib.items() if key != 'id'}
+                    declaration = ('menuitem', 'ir.ui.menu')
+                    fields = {key: value for key, value in node.attrib.items() if key != 'id'}
                 else:
-                    result[identity] = {field.get('name'): ElementTree.tostring(field, encoding='unicode') for field in node}
+                    declaration = ('record', node.get('model'))
+                    fields = {field.get('name'): ElementTree.tostring(field, encoding='unicode') for field in node}
+                if identity in result and not allow_native_update:
+                    raise ValueError('repeated declaration requires separate reconciliation')
+                if identity in result and declarations[identity] != declaration:
+                    raise ValueError('conflicting repeated declaration requires separate reconciliation')
+                result.setdefault(identity, {}).update(fields)
+                declarations[identity] = declaration
             return result
         manifest_path = f'addons/{CONFIG_MODULE}/__manifest__.py'
         manifest_source = source(manifest_path, head)
@@ -1191,7 +1218,9 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             if old_security != new_security or (path.endswith('.csv') and old_text != new_text):
                 authorization_paths.append(path)
             records[path] = [list(record) for record in new_records]
-            before, after = values(old_text), values(new_text)
+            allow_native_update = path.endswith('.xml')
+            before = values(old_text, allow_native_update=allow_native_update)
+            after = values(new_text, allow_native_update=allow_native_update)
             changed_values[path] = {}
             for identity, fields in after.items():
                 if set(before.get(identity, {})) - set(fields):

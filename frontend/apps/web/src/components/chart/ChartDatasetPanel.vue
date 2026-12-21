@@ -28,7 +28,7 @@
 
     <!-- 就绪态：echarts Canvas 只读渲染 -->
     <template v-else>
-      <header class="chart-dataset-panel__header" data-chart-header>
+      <header v-if="model.schema || model.unit" class="chart-dataset-panel__header" data-chart-header>
         <h3 class="chart-dataset-panel__title">{{ model.title || model.chartKey }}</h3>
         <p class="chart-dataset-panel__meta" data-chart-meta>
           <span data-chart-schema>{{ model.schema }}</span>
@@ -83,6 +83,7 @@ type ChartModule = {
     setOption: (option: Record<string, unknown>, opts?: Record<string, unknown>) => void;
     resize: () => void;
     dispose: () => void;
+    on: (event: 'click', callback: (point: { seriesIndex: number; dataIndex: number }) => void) => void;
   };
   use: (modules: unknown[]) => void;
 };
@@ -90,6 +91,7 @@ type ChartModule = {
 const props = defineProps<{
   model: ChartDatasetViewModel;
 }>();
+const emit = defineEmits<{ point: [point: { seriesIndex: number; dataIndex: number }] }>();
 
 const canvasHost = ref<HTMLElement | null>(null);
 const loadingEngine = ref(false);
@@ -150,6 +152,7 @@ async function renderChart(): Promise<void> {
     if (token !== renderToken || canvasHost.value !== host) return;
     if (!chartInstance) {
       chartInstance = engine.init(host, { renderer: 'canvas' });
+      chartInstance.on('click', (point) => emit('point', point));
     }
     chartInstance.setOption(
       buildChartOption(props.model, resolveChartPalette(readCssVar)),

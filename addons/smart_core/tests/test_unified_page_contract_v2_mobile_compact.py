@@ -6528,10 +6528,22 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                 else:
                     self.assertEqual(profile["typeDefault"], "line")
 
-                broken = deepcopy(source)
-                broken["views"][view_type][view_type]["dimensions"] = []
-                with self.assertRaisesRegex(ValueError, "dimensions are required"):
-                    assembler.assemble_unified_page_contract_v2(broken, source_type="ui.contract")
+                for measures in (native_analysis["measures"], []):
+                    total = deepcopy(source)
+                    total["views"][view_type][view_type].update(dimensions=[], measures=measures)
+                    total_profile = assembler.assemble_unified_page_contract_v2(
+                        total, source_type="ui.contract",
+                    )["layoutContract"][f"{view_type}Profile"]
+                    self.assertEqual(total_profile["dimensions"], [])
+                    self.assertEqual(total_profile["measures"], measures)
+
+                invalid_dimensions = (None, {}, [{"name": "state", "label": "状态", "fieldType": "selection"}],
+                                      [{"name": "state", "label": "", "fieldType": "char"}])
+                for dimensions in invalid_dimensions:
+                    broken = deepcopy(source)
+                    broken["views"][view_type][view_type]["dimensions"] = dimensions
+                    with self.assertRaisesRegex(ValueError, f"native {view_type} dimensions"):
+                        assembler.assemble_unified_page_contract_v2(broken, source_type="ui.contract")
 
     def test_native_form_projection_requires_explicit_authority_and_resolved_layout(self):
         source = {

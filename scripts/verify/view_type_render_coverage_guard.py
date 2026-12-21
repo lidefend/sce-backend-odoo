@@ -83,10 +83,12 @@ def validate_runtime_evidence(evidence: dict[str, Any]) -> list[str]:
         authority = _dict(profile.get("sourceAuthority"))
         if authority.get("runtime_carrier") != f"ui.contract.v2.layoutContract.{mode}Profile":
             errors.append(f"{mode} normalized profile carrier is missing")
-        if model.get("ok") is not True or model.get("reasonCode") != "":
+        if model.get("viewType") != mode or not _list(model.get("measures")):
             errors.append(f"{mode} dedicated resolver did not accept the governed carrier")
-        if not _list(model.get("dimensions")) or not _list(model.get("rows")):
-            errors.append(f"{mode} dedicated resolver did not consume dimensions and records")
+        if model.get("dimensionCount") != 1 or not _list(model.get("groups")):
+            errors.append(f"{mode} dedicated resolver did not consume dimensions and aggregates")
+        if model.get("recordCount") != 21 or _dict(model.get("totals")).get("amount") != 231:
+            errors.append(f"{mode} dedicated resolver did not preserve the whole-scope totals")
     for mode in FALLBACK_MODES:
         registration = _dict(registrations.get(mode))
         expected_registration = {
@@ -285,18 +287,21 @@ class _ActionViewTemplateParser(HTMLParser):
             if not self.seen_root_template:
                 self.seen_root_template = True
                 self.template_depth = 1
-                self.stack.append({"advanced": False, "unreachable": False})
+                self.stack.append({"advanced": False, "analysis": False, "unreachable": False})
                 return
             if self.template_depth:
                 self.template_depth += 1
         if not self.template_depth:
             return
         ancestor_advanced = any(row["advanced"] for row in self.stack)
+        ancestor_analysis = any(row["analysis"] for row in self.stack)
         ancestor_unreachable = any(row["unreachable"] for row in self.stack)
         condition = attributes.get("v-if", attributes.get("v-else-if", "")).strip().lower()
         unreachable = ancestor_unreachable or condition in {"false", "0", "null", "undefined"}
         classes = set(attributes.get("class", "").split())
         advanced = ancestor_advanced or (tag == "section" and "advanced-view" in classes and bool(attributes.get("v-else-if")))
+        branch = re.sub(r"\s+", "", attributes.get("v-else-if", ""))
+        analysis = ancestor_analysis or (tag == "template" and branch == "viewMode==='pivot'||viewMode==='graph'")
         if tag == "activitypage" and not unreachable:
             expression = re.sub(r"\s+", "", attributes.get("v-else-if", ""))
             self.activity_surface = expression == "viewMode==='activity'" and attributes.get(":model") == "activitySurfaceModel"
@@ -304,15 +309,14 @@ class _ActionViewTemplateParser(HTMLParser):
             expression = re.sub(r"\s+", "", attributes.get("v-else-if", ""))
             self.calendar_surface = expression == "viewMode==='calendar'" and attributes.get(":model") == "calendarSurfaceModel"
         if tag == "analysispage" and not unreachable:
-            expression = re.sub(r"\s+", "", attributes.get("v-else-if", ""))
-            self.analysis_surface = expression == "viewMode==='pivot'||viewMode==='graph'" and attributes.get(":model") == "analysisSurfaceModel"
+            self.analysis_surface = analysis and attributes.get(":model") == "analysisModel"
         if advanced and not ancestor_advanced and not unreachable:
             self.advanced_surface = True
         if tag == "article" and ancestor_advanced and not unreachable:
             loop = re.sub(r"\s+", "", attributes.get("v-for", ""))
             if "vm.content.advanced?.rows" in loop:
                 self.advanced_rows = True
-        self.stack.append({"advanced": advanced, "unreachable": unreachable})
+        self.stack.append({"advanced": advanced, "analysis": analysis, "unreachable": unreachable})
 
     def handle_endtag(self, tag: str) -> None:
         if not self.template_depth:
@@ -338,7 +342,7 @@ def validate_action_view_structure(
     if not parser.calendar_surface:
         errors.append("ActionView has no reachable CalendarPage bound to calendarSurfaceModel")
     if not parser.analysis_surface:
-        errors.append("ActionView has no reachable AnalysisPage bound to analysisSurfaceModel")
+        errors.append("ActionView has no reachable AnalysisPage bound to analysisModel")
     if not parser.advanced_surface or not parser.advanced_rows:
         errors.append("ActionView has no reachable readable advanced-record fallback surface")
     script_match = re.search(r"<script\b[^>]*>(.*?)</script>", source, flags=re.DOTALL | re.IGNORECASE)
