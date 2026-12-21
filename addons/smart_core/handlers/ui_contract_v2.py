@@ -61,7 +61,7 @@ from ..utils.contract_governance import (
     resolve_contract_surface,
 )
 from ..utils.extension_hooks import call_extension_hook_first, call_extension_hook_first_compatible
-from ..core.workflow_contract_injection import inject_workflow_contract
+from ..core.workflow_contract_injection import inject_workflow_contract, project_native_workflow_actions
 from ..utils.load_contract_response_cache import (
     CONTRACT_PROJECTION_HOT_CACHE,
     assembled_snapshot_gate_matches,
@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v296"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v297"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1831,6 +1831,12 @@ class UiContractV2Handler(BaseIntentHandler):
             **limit_params,
         )
         contract_trimmed_at = time.monotonic()
+        project_native_workflow_actions(
+            contract_v2,
+            model=str(model or "").strip(),
+            record_id=runtime_record_id,
+            view_type=str(view_type or "").strip().lower(),
+        )
         validate_delivered_references(contract_v2)
         from ..core.unified_page_contract_v2_delivery_requirements import (
             validate_contract_v2_delivery_requirements,

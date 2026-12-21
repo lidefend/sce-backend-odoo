@@ -56,3 +56,82 @@ def inject_workflow_contract(env, contract, source, *, model, view_type):
     global_status["approvalPhase"] = workflow_contract.get("approvalPhase")
     status["globalStatus"] = global_status
     contract["statusContract"] = status
+
+
+def project_native_workflow_actions(contract, *, model, record_id, view_type):
+    """Project delivered native occurrences using their resolved action and status facts."""
+    if view_type != "form" or not model or not record_id:
+        return
+    action_contract = contract.get("actionContract") or {}
+    status_contract = contract.get("statusContract") or {}
+    workflow = contract.get("workflowContract") or {}
+    existing_actions = list(workflow.get("actions") or [])
+    existing_available = list(workflow.get("availableActions") or [])
+    # Existing workflow decisions govern those actions until their model facts
+    # have been reconciled. An ordinary occurrence has no second authority.
+    managed_methods = {
+        _text(action.get("method"))
+        for action in existing_actions + existing_available
+        if _text(action.get("method"))
+    }
+    button_status = {
+        status["backendIdentity"]: status
+        for status in status_contract.get("buttonStatus") or []
+        if status.get("backendIdentity")
+    }
+    declared, available = [], []
+    for rule in action_contract.get("actionRuleList") or []:
+        identity = rule.get("nativeIdentity") or {}
+        backend_identity = _text(rule.get("backendIdentity"))
+        if identity.get("authoritative") is not True or not backend_identity:
+            continue
+        button = rule.get("button") or {}
+        kind = _text(button.get("type"))
+        if kind not in {"object", "action"}:
+            continue
+        method = _text(button.get("name")) if kind == "object" else ""
+        if (kind == "object" and not method) or method in managed_methods:
+            continue
+        target = dict(rule.get("target") or {})
+        native_action = {
+            "key": backend_identity,
+            "backendIdentity": backend_identity,
+            "nativeOccurrence": True,
+            "intent": rule["intent"],
+            "kind": kind,
+            "label": rule.get("label") or identity.get("string") or rule["actionKey"],
+            "target": target,
+        }
+        if method:
+            target.setdefault("model", model)
+            target.setdefault("id", record_id)
+            target["method"] = method
+            native_action["method"] = method
+        status = button_status.get(backend_identity, {})
+        visible = rule.get("authorizationAllowed") is True and status.get("visible") is not False
+        enabled = (
+            visible
+            and status.get("disabled") is not True
+            and rule.get("businessAvailable") is not False
+            and rule.get("allowed") is True
+            and rule.get("enabled") is True
+            and rule.get("disabled") is not True
+        )
+        message = status.get("reasonMessage") or rule.get("reasonMessage")
+        available.append({
+            **native_action,
+            "visible": visible,
+            "enabled": enabled,
+            "reason_code": status.get("reasonCode") or rule.get("reasonCode") or ("OK" if enabled else "ACTION_NOT_ALLOWED"),
+            **({"blocked_message": message} if message else {}),
+        })
+        declared.append(native_action)
+    if declared:
+        contract["workflowContract"] = {
+            "model": model,
+            "record_id": record_id,
+            "availabilityScope": "record",
+            **workflow,
+            "actions": [*existing_actions, *declared],
+            "availableActions": [*existing_available, *available],
+        }

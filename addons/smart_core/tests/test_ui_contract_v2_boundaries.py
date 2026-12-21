@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import importlib.util
 import json
+import runpy
 import subprocess
 import sys
 import types
@@ -522,6 +523,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
         boundary = ast.parse("def validate_contract(contract_v2):\n    pass").body[0]
         boundary.body = [*segment, ast.parse("return node_validation_contract").body[0]]
         program = compile(ast.fix_missing_locations(ast.Module(body=[boundary], type_ignores=[])), str(path), "exec")
+        projection = runpy.run_path(str(path.parents[1] / "core/workflow_contract_injection.py"))
         for record, create, key, token, copies, onchange in [
             (7, False, "key", "token", 0, False), (0, True, "key", "token", 0, False),
             (0, False, None, "token", 0, False), (0, False, "key", None, 0, False),
@@ -558,7 +560,8 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                               onchange_authorization=onchange, IntentExecutionResult=types.SimpleNamespace,
                               self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
-                              client_type="web", delivery_profile="full", limit_params={},
+                              client_type="web", delivery_profile="full", limit_params={}, model="x.form", view_type="form",
+                              project_native_workflow_actions=projection["project_native_workflow_actions"],
                               time=types.SimpleNamespace(monotonic=lambda: 0), trim_unified_page_contract_v2=trim,
                               validate_final_nodes=lambda env, value, tree, **kw: validate("nodes", value),
                               validate_component_capabilities=lambda value, params: validate("capabilities", value),
@@ -642,6 +645,44 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
 
 
 class TestUiContractV2Boundaries(unittest.TestCase):
+    def test_workflow_mirrors_native_occurrences_without_a_profile_registration(self):
+        source = Path(__file__).resolve().parents[1] / "core/workflow_contract_injection.py"
+        project = runpy.run_path(str(source))["project_native_workflow_actions"]
+        existing = {"key": "submit", "method": "action_submit"}
+        actions = [
+            {"actionKey": key, "backendIdentity": identity, "nativeIdentity": {"authoritative": True},
+             "button": {"type": "object", "name": method}, "intent": "execute_button",
+             "label": key, "allowed": allowed, "enabled": allowed, "authorizationAllowed": allowed}
+            for key, identity, method, allowed in [
+                ("first", "native_button:1", "ordinary", True),
+                ("second", "native_button:2", "ordinary", True),
+                ("denied", "native_button:3", "ordinary", False),
+                ("managed", "native_button:4", "action_submit", True),
+            ]
+        ]
+        contract = {
+            "actionContract": {"actionRuleList": deepcopy(actions)},
+            "statusContract": {"buttonStatus": [
+                {"backendIdentity": "native_button:1", "visible": True},
+                {"backendIdentity": "native_button:2", "visible": False},
+            ]},
+            "workflowContract": {"actions": [existing], "availableActions": []},
+        }
+        project(contract, model="example.document", record_id=17, view_type="form")
+        workflow = contract["workflowContract"]
+        self.assertEqual(contract["actionContract"]["actionRuleList"], actions)
+        self.assertEqual(workflow["actions"][0], existing)
+        self.assertEqual([action["backendIdentity"] for action in workflow["actions"][1:]],
+                         ["native_button:1", "native_button:2", "native_button:3"])
+        self.assertEqual([(action["visible"], action["enabled"]) for action in workflow["availableActions"]],
+                         [(True, True), (False, False), (False, False)])
+        self.assertEqual(workflow["availableActions"][0]["target"],
+                         {"id": 17, "model": "example.document", "method": "ordinary"})
+        unprofiled = {"actionContract": {"actionRuleList": actions}}
+        project(unprofiled, model="example.document", record_id=17, view_type="form")
+        self.assertEqual(len(unprofiled["workflowContract"]["actions"]), 4)
+
+
     def setUp(self):
         self.module = _load_handler()
 

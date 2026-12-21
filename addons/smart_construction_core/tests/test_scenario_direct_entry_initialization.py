@@ -96,6 +96,11 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
+        completed_item = self.env["sc.workbench.item"].new({"state": "done"})
+        with self.assertRaisesRegex(UserError, "已完成的工作台事项不能重置为草稿"):
+            completed_item.action_reset_draft()
+        self.assertEqual(completed_item.state, "done")
+
         configuration_scope = json.loads(
             os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"
         )

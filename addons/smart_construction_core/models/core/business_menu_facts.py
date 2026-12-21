@@ -203,6 +203,11 @@ class ScWorkbenchItem(models.Model):
     def _business_specific_fields(self):
         return ["source_model", "source_res_id", "priority", "todo_deadline"]
 
+    def action_reset_draft(self):
+        if self.filtered(lambda item: item.state == "done"):
+            raise UserError(_("已完成的工作台事项不能重置为草稿。"))
+        return super().action_reset_draft()
+
     def action_open_source(self):
         self.ensure_one()
         self.check_access_rights("read")
