@@ -43,7 +43,7 @@ def _digest(value) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def validate_projection(projection: dict, environment_id: str) -> list[dict]:
+def projection_rows(projection: dict, environment_id: str) -> list[dict]:
     if not isinstance(projection, dict) or set(projection) != {
         "schema_version",
         "environment_id",
@@ -57,7 +57,6 @@ def validate_projection(projection: dict, environment_id: str) -> list[dict]:
     rows = projection.get("namespaces")
     if not isinstance(rows, list) or not rows:
         raise RouteEntryError("namespace projection carries no namespaces")
-    active = []
     for index, row in enumerate(rows):
         if not isinstance(row, dict) or set(row) != {
             "namespace_id",
@@ -69,8 +68,12 @@ def validate_projection(projection: dict, environment_id: str) -> list[dict]:
             "tenant_key",
         }:
             raise RouteEntryError("namespace projection row %d is invalid" % index)
-        if row.get("lifecycle_state") == "active":
-            active.append(copy.deepcopy(row))
+    return rows
+
+
+def validate_projection(projection: dict, environment_id: str) -> list[dict]:
+    rows = projection_rows(projection, environment_id)
+    active = [copy.deepcopy(row) for row in rows if row.get("lifecycle_state") == "active"]
     if not active:
         raise RouteEntryError("namespace projection carries no active namespace")
     return active

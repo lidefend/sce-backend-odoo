@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from scripts.ops import platform_namespace_register as entry
 
@@ -29,6 +31,31 @@ class PlatformNamespaceRegisterTests(unittest.TestCase):
         request = entry.resolve_request(environ())
         self.assertEqual(request["namespace_id"], "ns_000000000101")
         self.assertEqual(request["tenant_key"], "lifecycle-rehearsal-only")
+
+    def test_customer_namespace_activation_honors_business_opening_gate(self):
+        values = environ(**{entry.OPERATION_ENV: "activate"})
+        request = entry.resolve_request(values)
+        record = Mock(lifecycle_state="provisioned")
+        registration = record._registration.return_value
+        record._assert_business_opening_before_activation.side_effect = RuntimeError("opening required")
+        namespace_model = Mock()
+        namespace_model.sudo.return_value = namespace_model
+        namespace_model.search.return_value = record
+        model_map = {
+            "sc.platform.namespace": namespace_model,
+            "sc.platform.namespace.alias": Mock(),
+            "sc.platform.database.registration": Mock(),
+        }
+
+        class Environment(dict):
+            cr = SimpleNamespace(dbname=request["control_database"])
+
+        with patch.object(entry, "identity_matches", return_value=True), \
+             patch.object(entry, "_record_dict", return_value={}):
+            with self.assertRaisesRegex(RuntimeError, "opening required"):
+                entry._run_operation(Environment(model_map), values, Mock())
+        record._assert_business_opening_before_activation.assert_called_once_with(registration)
+        record.write.assert_not_called()
 
     def test_confirmation_is_required(self):
         values = environ()

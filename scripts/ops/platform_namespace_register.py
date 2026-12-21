@@ -203,6 +203,7 @@ def _run_operation(env, environ, receipt):
         if record.lifecycle_state == "active":
             changed = False
         elif record.lifecycle_state in {"declared", "provisioned"}:
+            record._assert_business_opening_before_activation(record._registration())
             record.write({"lifecycle_state": "active"})
             changed = True
         else:

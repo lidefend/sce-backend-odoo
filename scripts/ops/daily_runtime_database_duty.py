@@ -2558,7 +2558,7 @@ def install_modules(duty, modules=None, *, restart_serving=True):
     return entry
 
 
-def install_customer_reset_modules(duty, identity):
+def install_customer_modules(duty, identity):
     """Use the platform's company preparation step before any industry data loads."""
     kernel = install_modules(duty, ["smart_core"], restart_serving=False)
     if kernel.get("returncode") != 0:
@@ -2567,7 +2567,7 @@ def install_customer_reset_modules(duty, identity):
     container = kernel["container"]
     program = "\n".join([
         "from odoo.addons.smart_core.models.platform_tenant_management import _prepare_customer_business_company",
-        "assert env.cr.dbname == %r, 'CUSTOMER_RESET_DATABASE_MISMATCH'" % duty["database"],
+        "assert env.cr.dbname == %r, 'CUSTOMER_INSTALL_DATABASE_MISMATCH'" % duty["database"],
         "_prepare_customer_business_company(env.cr.dbname, company_name=%r, admin_login=%r)"
         % (identity["company_name"], identity["admin_login"]),
         "print('DAILY_CUSTOMER_COMPANY_PREPARED')",
@@ -3009,7 +3009,7 @@ def duty_entry(duty):
                         }
                         entry["bootstrap"] = await_base_bootstrap(duty)
                         entry["privileges"] = ensure_privileges(duty)
-                        entry["initialize"] = install_customer_reset_modules(
+                        entry["initialize"] = install_customer_modules(
                             duty, PAYLOAD["customer_reset_identity"]
                         )
                         if entry["initialize"].get("returncode") == 0:
@@ -3022,10 +3022,14 @@ def duty_entry(duty):
             entry["stack"] = {"skipped": "custody is not to_be_created; an existing duty stack is "
                                          "never restarted or re-rendered by this entry"}
     if MODE == "apply" and PHASE == "initialize":
+        identity = PAYLOAD.get("customer_initialize_identity")
+        is_customer = duty["data_purpose"] == "customer"
         if not wants_initialization:
             entry["initialize"] = {
                 "error": "the declaration does not say service_face=to_be_initialized; this entry "
                          "never brings up or installs into a duty nobody declared as uninitialized"}
+        elif is_customer and not identity:
+            entry["initialize"] = {"error": "customer initialization requires a verified company identity"}
         else:
             entry["stack"] = materialise_stack_files(duty)
             entry["stack"]["start"] = start_services(duty)
@@ -3034,8 +3038,12 @@ def duty_entry(duty):
             # while that attempt is still running.
             entry["bootstrap"] = await_base_bootstrap(duty)
             entry["privileges"] = ensure_privileges(duty)
-            entry["initialize"] = install_modules(duty)
-            entry["route"] = start_route(duty)
+            if is_customer:
+                entry["initialize"] = install_customer_modules(duty, identity)
+            else:
+                entry["initialize"] = install_modules(duty)
+            if entry["initialize"].get("returncode") == 0 or entry["initialize"].get("skipped"):
+                entry["route"] = start_route(duty)
     entry["cluster"] = cluster_facts(duty["cluster"]["container"], duty)
     if entry["cluster"].get("present") and entry["cluster"].get("running"):
         entry["custody"] = database_facts(duty["cluster"]["container"], duty)
@@ -3793,12 +3801,13 @@ def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, 
             {"database": rebuilt.get("database"), "drop_returncode": rebuilt.get("drop_returncode"),
              "create_steps": [step.get("returncode") for step in (rebuilt.get("create") or [])],
              "restart": rebuilt.get("restart"), "error": rebuilt.get("error", "")})
-    if reset:
+    if reset or (initialize and phase == "apply" and duty["data_purpose"] == "customer"):
         installation = observation.get("initialize") or {}
         add("the_customer_company_was_prepared_before_industry_installation",
             installation.get("company_prepared") is True and installation.get("returncode") == 0,
             {"company_prepared": installation.get("company_prepared"),
              "returncode": installation.get("returncode"), "error": installation.get("error", "")})
+    if reset:
         point = observation.get("recovery_point") or {}
         rebuilt = observation.get("recreate") or {}
         skipped = point.get("skipped") is True and bool(str(point.get("reason") or "").strip())
@@ -3936,25 +3945,29 @@ def customer_reset_identity(options, declaration, selected):
     reason = reset_refusal(duty, declaration.get("protected_historic_sources") or [])
     if reason:
         raise DutyError(reason)
+    return verified_customer_install_identity(options, declaration, duty, phase="reset")
+
+
+def verified_customer_install_identity(options, declaration, duty, *, phase):
     if not any(name != "smart_core" for name in duty["stack"]["modules"]):
-        raise DutyError("customer reset requires declared industry modules")
+        raise DutyError("customer %s requires declared industry modules" % phase)
     if not all((options.customer_bootstrap_manifest, options.customer_bootstrap_signature,
                 options.customer_bootstrap_public_key)):
-        raise DutyError("customer reset requires the signed bootstrap carrier")
+        raise DutyError("customer %s requires the signed bootstrap carrier" % phase)
     try:
         manifest = customer_bootstrap.load_manifest(Path(options.customer_bootstrap_manifest))
         customer_bootstrap.verify_signature(
             manifest, Path(options.customer_bootstrap_signature), Path(options.customer_bootstrap_public_key),
         )
         if manifest["tenant_key"] != duty["tenant_key"]:
-            raise DutyError("signed bootstrap tenant key disagrees with the reset duty")
+            raise DutyError("signed bootstrap tenant key disagrees with the selected duty")
         _, values = customer_bootstrap.read_duty_env(options.ssh_host, declaration, duty)
         if values.get("DB_NAME") != duty["database"]:
             raise DutyError("duty environment database disagrees with declaration")
         customer_bootstrap.verified_bootstrap_password(manifest, values)
         return {"company_name": manifest["company"]["name"], "admin_login": manifest["admin"]["login"]}
     except customer_bootstrap.BootstrapError as error:
-        raise DutyError("customer reset bootstrap validation failed: %s" % error) from error
+        raise DutyError("customer %s bootstrap validation failed: %s" % (phase, error)) from error
 
 
 def main(argv=None):
@@ -4010,6 +4023,15 @@ def main(argv=None):
                 raise DutyError("DAILY_ENTRY_REVIEWED_DECLARATION_DIGEST_REQUIRED")
             if options.expect_entry_digest != reviewed_entry_digest:
                 raise DutyError("DAILY_ENTRY_DECLARATION_DIGEST_MISMATCH")
+        initialize_identity = None
+        if options.apply and options.phase == "initialize":
+            customers = [duty for duty in selected if duty["data_purpose"] == "customer"]
+            if customers:
+                if len(customers) != 1:
+                    raise DutyError("customer initialization requires one signed customer duty")
+                initialize_identity = verified_customer_install_identity(
+                    options, declaration, customers[0], phase="initialize",
+                )
         product_roots = sorted({duty["stack"]["product_root"] for duty in selected})
         compose_files = sorted({duty["stack"]["compose_file"] for duty in selected})
         env_templates = sorted({duty["stack"]["env_template"] for duty in selected})
@@ -4043,6 +4065,7 @@ def main(argv=None):
         payload = {
             "mode": "apply" if options.apply else "plan",
             "customer_reset_identity": reset_identity,
+            "customer_initialize_identity": initialize_identity,
             "phase": options.phase if options.apply else "plan",
             "product_root": product_root,
             "ops_root": declaration["ops_root"],

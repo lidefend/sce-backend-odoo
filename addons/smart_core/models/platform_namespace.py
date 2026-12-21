@@ -291,7 +291,7 @@ class ScPlatformNamespace(models.Model):
             for record in self:
                 if str(vals.get("namespace_id") or "") != str(record.namespace_id or ""):
                     raise ValidationError("namespace_id is immutable once created")
-        binding_fields = {"database_name", "tenant_key", "audience"}.intersection(vals)
+        binding_fields = {"database_name", "tenant_key", "audience", "duty_key"}.intersection(vals)
         if binding_fields and any(
             row.business_opened_at and any(row[name] != vals[name] for name in binding_fields)
             for row in self
@@ -313,15 +313,21 @@ class ScPlatformNamespace(models.Model):
             raise UserError("DBGOV1_DATABASE_NOT_REGISTERED:%s" % (self.database_name,))
         return registration
 
+    def _assert_business_opening_before_activation(self, registration):
+        self.ensure_one()
+        if (
+            self.audience == AUDIENCE_TENANT
+            and registration.data_purpose == "customer"
+            and not self.business_opened_at
+        ):
+            raise UserError(_("请先完成业务开通并验证企业管理员入口。"))
+
     def _apply_database_operation(self, operation):
         self.ensure_one()
         self._assert_platform_manager()
         registration = self._registration().with_user(SUPERUSER_ID).sudo()
-        if (
-            operation in ("activate", "resume") and self.audience == AUDIENCE_TENANT
-            and registration.data_purpose == "customer" and not self.business_opened_at
-        ):
-            raise UserError(_("请先完成业务开通并验证企业管理员入口。"))
+        if operation in ("activate", "resume"):
+            self._assert_business_opening_before_activation(registration)
         if operation == "provision":
             from odoo.service import db as db_service
 

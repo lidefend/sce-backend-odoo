@@ -99,20 +99,31 @@ class TenantNamespaceProjectionTests(unittest.TestCase):
         self.assertEqual(namespace["alias"], "practice")
         self.assertEqual(namespace["tenant_key"], "practice")
 
+    def test_preopening_namespace_binds_identity_before_public_entry(self):
+        duty = projection.resolve_duty(declaration(), "customer_tenant_practice")
+        control_projection = platform_projection()
+        for state in ("declared", "provisioned"):
+            with self.subTest(state=state):
+                control_projection["namespaces"][2]["lifecycle_state"] = state
+                selected = projection.selected_namespace(control_projection, duty)
+                self.assertEqual(selected["lifecycle_state"], state)
+                public = projection.projection_entry.validate_projection(control_projection, "daily-dev")
+                self.assertNotIn("practice", {row["alias"] for row in public})
+
     def test_inactive_or_ambiguous_customer_namespace_fails_closed(self):
         duty = projection.resolve_duty(declaration(), "customer_tenant_practice")
         inactive = platform_projection()
         inactive["namespaces"][2]["lifecycle_state"] = "suspended"
         with self.assertRaisesRegex(
             projection.TenantNamespaceProjectionError,
-            "exactly one active",
+            "outside the opening and active lifecycle",
         ):
             projection.selected_namespace(inactive, duty)
         duplicate = platform_projection()
         duplicate["namespaces"].append(dict(duplicate["namespaces"][2]))
         with self.assertRaisesRegex(
             projection.TenantNamespaceProjectionError,
-            "exactly one active",
+            "exactly one namespace",
         ):
             projection.selected_namespace(duplicate, duty)
 

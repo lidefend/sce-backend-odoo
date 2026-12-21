@@ -398,6 +398,7 @@
                     <sheet>
                         <group>
                             <field name="tenant_name"/>
+                            <field name="duty_key"/>
                             <field name="tenant_key"/>
                             <field name="alias"/>
                             <field name="database_name"/>
