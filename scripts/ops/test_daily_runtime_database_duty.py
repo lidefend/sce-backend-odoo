@@ -1773,6 +1773,7 @@ class EvaluationTests(unittest.TestCase):
                 "ODOO_PORT": str(row["routing"]["odoo_loopback_port"]),
                 "NGINX_PORT": str(row["routing"]["nginx_host_port"]),
                 "LIST_DB": "false",
+                "FRONTEND_BUILD_SHA256": FRONTEND_BUILD_FINGERPRINT,
                 "SC_ALLOW_DEMO_DATA": (
                     "1" if row["data_purpose"] == "demo" else "0"
                 ),

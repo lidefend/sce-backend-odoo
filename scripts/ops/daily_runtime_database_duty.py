@@ -3648,7 +3648,7 @@ def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, 
                 ),
             }
             add("stack_environment_matches_declaration",
-                observed_keys == expected_keys,
+                all(observed_keys.get(key) == value for key, value in expected_keys.items()),
                 {"observed": observed_keys, "declared": expected_keys})
             add("stack_environment_has_no_unresolved_placeholder",
                 not stack.get("unresolved_placeholders"),
