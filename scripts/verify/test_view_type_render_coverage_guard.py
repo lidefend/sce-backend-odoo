@@ -31,10 +31,12 @@ class ViewTypeRenderCoverageGuardTests(unittest.TestCase):
     def test_analysis_profile_and_resolver_chain_are_required(self) -> None:
         evidence = deepcopy(self.evidence)
         evidence["analysisProfiles"]["pivot"]["profile"]["sourceAuthority"]["runtime_carrier"] = ""
-        evidence["analysisProfiles"]["graph"]["model"]["rows"] = []
+        evidence["analysisProfiles"]["graph"]["model"]["groups"] = []
+        evidence["analysisProfiles"]["graph"]["model"]["totals"]["amount"] = 20
         errors = guard.validate_runtime_evidence(evidence)
         self.assertIn("pivot normalized profile carrier is missing", errors)
-        self.assertIn("graph dedicated resolver did not consume dimensions and records", errors)
+        self.assertIn("graph dedicated resolver did not consume dimensions and aggregates", errors)
+        self.assertIn("graph dedicated resolver did not preserve the whole-scope totals", errors)
 
     def test_missing_readable_projection_fails(self) -> None:
         evidence = deepcopy(self.evidence)
@@ -84,7 +86,9 @@ class ViewTypeRenderCoverageGuardTests(unittest.TestCase):
   </section>
   <ActivityPage v-if="false" v-else-if="viewMode === 'activity'" :model="activitySurfaceModel" />
   <CalendarPage v-if="false" v-else-if="viewMode === 'calendar'" :model="calendarSurfaceModel" />
-  <AnalysisPage v-if="false" v-else-if="viewMode === 'pivot' || viewMode === 'graph'" :model="analysisSurfaceModel" />
+  <template v-else-if="viewMode === 'pivot' || viewMode === 'graph'">
+    <AnalysisPage v-if="false" :model="analysisModel" />
+  </template>
 </template>
 <script setup>
 const fake = `import ActivityPage from '../pages/ActivityPage.vue';`;
@@ -94,7 +98,7 @@ const fake = `import ActivityPage from '../pages/ActivityPage.vue';`;
         errors = guard.validate_action_view_structure(fake_source, activity_page_exists=True)
         self.assertIn("ActionView has no reachable ActivityPage bound to activitySurfaceModel", errors)
         self.assertIn("ActionView has no reachable CalendarPage bound to calendarSurfaceModel", errors)
-        self.assertIn("ActionView has no reachable AnalysisPage bound to analysisSurfaceModel", errors)
+        self.assertIn("ActionView has no reachable AnalysisPage bound to analysisModel", errors)
         self.assertIn("ActionView has no reachable readable advanced-record fallback surface", errors)
         self.assertIn("ActionView does not statically import ActivityPage", errors)
         self.assertIn("ActionView does not statically import CalendarPage", errors)

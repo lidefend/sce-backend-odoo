@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "TENANT-OPENING-CLOSEOUT-20261221",
   "branch": "fix/tenant-opening-closeout-20261221",
-  "status": "verification_pending",
+  "status": "completed",
   "baseline_sha": "440b86b4ddaf47bd387a3adfd5b09e658a82b919",
   "scope": [
     ".agent/active-runs.json",
@@ -193,7 +193,27 @@
       "evidence": ".runtime/frontend-dev-validation/executions/20261221T080424Z-3907170-414439327/receipt.json"
     }
   ],
+  "integration": {
+    "pull_request": 1313,
+    "candidate_head": "8f6eda8898a2772f04be67f81aa484c52729553a",
+    "base_sha": "440b86b4ddaf47bd387a3adfd5b09e658a82b919",
+    "merge_commit": "f5f091ecb2502765243681cd7bfafd5e255a24bd",
+    "merged_at": "2026-12-21T08:22:53Z",
+    "tree_sha": "696bfa5053511f6507371956a1be07da4e87978d",
+    "required_checks": {
+      "public_guard": "success",
+      "frontend_release_gate": "success",
+      "professional_quality_gate": "success",
+      "merge_policy_gate": "success"
+    }
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1313 as f5f091ecb2502765243681cd7bfafd5e255a24bd; main and accepted candidate trees both equal 696bfa5053511f6507371956a1be07da4e87978d",
+    "deployment": "not_run",
+    "user_acceptance": "historical isolated two-tenant acceptance retained; this remediation round did not rebuild tenant environments."
+  },
   "goal": ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
   "record": "docs/ops/iterations/tenant_opening_closeout_20261221.md",
-  "next_exact_step": "Commit and push the synced Draft candidate, verify its exact-head remote checks, and wait for independent review without merging."
+  "next_exact_step": "Completed on main f5f091ecb2502765243681cd7bfafd5e255a24bd. Do not resume this topic; later tenant rollout work is separate."
 }

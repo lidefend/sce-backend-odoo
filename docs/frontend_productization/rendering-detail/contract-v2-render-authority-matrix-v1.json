@@ -9,6 +9,7 @@
     "formStructureContract",
     "pageComposition",
     "noticeContract",
+    "createInitialization",
     "nativeActionContract",
     "nativeActionView",
     "nativeActionSearch",
@@ -53,10 +54,10 @@
     "deliveryLimitRecord"
   ],
   "summary": {
-    "rootDomainCount": 16,
+    "rootDomainCount": 17,
     "rootUnclassifiedCount": 0,
-    "schemaFieldCount": 447,
-    "renderedOrInteractionAuthorityCount": 307,
+    "schemaFieldCount": 451,
+    "renderedOrInteractionAuthorityCount": 311,
     "validatedNonVisualAuthorityCount": 140,
     "decodedRuntimeAuthorityGapCount": 0,
     "unclassifiedCount": 0
@@ -897,6 +898,26 @@
       "classification": "validated_non_visual_authority",
       "reason": "request trace provenance",
       "consumer": "decoder lifecycle guard"
+    },
+    {
+      "path": "createInitialization.changedFields",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / contract form create initialization runtime"
+    },
+    {
+      "path": "createInitialization.onchange",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / contract form create initialization runtime"
+    },
+    {
+      "path": "createInitialization.status",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / contract form create initialization runtime"
+    },
+    {
+      "path": "createInitialization.values",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / contract form create initialization runtime"
     },
     {
       "path": "dataContract.dataMeta",

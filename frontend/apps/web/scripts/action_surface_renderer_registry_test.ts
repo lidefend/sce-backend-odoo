@@ -12,7 +12,14 @@ import {
   resolveActivitySurfaceModelFromProfile,
 } from '../src/app/contracts/actionViewActivityContract';
 import { resolveCalendarSurfaceModel } from '../src/app/contracts/actionViewCalendarContract';
-import { resolveAnalysisSurfaceModelFromProfile } from '../src/app/contracts/actionViewAnalysisContract';
+import {
+  analysisSearchIdentity,
+  buildAnalysisChart,
+  buildAnalysisRequest,
+  buildPivotMatrix,
+  formatAnalysisMeasure,
+  resolveAnalysisSurfaceModel,
+} from '../src/app/contracts/actionViewAnalysisContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
 import { shouldUseCanonicalCollectionDetail } from '../src/app/runtime/actionViewInteractionRuntime';
@@ -58,72 +65,98 @@ const analysisAuthority = (viewType: 'pivot' | 'graph') => ({
   projection_only: true, no_business_fact_authority: true,
   runtime_carrier: `ui.contract.v2.layoutContract.${viewType}Profile`,
 });
-const pivotModel = resolveAnalysisSurfaceModelFromProfile({
+const profile = {
+  queryRevision: 'a'.repeat(64),
   dimensions: [{ name: 'project_id', label: 'Project', fieldType: 'many2one' }],
   measures: [{ name: 'amount', label: 'Amount', fieldType: 'monetary' }],
-  defaults: {}, sourceAuthority: analysisAuthority('pivot'),
-}, 'pivot', [
-  { project_id: [7, 'Project A'], amount: 12 },
-  { project_id: [7, 'Project A'], amount: 8 },
-], { total: 2, offset: 0 });
-assert.equal(pivotModel.ok, true);
-assert.equal(pivotModel.rows.length, 1);
-assert.equal(pivotModel.rows[0]?.amount, 20);
-assert.equal(pivotModel.rows[0]?.project_id, 'Project A');
-for (const viewType of ['pivot', 'graph'] as const) {
-  const profile = {
-    dimensions: [{ name: 'state', label: '状态', fieldType: 'selection', selection: [['a', '同名'], ['b', '同名']] }],
-    measures: [{ name: 'amount', label: '金额', fieldType: 'monetary' }],
-    sourceAuthority: analysisAuthority(viewType), typeDefault: 'bar',
-  };
-  const rows = [{ state: 'a', amount: 12 }, { state: 'a', amount: 8 }, { state: 'b', amount: 3 }];
-  const scope = { total: rows.length, offset: 0 };
-  const resolved = resolveAnalysisSurfaceModelFromProfile(profile, viewType, rows, scope);
-  assert.equal(resolved.ok, true);
-  assert.deepEqual(resolved.rows.map(row => [row.state, row.amount]), [['同名', 20], ['同名', 3]]);
-  for (const incomplete of [{ total: 4, offset: 0 }, { total: null, offset: 0 }, { total: 3, offset: 1 }]) {
-    const blocked = resolveAnalysisSurfaceModelFromProfile(profile, viewType, rows, incomplete);
-    assert.equal(blocked.reasonCode, 'ANALYSIS_DATA_INCOMPLETE');
-    assert.deepEqual(blocked.rows, []);
-  }
-  const missingField = resolveAnalysisSurfaceModelFromProfile(profile, viewType, [{ state: 'a' }], { total: 1, offset: 0 });
-  assert.equal(missingField.reasonCode, 'ANALYSIS_RECORD_FIELDS_MISSING');
-  assert.deepEqual(missingField.rows, []);
-  for (const dimension of [
-    { ...profile.dimensions[0], label: '' },
-    { ...profile.dimensions[0], fieldType: '' },
-    { ...profile.dimensions[0], selection: undefined },
-    { ...profile.dimensions[0], selection: [['a', '甲'], ['a', '乙']] },
-  ]) {
-    const rejected = resolveAnalysisSurfaceModelFromProfile({ ...profile, dimensions: [dimension] }, viewType, rows, scope);
-    assert.equal(rejected.reasonCode, 'ANALYSIS_FIELD_METADATA_INVALID');
-    assert.deepEqual(rejected.rows, []);
-  }
-  const unknown = resolveAnalysisSurfaceModelFromProfile(profile, viewType, [{ state: 'unknown', amount: 1 }], { total: 1, offset: 0 });
-  assert.equal(unknown.reasonCode, 'ANALYSIS_SELECTION_VALUE_UNDECLARED');
-  assert.deepEqual(unknown.rows, []);
-  const relations = resolveAnalysisSurfaceModelFromProfile({ ...profile,
-    dimensions: [{ name: 'project_id', label: '项目', fieldType: 'many2one' }],
-  }, viewType, [{ project_id: [7, '同名项目'], amount: 12 }, { project_id: [8, '同名项目'], amount: 8 }], { total: 2, offset: 0 });
-  assert.equal(relations.ok, true);
-  assert.equal(relations.rows.length, 2);
-  const booleans = resolveAnalysisSurfaceModelFromProfile({
-    ...profile,
-    dimensions: [{ name: 'enabled', label: '启用', fieldType: 'boolean' }],
-  }, viewType, [
-    { enabled: true, amount: 12 },
-    { enabled: false, amount: 8 },
-    { enabled: null, amount: 3 },
-  ], { total: 3, offset: 0 });
-  assert.equal(booleans.ok, true);
-  assert.deepEqual(booleans.rows.map(row => row.__label), ['是', '否', FIELD_VALUE_EMPTY_TEXT]);
+  defaults: { rowGroupBy: ['project_id'], columnGroupBy: [], measures: ['amount'], disableLinking: false },
+  sourceAuthority: analysisAuthority('pivot'),
+};
+const pivotContract = {
+  pageInfo: { viewType: 'pivot', contractVersion: '2.7.0', pageId: 'report', clientType: 'web_pc' },
+  layoutContract: { pivotProfile: profile, containerTree: [] },
+  actionContract: { actionRuleList: [] },
+};
+const query = {
+  view_type: 'pivot' as const, scene_key: 'entry.test', query_revision: 'a'.repeat(64), context: {},
+  dimensions: ['project_id'], measures: ['amount'], pivot_axes: { row: ['project_id'], column: [] },
+};
+const aggregate = {
+  scope: 'filtered_dataset', dimensions: profile.dimensions, measures: profile.measures,
+  groups: [{ key: 'first', values: [[7, 'Project A']], measures: { amount: 12 }, axisKeys: { row: 'project-a', column: 'all' } }],
+  pivotMargins: { row: [{ key: 'project-a', measures: { amount: 12 } }], column: [{ key: 'all', measures: { amount: 231 } }] },
+  totals: { measures: { amount: 231 }, recordCount: 21 },
+  nextOffset: 1,
+};
+const pivotModel = resolveAnalysisSurfaceModel(pivotContract, query, aggregate);
+assert.equal(pivotModel.totals.amount, 231);
+assert.equal(pivotModel.recordCount, 21);
+assert.equal(pivotModel.nextOffset, 1);
+assert.equal(buildPivotMatrix(pivotModel).rows[0]?.label, 'Project A');
+assert.equal(buildPivotMatrix(pivotModel).rows[0]?.cells.get('all')?.measures.amount, 12);
+assert.equal(buildPivotMatrix(pivotModel).columns[0]?.totals.amount, 231);
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, { ...aggregate, pivotMargins: { row: [], column: [] } }));
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, [{ project_id: 7, amount: 12 }]));
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, { ...aggregate, totals: { recordCount: 21 } }));
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, {
+  ...aggregate, groups: [{ ...aggregate.groups[0], values: [7] }],
+}), /ANALYSIS_FIELD_METADATA_INVALID/);
+
+const enumDimension = { ...profile.dimensions[0], label: 'Status', fieldType: 'selection' };
+const enumAggregate = { ...aggregate, groups: [{ ...aggregate.groups[0], values: ['draft'] }] };
+for (const selection of [undefined, [], [['draft', '']], [['draft', 'Draft'], ['draft', 'Other']], [['approved', 'Approved']]]) {
+  assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, {
+    ...enumAggregate, dimensions: [{ ...enumDimension, selection }],
+  }), /ANALYSIS_FIELD_METADATA_INVALID/);
 }
-const invalidGraphModel = resolveAnalysisSurfaceModelFromProfile({
-  dimensions: [{ name: 'project_id' }], measures: [], typeDefault: 'bar',
-  sourceAuthority: { ...analysisAuthority('graph'), runtime_carrier: 'wrong' },
-}, 'graph', [], { total: 0, offset: 0 });
-assert.equal(invalidGraphModel.ok, false);
-assert.equal(invalidGraphModel.reasonCode, 'ANALYSIS_SOURCE_AUTHORITY_MISSING');
+const enumModel = resolveAnalysisSurfaceModel(pivotContract, query, {
+  ...enumAggregate, dimensions: [{ ...enumDimension, selection: [['draft', 'Draft']] }],
+});
+assert.equal(buildPivotMatrix(enumModel).rows[0]?.label, 'Draft');
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, {
+  ...aggregate, measures: [{ ...profile.measures[0], label: ' ' }],
+}), /ANALYSIS_FIELD_METADATA_INVALID/);
+
+const booleanDimension = { ...profile.dimensions[0], label: 'Complete', fieldType: 'boolean' };
+const booleanMeasure = { ...profile.measures[0], label: 'All complete', fieldType: 'boolean', operator: 'bool_and' };
+const booleanGroups = [true, false, null].map((value, index) => ({
+  key: String(index), values: [value], measures: { amount: value }, axisKeys: { row: String(index), column: 'all' },
+}));
+const booleanAggregate = {
+  ...aggregate, dimensions: [booleanDimension], measures: [booleanMeasure], groups: booleanGroups,
+  pivotMargins: {
+    row: booleanGroups.map(({ key, measures }) => ({ key, measures })),
+    column: [{ key: 'all', measures: { amount: false } }],
+  },
+  totals: { measures: { amount: false }, recordCount: 3 },
+};
+const booleanModel = resolveAnalysisSurfaceModel(pivotContract, query, booleanAggregate);
+const booleanMatrix = buildPivotMatrix(booleanModel);
+assert.deepEqual(booleanMatrix.rows.map(({ label }) => label), ['是', '否', FIELD_VALUE_EMPTY_TEXT]);
+for (const read of [
+  (row: typeof booleanMatrix.rows[number]) => row.cells.get('all')?.measures.amount,
+  (row: typeof booleanMatrix.rows[number]) => row.totals.amount,
+]) {
+  assert.deepEqual(booleanMatrix.rows.map((row) => formatAnalysisMeasure(read(row), booleanModel.booleanLabels)), ['是', '否', FIELD_VALUE_EMPTY_TEXT]);
+}
+assert.equal(formatAnalysisMeasure(booleanMatrix.columns[0]?.totals.amount, booleanModel.booleanLabels), '否');
+assert.equal(formatAnalysisMeasure(booleanModel.totals.amount, booleanModel.booleanLabels), '否');
+const localizedModel = resolveAnalysisSurfaceModel({
+  ...pivotContract, searchContract: { ui_labels: { boolean_true: 'Yes' }, custom: { ui_labels: { boolean_false: 'No' } } },
+}, query, booleanAggregate);
+assert.deepEqual(localizedModel.groups.map(({ labels }) => labels[0]), ['Yes', 'No', FIELD_VALUE_EMPTY_TEXT]);
+assert.equal(formatAnalysisMeasure(localizedModel.totals.amount, localizedModel.booleanLabels), 'No');
+assert.equal(buildAnalysisChart({ ...booleanModel, graphType: 'bar' }, 'Complete', 'Total'), null);
+const countGraph = buildAnalysisChart({
+  ...booleanModel, graphType: 'bar', measures: [{ ...booleanMeasure, operator: 'count' }],
+  groups: booleanModel.groups.map((group) => ({ ...group, measures: { amount: 0 } })),
+}, 'Complete', 'Total');
+assert.equal(countGraph?.viewState, 'ready');
+assert.deepEqual(countGraph?.series[0].points.map(({ value }) => value), [0, 0, 0]);
+
+assert.throws(() => resolveAnalysisSurfaceModel({
+  ...pivotContract, layoutContract: { containerTree: [], pivotProfile: { ...profile, sourceAuthority: {} } },
+}, query, aggregate), /ANALYSIS_SOURCE_AUTHORITY_MISSING/);
 
 const activity = ACTION_SURFACE_RENDERER_REGISTRY.activity;
 assert.equal(activity?.status, 'ready');
@@ -319,6 +352,135 @@ Object.assign(calendarCarrierPayload.layoutContract, {
 const decodedCalendarCarrier = decodeContractV2Snapshot(calendarCarrierPayload);
 assert.equal(decodedCalendarCarrier.layoutContract.calendarProfile?.color, '');
 assert.equal(decodedCalendarCarrier.layoutContract.calendarProfile?.defaultScale, 'month');
+
+const analysisDimensions = [
+  ...profile.dimensions,
+  { name: 'report_date', label: 'Date', fieldType: 'date' },
+  { name: 'posted_at', label: 'Posted at', fieldType: 'datetime' },
+];
+const groupingFilter = { favorite: '', term: '', domain: [], hasUnsupportedDomain: false };
+const analysisScene = { identity: { key: 'entry.test' } };
+const pivotGroupingPayload = (rowGroupBy: unknown, columnGroupBy: unknown) => ({
+  ...activityCarrierPayload,
+  pageInfo: { ...activityCarrierPayload.pageInfo, viewType: 'pivot', layoutType: 'pivot' },
+  layoutContract: {
+    ...activityCarrierPayload.layoutContract,
+    pivotProfile: {
+      ...profile,
+      dimensions: analysisDimensions,
+      defaults: { ...profile.defaults, rowGroupBy, columnGroupBy, order: '' },
+    },
+  },
+});
+const pivotGrouping = pivotGroupingPayload(['project_id', 'report_date:month'], ['posted_at:week']);
+decodeContractV2Snapshot(pivotGrouping);
+const groupedPivot = buildAnalysisRequest({ ...pivotGrouping, sceneEnvelope: analysisScene }, 'pivot', {}, groupingFilter);
+assert.deepEqual(groupedPivot.dimensions, ['project_id', 'report_date', 'posted_at']);
+assert.deepEqual(groupedPivot.pivot_axes, { row: ['project_id', 'report_date'], column: ['posted_at'] });
+assert.equal(groupedPivot.intervals, undefined, 'the server keeps authority over default date grains');
+const singleSearch = buildAnalysisRequest(
+  { ...pivotGrouping, sceneEnvelope: analysisScene },
+  'pivot',
+  {},
+  { ...groupingFilter, searchFilters: ['labor'] },
+);
+assert.equal(singleSearch.search_filter, 'labor');
+assert.equal(singleSearch.search_filters, undefined);
+const combinedSearch = buildAnalysisRequest(
+  { ...pivotGrouping, sceneEnvelope: analysisScene },
+  'pivot',
+  {},
+  { ...groupingFilter, searchFilters: ['labor', 'subcontract'] },
+);
+assert.deepEqual(combinedSearch.search_filters, ['labor', 'subcontract']);
+assert.equal(combinedSearch.search_filter, undefined);
+const clearedSearch = buildAnalysisRequest(
+  { ...pivotGrouping, sceneEnvelope: analysisScene },
+  'pivot',
+  {},
+  { ...groupingFilter, searchFilters: [] },
+);
+assert.deepEqual(clearedSearch.search_filters, [], 'explicitly cleared defaults remain an explicit empty selection');
+
+const graphGroupingPayload = (groupBy: string[]) => ({
+  ...activityCarrierPayload,
+  pageInfo: { ...activityCarrierPayload.pageInfo, viewType: 'graph', layoutType: 'graph' },
+  layoutContract: {
+    ...activityCarrierPayload.layoutContract,
+    graphProfile: {
+      ...profile,
+      dimensions: analysisDimensions,
+      typeDefault: 'bar',
+      sourceAuthority: analysisAuthority('graph'),
+      defaults: { groupBy, measure: 'amount', order: '', disableLinking: false, stacked: false, cumulated: false, cumulatedStart: false },
+    },
+  },
+});
+for (const [viewType, payload] of [
+  ['pivot', pivotGrouping],
+  ['graph', graphGroupingPayload(['report_date:month'])],
+] as const) {
+  for (const [state, filter] of [
+    ['default', groupingFilter],
+    ['single', { ...groupingFilter, searchFilters: ['labor'] }],
+    ['cleared', { ...groupingFilter, searchFilters: [] }],
+    ['combined', { ...groupingFilter, searchFilters: ['labor', 'subcontract'] }],
+  ] as const) {
+    const request = buildAnalysisRequest(
+      { ...payload, sceneEnvelope: analysisScene },
+      viewType,
+      {},
+      filter,
+    );
+    const withInterval = buildAnalysisRequest(
+      { ...payload, sceneEnvelope: analysisScene },
+      viewType,
+      {},
+      {
+        ...filter,
+        intervals: {
+          scene: request.scene_key,
+          revision: request.query_revision,
+          view: viewType,
+          search: analysisSearchIdentity(request),
+          values: { report_date: 'year' },
+        },
+      },
+    );
+    assert.deepEqual(
+      withInterval.intervals,
+      { report_date: 'year' },
+      `${viewType} keeps the selected date grain for ${state} search identity`,
+    );
+  }
+}
+
+for (const interval of ['year', 'quarter', 'month', 'week', 'day']) {
+  const payload = graphGroupingPayload([`report_date:${interval}`]);
+  decodeContractV2Snapshot(payload);
+  assert.deepEqual(buildAnalysisRequest({ ...payload, sceneEnvelope: analysisScene }, 'graph', {}, groupingFilter).dimensions, ['report_date']);
+}
+for (const [view, payload] of [
+  ['pivot', pivotGroupingPayload([], [])],
+  ['graph', graphGroupingPayload([])],
+] as const) {
+  decodeContractV2Snapshot(payload);
+  assert.deepEqual(buildAnalysisRequest({ ...payload, sceneEnvelope: analysisScene }, view, {}, groupingFilter).dimensions, []);
+}
+for (const entry of ['project_id:month', 'unknown:month', 'report_date:hour', 'report_date:',
+  'report_date:month:day', ' report_date', 'report_date:week\n', 'report.date', 53]) {
+  const payload = pivotGroupingPayload(['project_id'], [entry]);
+  assert.throws(() => decodeContractV2Snapshot(payload), /pivotProfile\.defaults\.columnGroupBy\[0\].*declared dimension/);
+  assert.throws(() => buildAnalysisRequest({ ...payload, sceneEnvelope: analysisScene }, 'pivot', {}, groupingFilter), /ANALYSIS_GROUPING_UNAVAILABLE/);
+}
+assert.throws(
+  () => decodeContractV2Snapshot(pivotGroupingPayload(['report_date:month'], ['report_date:day'])),
+  /columnGroupBy\[0\] duplicates dimension report_date/,
+);
+assert.throws(
+  () => decodeContractV2Snapshot(graphGroupingPayload(['posted_at:hour'])),
+  /graphProfile\.defaults\.groupBy\[0\].*declared dimension/,
+);
 
 const { activityProfile: omittedActivityProfile, ...layoutWithoutActivityProfile } = activityCarrierPayload.layoutContract;
 assert.ok(omittedActivityProfile);

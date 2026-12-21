@@ -1,4 +1,5 @@
 type Dict = Record<string, unknown>;
+type AnalysisPanelRouteValue = string | number;
 import { buildPageRouteTarget } from '../contracts/v2/pageEntry';
 
 export function normalizeActionViewRouteQuery(query: unknown): Dict {
@@ -157,6 +158,103 @@ export function buildActionViewListControlPatch(patch: Dict): Dict {
   return { list_offset: undefined, group_offset: undefined, ...patch };
 }
 
+export function resolveActionViewFilterSelection(query: Dict): string[] | undefined {
+  const analysisFilters = query.analysis_filters;
+  if (typeof analysisFilters === 'string' && analysisFilters.trim()) {
+    return [analysisFilters.trim()];
+  }
+  if (Array.isArray(analysisFilters)
+      && analysisFilters.every((item) => typeof item === 'string' && item.trim())) {
+    return analysisFilters.map((item) => item.trim());
+  }
+  if (query.analysis_filters_cleared === '1') return [];
+  const presetFilter = String(query.preset_filter || '').trim();
+  return presetFilter ? [presetFilter] : undefined;
+}
+
+export function buildActionViewFilterPatch(filters: string[] | undefined): Dict {
+  if (!filters) {
+    return {
+      preset_filter: undefined,
+      analysis_filters: undefined,
+      analysis_filters_cleared: undefined,
+    };
+  }
+  if (!filters.length) {
+    return {
+      preset_filter: undefined,
+      analysis_filters: undefined,
+      analysis_filters_cleared: '1',
+    };
+  }
+  if (filters.length === 1) {
+    return {
+      preset_filter: filters[0],
+      analysis_filters: undefined,
+      analysis_filters_cleared: undefined,
+    };
+  }
+  return {
+    preset_filter: undefined,
+    analysis_filters: filters,
+    analysis_filters_cleared: undefined,
+  };
+}
+
+export function routeAnalysisPeriods(query: Record<string, unknown>): Record<string, string[]> | undefined {
+  const raw = query.analysis_periods;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((periods) => !Array.isArray(periods) || periods.some((key) => typeof key !== 'string'))) {
+    throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  }
+  return parsed as Record<string, string[]>;
+}
+
+function isAnalysisPanelRouteValue(value: unknown): value is AnalysisPanelRouteValue {
+  return typeof value === 'string'
+    ? value.length > 0
+    : typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+export function routeAnalysisPanel(query: Record<string, unknown>): Record<string, AnalysisPanelRouteValue[]> | undefined {
+  const raw = query.analysis_panel;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((values) => !Array.isArray(values) || !values.every(isAnalysisPanelRouteValue))) {
+    throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  }
+  return parsed as Record<string, AnalysisPanelRouteValue[]>;
+}
+
+export function buildActionViewModeSwitchState(query: Dict, mode: string, hasEffectiveAnalysisSelection = false) {
+  const targetMode = String(mode || '').trim();
+  const filters = resolveActionViewFilterSelection(query);
+  if (!['pivot', 'graph'].includes(targetMode)) {
+    try {
+      if ((filters?.length || 0) > 1
+        || hasEffectiveAnalysisSelection
+        || Object.values(routeAnalysisPeriods(query) || {}).some((values) => values.length)
+        || Object.values(routeAnalysisPanel(query) || {}).some((values) => values.length)) {
+        return { blocked: true, patch: {} };
+      }
+    } catch {
+      return { blocked: true, patch: {} };
+    }
+  }
+  return {
+    blocked: false,
+    patch: {
+      view_mode: targetMode || undefined,
+      ...buildActionViewFilterPatch(filters),
+    },
+  };
+}
+
 export function buildActionViewClearedPresetQuery(currentQuery: Dict): Dict {
   return stripWorkspaceContext(currentQuery);
 }
@@ -211,7 +309,9 @@ export function buildActionViewClearListConditionsPatch(): Dict {
     active_filter: undefined,
     field_filter: undefined,
     preset: undefined,
-    ...buildPresetFilterPatch(),
+    ...buildActionViewFilterPatch([]),
+    analysis_periods: undefined,
+    analysis_panel: '{}',
     ...buildSavedFilterPatch(),
     ...buildGroupByPatch(),
     group_sample_limit: undefined,

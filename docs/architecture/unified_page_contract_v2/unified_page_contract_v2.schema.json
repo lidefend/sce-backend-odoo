@@ -1953,7 +1953,8 @@
         "measures",
         "dimensions",
         "defaults",
-        "sourceAuthority"
+        "sourceAuthority",
+        "queryRevision"
       ],
       "properties": {
         "measures": {
@@ -1964,13 +1965,56 @@
         },
         "dimensions": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/analysisField"
           }
         },
         "defaults": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "rowGroupBy",
+            "columnGroupBy",
+            "measures",
+            "disableLinking",
+            "order"
+          ],
+          "properties": {
+            "rowGroupBy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "columnGroupBy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "measures": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "disableLinking": {
+              "type": "boolean"
+            },
+            "order": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "queryRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         },
         "sourceAuthority": {
           "$ref": "#/$defs/pivotSourceAuthority"
@@ -2073,7 +2117,9 @@
         "measures",
         "dimensions",
         "typeDefault",
-        "sourceAuthority"
+        "defaults",
+        "sourceAuthority",
+        "queryRevision"
       ],
       "properties": {
         "measures": {
@@ -2084,7 +2130,6 @@
         },
         "dimensions": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/analysisField"
           }
@@ -2092,6 +2137,52 @@
         "typeDefault": {
           "type": "string",
           "minLength": 1
+        },
+        "defaults": {
+          "type": "object",
+          "required": [
+            "groupBy",
+            "disableLinking",
+            "stacked",
+            "cumulated",
+            "cumulatedStart",
+            "measure",
+            "order"
+          ],
+          "properties": {
+            "groupBy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "disableLinking": {
+              "type": "boolean"
+            },
+            "stacked": {
+              "type": "boolean"
+            },
+            "cumulated": {
+              "type": "boolean"
+            },
+            "cumulatedStart": {
+              "type": "boolean"
+            },
+            "measure": {
+              "type": "string",
+              "minLength": 1
+            },
+            "order": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "queryRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         },
         "sourceAuthority": {
           "$ref": "#/$defs/graphSourceAuthority"
@@ -2101,12 +2192,45 @@
     "analysisField": {
       "type": "object",
       "required": [
-        "name"
+        "name",
+        "label",
+        "fieldType"
       ],
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "fieldType": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "if": {
+        "properties": {
+          "fieldType": { "const": "selection" }
+        }
+      },
+      "then": {
+        "required": ["selection"],
+        "properties": {
+          "selection": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "prefixItems": [
+                { "oneOf": [{ "type": "string", "pattern": "\\S" }, { "type": "integer" }] },
+                { "type": "string", "pattern": "\\S" }
+              ]
+            }
+          }
         }
       }
     },

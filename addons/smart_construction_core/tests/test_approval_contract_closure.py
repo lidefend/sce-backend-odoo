@@ -22,13 +22,11 @@ class TestApprovalContractClosure(BusinessTransactionCase):
     @staticmethod
     def _prepare_approval_fixture(owner):
         owner.company = owner.env.company
+        funding_read = owner.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
         owner.reviewer = TestApprovalContractClosure._create_user(
             owner,
             "synthetic_approval_contract_reviewer",
-            (
-                owner.env.ref("smart_construction_core.group_sc_cap_finance_manager")
-                | owner.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
-            ),
+            owner.env.ref("smart_construction_core.group_sc_cap_finance_manager") | funding_read,
         )
         owner.contract_submitter = TestApprovalContractClosure._create_user(
             owner,
@@ -38,10 +36,7 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         owner.payment_submitter = TestApprovalContractClosure._create_user(
             owner,
             "synthetic_approval_payment_submitter",
-            (
-                owner.env.ref("smart_construction_core.group_sc_cap_finance_user")
-                | owner.env.ref("smart_construction_core.group_sc_cap_project_funding_read")
-            ),
+            owner.env.ref("smart_construction_core.group_sc_cap_finance_user") | funding_read,
         )
         for model_name, label in (
             ("sc.general.contract", "Synthetic general contract approval"),

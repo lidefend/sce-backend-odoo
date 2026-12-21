@@ -1,4 +1,5 @@
 import { projectNodeComponents } from '../../presentation/nodeComponentPresentation';
+import { parseAnalysisGroupBy, validMetadata } from '../analysisFieldMetadata';
 import {
   NODE_SEMANTICS,
   SEMANTIC_FIELD_TYPES,
@@ -1437,26 +1438,62 @@ function decodeAnalysisProfile(
     issues.push({ path, message: 'must be an object' });
     return undefined;
   }
-  const viewSpecificKey = viewType === 'pivot' ? 'defaults' : 'typeDefault';
-  rejectUnknownKeys(raw, ['measures', 'dimensions', viewSpecificKey, 'sourceAuthority'], path, issues);
+  const viewSpecificKeys = viewType === 'pivot' ? [] : ['typeDefault'];
+  rejectUnknownKeys(raw, ['measures', 'dimensions', 'defaults', ...viewSpecificKeys, 'sourceAuthority', 'queryRevision'], path, issues);
   const decodeRows = (key: 'measures' | 'dimensions') => requiredArray(raw, key, path, issues)
     .map((item, index) => {
-      if (isRecord(item) && asString(item.name)) return item;
-      issues.push({ path: `${path}.${key}[${index}]`, message: 'must be an object with a non-empty name' });
+      if (isRecord(item) && validMetadata(item)) return item;
+      issues.push({
+        path: `${path}.${key}[${index}]`,
+        message: 'must declare a field name, label, type and labels for selection choices',
+      });
       return null;
     })
-    .filter((item): item is ContractV2Dictionary => Boolean(item));
+    .filter((item): item is NonNullable<typeof item> => item !== null);
   const measures = decodeRows('measures');
   const dimensions = decodeRows('dimensions');
-  if (!dimensions.length) issues.push({ path: `${path}.dimensions`, message: 'must not be empty' });
   const sourceAuthority = decodeAnalysisSourceAuthority(raw.sourceAuthority, viewType, `${path}.sourceAuthority`, issues);
   if (!sourceAuthority) return undefined;
+  const defaults = requiredRecord(raw, 'defaults', path, issues);
+  const defaultsPath = `${path}.defaults`;
+  const groupKeys = viewType === 'pivot' ? ['rowGroupBy', 'columnGroupBy'] : ['groupBy'];
+  const arrayKeys = viewType === 'pivot' ? [...groupKeys, 'measures'] : groupKeys;
+  const booleanKeys = viewType === 'pivot' ? ['disableLinking'] : ['disableLinking', 'stacked', 'cumulated', 'cumulatedStart'];
+  rejectUnknownKeys(defaults, [...arrayKeys, ...booleanKeys, 'order', ...(viewType === 'graph' ? ['measure'] : [])], defaultsPath, issues);
+  const groupedFields = new Set<string>();
+  for (const key of groupKeys) {
+    const groupPath = `${defaultsPath}.${key}`;
+    const entries = defaults[key];
+    if (!Array.isArray(entries)) {
+      issues.push({ path: groupPath, message: 'must be an array' });
+      continue;
+    }
+    entries.forEach((entry, index) => {
+      const group = parseAnalysisGroupBy(entry, dimensions);
+      const path = `${groupPath}[${index}]`;
+      if (!group) {
+        issues.push({ path, message: 'must name a declared dimension with an optional supported date interval' });
+      } else if (groupedFields.has(group.field)) {
+        issues.push({ path, message: `duplicates dimension ${group.field}` });
+      } else {
+        groupedFields.add(group.field);
+      }
+    });
+  }
+  if (viewType === 'pivot') decodeUniqueStringArray(defaults.measures, `${defaultsPath}.measures`, issues);
+  for (const key of booleanKeys) requiredBoolean(defaults, key, defaultsPath, issues, false);
+  requiredDisplayString(defaults, 'order', defaultsPath, issues);
+  if (viewType === 'graph') requiredString(defaults, 'measure', defaultsPath, issues);
+  const queryRevision = requiredString(raw, 'queryRevision', path, issues);
+  if (queryRevision && !/^[a-f0-9]{64}$/.test(queryRevision)) {
+    issues.push({ path: `${path}.queryRevision`, message: 'must be a SHA-256 digest' });
+  }
   return {
     measures,
     dimensions,
-    ...(viewType === 'pivot'
-      ? { defaults: requiredRecord(raw, 'defaults', path, issues) }
-      : { typeDefault: requiredString(raw, 'typeDefault', path, issues) }),
+    defaults,
+    queryRevision,
+    ...(viewType === 'graph' ? { typeDefault: requiredString(raw, 'typeDefault', path, issues) } : {}),
     sourceAuthority,
   };
 }

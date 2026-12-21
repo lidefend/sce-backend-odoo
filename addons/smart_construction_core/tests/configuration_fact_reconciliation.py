@@ -849,6 +849,60 @@ class ConfigurationFactReconciliationMixin:
                         and record._fields[name].type
                         in ("many2many", "one2many")
                     ):
+                        if expected and expected[0] == (5, 0, 0):
+                            creates = expected[1:]
+                            if not creates:
+                                self.assertFalse(
+                                    record[name],
+                                    (identity, name, "expected empty relation"),
+                                )
+                                continue
+                            if any(
+                                not isinstance(command, (list, tuple))
+                                or len(command) != 3
+                                or command[0] != 0
+                                or not isinstance(command[2], dict)
+                                for command in creates
+                            ):
+                                self.fail(
+                                    "unsupported relational result obligation: "
+                                    + repr(expected)
+                                )
+                            actual_rows = list(record[name])
+                            self.assertEqual(
+                                len(actual_rows),
+                                len(creates),
+                                (identity, name, "created relation count"),
+                            )
+                            remaining = list(actual_rows)
+                            for command in creates:
+                                values = command[2]
+
+                                def matches(row):
+                                    for field_name, expected_value in values.items():
+                                        actual_value = row[field_name]
+                                        field_type = row._fields[field_name].type
+                                        if field_type == "many2one":
+                                            actual_value = actual_value.id
+                                        elif field_type in ("many2many", "one2many"):
+                                            actual_value = set(actual_value.ids)
+                                            expected_value = set(expected_value or [])
+                                        if actual_value != expected_value:
+                                            return False
+                                    return True
+
+                                matched = [row for row in remaining if matches(row)]
+                                self.assertEqual(
+                                    len(matched),
+                                    1,
+                                    (identity, name, command),
+                                )
+                                remaining.remove(matched[0])
+                            self.assertFalse(
+                                remaining,
+                                (identity, name, "unexpected relation rows"),
+                            )
+                            continue
                         for command in expected:
                             if command[0] == 6:
                                 self.assertEqual(

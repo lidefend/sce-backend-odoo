@@ -79,6 +79,25 @@ class IntentExecutionBoundaryGuardTest(unittest.TestCase):
         errors = guard.inspect(root)["errors"]
         self.assertTrue(any("unregistered api.data operation intent" in error for error in errors))
 
+    def test_declared_readonly_analysis_operation_is_allowed(self):
+        root = self._root("""
+            class ApiDataWriteHandler:
+                INTENT_TYPE = "api.data.create"
+                SOURCE_KIND = "odoo_orm_write_proxy"
+                def _proxy(self):
+                    return NativeOperationProxy(self.env)
+
+            class ApiDataAggregateHandler:
+                INTENT_TYPE = "api.data.aggregate"
+                EXECUTION_POLICIES = ("read",)
+        """)
+        (root / guard.PROXY_PATH).write_text(
+            "GENERIC_EXECUTION_INTENTS = frozenset({'api.data.create'})\n"
+            "GENERIC_EXECUTION_SOURCE_KINDS = frozenset({'odoo_orm_write_proxy'})\n",
+            encoding="utf-8",
+        )
+        self.assertTrue(guard.inspect(root)["ok"])
+
     def test_generic_handler_without_proxy_is_rejected(self):
         root = self._root(
             """

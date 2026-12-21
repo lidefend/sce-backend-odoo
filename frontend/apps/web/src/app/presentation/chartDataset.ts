@@ -50,6 +50,7 @@ export type ChartType = 'bar' | 'line' | 'pie';
 export type ChartPointView = {
   dimensionValue: string;
   value: number;
+  groupKey?: string;
 };
 
 /** 归一化系列：契约字段的只读视图投影 */
@@ -73,6 +74,8 @@ export type ChartDatasetViewModel = {
   series: ChartSeriesView[];
   /** 类目轴：全部系列 dimension_value 的按序并集（bar/line 用） */
   categories: string[];
+  categoryLabels?: Record<string, string>;
+  stacked?: boolean;
   errorCode: string | null;
   errorMessage: string | null;
   suggestedAction: string | null;

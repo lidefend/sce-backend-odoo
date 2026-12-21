@@ -479,7 +479,7 @@
         {
           "action_xmlid": "smart_construction_core.action_business_role",
           "kind": "python_reference",
-          "line": 246,
+          "line": 272,
           "owner": "_workflow_action",
           "owner_model": "",
           "owner_xmlid": "",
@@ -490,11 +490,11 @@
         {
           "action_xmlid": "smart_construction_core.action_business_role",
           "kind": "action_button",
-          "line": 65,
+          "line": 79,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_business_role)d | action | 企业角色配置",
+          "raw": "%(action_business_role)d | action | 设置企业角色 | business.role",
           "tag": "button"
         }
       ],
@@ -527,8 +527,19 @@
       "other_entry_references": [
         {
           "action_xmlid": "smart_construction_core.action_business_role_change",
+          "kind": "python_reference",
+          "line": 1343,
+          "owner": "_role_change_action",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/support/business_role.py",
+          "raw": "smart_construction_core.action_business_role_change",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_business_role_change",
           "kind": "action_button",
-          "line": 68,
+          "line": 82,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
@@ -576,7 +587,7 @@
         {
           "action_xmlid": "smart_construction_core.action_business_role_event",
           "kind": "action_button",
-          "line": 69,
+          "line": 83,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
@@ -614,7 +625,7 @@
         {
           "action_xmlid": "smart_construction_core.action_business_role_version",
           "kind": "python_reference",
-          "line": 299,
+          "line": 251,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -700,7 +711,7 @@
           "xmlid": "smart_construction_core.menu_payment_ledger"
         },
         {
-          "line": 1066,
+          "line": 1067,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_payment_ledger"
@@ -771,7 +782,7 @@
           "xmlid": "smart_construction_core.menu_payment_request"
         },
         {
-          "line": 863,
+          "line": 864,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_payment_request"
@@ -818,7 +829,7 @@
           "xmlid": "smart_construction_core.menu_payment_request_line"
         },
         {
-          "line": 867,
+          "line": 868,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_payment_request_line"
@@ -877,7 +888,7 @@
           "xmlid": "smart_construction_core.menu_payment_request_receive"
         },
         {
-          "line": 859,
+          "line": 860,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_payment_request_receive"
@@ -909,7 +920,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_budget",
           "kind": "python_reference",
-          "line": 1392,
+          "line": 1470,
           "owner": "action_open_project_budget",
           "owner_model": "",
           "owner_xmlid": "",
@@ -944,7 +955,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 163,
+          "line": 162,
           "path": "addons/smart_construction_core/views/core/project_budget_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_project_budget"
@@ -1028,7 +1039,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_material_plan",
           "kind": "action_button",
-          "line": 118,
+          "line": 120,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_project_form_sc_core",
           "path": "addons/smart_construction_core/views/core/project_views.xml",
@@ -1046,7 +1057,7 @@
           "xmlid": "smart_construction_core.menu_project_material_plan"
         },
         {
-          "line": 758,
+          "line": 759,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_project_material_plan"
@@ -1116,7 +1127,7 @@
           "xmlid": "smart_construction_core.menu_project_quota_root"
         },
         {
-          "line": 1109,
+          "line": 1110,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_project_quota_root"
@@ -1256,7 +1267,7 @@
           "xmlid": "smart_construction_core.menu_receipt_invoice_line"
         },
         {
-          "line": 896,
+          "line": 897,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_receipt_invoice_line"
@@ -1288,6 +1299,16 @@
           "path": "addons/smart_construction_core/views/support/account_extend_views.xml",
           "raw": "property_account_payable_id | 应付账款科目 | False | account.group_account_user,account.group_account_manager | {'relation_entry': {                                        'create_mode': 'dialog',                                        'action_xmlid': 'smart_construction_core.action_sc_account_chart_foundation',                                        'menu_xmlid': 'smart_construction_core.menu_sc_account_chart_foundation',                                        'default_vals': {'account_type': 'liability_payable', 'reconcile': True}                                    }}",
           "tag": "field"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_sc_account_chart_foundation",
+          "kind": "action_button",
+          "line": 72,
+          "owner_model": "ir.ui.view",
+          "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
+          "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+          "raw": "%(action_sc_account_chart_foundation)d | action | 会计科目表 | account.chart",
+          "tag": "button"
         }
       ],
       "parent_xmlid": "smart_construction_core.menu_sc_accounting_center",
@@ -1316,7 +1337,18 @@
       "module": "smart_construction_core",
       "module_scope": "p1",
       "name": "日记账",
-      "other_entry_references": [],
+      "other_entry_references": [
+        {
+          "action_xmlid": "smart_construction_core.action_sc_account_journal_foundation",
+          "kind": "action_button",
+          "line": 73,
+          "owner_model": "ir.ui.view",
+          "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
+          "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+          "raw": "%(action_sc_account_journal_foundation)d | action | 日记账 | account.journal",
+          "tag": "button"
+        }
+      ],
       "parent_xmlid": "smart_construction_core.menu_sc_accounting_center",
       "sequence": 96,
       "source_declarations": [
@@ -1433,7 +1465,7 @@
       "sequence": 100,
       "source_declarations": [
         {
-          "line": 943,
+          "line": 944,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_advance_fund"
@@ -1481,7 +1513,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 988,
+          "line": 989,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_analysis_project_operation"
@@ -1582,11 +1614,11 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_approval_policy",
           "kind": "action_button",
-          "line": 73,
+          "line": 87,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_sc_approval_policy)d | action | 审批策略",
+          "raw": "%(action_sc_approval_policy)d | action | 审批策略 | approval.policy",
           "tag": "button"
         }
       ],
@@ -1600,7 +1632,7 @@
           "xmlid": "smart_construction_core.menu_sc_approval_policy"
         },
         {
-          "line": 1093,
+          "line": 1094,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_approval_policy"
@@ -1632,11 +1664,11 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_approval_scope",
           "kind": "action_button",
-          "line": 72,
+          "line": 86,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_sc_approval_scope)d | action | 审批岗位人员",
+          "raw": "%(action_sc_approval_scope)d | action | 审批岗位人员 | approval.scope",
           "tag": "button"
         }
       ],
@@ -1650,7 +1682,7 @@
           "xmlid": "smart_construction_core.menu_sc_approval_scope"
         },
         {
-          "line": 1103,
+          "line": 1104,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_approval_scope"
@@ -1701,7 +1733,7 @@
           "xmlid": "smart_construction_core.menu_sc_ar_ap_company_summary"
         },
         {
-          "line": 1055,
+          "line": 1056,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_ar_ap_company_summary"
@@ -1733,7 +1765,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 1041,
+          "line": 1042,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_ar_ap_finance_tax_report"
@@ -1778,7 +1810,7 @@
           "xmlid": "smart_construction_core.menu_sc_ar_ap_project_summary"
         },
         {
-          "line": 1049,
+          "line": 1050,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_ar_ap_project_summary"
@@ -1808,7 +1840,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 937,
+          "line": 938,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_arrival_confirmation"
@@ -1864,7 +1896,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 782,
+          "line": 783,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_attendance_checkin"
@@ -1905,7 +1937,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 955,
+          "line": 956,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_bid_deposit_pay"
@@ -1946,7 +1978,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_bid_deposit_return",
           "kind": "python_reference",
-          "line": 191,
+          "line": 153,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -1957,7 +1989,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_bid_deposit_return",
           "kind": "python_reference",
-          "line": 572,
+          "line": 536,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -1991,7 +2023,7 @@
       "sequence": 55,
       "source_declarations": [
         {
-          "line": 956,
+          "line": 957,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_bid_deposit_return"
@@ -2057,7 +2089,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -2081,7 +2112,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 388,
+          "line": 390,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_bonus"
@@ -2156,11 +2187,22 @@
         {
           "action_xmlid": "smart_construction_core.action_project_boq_version",
           "kind": "python_reference",
-          "line": 1529,
+          "line": 1607,
           "owner": "action_open_boq_versions",
           "owner_model": "",
           "owner_xmlid": "",
           "path": "addons/smart_construction_core/models/core/project_core.py",
+          "raw": "smart_construction_core.action_project_boq_version",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_project_boq_version",
+          "kind": "python_reference",
+          "line": 395,
+          "owner": "_action_open_version_form",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/wizard/project_boq_import_wizard.py",
           "raw": "smart_construction_core.action_project_boq_version",
           "tag": "string"
         }
@@ -2204,7 +2246,7 @@
       "sequence": 80,
       "source_declarations": [
         {
-          "line": 944,
+          "line": 945,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_borrowing_bill"
@@ -2245,7 +2287,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 917,
+          "line": 918,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_borrowing_request"
@@ -2278,7 +2320,18 @@
         {
           "action_xmlid": "smart_construction_core.action_project_budget_cost_alloc",
           "kind": "python_reference",
-          "line": 101,
+          "line": 66,
+          "owner": "action_open_budget_allocations",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/projection/cost_report.py",
+          "raw": "smart_construction_core.action_project_budget_cost_alloc",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_project_budget_cost_alloc",
+          "kind": "python_reference",
+          "line": 117,
           "owner": "action_open_budget_cost_allocations",
           "owner_model": "",
           "owner_xmlid": "",
@@ -2297,7 +2350,7 @@
           "xmlid": "smart_construction_core.menu_sc_budget_alloc"
         },
         {
-          "line": 830,
+          "line": 831,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_budget_alloc"
@@ -2325,7 +2378,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 979,
+          "line": 980,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_business_analysis_group"
@@ -2395,7 +2448,6 @@
         "smart_construction_core.menu_sc_product_system_parameter_v1",
         "smart_construction_core.menu_sc_project_cost_code",
         "smart_construction_core.menu_sc_project_stage_requirement_items",
-        "smart_construction_core.menu_sc_workflow_runtime_root",
         "smart_construction_core.menu_ui_form_field_policy_business_config",
         "smart_construction_core.menu_ui_menu_config_policy_business_config",
         "smart_construction_core.menu_user_role_assignment"
@@ -2593,7 +2645,6 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -2617,13 +2668,13 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 228,
+          "line": 229,
           "path": "addons/smart_construction_core/views/core/document_admin_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_certificate_registration"
         },
         {
-          "line": 38,
+          "line": 48,
           "path": "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_certificate_registration"
@@ -2733,7 +2784,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 940,
+          "line": 941,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_company_deduction"
@@ -2748,7 +2799,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -2773,7 +2823,7 @@
       "sequence": 5,
       "source_declarations": [
         {
-          "line": 227,
+          "line": 228,
           "path": "addons/smart_construction_core/views/core/document_admin_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_company_document_archive"
@@ -2817,7 +2867,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_payment_execution",
           "kind": "python_reference",
-          "line": 199,
+          "line": 203,
           "owner": "action_open_payments",
           "owner_model": "",
           "owner_xmlid": "",
@@ -2830,7 +2880,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 942,
+          "line": 943,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_company_expense"
@@ -2871,7 +2921,7 @@
       "sequence": 70,
       "source_declarations": [
         {
-          "line": 915,
+          "line": 916,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_company_finance_expense"
@@ -2965,7 +3015,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_receipt_income",
           "kind": "python_reference",
-          "line": 110,
+          "line": 114,
           "owner": "action_open_receipts",
           "owner_model": "",
           "owner_xmlid": "",
@@ -2978,7 +3028,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 941,
+          "line": 942,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_company_income"
@@ -3010,7 +3060,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 1040,
+          "line": 1041,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_company_operation_summary_report"
@@ -3025,22 +3075,13 @@
       "xmlid": "smart_construction_core.menu_sc_company_operation_summary_report"
     },
     {
-      "action_raw": "smart_construction_core.action_sc_comprehensive_cost_statistics_report",
+      "action_raw": "smart_construction_core.action_sc_product_actual_cost_report",
       "action_type": "ir.actions.act_window",
-      "action_xmlid": "smart_construction_core.action_sc_comprehensive_cost_statistics_report",
+      "action_xmlid": "smart_construction_core.action_sc_product_actual_cost_report",
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_initiator",
-        "smart_construction_core.group_sc_cap_contract_manager",
-        "smart_construction_core.group_sc_cap_contract_read",
-        "smart_construction_core.group_sc_cap_contract_user",
-        "smart_construction_core.group_sc_cap_cost_manager",
-        "smart_construction_core.group_sc_cap_cost_read",
-        "smart_construction_core.group_sc_cap_cost_user",
-        "smart_construction_core.group_sc_cap_finance_manager",
-        "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_finance_user"
+        "smart_construction_core.group_sc_cap_cost_read"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -3052,13 +3093,13 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 1007,
+          "line": 1008,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_comprehensive_cost_statistics_report"
         },
         {
-          "line": 16,
+          "line": 34,
           "path": "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_comprehensive_cost_statistics_report"
@@ -3079,7 +3120,8 @@
         "smart_construction_core.menu_sc_project_internal_group_v2",
         "smart_construction_core.menu_sc_project_manage",
         "smart_construction_core.menu_sc_scene_root",
-        "smart_construction_core.menu_sc_workflow_root"
+        "smart_construction_core.menu_sc_workflow_root",
+        "smart_construction_core.menu_sc_workflow_runtime_root"
       ],
       "groups": [
         "smart_core.group_smart_core_admin"
@@ -3177,7 +3219,7 @@
           "xmlid": "smart_construction_core.menu_sc_construction_contract"
         },
         {
-          "line": 715,
+          "line": 716,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_construction_contract"
@@ -3239,7 +3281,7 @@
           "xmlid": "smart_construction_core.menu_sc_construction_diary"
         },
         {
-          "line": 808,
+          "line": 809,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_construction_diary"
@@ -3358,7 +3400,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_progress_entry",
           "kind": "python_reference",
-          "line": 1504,
+          "line": 1582,
           "owner": "action_open_project_progress_entry",
           "owner_model": "",
           "owner_xmlid": "",
@@ -3371,7 +3413,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 805,
+          "line": 806,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_construction_progress"
@@ -3522,7 +3564,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 957,
+          "line": 958,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_contract_deposit_register"
@@ -3563,7 +3605,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_contract_deposit_return",
           "kind": "python_reference",
-          "line": 198,
+          "line": 160,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -3574,7 +3616,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_contract_deposit_return",
           "kind": "python_reference",
-          "line": 579,
+          "line": 543,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -3608,7 +3650,7 @@
       "sequence": 65,
       "source_declarations": [
         {
-          "line": 958,
+          "line": 959,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_contract_deposit_return"
@@ -3649,7 +3691,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 741,
+          "line": 742,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_contract_event"
@@ -3691,7 +3733,7 @@
           "xmlid": "smart_construction_core.menu_sc_contract_expense"
         },
         {
-          "line": 747,
+          "line": 748,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_contract_expense"
@@ -3737,13 +3779,13 @@
       "sequence": 5,
       "source_declarations": [
         {
-          "line": 710,
+          "line": 711,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_contract_handling"
         },
         {
-          "line": 711,
+          "line": 712,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_contract_handling"
@@ -3785,7 +3827,7 @@
           "xmlid": "smart_construction_core.menu_sc_contract_income"
         },
         {
-          "line": 720,
+          "line": 721,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_contract_income"
@@ -3859,7 +3901,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_financing_loan_contractor_project_borrow",
           "kind": "python_reference",
-          "line": 106,
+          "line": 125,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -3870,7 +3912,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_financing_loan_contractor_project_borrow",
           "kind": "python_reference",
-          "line": 163,
+          "line": 188,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -3881,7 +3923,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_financing_loan_contractor_project_borrow",
           "kind": "python_reference",
-          "line": 226,
+          "line": 425,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -3892,18 +3934,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_financing_loan_contractor_project_borrow",
           "kind": "python_reference",
-          "line": 461,
-          "owner": "",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_core/core_extension_policy_maps.py",
-          "raw": "smart_construction_core.action_sc_financing_loan_contractor_project_borrow",
-          "tag": "string"
-        },
-        {
-          "action_xmlid": "smart_construction_core.action_sc_financing_loan_contractor_project_borrow",
-          "kind": "python_reference",
-          "line": 544,
+          "line": 508,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -3981,7 +4012,7 @@
       "sequence": 25,
       "source_declarations": [
         {
-          "line": 921,
+          "line": 922,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_contractor_project_borrow"
@@ -4016,7 +4047,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_contractor_project_repay",
           "kind": "python_reference",
-          "line": 170,
+          "line": 132,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -4027,7 +4058,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_contractor_project_repay",
           "kind": "python_reference",
-          "line": 551,
+          "line": 515,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -4094,7 +4125,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 920,
+          "line": 921,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_contractor_project_repay"
@@ -4241,11 +4272,22 @@
         {
           "action_xmlid": "smart_construction_core.action_project_cost_compare",
           "kind": "python_reference",
-          "line": 1507,
+          "line": 1585,
           "owner": "action_open_cost_compare",
           "owner_model": "",
           "owner_xmlid": "",
           "path": "addons/smart_construction_core/models/core/project_core.py",
+          "raw": "smart_construction_core.action_project_cost_compare",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_project_cost_compare",
+          "kind": "python_reference",
+          "line": 225,
+          "owner": "action_open_cost_comparison",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
           "raw": "smart_construction_core.action_project_cost_compare",
           "tag": "string"
         }
@@ -4428,7 +4470,7 @@
           "xmlid": "smart_construction_core.menu_sc_cost_report_group"
         },
         {
-          "line": 989,
+          "line": 990,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_cost_report_group"
@@ -4461,11 +4503,22 @@
         {
           "action_xmlid": "smart_construction_core.action_project_cost_compare",
           "kind": "python_reference",
-          "line": 1507,
+          "line": 1585,
           "owner": "action_open_cost_compare",
           "owner_model": "",
           "owner_xmlid": "",
           "path": "addons/smart_construction_core/models/core/project_core.py",
+          "raw": "smart_construction_core.action_project_cost_compare",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_project_cost_compare",
+          "kind": "python_reference",
+          "line": 225,
+          "owner": "action_open_cost_comparison",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
           "raw": "smart_construction_core.action_project_cost_compare",
           "tag": "string"
         }
@@ -4486,7 +4539,7 @@
           "xmlid": "smart_construction_core.menu_sc_cost_reports"
         },
         {
-          "line": 843,
+          "line": 844,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_cost_reports"
@@ -4582,7 +4635,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 1080,
+          "line": 1081,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_customer_partner"
@@ -4731,7 +4784,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_deduction_bill",
           "kind": "python_reference",
-          "line": 113,
+          "line": 195,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -4742,18 +4795,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_deduction_bill",
           "kind": "python_reference",
-          "line": 233,
-          "owner": "",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_core/core_extension_policy_maps.py",
-          "raw": "smart_construction_core.action_sc_expense_claim_deduction_bill",
-          "tag": "string"
-        },
-        {
-          "action_xmlid": "smart_construction_core.action_sc_expense_claim_deduction_bill",
-          "kind": "python_reference",
-          "line": 468,
+          "line": 432,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -4798,7 +4840,7 @@
       "sequence": 80,
       "source_declarations": [
         {
-          "line": 931,
+          "line": 932,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_deduction_bill"
@@ -4884,7 +4926,7 @@
       "sequence": 35,
       "source_declarations": [
         {
-          "line": 932,
+          "line": 933,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_deduction_paid"
@@ -4930,7 +4972,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_deduction_paid_refund",
           "kind": "python_reference",
-          "line": 184,
+          "line": 146,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -4941,7 +4983,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_deduction_paid_refund",
           "kind": "python_reference",
-          "line": 565,
+          "line": 529,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -4986,7 +5028,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 933,
+          "line": 934,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_deduction_paid_refund"
@@ -5017,7 +5059,7 @@
       "sequence": 38,
       "source_declarations": [
         {
-          "line": 930,
+          "line": 931,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_deduction_user_group"
@@ -5061,7 +5103,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 954,
+          "line": 955,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_deposit_management_group"
@@ -5128,11 +5170,11 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_dictionary_manage",
           "kind": "action_button",
-          "line": 60,
+          "line": 62,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_sc_dictionary_manage)d | action | 业务字典",
+          "raw": "%(action_sc_dictionary_manage)d | action | 业务字典 | dictionary.manage",
           "tag": "button"
         }
       ],
@@ -5152,7 +5194,7 @@
           "xmlid": "smart_construction_core.menu_sc_dictionary"
         },
         {
-          "line": 1082,
+          "line": 1083,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_dictionary"
@@ -5336,7 +5378,7 @@
           "xmlid": "smart_construction_core.menu_sc_dictionary_root"
         },
         {
-          "line": 1113,
+          "line": 1114,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_dictionary_root"
@@ -5408,7 +5450,7 @@
           "xmlid": "smart_construction_core.menu_sc_doc_center"
         },
         {
-          "line": 702,
+          "line": 703,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_doc_center"
@@ -5432,7 +5474,6 @@
         "smart_construction_core.menu_sc_document_borrow"
       ],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": true,
@@ -5445,7 +5486,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 226,
+          "line": 227,
           "path": "addons/smart_construction_core/views/core/document_admin_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_document_admin_center"
@@ -5472,7 +5513,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -5496,7 +5536,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 229,
+          "line": 230,
           "path": "addons/smart_construction_core/views/core/document_admin_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_document_borrow"
@@ -5509,6 +5549,67 @@
         }
       ],
       "xmlid": "smart_construction_core.menu_sc_document_borrow"
+    },
+    {
+      "action_raw": "smart_construction_core.action_sc_employee_management",
+      "action_type": "ir.actions.act_window",
+      "action_xmlid": "smart_construction_core.action_sc_employee_management",
+      "active": true,
+      "children": [],
+      "groups": [
+        "smart_construction_core.group_sc_cap_business_config_admin",
+        "smart_core.group_smart_core_admin"
+      ],
+      "is_container": false,
+      "is_leaf": true,
+      "module": "smart_construction_core",
+      "module_scope": "p1",
+      "name": "员工档案",
+      "other_entry_references": [
+        {
+          "action_xmlid": "smart_construction_core.action_sc_employee_management",
+          "kind": "python_reference",
+          "line": 267,
+          "owner": "",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/core_extension_policy_maps.py",
+          "raw": "smart_construction_core.action_sc_employee_management",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_sc_employee_management",
+          "kind": "python_reference",
+          "line": 301,
+          "owner": "",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/core_extension_policy_maps.py",
+          "raw": "smart_construction_core.action_sc_employee_management",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_sc_employee_management",
+          "kind": "action_button",
+          "line": 55,
+          "owner_model": "ir.ui.view",
+          "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
+          "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+          "raw": "%(action_sc_employee_management)d | action | 员工档案 | personnel.record",
+          "tag": "button"
+        }
+      ],
+      "parent_xmlid": "smart_construction_core.menu_sc_hr_admin_center",
+      "sequence": 20,
+      "source_declarations": [
+        {
+          "line": 40,
+          "path": "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+          "tag": "record",
+          "xmlid": "smart_construction_core.menu_sc_employee_management"
+        }
+      ],
+      "xmlid": "smart_construction_core.menu_sc_employee_management"
     },
     {
       "action_raw": "smart_construction_core.action_sc_receipt_income_engineering_progress",
@@ -5541,7 +5642,7 @@
       "sequence": 120,
       "source_declarations": [
         {
-          "line": 914,
+          "line": 915,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_engineering_progress_income"
@@ -5579,22 +5680,11 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_enterprise_initialization",
           "kind": "python_reference",
-          "line": 1677,
-          "owner": "smart_core_native_config_action_entry_target",
+          "line": 436,
+          "owner": "_action_map",
           "owner_model": "",
           "owner_xmlid": "",
-          "path": "addons/smart_construction_core/core_extension.py",
-          "raw": "smart_construction_core.action_sc_enterprise_initialization",
-          "tag": "string"
-        },
-        {
-          "action_xmlid": "smart_construction_core.action_sc_enterprise_initialization",
-          "kind": "python_reference",
-          "line": 346,
-          "owner": "evaluate_enterprise_readiness",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+          "path": "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
           "raw": "smart_construction_core.action_sc_enterprise_initialization",
           "tag": "string"
         }
@@ -5603,7 +5693,7 @@
       "sequence": 1,
       "source_declarations": [
         {
-          "line": 88,
+          "line": 102,
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_enterprise_initialization"
@@ -5640,7 +5730,7 @@
           "xmlid": "smart_construction_core.menu_sc_equipment_management_group"
         },
         {
-          "line": 787,
+          "line": 788,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_equipment_management_group"
@@ -5684,7 +5774,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 788,
+          "line": 789,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_equipment_plan"
@@ -5722,7 +5812,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 789,
+          "line": 790,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_equipment_request"
@@ -5760,7 +5850,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 792,
+          "line": 793,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_equipment_settlement"
@@ -5809,7 +5899,7 @@
       "sequence": 31,
       "source_declarations": [
         {
-          "line": 791,
+          "line": 792,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_equipment_shift_acceptance"
@@ -5853,7 +5943,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 790,
+          "line": 791,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_equipment_usage"
@@ -5900,7 +5990,7 @@
           "xmlid": "smart_construction_core.menu_sc_expense_claim"
         },
         {
-          "line": 946,
+          "line": 947,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_expense_claim"
@@ -5967,7 +6057,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 754,
+          "line": 755,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_expense_contract_execution"
@@ -6010,7 +6100,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 742,
+          "line": 743,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_expense_contract_group"
@@ -6216,7 +6306,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 755,
+          "line": 756,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_expense_contract_settlement"
@@ -6300,7 +6390,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_contract_variation",
           "kind": "other",
-          "line": 125,
+          "line": 123,
           "owner_model": "ui.business.config.contract",
           "owner_xmlid": "smart_construction_core.business_config_contract_expense_contract_variation_productized_tree_v1",
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
@@ -6310,7 +6400,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_contract_variation",
           "kind": "other",
-          "line": 159,
+          "line": 157,
           "owner_model": "ui.business.config.contract",
           "owner_xmlid": "smart_construction_core.business_config_contract_expense_contract_variation_productized_search_v1",
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
@@ -6320,7 +6410,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_contract_variation",
           "kind": "other",
-          "line": 228,
+          "line": 226,
           "owner_model": "ui.business.config.contract",
           "owner_xmlid": "smart_construction_core.business_config_contract_expense_contract_variation_productized_form_v1",
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
@@ -6332,13 +6422,13 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 753,
+          "line": 754,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_expense_contract_variation"
         },
         {
-          "line": 46,
+          "line": 44,
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_expense_contract_variation"
@@ -6388,7 +6478,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 911,
+          "line": 912,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_expense_reimbursement_group"
@@ -6430,7 +6520,7 @@
       "sequence": 80,
       "source_declarations": [
         {
-          "line": 1028,
+          "line": 1029,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_expense_reimbursement_summary_report"
@@ -6539,7 +6629,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 1030,
+          "line": 1031,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_finance_analysis_group"
@@ -6673,7 +6763,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_finance_dashboard",
           "kind": "action_button",
-          "line": 119,
+          "line": 121,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_project_form_sc_core",
           "path": "addons/smart_construction_core/views/core/project_views.xml",
@@ -6834,7 +6924,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
           "kind": "python_reference",
-          "line": 120,
+          "line": 174,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -6845,7 +6935,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
           "kind": "python_reference",
-          "line": 212,
+          "line": 181,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -6856,7 +6946,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
           "kind": "python_reference",
-          "line": 219,
+          "line": 202,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -6867,7 +6957,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
           "kind": "python_reference",
-          "line": 240,
+          "line": 439,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -6878,7 +6968,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
           "kind": "python_reference",
-          "line": 475,
+          "line": 557,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -6889,18 +6979,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
           "kind": "python_reference",
-          "line": 593,
-          "owner": "",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_core/core_extension_policy_maps.py",
-          "raw": "smart_construction_core.action_sc_finance_project_counterparty_position",
-          "tag": "string"
-        },
-        {
-          "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
-          "kind": "python_reference",
-          "line": 600,
+          "line": 564,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -6982,7 +7061,7 @@
           "xmlid": "smart_construction_core.menu_sc_financing_loan"
         },
         {
-          "line": 972,
+          "line": 973,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_financing_loan"
@@ -7088,7 +7167,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_fund_account_between_user",
           "kind": "python_reference",
-          "line": 177,
+          "line": 139,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -7099,7 +7178,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_fund_account_between_user",
           "kind": "python_reference",
-          "line": 558,
+          "line": 522,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -7265,13 +7344,13 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 935,
+          "line": 936,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_account_between_user"
         },
         {
-          "line": 960,
+          "line": 961,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_fund_account_between_user"
@@ -7319,7 +7398,7 @@
       "sequence": 45,
       "source_declarations": [
         {
-          "line": 959,
+          "line": 960,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_account_group"
@@ -7358,13 +7437,13 @@
       "sequence": 39,
       "source_declarations": [
         {
-          "line": 934,
+          "line": 935,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_account_user_group"
         },
         {
-          "line": 964,
+          "line": 965,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_fund_account_user_group"
@@ -7399,7 +7478,7 @@
       "sequence": 65,
       "source_declarations": [
         {
-          "line": 978,
+          "line": 979,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_balance_adjustment"
@@ -7446,7 +7525,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 92,
+          "line": 84,
           "path": "addons/smart_construction_core/views/projection/fund_daily_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_daily_summary"
@@ -7458,13 +7537,13 @@
           "xmlid": "smart_construction_core.menu_sc_fund_daily_summary"
         },
         {
-          "line": 1076,
+          "line": 1077,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_fund_daily_summary"
         },
         {
-          "line": 19,
+          "line": 39,
           "path": "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_fund_daily_summary"
@@ -7489,7 +7568,7 @@
       "sequence": 42,
       "source_declarations": [
         {
-          "line": 938,
+          "line": 939,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_daily_user_group"
@@ -7525,7 +7604,7 @@
       "sequence": 70,
       "source_declarations": [
         {
-          "line": 939,
+          "line": 940,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_daily_user_report"
@@ -7595,7 +7674,7 @@
       "sequence": 35,
       "source_declarations": [
         {
-          "line": 916,
+          "line": 917,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_loan_repayment_group"
@@ -7636,7 +7715,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 977,
+          "line": 978,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_transfer_between"
@@ -7671,7 +7750,7 @@
       "sequence": 55,
       "source_declarations": [
         {
-          "line": 976,
+          "line": 977,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_fund_transfer_out"
@@ -7706,7 +7785,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 909,
+          "line": 910,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_funding_plan_declaration"
@@ -7733,7 +7812,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 908,
+          "line": 909,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_funding_plan_group"
@@ -7779,7 +7858,7 @@
       "sequence": 110,
       "source_declarations": [
         {
-          "line": 910,
+          "line": 911,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_funding_plan_summary"
@@ -7843,7 +7922,7 @@
           "xmlid": "smart_construction_core.menu_sc_general_contract"
         },
         {
-          "line": 743,
+          "line": 744,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_general_contract"
@@ -7928,6 +8007,7 @@
         "smart_construction_core.menu_sc_admin_approval_group_v2",
         "smart_construction_core.menu_sc_certificate_registration",
         "smart_construction_core.menu_sc_document_admin_center",
+        "smart_construction_core.menu_sc_employee_management",
         "smart_construction_core.menu_sc_fuel_card_archive_group",
         "smart_construction_core.menu_sc_master_data_center",
         "smart_construction_core.menu_sc_organization_department",
@@ -8034,7 +8114,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 739,
+          "line": 740,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_income_contract_execution"
@@ -8072,7 +8152,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 714,
+          "line": 715,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_income_contract_group"
@@ -8133,7 +8213,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 740,
+          "line": 741,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_income_contract_settlement"
@@ -8159,7 +8239,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_income_contract_variation",
           "kind": "other",
-          "line": 54,
+          "line": 52,
           "owner_model": "ui.business.config.contract",
           "owner_xmlid": "smart_construction_core.business_config_contract_income_contract_variation_productized_tree_v1",
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
@@ -8169,7 +8249,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_income_contract_variation",
           "kind": "other",
-          "line": 88,
+          "line": 86,
           "owner_model": "ui.business.config.contract",
           "owner_xmlid": "smart_construction_core.business_config_contract_income_contract_variation_productized_search_v1",
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
@@ -8179,7 +8259,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_income_contract_variation",
           "kind": "other",
-          "line": 196,
+          "line": 194,
           "owner_model": "ui.business.config.contract",
           "owner_xmlid": "smart_construction_core.business_config_contract_income_contract_variation_productized_form_v1",
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
@@ -8191,13 +8271,13 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 738,
+          "line": 739,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_income_contract_variation"
         },
         {
-          "line": 42,
+          "line": 40,
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_income_contract_variation"
@@ -8222,7 +8302,7 @@
       "sequence": 34,
       "source_declarations": [
         {
-          "line": 912,
+          "line": 913,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_income_expense_user_group"
@@ -8264,7 +8344,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 1017,
+          "line": 1018,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_input_invoice_detail_report"
@@ -8352,7 +8432,7 @@
       "sequence": 70,
       "source_declarations": [
         {
-          "line": 1026,
+          "line": 1027,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_analysis_report"
@@ -8393,7 +8473,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 902,
+          "line": 903,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_application_user"
@@ -8435,7 +8515,7 @@
       "sequence": 75,
       "source_declarations": [
         {
-          "line": 1027,
+          "line": 1028,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_category_summary_report"
@@ -8475,7 +8555,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 895,
+          "line": 896,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_input"
@@ -8514,18 +8594,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_invoice_input_report_user",
           "kind": "python_reference",
-          "line": 269,
-          "owner": "",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_core/core_extension_policy_maps.py",
-          "raw": "smart_construction_core.action_sc_invoice_input_report_user",
-          "tag": "string"
-        },
-        {
-          "action_xmlid": "smart_construction_core.action_sc_invoice_input_report_user",
-          "kind": "python_reference",
-          "line": 520,
+          "line": 484,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -8538,7 +8607,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 905,
+          "line": 906,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_input_report_user"
@@ -8580,7 +8649,7 @@
           "xmlid": "smart_construction_core.menu_sc_invoice_management_group"
         },
         {
-          "line": 880,
+          "line": 881,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_management_group"
@@ -8621,7 +8690,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 886,
+          "line": 887,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_output"
@@ -8662,7 +8731,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 904,
+          "line": 905,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_prepaid_tax_user"
@@ -8736,7 +8805,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_invoice_registration",
           "kind": "python_reference",
-          "line": 117,
+          "line": 121,
           "owner": "action_open_output_invoices",
           "owner_model": "",
           "owner_xmlid": "",
@@ -8747,7 +8816,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_invoice_registration",
           "kind": "python_reference",
-          "line": 191,
+          "line": 195,
           "owner": "action_open_input_invoices",
           "owner_model": "",
           "owner_xmlid": "",
@@ -8777,7 +8846,7 @@
           "xmlid": "smart_construction_core.menu_sc_invoice_registration"
         },
         {
-          "line": 881,
+          "line": 882,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_invoice_registration"
@@ -8822,7 +8891,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 903,
+          "line": 904,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_registration_user"
@@ -8861,7 +8930,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 901,
+          "line": 902,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_invoice_tax_user_group"
@@ -8961,7 +9030,7 @@
       "sequence": 32,
       "source_declarations": [
         {
-          "line": 784,
+          "line": 785,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_labor_casual_acceptance"
@@ -9005,7 +9074,7 @@
           "xmlid": "smart_construction_core.menu_sc_labor_management_group"
         },
         {
-          "line": 779,
+          "line": 780,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_labor_management_group"
@@ -9049,7 +9118,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 780,
+          "line": 781,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_labor_plan"
@@ -9087,7 +9156,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 781,
+          "line": 782,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_labor_request"
@@ -9125,7 +9194,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 785,
+          "line": 786,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_labor_settlement"
@@ -9174,7 +9243,7 @@
       "sequence": 31,
       "source_declarations": [
         {
-          "line": 783,
+          "line": 784,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_labor_usage_acceptance"
@@ -9195,7 +9264,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -9439,7 +9507,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 764,
+          "line": 765,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_acceptance"
@@ -9463,12 +9531,23 @@
       "module": "smart_construction_core",
       "module_scope": "p1",
       "name": "材料档案",
-      "other_entry_references": [],
+      "other_entry_references": [
+        {
+          "action_xmlid": "smart_construction_core.action_sc_material_product_template",
+          "kind": "action_button",
+          "line": 69,
+          "owner_model": "ir.ui.view",
+          "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
+          "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+          "raw": "%(action_sc_material_product_template)d | action | 材料档案 | material.catalog",
+          "tag": "button"
+        }
+      ],
       "parent_xmlid": "smart_construction_core.menu_sc_material_management_group",
       "sequence": 5,
       "source_declarations": [
         {
-          "line": 757,
+          "line": 758,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_catalog"
@@ -9569,7 +9648,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_material_inbound_handling",
           "kind": "python_reference",
-          "line": 1973,
+          "line": 2052,
           "owner": "action_open_transfer_inbound",
           "owner_model": "",
           "owner_xmlid": "",
@@ -9582,7 +9661,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 772,
+          "line": 773,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_inbound"
@@ -9617,7 +9696,7 @@
       "sequence": 73,
       "source_declarations": [
         {
-          "line": 776,
+          "line": 777,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_loss"
@@ -9661,7 +9740,7 @@
           "xmlid": "smart_construction_core.menu_sc_material_management_group"
         },
         {
-          "line": 756,
+          "line": 757,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_management_group"
@@ -9707,7 +9786,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 773,
+          "line": 774,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_outbound"
@@ -9742,7 +9821,7 @@
       "sequence": 80,
       "source_declarations": [
         {
-          "line": 777,
+          "line": 778,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_price_library"
@@ -9759,7 +9838,10 @@
       "groups": [
         "smart_construction_core.group_sc_cap_material_manager",
         "smart_construction_core.group_sc_cap_material_read",
-        "smart_construction_core.group_sc_cap_material_user"
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_purchase_manager",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -9794,7 +9876,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 763,
+          "line": 764,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_purchase_request"
@@ -9811,7 +9893,10 @@
       "groups": [
         "smart_construction_core.group_sc_cap_material_manager",
         "smart_construction_core.group_sc_cap_material_read",
-        "smart_construction_core.group_sc_cap_material_user"
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_purchase_manager",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -9845,7 +9930,7 @@
       "sequence": 51,
       "source_declarations": [
         {
-          "line": 771,
+          "line": 772,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_quote_acceptance"
@@ -9886,7 +9971,7 @@
           "xmlid": "smart_construction_core.menu_sc_material_rental_group"
         },
         {
-          "line": 794,
+          "line": 795,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_rental_group"
@@ -9921,7 +10006,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 796,
+          "line": 797,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_rental_order"
@@ -9950,7 +10035,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 795,
+          "line": 796,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_rental_plan"
@@ -9979,7 +10064,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 797,
+          "line": 798,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_rental_settlement"
@@ -10008,7 +10093,7 @@
       "sequence": 71,
       "source_declarations": [
         {
-          "line": 774,
+          "line": 775,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_return"
@@ -10025,7 +10110,10 @@
       "groups": [
         "smart_construction_core.group_sc_cap_material_manager",
         "smart_construction_core.group_sc_cap_material_read",
-        "smart_construction_core.group_sc_cap_material_user"
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_purchase_manager",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -10036,7 +10124,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_material_rfq",
           "kind": "python_reference",
-          "line": 650,
+          "line": 679,
           "owner": "_action_open_rfq",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10047,7 +10135,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_material_rfq",
           "kind": "python_reference",
-          "line": 682,
+          "line": 711,
           "owner": "action_view_rfqs",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10060,7 +10148,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 770,
+          "line": 771,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_rfq"
@@ -10089,7 +10177,7 @@
       "sequence": 85,
       "source_declarations": [
         {
-          "line": 778,
+          "line": 779,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_settlement"
@@ -10122,7 +10210,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 998,
+          "line": 999,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_stock_statistics_report"
@@ -10151,7 +10239,7 @@
       "sequence": 72,
       "source_declarations": [
         {
-          "line": 775,
+          "line": 776,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_material_transfer"
@@ -10218,39 +10306,25 @@
       "xmlid": "smart_construction_core.menu_sc_noncash_business_group"
     },
     {
-      "action_raw": "smart_construction_core.action_sc_operating_metrics_project",
+      "action_raw": "smart_construction_core.action_sc_product_operating_report",
       "action_type": "ir.actions.act_window",
-      "action_xmlid": "smart_construction_core.action_sc_operating_metrics_project",
+      "action_xmlid": "smart_construction_core.action_sc_product_operating_report",
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_cost_read",
-        "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_finance_read"
       ],
       "is_container": false,
       "is_leaf": true,
       "module": "smart_construction_core",
       "module_scope": "p1",
       "name": "数据总览",
-      "other_entry_references": [
-        {
-          "action_xmlid": "smart_construction_core.action_sc_operating_metrics_project",
-          "kind": "python_reference",
-          "line": 102,
-          "owner": "build",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_core/services/dashboard_contract_builder.py",
-          "raw": "smart_construction_core.action_sc_operating_metrics_project",
-          "tag": "string"
-        }
-      ],
+      "other_entry_references": [],
       "parent_xmlid": "smart_construction_core.menu_sc_workspace_center",
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 180,
+          "line": 117,
           "path": "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_operating_metrics_project"
@@ -10291,13 +10365,13 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 174,
+          "line": 111,
           "path": "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_operating_metrics_root"
         },
         {
-          "line": 985,
+          "line": 986,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_operating_metrics_root"
@@ -10313,8 +10387,7 @@
       "children": [],
       "groups": [
         "smart_construction_core.group_sc_cap_cost_read",
-        "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_finance_read"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -10351,19 +10424,8 @@
       "other_entry_references": [
         {
           "action_xmlid": "smart_construction_core.action_sc_organization_department",
-          "kind": "python_reference",
-          "line": 74,
-          "owner": "build_enterprise_enablement_contract",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_core/core_extension_system_init_rows.py",
-          "raw": "smart_construction_core.action_sc_organization_department",
-          "tag": "string"
-        },
-        {
-          "action_xmlid": "smart_construction_core.action_sc_organization_department",
           "kind": "action_button",
-          "line": 52,
+          "line": 53,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
@@ -10381,7 +10443,7 @@
           "xmlid": "smart_construction_core.menu_sc_organization_department"
         },
         {
-          "line": 1087,
+          "line": 1088,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_organization_department"
@@ -10416,7 +10478,7 @@
       "sequence": 25,
       "source_declarations": [
         {
-          "line": 894,
+          "line": 895,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_output_invoice_adjustment"
@@ -10450,7 +10512,7 @@
           "xmlid": "smart_construction_core.menu_sc_output_invoice_change_registration"
         },
         {
-          "line": 887,
+          "line": 888,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_output_invoice_change_registration"
@@ -10547,11 +10609,22 @@
         {
           "action_xmlid": "smart_construction_core.action_project_cost_ledger",
           "kind": "python_reference",
-          "line": 1395,
+          "line": 1473,
           "owner": "action_open_project_cost_ledger",
           "owner_model": "",
           "owner_xmlid": "",
           "path": "addons/smart_construction_core/models/core/project_core.py",
+          "raw": "smart_construction_core.action_project_cost_ledger",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_project_cost_ledger",
+          "kind": "python_reference",
+          "line": 211,
+          "owner": "action_open_actual_costs",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
           "raw": "smart_construction_core.action_project_cost_ledger",
           "tag": "string"
         },
@@ -10569,7 +10642,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_cost_ledger",
           "kind": "python_reference",
-          "line": 85,
+          "line": 90,
           "owner": "action_open_actual_cost_ledger",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10721,7 +10794,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_expense",
           "kind": "python_reference",
-          "line": 125,
+          "line": 129,
           "owner": "action_open_payable_contracts",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10732,7 +10805,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_expense",
           "kind": "python_reference",
-          "line": 698,
+          "line": 742,
           "owner": "action_open_execution_source_contract",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10831,7 +10904,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_income",
           "kind": "python_reference",
-          "line": 445,
+          "line": 409,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10853,7 +10926,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_income",
           "kind": "python_reference",
-          "line": 103,
+          "line": 107,
           "owner": "action_open_income_contracts",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10864,7 +10937,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_income",
           "kind": "python_reference",
-          "line": 696,
+          "line": 740,
           "owner": "action_open_execution_source_contract",
           "owner_model": "",
           "owner_xmlid": "",
@@ -10974,7 +11047,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_profit_compare",
           "kind": "python_reference",
-          "line": 1510,
+          "line": 1588,
           "owner": "action_open_profit_compare",
           "owner_model": "",
           "owner_xmlid": "",
@@ -11021,12 +11094,12 @@
       "is_leaf": true,
       "module": "smart_construction_core",
       "module_scope": "p1",
-      "name": "项目预算",
+      "name": "目标成本计划",
       "other_entry_references": [
         {
           "action_xmlid": "smart_construction_core.action_project_budget",
           "kind": "python_reference",
-          "line": 1392,
+          "line": 1470,
           "owner": "action_open_project_budget",
           "owner_model": "",
           "owner_xmlid": "",
@@ -11179,7 +11252,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 929,
+          "line": 930,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_partner_payment"
@@ -11347,7 +11420,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_payment_execution_actual_outflow",
           "kind": "python_reference",
-          "line": 1536,
+          "line": 1583,
           "owner": "action_create_payment_execution",
           "owner_model": "",
           "owner_xmlid": "",
@@ -11358,7 +11431,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_payment_execution_actual_outflow",
           "kind": "python_reference",
-          "line": 1587,
+          "line": 1634,
           "owner": "action_view_payment_execution",
           "owner_model": "",
           "owner_xmlid": "",
@@ -11377,7 +11450,7 @@
           "xmlid": "smart_construction_core.menu_sc_payment_execution"
         },
         {
-          "line": 871,
+          "line": 872,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_payment_execution"
@@ -11497,7 +11570,7 @@
       "sequence": 37,
       "source_declarations": [
         {
-          "line": 926,
+          "line": 927,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_payment_user_group"
@@ -11524,7 +11597,6 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -11548,7 +11620,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 56,
+          "line": 66,
           "path": "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_payroll_management"
@@ -11650,7 +11722,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_plan",
           "kind": "python_reference",
-          "line": 612,
+          "line": 576,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -11673,7 +11745,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 806,
+          "line": 807,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_plan"
@@ -11705,7 +11777,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_plan_report",
           "kind": "python_reference",
-          "line": 613,
+          "line": 577,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -11728,7 +11800,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 807,
+          "line": 808,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_plan_report"
@@ -11877,11 +11949,11 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_product_data_permission_v1",
           "kind": "action_button",
-          "line": 67,
+          "line": 81,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_sc_product_data_permission_v1)d | action | 业务权限分配 | data.permission,project.member.permission",
+          "raw": "%(action_sc_product_data_permission_v1)d | action | 为员工设置业务权限 | data.permission,project.member.permission",
           "tag": "button"
         }
       ],
@@ -11889,7 +11961,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 498,
+          "line": 499,
           "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_product_data_permission_v1"
@@ -12032,7 +12104,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_product_job_management_v1",
           "kind": "action_button",
-          "line": 53,
+          "line": 54,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
@@ -12313,7 +12385,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 500,
+          "line": 501,
           "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_product_numbering_rule_v1"
@@ -12328,7 +12400,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin"
+        "smart_construction_core.group_sc_cap_config_admin"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -12351,7 +12423,7 @@
       "sequence": 70,
       "source_declarations": [
         {
-          "line": 496,
+          "line": 497,
           "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_product_office_asset_v1"
@@ -12417,7 +12489,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin"
+        "smart_construction_core.group_sc_cap_config_admin"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -12440,7 +12512,7 @@
       "sequence": 80,
       "source_declarations": [
         {
-          "line": 497,
+          "line": 498,
           "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_product_policy_document_v1"
@@ -12482,6 +12554,16 @@
           "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
           "raw": "act_window_id | smart_construction_core.action_sc_product_project_lifecycle_v1",
           "tag": "field"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_sc_product_project_lifecycle_v1",
+          "kind": "action_button",
+          "line": 76,
+          "owner_model": "ir.ui.view",
+          "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
+          "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+          "raw": "%(action_sc_product_project_lifecycle_v1)d | action | 项目生命周期 | project.lifecycle",
+          "tag": "button"
         }
       ],
       "parent_xmlid": "smart_construction_core.menu_sc_project_management_group",
@@ -12506,7 +12588,7 @@
         "smart_construction_core.menu_sc_product_project_salary_payment_v1"
       ],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": true,
       "is_leaf": false,
@@ -12533,8 +12615,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_manager",
-        "smart_construction_core.group_sc_cap_project_user"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -12692,7 +12773,7 @@
       "xmlid": "smart_construction_core.menu_sc_product_quality_acceptance_v1"
     },
     {
-      "action_raw": "action_sc_product_scenario",
+      "action_raw": "smart_construction_core.action_sc_product_scenario",
       "action_type": "ir.actions.act_window",
       "action_xmlid": "smart_construction_core.action_sc_product_scenario",
       "active": true,
@@ -12719,7 +12800,7 @@
         }
       ],
       "parent_xmlid": "smart_construction_core.menu_sc_business_config_center",
-      "sequence": 40,
+      "sequence": 30,
       "source_declarations": [
         {
           "line": 71,
@@ -12731,6 +12812,12 @@
           "line": 78,
           "path": "addons/smart_construction_core/views/support/product_scenario_views.xml",
           "tag": "record",
+          "xmlid": "smart_construction_core.menu_sc_product_scenario_business_config"
+        },
+        {
+          "line": 495,
+          "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+          "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_product_scenario_business_config"
         }
       ],
@@ -12770,7 +12857,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin"
+        "smart_construction_core.group_sc_cap_config_admin"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -12793,7 +12880,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 495,
+          "line": 496,
           "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_product_social_fund_v1"
@@ -12923,13 +13010,23 @@
           "path": "addons/smart_construction_core/data/product_system_settings_contract.xml",
           "raw": "action_id | smart_construction_core.action_sc_product_system_parameter_v1",
           "tag": "field"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_sc_product_system_parameter_v1",
+          "kind": "action_button",
+          "line": 52,
+          "owner_model": "ir.ui.view",
+          "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
+          "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+          "raw": "%(action_sc_product_system_parameter_v1)d | action | 系统参数 | system.parameters",
+          "tag": "button"
         }
       ],
       "parent_xmlid": "smart_construction_core.menu_sc_business_config_center",
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 499,
+          "line": 500,
           "path": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_product_system_parameter_v1"
@@ -13020,8 +13117,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_manager",
-        "smart_construction_core.group_sc_cap_project_user"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -13061,7 +13157,7 @@
         "smart_construction_core.menu_sc_product_team_loan_deduction_v1"
       ],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": true,
       "is_leaf": false,
@@ -13088,8 +13184,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_manager",
-        "smart_construction_core.group_sc_cap_project_user"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -13116,7 +13211,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -13165,7 +13260,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_profit_compare",
           "kind": "python_reference",
-          "line": 1510,
+          "line": 1588,
           "owner": "action_open_profit_compare",
           "owner_model": "",
           "owner_xmlid": "",
@@ -13201,7 +13296,7 @@
           "xmlid": "smart_construction_core.menu_sc_profit_reports"
         },
         {
-          "line": 849,
+          "line": 850,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_profit_reports"
@@ -13265,7 +13360,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_boq_root"
         },
         {
-          "line": 697,
+          "line": 698,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_boq_root"
@@ -13300,7 +13395,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_financing_loan_project_borrow_company",
           "kind": "python_reference",
-          "line": 149,
+          "line": 111,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -13311,7 +13406,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_financing_loan_project_borrow_company",
           "kind": "python_reference",
-          "line": 530,
+          "line": 494,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -13389,7 +13484,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 922,
+          "line": 923,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_borrow_company"
@@ -13423,7 +13518,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_budget",
           "kind": "python_reference",
-          "line": 1392,
+          "line": 1470,
           "owner": "action_open_project_budget",
           "owner_model": "",
           "owner_xmlid": "",
@@ -13464,7 +13559,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_budget"
         },
         {
-          "line": 825,
+          "line": 826,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_budget"
@@ -13503,7 +13598,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_budget",
           "kind": "python_reference",
-          "line": 1392,
+          "line": 1470,
           "owner": "action_open_project_budget",
           "owner_model": "",
           "owner_xmlid": "",
@@ -13544,7 +13639,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_budget_center"
         },
         {
-          "line": 692,
+          "line": 693,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_budget_center"
@@ -13571,7 +13666,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 691,
+          "line": 692,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_budget_group"
@@ -13788,7 +13883,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_contract_overview",
           "kind": "action_button",
-          "line": 117,
+          "line": 119,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_project_form_sc_core",
           "path": "addons/smart_construction_core/views/core/project_views.xml",
@@ -13806,7 +13901,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_contract_overview"
         },
         {
-          "line": 980,
+          "line": 981,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_contract_overview"
@@ -13861,11 +13956,11 @@
         {
           "action_xmlid": "smart_construction_core.action_project_cost_code",
           "kind": "action_button",
-          "line": 61,
+          "line": 63,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_project_cost_code)d | action | 预算类型",
+          "raw": "%(action_project_cost_code)d | action | 预算类型 | cost.management",
           "tag": "button"
         }
       ],
@@ -13879,7 +13974,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_cost_code"
         },
         {
-          "line": 1098,
+          "line": 1099,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_cost_code"
@@ -13929,11 +14024,22 @@
         {
           "action_xmlid": "smart_construction_core.action_project_cost_ledger",
           "kind": "python_reference",
-          "line": 1395,
+          "line": 1473,
           "owner": "action_open_project_cost_ledger",
           "owner_model": "",
           "owner_xmlid": "",
           "path": "addons/smart_construction_core/models/core/project_core.py",
+          "raw": "smart_construction_core.action_project_cost_ledger",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_project_cost_ledger",
+          "kind": "python_reference",
+          "line": 211,
+          "owner": "action_open_actual_costs",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
           "raw": "smart_construction_core.action_project_cost_ledger",
           "tag": "string"
         },
@@ -13951,7 +14057,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_cost_ledger",
           "kind": "python_reference",
-          "line": 85,
+          "line": 90,
           "owner": "action_open_actual_cost_ledger",
           "owner_model": "",
           "owner_xmlid": "",
@@ -14009,7 +14115,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_cost_ledger"
         },
         {
-          "line": 839,
+          "line": 840,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_cost_ledger"
@@ -14030,7 +14136,7 @@
       "is_leaf": true,
       "module": "smart_construction_core",
       "module_scope": "p1",
-      "name": "项目驾驶舱",
+      "name": "项目驾驶仓",
       "other_entry_references": [
         {
           "action_xmlid": "smart_construction_core.action_project_dashboard",
@@ -14238,7 +14344,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 953,
+          "line": 954,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_expense_claim"
@@ -14275,7 +14381,7 @@
       "sequence": 36,
       "source_declarations": [
         {
-          "line": 919,
+          "line": 920,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_fund_user_group"
@@ -14313,7 +14419,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_income",
           "kind": "python_reference",
-          "line": 445,
+          "line": 409,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -14335,7 +14441,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_income",
           "kind": "python_reference",
-          "line": 103,
+          "line": 107,
           "owner": "action_open_income_contracts",
           "owner_model": "",
           "owner_xmlid": "",
@@ -14346,7 +14452,7 @@
         {
           "action_xmlid": "smart_construction_core.action_construction_contract_income",
           "kind": "python_reference",
-          "line": 696,
+          "line": 740,
           "owner": "action_open_execution_source_contract",
           "owner_model": "",
           "owner_xmlid": "",
@@ -14370,7 +14476,7 @@
       "sequence": 15,
       "source_declarations": [
         {
-          "line": 726,
+          "line": 727,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_income_contract"
@@ -14397,7 +14503,7 @@
       "sequence": 16,
       "source_declarations": [
         {
-          "line": 737,
+          "line": 738,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_income_contract_acceptance_construction"
@@ -14554,7 +14660,7 @@
       "is_leaf": true,
       "module": "smart_construction_core",
       "module_scope": "p1",
-      "name": "项目看板",
+      "name": "项目驾驶仓",
       "other_entry_references": [
         {
           "action_xmlid": "smart_construction_core.action_project_dashboard",
@@ -14606,7 +14712,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_kanban"
         },
         {
-          "line": 22,
+          "line": 24,
           "path": "addons/smart_construction_core/views/menu_product_workbench_wave1.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_kanban"
@@ -14744,7 +14850,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_project_manage",
           "kind": "python_reference",
-          "line": 1462,
+          "line": 1540,
           "owner": "sc_get_stage_requirements",
           "owner_model": "",
           "owner_xmlid": "",
@@ -14860,7 +14966,7 @@
       "is_leaf": true,
       "module": "smart_construction_core",
       "module_scope": "p1",
-      "name": "项目驾驶舱",
+      "name": "项目驾驶仓",
       "other_entry_references": [],
       "parent_xmlid": "smart_construction_core.menu_sc_project_management_group",
       "sequence": 15,
@@ -14932,15 +15038,13 @@
       "xmlid": "smart_construction_core.menu_sc_project_milestone_group_v2"
     },
     {
-      "action_raw": "smart_construction_core.action_sc_project_operation_statistics_report",
+      "action_raw": "smart_construction_core.action_sc_product_operating_report",
       "action_type": "ir.actions.act_window",
-      "action_xmlid": "smart_construction_core.action_sc_project_operation_statistics_report",
+      "action_xmlid": "smart_construction_core.action_sc_product_operating_report",
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_cost_read",
-        "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_finance_read"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -14952,7 +15056,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 1039,
+          "line": 1040,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_operation_statistics_report"
@@ -14964,7 +15068,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_operation_statistics_report"
         },
         {
-          "line": 13,
+          "line": 29,
           "path": "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_operation_statistics_report"
@@ -15147,7 +15251,7 @@
         {
           "action_xmlid": "smart_construction_core.action_project_progress_entry",
           "kind": "python_reference",
-          "line": 1504,
+          "line": 1582,
           "owner": "action_open_project_progress_entry",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15166,7 +15270,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_progress"
         },
         {
-          "line": 834,
+          "line": 835,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_progress"
@@ -15399,7 +15503,18 @@
       "module": "smart_construction_core",
       "module_scope": "p1",
       "name": "快速创建项目",
-      "other_entry_references": [],
+      "other_entry_references": [
+        {
+          "action_xmlid": "smart_construction_core.action_project_initiation_quick",
+          "kind": "action_button",
+          "line": 75,
+          "owner_model": "ir.ui.view",
+          "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
+          "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+          "raw": "%(action_project_initiation_quick)d | action | 项目创建 | project.creation",
+          "tag": "button"
+        }
+      ],
       "parent_xmlid": "smart_construction_core.menu_sc_project_management_group",
       "sequence": 20,
       "source_declarations": [
@@ -15451,7 +15566,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_project_repay_company",
           "kind": "python_reference",
-          "line": 156,
+          "line": 118,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15462,7 +15577,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_expense_claim_project_repay_company",
           "kind": "python_reference",
-          "line": 537,
+          "line": 501,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15540,7 +15655,7 @@
       "sequence": 35,
       "source_declarations": [
         {
-          "line": 923,
+          "line": 924,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_project_repay_company"
@@ -15611,11 +15726,11 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_project_stage_requirement_items",
           "kind": "action_button",
-          "line": 62,
+          "line": 64,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_sc_project_stage_requirement_items)d | action | 阶段要求",
+          "raw": "%(action_sc_project_stage_requirement_items)d | action | 阶段要求 | project.stage.requirements",
           "tag": "button"
         }
       ],
@@ -15635,7 +15750,7 @@
           "xmlid": "smart_construction_core.menu_sc_project_stage_requirement_items"
         },
         {
-          "line": 1106,
+          "line": 1107,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_project_stage_requirement_items"
@@ -15656,7 +15771,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -15677,11 +15792,11 @@
         {
           "action_xmlid": "smart_construction_core.action_tender_bid",
           "kind": "action_button",
-          "line": 511,
+          "line": 514,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_project_form_inherit_tender",
           "path": "addons/smart_construction_core/views/support/tender_views.xml",
-          "raw": "%(smart_construction_core.action_tender_bid)d | action | oe_stat_button | fa-gavel | smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager | {'search_default_project_id': id, 'default_project_id': id} | [('project_id','=', id)]",
+          "raw": "%(smart_construction_core.action_tender_bid)d | action | oe_stat_button | fa-gavel | smart_construction_core.group_sc_cap_project_manager | {'search_default_project_id': id, 'default_project_id': id} | [('project_id','=', id)]",
           "tag": "button"
         }
       ],
@@ -15727,7 +15842,7 @@
         {
           "action_xmlid": "smart_construction_core.action_exec_structure_wbs",
           "kind": "python_reference",
-          "line": 789,
+          "line": 957,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15839,7 +15954,7 @@
         {
           "action_xmlid": "smart_construction_core.action_work_breakdown",
           "kind": "python_reference",
-          "line": 1541,
+          "line": 1619,
           "owner": "action_open_wbs_planning",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15896,7 +16011,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 168,
+          "line": 105,
           "path": "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_projection_root"
@@ -15952,7 +16067,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_purchase_order",
           "kind": "python_reference",
-          "line": 666,
+          "line": 695,
           "owner": "_action_open_purchase_order",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15963,7 +16078,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_purchase_order",
           "kind": "python_reference",
-          "line": 697,
+          "line": 726,
           "owner": "action_view_purchase_orders",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15974,7 +16089,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_purchase_order",
           "kind": "python_reference",
-          "line": 2433,
+          "line": 2513,
           "owner": "action_create_purchase_order",
           "owner_model": "",
           "owner_xmlid": "",
@@ -15993,7 +16108,7 @@
           "xmlid": "smart_construction_core.menu_sc_purchase_order"
         },
         {
-          "line": 765,
+          "line": 766,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_purchase_order"
@@ -16080,7 +16195,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 812,
+          "line": 813,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_quality_issue"
@@ -16115,7 +16230,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 814,
+          "line": 815,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_quality_recheck"
@@ -16150,7 +16265,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 813,
+          "line": 814,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_quality_rectification"
@@ -16297,7 +16412,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_receipt_income",
           "kind": "python_reference",
-          "line": 110,
+          "line": 114,
           "owner": "action_open_receipts",
           "owner_model": "",
           "owner_xmlid": "",
@@ -16316,7 +16431,7 @@
           "xmlid": "smart_construction_core.menu_sc_receipt_income"
         },
         {
-          "line": 854,
+          "line": 855,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_receipt_income"
@@ -16351,7 +16466,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 853,
+          "line": 854,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_receipt_payment_group"
@@ -16388,7 +16503,7 @@
       "sequence": 41,
       "source_declarations": [
         {
-          "line": 936,
+          "line": 937,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_receipt_user_group"
@@ -16441,7 +16556,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 952,
+          "line": 953,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_reimbursement_request"
@@ -16482,7 +16597,7 @@
       "sequence": 90,
       "source_declarations": [
         {
-          "line": 945,
+          "line": 946,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_repayment_bill"
@@ -16523,7 +16638,7 @@
       "sequence": 15,
       "source_declarations": [
         {
-          "line": 918,
+          "line": 919,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_repayment_registration"
@@ -16831,7 +16946,7 @@
       "xmlid": "smart_construction_core.menu_sc_root"
     },
     {
-      "action_raw": "action_sc_runtime_user_management",
+      "action_raw": "smart_construction_core.action_sc_runtime_user_management",
       "action_type": "ir.actions.act_window",
       "action_xmlid": "smart_construction_core.action_sc_runtime_user_management",
       "active": true,
@@ -16844,12 +16959,12 @@
       "is_leaf": true,
       "module": "smart_construction_core",
       "module_scope": "p1",
-      "name": "人员档案",
+      "name": "用户账号",
       "other_entry_references": [
         {
           "action_xmlid": "smart_construction_core.action_sc_runtime_user_management",
           "kind": "python_reference",
-          "line": 307,
+          "line": 259,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -16860,45 +16975,28 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_runtime_user_management",
           "kind": "python_reference",
-          "line": 334,
+          "line": 294,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
           "path": "addons/smart_construction_core/core_extension_policy_maps.py",
-          "raw": "smart_construction_core.action_sc_runtime_user_management",
-          "tag": "string"
-        },
-        {
-          "action_xmlid": "smart_construction_core.action_sc_runtime_user_management",
-          "kind": "python_reference",
-          "line": 84,
-          "owner": "build_enterprise_enablement_contract",
-          "owner_model": "",
-          "owner_xmlid": "",
-          "path": "addons/smart_construction_core/core_extension_system_init_rows.py",
           "raw": "smart_construction_core.action_sc_runtime_user_management",
           "tag": "string"
         },
         {
           "action_xmlid": "smart_construction_core.action_sc_runtime_user_management",
           "kind": "action_button",
-          "line": 54,
+          "line": 56,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_sc_runtime_user_management)d | action | 人员与账号 | user.management,personnel.record",
+          "raw": "%(action_sc_runtime_user_management)d | action | 用户账号 | user.management",
           "tag": "button"
         }
       ],
       "parent_xmlid": "smart_construction_core.menu_sc_hr_admin_center",
       "sequence": 30,
       "source_declarations": [
-        {
-          "line": 154,
-          "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
-          "tag": "menuitem",
-          "xmlid": "smart_construction_core.menu_sc_runtime_user_management"
-        },
         {
           "line": 32,
           "path": "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
@@ -17047,7 +17145,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 815,
+          "line": 816,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_safety_issue"
@@ -17146,7 +17244,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 823,
+          "line": 824,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_safety_recheck"
@@ -17181,7 +17279,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 822,
+          "line": 823,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_safety_rectification"
@@ -17231,7 +17329,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -17264,7 +17361,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_salary_registration",
           "kind": "python_reference",
-          "line": 183,
+          "line": 187,
           "owner": "action_open_salary",
           "owner_model": "",
           "owner_xmlid": "",
@@ -17299,7 +17396,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 386,
+          "line": 388,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_salary_registration"
@@ -17326,7 +17423,6 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator",
         "smart_construction_core.group_sc_cap_finance_manager",
         "smart_construction_core.group_sc_cap_finance_read",
@@ -17342,7 +17438,7 @@
       "sequence": 85,
       "source_declarations": [
         {
-          "line": 1029,
+          "line": 1030,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_salary_summary_report"
@@ -17498,7 +17594,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -17586,7 +17681,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 924,
+          "line": 925,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_self_funding_advance_income"
@@ -17621,7 +17716,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_self_funding_registration_refund",
           "kind": "python_reference",
-          "line": 205,
+          "line": 167,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -17632,7 +17727,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_self_funding_registration_refund",
           "kind": "python_reference",
-          "line": 586,
+          "line": 550,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -17677,7 +17772,7 @@
       "sequence": 45,
       "source_declarations": [
         {
-          "line": 925,
+          "line": 926,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_self_funding_advance_refund"
@@ -17773,7 +17868,6 @@
         "smart_construction_core.group_sc_cap_business_initiator",
         "smart_construction_core.group_sc_cap_cost_read",
         "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_project_read",
         "smart_construction_core.group_sc_cap_settlement_read"
       ],
       "is_container": false,
@@ -17785,7 +17879,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_settlement_adjustment",
           "kind": "other",
-          "line": 260,
+          "line": 258,
           "owner_model": "ui.business.config.contract",
           "owner_xmlid": "smart_construction_core.business_config_contract_settlement_adjustment_productized_form_v1",
           "path": "addons/smart_construction_core/data/settlement_adjustment_form_productization_contract.xml",
@@ -17797,7 +17891,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 496,
+          "line": 497,
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_settlement_adjustment"
@@ -17817,7 +17911,6 @@
         "smart_construction_core.group_sc_cap_business_initiator",
         "smart_construction_core.group_sc_cap_cost_read",
         "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_project_read",
         "smart_construction_core.group_sc_cap_settlement_read"
       ],
       "is_container": true,
@@ -17830,13 +17923,13 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 483,
+          "line": 484,
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_settlement_center"
         },
         {
-          "line": 876,
+          "line": 877,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_settlement_center"
@@ -17854,7 +17947,6 @@
         "smart_construction_core.group_sc_cap_business_initiator",
         "smart_construction_core.group_sc_cap_cost_read",
         "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_project_read",
         "smart_construction_core.group_sc_cap_settlement_read"
       ],
       "is_container": false,
@@ -17887,7 +17979,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_settlement_order",
           "kind": "python_reference",
-          "line": 1140,
+          "line": 1184,
           "owner": "action_open_settlements",
           "owner_model": "",
           "owner_xmlid": "",
@@ -17911,7 +18003,7 @@
       "sequence": 113,
       "source_declarations": [
         {
-          "line": 489,
+          "line": 490,
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_settlement_order"
@@ -17955,7 +18047,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 709,
+          "line": 710,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_site_documents"
@@ -17970,7 +18062,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -17994,7 +18085,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 384,
+          "line": 386,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_social_person_registration"
@@ -18021,7 +18112,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -18045,7 +18135,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 385,
+          "line": 387,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_social_registration"
@@ -18094,7 +18184,7 @@
           "xmlid": "smart_construction_core.menu_sc_subcontract_management_group"
         },
         {
-          "line": 798,
+          "line": 799,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_subcontract_management_group"
@@ -18138,7 +18228,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 799,
+          "line": 800,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_subcontract_plan"
@@ -18176,7 +18266,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 802,
+          "line": 803,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_subcontract_register"
@@ -18214,7 +18304,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 800,
+          "line": 801,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_subcontract_request"
@@ -18263,7 +18353,7 @@
       "sequence": 21,
       "source_declarations": [
         {
-          "line": 801,
+          "line": 802,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_subcontract_request_acceptance"
@@ -18307,7 +18397,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 803,
+          "line": 804,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_subcontract_settlement"
@@ -18322,7 +18412,6 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_cap_business_initiator"
       ],
       "is_container": false,
@@ -18346,7 +18435,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 387,
+          "line": 389,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_subsidy"
@@ -18409,7 +18498,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 1081,
+          "line": 1082,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_supplier_partner"
@@ -18565,8 +18654,7 @@
       "groups": [
         "smart_construction_core.group_sc_cap_finance_manager",
         "smart_construction_core.group_sc_cap_finance_read",
-        "smart_construction_core.group_sc_cap_finance_user",
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_finance_user"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -18589,7 +18677,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 907,
+          "line": 908,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tax_certificate_registration_user"
@@ -18658,7 +18746,7 @@
       "sequence": 70,
       "source_declarations": [
         {
-          "line": 906,
+          "line": 907,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tax_deduction_registration_user"
@@ -18737,7 +18825,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 1031,
+          "line": 1032,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tax_finance_report_group"
@@ -18764,8 +18852,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_manager",
-        "smart_construction_core.group_sc_cap_project_user"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -18788,7 +18875,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 690,
+          "line": 691,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tender_guarantee"
@@ -18819,7 +18906,7 @@
         "smart_construction_core.menu_sc_tender_won"
       ],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": true,
       "is_leaf": false,
@@ -18870,8 +18957,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_manager",
-        "smart_construction_core.group_sc_cap_project_user"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -18883,7 +18969,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 688,
+          "line": 689,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tender_opening"
@@ -18904,7 +18990,7 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -18916,7 +19002,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 685,
+          "line": 686,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tender_prepare"
@@ -18937,7 +19023,7 @@
       "active": false,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -18948,7 +19034,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_tender_registration",
           "kind": "python_reference",
-          "line": 82,
+          "line": 66,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -18959,7 +19045,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_tender_registration",
           "kind": "python_reference",
-          "line": 375,
+          "line": 342,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -18970,7 +19056,7 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_tender_registration",
           "kind": "python_reference",
-          "line": 679,
+          "line": 643,
           "owner": "",
           "owner_model": "",
           "owner_xmlid": "",
@@ -18983,7 +19069,7 @@
       "sequence": 25,
       "source_declarations": [
         {
-          "line": 686,
+          "line": 687,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tender_registration"
@@ -19004,8 +19090,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_manager",
-        "smart_construction_core.group_sc_cap_project_user"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -19028,7 +19113,7 @@
       "sequence": 27,
       "source_declarations": [
         {
-          "line": 687,
+          "line": 688,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tender_registration_fee"
@@ -19049,7 +19134,7 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_project_read"
+        "smart_construction_core.group_sc_cap_project_manager"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -19061,7 +19146,7 @@
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 689,
+          "line": 690,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_tender_won"
@@ -19227,6 +19312,28 @@
         {
           "action_xmlid": "smart_construction_core.action_sc_treasury_ledger",
           "kind": "python_reference",
+          "line": 51,
+          "owner": "action_open_snapshot_facts",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/projection/fund_daily_summary.py",
+          "raw": "smart_construction_core.action_sc_treasury_ledger",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_sc_treasury_ledger",
+          "kind": "python_reference",
+          "line": 1187,
+          "owner": "action_open_treasury_ledger",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_construction_core/models/support/tender.py",
+          "raw": "smart_construction_core.action_sc_treasury_ledger",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_construction_core.action_sc_treasury_ledger",
+          "kind": "python_reference",
           "line": 289,
           "owner": "",
           "owner_model": "",
@@ -19252,7 +19359,7 @@
           "xmlid": "smart_construction_core.menu_sc_treasury_ledger"
         },
         {
-          "line": 1072,
+          "line": 1073,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_treasury_ledger"
@@ -19299,7 +19406,7 @@
           "xmlid": "smart_construction_core.menu_sc_treasury_ledger_income"
         },
         {
-          "line": 1061,
+          "line": 1062,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_treasury_ledger_income"
@@ -19346,7 +19453,7 @@
           "xmlid": "smart_construction_core.menu_sc_treasury_reconciliation"
         },
         {
-          "line": 967,
+          "line": 968,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_treasury_reconciliation"
@@ -19387,7 +19494,7 @@
       "sequence": 60,
       "source_declarations": [
         {
-          "line": 913,
+          "line": 914,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_user_income"
@@ -19460,7 +19567,7 @@
         {
           "action_xmlid": "smart_construction_core.action_payment_request_user_payment_apply",
           "kind": "python_reference",
-          "line": 23,
+          "line": 24,
           "owner": "PaymentRequestWorkItemService",
           "owner_model": "",
           "owner_xmlid": "",
@@ -19473,7 +19580,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 927,
+          "line": 928,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_user_payment_apply"
@@ -19546,7 +19653,7 @@
         {
           "action_xmlid": "smart_construction_core.action_payment_request_user_payment_apply",
           "kind": "python_reference",
-          "line": 23,
+          "line": 24,
           "owner": "PaymentRequestWorkItemService",
           "owner_model": "",
           "owner_xmlid": "",
@@ -19559,7 +19666,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 928,
+          "line": 929,
           "path": "addons/smart_construction_core/views/menu_business_taxonomy.xml",
           "tag": "menuitem",
           "xmlid": "smart_construction_core.menu_sc_user_payment_apply_acceptance"
@@ -19677,7 +19784,7 @@
           "xmlid": "smart_construction_core.menu_sc_workbench_my_todo_fact"
         },
         {
-          "line": 25,
+          "line": 27,
           "path": "addons/smart_construction_core/views/menu_product_workbench_wave1.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.menu_sc_workbench_my_todo_fact"
@@ -19725,7 +19832,8 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin"
+        "smart_construction_core.group_sc_super_admin",
+        "smart_core.group_smart_core_admin"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -19758,7 +19866,8 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin"
+        "smart_construction_core.group_sc_super_admin",
+        "smart_core.group_smart_core_admin"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -19830,7 +19939,8 @@
         "smart_construction_core.menu_sc_workflow_workitem"
       ],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin"
+        "smart_construction_core.group_sc_super_admin",
+        "smart_core.group_smart_core_admin"
       ],
       "is_container": true,
       "is_leaf": false,
@@ -19838,7 +19948,7 @@
       "module_scope": "p1",
       "name": "工作流运行数据",
       "other_entry_references": [],
-      "parent_xmlid": "smart_construction_core.menu_sc_business_config_center",
+      "parent_xmlid": "smart_construction_core.menu_sc_config_center",
       "sequence": 50,
       "source_declarations": [
         {
@@ -19869,7 +19979,8 @@
       "active": true,
       "children": [],
       "groups": [
-        "smart_construction_core.group_sc_cap_business_config_admin"
+        "smart_construction_core.group_sc_super_admin",
+        "smart_core.group_smart_core_admin"
       ],
       "is_container": false,
       "is_leaf": true,
@@ -20158,7 +20269,7 @@
         {
           "action_xmlid": "smart_construction_core.action_user_role_assignment",
           "kind": "python_reference",
-          "line": 376,
+          "line": 402,
           "owner": "action_open_role_assignments",
           "owner_model": "",
           "owner_xmlid": "",
@@ -20169,11 +20280,11 @@
         {
           "action_xmlid": "smart_construction_core.action_user_role_assignment",
           "kind": "action_button",
-          "line": 66,
+          "line": 80,
           "owner_model": "ir.ui.view",
           "owner_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
           "path": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
-          "raw": "%(action_user_role_assignment)d | action | 企业角色分配",
+          "raw": "%(action_user_role_assignment)d | action | 给员工分配角色 | user.role.assignment",
           "tag": "button"
         }
       ],
@@ -20398,7 +20509,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 838,
+          "line": 885,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_edition_release_snapshot"
@@ -20425,7 +20536,7 @@
       "sequence": 30,
       "source_declarations": [
         {
-          "line": 802,
+          "line": 849,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_entitlement"
@@ -20452,7 +20563,7 @@
       "sequence": 35,
       "source_declarations": [
         {
-          "line": 808,
+          "line": 855,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_login_route"
@@ -20485,13 +20596,35 @@
           "path": "addons/smart_core/core/platform_duty_contract.py",
           "raw": "smart_core.action_sc_ops_job",
           "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_core.action_sc_ops_job",
+          "kind": "python_reference",
+          "line": 395,
+          "owner": "_platform_database_provision_action",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_core/models/subscription.py",
+          "raw": "smart_core.action_sc_ops_job",
+          "tag": "string"
+        },
+        {
+          "action_xmlid": "smart_core.action_sc_ops_job",
+          "kind": "python_reference",
+          "line": 399,
+          "owner": "_platform_database_provision_action",
+          "owner_model": "",
+          "owner_xmlid": "",
+          "path": "addons/smart_core/models/subscription.py",
+          "raw": "PLATFORM_ACTION_MISSING:smart_core.action_sc_ops_job",
+          "tag": "string"
         }
       ],
       "parent_xmlid": "smart_core.menu_smart_core_company_access_root",
       "sequence": 50,
       "source_declarations": [
         {
-          "line": 820,
+          "line": 867,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_ops_job"
@@ -20530,7 +20663,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 826,
+          "line": 873,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_product_policy"
@@ -20557,7 +20690,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 844,
+          "line": 891,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_release_action"
@@ -20584,7 +20717,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 832,
+          "line": 879,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_scene_snapshot"
@@ -20623,7 +20756,7 @@
       "sequence": 20,
       "source_declarations": [
         {
-          "line": 796,
+          "line": 843,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_subscription"
@@ -20662,7 +20795,7 @@
       "sequence": 10,
       "source_declarations": [
         {
-          "line": 790,
+          "line": 837,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_subscription_plan"
@@ -20689,7 +20822,7 @@
       "sequence": 40,
       "source_declarations": [
         {
-          "line": 814,
+          "line": 861,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "menuitem",
           "xmlid": "smart_core.menu_sc_usage_counter"
@@ -20815,19 +20948,19 @@
       "sce_customer_sample",
       "smart_construction_demo"
     ],
-    "source_revision": "74e740a467d65b75e9ad3a69f6f7301c8e2da17b",
-    "source_tree": "e160017ace084788926dd9da4096b3ceba83459a"
+    "source_revision": "2b3ce275e2819cef77e942529ce4c573a6755ff0",
+    "source_tree": "8d15cc303a2b9f69a62c629a4bef34448742bbb5"
   },
   "summary": {
     "actionless_containers": 68,
     "actionless_leaves": 20,
     "containers": 76,
-    "declarations": 910,
-    "unique_menu_xmlids": 453,
-    "with_action": 365,
-    "with_groups": 401,
-    "with_non_menu_action_references": 191,
-    "with_parent": 446,
+    "declarations": 911,
+    "unique_menu_xmlids": 454,
+    "with_action": 366,
+    "with_groups": 402,
+    "with_non_menu_action_references": 194,
+    "with_parent": 447,
     "without_action": 88
   }
 }

@@ -6,6 +6,98 @@ import {
 } from '../src/app/routeQuery';
 import { pickContractNavQuery } from '../src/app/navigationContext';
 import { resolveRoutePresetAppliedLabel } from '../src/app/runtime/actionViewRoutePresetRuntime';
+import {
+  buildActionViewFilterPatch,
+  buildActionViewModeSwitchState,
+  resolveActionViewFilterSelection,
+} from '../src/app/runtime/actionViewRouteRuntime';
+
+assert.deepEqual(
+  pickContractNavQuery({ view_mode: 'pivot', analysis_group: 'group_project', search: 'labor' }, { view_mode: 'graph' }),
+  { view_mode: 'graph', analysis_group: 'group_project', search: 'labor' },
+);
+assert.deepEqual(
+  pickContractNavQuery({ analysis_group: 'group_project' }, { analysis_group: undefined, analysis_group_cleared: '1' }),
+  { analysis_group_cleared: '1' },
+);
+const pivotFilter = pickContractNavQuery({}, buildActionViewFilterPatch(['labor']));
+assert.deepEqual(pivotFilter, { preset_filter: 'labor' });
+assert.deepEqual(resolveActionViewFilterSelection(pivotFilter), ['labor']);
+const multiFilter = pickContractNavQuery(pivotFilter, buildActionViewFilterPatch(['labor', 'subcontract']));
+assert.deepEqual(multiFilter, { analysis_filters: ['labor', 'subcontract'] });
+assert.deepEqual(resolveActionViewFilterSelection(multiFilter), ['labor', 'subcontract']);
+const graphSwitch = buildActionViewModeSwitchState(multiFilter, 'graph');
+assert.deepEqual(
+  pickContractNavQuery(multiFilter, graphSwitch.patch),
+  { analysis_filters: ['labor', 'subcontract'], view_mode: 'graph' },
+  'pivot and graph share the full analysis filter combination',
+);
+assert.deepEqual(
+  buildActionViewModeSwitchState(multiFilter, 'tree'),
+  { blocked: true, patch: {} },
+  'a multi-filter analysis selection cannot silently become an unfiltered list',
+);
+const listFromPivot = pickContractNavQuery(
+  pivotFilter,
+  buildActionViewModeSwitchState(pivotFilter, 'tree').patch,
+);
+assert.deepEqual(
+  listFromPivot,
+  { preset_filter: 'labor', view_mode: 'tree' },
+  'a single pivot filter is delivered unchanged to the list',
+);
+const listSelection = pickContractNavQuery(multiFilter, buildActionViewFilterPatch(['subcontract']));
+assert.deepEqual(listSelection, { preset_filter: 'subcontract' });
+assert.deepEqual(resolveActionViewFilterSelection(listSelection), ['subcontract']);
+const analysisSwitch = buildActionViewModeSwitchState(listSelection, 'pivot');
+assert.deepEqual(
+  pickContractNavQuery(listSelection, analysisSwitch.patch),
+  { preset_filter: 'subcontract', view_mode: 'pivot' },
+  'the latest list filter is delivered unchanged back to pivot',
+);
+const clearedFilter = pickContractNavQuery(listSelection, buildActionViewFilterPatch([]));
+assert.deepEqual(clearedFilter, { analysis_filters_cleared: '1' });
+assert.deepEqual(resolveActionViewFilterSelection(clearedFilter), []);
+for (const [key, value] of [
+  ['analysis_periods', JSON.stringify({ report_date: ['last_month'] })],
+  ['analysis_panel', JSON.stringify({ project_id: [7] })],
+] as const) {
+  assert.deepEqual(
+    buildActionViewModeSwitchState({ [key]: value }, 'tree'),
+    { blocked: true, patch: {} },
+    `${key} cannot become an unfiltered list`,
+  );
+}
+const emptyAnalysisCarrierSwitch = buildActionViewModeSwitchState(
+  { analysis_panel: '{}', analysis_periods: '{}' },
+  'tree',
+);
+assert.equal(emptyAnalysisCarrierSwitch.blocked, false, 'empty analysis filter carriers do not block the list view');
+assert.deepEqual(
+  pickContractNavQuery({ analysis_panel: '{}', analysis_periods: '{}' }, emptyAnalysisCarrierSwitch.patch),
+  { analysis_panel: '{}', analysis_periods: '{}', view_mode: 'tree' },
+);
+assert.deepEqual(
+  buildActionViewModeSwitchState({}, 'tree', true),
+  { blocked: true, patch: {} },
+  'an effective date or panel selection derived from the contract cannot silently disappear',
+);
+const analysisCarrierSwitch = buildActionViewModeSwitchState(
+  { analysis_panel: JSON.stringify({ project_id: [7] }), analysis_periods: JSON.stringify({ report_date: ['last_month'] }) },
+  'graph',
+);
+assert.equal(analysisCarrierSwitch.blocked, false, 'pivot and graph retain native analysis filter carriers');
+assert.deepEqual(
+  pickContractNavQuery(
+    { analysis_panel: JSON.stringify({ project_id: [7] }), analysis_periods: JSON.stringify({ report_date: ['last_month'] }) },
+    analysisCarrierSwitch.patch,
+  ),
+  {
+    analysis_panel: JSON.stringify({ project_id: [7] }),
+    analysis_periods: JSON.stringify({ report_date: ['last_month'] }),
+    view_mode: 'graph',
+  },
+);
 
 const malformedActionQuery = normalizeEmbeddedSceneQuery({
   menu_id: '379&action_id=506&view_mode=tree',

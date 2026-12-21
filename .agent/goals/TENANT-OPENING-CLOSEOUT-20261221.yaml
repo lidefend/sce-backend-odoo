@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: TENANT-OPENING-CLOSEOUT-20261221
   title: 从平台登记到新客户首笔业务
-  status: active
+  status: completed
   baseline_sha: 1f2b6c2ee56142129901e9f9afb47db083b0a83f
   kind: platform_tenant_opening
   acceptance:
@@ -13,3 +13,7 @@ goal:
   exclusions:
     - Practice、Demo 和生产客户运行态
     - 真实客户历史数据迁移
+  completion:
+    mainline: PR #1313 squash-merged as f5f091ecb2502765243681cd7bfafd5e255a24bd from exact head 8f6eda8898a2772f04be67f81aa484c52729553a against base 440b86b4ddaf47bd387a3adfd5b09e658a82b919; all required checks passed.
+    deployment: not_run
+    user_acceptance: historical isolated two-tenant acceptance retained; this remediation round did not rebuild tenant environments.

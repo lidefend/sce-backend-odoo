@@ -61,6 +61,7 @@ type ExecuteLoadMainPhaseOptions = {
   buildLoadSuccessDynamicInput: (input: Dict) => Dict;
   buildLoadSuccessPhaseInput: (input: Dict) => Dict;
   captureListReadScope?: (payload: Dict, generation: number) => void;
+  loadAnalysis?: (contract: unknown, viewType: 'pivot' | 'graph', generation: number) => Promise<void>;
 };
 
 export function useActionViewLoadMainPhaseRuntime() {
@@ -82,6 +83,11 @@ export function useActionViewLoadMainPhaseRuntime() {
 
       const currentState = options.resolveLoadDynamicState?.() || {};
       const requestViewMode = currentState.viewMode ?? options.viewMode;
+      if (requestViewMode === 'pivot' || requestViewMode === 'graph') {
+        if (!options.loadAnalysis) throw new Error('ANALYSIS_RUNTIME_UNAVAILABLE');
+        await options.loadAnalysis(preflightPhaseResult.contract, requestViewMode, options.loadGeneration);
+        return { stopped: !options.isLoadCurrent(options.loadGeneration) };
+      }
       const requestSearchTerm = currentState.searchTerm ?? options.searchTerm;
       const requestSortLabel = currentState.sortLabel ?? options.sortLabel;
       const requestActiveGroupByField = currentState.activeGroupByField ?? options.activeGroupByField;

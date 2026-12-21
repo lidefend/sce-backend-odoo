@@ -34,7 +34,8 @@
     <div class="native-search">
       <div class="native-searchbox">
         <ScButton
-          v-if="activeFilterChip"
+          v-for="chip in activeFilterChips"
+          :key="`active-filter-${chip.key}`"
           class="search-facet"
           appearance="toolbar-chip"
           type="button"
@@ -42,9 +43,9 @@
           size="small"
           aria-pressed="true"
           :disabled="loading"
-          @click="$emit('clear-filter')"
+          @click="$emit('clear-filter', chip.key)"
         >
-          <span :title="activeFilterChip.label">{{ activeFilterChip.label }}</span>
+          <span :title="chip.label">{{ chip.label }}</span>
           <span class="facet-remove">{{ clearSymbol }}</span>
         </ScButton>
         <ScButton
@@ -165,12 +166,12 @@
               appearance="menu-item"
               variant="ghost"
               size="small"
-              :class="{ selected: activeFilterKey === chip.key }"
-              :aria-pressed="activeFilterKey === chip.key"
+              :class="{ selected: selectedFilterKeys.includes(chip.key) }"
+              :aria-pressed="selectedFilterKeys.includes(chip.key)"
               :disabled="loading"
               @click="selectFilter(chip.key)"
             >
-              <span class="menu-check">{{ activeFilterKey === chip.key ? selectedSymbol : '' }}</span>
+              <span class="menu-check">{{ selectedFilterKeys.includes(chip.key) ? selectedSymbol : '' }}</span>
               <span>{{ chip.label }}</span>
             </ScButton>
             <p v-if="!allFilterChips.length" class="search-menu-empty">{{ uiLabel('empty_filters', '暂无筛选') }}</p>
@@ -434,6 +435,7 @@ const props = defineProps<{
   filterPrimary: Array<{ key: string; label: string }>;
   filterOverflow: Array<{ key: string; label: string }>;
   activeFilterKey: string;
+  activeFilterKeys?: string[];
   showSavedFilter: boolean;
   savedFilterLabel: string;
   savedFilterPrimary: Array<{ key: string; label: string; isDefault?: boolean; isShared?: boolean; deleteAction?: SavedSearchDeleteAction | null }>;
@@ -478,7 +480,7 @@ const emit = defineEmits<{
   'search-submit': [];
   'clear-search': [];
   filter: [key: string];
-  'clear-filter': [];
+  'clear-filter': [key?: string];
   'saved-filter': [key: string];
   'clear-saved-filter': [];
   sort: [value: string];
@@ -580,9 +582,8 @@ const customFilterInputType = computed(() => {
 const canApplyCustomFilter = computed(() =>
   Boolean(activeCustomFilterField.value && customFilterOperator.value && String(customFilterValue.value).trim()),
 );
-const activeFilterChip = computed<SearchChip | null>(() =>
-  allFilterChips.value.find((chip) => chip.key === props.activeFilterKey) || null,
-);
+const selectedFilterKeys = computed(() => props.activeFilterKeys ?? (props.activeFilterKey ? [props.activeFilterKey] : []));
+const activeFilterChips = computed(() => allFilterChips.value.filter((chip) => selectedFilterKeys.value.includes(chip.key)));
 const activeSavedFilterChip = computed<SearchChip | null>(() =>
   allSavedFilterChips.value.find((chip) => chip.key === props.activeSavedFilterKey) || null,
 );
@@ -612,7 +613,7 @@ const hasSearchMenu = computed(() =>
   || showSavedFilterColumn.value,
 );
 const hasStructuredConditions = computed(() => Boolean(
-  props.activeFilterKey
+  selectedFilterKeys.value.length
   || props.activeSavedFilterKey
   || props.activeCustomFilterLabel
   || props.activeGroupKey,
