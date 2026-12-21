@@ -242,10 +242,27 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Verify the integrated #1319 candidate against the #1271 main baseline, including native workflow and the planned native analysis scope, before independent review.",
+  "integration": {
+    "pull_request": 1319,
+    "candidate_head": "f65da4d0b5a0e5685239fe3b8f611bb23a3a4e24",
+    "merge_commit": "4a8f26162f6bc6f112ab3c493942685d339b7220",
+    "candidate_tree": "990f3e914e05153c84a82260e11965bfb46e45f5",
+    "merge_tree": "990f3e914e05153c84a82260e11965bfb46e45f5",
+    "tree_match": true,
+    "merged_at": "2026-12-21T13:53:01Z",
+    "mainline_contains_merge": true,
+    "archive_record": "docs/ops/iterations/unified_task_archive_20261221.md"
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1319 as 4a8f26162f6bc6f112ab3c493942685d339b7220; candidate and merge trees both equal 990f3e914e05153c84a82260e11965bfb46e45f5",
+    "deployment": "not_run",
+    "user_acceptance": "not_run"
+  },
+  "next_exact_step": "Completed via PR #1319 on main. Do not resume this topic; deployment and product acceptance remain separate work.",
   "id": "WORKFLOW-NATIVE-03",
   "branch": "refactor/workflow-native-03",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/WORKFLOW-NATIVE-03.yaml",
   "record": "docs/ops/iterations/workflow_native_03.md"
 }

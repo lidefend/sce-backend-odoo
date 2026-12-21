@@ -2,8 +2,8 @@ schema_version: 1
 goal:
   id: NATIVE-ACTION-AUTHORITY-01
   title: 原生动作事实统一
-  status: active
-  execution_status: implementation
+  status: completed
+  execution_status: completed
   implementation_authorized: true
   formal_product_layer: P0
   layer_target: native action authority and contract projection
@@ -17,5 +17,17 @@ goal:
   exclusions:
     - Tenant opening and enterprise initialization worktrees
     - Deployment, product roles, ACL edits and additional ORM selectors
+  completion:
+    batch: passed
+    mainline: merged
+    pull_request: 1315
+    reviewed_head: f6af04cc901ec3179e4b1b8ef21e9a1936dbf930
+    merge_commit: 0a95c3ec53ec42b0462f0b433f918dd74b8ff571
+    reviewed_tree: 21d2a29e4a4aa0e29879a67ccde8715bf16a65eb
+    merge_tree: 21d2a29e4a4aa0e29879a67ccde8715bf16a65eb
+    tree_match: true
+    archive_record: docs/ops/iterations/unified_task_archive_20261221.md
+    deployment: not_run
+    user_acceptance: not_run
   run: .agent/runs/NATIVE-ACTION-AUTHORITY-01/run.json
   record: docs/ops/iterations/native_action_authority_01.md

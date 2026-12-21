@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: WORKFLOW-NATIVE-02
   title: Deliver the workbench lifecycle from its native model and form
-  status: active
+  status: completed
   formal_product_layer: P1
   layer_target: P1 workbench lifecycle and P0 consumption of final write authority.
   module:
@@ -28,3 +28,17 @@ goal:
     - Native ActionContract and StatusContract match the active buttons and save authority in all four states.
     - Workbench records no longer receive workflow or approval projections.
   rollback: Revert this migration commit to restore the workbench Profile and prior save reconciliation.
+  completion:
+    batch: passed
+    mainline: merged
+    pull_request: 1318
+    reviewed_head: 55ea8c899b0ede6c8e5067e6e299d26fedd26ddb
+    merge_commit: c9725348db04375e9a2c18dabf64b556b3ae31e4
+    reviewed_tree: f48152f0c09f7500840406b691c19eeea5d6bb05
+    merge_tree: f48152f0c09f7500840406b691c19eeea5d6bb05
+    tree_match: true
+    archive_record: docs/ops/iterations/unified_task_archive_20261221.md
+    deployment: not_run
+    user_acceptance: not_run
+  run: .agent/runs/WORKFLOW-NATIVE-02/run.json
+  record: docs/ops/iterations/workflow_native_02.md

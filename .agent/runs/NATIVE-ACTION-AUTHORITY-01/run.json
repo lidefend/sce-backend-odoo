@@ -126,10 +126,27 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify the simplified native action authority against the previous access behavior and existing product-fact and PR gates.",
+  "integration": {
+    "pull_request": 1315,
+    "candidate_head": "f6af04cc901ec3179e4b1b8ef21e9a1936dbf930",
+    "merge_commit": "0a95c3ec53ec42b0462f0b433f918dd74b8ff571",
+    "candidate_tree": "21d2a29e4a4aa0e29879a67ccde8715bf16a65eb",
+    "merge_tree": "21d2a29e4a4aa0e29879a67ccde8715bf16a65eb",
+    "tree_match": true,
+    "merged_at": "2026-12-21T05:24:42Z",
+    "mainline_contains_merge": true,
+    "archive_record": "docs/ops/iterations/unified_task_archive_20261221.md"
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1315 as 0a95c3ec53ec42b0462f0b433f918dd74b8ff571; candidate and merge trees both equal 21d2a29e4a4aa0e29879a67ccde8715bf16a65eb",
+    "deployment": "not_run",
+    "user_acceptance": "not_run"
+  },
+  "next_exact_step": "Completed via PR #1315 on main. Do not resume this topic; deployment and product acceptance remain separate work.",
   "id": "NATIVE-ACTION-AUTHORITY-01",
   "branch": "refactor/native-action-authority-01",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/NATIVE-ACTION-AUTHORITY-01.yaml",
   "record": "docs/ops/iterations/native_action_authority_01.md"
 }

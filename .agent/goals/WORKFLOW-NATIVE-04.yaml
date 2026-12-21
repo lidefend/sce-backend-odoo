@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: WORKFLOW-NATIVE-04
   title: Retire the shared lifecycle Profile template
-  status: active
+  status: completed
   formal_product_layer: P1
   layer_target: P1 model and effective native view ownership for cockpit, office and payroll.
   module:
@@ -26,3 +26,21 @@ goal:
     - Payroll approval roles and salary payment aggregation retain their guards.
     - The obsolete shared Profile template has no consumers.
   rollback: Revert this migration commit to restore the three former Profile entries.
+  completion:
+    batch: passed
+    mainline: absorbed_by_pr
+    source_branch: refactor/workflow-native-04
+    source_head: dd4ed3ab9206b77597a27494097a970711285df5
+    pull_request: 1319
+    integrated_head: f65da4d0b5a0e5685239fe3b8f611bb23a3a4e24
+    merge_commit: 4a8f26162f6bc6f112ab3c493942685d339b7220
+    merge_tree: 990f3e914e05153c84a82260e11965bfb46e45f5
+    equivalent_commits:
+      - 88e7d79c156fb7e230a6d0801325a1b28bf03251
+      - fe1bc696426385e894ef5a75f6069d33f6751d77
+      - 9034c58eae7cd135b3f3f27918a4f7c4b0a584e0
+    archive_record: docs/ops/iterations/unified_task_archive_20261221.md
+    deployment: not_run
+    user_acceptance: not_run
+  run: .agent/runs/WORKFLOW-NATIVE-04/run.json
+  record: docs/ops/iterations/workflow_native_04.md
