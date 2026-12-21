@@ -243,7 +243,7 @@
                                     <field name="returned_qty"/>
                                     <field name="damage_qty"/>
                                     <field name="currency_id" invisible="1"/>
-                                    <field name="note" readonly="not sc_approval_form_editable"/>
+                                    <field name="note" readonly="not parent.sc_approval_form_editable"/>
                                 </tree>
                             </field>
                         </page>

@@ -754,7 +754,7 @@
                                     <field name="amount"/>
                                     <field name="tax_rate"/>
                                     <field name="selected"/>
-                                    <field name="note" readonly="not sc_approval_form_editable"/>
+                                    <field name="note" readonly="not parent.sc_approval_form_editable"/>
                                     <field name="sc_has_system_default"/>
                                 </tree>
                             </field>
