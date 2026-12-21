@@ -13,9 +13,9 @@ The formal release line is declared as `v2.0.0` in
 `docs/ops/versioning.md`. The prior `1.0.0-rc.20` version is already tagged
 and released from an older commit and cannot be reused for current main.
 
-The version comparison test now uses `2.0.0-rc.2` as a compatible prerelease
-fixture so the current release declaration appears only in `VERSION` and the
-single registered current runtime observation.
+The version comparison test now uses the next compatible prerelease value as
+its fixture so the current release declaration appears only in `VERSION` and
+the single registered current runtime observation.
 
 ## Verification boundary
 
