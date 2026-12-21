@@ -91,16 +91,7 @@ export function resolveWorkflowActionAvailability(
 ): WorkflowActionAvailability {
   const actionKey = text(identity.actionKey);
   const methodName = text(identity.methodName);
-  const backendIdentity = text(identity.backendIdentity);
-  if (!actionKey && !methodName && !backendIdentity) return { kind: 'unmanaged' };
-  function matches(row: InspectedWorkflowRow): boolean {
-    if (row.row.nativeOccurrence === true) {
-      const occurrence = text(row.row.backendIdentity);
-      return Boolean(occurrence) && (!methodName || !row.method || row.method === methodName)
-        && (backendIdentity === occurrence || (!backendIdentity && actionKey === occurrence));
-    }
-    return rowMatchesIdentity(row, actionKey, methodName);
-  }
+  if (!actionKey && !methodName) return { kind: 'unmanaged' };
   const hasCatalog = hasOwn(workflow, 'actions');
   if (hasCatalog && !Array.isArray(workflow.actions)) return invalidAvailability();
   const catalog = hasCatalog
@@ -108,7 +99,7 @@ export function resolveWorkflowActionAvailability(
     : [];
   if (catalog.some((row) => !row || row.issue)) return invalidAvailability();
   const declarations = catalog.filter((row): row is InspectedWorkflowRow => Boolean(row))
-    .filter(matches);
+    .filter((row) => rowMatchesIdentity(row, actionKey, methodName));
   if (declarations.length > 1) {
     return { kind: 'error', reasonCode: 'WORKFLOW_ACTION_IDENTITY_AMBIGUOUS', message: '流程操作身份不唯一' };
   }
@@ -121,7 +112,7 @@ export function resolveWorkflowActionAvailability(
   const matchingRows = workflow.availableActions
     .map((value, index) => inspectWorkflowRow(value, index))
     .filter((row): row is InspectedWorkflowRow => Boolean(row))
-    .filter(matches);
+    .filter((row) => rowMatchesIdentity(row, actionKey, methodName));
   if (!matchingRows.length) {
     return declarations.length > 0
       ? {

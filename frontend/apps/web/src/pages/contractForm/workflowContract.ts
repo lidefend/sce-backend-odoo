@@ -31,7 +31,6 @@ export function normalizeWorkflowActionRows(
   modelName: string,
 ): Array<Record<string, unknown>> {
   return workflowActionRows(workflow)
-    .filter((row) => row.nativeOccurrence !== true)
     .map((row) => {
       const target = parseMaybeJsonRecord(row.target);
       const method = String(row.method || target.method || '').trim();

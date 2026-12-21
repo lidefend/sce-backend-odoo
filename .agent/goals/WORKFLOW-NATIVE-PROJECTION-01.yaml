@@ -9,7 +9,6 @@ goal:
   module:
     - smart_core
     - smart_construction_core
-    - frontend/apps/web
   standard_vs_user_specific: platform_delivery_standard
   objective: Reuse final Odoo-view action occurrences and evaluated status for native workflow delivery while preserving existing workflow-only and approval behavior during migration.
   product_result: A native action keeps its actual view occurrence identity and does not require a profile entry to participate in the delivered form contract.
@@ -20,7 +19,7 @@ goal:
   blast_radius:
     behavior:
       - Workflow delivery consumes delivered native form action and status facts.
-      - Completed workbench items cannot be reset to draft.
+      - Completed workbench items cannot leave the completed state.
     exclusions:
       - Automatic migration of unresolved state and approval policy conflicts.
       - Legacy runtime activation and browser matrix expansion.
@@ -28,4 +27,4 @@ goal:
     - Two native occurrences bound to one method retain distinct visibility and execution identities.
     - Ordinary native buttons participate without a new model profile or action registration.
     - Prior workflow gates and parameterized operations retain their authority while being migrated.
-  rollback: Revert the form projection and workbench reset guard together.
+  rollback: Revert the form projection and workbench state guard together.

@@ -4274,22 +4274,6 @@ assert.equal(resolveWorkflowActionAvailability({ availableActions: [{ key: 'subm
 assert.equal(resolveWorkflowActionAvailability({ availableActions: [{ key: 'submit', method: 'action_submit', target: { method: 'different_method' }, enabled: true }] }, submitIdentity).kind, 'error');
 assert.equal(resolveWorkflowActionAvailability({ actions: [], availableActions: [{ key: 'submit', method: 'action_submit', enabled: true }] }, submitIdentity).kind, 'error');
 assert.equal(resolveWorkflowActionAvailability({ ...declaredPause, availableActions: [{ key: 'pause', method: 'transition_42', enabled: true }] }, { methodName: 'transition_42' }).enabled, true);
-const nativeOccurrences = [
-  { key: 'native:first', method: 'ordinary', backendIdentity: 'native:first', nativeOccurrence: true },
-  { key: 'native:second', method: 'ordinary', backendIdentity: 'native:second', nativeOccurrence: true },
-];
-const projectedNativeWorkflow = {
-  actions: nativeOccurrences,
-  availableActions: nativeOccurrences.map((row, index) => ({ ...row, enabled: index === 0 })),
-};
-assert.equal(resolveWorkflowActionAvailability(projectedNativeWorkflow,
-  { methodName: 'ordinary', backendIdentity: 'native:first' }).enabled, true);
-assert.equal(resolveWorkflowActionAvailability(projectedNativeWorkflow,
-  { methodName: 'ordinary', backendIdentity: 'native:second' }).enabled, false);
-assert.equal(resolveWorkflowActionAvailability(projectedNativeWorkflow,
-  { methodName: 'ordinary', backendIdentity: 'native:other' }).kind, 'unmanaged');
-assert.deepEqual(normalizeWorkflowActionRows(projectedNativeWorkflow, 'demo.record'), [],
-  'projected workflow action references are already rendered by the native action contract');
 const saveDraftWorkflow = {
   actions: [{ key: 'save_draft', method: null, kind: 'save', intent: 'data.write' }],
   availableActions: [{

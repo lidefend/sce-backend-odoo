@@ -96,10 +96,34 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
-        completed_item = self.env["sc.workbench.item"].new({"state": "done"})
-        with self.assertRaisesRegex(UserError, "已完成的工作台事项不能重置为草稿"):
-            completed_item.action_reset_draft()
-        self.assertEqual(completed_item.state, "done")
+        with self.env.cr.savepoint():
+            item = self.env["sc.workbench.item"].create({
+                "name": "工作台事项生命周期验证",
+                "fact_type": "my_todo",
+            })
+            for transition, expected in (
+                (item.action_submit, "in_progress"),
+                (item.action_reset_draft, "draft"),
+                (item.action_cancel, "cancel"),
+                (item.action_reset_draft, "draft"),
+                (item.action_submit, "in_progress"),
+                (item.action_done, "done"),
+            ):
+                transition()
+                item.invalidate_recordset(["state"])
+                self.assertEqual(item.state, expected)
+            for transition in (
+                item.action_reset_draft,
+                item.action_cancel,
+                item.action_submit,
+                lambda: item.write({"state": "draft"}),
+            ):
+                with self.subTest(transition=transition), self.assertRaisesRegex(
+                    UserError, "已完成的工作台事项不能变更状态"
+                ), self.env.cr.savepoint():
+                    transition()
+                item.invalidate_recordset(["state"])
+                self.assertEqual(item.state, "done")
 
         configuration_scope = json.loads(
             os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"

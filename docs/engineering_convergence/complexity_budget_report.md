@@ -17,11 +17,11 @@ Generated from repository source files. This report is informational during the 
 | 7939 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7920 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7446 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 7290 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7382 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 5026 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 5027 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4887 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4647 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4602 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
@@ -84,7 +84,7 @@ Generated from repository source files. This report is informational during the 
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
-| 1738 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 1762 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1734 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1731 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
@@ -177,10 +177,10 @@ Generated from repository source files. This report is informational during the 
 | 1181 | JavaScript source | `scripts/verify/local_dev_workspace_feedback.mjs` |
 | 1171 | Python source | `scripts/verify/lowcode_config_boundary_guard.py` |
 | 1166 | Vue source | `frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue` |
-| 1165 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1163 | Python source | `addons/smart_core/tests/test_release_operator_surface_copy_backend.py` |
-| 1159 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
+| 1160 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
+| 1151 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
@@ -235,7 +235,7 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
-| 937 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
+| 934 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 930 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 929 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 923 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
@@ -319,11 +319,11 @@ Generated from repository source files. This report is informational during the 
 | 7939 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7920 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7446 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 7290 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7382 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 5026 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 5027 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4887 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4647 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4602 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
@@ -386,7 +386,7 @@ Generated from repository source files. This report is informational during the 
 | 1770 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | split_plan_required | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
-| 1738 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 1762 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1734 | split_plan_required | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1731 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | split_plan_required | Python source | `scripts/verify/system_performance_baseline.py` |

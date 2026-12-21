@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "f6af04cc901ec3179e4b1b8ef21e9a1936dbf930",
+  "baseline_sha": "0a95c3ec53ec42b0462f0b433f918dd74b8ff571",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/WORKFLOW-NATIVE-PROJECTION-01.yaml",
@@ -12,11 +12,15 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "docs/ops/iterations/workflow_native_projection_01.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/core/native_action_permission.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/models/workflow_contract.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
     "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
     "frontend/apps/web/src/app/contracts/v2/workflowActionAvailability.ts",
     "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
-    "frontend/apps/web/src/pages/contractForm/workflowContract.ts",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "frontend/apps/web/src/pages/contractForm/workflowContract.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -31,25 +35,24 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "The isolated Draft depends on PR1315. Main-target CI applies after retargeting; use the exact local affected checks before that."
+      "reason": "Verify the exact Draft head against the four required main-target checks after PR 1315 merged."
     },
     "scheduled_release": {
       "status": "excluded",
       "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
-      "reason": "This is a disposable local-test environment repair and does not claim release qualification."
+      "reason": "The change is a contract projection and workbench lifecycle correction without a release transition."
     }
   },
   "channel_handoff": {
     "backend_to_frontend": {
       "mode": "same_run_backend_receipt",
       "require_for_shared_contract_targets": true,
-      "reason": "The change affects only the isolated backend test container resources."
-    },
-    "reason": "Shared P0 backend contract behavior and the native frontend occurrence consumer."
+      "reason": "The final workflow references use the existing delivered Action and Status facts. The existing frontend contract remains the consumer."
+    }
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Project resolved native occurrences and validate the workbench pilot, preserving remaining profile behavior.",
+  "next_exact_step": "Validate final workflow references and the persisted workbench lifecycle, then submit the exact Draft head for independent review.",
   "id": "WORKFLOW-NATIVE-PROJECTION-01",
   "branch": "refactor/workflow-native-projection-01",
   "status": "active",

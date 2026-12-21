@@ -750,10 +750,7 @@ function presentAction(
     methodName: text(button.name || button.method),
     backendIdentity: action.backendIdentity,
   });
-  // The projected native workflow row mirrors the Action and Status facts.
-  // On a live form those same facts already follow the current modifier values.
-  const nativeOccurrence = availability.kind === 'managed' && availability.row?.nativeOccurrence === true;
-  const settled = nativeOccurrence || (!presented.enabled && !['', 'OK', 'ACTION_NOT_ALLOWED'].includes(presented.reasonCode)) || availability.kind === 'unmanaged' || (availability.kind === 'managed' && availability.enabled)
+  const settled = (!presented.enabled && !['', 'OK', 'ACTION_NOT_ALLOWED'].includes(presented.reasonCode)) || availability.kind === 'unmanaged' || (availability.kind === 'managed' && availability.enabled)
     ? presented
     : {
       ...presented,
