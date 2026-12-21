@@ -10,7 +10,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 PROXY_PATH = "addons/smart_core/core/native_operation_proxy.py"
-SPECIALIZED_DATA_INTENTS = frozenset({"api.data.import"})
+SPECIALIZED_DATA_INTENTS = frozenset({"api.data.aggregate", "api.data.import"})
 
 
 def nested_handler_call_errors(tree: ast.Module) -> list[str]:
