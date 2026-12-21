@@ -40,7 +40,6 @@ import { resolveContractV2ModifierValues } from '../contracts/v2/store';
 import { evaluateNativeModifierValue } from '../modifierEngine';
 import { resolveContractSemanticComponent } from './professionalComponentRegistry';
 import { NODE_COMPONENT_REGISTRY } from './semantic_registry.generated';
-import { resolveWorkflowActionAvailability } from '../contracts/v2/workflowActionAvailability';
 import { declaredActionAuthorityDenial } from '../contracts/v2/actionRuleAuthority';
 import { contractGapError, requireDeclaredText } from '../contract/contractGap';
 
@@ -682,7 +681,6 @@ function presentAction(
   mode: CanonicalFormRenderMode,
   identityUnique: boolean,
   values: ContractV2Dictionary,
-  workflowContract: ContractV2Dictionary,
   stateDerivedStatus: boolean,
   recordPersisted: boolean | undefined,
   wizardCreateMode: boolean,
@@ -744,22 +742,7 @@ function presentAction(
     safety: Object.freeze({ ...(action.actionSafety || {}) }),
     actionRef: action,
   };
-  const button = asDict(action.button);
-  const availability = resolveWorkflowActionAvailability(workflowContract, {
-    actionKey: action.actionKey,
-    methodName: text(button.name || button.method),
-    backendIdentity: action.backendIdentity,
-  });
-  const settled = (!presented.enabled && !['', 'OK', 'ACTION_NOT_ALLOWED'].includes(presented.reasonCode)) || availability.kind === 'unmanaged' || (availability.kind === 'managed' && availability.enabled)
-    ? presented
-    : {
-      ...presented,
-      enabled: false,
-      reasonCode: availability.reasonCode || 'WORKFLOW_ACTION_NOT_AVAILABLE',
-      reasonMessage: availability.kind === 'managed' && availability.row
-        ? availability.message
-        : '',
-    };
+  const settled = presented;
   if (!settled.reasonMessage) delete settled.reasonMessage;
   // A declared record action cannot run before the record exists.  Presenting it
   // as enabled would promise an action no adapter can execute yet, so it stays
@@ -838,7 +821,6 @@ export function presentContractV2Form(
       actionIdentityCounts.get(text(action.backendIdentity)) === 1
         && actionIdCounts.get(text(action.actionId)) === 1,
       runtimeValuesMerged,
-      snapshot.workflowContract || {},
       stateDerivedStatus,
       recordPersisted,
       wizardCreateMode,

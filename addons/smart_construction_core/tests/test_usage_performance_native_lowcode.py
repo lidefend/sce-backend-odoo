@@ -1296,7 +1296,6 @@ class TestUsagePerformanceNativeLowcode(BusinessTransactionCase):
         and the declared `state_actions` are therefore compared to the model's own
         precondition, and the declared action is then actually run.
         """
-        service = self.env["sc.workflow.contract.service"]
         project = self.test_project
         self.assertTrue(project, "the governed database must carry a project")
 
@@ -1338,22 +1337,12 @@ class TestUsagePerformanceNativeLowcode(BusinessTransactionCase):
                 self.assertEqual(len(buttons), 1, "the 退回草稿 button is declared once")
                 self.assertEqual(buttons[0].get("invisible"), "state != 'cancel'")
 
-            with self.subTest(model=record._name, surface="contract"):
+            with self.subTest(model=record._name, surface="model"):
                 submit()
-                record.invalidate_recordset()
-                rows = {row["key"]: row for row in service.describe_record(record)["availableActions"]}
-                self.assertNotIn(
-                    "reopen", rows,
-                    "已提交/已登记 may not declare the action the model refuses",
-                )
+                with self.assertRaises(UserError), self.env.cr.savepoint():
+                    record.action_reset_draft()
                 cancel()
-                record.invalidate_recordset()
                 self.assertEqual(record.state, "cancel")
-                rows = {row["key"]: row for row in service.describe_record(record)["availableActions"]}
-                self.assertIn("reopen", rows, "已取消 must declare the only legal return")
-                self.assertTrue(rows["reopen"]["enabled"], "the declared action must be enabled")
-                self.assertEqual(rows["reopen"]["method"], "action_reset_draft")
-                # Declared, and actually runnable: the same record goes back.
                 record.action_reset_draft()
                 self.assertEqual(record.state, "draft")
 

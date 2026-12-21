@@ -60,15 +60,9 @@ import { normalizeContractFieldValue } from '../src/pages/contractForm/valueUtil
 import { relationCreateMode } from '../src/pages/contractForm/relationDescriptor';
 import { resolveContractFormExitPresentation } from '../src/pages/contractForm/contractFormExitPresentation';
 import {
-  resolveWorkflowActionAvailability,
-  workflowActionRowForMethod,
-} from '../src/app/contracts/v2/workflowActionAvailability';
-import {
   normalizeNativeFormStatusbar,
-  normalizeWorkflowActionRows,
-  normalizeWorkflowPhaseStatusbar,
   selectNativeStatusbarOccurrence,
-} from '../src/pages/contractForm/workflowContract';
+} from '../src/pages/contractForm/nativeStatusbar';
 import {
   buildContractFormActions,
   resolveContractActionForNativeOccurrence,
@@ -573,157 +567,6 @@ assert.deepEqual(
   },
   'the normalized base fixture must expose complete canonical field semantics',
 );
-
-// The page used to carry its own `applyWorkflowAvailability` / `shouldShowWorkflowAction`
-// pair beside the presenter's decision.  No consumer ever read them, and the visibility
-// helper answered `true` for a known transition whenever `availableActions` was present
-// but unreadable, so a carrier it could not parse still produced a workflow control.
-// The authority is `resolveWorkflowActionAvailability`, asserted here directly and,
-// end to end, through `presentContractV2Form` below.
-const submitIdentity = { actionKey: 'action_submit', methodName: 'action_submit' };
-const duplicateWorkflowRows = {
-  availableActions: [
-    { key: 'submit', method: 'action_submit', enabled: true },
-    { key: 'submit-alternate', method: 'action_submit', enabled: true },
-  ],
-};
-assert.equal(
-  workflowActionRowForMethod(duplicateWorkflowRows, 'action_submit'),
-  null,
-  'multiple rows claiming one executable method must fail closed instead of selecting the first row',
-);
-assert.equal(
-  resolveWorkflowActionAvailability(
-    { availableActions: [{ key: 'submit', method: 'action_submit', enabled: 'yes' }] },
-    submitIdentity,
-  ).kind,
-  'error',
-  'a non-boolean enabled value must not grant executable authority',
-);
-assert.equal(
-  normalizeWorkflowActionRows({
-    availableActions: [{ key: 'submit', method: 'action_submit', enabled: 'yes' }],
-  }, 'x.document').length,
-  0,
-  'invalid workflow rows must not be projected into executable contract actions',
-);
-assert.equal(
-  resolveWorkflowActionAvailability(
-    { availableActions: [{ key: 'submit', method: 'action_submit', target: [], enabled: true }] },
-    submitIdentity,
-  ).kind,
-  'error',
-  'a malformed row that claims the requested action must fail that action closed',
-);
-assert.equal(
-  resolveWorkflowActionAvailability(
-    { availableActions: [{ key: 'submit', method: 'action_submit', enabled: false, reason_code: 'WAIT' }] },
-    submitIdentity,
-  ).enabled,
-  false,
-  'a valid disabled row must retain the existing fail-closed behavior',
-);
-assert.equal(
-  resolveWorkflowActionAvailability(
-    {
-      availableActions: [
-        'isolated malformed row',
-        { key: 'submit', method: 'action_submit', enabled: true },
-      ],
-    },
-    submitIdentity,
-  ).enabled,
-  true,
-  'an unidentifiable malformed row must not disable an unrelated valid action',
-);
-assert.equal(
-  resolveWorkflowActionAvailability(
-    { availableActions: ['isolated malformed row'] },
-    { actionKey: 'action_preview', methodName: 'action_preview' },
-  ).kind,
-  'unmanaged',
-  'an unrelated non-workflow action must remain outside workflow authority',
-);
-assert.equal(
-  resolveWorkflowActionAvailability(
-    { actions: [{ key: 'reactivate', method: 'action_reopen' }], availableActions: [] },
-    { actionKey: 'reactivate', methodName: 'action_reopen' },
-  ).enabled,
-  false,
-  'a declared managed transition must fail closed when the contract serves no row for it',
-);
-
-// The deleted visibility helper answered `true` here: a known transition over a carrier
-// it could not read still rendered a control.  The single authority reports an error,
-// without inferring authority from a method-name registry.
-assert.equal(
-  resolveWorkflowActionAvailability({ availableActions: 'unreadable' }, submitIdentity).kind,
-  'error',
-  'a known transition over an unreadable carrier must never resolve to an allowed action',
-);
-assert.equal(
-  resolveWorkflowActionAvailability(
-    { availableActions: 'unreadable' },
-    { methodName: 'action_not_a_registered_transition' },
-  ).kind,
-  'error',
-  'unreadable workflow authority must fail closed without guessing method names',
-);
-
-const legalSameLabelRows = {
-  availableActions: [
-    { key: 'submit', label: 'Continue', method: 'action_submit', enabled: true },
-    { key: 'approve', label: 'Continue', method: 'action_approve', enabled: true },
-  ],
-};
-assert.equal(workflowActionRowForMethod(legalSameLabelRows, 'action_submit')?.key, 'submit');
-assert.equal(
-  workflowActionRowForMethod(legalSameLabelRows, 'action_approve')?.key,
-  'approve',
-  'the same display label on distinct action identities must remain legal',
-);
-
-const unrelatedMalformedClaim = {
-  availableActions: [
-    { key: 'approve', target: [], enabled: true },
-    { key: 'submit', method: 'action_submit', enabled: true },
-  ],
-};
-assert.equal(
-  resolveWorkflowActionAvailability(unrelatedMalformedClaim, submitIdentity).enabled,
-  true,
-  'a malformed row claimed by a different action must remain isolated',
-);
-
-const malformedCarrierSnapshot = snapshot();
-malformedCarrierSnapshot.actionContract.actionRuleList[0].button = {
-  type: 'object', name: 'action_submit',
-};
-malformedCarrierSnapshot.workflowContract = { availableActions: { submit: true } };
-assert.equal(
-  presentContractV2Form(
-    createContractV2Store(decodeContractV2Snapshot(malformedCarrierSnapshot)),
-    'edit',
-  ).actionBar[0].enabled,
-  false,
-  'a malformed authoritative carrier must not leave a known transition executable',
-);
-
-const canonicalDuplicateWorkflowSnapshot = snapshot();
-canonicalDuplicateWorkflowSnapshot.actionContract.actionRuleList[0].button = {
-  type: 'object', name: 'action_submit',
-};
-canonicalDuplicateWorkflowSnapshot.workflowContract = duplicateWorkflowRows;
-const canonicalDuplicateWorkflowAction = presentContractV2Form(
-  createContractV2Store(decodeContractV2Snapshot(canonicalDuplicateWorkflowSnapshot)),
-  'edit',
-).actionBar[0];
-assert.equal(
-  canonicalDuplicateWorkflowAction.enabled,
-  false,
-  'canonical form actions must consume the workflow authority decision before becoming executable',
-);
-assert.equal(canonicalDuplicateWorkflowAction.reasonCode, 'WORKFLOW_ACTION_IDENTITY_AMBIGUOUS');
 
 const nativeMonetarySnapshot = snapshot();
 nativeMonetarySnapshot.layoutContract.containerTree[0].children.push({
@@ -4264,60 +4107,19 @@ assert.equal(buildCanonicalNativeFormBridge(emptySectionModel).primaryNodes[0].v
 console.log('[canonical_form_presenter] readonly empty/populated section and navigation: 10 cases passed');
 
 // Complete declarations govern arbitrary business methods without name inference.
-const declaredPause = { actions: [{ key: 'pause', method: 'transition_42' }], availableActions: [] };
-assert.equal(resolveWorkflowActionAvailability(declaredPause, { methodName: 'transition_42' }).enabled, false);
-assert.equal(resolveWorkflowActionAvailability(declaredPause, { methodName: 'action_submit' }).kind, 'unmanaged');
-assert.equal(resolveWorkflowActionAvailability({ actions: declaredPause.actions }, { methodName: 'transition_42' }).kind, 'error');
-assert.equal(resolveWorkflowActionAvailability({ ...declaredPause, actions: 'broken' }, { methodName: 'transition_42' }).kind, 'error');
-assert.equal(resolveWorkflowActionAvailability({ ...declaredPause, actions: [...declaredPause.actions, ...declaredPause.actions] }, { methodName: 'transition_42' }).reasonCode, 'WORKFLOW_ACTION_IDENTITY_AMBIGUOUS');
-assert.equal(resolveWorkflowActionAvailability({ availableActions: [{ key: 'submit', method: 'different_method', enabled: true }] }, { actionKey: 'submit', methodName: 'action_submit' }).kind, 'unmanaged');
-assert.equal(resolveWorkflowActionAvailability({ availableActions: [{ key: 'submit', method: 'action_submit', target: { method: 'different_method' }, enabled: true }] }, submitIdentity).kind, 'error');
-assert.equal(resolveWorkflowActionAvailability({ actions: [], availableActions: [{ key: 'submit', method: 'action_submit', enabled: true }] }, submitIdentity).kind, 'error');
-assert.equal(resolveWorkflowActionAvailability({ ...declaredPause, availableActions: [{ key: 'pause', method: 'transition_42', enabled: true }] }, { methodName: 'transition_42' }).enabled, true);
-const saveDraftWorkflow = {
-  actions: [{ key: 'save_draft', method: null, kind: 'save', intent: 'data.write' }],
-  availableActions: [{
-    key: 'save_draft',
-    method: null,
-    kind: 'save',
-    intent: 'data.write',
-    enabled: true,
-    target: { model: 'payment.request', id: 7, method: null },
-  }],
-};
-assert.equal(
-  resolveWorkflowActionAvailability(saveDraftWorkflow, { actionKey: 'save_draft' }).kind,
-  'managed',
-  'save actions may declare method=null without becoming an invalid contract',
-);
-const unavailableDeclaredSnapshot = snapshot();
-unavailableDeclaredSnapshot.actionContract.actionRuleList[0].button = { type: 'object', name: 'transition_42' };
-unavailableDeclaredSnapshot.workflowContract = declaredPause;
-assert.equal(presentContractV2Form(createContractV2Store(decodeContractV2Snapshot(unavailableDeclaredSnapshot)), 'edit').actionBar[0].enabled, false,
-  'the shared presenter must disable a declared unavailable method regardless of its name');
-const explainedUnavailableSnapshot = structuredClone(unavailableDeclaredSnapshot);
-explainedUnavailableSnapshot.workflowContract = {
-  ...declaredPause,
-  availableActions: [{
-    key: 'pause',
-    method: 'transition_42',
-    enabled: false,
-    reason_code: 'PROJECT_TERMINAL_BLOCKED',
-    blocked_message: '存在未完结来源类型，暂不能关闭项目。',
-    target: { model: 'project.project', id: 7, method: 'transition_42' },
-  }],
-};
-const explainedUnavailable = presentContractV2Form(
-  createContractV2Store(decodeContractV2Snapshot(explainedUnavailableSnapshot)), 'edit',
+const deniedNativeSnapshot = snapshot();
+const deniedNativeRule = deniedNativeSnapshot.actionContract.actionRuleList[0];
+Object.assign(deniedNativeRule, {
+  allowed: false, enabled: false, disabled: true, businessAvailable: false,
+  reasonCode: 'PROJECT_TERMINAL_BLOCKED',
+  reasonMessage: '存在未完结来源类型，暂不能关闭项目。',
+});
+const deniedNativeAction = presentContractV2Form(
+  createContractV2Store(decodeContractV2Snapshot(deniedNativeSnapshot)), 'edit',
 ).actionBar[0];
-assert.equal(explainedUnavailable.enabled, false);
-assert.equal(explainedUnavailable.reasonCode, 'PROJECT_TERMINAL_BLOCKED');
-assert.equal(
-  explainedUnavailable.reasonMessage,
-  '存在未完结来源类型，暂不能关闭项目。',
-  'workflow-disabled actions must retain the backend user-facing reason',
-);
-console.log('[canonical_form_presenter] complete declaration identity cases PASS count=10');
+assert.equal(deniedNativeAction.enabled, false);
+assert.equal(deniedNativeAction.reasonCode, 'PROJECT_TERMINAL_BLOCKED');
+assert.equal(deniedNativeAction.reasonMessage, '存在未完结来源类型，暂不能关闭项目。');
 
 // Optional replay of an existing browser capture through the shared presenter.
 // This does not create fixtures or claim runtime/browser behavior.
@@ -4341,142 +4143,6 @@ if (process.env.SC_CANONICAL_CAPTURE) {
     assert.ok(visibleFields.some((field) => field.fieldCode === code && !field.readonly && !field.disabled), `captured editable field retained: ${code}`);
   }
   console.log(`CAPTURE_FIELDS_PASS model=${model.identity.model} count=${expected.length}`);
-}
-
-const declarationOnlyWorkflow = { availabilityScope: 'declaration_only', actions: [{ key: 'submit', method: 'action_submit' }] };
-assert.equal(resolveWorkflowActionAvailability(declarationOnlyWorkflow, { methodName: 'action_submit' }).kind, 'unmanaged');
-assert.equal(resolveWorkflowActionAvailability({ ...declarationOnlyWorkflow, record_id: 7 }, { methodName: 'action_submit' }).kind, 'error');
-assert.equal(resolveWorkflowActionAvailability({ actions: declarationOnlyWorkflow.actions }, { methodName: 'action_submit' }).kind, 'error');
-console.log('[declaration-only-workflow] PASS cases=3');
-
-const projectWorkflowStatus = normalizeWorkflowPhaseStatusbar({
-  statusbar: {
-    field: 'lifecycle_state',
-    current: 'in_progress',
-    readonly: true,
-    source: 'workflowContract',
-    states: [
-      { value: 'draft', label: '草稿' },
-      { value: 'in_progress', label: '执行中' },
-      { value: 'paused', label: '已暂停' },
-    ],
-  },
-});
-assert.equal(projectWorkflowStatus.field, 'lifecycle_state');
-assert.equal(projectWorkflowStatus.current, 'in_progress');
-assert.equal(projectWorkflowStatus.states.length, 3);
-assert.equal(projectWorkflowStatus.readonly, true);
-assert.deepEqual(projectWorkflowStatus.reachedValues, [], 'selection order must not be presented as transition history');
-const statusbarOccurrences = [
-  { field: 'stage_id', nodeIdentity: 'field.stage_id' },
-  { field: 'sc_state', nodeIdentity: 'field.sc_state' },
-  { field: 'personal_stage_type_id', nodeIdentity: 'field.personal_stage_type_id' },
-];
-assert.deepEqual(
-  selectNativeStatusbarOccurrence(statusbarOccurrences, 'sc_state'),
-  { field: 'sc_state', nodeIdentity: 'field.sc_state' },
-  'a workflow phase claims the exact matching native statusbar occurrence among multiple statusbars',
-);
-assert.equal(
-  selectNativeStatusbarOccurrence(statusbarOccurrences, 'missing_state'),
-  undefined,
-  'a workflow phase must not claim an unrelated statusbar occurrence',
-);
-assert.equal(
-  selectNativeStatusbarOccurrence(statusbarOccurrences)?.field,
-  'stage_id',
-  'legacy native statusbar presentation still selects the first declared occurrence',
-);
-assert.throws(
-  () => normalizeWorkflowPhaseStatusbar({
-    statusbar: {
-      current: 'in_progress',
-      readonly: true,
-      source: 'workflowContract',
-      states: [{ value: 'in_progress', label: '执行中' }],
-    },
-  }),
-  /workflowContract\.statusbar field must be a non-empty string/,
-  'workflow status must not invent a synthetic phase field',
-);
-assert.throws(
-  () => normalizeWorkflowPhaseStatusbar({
-    statusbar: {
-      field: 'lifecycle_state',
-      current: 'missing',
-      readonly: true,
-      source: 'workflowContract',
-      states: [{ value: 'draft', label: '草稿' }],
-    },
-  }),
-  /current missing is not listed in states/,
-  'workflow status must fail closed when current is not a declared state',
-);
-console.log('[workflow-statusbar] PASS cases=6');
-
-// Optional replay of the BE-CLOSE-01 authenticated API handoff. The sample is
-// generated by the backend entry, never by this presentation test.
-const workflowSamplePath = process.env.SC_WORKFLOW_CONTRACT_SAMPLE;
-if (workflowSamplePath) {
-  const { readFileSync } = await import('node:fs');
-  const sample = JSON.parse(readFileSync(workflowSamplePath, 'utf8')) as {
-    create_catalog_samples?: Array<{ contract?: Record<string, unknown> }>;
-    persisted_record_samples?: Array<{ contract?: Record<string, unknown> }>;
-    action_execution_readbacks?: Array<{ after?: Record<string, unknown> }>;
-  };
-  let checked = 0;
-  for (const item of sample.create_catalog_samples || []) {
-    const contract = item.contract || {};
-    assert.equal(contract.availabilityScope, 'declaration_only');
-    assert.equal(Object.prototype.hasOwnProperty.call(contract, 'record_id'), false);
-    assert.equal(Object.prototype.hasOwnProperty.call(contract, 'availableActions'), false);
-    const keys = new Set<string>();
-    for (const raw of (contract.actions as Array<Record<string, unknown>> | undefined) || []) {
-      const key = String(raw.key || '').trim();
-      assert.ok(key && !keys.has(key), 'create catalog action keys must be unique');
-      keys.add(key);
-      if (raw.kind === 'save') assert.equal(raw.method, null);
-      else assert.ok(String(raw.method || '').trim());
-    }
-    checked += 1;
-  }
-  for (const item of sample.persisted_record_samples || []) {
-    const contract = item.contract || {};
-    const statusbar = (contract.statusbar || {}) as Record<string, unknown>;
-    assert.equal(contract.availabilityScope, 'record');
-    assert.equal(statusbar.field, contract.stateField);
-    assert.equal(statusbar.current, contract.rawState);
-    assert.ok((statusbar.states as Array<Record<string, unknown>> | undefined)?.some(
-      (state) => state.value === contract.rawState,
-    ));
-    const rows = (contract.availableActions as Array<Record<string, unknown>> | undefined) || [];
-    assert.equal(new Set(rows.map((row) => String(row.key || ''))).size, rows.length);
-    for (const row of rows) {
-      const availability = resolveWorkflowActionAvailability(contract, {
-        actionKey: row.key,
-        methodName: row.method,
-        backendIdentity: row.key,
-      });
-      assert.equal(
-        availability.kind,
-        'managed',
-        `workflow availability must resolve ${String(contract.model)}:${String(row.key)}`,
-      );
-      if (row.enabled === false) {
-        assert.ok(String(row.reason_code || '').trim());
-        assert.ok(String(row.blocked_message || '').trim());
-      }
-    }
-    checked += 1;
-  }
-  for (const item of sample.action_execution_readbacks || []) {
-    const after = (item.after?.contract || {}) as Record<string, unknown>;
-    assert.equal(after.availabilityScope, 'record');
-    assert.equal((after.statusbar as Record<string, unknown>).field, after.stateField);
-    checked += 1;
-  }
-  assert.ok(checked > 0, 'workflow sample replay requires non-zero contracts');
-  console.log(`[workflow-contract-sample] PASS contracts=${checked}`);
 }
 
 // ---------------------------------------------------------------------------

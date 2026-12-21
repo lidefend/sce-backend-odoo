@@ -366,11 +366,11 @@ class ProductCapabilityContractFacts(TransactionCase):
             raise AssertionError(
                 "platform persistence purpose is undeclared: %r" % purpose
             )
-        profile = model.env["sc.workflow.contract.service"].profile_by_model().get(model._name) or {}
-        declared_purpose = (profile.get("form_governance") or {}).get("primary_action_purpose")
-        if declared_purpose and purpose != declared_purpose:
-            raise AssertionError("persistence purpose %r disagrees with declared workflow %r"
-                                 % (purpose, declared_purpose))
+        governance = (contract.get("runtimeContract") or {}).get("governance") or {}
+        declaration = (governance.get("form_governance") or {}).get("primary_action_purpose")
+        if declaration and purpose != declaration:
+            raise AssertionError("persistence purpose %r disagrees with the effective form %r"
+                                 % (purpose, declaration))
         if semantics.get("kind") != "persistence":
             raise AssertionError("platform persistence kind drifted")
         if semantics.get("executor") != "record.save":

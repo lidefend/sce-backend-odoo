@@ -651,43 +651,6 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                 with self.subTest(state=state, status=status, values=values), self.assertRaises(ValueError):
                     ns['write'](rows, values)
 
-    def test_workflow_evidence_only_describes_current_actions(self):
-        path = ROOT / 'addons/smart_core/models/workflow_contract.py'
-        method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'describe_record')
-        method.decorator_list = []
-        ns = {}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        class Row:
-            _name = 'test.document'
-            id = 1
-            state = 'done'
-            def __len__(self): return 1
-            def with_user(self, user): return self
-        gates = [
-            {'reasonCode': 'PREPARE_REQUIRED', 'actionKeys': ['submit', 'complete'], 'blocking': True},
-            {'reasonCode': 'REVERSAL_REQUIRED', 'actionKeys': ['reverse'], 'blocking': True},
-            {'reasonCode': 'GLOBAL_NOTICE', 'blocking': False},
-        ]
-        actions = [{'key': 'reverse', 'enabled': False}]
-        observed = []
-        service = types.SimpleNamespace(
-            profile_by_model=lambda: {'test.document': {'state_field': 'state', 'state_phase': {'done': 'done'}}},
-            _approval_phase=lambda *args, **kwargs: 'none', _editability=lambda *args: 'locked',
-            _evidence_gate=lambda record: gates,
-            _available_actions=lambda *args: observed.append(args[-1]) or actions,
-            source_authority_contract=lambda: {}, _statusbar_projection=lambda *args: {},
-            _declared_actions=lambda profile: [],
-            _assert_workflow_contract_consistency=lambda contract: None,
-            env=types.SimpleNamespace(user=types.SimpleNamespace(id=1)),
-        )
-        result = ns['describe_record'](service, Row())
-        self.assertEqual(result['evidenceGate'], gates[1:])
-        self.assertEqual(result['availableActions'], actions)
-        self.assertIs(observed[-1], gates)  # Availability still sees all authoritative gates.
-        actions[:] = [{'key': 'submit', 'enabled': False}]
-        self.assertEqual(ns['describe_record'](service, Row())['evidenceGate'], [gates[0], gates[2]])
-        actions.clear()
-        self.assertEqual(ns['describe_record'](service, Row())['evidenceGate'], [gates[2]])
 
     def test_reconciliation_reviewed_and_terminal_content_is_protected(self):
         path = MODEL.with_name('treasury_reconciliation.py')
@@ -797,77 +760,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertTrue(ns['write'](rows, {'state': 'cancel'}))
         self.assertEqual(writes[-1], {'state': 'cancel'})
 
-    def test_unsaved_workflow_catalog_declares_meaning_without_execution_grants(self):
-        path = ROOT / 'addons/smart_core/models/workflow_contract.py'
-        method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'describe_model_actions')
-        method.decorator_list = []
-        ns = {}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        declaration = {'key': 'submit', 'method': 'action_submit', 'action_semantics': {'purpose': 'submit'}}
-        service = types.SimpleNamespace(profile_by_model=lambda: {'sc.expense.claim': {'state_field': 'state'}},
-            _declared_actions=lambda profile: [declaration],
-            _assert_workflow_contract_consistency=lambda contract: None)
-        catalog = ns['describe_model_actions'](service, 'sc.expense.claim')
-        self.assertEqual(catalog['actions'], [declaration])
-        self.assertNotIn('availableActions', catalog)
-        self.assertNotIn('editability', catalog)
-        self.assertNotIn('rawState', catalog)
-        self.assertEqual(ns['describe_model_actions'](service, 'unsupported'), {})
 
-    def test_expense_submission_requirement_preserves_draft_optional_attachment(self):
-        path = ROOT / 'addons/smart_construction_core/models/support/workflow_contract_service.py'
-        tree = ast.parse(path.read_text())
-        profile_node = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
-                            and any(isinstance(t, ast.Name) and t.id == 'PROFILE_BY_MODEL' for t in n.targets))
-        expense_profile = next(value for key, value in zip(profile_node.keys, profile_node.values)
-                               if isinstance(key, ast.Constant) and key.value == 'sc.expense.claim')
-        requirement = ast.literal_eval(expense_profile)['submission_requirements'][0]
-        self.assertEqual(requirement['field'], 'attachment_ids')
-        self.assertEqual(requirement['requiredWhen'], {'field': 'submission_attachment_policy', 'equals': 'required'})
-        self.assertEqual(requirement['pendingSource'], 'native_attachment')
-        view = ET.parse(ROOT / 'addons/smart_construction_core/views/core/expense_claim_views.xml')
-        for form in view.findall('.//form'):
-            attachment = form.find('.//field[@name="attachment_ids"]')
-            if attachment is not None:
-                self.assertIsNone(attachment.get('required'), 'drafts must remain saveable without attachments')
-                self.assertIsNotNone(form.find('.//field[@name="submission_attachment_policy"]'))
 
-    def test_unsaved_workflow_injection_preserves_capabilities_and_does_not_browse(self):
-        path = ROOT / 'addons/smart_core/core/workflow_contract_injection.py'
-        method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'inject_workflow_contract')
-        ns = {
-            'FormConfigurationError': ValueError,
-            '_text': lambda value: str(value or '').strip(),
-        }
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        catalog = {
-            'model': 'sc.expense.claim',
-            'actions': [{'method': 'action_submit'}],
-            'editability': 'readonly',
-            'businessPhase': 'draft',
-            'approvalPhase': 'none',
-        }
-        class Env:
-            registry = {
-                'sc.expense.claim': True,
-                'smart_core.workflow.contract': True,
-            }
-            def __contains__(self, name):
-                return name in self.registry
-            def __getitem__(self, name):
-                self.assert_service(name)
-                return types.SimpleNamespace(describe_model_actions=lambda model: catalog)
-            def assert_service(self, name):
-                assert name == 'smart_core.workflow.contract', 'unsaved injection must not browse or invent a record'
-        status = {'globalStatus': {'effectiveRecordCapabilities': {'create': True, 'write': False}}}
-        contract = {'statusContract': copy.deepcopy(status)}
-        ns['inject_workflow_contract'](Env(), contract, {}, model='sc.expense.claim', view_type='form')
-        self.assertEqual(contract['workflowContract'], catalog)
-        global_status = contract['statusContract']['globalStatus']
-        self.assertEqual(global_status['pageAuth'], 'read')
-        self.assertEqual(global_status['effectiveRecordCapabilities']['write'], False)
-        self.assertEqual(global_status['workflowPhase'], 'draft')
-        self.assertEqual(global_status['approvalPhase'], 'none')
 
     def test_expense_relation_direction_uses_execution_authority(self):
         path = MODEL.with_name('expense_claim.py')
@@ -918,57 +812,6 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertEqual(result['submission_attachment_policy'], 'required')
         self.assertNotIn('financial_flow', candidates[0])
 
-    def test_expense_readiness_is_shared_by_contract_and_execution(self):
-        path = MODEL.with_name('expense_claim.py')
-        names = {'_business_readiness_errors', '_check_business_ready', '_check_attachment_policy_or_raise'}
-        methods = [n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name in names]
-        ns = {'UserError': ValueError, '_': lambda text: text, 'float_compare': lambda a, b, **kw: (a > b) - (a < b)}
-        exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), ns)
-        service_path = ROOT / 'addons/smart_construction_core/models/support/workflow_contract_service.py'
-        projection = next(n for n in ast.walk(ast.parse(service_path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_expense_claim_evidence_gate')
-        projection.decorator_list = []
-        exec(compile(ast.Module(body=[projection], type_ignores=[]), str(service_path), 'exec'), ns)
-        class Record:
-            ensure_one = lambda self: None
-            _is_noncash_deduction_bill = lambda self: False
-            _is_interfund_repayment = lambda self: False
-            _business_readiness_errors = ns['_business_readiness_errors']
-            _check_deposit_refund_balance_or_raise = lambda self: None
-            _check_payment_request_scope_or_raise = lambda self: None
-        def record(**overrides):
-            row = Record()
-            row.__dict__.update(dict(source_origin='manual', state='draft', finance_identity_state='normalized',
-                project_id=types.SimpleNamespace(company_id=8), company_id=8, partner_id=1,
-                amount=100, approved_amount=100, paid_amount=0, payment_anchor_policy='pay_request_required',
-                payment_request_id=9, financial_flow='cash_out', payee_account='receiver',
-                receipt_account_name='', payee='', payer_account='payer', payment_account_name='',
-                submission_attachment_policy='required', attachment_ids=[1]))
-            row.__dict__.update(overrides)
-            return row
-        projection_owner = types.SimpleNamespace(_gate=lambda code, message: {'reasonCode': code, 'message': message})
-        cases = [({'payment_request_id': False}, 'EXPENSE_MISSING_PAYMENT_REQUEST'),
-                 ({'partner_id': False}, 'EXPENSE_MISSING_PARTNER'),
-                 ({'payee_account': ''}, 'EXPENSE_MISSING_PAYEE_ACCOUNT'),
-                 ({'payer_account': ''}, 'EXPENSE_MISSING_PAYER_ACCOUNT'),
-                 ({'financial_flow': 'cash_in', 'payer_account': ''}, 'EXPENSE_MISSING_RECEIVING_ACCOUNT'),
-                 ({'attachment_ids': []}, 'EXPENSE_ATTACHMENT_REQUIRED')]
-        for changes, code in cases:
-            row = record(**changes)
-            errors = row._business_readiness_errors()
-            with self.subTest(code=code):
-                self.assertEqual([c for c, _ in errors], [code])
-                gates = ns['_expense_claim_evidence_gate'](projection_owner, row)
-                self.assertEqual(gates, [{'reasonCode': c, 'message': m} for c, m in errors])
-                with self.assertRaisesRegex(ValueError, errors[0][1]): ns['_check_business_ready']([row])
-        good = record()
-        self.assertEqual(good._business_readiness_errors(), [])
-        ns['_check_business_ready']([good])
-        with self.assertRaises(ValueError): ns['_check_attachment_policy_or_raise'](record(attachment_ids=[]))
-        ns['_check_attachment_policy_or_raise'](good)
-        optional = record(submission_attachment_policy='optional', attachment_ids=[])
-        self.assertEqual(optional._business_readiness_errors(), [])
-        legacy = record(source_origin='legacy', state='legacy_confirmed', partner_id=False, attachment_ids=[])
-        self.assertEqual(legacy._business_readiness_errors(), [])
 
     def test_expense_reviewed_content_and_draft_recovery(self):
         path = MODEL.with_name('expense_claim.py')
@@ -4511,20 +4354,6 @@ class RedFlushContractBoundaryTests(unittest.TestCase):
         record.search = search
         return record
 
-    def _service(self):
-        names = {
-            '_gate',
-            '_evidence_gate',
-            '_action_input_contract',
-            '_available_actions',
-            '_assert_workflow_contract_consistency',
-        }
-        service = type('Workflow', (), self._methods(
-            'addons/smart_construction_core/models/support/workflow_contract_service.py', names))()
-        service.env = {'sc.invoice.registration': types.SimpleNamespace(_has_finance_register_access=lambda: True)}
-        service.ACTIONS = {'complete': {'method': 'action_confirm'}, 'cancel': {'method': 'action_cancel'}}
-        return service
-
     def test_duplicate_blocker_only_queries_other_confirmed_same_source(self):
         record = self._record(types.SimpleNamespace(display_name='CONFIRMED-42'))
         blocker = record._duplicate_red_flush_blocker()
@@ -4533,20 +4362,6 @@ class RedFlushContractBoundaryTests(unittest.TestCase):
         self.assertEqual(record.queries, [([('id', '!=', 43), ('state', '=', 'confirmed'),
                                            ('original_ledger_id', '=', 105)], 1)])
 
-    def test_native_rejection_and_contract_denial_share_reason_without_blocking_cancel(self):
-        record = self._record(types.SimpleNamespace(display_name='CONFIRMED-42'))
-        with self.assertRaises(ValueError) as caught:
-            record._validate_red_flush_ready()
-        service = self._service()
-        gates = service._evidence_gate(record)
-        self.assertEqual(len(gates), 1)
-        self.assertEqual(gates[0]['message'], str(caught.exception))
-        self.assertEqual(gates[0]['actionKeys'], ['submit', 'approve', 'complete'])
-        actions = service._available_actions(record, {'state_actions': {'approved': ['complete', 'cancel']}},
-                                             'approved', 'approved', 'approved', gates)
-        self.assertFalse(actions[0]['enabled'])
-        self.assertEqual(actions[0]['reason_code'], 'RED_FLUSH_SOURCE_ALREADY_CONFIRMED')
-        self.assertTrue(actions[1]['enabled'])
 
     def test_no_confirmed_sibling_preserves_native_readiness_and_contract_actions(self):
         record = self._record(False)

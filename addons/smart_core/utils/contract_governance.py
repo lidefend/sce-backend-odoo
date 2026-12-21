@@ -385,22 +385,6 @@ def register_tier_review_list_nav_action_prefix(prefix: str) -> None:
     _registry.register_tier_review_list_nav_action_prefix(prefix)
 
 
-def register_workflow_contract_profile(model_name: str, profile: dict[str, Any], *, source: str = "") -> bool:
-    return _registry.register_workflow_contract_profile(model_name, profile, source=source)
-
-
-def workflow_contract_profiles() -> dict[str, dict[str, Any]]:
-    return _registry.workflow_contract_profiles()
-
-
-def workflow_contract_profile_sources() -> dict[str, str]:
-    return _registry.workflow_contract_profile_sources()
-
-
-def workflow_contract_profile_conflicts() -> list[dict[str, Any]]:
-    return _registry.workflow_contract_profile_conflicts()
-
-
 def register_legacy_record_context_clear_model(model_name: str) -> None:
     _registry.register_legacy_record_context_clear_model(model_name)
 

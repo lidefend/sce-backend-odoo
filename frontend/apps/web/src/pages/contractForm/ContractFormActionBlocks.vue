@@ -1,20 +1,4 @@
 <template>
-  <section v-if="workflowTransitions.length && !isIntakeCreateMode && !suppressWorkflowTransitionsGate" class="block">
-    <h3>流程操作</h3>
-    <div class="chips">
-      <ScButton
-        v-for="item in workflowTransitions"
-        :key="item.key"
-        variant="secondary"
-        :disabled="busy || !item.action"
-        :title="item.notes || ''"
-        @click="item.action && $emit('run-action', item.action)"
-      >
-        {{ item.label }}
-      </ScButton>
-    </div>
-  </section>
-
   <section v-if="bodyActions.length && !isIntakeCreateMode && !suppressBodyActionsGate" class="block" data-form-body-action-block="body-actions">
     <h3>可执行操作</h3>
     <div class="chips">
@@ -37,20 +21,10 @@ import { computed } from 'vue';
 import type { ContractAction } from './types';
 import ScButton from '../../components/design-system/ScButton.vue';
 
-type WorkflowTransitionRow = {
-  key: string;
-  label: string;
-  notes: string;
-  action: ContractAction | null;
-};
-
 const props = defineProps<{
-  workflowTransitions: WorkflowTransitionRow[];
   bodyActions: ContractAction[];
   isIntakeCreateMode: boolean;
   useNativeFormTree: boolean;
-  /** Workflow transitions close only when their actions have a proven carrier. */
-  suppressWorkflowTransitions?: boolean;
   /** Body actions close only when their actions have a proven carrier. */
   suppressBodyActions?: boolean;
   busy: boolean;
@@ -59,9 +33,6 @@ const props = defineProps<{
 
 // The placeholders close only on an explicit carrier proof, so an unset proof
 // never silently closes an action entry.
-const suppressWorkflowTransitionsGate = computed(
-  () => props.suppressWorkflowTransitions ?? false,
-);
 const suppressBodyActionsGate = computed(
   () => props.suppressBodyActions ?? false,
 );

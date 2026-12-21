@@ -5252,7 +5252,7 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
     The platform persistence action always targets record create/write. Its
     business meaning is:
 
-    - ``save_draft`` only when the owning form/workflow declaration explicitly
+    - ``save_draft`` only when the owning form declaration explicitly
       selects that purpose;
     - ``save`` for every other persisted form.
 
@@ -5272,7 +5272,6 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
         return contract
 
     runtime_governance = _dict(_dict(contract.get("runtimeContract")).get("governance"))
-    workflow = _dict(contract.get("workflowContract"))
     status_contract = _dict(contract.get("statusContract"))
     capabilities = _dict(_dict(status_contract.get("globalStatus")).get("effectiveRecordCapabilities"))
     if _dict(save_rule.get("target")).get("operation") == "write" and capabilities.get("write") is False:
@@ -5289,12 +5288,7 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
         ]
         return contract
 
-    runtime_form_governance = _dict(runtime_governance.get("form_governance"))
-    workflow_form_governance = _dict(workflow.get("form_governance"))
-    form_governance = {
-        **workflow_form_governance,
-        **runtime_form_governance,
-    }
+    form_governance = _dict(runtime_governance.get("form_governance"))
     declared_purpose = _text(form_governance.get("primary_action_purpose"))
     declared_label = _text(form_governance.get("primary_action_label"))
     if declared_purpose and not action_semantics_purpose_is_declared(
@@ -5766,84 +5760,6 @@ def declared_action_meaning(semantics: Any) -> tuple[str, ...]:
         _text(declared.get(key)).lower()
         for key in ("kind", "purpose", "executor", "operation")
     )
-
-
-def project_workflow_action_semantics(contract: dict[str, Any]) -> dict[str, Any]:
-    """Bind each declared purpose to the native occurrence that declares the method.
-
-    A business owner declares, per available action, both the purpose
-    (`action_semantics`) and the Odoo method that purpose belongs to (`method`).
-    The native occurrence declares the same method in `button.name`.  Binding the
-    two is a projection: it carries a declaration onto the rule the Web consumes.
-
-    The platform never derives a purpose here.  A method no authority declared
-    keeps no semantics, and a genuine disagreement is marked `{"conflict": true}`
-    so the consumer sees the ambiguity instead of a guess.  A purpose the platform
-    itself declared (`record.save`) is never overwritten.
-    """
-    workflow = _dict(contract.get("workflowContract"))
-    declared: dict[str, dict[str, Any]] = {}
-    declared_inputs: dict[str, dict[str, Any]] = {}
-    ambiguous: set[str] = set()
-    for row in _list(workflow.get("availableActions")) + _list(workflow.get("actions")):
-        if not isinstance(row, dict):
-            continue
-        method = _text(row.get("method") or row.get("method_name"))
-        input_contract = _declared_action_input_contract(row)
-        if method and input_contract:
-            current_input = declared_inputs.get(method)
-            declared_inputs[method] = (
-                input_contract
-                if current_input is None
-                else _merge_declared_action_inputs(current_input, input_contract)
-            )
-        semantics = declared_action_semantics(
-            row.get("action_semantics") or row.get("actionSemantics")
-        )
-        if not method or not semantics:
-            continue
-        current = declared.get(method)
-        if current is None:
-            declared[method] = semantics
-        elif declared_action_meaning(current) != declared_action_meaning(semantics):
-            ambiguous.add(method)
-    if not declared and not ambiguous and not declared_inputs:
-        return reconcile_form_persistence_action(contract)
-    action_contract = _dict(contract.get("actionContract"))
-    rules = _list(action_contract.get("actionRuleList"))
-    if not isinstance(rules, list):
-        return contract
-    for rule in rules:
-        if not isinstance(rule, dict):
-            continue
-        existing = rule.get("actionSemantics")
-        # Platform persistence keeps the purpose the platform declared for it.
-        if _dict(existing).get("executor") == "record.save":
-            continue
-        button = _dict(rule.get("button"))
-        if _text(button.get("type"), "object").lower() != "object":
-            continue
-        method = _action_rule_declared_method(rule)
-        if not method:
-            continue
-        if method in ambiguous:
-            rule["actionSemantics"] = {"conflict": True}
-            input_contract = declared_inputs.get(method)
-            if input_contract:
-                _bind_declared_action_input_contract(rule, input_contract)
-            continue
-        semantics = declared.get(method)
-        if semantics:
-            declared_meaning = declared_action_meaning(semantics)
-            if existing is None:
-                rule["actionSemantics"] = deepcopy(semantics)
-            elif _dict(existing).get("conflict") is not True and declared_action_meaning(existing) != declared_meaning:
-                rule["actionSemantics"] = {"conflict": True}
-        input_contract = declared_inputs.get(method)
-        if input_contract:
-            _bind_declared_action_input_contract(rule, input_contract)
-    reconcile_form_persistence_action(contract)
-    return contract
 
 
 def _declared_action_input_contract(row: dict[str, Any]) -> dict[str, Any]:
@@ -6674,116 +6590,6 @@ def _enforce_single_effective_primary_action(contract: dict[str, Any]) -> None:
     }
 
 
-def _tighten_workflow_action_denials(contract: dict[str, Any]) -> None:
-    """Carry explicit same-record workflow vetoes after native visibility resolves.
-
-    Visibility and authorization are separate authorities. An available-action
-    denial may only narrow executability; catalog absence or enabled=True cannot
-    grant it. The original workflow retains its user-facing explanation.
-    """
-    workflow = _dict(contract.get("workflowContract"))
-    model = _text(_dict(contract.get("pageInfo")).get("model"))
-    record_id = _dict(_dict(contract.get("dataContract")).get("mainData")).get("id")
-    if (not model or type(record_id) is not int or record_id <= 0
-            or _text(workflow.get("model")) != model
-            or type(workflow.get("record_id")) is not int or workflow["record_id"] != record_id):
-        return
-
-    def matches_record(target: Any, method: str) -> bool:
-        target = _dict(target)
-        return (not target.get("model") or _text(target.get("model")) == model) and (
-            target.get("id") is None or type(target.get("id")) is int and target["id"] == record_id
-        ) and (not target.get("method") or _text(target.get("method")) == method)
-
-    denied = {}
-    advisories = {}
-    for available in _list(workflow.get("availableActions")):
-        if not isinstance(available, dict):
-            continue
-        method = _text(available.get("method") or available.get("method_name"))
-        explicit_deny = available.get("enabled") is False or available.get("allowed") is False or available.get("disabled") is True
-        if method and explicit_deny and matches_record(available.get("target"), method):
-            denied.setdefault(method, available)
-        presentation = _dict(available.get("presentation"))
-        if method and matches_record(available.get("target"), method) and presentation.get("requires_confirmation") is True:
-            message = _text(presentation.get("warning_message"))
-            if not message:
-                raise ValueError("ACTION_CONFIRMATION_MESSAGE_REQUIRED")
-            advisories.setdefault(method, []).append(message)
-    if not denied and not advisories:
-        return
-    status_contract = _dict(contract.get("statusContract"))
-    statuses = _list(status_contract.get("buttonStatus"))
-    for rule in _list(_dict(contract.get("actionContract")).get("actionRuleList")):
-        if not isinstance(rule, dict) or _dict(rule.get("actionSemantics")).get("executor") == "record.save":
-            continue
-        if _text(_dict(rule.get("button")).get("type")).lower() != "object":
-            continue
-        method = _action_rule_declared_method(rule)
-        if method in advisories and matches_record(rule.get("target"), method):
-            presentation = dict(_dict(rule.get("presentation")))
-            messages = [presentation.get("warning_message"), *advisories[method]]
-            presentation.update(requires_confirmation=True,
-                                warning_message="\n".join(dict.fromkeys(message for message in messages if message)))
-            rule["presentation"] = presentation
-        declaration = denied.get(method)
-        if not declaration or not matches_record(rule.get("target"), method):
-            continue
-        authorization_denied = (
-            declaration.get("authorization_allowed") is False
-            or declaration.get("authorizationAllowed") is False
-        )
-        authorization_allowed = declaration.get(
-            "authorization_allowed",
-            declaration.get("authorizationAllowed"),
-        )
-        identity = _text(rule.get("backendIdentity"))
-        btn_id = "btn." + _text(rule.get("actionKey"))
-        matches = [status for status in statuses if isinstance(status, dict) and (
-            bool(identity) and _text(status.get("backendIdentity")) == identity
-            or not status.get("backendIdentity") and status.get("btnId") == btn_id
-        )]
-        if not matches:
-            status = {"btnId": btn_id}
-            if identity:
-                status["backendIdentity"] = identity
-            statuses.append(status)
-            matches = [status]
-        reason = _text(declaration.get("reason_code") or declaration.get("reasonCode"), "WORKFLOW_ACTION_NOT_AVAILABLE")
-        was_denied = rule.get("allowed") is False or rule.get("enabled") is False or rule.get("disabled") is True
-        if not was_denied or _text(rule.get("reasonCode")) in {"", "OK", "ACTION_NOT_ALLOWED", reason}:
-            rule["reasonCode"] = reason
-            message = _text(
-                declaration.get("blocked_message")
-                or declaration.get("reason_message")
-                or declaration.get("reasonMessage")
-            )
-            if message:
-                rule["reasonMessage"] = message
-            else:
-                rule.pop("reasonMessage", None)
-        rule.update({"allowed": False, "enabled": False, "disabled": True})
-        if authorization_denied:
-            rule["authorizationAllowed"] = False
-            rule["entitlementEvaluated"] = True
-        else:
-            if isinstance(authorization_allowed, bool):
-                rule["authorizationAllowed"] = authorization_allowed
-                rule["entitlementEvaluated"] = True
-            rule["businessAvailable"] = False
-        for status in matches:
-            if status.get("disabled") is not True or _text(status.get("reasonCode")) in {"", "OK", "ACTION_NOT_ALLOWED", _text(rule.get("reasonCode"))}:
-                status["reasonCode"] = rule.get("reasonCode") or reason
-                if rule.get("reasonMessage"):
-                    status["reasonMessage"] = rule["reasonMessage"]
-                else:
-                    status.pop("reasonMessage", None)
-            status["disabled"] = True
-    status_contract["buttonStatus"] = statuses
-    contract["statusContract"] = status_contract
-    _enforce_action_authorization_visibility(contract)
-
-
 def _enforce_action_authorization_visibility(contract: dict[str, Any]) -> None:
     """Actor denial hides the action; business-state denial may stay visible."""
     statuses = _list(_dict(contract.get("statusContract")).get("buttonStatus"))
@@ -6993,7 +6799,6 @@ def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id:
                     status.pop("reasonCode", None)
     status_contract["buttonStatus"] = statuses
     contract["statusContract"] = status_contract
-    _tighten_workflow_action_denials(contract)
     _enforce_single_effective_primary_action(contract)
     _enforce_action_authorization_visibility(contract)
 

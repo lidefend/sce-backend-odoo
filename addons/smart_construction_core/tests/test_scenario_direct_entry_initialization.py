@@ -332,7 +332,6 @@ class TestScenarioDirectInitialization(
                 }, "use_purpose"),
             ):
                 model = self.env[model_name]
-                self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model_name))
                 item = model.create({"name": "原生办理验证", **facts})
                 view_id = self.env.ref(f"smart_construction_core.{view_xmlid}").id
                 native = model.get_view(view_id=view_id, view_type="form")
@@ -398,7 +397,6 @@ class TestScenarioDirectInitialization(
         from .business_case import BusinessTransactionCase
 
         model = self.env["sc.hr.payroll.document"]
-        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model._name))
         menu = self.env.ref("smart_construction_core.menu_sc_product_social_fund_v1")
         expected = {
             "draft": {"action_submit", "action_cancel"},
@@ -520,7 +518,6 @@ class TestScenarioDirectInitialization(
              {"action_submit", "action_cancel"}, "confirmed", set()),
         ):
             model = self.env[model_name]
-            self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model_name))
             draft = model.new({"state": "draft"})
             finished = model.new({"state": terminal})
             self.assertTrue(draft._sc_can_save_form())
@@ -529,7 +526,6 @@ class TestScenarioDirectInitialization(
                 self.assertEqual(buttons(record, xmlid, check_statusbar_readonly=False), expected)
 
         event = self.env["sc.contract.event"]
-        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(event._name))
         for state, expected in (
             ("draft", {"action_submit", "action_cancel"}),
             ("rejected", {"action_submit", "action_cancel"}),
@@ -541,12 +537,13 @@ class TestScenarioDirectInitialization(
             self.assertEqual(record._sc_can_save_form(), state in ("draft", "rejected"))
 
         task = self.env["project.task"]
-        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(task._name))
         extension = self.env.ref("smart_construction_core.view_task_form_sc_state")
         effective = task.get_view(view_id=extension.inherit_id.id, view_type="form")
         root = etree.fromstring(effective["arch"].encode())
         statusbar, = root.xpath("//header/field[@name='sc_state'][@widget='statusbar']")
         self.assertEqual(statusbar.get("readonly"), "1")
+        native_statusbars = root.xpath("//header/field[starts-with(@widget, 'statusbar')]")
+        self.assertEqual(native_statusbars[0].get("name"), "sc_state")
         lifecycle = {"action_prepare_task", "action_start_task", "action_mark_done"}
         for node in root.xpath("//button"):
             if node.get("name") not in lifecycle:
@@ -563,7 +560,6 @@ class TestScenarioDirectInitialization(
 
         legacy = self.env["sc.workflow.instance"]
         self.assertFalse(legacy._legacy_runtime_enabled())
-        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(legacy._name))
         for state in ("draft", "running"):
             instance = legacy.new({"state": state})
             self.assertEqual(buttons(instance, "view_sc_workflow_instance_form"), {"action_cancel"})
@@ -574,7 +570,6 @@ class TestScenarioDirectInitialization(
             })
             for kind in ("quality", "safety"):
                 model = self.env[f"sc.{kind}.issue"]
-                self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model._name))
                 issue = model.create({"name": "发现问题", "project_id": project.id, "location": "现场"})
                 view = f"view_sc_{kind}_issue_form"
                 self.assertEqual(buttons(issue, view), {"action_submit", "action_cancel"})
@@ -598,7 +593,6 @@ class TestScenarioDirectInitialization(
 
             account = self.env["sc.fund.account"].create({"name": "资金账户验证"})
             model = self.env["sc.fund.account.operation"]
-            self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model._name))
             operation = model.create({
                 "operation_type": "balance_adjustment", "fund_account_id": account.id,
                 "before_balance": 0, "after_balance": 250, "operation_reason": "余额对账",
@@ -623,10 +617,8 @@ class TestScenarioDirectInitialization(
         return native_views
 
     def _assert_native_catalog_and_safety_forms(self, project, buttons):
-        workflow = self.env["smart_core.workflow.contract"]
         for family in ("equipment", "labor", "subcontract"):
             key = f"sc.{family}.price"
-            self.assertFalse(workflow.is_model_supported(key))
             model = self.env[key]
             name_field = {
                 "equipment": "equipment_name", "labor": "work_content", "subcontract": "work_scope",
@@ -646,7 +638,6 @@ class TestScenarioDirectInitialization(
         hazard = self.env["sc.hazard.source"].create({
             "name": "危险源示例", "project_id": project.id, "location": "现场",
         })
-        self.assertFalse(workflow.is_model_supported(hazard._name))
         view = "view_sc_hazard_source_form"
         self.assertEqual(buttons(hazard, view), {"action_report"})
         with self.assertRaisesRegex(UserError, "正式办理动作"):
@@ -661,7 +652,6 @@ class TestScenarioDirectInitialization(
         patrol = self.env["sc.safety.patrol.task"].create({
             "name": "安全巡检示例", "project_id": project.id, "planned_date": "2026-12-21",
         })
-        self.assertFalse(workflow.is_model_supported(patrol._name))
         view = "view_sc_safety_patrol_task_form"
         self.assertEqual(buttons(patrol, view), {"action_plan", "action_cancel"})
         patrol.action_cancel()
@@ -679,7 +669,6 @@ class TestScenarioDirectInitialization(
         progress = self.env["project.progress.entry"].create({
             "project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 10,
         })
-        self.assertFalse(workflow.is_model_supported(progress._name))
         self.assertEqual(buttons(progress, "view_project_progress_entry_form"), {"action_submit_progress"})
         with self.assertRaisesRegex(UserError, "PROGRESS_GUARD_DIRECT_STATE_WRITE"):
             progress.write({"state": "submitted"})
@@ -721,7 +710,6 @@ class TestScenarioDirectInitialization(
             })
             model = self.env["sc.safety.plan"].with_user(author).with_context(allowed_company_ids=company.ids)
             plan = model.create({"name": "安全方案", "project_id": project.id, "description": "验证审批实际办理"})
-            self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(plan._name))
             self.assertTrue(plan.sc_approval_form_editable)
             plan.action_submit()
             self.assertEqual(plan.state, "submitted")
@@ -2176,7 +2164,7 @@ class TestScenarioDirectInitialization(
         from time import perf_counter_ns
         from odoo.addons.smart_core.core import (
             draft_feedback, unified_page_contract_v2_assembler, unified_page_contract_v2_modifier_dependencies,
-            unified_page_contract_v2_status, workflow_contract_injection,
+            unified_page_contract_v2_status,
         )
         from odoo.addons.smart_core.handlers import api_onchange, ui_contract_v2_authority, ui_contract_v2_projection
         from odoo.addons.smart_core.delivery import runtime_route_authority
@@ -2203,8 +2191,7 @@ class TestScenarioDirectInitialization(
             (draft_feedback, "_native_layout"),
             (unified_page_contract_v2_assembler, "_normalize_native_layout_nodes"),
             (unified_page_contract_v2_assembler, "_append_standard_form_save_action"),
-            (workflow_contract_injection, "inject_workflow_contract"),
-            (unified_page_contract_v2_assembler, "project_workflow_action_semantics"),
+            (unified_page_contract_v2_assembler, "reconcile_form_persistence_action"),
             (unified_page_contract_v2_status, "build_status_contract_v2"),
             (unified_page_contract_v2_modifier_dependencies, "hydrate_final_modifier_dependencies"),
             (unified_page_contract_v2_assembler, "hydrate_final_layout_modifier_status"),

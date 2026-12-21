@@ -31,14 +31,8 @@ OFFLINE_TARGETS = {
         "scripts/verify/unified_page_contract_v2_action_guard.py",
     ),
     "verify.native_view.workflow_action_coverage": (
-        "scripts/verify/workflow_contract_profile_loader.py",
         "scripts/verify/native_view_workflow_action_coverage_guard.py",
-        "scripts/verify/test_workflow_contract_profile_loader.py",
         "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
-    ),
-    "verify.workflow_state_phase_coverage": (
-        "scripts/verify/workflow_state_phase_coverage_guard.py",
-        "scripts/verify/test_workflow_state_phase_coverage_guard.py",
     ),
     "verify.workflow_action_semantics.guard": (
         "scripts/verify/workflow_action_semantics_completeness_guard.py",

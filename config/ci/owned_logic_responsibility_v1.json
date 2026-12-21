@@ -111,7 +111,7 @@
       "additional_obligation": "Run legal and illegal state-transition coverage plus required readback.",
       "obligation_target": "verify.ci.backend_impact_plan.unit",
       "routing_fixture": {
-        "path": "addons/smart_construction_core/models/support/workflow_contract_service.py",
+        "path": "addons/smart_construction_core/models/core/project_core.py",
         "ownership_flags": [
           "backend_runtime"
         ]

@@ -32,7 +32,7 @@
       "addons/smart_construction_core/data/view_orchestration_contract_generated_data.xml",
       "addons/smart_construction_core/models/support/business_form_policy_templates.py",
       "addons/smart_construction_core/models/support/product_policy_sync.py",
-      "addons/smart_construction_core/models/support/workflow_contract_service.py",
+      "addons/smart_core/core/action_guidance.py",
       "addons/smart_construction_core/views/core/payment_execution_views.xml",
       "addons/smart_construction_core/views/core/payment_ledger_views.xml",
       "addons/smart_construction_core/views/core/payment_request_views.xml",

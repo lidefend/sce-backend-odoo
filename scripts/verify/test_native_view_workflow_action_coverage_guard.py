@@ -13,10 +13,9 @@ from types import SimpleNamespace
 from pathlib import Path
 
 from native_view_workflow_action_coverage_guard import (
-    ViewOccurrence, _protocol, adopted_models, audit, model_declarations, validate, workflow_declarations,
-    declares_published_pair, load_action_semantics_authority, ROOT,
+    ViewOccurrence, _protocol, audit, model_declarations, validate, ROOT,
 )
-from workflow_contract_profile_loader import DEFAULT_SERVICE, load_profiles
+INDUSTRY = ROOT / "addons/smart_construction_core"
 
 
 class NativeViewActionCoverageGuardTest(unittest.TestCase):
@@ -45,65 +44,22 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
 
 
     def _assert_material_state_projection(self, class_name, model, method_name):
-        # Compare the real projection against the business method's state guard,
-        # so changes to business authority cannot leave copied expectations green.
-        path = DEFAULT_SERVICE.parents[1] / "core/material_acceptance.py"
+        path = INDUSTRY / "models/core/material_acceptance.py"
         tree = ast.parse(path.read_text(encoding="utf-8"))
         owner = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == class_name)
         method = next(n for n in owner.body if isinstance(n, ast.FunctionDef) and n.name == method_name)
         guard = next(n for n in ast.walk(method) if isinstance(n, ast.Call) and getattr(n.func, "attr", None) == "_sc_require_state")
-        allowed = ast.literal_eval(guard.args[0])
-        profiles = load_profiles()
-        if model not in profiles:
-            for state in ("draft", "submitted", "approved", "received", "cancel", "unknown"):
-                with self.subTest(model=model, method=method_name, state=state):
-                    projected = self._native_approval_buttons(model, state, methods={method_name})
-                    self.assertEqual(method_name in projected, state in allowed)
-            return
-        profile = profiles[model]
-        action_key = next(
-            key for key, method in profile.get("method_by_action", {}).items()
-            if method == method_name
-        )
-        for state in list(profile["state_phase"]) + ["unknown"]:
+        allowed = set(ast.literal_eval(guard.args[0]))
+        for state in allowed | {"draft", "submitted", "approved", "received", "cancel", "unknown"}:
             with self.subTest(model=model, method=method_name, state=state):
-                projected = self._general_contract_actions(state, model=model)
-                expected = state in allowed
-                if action_key not in {"submit", "cancel", "reopen", "approve", "reject"}:
-                    expected = expected and profile["state_phase"].get(state) not in {
-                        "draft", "under_review", "rejected", "cancelled",
-                    }
-                self.assertEqual(method_name in [a["method"] for a in projected], expected)
-    def test_submit_is_the_uniform_draft_action_regardless_of_approval_policy(self):
-        profiles = load_profiles()
-        checked = 0
-        for model, profile in profiles.items():
-            submit_method = profile.get("method_by_action", {}).get("submit")
-            if not submit_method:
-                continue
-            self.assertNotIn("direct_handling", profile)
-            draft_states = [
-                state for state, phase in profile.get("state_phase", {}).items()
-                if phase == "draft" and "submit" in (profile.get("state_actions", {}).get(state) or [])
-            ]
-            self.assertTrue(draft_states, model)
-            for state in draft_states:
-                for approval_required in (False, True):
-                    with self.subTest(model=model, state=state, approval=approval_required):
-                        rows = {
-                            row["method"] for row in self._general_contract_actions(
-                                state, model=model, approval_required=approval_required,
-                            )
-                        }
-                        self.assertIn(submit_method, rows)
-            checked += 1
-        self.assertGreater(checked, 0)
+                actions = self._native_approval_buttons(model, state, methods={method_name})
+                self.assertEqual(method_name in actions, state in allowed)
 
     @staticmethod
     def _native_approval_buttons(model, state, validation_status="no", can_review=False, methods=None):
         matched = []
         values = {"state": state, "validation_status": validation_status, "can_review": can_review, "source_origin": "manual"}
-        for path in (DEFAULT_SERVICE.parents[2] / "views").rglob("*.xml"):
+        for path in (INDUSTRY / "views").rglob("*.xml"):
             for row in ET.parse(path).findall(".//record[@model='ir.ui.view']"):
                 if row.findtext("field[@name='model']") != model:
                     continue
@@ -128,7 +84,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             "material_rental.py": ("sc.material.rental.plan",),
         }
         for filename, models in sources.items():
-            tree = ast.parse((DEFAULT_SERVICE.parents[1] / "core" / filename).read_text())
+            tree = ast.parse(((INDUSTRY / "models") / "core" / filename).read_text())
             for model in models:
                 owner = next(node for node in tree.body if isinstance(node, ast.ClassDef)
                              and any(isinstance(row, ast.Assign) and any(getattr(t, "id", "") == "_name" for t in row.targets)
@@ -152,7 +108,6 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                         self.assertEqual(self._native_approval_buttons(
                             model, "submitted", status, reviewer,
                         ), expected)
-                        self.assertNotIn(model, load_profiles())
 
     def test_purchase_request_uses_native_state_conditions(self):
         model = "sc.material.purchase.request"
@@ -188,7 +143,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self._assert_native_confirmation_lifecycle(model)
 
     def test_rental_approval_modifiers_declare_their_view_fields(self):
-        path = DEFAULT_SERVICE.parents[2] / 'views/core/material_rental_views.xml'
+        path = INDUSTRY / 'views/core/material_rental_views.xml'
         root = ET.parse(path)
         for kind in ('plan', 'order', 'settlement'):
             form = root.find(".//record[@id='view_sc_material_rental_%s_form']//form" % kind)
@@ -211,8 +166,8 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertEqual(self._native_approval_buttons(model, state), methods)
 
     def _rental_action_guidance(self):
-        model_path = DEFAULT_SERVICE.parents[1] / "core/material_rental.py"
-        guidance_path = DEFAULT_SERVICE.parents[3] / "smart_core/core/action_guidance.py"
+        model_path = (INDUSTRY / "models") / "core/material_rental.py"
+        guidance_path = INDUSTRY.parent / "smart_core/core/action_guidance.py"
         names = {"_compute_payment_action_guidance", "_payment_cancellation_blocker",
                  "_payment_confirmation_blocker", "blocking_action_guidance"}
         methods = [node for path in (model_path, guidance_path) for node in ast.walk(ast.parse(path.read_text()))
@@ -301,35 +256,6 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
     def test_material_acceptance_cancel_matches_business_sources(self):
         self._assert_material_state_projection("ScMaterialAcceptance", "sc.material.acceptance", "action_cancel")
 
-    def test_unavailable_actions_keep_meaning_without_becoming_execution_grants(self):
-        tree = ast.parse(DEFAULT_SERVICE.read_text(encoding="utf-8"))
-        methods = [
-            next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
-            for name in ("_declared_actions", "_action_input_contract")
-        ]
-        for method in methods:
-            method.decorator_list = []
-        assignment = next(n for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "ACTIONS" for t in n.targets))
-        namespace = {}
-        exec(compile(ast.fix_missing_locations(ast.Module(body=[assignment, *methods], type_ignores=[])), str(DEFAULT_SERVICE), "exec"), namespace)
-        service = SimpleNamespace(ACTIONS=namespace["ACTIONS"])
-        service._action_input_contract = lambda current_profile, key: namespace["_action_input_contract"](service, current_profile, key)
-        profile = load_profiles()["project.project"]
-        declarations = namespace["_declared_actions"](service, profile)
-        meanings = {row["method"]: row["action_semantics"]["purpose"] for row in declarations}
-        self.assertEqual(meanings["action_sc_start"], "start_execution")
-        self.assertEqual(meanings["validate_tier"], "approve")
-        self.assertEqual(meanings["reject_tier"], "reject")
-        self.assertTrue(all("enabled" not in row and "target" not in row for row in declarations))
-        available = self._general_contract_actions("draft", model="project.project", record_fields={"sc_approval_state": "draft", "validation_status": "no"})
-        self.assertNotIn("action_sc_start", [row["method"] for row in available if row["enabled"]])
-        start = next(row for row in available if row["method"] == "action_sc_start")
-        self.assertFalse(start["enabled"])
-        self.assertEqual(start["reason_code"], "PROJECT_NOT_APPROVED_FOR_START")
-        self.assertTrue(start["blocked_message"])
-        self.assertEqual(start["action_semantics"]["purpose"], "start_execution")
-        self.assertNotIn("validate_tier", [row["method"] for row in available])
-        self.assertEqual(namespace["_declared_actions"](service, {"method_by_action": {"undeclared": "action_guess"}}), [])
 
     def test_pay_entry_retires_conditional_body_guidance_and_old_anchors(self):
         root = Path(__file__).resolve().parents[2]
@@ -462,36 +388,6 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 with self.assertRaises(type(error)) as caught: ns["_payment_advisory_from_exception"](record, error)
                 self.assertIs(caught.exception, error)
 
-    def _general_contract_actions(self, state, *, approval_phase="none", can_review=False, model="sc.general.contract", record_fields=None, evidence_gate=None, approval_required=False):
-        # Execute the shipped projection method, not a duplicate of its algorithm.
-        tree = ast.parse(DEFAULT_SERVICE.read_text(encoding="utf-8"))
-        methods = [
-            next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
-            for name in ("_available_actions", "_action_input_contract", "_gate")
-        ]
-        for method in methods:
-            method.decorator_list = []
-        assignment = next(n for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "ACTIONS" for t in n.targets))
-        namespace = {}
-        exec(compile(ast.fix_missing_locations(ast.Module(body=[assignment, *methods], type_ignores=[])), str(DEFAULT_SERVICE), "exec"), namespace)
-        values = dict(record_fields or {})
-        def matches(domain):
-            return all(values.get(field) == value if operator == '=' else values.get(field) not in value
-                       for field, operator, value in domain)
-        record = SimpleNamespace(_name=model, id=23, can_review=can_review, filtered_domain=matches)
-        # The projection reads one fact about the business to decide whether a
-        # submission step still exists: the active approval rule.
-        class PolicyEnv(dict):
-            company = SimpleNamespace(id=8)
-        service = SimpleNamespace(
-            ACTIONS=namespace["ACTIONS"],
-            env=PolicyEnv({"sc.approval.policy": SimpleNamespace(
-                is_approval_required=lambda model, company: approval_required,
-            )}),
-        )
-        service._gate = lambda *args, **kwargs: namespace["_gate"](service, *args, **kwargs)
-        service._action_input_contract = lambda current_profile, key: namespace["_action_input_contract"](service, current_profile, key)
-        return namespace["_available_actions"](service, record, load_profiles()[record._name], state, "", approval_phase, evidence_gate or [])
 
     def test_general_contract_native_signing_preserves_review_boundaries(self):
         model = "sc.general.contract"
@@ -505,7 +401,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertNotIn("action_signed", self._native_approval_buttons(model, "draft", "pending", True))
 
     def _sign_record(self, state, *, approval_completes=True, anchor_valid=True):
-        path = DEFAULT_SERVICE.parents[1] / "core/general_contract.py"
+        path = (INDUSTRY / "models") / "core/general_contract.py"
         tree = ast.parse(path.read_text(encoding="utf-8"))
         method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "action_signed")
         namespace = {"UserError": ValueError, "_": lambda text: text}
@@ -593,28 +489,15 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertEqual("action_archive" in actions, state == "approved")
 
     def test_fund_operation_uses_native_buttons(self):
-        root = DEFAULT_SERVICE.parents[2]
+        root = INDUSTRY
         view = ET.parse(root / "views/core/fund_account_operation_views.xml")
         form = view.find(".//record[@id='view_sc_fund_account_operation_form']")
         buttons = {button.get("name") for button in form.findall(".//header/button")}
         self.assertEqual(buttons, {"action_confirm", "action_done", "action_cancel", "action_reset_draft"})
-        self.assertNotIn("sc.fund.account.operation", load_profiles())
 
-    def test_same_named_method_is_workflow_only_on_its_declared_model(self):
-        profiles = {"first": {"method_by_action": {"approve": "action_approve"}}, "second": {}}
-        buttons = {(model, "action_approve"): [ViewOccurrence("test.xml", model, 1)] for model in profiles}
-        with patch("native_view_workflow_action_coverage_guard.profile_loader.load_profiles",
-                   return_value=profiles), patch("native_view_workflow_action_coverage_guard.native_object_buttons",
-                                                 return_value=buttons):
-            coverage, errors = audit()
-        self.assertEqual(errors, [])
-        self.assertEqual([(row["model"], row["authority"]) for row in coverage],
-                         [("first", "workflow"), ("second", "odoo_view")])
-        self.assertEqual(coverage[1]["access_mode"], "write")
 
     def test_expense_and_settlement_native_approval_match_contract_without_second_confirmation(self):
-        root = DEFAULT_SERVICE.parents[2]
-        profiles = load_profiles()
+        root = INDUSTRY
         for filename, model, expected_forms in (
             ('expense_claim_views.xml', 'sc.expense.claim', 2),
             ('settlement_views.xml', 'sc.settlement.order', 1),
@@ -643,22 +526,22 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             for state in ('draft', 'confirmed'):
                 actions = self._native_approval_buttons(model, state, methods={method})
                 self.assertEqual(method in actions, state == 'confirmed')
-            tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core' / (filename + '_views.xml'))
+            tree = ET.parse(INDUSTRY / 'views/core' / (filename + '_views.xml'))
             buttons = tree.findall(".//button[@name='%s']" % method)
             self.assertTrue(buttons)
             for button in buttons:
                 self.assertEqual(button.get('invisible'), "state != 'confirmed'")
 
     def test_contract_execution_native_and_projection_require_confirmation(self):
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/contract_views.xml')
+        tree = ET.parse(INDUSTRY / 'views/core/contract_views.xml')
         buttons = tree.findall(".//button[@name='action_set_running']")
         self.assertEqual(len(buttons), 3)
         for button in buttons:
             self.assertEqual(button.get('invisible'), "state != 'confirmed'")
         for model in ('construction.contract', 'construction.contract.income', 'construction.contract.expense'):
             for state in ('draft', 'confirmed', 'running', 'closed'):
-                actions = self._general_contract_actions(state, model=model)
-                self.assertEqual('action_set_running' in [action['method'] for action in actions], state == 'confirmed')
+                actions = self._native_approval_buttons(model, state, methods={'action_set_running'})
+                self.assertEqual('action_set_running' in actions, state == 'confirmed')
 
     def test_payment_execution_actions_match_domain_and_native_state_boundaries(self):
         expected = {
@@ -671,7 +554,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             with self.subTest(state=state):
                 actions = self._native_approval_buttons("sc.payment.execution", state)
                 self.assertEqual(actions, methods)
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/payment_execution_views.xml')
+        tree = ET.parse(INDUSTRY / 'views/core/payment_execution_views.xml')
         for method, state in [('action_paid', 'confirmed'), ('action_reverse_payment', 'paid')]:
             buttons = tree.findall(".//button[@name='%s']" % method)
             self.assertTrue(buttons)
@@ -680,14 +563,14 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 self.assertEqual(button.get('groups'), 'smart_construction_core.group_sc_cap_finance_manager')
 
     def test_payment_reversal_native_confirmation_projects_without_method_guessing(self):
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/payment_execution_views.xml')
+        tree = ET.parse(INDUSTRY / 'views/core/payment_execution_views.xml')
         button = tree.find(".//button[@name='action_reverse_payment']")
         self.assertIsNotNone(button)
         message = button.get('confirm')
         self.assertTrue(message)
         self.assertIn('付款台账', message)
         self.assertIn('已批准', message)
-        parser = DEFAULT_SERVICE.parents[3] / 'smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py'
+        parser = INDUSTRY.parent / 'smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py'
         method = next(n for n in ast.walk(ast.parse(parser.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_button_action_safety')
         namespace = {'_': lambda text: text}
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(parser), 'exec'), namespace)
@@ -705,7 +588,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertEqual(self._native_approval_buttons(model, "submitted", "pending", reviewer),
                              {"action_cancel", "validate_tier", "reject_tier"} if reviewer else {"action_cancel"})
         self.assertEqual(self._native_approval_buttons(model, "approved"), {"action_done"})
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/contract_event_views.xml')
+        tree = ET.parse(INDUSTRY / 'views/core/contract_event_views.xml')
         buttons = {b.get('name'): b for b in tree.findall('.//header/button')}
         self.assertNotIn('action_approve', buttons)
         self.assertNotIn('action_reject', buttons)
@@ -713,13 +596,13 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertIn('can_review', buttons[method].get('invisible'))
 
     def test_plan_native_and_contract_actions_match_executable_model_states(self):
-        model = DEFAULT_SERVICE.parents[1] / 'core/plan_management.py'
+        model = (INDUSTRY / "models") / 'core/plan_management.py'
         names = {'action_confirm', 'action_start', 'action_done', 'action_cancel', 'action_reset_draft'}
         methods = [node for node in ast.walk(ast.parse(model.read_text())) if isinstance(node, ast.FunctionDef) and node.name in names]
         namespace = {'UserError': ValueError, '_': lambda text: text,
                      'fields': SimpleNamespace(Date=SimpleNamespace(context_today=lambda record: '2026-09-30'))}
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(model), 'exec'), namespace)
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/plan_management_views.xml')
+        tree = ET.parse(INDUSTRY / 'views/core/plan_management_views.xml')
         buttons = {button.get('name'): button for button in tree.findall('.//header/button') if button.get('name') in names}
         self.assertEqual(set(buttons), names)
         class Plan:
@@ -752,7 +635,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             )
             self.assertEqual("validate_tier" in actions, reviewer)
             self.assertEqual("reject_tier" in actions, reviewer)
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/construction_diary_views.xml')
+        tree = ET.parse(INDUSTRY / 'views/core/construction_diary_views.xml')
         buttons = {b.get('name'): b for b in tree.findall('.//header/button')}
         self.assertEqual(buttons['action_done'].get('invisible'), "state != 'confirmed'")
         self.assertEqual(buttons['action_cancel'].get('invisible'), "state not in ('draft', 'confirmed')")
@@ -760,7 +643,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertIn('can_review', buttons[name].get('invisible'))
 
     def test_diary_content_provider_cannot_accept_or_return_contract_structure(self):
-        path = DEFAULT_SERVICE.parents[2] / 'core_extension.py'
+        path = INDUSTRY / 'core_extension.py'
         names = {'smart_core_contract_content', '_sc_plan_delete_denial'}
         methods = [n for n in ast.parse(path.read_text()).body
                    if isinstance(n, ast.FunctionDef) and n.name in names]
@@ -780,50 +663,9 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertEqual(result['schema'], 'contract-content/v1')
         self.assertEqual(result['field_presentation']['semantics'], {})
 
-    def test_project_actions_keep_approval_and_lifecycle_separate(self):
-        for approved, pending, reviewer, expected in (
-            (False, False, False, {'action_sc_submit', 'action_sc_close'}),
-            (True, False, False, {'action_sc_start', 'action_sc_pause', 'action_sc_close'}),
-            (False, True, False, {'action_sc_close'}),
-            (False, True, True, {'validate_tier', 'reject_tier', 'action_sc_close'}),
-        ):
-            # This fixture invokes the action projection directly. Supply the
-            # native lifecycle blocker that describe_record normally collects.
-            pause_blocker = {
-                'blocking': True,
-                'actionKeys': ['pause'],
-                'reasonCode': 'PROJECT_INITIATION_NOT_APPROVED',
-                'message': '项目立项尚未审批通过',
-            }
-            actions = self._general_contract_actions('draft', model='project.project',
-                evidence_gate=[] if approved else [pause_blocker],
-                approval_phase='pending' if pending else 'none', can_review=reviewer,
-                record_fields={'sc_approval_state': 'approved' if approved else 'draft', 'validation_status': 'pending' if pending else 'no'})
-            self.assertEqual({a['method'] for a in actions if a['enabled']}, expected)
-            disabled = {row['key']: row for row in actions if not row['enabled']}
-            expected_disabled = ({'activate', 'pause'} if not approved else set()) | ({'submit'} if approved or pending else set())
-            self.assertEqual(set(disabled), expected_disabled)
-            for key, row in disabled.items():
-                denial = (pause_blocker if key == 'pause' else
-                          load_profiles()['project.project']['action_domain_denials'][key])
-                self.assertEqual(row['reason_code'], denial['reasonCode'])
-                self.assertEqual(row['blocked_message'], denial['message'])
-                self.assertEqual(row['action_semantics']['executor'], 'contract.action')
-        for state, expected in (
-            ('in_progress', {'action_sc_pause', 'action_sc_mark_done', 'action_sc_begin_closing', 'action_sc_close'}),
-            ('paused', {'action_sc_resume', 'action_sc_close'}),
-            ('done', {'action_sc_begin_closing', 'action_sc_start_warranty', 'action_sc_close'}),
-            ('closing', {'action_sc_start_warranty', 'action_sc_close'}),
-            ('warranty', {'action_sc_close'}), ('closed', set()),
-        ):
-            actions = self._general_contract_actions(state, model='project.project')
-            self.assertEqual({a['method'] for a in actions}, expected)
-            for action in actions:
-                self.assertEqual(action['action_semantics']['executor'], 'contract.action')
-                self.assertNotEqual(action['action_semantics']['purpose'], 'cancel_record')
 
     def test_task_actions_follow_construction_state_and_real_reviewer(self):
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / "views/support/task_sc_state_views.xml")
+        tree = ET.parse(INDUSTRY / "views/support/task_sc_state_views.xml")
         header = tree.find(".//xpath[@expr='//header']")
         buttons = header.findall("button")
         statusbar, = [node for node in header.findall("field") if node.get("widget") == "statusbar"]
@@ -841,7 +683,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 self.assertEqual(visible, actions)
 
     def test_tax_deduction_requires_confirmation_and_keeps_finance_checks(self):
-        path = DEFAULT_SERVICE.parents[1] / 'core/tax_deduction_registration.py'
+        path = (INDUSTRY / "models") / 'core/tax_deduction_registration.py'
         method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'action_deduct')
         namespace = {'UserError': ValueError, '_': lambda text: text}
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), namespace)
@@ -876,7 +718,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 "sc.tax.deduction.registration", state, methods={"action_deduct"},
             )
             self.assertEqual("action_deduct" in actions, state == "confirmed")
-        tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/tax_deduction_registration_views.xml')
+        tree = ET.parse(INDUSTRY / 'views/core/tax_deduction_registration_views.xml')
         self.assertEqual(tree.find(".//button[@name='action_deduct']").get('invisible'), "state != 'confirmed'")
 
     def test_shipped_buttons_are_accounted_for_by_actual_model_and_view_facts(self):
@@ -899,23 +741,8 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertEqual((row["authority"], row["access_mode"]), ("odoo_view", "write"))
         occurrences = by_key["project.project", "action_open_project_contracts"]["occurrences"]
         self.assertEqual(len({location["view"] for location in occurrences}), 2)
-        self.assertEqual(by_key["payment.request", "action_submit"]["workflow_action"], "submit")
+        self.assertEqual(by_key["payment.request", "action_submit"]["authority"], "odoo_view")
 
-    def test_workflow_binding_and_semantics_cannot_silently_disappear(self):
-        # A workflow action still referenced by a state cannot lose its method binding.
-        profiles = load_profiles()
-        profiles["payment.request"]["method_by_action"].pop("submit")
-        with patch("native_view_workflow_action_coverage_guard.profile_loader.load_profiles", return_value=profiles):
-            self.assertIn("payment.request.submit: workflow action has no method binding", validate())
-        semantics = load_action_semantics_authority(ROOT)
-        self.assertFalse(declares_published_pair(semantics, None))
-        profiles = {"test.document": {"state_actions": {"draft": ["submit"]}}}
-        self.assertEqual(workflow_declarations(profiles, {"submit": {}}, semantics)[1],
-                         ["test.document.submit: workflow action has no method binding"])
-        profiles["test.document"]["method_by_action"] = {"submit": "send", "approve": "send"}
-        errors = workflow_declarations(profiles, {}, semantics)[1]
-        self.assertIn("test.document.submit: workflow action has no valid published semantics", errors)
-        self.assertIn("test.document.send: workflow actions approve and submit conflict", errors)
 
     def test_static_and_runtime_merge_exact_model_access(self):
         fixture = """
@@ -1042,13 +869,6 @@ class Duplicate(Extension):
             self.assertEqual((row["key"], row["required_params"], row["allowed"]), (key, [parameter], mode == "read"))
             self.assertEqual((row["kind"], row["intent"]), ("object", "execute_button"))
 
-    def test_workflow_conflicts_are_detected_without_xml_occurrences(self):
-        business = ("payment.request", "action_preview_settlement_source")
-        with patch("native_view_workflow_action_coverage_guard.native_object_buttons", return_value={}), patch(
-            "native_view_workflow_action_coverage_guard.workflow_declarations", return_value=({business: "submit"}, [])
-        ):
-            self.assertIn("payment.request.action_preview_settlement_source: workflow and model declarations conflict",
-                          validate())
 
     def test_parameterized_operation_cannot_be_bound_as_a_plain_button(self):
         buttons = {("project.boq.line", "action_patch_quantity"): [ViewOccurrence("test.xml", "view", 1)]}

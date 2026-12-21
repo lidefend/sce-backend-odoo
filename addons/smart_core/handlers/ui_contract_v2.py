@@ -27,7 +27,7 @@ from ..core.unified_page_contract_v2_assembler import (
     hydrate_final_action_modifier_status,
     hydrate_final_layout_modifier_status,
     project_runtime_business_actions,
-    project_workflow_action_semantics,
+    reconcile_form_persistence_action,
     rebind_native_occurrence_identities,
     requested_view_renderer_supported,
     requested_view_type_matches,
@@ -61,7 +61,6 @@ from ..utils.contract_governance import (
     resolve_contract_surface,
 )
 from ..utils.extension_hooks import call_extension_hook_first, call_extension_hook_first_compatible
-from ..core.workflow_contract_injection import inject_workflow_contract
 from ..utils.load_contract_response_cache import (
     CONTRACT_PROJECTION_HOT_CACHE,
     assembled_snapshot_gate_matches,
@@ -112,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v302"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v303"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1690,13 +1689,6 @@ class UiContractV2Handler(BaseIntentHandler):
                 contract_v2 = apply_contract_content(contract_v2, hook_payload)
             except ValueError as exc:
                 raise FormConfigurationError("CONTRACT_CONTENT_INVALID", "industry_content") from exc
-        inject_workflow_contract(
-            self.env,
-            contract_v2,
-            source_contract,
-            model=str(model or "").strip(),
-            view_type=str(view_type or "").strip().lower(),
-        )
         _authority.apply_form_record_save_authority(contract_v2, record_fact_record)
         self._normalize_final_layout_contract(contract_v2)
         # Extension finalizers may append native form occurrences after the
@@ -1718,11 +1710,7 @@ class UiContractV2Handler(BaseIntentHandler):
             except ValueError as exc:
                 return self._err(403, str(exc))
         contract_v2 = project_runtime_business_actions(contract_v2, work_item=work_item_origin is not None)
-        # The workflow authority declares a purpose per available action.  Bind
-        # it to the native occurrence that declares the same method, so the Web
-        # consumes a declared purpose instead of inferring one from a method
-        # name or a button caption.
-        contract_v2 = project_workflow_action_semantics(contract_v2)
+        contract_v2 = reconcile_form_persistence_action(contract_v2)
         runtime_actions_projected_at = time.monotonic()
         hydrate_final_modifier_dependencies(
             self.env,

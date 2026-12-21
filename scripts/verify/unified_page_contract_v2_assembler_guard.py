@@ -31,7 +31,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v302"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v303"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -103,7 +103,6 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/delivery/scene_identity.py",
     "addons/smart_core/core/navigation_entry_target.py",
     "addons/smart_core/core/native_action_permission.py",
-    "addons/smart_core/core/workflow_contract_injection.py",
     "addons/smart_construction_core/models/support/native_business_operations.py",
     "addons/smart_construction_core/services/native_business_action_contract.py",
     "addons/smart_core/handlers/execute_button.py",
@@ -142,7 +141,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/native_field_descriptor.py",
     "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = '27f9e8a38e2fdf9016c437bfddd92e0f9efc0a3e2e18318d9c861b6d8a85a539'
+ASSEMBLED_CACHE_INPUTS_SHA256 = 'b8cda4176fceebb3fa48637275acee69275f179547f3594c6d62f4dc36eb5d85'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -431,7 +430,7 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
             "_project_action_group_entitlements",
             "_apply_field_policies_to_v2_status",
             "project_runtime_business_actions",
-            "project_workflow_action_semantics",
+            "reconcile_form_persistence_action",
             "hydrate_final_modifier_dependencies",
             "hydrate_final_action_modifier_status",
             "trim_unified_page_contract_v2",

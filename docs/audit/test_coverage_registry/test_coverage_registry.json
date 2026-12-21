@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 253,
+    "odoo_tags": 252,
     "gated": 5,
-    "on_demand": 124,
-    "unwired": 124,
-    "odoo_tag_declarations": 505,
+    "on_demand": 122,
+    "unwired": 125,
+    "odoo_tag_declarations": 504,
     "gated_declarations": 111,
-    "uncovered_declarations": 394,
+    "uncovered_declarations": 393,
     "ci_unit_scripts": 32,
     "ci_unit_scripts_wired": 32,
     "ci_unit_scripts_unwired": 0
@@ -313,16 +313,14 @@
     },
     {
       "group": "user_feedback",
-      "status": "on-demand",
+      "status": "unwired",
       "kind": "odoo_tag",
       "declarations": 7,
       "files": [
         "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
       ],
       "owner": "construction-product",
-      "evidence": [
-        "make:verify.workflow_contract.backend :: /TestUserFeedbackBusinessViews (class selection)"
-      ],
+      "evidence": [],
       "disposition": "class-selected"
     },
     {
@@ -3498,23 +3496,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.contract.content_extensions.orm :: /TestWorkflowContractBackend (class selection)",
-        "make:verify.workflow_contract.backend :: /TestWorkflowContractBackend (class selection)"
-      ],
-      "disposition": "class-selected"
-    },
-    {
-      "group": "workflow_contract_platform",
-      "status": "on-demand",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_core/tests/test_workflow_contract_platform.py"
-      ],
-      "owner": "platform-team",
-      "evidence": [
-        "make:verify.workflow_contract.platform.orm :: /TestWorkflowContractPlatform (class selection)",
-        "scripts/verify/test_test_coverage_registry_audit.py :: /TestWorkflowContractPlatform (class selection)"
+        "make:verify.contract.content_extensions.orm :: /TestWorkflowContractBackend (class selection)"
       ],
       "disposition": "class-selected"
     },

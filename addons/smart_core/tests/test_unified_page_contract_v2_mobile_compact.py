@@ -6710,194 +6710,13 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             rule["actionSemantics"] = semantics
         return rule
 
-    def test_declared_workflow_purpose_binds_to_the_occurrence_declaring_the_method(self):
-        contract = self._semantics_contract(
-            [{
-                "key": "submit",
-                "method": "action_confirm",
-                "action_semantics": {
-                    "kind": "business", "purpose": "submit",
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                },
-            }],
-            [self._method_rule("action_confirm"), self._method_rule("validate_tier")],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        bound, undeclared = contract["actionContract"]["actionRuleList"]
-        self.assertEqual(bound["actionSemantics"], {
-            "kind": "business", "purpose": "submit",
-            "executor": "contract.action", "origin": "workflow.contract.service",
-        })
-        self.assertNotIn("actionSemantics", undeclared)
 
-    def test_declared_workflow_input_contract_binds_to_the_same_action_occurrence(self):
-        reason_input = {
-            "title": "驳回付款申请",
-            "label": "拒绝原因",
-            "help": "请说明拒绝原因。",
-            "submit_label": "确认驳回",
-            "cancel_label": "取消",
-        }
-        contract = self._semantics_contract(
-            [{
-                "key": "reject",
-                "method": "action_approval_reject",
-                "action_semantics": {
-                    "kind": "business", "purpose": "reject",
-                    "executor": "contract.action", "origin": "payment_available_actions",
-                },
-                "required_params": ["reason"],
-                "requires_reason": True,
-                "presentation": {
-                    "tier": "secondary",
-                    "semantic": "destructive",
-                    "requires_reason": True,
-                    "reason_input": reason_input,
-                },
-            }],
-            [{
-                **self._method_rule("action_approval_reject"),
-                "presentation": {"tier": "overflow"},
-            }],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        rule = contract["actionContract"]["actionRuleList"][0]
-        self.assertEqual(rule["required_params"], ["reason"])
-        self.assertIs(rule["requires_reason"], True)
-        self.assertEqual(rule["presentation"], {
-            "tier": "overflow",
-            "requires_reason": True,
-            "reason_input": reason_input,
-        }, "the invocation input contract must not replace native presentation authority")
 
-    def test_undeclared_method_is_never_given_a_purpose_by_resemblance(self):
-        contract = self._semantics_contract(
-            [{
-                "key": "submit",
-                "method": "action_confirm",
-                "action_semantics": {
-                    "kind": "business", "purpose": "submit",
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                },
-            }],
-            [self._method_rule("action_set_approved")],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        self.assertNotIn("actionSemantics", contract["actionContract"]["actionRuleList"][0])
 
-    def test_unavailable_declared_action_keeps_semantics_without_changing_availability(self):
-        rule = self._method_rule("action_sc_start")
-        rule.update({"enabled": False, "visible": False})
-        contract = self._semantics_contract([], [rule])
-        contract["workflowContract"]["actions"] = [{
-            "method": "action_sc_start",
-            "action_semantics": {"kind": "business", "purpose": "start_execution", "executor": "contract.action", "origin": "workflow.contract.service"},
-        }]
-        assembler.project_workflow_action_semantics(contract)
-        self.assertEqual(rule["actionSemantics"]["purpose"], "start_execution")
-        self.assertFalse(rule["enabled"])
-        self.assertFalse(rule["visible"])
-        self.assertEqual(contract["workflowContract"]["availableActions"], [])
 
-    def test_disagreeing_conflicting_declarations_stay_explicit(self):
-        approve = {
-            "kind": "business", "purpose": "approve",
-            "executor": "contract.action", "origin": "workflow.contract.service",
-        }
-        contract = self._semantics_contract(
-            [
-                {"key": "approve", "method": "validate_tier", "action_semantics": approve},
-                {"key": "reject", "method": "validate_tier", "action_semantics": {
-                    "kind": "business", "purpose": "reject",
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                }},
-            ],
-            [self._method_rule("validate_tier")],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        self.assertEqual(
-            contract["actionContract"]["actionRuleList"][0]["actionSemantics"],
-            {"conflict": True},
-        )
 
-    def test_an_occurrence_declaring_another_purpose_is_not_overwritten(self):
-        contract = self._semantics_contract(
-            [{
-                "key": "submit",
-                "method": "action_confirm",
-                "action_semantics": {
-                    "kind": "business", "purpose": "submit",
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                },
-            }],
-            [self._method_rule("action_confirm", {
-                "kind": "business", "purpose": "approve",
-                "executor": "contract.action", "origin": "other.authority",
-            })],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        self.assertEqual(
-            contract["actionContract"]["actionRuleList"][0]["actionSemantics"],
-            {"conflict": True},
-        )
 
-    def test_corroborated_purposes_from_two_authorities_are_not_a_conflict(self):
-        contract = self._semantics_contract(
-            [{
-                "key": "submit",
-                "method": "action_submit",
-                "action_semantics": {
-                    "kind": "business", "purpose": "submit",
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                },
-            }],
-            [self._method_rule("action_submit", {
-                "kind": "business", "purpose": "submit",
-                "executor": "contract.action", "origin": "payment_available_actions",
-            })],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        self.assertEqual(
-            contract["actionContract"]["actionRuleList"][0]["actionSemantics"],
-            {
-                "kind": "business", "purpose": "submit",
-                "executor": "contract.action", "origin": "payment_available_actions",
-            },
-        )
-        self.assertEqual(
-            assembler.declared_action_meaning(
-                {"kind": "business", "purpose": "submit", "executor": "contract.action", "origin": "a"}
-            ),
-            assembler.declared_action_meaning(
-                {"kind": "business", "purpose": "submit", "executor": "contract.action", "origin": "b"}
-            ),
-        )
 
-    def test_platform_persistence_keeps_the_purpose_the_platform_declared(self):
-        contract = self._semantics_contract(
-            [{
-                "key": "submit",
-                "method": "action_submit",
-                "action_semantics": {
-                    "kind": "business", "purpose": "submit",
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                },
-            }],
-            [{
-                "actionKey": "form.save",
-                "button": {},
-                "actionSemantics": {
-                    "kind": "persistence", "purpose": "save_draft",
-                    "executor": "record.save", "origin": "platform_form_action",
-                    "operation": "write",
-                },
-            }],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        self.assertEqual(
-            contract["actionContract"]["actionRuleList"][0]["actionSemantics"]["purpose"],
-            "save_draft",
-        )
 
     def test_a_declaration_outside_the_published_vocabulary_is_not_carried(self):
         self.assertIsNone(assembler.declared_action_semantics({
@@ -6924,71 +6743,8 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             },
         )
 
-    def test_a_non_method_button_is_not_bound_by_a_shared_name(self):
-        contract = self._semantics_contract(
-            [{
-                "key": "submit",
-                "method": "action_confirm",
-                "action_semantics": {
-                    "kind": "business", "purpose": "submit",
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                },
-            }],
-            [self._method_rule("action_confirm", button_type="server_action")],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        self.assertNotIn("actionSemantics", contract["actionContract"]["actionRuleList"][0])
 
-    def test_lifecycle_purposes_are_published_for_the_declaring_owner(self):
-        """`start_execution` / `complete` / `reopen` are declarable, not inferred.
 
-        A lifecycle transition that carries no published purpose used to reach the
-        Web as an undeclared action.  These three purposes stay declarations: each
-        one is accepted only when the owning module states it, and each one still
-        binds to the method that owner declared.
-        """
-        for purpose in ("start_execution", "complete", "reopen"):
-            self.assertEqual(
-                assembler.declared_action_semantics({
-                    "kind": "business", "purpose": purpose,
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                }),
-                {
-                    "kind": "business", "purpose": purpose,
-                    "executor": "contract.action", "origin": "workflow.contract.service",
-                },
-            )
-        contract = self._semantics_contract(
-            [
-                {"key": "activate", "method": "action_set_running", "action_semantics": {
-                    "kind": "business", "purpose": "start_execution",
-                    "executor": "contract.action", "origin": "workflow.contract.service"}},
-                {"key": "complete", "method": "action_close", "action_semantics": {
-                    "kind": "business", "purpose": "complete",
-                    "executor": "contract.action", "origin": "workflow.contract.service"}},
-                {"key": "reopen", "method": "action_reset_draft", "action_semantics": {
-                    "kind": "business", "purpose": "reopen",
-                    "executor": "contract.action", "origin": "workflow.contract.service"}},
-            ],
-            [
-                self._method_rule("action_set_running"),
-                self._method_rule("action_close"),
-                self._method_rule("action_reset_draft"),
-                self._method_rule("action_done"),
-            ],
-        )
-        assembler.project_workflow_action_semantics(contract)
-        rules = contract["actionContract"]["actionRuleList"]
-        self.assertEqual(
-            [rule.get("actionSemantics", {}).get("purpose") for rule in rules],
-            ["start_execution", "complete", "reopen", None],
-        )
-
-    def test_a_lifecycle_method_reaching_an_undeclared_owner_stays_undeclared(self):
-        for method in ("action_set_running", "action_done", "action_close", "action_reopen"):
-            contract = self._semantics_contract([], [self._method_rule(method)])
-            assembler.project_workflow_action_semantics(contract)
-            self.assertNotIn("actionSemantics", contract["actionContract"]["actionRuleList"][0])
 
 
     @staticmethod
@@ -7114,50 +6870,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             with self.assertRaises(ValueError):
                 action_guidance.project_native_action_guidance(contract, lambda _: self.fail("invalid identity must fail before reading"))
 
-    def test_workflow_veto_survives_semantics_and_final_visible_native_hydration(self):
-        contract = self._workflow_denial_contract()
-        assembler.project_workflow_action_semantics(contract)
-        assembler.hydrate_final_action_modifier_status(contract)
-        rule, other = contract["actionContract"]["actionRuleList"]
-        status = contract["statusContract"]["buttonStatus"][0]
-        self.assertFalse(rule["enabled"])
-        self.assertFalse(rule["allowed"])
-        self.assertFalse(rule["businessAvailable"])
-        self.assertTrue(rule["disabled"])
-        self.assertTrue(rule["authorizationAllowed"])
-        self.assertEqual(rule["reasonCode"], "SOURCE_ALREADY_COMPLETED")
-        self.assertTrue(status["visible"])
-        self.assertTrue(status["disabled"])
-        self.assertEqual(status["reasonCode"], rule["reasonCode"])
-        self.assertEqual(rule["reasonMessage"], "来源已完成办理。")
-        self.assertEqual(status["reasonMessage"], rule["reasonMessage"])
-        self.assertTrue(other["enabled"])
-        effective_primary = [row for row in contract["actionContract"]["actionRuleList"]
-                             if row.get("enabled") and row.get("presentation", {}).get("tier") == "primary"]
-        self.assertEqual(effective_primary, [other])
-        self.assertEqual(contract["workflowContract"]["availableActions"][0]["blocked_message"], "来源已完成办理。")
-        assembler.hydrate_final_action_modifier_status(contract)
-        self.assertFalse(rule["enabled"])
-        self.assertEqual(rule["reasonCode"], "SOURCE_ALREADY_COMPLETED")
 
-    def test_workflow_denial_preserves_stricter_acl_reason_and_visibility(self):
-        for workflow_enabled in (False, True):
-            contract = self._workflow_denial_contract()
-            contract["workflowContract"]["availableActions"][0]["enabled"] = workflow_enabled
-            rule = contract["actionContract"]["actionRuleList"][0]
-            rule.update(allowed=False, enabled=False, disabled=True, authorizationAllowed=False, reasonCode="ACL_DENIED", reasonMessage="角色不可办理")
-            rule["sourceTrace"] = [{"authorizationAllowed": False, "entitlementEvaluated": True}]
-            status = contract["statusContract"]["buttonStatus"][0]
-            status.update(disabled=True, reasonCode="ACL_DENIED", reasonMessage="角色不可办理")
-            assembler.hydrate_final_action_modifier_status(contract)
-            self.assertFalse(rule["enabled"])
-            self.assertFalse(rule["authorizationAllowed"])
-            self.assertEqual(rule["reasonCode"], "ACL_DENIED")
-            self.assertFalse(status["visible"])
-            self.assertTrue(status["disabled"])
-            self.assertEqual(status["reasonCode"], "ACL_DENIED")
-            self.assertEqual(rule["reasonMessage"], "角色不可办理")
-            self.assertEqual(status["reasonMessage"], "角色不可办理")
 
     def test_action_authorization_hides_but_business_denial_stays_visible(self):
         contract = {
@@ -7199,43 +6912,6 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(statuses["btn.business_denied"]["reasonCode"], "ACTION_NOT_AVAILABLE_IN_STATE")
         self.assertEqual(statuses["btn.business_denied"]["reasonMessage"], "当前业务状态不允许执行。")
 
-    def test_workflow_authorization_denial_does_not_rewrite_business_availability(self):
-        contract = self._workflow_denial_contract()
-        declaration = contract["workflowContract"]["availableActions"][0]
-        rule = contract["actionContract"]["actionRuleList"][0]
-        rule["businessAvailable"] = True
-        declaration.update({
-            "authorization_allowed": False,
-            "enabled": False,
-            "reason_code": "ROLE_HANDOFF_REQUIRED",
-            "blocked_message": "请由具有办理权限的人员执行。",
-        })
-
-        assembler.hydrate_final_action_modifier_status(contract)
-
-        self.assertIs(rule["authorizationAllowed"], False)
-        self.assertIs(rule["entitlementEvaluated"], True)
-        self.assertIs(rule["businessAvailable"], True)
-        self.assertIs(rule["enabled"], False)
-        self.assertIs(contract["statusContract"]["buttonStatus"][0]["visible"], False)
-        self.assertEqual(rule["reasonCode"], "ROLE_HANDOFF_REQUIRED")
-
-        contract = self._workflow_denial_contract()
-        declaration = contract["workflowContract"]["availableActions"][0]
-        rule = contract["actionContract"]["actionRuleList"][0]
-        declaration.update({
-            "authorization_allowed": True,
-            "enabled": False,
-            "reason_code": "STATE_NOT_ADVANCEABLE",
-            "blocked_message": "当前业务状态不允许推进。",
-        })
-
-        assembler.hydrate_final_action_modifier_status(contract)
-
-        self.assertIs(rule["authorizationAllowed"], True)
-        self.assertIs(rule["businessAvailable"], False)
-        self.assertIs(rule["enabled"], False)
-        self.assertIs(contract["statusContract"]["buttonStatus"][0]["visible"], True)
 
     @staticmethod
     def _runtime_business_visibility_contract(modifier):
@@ -7360,86 +7036,11 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         status = contract["statusContract"]["buttonStatus"][0]
         self.assertEqual(status["reasonMessage"], "请先补全收款户名、开户行和账号。")
 
-    def test_existing_same_reason_receives_its_current_message(self):
-        contract = self._workflow_denial_contract()
-        rule = contract["actionContract"]["actionRuleList"][0]
-        status = contract["statusContract"]["buttonStatus"][0]
-        rule.update(enabled=False, allowed=False, disabled=True, reasonCode="SOURCE_ALREADY_COMPLETED")
-        status.update(disabled=True, reasonCode="SOURCE_ALREADY_COMPLETED")
-        assembler._tighten_workflow_action_denials(contract)
-        self.assertEqual(rule["reasonMessage"], "来源已完成办理。")
-        self.assertEqual(status["reasonMessage"], rule["reasonMessage"])
 
-    def test_workflow_reason_message_never_borrows_other_action_or_record(self):
-        contract = self._workflow_denial_contract()
-        contract["workflowContract"]["record_id"] = 44
-        assembler._tighten_workflow_action_denials(contract)
-        self.assertNotIn("reasonMessage", contract["actionContract"]["actionRuleList"][0])
-        contract = self._workflow_denial_contract()
-        contract["workflowContract"]["availableActions"][0].pop("blocked_message")
-        rule = contract["actionContract"]["actionRuleList"][0]
-        rule["reasonMessage"] = "旧的不相关消息"
-        assembler._tighten_workflow_action_denials(contract)
-        self.assertNotIn("reasonMessage", rule)
-        self.assertNotIn("reasonMessage", contract["statusContract"]["buttonStatus"][0])
-        self.assertNotIn("reasonMessage", contract["actionContract"]["actionRuleList"][1])
 
-    def test_cross_record_or_unknown_workflow_identity_cannot_restrict_this_record(self):
-        for patch in [{"model": "other.document"}, {"record_id": 44}, {"record_id": 43.5}, {"record_id": None}]:
-            with self.subTest(patch=patch):
-                contract = self._workflow_denial_contract()
-                contract["workflowContract"].update(patch)
-                assembler.hydrate_final_action_modifier_status(contract)
-                self.assertTrue(contract["actionContract"]["actionRuleList"][0]["enabled"])
-        for record_id in (None, False, 0, "43"):
-            contract = self._workflow_denial_contract()
-            contract["dataContract"]["mainData"]["id"] = record_id
-            assembler.hydrate_final_action_modifier_status(contract)
-            self.assertTrue(contract["actionContract"]["actionRuleList"][0]["enabled"])
 
-    def test_workflow_veto_requires_exact_object_method_and_matching_target(self):
-        for patch in [{"type": "action"}, {"type": "server_action"}, {"type": ""}, {"name": "action_confirm_other"}]:
-            contract = self._workflow_denial_contract()
-            rule = contract["actionContract"]["actionRuleList"][0]
-            rule["button"].update(patch)
-            assembler.hydrate_final_action_modifier_status(contract)
-            self.assertTrue(rule["enabled"])
-        for owner in ("declaration", "rule"):
-            for target in [{"model": "other.document"}, {"id": 44}, {"id": 43.5}, {"method": "another_method"}]:
-                contract = self._workflow_denial_contract()
-                rule = contract["actionContract"]["actionRuleList"][0]
-                item = rule if owner == "rule" else contract["workflowContract"]["availableActions"][0]
-                item["target"] = target
-                assembler.hydrate_final_action_modifier_status(contract)
-                self.assertTrue(rule["enabled"])
 
-    def test_workflow_catalog_absence_unknown_flags_and_record_save_do_not_change_authority(self):
-        for enabled in (True, None, "false", 0):
-            contract = self._workflow_denial_contract()
-            contract["workflowContract"]["availableActions"][0]["enabled"] = enabled
-            assembler.hydrate_final_action_modifier_status(contract)
-            self.assertTrue(contract["actionContract"]["actionRuleList"][0]["enabled"])
-        contract = self._workflow_denial_contract()
-        contract["workflowContract"]["actions"] = contract["workflowContract"].pop("availableActions")
-        assembler.hydrate_final_action_modifier_status(contract)
-        self.assertTrue(contract["actionContract"]["actionRuleList"][0]["enabled"])
-        contract = self._workflow_denial_contract()
-        rule = contract["actionContract"]["actionRuleList"][0]
-        rule["actionSemantics"] = {"executor": "record.save"}
-        assembler.hydrate_final_action_modifier_status(contract)
-        self.assertTrue(rule["enabled"])
 
-    def test_workflow_duplicate_allow_cannot_cancel_a_declared_denial_and_missing_status_is_sealed(self):
-        contract = self._workflow_denial_contract()
-        contract["workflowContract"]["availableActions"].insert(0, {"method": "action_confirm", "enabled": True})
-        contract["statusContract"]["buttonStatus"] = []
-        rule = contract["actionContract"]["actionRuleList"][0]
-        rule.pop("visible")
-        assembler.hydrate_final_action_modifier_status(contract)
-        self.assertFalse(rule["enabled"])
-        status = next(row for row in contract["statusContract"]["buttonStatus"] if row["btnId"] == "btn.action_confirm")
-        self.assertTrue(status["disabled"])
-        self.assertEqual(status["reasonCode"], "SOURCE_ALREADY_COMPLETED")
 
 
 if __name__ == "__main__":

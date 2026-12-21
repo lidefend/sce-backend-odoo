@@ -1,5 +1,4 @@
 import {
-  resolveContractV2WorkflowContract,
   type ContractV2NormalizedStore,
 } from '../../app/contracts/v2';
 
@@ -41,10 +40,6 @@ const VIEW_TYPE_LABELS: Record<string, string> = {
   graph: '图表',
 };
 
-function countArray(value: unknown): number {
-  return Array.isArray(value) ? value.length : 0;
-}
-
 function labeledValue(value: unknown, labels: Record<string, string>): string {
   const raw = String(value || '-');
   const normalized = raw.trim().toLowerCase();
@@ -58,7 +53,6 @@ export function resolveContractFormMetaLine(input: ContractFormMetaLineInput): s
   const mode = String(input.contractMeta?.contract_mode || '-');
   const surface = String(input.contractMeta?.contract_surface || '-');
   const viewType = String(input.store.snapshot.pageInfo.viewType || '-');
-  const transitions = countArray(resolveContractV2WorkflowContract(input.store).transitions);
   const permissionLabels = [
     input.rights.read ? '可查看' : '',
     input.rights.write ? '可编辑' : '',
@@ -66,5 +60,5 @@ export function resolveContractFormMetaLine(input: ContractFormMetaLineInput): s
     input.rights.unlink ? '可删除' : '',
   ].filter(Boolean);
   const profileLabel = PROFILE_LABELS[input.renderProfile] || input.renderProfile;
-  return `配置模式：${labeledValue(mode, CONTRACT_MODE_LABELS)} · 承载界面：${labeledValue(surface, CONTRACT_SURFACE_LABELS)} · 视图类型：${labeledValue(viewType, VIEW_TYPE_LABELS)} · 页面状态：${profileLabel} · 流转项：${transitions} · 操作权限：${permissionLabels.join('、') || '无可用权限'}`;
+  return `配置模式：${labeledValue(mode, CONTRACT_MODE_LABELS)} · 承载界面：${labeledValue(surface, CONTRACT_SURFACE_LABELS)} · 视图类型：${labeledValue(viewType, VIEW_TYPE_LABELS)} · 页面状态：${profileLabel} · 操作权限：${permissionLabels.join('、') || '无可用权限'}`;
 }

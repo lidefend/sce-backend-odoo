@@ -3852,8 +3852,6 @@ RULES = (
         "verify.project.dashboard.snapshot",
     )),
     Rule((
-        "addons/smart_construction_core/models/support/workflow_contract_service.py",
-        "addons/smart_construction_core/services/workflow_surface_classification.py",
         "addons/smart_construction_core/views/core/payment_request_views.xml",
     ), (
         "verify.approval.contract_closure.orm",
@@ -3861,13 +3859,6 @@ RULES = (
         "verify.unified_page_contract.v2.action",
         "verify.unified_page_contract.v2.status",
         "verify.unified_page_contract.v2.runtime",
-    )),
-    Rule((
-        "addons/smart_core/core/workflow_contract_injection.py",
-        "addons/smart_core/models/workflow_contract.py",
-        "addons/smart_core/tests/test_workflow_contract_platform.py",
-    ), (
-        "verify.workflow_contract.platform.orm",
     )),
     Rule((
         "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",

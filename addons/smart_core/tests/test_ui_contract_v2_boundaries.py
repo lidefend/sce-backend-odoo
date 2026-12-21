@@ -172,7 +172,7 @@ def _load_handler():
         hydrate_final_action_modifier_status=_hydrate_final_action_modifier_status,
         hydrate_final_layout_modifier_status=_hydrate_final_layout_modifier_status,
         project_runtime_business_actions=_project_runtime_business_actions,
-        project_workflow_action_semantics=lambda contract: contract,
+        reconcile_form_persistence_action=lambda contract: contract,
         rebind_native_occurrence_identities=real_assembler.rebind_native_occurrence_identities,
         requested_view_type_matches=real_assembler.requested_view_type_matches,
         requested_view_renderer_supported=real_assembler.requested_view_renderer_supported,
@@ -642,36 +642,6 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
 
 
 class TestUiContractV2Boundaries(unittest.TestCase):
-    def test_workflow_distinguishes_profile_failure_from_unsupported_model(self):
-        service_name = "smart_core.workflow.contract"
-        model = "example.document"
-
-        class Env(dict):
-            registry = {service_name, model}
-
-        service = Mock()
-        record = Mock()
-        record.browse.return_value.exists.return_value = object()
-        env = Env({service_name: service, model: record})
-        for result, supported, failed in (({}, False, False), ({}, True, True), (None, False, True)):
-            with self.subTest(result=result, supported=supported):
-                service.describe_record.return_value = result
-                service.is_model_supported.return_value = supported
-                contract = {}
-                if failed:
-                    with self.assertRaises(self.module.FormConfigurationError) as raised:
-                        self.module.inject_workflow_contract(env, contract, {"record_id": 17}, model=model, view_type="form")
-                    self.assertEqual(raised.exception.code, "WORKFLOW_PROFILE_PROJECTION_FAILED")
-                else:
-                    self.module.inject_workflow_contract(env, contract, {"record_id": 17}, model=model, view_type="form")
-                self.assertNotIn("workflowContract", contract)
-
-        service.describe_record.side_effect = ValueError("invalid profile")
-        with self.assertRaises(self.module.FormConfigurationError) as raised:
-            self.module.inject_workflow_contract(env, {}, {"record_id": 17}, model=model, view_type="form")
-        self.assertEqual(raised.exception.code, "WORKFLOW_PROFILE_PROJECTION_FAILED")
-        self.assertIsInstance(raised.exception.__cause__, ValueError)
-
     def setUp(self):
         self.module = _load_handler()
 

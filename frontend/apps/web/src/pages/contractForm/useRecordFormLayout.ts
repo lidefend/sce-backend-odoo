@@ -7,7 +7,7 @@ import { contractGapError } from '../../app/contract/contractGap';
 import { resolveNativeContainerStateDerivedStatus } from '../../app/presentation/actionRuleDerivation';
 import { resolveOccurrenceAuthVerdict } from '../../app/contract/contractAuthLevel';
 import {
-  collectContractV2FieldStatusByCode, resolveContractV2ContainerTree, resolveContractV2FormFieldMap, resolveContractV2MainData, resolveContractV2ModifierValues, resolveContractV2WorkflowContract,
+  collectContractV2FieldStatusByCode, resolveContractV2ContainerTree, resolveContractV2FormFieldMap, resolveContractV2MainData, resolveContractV2ModifierValues,
 } from '../../app/contracts/v2';
 import {
   applyNativeFieldOrderPreview as applyNativeFieldOrderPreviewFromTree,
@@ -25,10 +25,9 @@ import {
 } from './nativeLayoutUtils';
 import {
   normalizeNativeFormStatusbar,
-  normalizeWorkflowPhaseStatusbar,
   resolveStatusbarSelectionValue,
   selectNativeStatusbarOccurrence,
-} from './workflowContract';
+} from './nativeStatusbar';
 import type { NativeStatusbarVm } from './types';
 import {
   fieldGroupTitleMatches, isReadableFieldGroupTitle, layoutHasReadableFieldGroups,
@@ -253,32 +252,13 @@ export function useRecordFormLayout(context: {
   });
   const nativeStatusbar=computed<NativeStatusbarVm>(()=>{
     const main=resolveContractV2MainData(context.v2ContractStore.value);
-    const workflow=resolveContractV2WorkflowContract(context.v2ContractStore.value);
-    const workflowProjection=normalizeWorkflowPhaseStatusbar(workflow);
-    const workflowSelected=selectNativeStatusbarOccurrence(
-      canonicalNativeStatusbars.value,
-      workflowProjection.visible?workflowProjection.field:'',
-    );
-    if(workflowProjection.visible&&canonicalNativeStatusbars.value.length&&!workflowSelected){
-      throw contractGapError({
-        kind:'contract_defect',
-        missing:'workflowContract.statusbar.field',
-        requiredDeclarationLayer:'P1:smart_construction_core:workflow_contract_service',
-      },'workflowContract.statusbar.field conflicts with the native statusbar occurrence');
-    }
-    const selected=(workflowProjection.visible?workflowSelected:selectNativeStatusbarOccurrence(canonicalNativeStatusbars.value))
+    const selected=selectNativeStatusbarOccurrence(canonicalNativeStatusbars.value)
       ||{field:'',states:[] as Array<{value:string;label:string}>,nodeIdentity:'',node:null};
     const occurrence=selected.node?runtimeOccurrenceState(selected.node):null;
-    if(workflowProjection.visible){
-      return occurrence?.invisible?{...workflowProjection,visible:false,readonly:true}:workflowProjection;
-    }
-    const workflowStatus=workflow.statusbar&&typeof workflow.statusbar==='object'&&!Array.isArray(workflow.statusbar)
-      ? workflow.statusbar as Record<string,unknown>:{};
-    const workflowReadonly=workflowStatus.field===selected.field&&workflowStatus.readonly===true;
     const status=normalizeNativeFormStatusbar({recordId:context.recordId.value,formView:{statusbar:selected},
       fields:formFields.value,formData:context.formData,mainData:main,
       fieldReadonly:(field)=>occurrence?occurrence.readonly:runtimeState(field).readonly,
-      readonly:workflowReadonly||context.renderProfile.value==='readonly'||(context.recordId.value?!context.rights.value.write:!context.rights.value.create),
+      readonly:context.renderProfile.value==='readonly'||(context.recordId.value?!context.rights.value.write:!context.rights.value.create),
       fallback:{visible:false,field:'',current:'',states:[],reachedValues:[],readonly:true}});
     return occurrence?.invisible?{...status,visible:false,readonly:true}:status;
   });

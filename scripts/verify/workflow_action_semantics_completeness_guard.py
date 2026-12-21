@@ -37,7 +37,6 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
-WORKFLOW_SERVICE = ROOT / "addons/smart_construction_core/models/support/workflow_contract_service.py"
 PAYMENT_ACTIONS = ROOT / "addons/smart_construction_core/services/payment_request_action_projection.py"
 FINANCIAL_WORKSPACE = ROOT / "addons/smart_construction_core/services/financial_workspace_contract.py"
 CAPABILITY_REGISTRY = ROOT / "addons/smart_construction_core/services/capability_registry.py"
@@ -489,8 +488,6 @@ def validate(
     *,
     vocabulary: set[str],
     authority: Any,
-    profiles: dict[str, Any],
-    actions: dict[str, Any],
     specs: list[Any],
 ) -> list[str]:
     errors: list[str] = []
@@ -498,56 +495,6 @@ def validate(
         return ["no published action purpose vocabulary was read from the schema"]
     if authority is None:
         return [f"the action semantics authority {ACTION_SEMANTICS_AUTHORITY} is missing"]
-    if not profiles or not actions:
-        return ["no workflow profile/action registry was read; the check would be vacuous"]
-
-    reachable: set[str] = set()
-    for model, profile in sorted((profiles or {}).items()):
-        if not isinstance(profile, dict):
-            continue
-        for phase, keys in sorted((profile.get("state_actions") or {}).items()):
-            for key in keys or []:
-                reachable.add(str(key))
-                if str(key) not in actions:
-                    errors.append(f"{model}: state {phase!r} declares action {key!r} missing from ACTIONS")
-        for key in sorted(profile.get("method_by_action") or {}):
-            reachable.add(str(key))
-            if str(key) not in actions:
-                errors.append(f"{model}: method_by_action declares action {key!r} missing from ACTIONS")
-        for key in profile.get("approval_actions") or []:
-            reachable.add(str(key))
-            if str(key) not in actions:
-                errors.append(f"{model}: approval_actions declares action {key!r} missing from ACTIONS")
-
-    checked = 0
-    for key in sorted(reachable):
-        spec = actions.get(key) or {}
-        method = str(spec.get("method") or "").strip()
-        if not method:
-            for profile in (profiles or {}).values():
-                if isinstance(profile, dict):
-                    method = str((profile.get("method_by_action") or {}).get(key) or "").strip()
-                    if method:
-                        break
-        if not method:
-            if key not in PLATFORM_PERSISTENCE_KEYS:
-                errors.append(
-                    f"action {key!r} resolves no method and is not a registered platform "
-                    f"persistence key {sorted(PLATFORM_PERSISTENCE_KEYS)}"
-                )
-            continue
-        checked += 1
-        purpose = declared_purpose(spec.get("action_semantics"))
-        if not purpose:
-            errors.append(f"action {key!r} binds method {method!r} without a declared action purpose")
-        elif purpose not in vocabulary:
-            errors.append(f"action {key!r} declares purpose {purpose!r} outside the published vocabulary")
-        elif not declares_published_pair(authority, spec.get("action_semantics")):
-            errors.append(
-                f"action {key!r} declares {spec.get('action_semantics')!r}, which is not a published "
-                f"(kind, purpose, executor) combination; every terminal would drop it"
-            )
-
     checked_specs = 0
     for spec in specs or []:
         if not isinstance(spec, dict):
@@ -567,7 +514,7 @@ def validate(
                 f"published (kind, purpose, executor) combination; every terminal would drop it"
             )
 
-    if checked == 0 or checked_specs == 0:
+    if checked_specs == 0:
         errors.append("the guard matched no reachable transition; it must not pass vacuously")
     return errors
 
@@ -680,7 +627,6 @@ def validate_authorization_binding(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--schema", type=Path, default=SCHEMA)
-    parser.add_argument("--workflow-service", type=Path, default=WORKFLOW_SERVICE)
     parser.add_argument("--payment-actions", type=Path, default=PAYMENT_ACTIONS)
     parser.add_argument("--financial-workspace", type=Path, default=FINANCIAL_WORKSPACE)
     parser.add_argument("--capability-registry", type=Path, default=CAPABILITY_REGISTRY)
@@ -688,12 +634,9 @@ def main() -> int:
     parser.add_argument("--security-dir", type=Path, default=SECURITY_DIR)
     args = parser.parse_args()
 
-    workflow, unresolved = literal_assignments(args.workflow_service, {"PROFILE_BY_MODEL", "ACTIONS"})
     payment, payment_unresolved = literal_assignments(
         args.payment_actions, {"_ACTION_SPECS", "_ACTION_ROLE_HINTS"}
     )
-    profiles = workflow.get("PROFILE_BY_MODEL") or {}
-    actions = workflow.get("ACTIONS") or {}
     specs = payment.get("_ACTION_SPECS") or []
     role_hints = payment.get("_ACTION_ROLE_HINTS") or {}
     purposes = published_purposes(args.schema)
@@ -701,9 +644,9 @@ def main() -> int:
     workspace_declarations, workspace_unresolved = financial_workspace_action_declarations(
         args.financial_workspace
     )
-    errors = [*unresolved, *payment_unresolved, *workspace_unresolved]
+    errors = [*payment_unresolved, *workspace_unresolved]
     errors += validate(
-        vocabulary=purposes, authority=authority, profiles=profiles, actions=actions, specs=specs
+        vocabulary=purposes, authority=authority, specs=specs
     )
     errors += validate_financial_workspace_actions(
         vocabulary=purposes,
@@ -726,28 +669,16 @@ def main() -> int:
         group_role_map=group_role_map,
         declared_roles=declared_roles,
         group_vocabulary=declared_group_xmlids(args.security_dir),
-        approval_actions_declared=any(
-            isinstance(profile, dict) and profile.get("approval_actions") for profile in profiles.values()
-        ),
-        approval_verdict_consumed=references_marker(
-            args.workflow_service, "_available_actions", APPROVAL_VERDICT_MARKER
-        ),
+        approval_actions_declared=False,
+        approval_verdict_consumed=False,
     )
     if errors:
         print("Workflow action semantics completeness guard failed:")
         for error in errors:
             print(f"- {error}")
         return 1
-    reachable = {
-        str(key)
-        for profile in profiles.values()
-        if isinstance(profile, dict)
-        for keys in (profile.get("state_actions") or {}).values()
-        for key in keys or []
-    }
     print(
         "Workflow action semantics completeness guard passed: "
-        f"profiles={len(profiles)} reachable_actions={len(reachable)} "
         f"payment_specs={len(specs)} workspace_actions={len(workspace_declarations)} "
         f"role_gates={len(role_hints)} "
         f"verdict_covers={len(verdict)} roles={len(vocabulary)} vocabulary={len(purposes)}"
