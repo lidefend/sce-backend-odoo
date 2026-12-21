@@ -664,7 +664,6 @@ class ScWorkflowContractService(models.AbstractModel):
         },
         **_in_progress_done_profiles((
             "sc.dashboard.cockpit.fact",
-            "sc.document.admin.document",
             "sc.hr.payroll.document",
             "sc.office.admin.document",
         )),

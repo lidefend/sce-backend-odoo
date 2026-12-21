@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c9725348db04375e9a2c18dabf64b556b3ae31e4",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/WORKFLOW-NATIVE-03.yaml",
+    ".agent/runs/WORKFLOW-NATIVE-03/run.json",
+    "docs/ops/iterations/workflow_native_03.md",
+    "addons/smart_construction_core/models/core/business_menu_facts.py",
+    "addons/smart_construction_core/models/core/document_admin_document.py",
+    "addons/smart_construction_core/models/support/workflow_contract_service.py",
+    "addons/smart_construction_core/services/workflow_surface_classification.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_policy_document_capability.py",
+    "addons/smart_construction_core/views/core/document_admin_document_views.xml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "native view guards and the existing single product-fact ORM on disposable PostgreSQL"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the installed certificate and policy document forms and persisted lifecycle in the existing product-fact test."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run the four existing checks on the exact Draft candidate based on main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Single model migration within the current release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The affected native form facts use the existing ActionContract and StatusContract client."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Verify the migrated document lifecycle and its two published forms in the existing product-fact ORM, then publish a Draft for independent review.",
+  "id": "WORKFLOW-NATIVE-03",
+  "branch": "refactor/workflow-native-03",
+  "status": "active",
+  "goal": ".agent/goals/WORKFLOW-NATIVE-03.yaml",
+  "record": "docs/ops/iterations/workflow_native_03.md"
+}

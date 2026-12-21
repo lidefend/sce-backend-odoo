@@ -42,7 +42,6 @@ BUSINESS_DOCUMENT_PROFILE_MODELS = frozenset(
         "sc.quality.issue",
         "sc.safety.issue",
         "sc.subcontract.settlement",
-        "sc.document.admin.document",
         "sc.hr.payroll.document",
         "sc.office.admin.document",
         "sc.fund.account.operation",

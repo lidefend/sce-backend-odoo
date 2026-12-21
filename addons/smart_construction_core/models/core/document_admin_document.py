@@ -42,11 +42,24 @@ class ScDocumentAdminDocument(models.Model):
                 values["currency_id"] = self.env["res.company"].browse(company_id).currency_id.id
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
     def write(self, vals):
+        if vals:
+            self.check_access_rights("write")
+            self.check_access_rule("write")
         if self.filtered(lambda record: not record.company_id):
             raise ValidationError(_("资料公司归属未核实，禁止继续办理。"))
         if "company_id" in vals and any(record.company_id.id != vals["company_id"] for record in self):
             raise ValidationError(_("资料公司归属不能直接修改。"))
+        if "state" in vals:
+            self._check_fact_lifecycle_transition(vals["state"])
+        if vals.keys() - {"state"} and vals.keys() != {"active"} and any(
+            not record._sc_can_save_form() for record in self
+        ):
+            raise UserError(_("已取消或已完成的资料证照办理单不能修改内容。"))
         return super().write(vals)
 
     @api.constrains("project_id", "company_id")

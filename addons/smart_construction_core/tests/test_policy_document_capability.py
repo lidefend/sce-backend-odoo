@@ -113,10 +113,11 @@ class TestDocumentNativeLowcode(TransactionCase):
         arch = etree.fromstring(self.ref("view_sc_document_admin_document_form").arch_db.encode())
         self.assertEqual(len(arch.xpath('.//sheet/group/group')), 0, 'unnamed wrapper prevents named native sections')
         self.assertEqual(len(arch.xpath('.//group[@data-sc-anchor]')), 6)
-        self.assertIsNone(arch.xpath('.//field[@name="fact_type"]')[0].get("readonly"))
+        self.assertEqual(arch.xpath('.//field[@name="fact_type"]')[0].get("readonly"),
+                         "state in ['done', 'cancel']")
         buttons = {b.get("name"): b.get("invisible") for b in arch.xpath('.//header/button')}
         self.assertEqual(buttons, {"action_submit": "state != 'draft'", "action_done": "state not in ['draft', 'in_progress']",
-                                   "action_cancel": "state in ['done', 'cancel']", "action_reset_draft": "state == 'draft'"})
+                                   "action_cancel": "state in ['done', 'cancel']", "action_reset_draft": "state in ['draft', 'done']"})
         for key in ("action_sc_company_document_archive", "action_sc_document_borrow"):
             c = self.contract(key)
             serialized = str(c["layoutContract"])

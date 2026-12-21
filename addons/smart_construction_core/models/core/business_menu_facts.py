@@ -114,6 +114,16 @@ class ScBusinessFactMixin(models.AbstractModel):
                 return result
         return super().write(vals)
 
+    def _check_fact_lifecycle_transition(self, target):
+        for current in set(self.mapped("state")):
+            if (
+                (current == "draft" and target in ("in_progress", "done", "cancel"))
+                or (current == "in_progress" and target in ("draft", "done", "cancel"))
+                or (current == "cancel" and target == "draft")
+            ):
+                continue
+            raise UserError(_("当前状态不允许此操作。"))
+
     def _next_document_no(self, fact_type):
         token = (fact_type or self._name).upper().replace(".", "_").replace("-", "_")
         return "%s-%s" % (token[:24], self.env["ir.sequence"].sudo().next_by_code("sc.business.fact") or "NEW")
@@ -224,15 +234,7 @@ class ScWorkbenchItem(models.Model):
             self.check_access_rights("write")
             self.check_access_rule("write")
         if "state" in vals:
-            target = vals["state"]
-            for current in set(self.mapped("state")):
-                if (
-                    (current == "draft" and target in ("in_progress", "done", "cancel"))
-                    or (current == "in_progress" and target in ("draft", "done", "cancel"))
-                    or (current == "cancel" and target == "draft")
-                ):
-                    continue
-                raise UserError(_("工作台事项当前状态不允许此操作。"))
+            self._check_fact_lifecycle_transition(vals["state"])
         if vals.keys() - {"state"} and any(not item._sc_can_save_form() for item in self):
             raise UserError(_("已取消的工作台事项须重置为草稿后才能修改内容。"))
         return super().write(vals)

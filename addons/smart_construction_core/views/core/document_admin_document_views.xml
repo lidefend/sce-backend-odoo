@@ -71,70 +71,70 @@
                         <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'" />
                         <button name="action_done" type="object" string="完成" class="btn-primary" invisible="state not in ['draft', 'in_progress']" />
                         <button name="action_cancel" type="object" string="取消" invisible="state in ['done', 'cancel']" />
-                        <button name="action_reset_draft" type="object" string="重置草稿" invisible="state == 'draft'" />
-                        <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel" />
+                        <button name="action_reset_draft" type="object" string="重置草稿" invisible="state in ['draft', 'done']" />
+                        <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,in_progress,done,cancel" />
                     </header>
                     <sheet>
             <field name="company_id" invisible="1"/>
                         <group data-sc-anchor="document_identity" name="document_identity" string="办理主信息">
                             <field name="document_no" />
-                            <field name="name" />
-                            <field name="fact_type" />
-                            <field name="project_id" invisible="fact_type != 'certificate_registration'" />
-                            <field name="business_date" />
-                            <field name="requester_id" />
-                            <field name="department_id" />
+                            <field name="name" readonly="state in ['done', 'cancel']" />
+                            <field name="fact_type" readonly="state in ['done', 'cancel']" />
+                            <field name="project_id" invisible="fact_type != 'certificate_registration'" readonly="state in ['done', 'cancel']" />
+                            <field name="business_date" readonly="state in ['done', 'cancel']" />
+                            <field name="requester_id" readonly="state in ['done', 'cancel']" />
+                            <field name="department_id" readonly="state in ['done', 'cancel']" />
                         </group>
                         <group string="公司资料存档" invisible="fact_type != 'company_document_archive'">
-                            <field name="document_title" required="fact_type == 'company_document_archive'" />
-                            <field name="holder_name" string="保管单位/部门" />
+                            <field name="document_title" required="fact_type == 'company_document_archive'" readonly="state in ['done', 'cancel']" />
+                            <field name="holder_name" string="保管单位/部门" readonly="state in ['done', 'cancel']" />
                         </group>
                         <group data-sc-anchor="certificate_details" name="certificate_details" string="证照信息" invisible="fact_type != 'certificate_registration'">
-                            <field name="certificate_name" required="fact_type == 'certificate_registration'" />
-                            <field name="certificate_no" required="fact_type == 'certificate_registration'" />
-                            <field name="holder_name" required="fact_type == 'certificate_registration'" />
-                            <field name="issue_authority" />
-                            <field name="issue_date" />
-                            <field name="valid_until" />
+                            <field name="certificate_name" required="fact_type == 'certificate_registration'" readonly="state in ['done', 'cancel']" />
+                            <field name="certificate_no" required="fact_type == 'certificate_registration'" readonly="state in ['done', 'cancel']" />
+                            <field name="holder_name" required="fact_type == 'certificate_registration'" readonly="state in ['done', 'cancel']" />
+                            <field name="issue_authority" readonly="state in ['done', 'cancel']" />
+                            <field name="issue_date" readonly="state in ['done', 'cancel']" />
+                            <field name="valid_until" readonly="state in ['done', 'cancel']" />
                         </group>
                         <group string="借阅申请" invisible="fact_type != 'document_borrow'">
-                            <field name="document_title" required="fact_type == 'document_borrow'" />
-                            <field name="borrow_user_id" required="fact_type == 'document_borrow'" />
-                            <field name="borrower_name" />
-                            <field name="borrow_project_name" />
-                            <field name="borrow_department_name" />
-                            <field name="borrower_contact" />
-                            <field name="borrow_form" />
-                            <field name="borrow_date" required="fact_type == 'document_borrow'" />
-                            <field name="application_date" />
-                            <field name="responsible_person" />
-                            <field name="expected_return_date" required="fact_type == 'document_borrow'" />
-                            <field name="return_request_date" />
-                            <field name="return_apply_time" />
-                            <field name="returned_flag" />
-                            <field name="return_confirm_time" />
-                            <field name="actual_return_date" />
-                            <field name="modifier_name" />
-                            <field name="modified_at" />
-                            <field name="modify_note" />
-                            <field name="reviewer_name" />
-                            <field name="review_time" />
-                            <field name="review_opinion" />
+                            <field name="document_title" required="fact_type == 'document_borrow'" readonly="state in ['done', 'cancel']" />
+                            <field name="borrow_user_id" required="fact_type == 'document_borrow'" readonly="state in ['done', 'cancel']" />
+                            <field name="borrower_name" readonly="state in ['done', 'cancel']" />
+                            <field name="borrow_project_name" readonly="state in ['done', 'cancel']" />
+                            <field name="borrow_department_name" readonly="state in ['done', 'cancel']" />
+                            <field name="borrower_contact" readonly="state in ['done', 'cancel']" />
+                            <field name="borrow_form" readonly="state in ['done', 'cancel']" />
+                            <field name="borrow_date" required="fact_type == 'document_borrow'" readonly="state in ['done', 'cancel']" />
+                            <field name="application_date" readonly="state in ['done', 'cancel']" />
+                            <field name="responsible_person" readonly="state in ['done', 'cancel']" />
+                            <field name="expected_return_date" required="fact_type == 'document_borrow'" readonly="state in ['done', 'cancel']" />
+                            <field name="return_request_date" readonly="state in ['done', 'cancel']" />
+                            <field name="return_apply_time" readonly="state in ['done', 'cancel']" />
+                            <field name="returned_flag" readonly="state in ['done', 'cancel']" />
+                            <field name="return_confirm_time" readonly="state in ['done', 'cancel']" />
+                            <field name="actual_return_date" readonly="state in ['done', 'cancel']" />
+                            <field name="modifier_name" readonly="state in ['done', 'cancel']" />
+                            <field name="modified_at" readonly="state in ['done', 'cancel']" />
+                            <field name="modify_note" readonly="state in ['done', 'cancel']" />
+                            <field name="reviewer_name" readonly="state in ['done', 'cancel']" />
+                            <field name="review_time" readonly="state in ['done', 'cancel']" />
+                            <field name="review_opinion" readonly="state in ['done', 'cancel']" />
                         </group>
                         <group data-sc-anchor="policy_details" name="policy_details" string="制度文件" invisible="fact_type != 'policy_document'">
-                            <field name="document_title" string="制度名称" />
-                            <field name="policy_category" />
-                            <field name="policy_version" />
-                            <field name="issuing_department" />
-                            <field name="policy_issue_date" />
-                            <field name="policy_effective_date" />
-                            <field name="policy_expiry_date" />
-                            <field name="confidentiality_level" />
+                            <field name="document_title" string="制度名称" readonly="state in ['done', 'cancel']" />
+                            <field name="policy_category" readonly="state in ['done', 'cancel']" />
+                            <field name="policy_version" readonly="state in ['done', 'cancel']" />
+                            <field name="issuing_department" readonly="state in ['done', 'cancel']" />
+                            <field name="policy_issue_date" readonly="state in ['done', 'cancel']" />
+                            <field name="policy_effective_date" readonly="state in ['done', 'cancel']" />
+                            <field name="policy_expiry_date" readonly="state in ['done', 'cancel']" />
+                            <field name="confidentiality_level" readonly="state in ['done', 'cancel']" />
                         </group>
                         <group name="document_handling" data-sc-anchor="document_handling" string="办理">
-                            <field name="handler_id" />
-                            <field name="due_date" />
-                            <field name="active" />
+                            <field name="handler_id" readonly="state in ['done', 'cancel']" />
+                            <field name="due_date" readonly="state in ['done', 'cancel']" />
+                            <field name="active" readonly="state in ['done', 'cancel']" />
                         </group>
                         <group data-sc-anchor="document_source" name="document_source" string="来源追溯" invisible="fact_type not in ['certificate_registration', 'policy_document']" groups="smart_construction_core.group_sc_cap_config_admin">
                             <field name="legacy_document_no" readonly="1" />
@@ -145,12 +145,12 @@
                         <notebook>
                             <page string="说明">
                                 <group name="document_notes" data-sc-anchor="document_notes" string="说明">
-                                    <field name="description" />
-                                    <field name="result_note" />
+                                    <field name="description" readonly="state in ['done', 'cancel']" />
+                                    <field name="result_note" readonly="state in ['done', 'cancel']" />
                                 </group>
                             </page>
                             <page string="附件">
-                                <field name="attachment_ids" widget="many2many_binary" />
+                                <field name="attachment_ids" widget="many2many_binary" readonly="state in ['done', 'cancel']" />
                             </page>
                         </notebook>
                     </sheet>
