@@ -157,6 +157,64 @@ export function buildActionViewListControlPatch(patch: Dict): Dict {
   return { list_offset: undefined, group_offset: undefined, ...patch };
 }
 
+export function resolveActionViewFilterSelection(query: Dict): string[] | undefined {
+  const analysisFilters = query.analysis_filters;
+  if (typeof analysisFilters === 'string' && analysisFilters.trim()) {
+    return [analysisFilters.trim()];
+  }
+  if (Array.isArray(analysisFilters)
+      && analysisFilters.every((item) => typeof item === 'string' && item.trim())) {
+    return analysisFilters.map((item) => item.trim());
+  }
+  if (query.analysis_filters_cleared === '1') return [];
+  const presetFilter = String(query.preset_filter || '').trim();
+  return presetFilter ? [presetFilter] : undefined;
+}
+
+export function buildActionViewFilterPatch(filters: string[] | undefined): Dict {
+  if (!filters) {
+    return {
+      preset_filter: undefined,
+      analysis_filters: undefined,
+      analysis_filters_cleared: undefined,
+    };
+  }
+  if (!filters.length) {
+    return {
+      preset_filter: undefined,
+      analysis_filters: undefined,
+      analysis_filters_cleared: '1',
+    };
+  }
+  if (filters.length === 1) {
+    return {
+      preset_filter: filters[0],
+      analysis_filters: undefined,
+      analysis_filters_cleared: undefined,
+    };
+  }
+  return {
+    preset_filter: undefined,
+    analysis_filters: filters,
+    analysis_filters_cleared: undefined,
+  };
+}
+
+export function buildActionViewModeSwitchState(query: Dict, mode: string) {
+  const targetMode = String(mode || '').trim();
+  const filters = resolveActionViewFilterSelection(query);
+  if (!['pivot', 'graph'].includes(targetMode) && (filters?.length || 0) > 1) {
+    return { blocked: true, patch: {} };
+  }
+  return {
+    blocked: false,
+    patch: {
+      view_mode: targetMode || undefined,
+      ...buildActionViewFilterPatch(filters),
+    },
+  };
+}
+
 export function buildActionViewClearedPresetQuery(currentQuery: Dict): Dict {
   return stripWorkspaceContext(currentQuery);
 }
@@ -211,7 +269,9 @@ export function buildActionViewClearListConditionsPatch(): Dict {
     active_filter: undefined,
     field_filter: undefined,
     preset: undefined,
-    ...buildPresetFilterPatch(),
+    ...buildActionViewFilterPatch([]),
+    analysis_periods: undefined,
+    analysis_panel: '{}',
     ...buildSavedFilterPatch(),
     ...buildGroupByPatch(),
     group_sample_limit: undefined,

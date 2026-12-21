@@ -28,6 +28,7 @@
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "addons/smart_core/tests/test_entry_publication_authority.py",
+    "config/ci/contract_mechanism_impact_v1.json",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/contract_v2_render_authority_matrix.py",
@@ -57,6 +58,7 @@
     "frontend/apps/web/src/pages/AnalysisPivotControls.vue",
     "frontend/apps/web/src/views/ActionView.vue",
     "frontend/apps/web/src/app/navigationContext.ts",
+    "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
     "frontend/apps/web/scripts/route_query_normalization_test.ts",
     "frontend/apps/web/src/app/contracts/v2/types.ts",
     "scripts/verify/test_view_type_render_coverage_guard.py",
@@ -74,6 +76,7 @@
     "addons/smart_core/utils/load_contract_response_cache.py",
     "addons/smart_core/tests/test_load_contract_response_cache.py",
     "scripts/verify/frontend_decision_authority.py",
+    "scripts/verify/action_view_route_runtime_smoke.js",
     "docs/contract/exports/intent_catalog.json",
     "frontend/apps/web/src/components/design-system/ScRadio.vue",
     "frontend/apps/web/src/components/design-system/ScNativeSelect.vue",
@@ -1219,6 +1222,23 @@
       "configuration_scope_repair_status": "passed",
       "configuration_scope_repair_test_count": 1,
       "generated_evidence": "remote_integration_pending"
+    },
+    "r4_review_20261221": {
+      "reviewed_head": "46a8eb45f6c1bcfed091f84cf616847f12f2857e",
+      "route_query": "passed",
+      "route_runtime_smoke": "passed",
+      "frontend_typecheck": "passed",
+      "frontend_lint": "passed_with_existing_warnings",
+      "frontend_decision_authority": "passed",
+      "frontend_contract_basis": "passed",
+      "contract_mechanism_impact": "passed",
+      "intent_execution_boundary": "passed",
+      "product_fact_closure": "passed",
+      "product_fact_test_count": 1,
+      "product_fact_receipt": ".runtime/test-baseline/1797849139719478373/receipt.json",
+      "native_analysis_scope": "actually_executed",
+      "native_analysis_scope_sha256": "28a6e9b9c5f062bcdac1891484d219a6574fa72868f681ef247337d755afdc52",
+      "browser_integration": "required"
     }
   }
 }

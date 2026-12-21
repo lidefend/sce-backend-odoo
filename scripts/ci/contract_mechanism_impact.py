@@ -153,6 +153,7 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     test_path = closure.get('test_path')
     obligations = closure.get('evidence_obligations')
     patterns = closure.get('trigger_patterns')
+    analysis_patterns = closure.get('native_analysis_trigger_patterns')
     forbidden = closure.get('forbidden_native_validation')
     if (
         module != CONFIG_MODULE
@@ -164,6 +165,9 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         or not isinstance(patterns, list)
         or not patterns
         or not all(isinstance(pattern, str) and pattern for pattern in patterns)
+        or not isinstance(analysis_patterns, list)
+        or not analysis_patterns
+        or not all(isinstance(pattern, str) and pattern for pattern in analysis_patterns)
         or not isinstance(forbidden, list)
         or 'TestBusinessRole class execution' not in forbidden
     ):
@@ -229,6 +233,19 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         - field_paths
         - test_paths
     )
+    native_analysis_required = any(
+        _matches(path, analysis_patterns)
+        for path in selected
+    )
+    if (
+        configuration_scope
+        and not configuration_scope.get('unresolved_fact_scope')
+        and native_analysis_required
+    ):
+        configuration_scope = {
+            **configuration_scope,
+            'native_analysis_required': True,
+        }
     scope_payload = {
         'configuration_fact_scope': configuration_scope,
         'native_field_scope': native_field_scope,
@@ -255,6 +272,7 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         'residual_runtime_paths': residual_runtime_paths,
         'test_paths': sorted(test_paths),
         'product_fact_only': not residual_runtime_paths,
+        'native_analysis_required': native_analysis_required,
         'base': base,
         'head': head,
         'evidence_obligations': obligations,

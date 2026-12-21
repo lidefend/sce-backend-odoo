@@ -210,7 +210,11 @@ class TestScenarioDirectInitialization(
         if configuration_scope is not None:
             self.assert_scoped_configuration_facts(configuration_scope)
         analysis = None
-        if configuration_scope is None:
+        analysis_required = (
+            configuration_scope is None
+            or configuration_scope.get("native_analysis_required") is True
+        )
+        if analysis_required:
             with self.env.cr.savepoint() as analysis_fixture:
                 self._assert_boolean_analysis()
                 analysis = self._assert_installed_report_aggregation()
@@ -2442,7 +2446,11 @@ class TestScenarioDirectInitialization(
 
         from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
         from odoo.addons.smart_core.core.native_analysis_search_panel import resolve_analysis_search_panel
-        from odoo.addons.smart_core.delivery.runtime_route_authority import iter_published_entries, published_route_authority
+        from odoo.addons.smart_core.delivery.runtime_route_authority import (
+            evaluate_published_action_data_scope,
+            iter_published_entries,
+            published_route_authority,
+        )
         from odoo.addons.smart_core.handlers.api_data_aggregate import (
             ApiDataAggregateHandler, _search_analysis_layout, _search_scope,
         )
@@ -2476,6 +2484,27 @@ class TestScenarioDirectInitialization(
             "groups_id": [(6, 0, groups.ids)],
         })
         env = company.with_user(actor).with_context(allowed_company_ids=[company.id, foreign.id]).env
+        timezone_env = env.user.with_context(tz="Asia/Shanghai").env
+        for local_day, expected_month in (
+            (fields.Date.to_date("2026-04-01"), "2026-04"),
+            (fields.Date.to_date("2027-01-01"), "2027-01"),
+        ):
+            def context_today(record):
+                self.assertEqual(record.env.context.get("tz"), "Asia/Shanghai")
+                return local_day
+
+            with patch.object(fields.Date, "context_today", side_effect=context_today):
+                _, date_domain, _ = evaluate_published_action_data_scope(
+                    timezone_env,
+                    {
+                        "model": "sc.tax.filing",
+                        "domain": "[('period_start', '=', context_today().strftime('%Y-%m'))]",
+                    },
+                )
+            self.assertEqual(
+                date_domain,
+                [("period_start", "=", expected_month)],
+            )
         projects = [
             self.env["project.project"].with_company(owner).create({
                 "name": f"Analysis fact {code}", "code": code, "company_id": owner.id, "user_id": actor.id,
@@ -2823,6 +2852,12 @@ class TestScenarioDirectInitialization(
                     )
                     self.assertEqual(active, [])
                     self.assertEqual(native.search_count(cleared), 23)
+                    cleared_field_default, _, _, _, _, active, _date_controls = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {"search_default_project_id": projects[0].id}, {**params, "search_filters": []},
+                    )
+                    self.assertEqual(active, [])
+                    self.assertEqual(native.search_count(cleared_field_default), 23)
                     if view_type == "pivot":
                         workbook = query({**combined_request, "pivot_export": "xlsx"})
                         with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:

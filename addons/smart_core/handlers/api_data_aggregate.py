@@ -187,32 +187,31 @@ def _search_scope(model, scoped, search, action_context, params):
     requested_periods = params.get("search_periods", {})
     date_filters = _search_date_filters(model, filters, selection, requested_periods)
     use_default_filters = selection is None and "favorite_filter" not in params
-    for name, value in action_context.items():
-        if not value:
-            continue
-        if not name.startswith("search_default_"):
-            continue
-        key = name[len("search_default_"):]
-        matches = filters.get(key, [])
-        field_rows = search_fields.get(key, [])
-        if not matches and not field_rows and key in groups:
-            selected_groups.append((value if type(value) is int else 100, key))
-            continue
-        if not matches and len(field_rows) == 1:
-            domains.append(_search_field_default(model, field_rows[0], value))
-            active_defaults.append(field_rows[0].get("label") or key)
-            continue
-        if len(matches) != 1 or field_rows:
-            raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析无法应用原生默认筛选", 422)
-        if matches[0].get("date") and not use_default_filters:
-            continue
-        domain, grouping = _published_search_item(model, matches[0], date_filter=date_filters.get(key))
-        if grouping:
-            if key not in groups or groups[key][1] != _group_specs(grouping):
-                raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "原生默认分组不可用", 422)
-            selected_groups.append((value if type(value) is int else 100, key))
-        if not grouping or domain:
-            default_items.append((matches[0], domain))
+    if use_default_filters:
+        for name, value in action_context.items():
+            if not value:
+                continue
+            if not name.startswith("search_default_"):
+                continue
+            key = name[len("search_default_"):]
+            matches = filters.get(key, [])
+            field_rows = search_fields.get(key, [])
+            if not matches and not field_rows and key in groups:
+                selected_groups.append((value if type(value) is int else 100, key))
+                continue
+            if not matches and len(field_rows) == 1:
+                domains.append(_search_field_default(model, field_rows[0], value))
+                active_defaults.append(field_rows[0].get("label") or key)
+                continue
+            if len(matches) != 1 or field_rows:
+                raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析无法应用原生默认筛选", 422)
+            domain, grouping = _published_search_item(model, matches[0], date_filter=date_filters.get(key))
+            if grouping:
+                if key not in groups or groups[key][1] != _group_specs(grouping):
+                    raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "原生默认分组不可用", 422)
+                selected_groups.append((value if type(value) is int else 100, key))
+            if not grouping or domain:
+                default_items.append((matches[0], domain))
 
     selected_group_keys = [key for _, key in sorted(selected_groups, key=lambda item: item[0])]
     if not selected_group_keys and action_context.get("group_by"):

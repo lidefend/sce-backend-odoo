@@ -107,6 +107,7 @@ def evaluate_published_action_data_scope(env, entry, *, record_id=0):
     """Evaluate the published Action's ORM context and domain in the current company."""
     from datetime import datetime
 
+    from odoo import fields
     from odoo.tools.safe_eval import safe_eval
 
     company_id = env.company.id
@@ -122,7 +123,7 @@ def evaluate_published_action_data_scope(env, entry, *, record_id=0):
         "active_id": record_id or context.get("active_id"),
         "active_ids": [record_id] if record_id else context.get("active_ids") or [],
         "active_model": str(entry.get("model") or "").strip(),
-        "context_today": lambda: datetime.now().date(),
+        "context_today": lambda: fields.Date.context_today(env.user),
         "datetime": datetime,
     }
     raw_context = entry.get("context") or {}

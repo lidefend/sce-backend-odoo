@@ -167,8 +167,7 @@ export function pivotLevelLimits(contract: unknown, layout: PivotLayout): Record
 
 export function buildAnalysisRequest(
   contract: unknown, viewType: AnalysisViewType, context: Dict, filter: {
-    preset: string;
-    presets?: string[];
+    searchFilters?: string[];
     periods?: Record<string, string[]>;
     panel?: Record<string, AnalysisPanelValue[]>;
     favorite: string;
@@ -209,7 +208,10 @@ export function buildAnalysisRequest(
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
   const selection = filter.intervals;
   const searchGroup = filter.searchGroup;
-  const searchKey = JSON.stringify([filter.presets ?? (filter.preset || ''), filter.favorite || '', searchGroup, filter.periods, filter.panel]);
+  const searchKey = JSON.stringify([
+    filter.searchFilters === undefined ? null : filter.searchFilters,
+    filter.favorite || '', searchGroup, filter.periods, filter.panel,
+  ]);
   const intervals = selection?.scene === scene && selection.revision === revision && selection.view === viewType
     && selection.search === searchKey ? selection.values : {};
   const defaultMeasure = viewType === 'graph' ? requiredText(defaults.measure) : '';
@@ -226,8 +228,11 @@ export function buildAnalysisRequest(
     ...(Object.keys(intervals).length ? { intervals } : {}),
     measures: viewType === 'pivot' ? pivot?.measures ?? names(defaults.measures) : [selected],
     context,
-    ...(filter.presets !== undefined ? { search_filters: filter.presets }
-      : filter.preset ? { search_filter: filter.preset } : {}),
+    ...(filter.searchFilters !== undefined
+      ? filter.searchFilters.length === 1
+        ? { search_filter: filter.searchFilters[0] }
+        : { search_filters: filter.searchFilters }
+      : {}),
     ...(filter.periods ? { search_periods: filter.periods } : {}),
     ...(filter.panel ? { search_panel: filter.panel } : {}),
     ...(filter.favorite ? { favorite_filter: filter.favorite } : {}),

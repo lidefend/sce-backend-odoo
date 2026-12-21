@@ -7,6 +7,7 @@
         @click="emit('pivotReset')">{{ labels.resetLayout }}</ScButton>
     </div>
     <template v-else>
+    <ScInlineState v-if="error" class="analysis-runtime-error" state="error" :label="error" />
     <label v-if="model.measureOptions.length > 1" class="analysis-measure">
       {{ labels.measure }}
       <ScNativeSelect :value="model.measures[0]?.name" @change="selectMeasure">

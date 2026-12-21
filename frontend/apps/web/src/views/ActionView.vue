@@ -965,15 +965,17 @@ import {
 import {
   buildActionViewClearedPresetQuery,
   buildActionViewClearListConditionsPatch,
+  buildActionViewFilterPatch,
   buildActionViewListControlPatch,
+  buildActionViewModeSwitchState,
   buildActionViewPatchedRouteQuery,
   buildActionActivityRouteKey,
   isActionPageIdentityOwner,
   normalizeActionViewRouteQuery,
   resolveActionViewRouteSnapshot,
+  resolveActionViewFilterSelection,
   buildActionViewSyncedRouteQuery,
   buildGroupByPatch,
-  buildPresetFilterPatch,
   buildSavedFilterPatch,
   buildScenePageRouteTarget,
   buildPathRouteTarget,
@@ -1614,7 +1616,17 @@ const {
   normalizeActionViewMode,
   resolveActionViewModeLabel,
   contract: actionContract,
-  navigateToView: (mode) => { void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, { view_mode: mode })); },
+  navigateToView: (mode) => {
+    const state = buildActionViewModeSwitchState(routeQueryMap.value, mode);
+    if (state.blocked) {
+      analysisError.value = t(
+        'analysis_filter_combination_view_unavailable',
+        '当前组合筛选暂不支持切换到列表，请只保留一个筛选条件后再切换。',
+      );
+      return;
+    }
+    void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, state.patch));
+  },
 });
 const {
   contractColumnLabels,
@@ -2077,13 +2089,6 @@ const {
   applyRoutePatchAndReload,
 });
 
-function routeAnalysisFilters(query: Record<string, unknown>): string[] | undefined {
-  const raw = query.analysis_filters;
-  if (typeof raw === 'string' && raw) return [raw];
-  if (Array.isArray(raw) && raw.every((key) => typeof key === 'string' && key)) return raw as string[];
-  return query.analysis_filters_cleared === '1' ? [] : undefined;
-}
-
 function routeAnalysisPeriods(query: Record<string, unknown>): Record<string, string[]> | undefined {
   const raw = query.analysis_periods;
   if (raw === undefined) return undefined;
@@ -2098,9 +2103,9 @@ function routeAnalysisPeriods(query: Record<string, unknown>): Record<string, st
 
 function replaceAnalysisFilters(keys: string[], periods = analysisRequest.value?.search_periods ?? {}) {
   const selection = Object.fromEntries(Object.entries(periods).filter(([key]) => keys.includes(key)));
+  analysisError.value = '';
   void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
-    preset_filter: undefined, analysis_filters: keys.length ? keys : undefined,
-    analysis_filters_cleared: keys.length ? undefined : '1',
+    ...buildActionViewFilterPatch(keys),
     analysis_periods: Object.keys(selection).length ? JSON.stringify(selection) : undefined,
   }));
 }
@@ -2157,12 +2162,20 @@ function selectAnalysisPeriod(key: string, period: string, checked: boolean) {
 function applyContractFilter(key: string) {
   if (!key.trim()) return;
   showMoreContractFilters.value = false;
-  applyListControl(buildPresetFilterPatch(key.trim()));
+  applyListControl({
+    ...buildActionViewFilterPatch([key.trim()]),
+    analysis_periods: undefined,
+    analysis_panel: '{}',
+  });
 }
 
 function clearContractFilter() {
   showMoreContractFilters.value = false;
-  applyListControl(buildPresetFilterPatch());
+  applyListControl({
+    ...buildActionViewFilterPatch([]),
+    analysis_periods: undefined,
+    analysis_panel: '{}',
+  });
 }
 
 function applySavedFilter(key: string) {
@@ -2199,10 +2212,8 @@ function clearCustomFilter() {
 }
 
 function clearAllListConditions() {
-  const analysis = viewMode.value === 'pivot' || viewMode.value === 'graph';
   void applyRoutePatchAndReload({
     ...buildActionViewClearListConditionsPatch(),
-    ...(analysis ? { analysis_filters: undefined, analysis_filters_cleared: '1', analysis_periods: undefined, analysis_panel: '{}' } : {}),
   }, () => {
     toolbarSearchComposing.value = false;
     toolbarSearchDraft.value = searchTerm.value;
@@ -2480,8 +2491,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
   analysisError.value = '';
   try {
     const query = buildAnalysisRequest(contract, type, resolveEffectiveRequestContext(), {
-      preset: activeContractFilterKey.value,
-      presets: routeAnalysisFilters(routeQueryMap.value),
+      searchFilters: resolveActionViewFilterSelection(routeQueryMap.value),
       periods: routeAnalysisPeriods(routeQueryMap.value),
       panel: routeAnalysisPanel(routeQueryMap.value),
       favorite: activeSavedFilterKey.value,

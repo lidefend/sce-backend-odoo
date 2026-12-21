@@ -351,7 +351,7 @@ const analysisDimensions = [
   { name: 'report_date', label: 'Date', fieldType: 'date' },
   { name: 'posted_at', label: 'Posted at', fieldType: 'datetime' },
 ];
-const groupingFilter = { preset: '', favorite: '', term: '', domain: [], hasUnsupportedDomain: false };
+const groupingFilter = { favorite: '', term: '', domain: [], hasUnsupportedDomain: false };
 const analysisScene = { identity: { key: 'entry.test' } };
 const pivotGroupingPayload = (rowGroupBy: unknown, columnGroupBy: unknown) => ({
   ...activityCarrierPayload,
@@ -371,6 +371,29 @@ const groupedPivot = buildAnalysisRequest({ ...pivotGrouping, sceneEnvelope: ana
 assert.deepEqual(groupedPivot.dimensions, ['project_id', 'report_date', 'posted_at']);
 assert.deepEqual(groupedPivot.pivot_axes, { row: ['project_id', 'report_date'], column: ['posted_at'] });
 assert.equal(groupedPivot.intervals, undefined, 'the server keeps authority over default date grains');
+const singleSearch = buildAnalysisRequest(
+  { ...pivotGrouping, sceneEnvelope: analysisScene },
+  'pivot',
+  {},
+  { ...groupingFilter, searchFilters: ['labor'] },
+);
+assert.equal(singleSearch.search_filter, 'labor');
+assert.equal(singleSearch.search_filters, undefined);
+const combinedSearch = buildAnalysisRequest(
+  { ...pivotGrouping, sceneEnvelope: analysisScene },
+  'pivot',
+  {},
+  { ...groupingFilter, searchFilters: ['labor', 'subcontract'] },
+);
+assert.deepEqual(combinedSearch.search_filters, ['labor', 'subcontract']);
+assert.equal(combinedSearch.search_filter, undefined);
+const clearedSearch = buildAnalysisRequest(
+  { ...pivotGrouping, sceneEnvelope: analysisScene },
+  'pivot',
+  {},
+  { ...groupingFilter, searchFilters: [] },
+);
+assert.deepEqual(clearedSearch.search_filters, [], 'explicitly cleared defaults remain an explicit empty selection');
 
 const graphGroupingPayload = (groupBy: string[]) => ({
   ...activityCarrierPayload,
