@@ -2,6 +2,8 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from ..support.state_guard import require_draft_creation
+
 
 _LEGACY_DIRECT_SOURCE_MODEL = "online_old_legacy_direct:direct_acceptance"
 _READONLY_ARCHIVE_SOURCE_TABLES = frozenset(
@@ -13,6 +15,13 @@ _READONLY_ARCHIVE_SOURCE_TABLES = frozenset(
 
 
 _FUND_OPERATION_TRANSITION = object()
+_FUND_OPERATION_FACT_FIELDS = frozenset({
+    "name", "operation_type", "operation_date", "company_id", "project_id", "currency_id",
+    "source_account_id", "target_account_id", "fund_account_id", "amount", "daily_income",
+    "daily_expense", "account_balance", "bank_balance", "before_balance", "after_balance",
+    "operation_reason", "legacy_source_model", "legacy_source_table", "legacy_record_id",
+    "legacy_document_state", "creator_name", "created_time",
+})
 
 
 class ScFundAccountOperation(models.Model):
@@ -422,11 +431,22 @@ class ScFundAccountOperation(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        archive_values = [vals for vals in vals_list if self._is_readonly_legacy_archive_values(vals)]
-        if archive_values:
+        defaults = self.default_get(["legacy_source_model", "legacy_source_table"])
+        ordinary_values = []
+        has_archive = False
+        for values in vals_list:
+            if self._is_readonly_legacy_archive_values({**defaults, **values}):
+                has_archive = True
+            else:
+                ordinary_values.append(values)
+        if has_archive:
             if not self.env.context.get("sc_tenant_payload_import"):
                 raise AccessError(_("油卡登记和充值登记是历史只读归档，不允许通过运行时接口新建。"))
             self.env["sc.tenant.payload.adapter"].assert_import_operator()
+        if ordinary_values:
+            require_draft_creation(
+                self, ordinary_values, legacy_identity=("legacy_source_model", "legacy_record_id"),
+            )
         seq = self.env["ir.sequence"].sudo()
         for vals in vals_list:
             project_id = self._context_project_id()
@@ -461,14 +481,31 @@ class ScFundAccountOperation(models.Model):
         self.ensure_one()
         return not self._is_readonly_legacy_archive() and self.state == "draft"
 
+    def _lock_operation_rows(self):
+        if self:
+            self.check_access_rights("write")
+            self.check_access_rule("write")
+            self.flush_recordset()
+            self.env.cr.execute(
+                "SELECT id FROM sc_fund_account_operation WHERE id = ANY(%s) ORDER BY id FOR UPDATE",
+                [sorted(self.ids)],
+            )
+            self.invalidate_recordset()
+
     def _write_operation_state(self, state):
         return self.with_context(sc_fund_operation_transition=_FUND_OPERATION_TRANSITION).write({"state": state})
 
     def write(self, vals):
+        changes_facts = bool(_FUND_OPERATION_FACT_FIELDS.intersection(vals))
+        transition = self.env.context.get("sc_fund_operation_transition") is _FUND_OPERATION_TRANSITION
+        if changes_facts or ("state" in vals and not transition):
+            self._lock_operation_rows()
         self._assert_readonly_legacy_archive_not_mutated()
+        if changes_facts and any(record.state != "draft" for record in self):
+            raise UserError(_("已确认、已完成或已取消的资金账户操作单不能修改业务数据。"))
         if (
             "state" in vals
-            and self.env.context.get("sc_fund_operation_transition") is not _FUND_OPERATION_TRANSITION
+            and not transition
             and any(record.state != vals["state"] for record in self)
         ):
             raise UserError(_("资金账户操作状态必须通过正式办理动作变更。"))
@@ -516,6 +553,7 @@ class ScFundAccountOperation(models.Model):
         return super().unlink()
 
     def action_confirm(self):
+        self._lock_operation_rows()
         self._assert_readonly_legacy_archive_not_mutated()
         for rec in self:
             if rec.state != "draft":
@@ -531,22 +569,24 @@ class ScFundAccountOperation(models.Model):
             )
 
     def action_done(self):
-        self._assert_readonly_legacy_archive_not_mutated()
-        for rec in self:
-            if rec.state != "confirmed":
-                raise UserError(_("只有已确认的资金账户操作单可以完成。"))
-            before = rec._snapshot_audit_payload()
-            rec._check_active_accounts()
-            rec._write_operation_state("done")
-            rec._ensure_interfund_cash_ledger()
-            rec._ensure_fund_daily_cash_ledger()
-            rec._apply_account_balance_state()
-            rec._audit_transition(
-                "fund_account_operation_done",
-                before,
-                rec._snapshot_audit_payload(),
-                "action_done",
-            )
+        with self.env.cr.savepoint():
+            self._lock_operation_rows()
+            self._assert_readonly_legacy_archive_not_mutated()
+            for rec in self:
+                if rec.state != "confirmed":
+                    raise UserError(_("只有已确认的资金账户操作单可以完成。"))
+                before = rec._snapshot_audit_payload()
+                rec._check_active_accounts()
+                rec._write_operation_state("done")
+                rec._ensure_interfund_cash_ledger()
+                rec._ensure_fund_daily_cash_ledger()
+                rec._apply_account_balance_state()
+                rec._audit_transition(
+                    "fund_account_operation_done",
+                    before,
+                    rec._snapshot_audit_payload(),
+                    "action_done",
+                )
 
     def _ensure_fund_daily_cash_ledger(self):
         for rec in self:
@@ -672,6 +712,7 @@ class ScFundAccountOperation(models.Model):
             raise UserError(_("资金账户 %s 未启用，不能办理该操作。") % ", ".join(inactive.mapped("display_name")))
 
     def action_cancel(self):
+        self._lock_operation_rows()
         self._assert_readonly_legacy_archive_not_mutated()
         for rec in self:
             if rec.state not in ("draft", "confirmed"):
@@ -686,6 +727,7 @@ class ScFundAccountOperation(models.Model):
             )
 
     def action_reset_draft(self):
+        self._lock_operation_rows()
         self._assert_readonly_legacy_archive_not_mutated()
         for rec in self:
             if rec.state != "cancelled":

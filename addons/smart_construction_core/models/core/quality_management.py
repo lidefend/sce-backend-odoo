@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from ..support.state_guard import require_draft_creation
 
 
 class ScCheckStandard(models.Model):
@@ -154,6 +155,11 @@ class ScQualityIssue(models.Model):
         for issue in self:
             issue.has_rectification = bool(issue.rectification_ids)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
+        return super().create(vals_list)
+
     def _sc_can_save_form(self):
         self.ensure_one()
         return self.state not in ("rechecking", "closed", "cancel")
@@ -165,6 +171,18 @@ class ScQualityIssue(models.Model):
             and any(issue.state != vals["state"] for issue in self)
         ):
             raise UserError(_("质量问题状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "project_id", "standard_id", "standard_item_id", "issue_date",
+            "source_channel", "issue_category", "location", "building", "room", "coordinate",
+            "issue_level", "responsible_party_id", "owner_id", "rechecker_id", "cc_user_ids",
+            "rectification_deadline", "reminder_before_days", "closed_date", "description",
+            "voice_text", "attachment_ids", "rectification_ids", "recheck_ids", "photo_batch_ids",
+            "legacy_fact_model", "legacy_fact_id", "legacy_fact_type",
+        }
+        if self.env.context.get("sc_issue_state_transition") is _QUALITY_ISSUE_STATE_TRANSITION:
+            business_fields.remove("closed_date")
+        if business_fields.intersection(vals) and any(not issue._sc_can_save_form() for issue in self):
+            raise UserError(_("待复验、已关闭或已取消的问题不能修改业务内容。"))
         return super().write(vals)
 
     def _write_issue_state(self, vals):

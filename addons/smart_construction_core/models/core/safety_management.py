@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from ..support.state_guard import require_draft_creation
 
 
 _SAFETY_APPROVAL_STATE_TOKEN = object()
@@ -262,6 +263,11 @@ class ScHazardSource(models.Model):
     legacy_fact_id = fields.Integer(string="来源通用记录ID", index=True)
     legacy_fact_type = fields.Char(string="来源业务类型", index=True)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
+        return super().create(vals_list)
+
     def _sc_can_save_form(self):
         self.ensure_one()
         return self.state != "closed"
@@ -273,6 +279,13 @@ class ScHazardSource(models.Model):
             and any(record.state != vals["state"] for record in self)
         ):
             raise UserError(_("危险源状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "project_id", "risk_item_id", "location", "coordinate", "valid_from",
+            "valid_to", "owner_id", "reporter_id", "control_status", "attachment_ids",
+            "description", "legacy_fact_model", "legacy_fact_id", "legacy_fact_type",
+        }
+        if business_fields.intersection(vals) and any(not record._sc_can_save_form() for record in self):
+            raise UserError(_("单据已结束，不能修改业务内容。"))
         return super().write(vals)
 
     def _write_lifecycle_state(self, vals):
@@ -377,6 +390,11 @@ class ScSafetyIssue(models.Model):
         for issue in self:
             issue.has_rectification = bool(issue.rectification_ids)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
+        return super().create(vals_list)
+
     def _sc_can_save_form(self):
         self.ensure_one()
         return self.state not in ("rechecking", "closed", "cancel")
@@ -388,6 +406,18 @@ class ScSafetyIssue(models.Model):
             and any(issue.state != vals["state"] for issue in self)
         ):
             raise UserError(_("安全问题状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "project_id", "hazard_source_id", "issue_date", "source_channel",
+            "issue_category", "location", "coordinate", "issue_level", "responsible_party_id",
+            "owner_id", "rechecker_id", "cc_user_ids", "rectification_deadline",
+            "reminder_before_days", "closed_date", "description", "voice_text", "attachment_ids",
+            "rectification_ids", "recheck_ids", "photo_batch_ids", "legacy_fact_model",
+            "legacy_fact_id", "legacy_fact_type",
+        }
+        if self.env.context.get("sc_issue_state_transition") is _SAFETY_ISSUE_STATE_TRANSITION:
+            business_fields.remove("closed_date")
+        if business_fields.intersection(vals) and any(not issue._sc_can_save_form() for issue in self):
+            raise UserError(_("待复验、已关闭或已取消的问题不能修改业务内容。"))
         return super().write(vals)
 
     def _write_issue_state(self, vals):
@@ -607,6 +637,11 @@ class ScSafetyPatrolTask(models.Model):
     state = fields.Selection([("draft", "草稿"), ("planned", "已计划"), ("done", "已完成"), ("cancel", "已取消")], string="状态", default="draft", index=True)
     note = fields.Text(string="说明")
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        require_draft_creation(self, vals_list)
+        return super().create(vals_list)
+
     def _sc_can_save_form(self):
         self.ensure_one()
         return self.state not in ("done", "cancel")
@@ -618,6 +653,12 @@ class ScSafetyPatrolTask(models.Model):
             and any(record.state != vals["state"] for record in self)
         ):
             raise UserError(_("巡检任务状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "project_id", "planned_date", "patrol_type", "check_standard_id", "owner_id",
+            "member_ids", "planned_scope", "score", "pass_rate", "note",
+        }
+        if business_fields.intersection(vals) and any(not record._sc_can_save_form() for record in self):
+            raise UserError(_("单据已结束，不能修改业务内容。"))
         return super().write(vals)
 
     def _write_lifecycle_state(self, vals):

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
 
-from ..support.state_guard import raise_guard
+from ..support.state_guard import raise_guard, require_draft_creation
 
 
 _PROGRESS_TRANSITION = object()
@@ -113,6 +113,7 @@ class ProjectProgressEntry(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        require_draft_creation(self, vals_list)
         for vals in vals_list:
             self._ensure_no_direct_state_write(vals)
         project_ids = {vals.get("project_id") for vals in vals_list if vals.get("project_id")}

@@ -242,7 +242,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Address the five independent review findings in Draft #1319; verify the affected contracts and sole product-fact ORM before publication.",
+  "next_exact_step": "Review the funding freeze and native draft boundaries on #1319. Preserve Draft while the independently owned #1271 lands, then integrate against the new main.",
   "id": "WORKFLOW-NATIVE-03",
   "branch": "refactor/workflow-native-03",
   "status": "active",

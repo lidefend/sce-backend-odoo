@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from ..support.state_guard import require_draft_creation
 
 from .equipment_management import (
     _COST_SOURCE_STATE_CONTEXT_KEY,
@@ -927,6 +928,7 @@ class ScLaborPrice(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
         seq = self.env["ir.sequence"]
         for vals in vals_list:
             if vals.get("name", "新建") == "新建":
@@ -944,6 +946,13 @@ class ScLaborPrice(models.Model):
             and any(record.state != vals["state"] for record in self)
         ):
             raise UserError(_("劳务价格状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "company_id", "project_id", "contractor_id", "labor_team", "work_content",
+            "unit_name", "currency_id", "unit_price", "tax_rate", "effective_date", "expire_date",
+            "note", "legacy_fact_model", "legacy_fact_id", "legacy_fact_type",
+        }
+        if business_fields.intersection(vals) and any(not record._sc_can_save_form() for record in self):
+            raise UserError(_("单据已结束，不能修改业务内容。"))
         return super().write(vals)
 
     def _write_lifecycle_state(self, vals):

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from ..support.state_guard import require_draft_creation
 
 
 _COST_SOURCE_STATE_CONTEXT_KEY = "sc_cost_source_state_transition"
@@ -874,6 +875,7 @@ class ScEquipmentPrice(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        require_draft_creation(self, vals_list, legacy_identity=("legacy_fact_model", "legacy_fact_id"))
         seq = self.env["ir.sequence"]
         for vals in vals_list:
             if vals.get("name", "新建") == "新建":
@@ -891,6 +893,13 @@ class ScEquipmentPrice(models.Model):
             and any(record.state != vals["state"] for record in self)
         ):
             raise UserError(_("设备价格状态必须通过正式办理动作变更。"))
+        business_fields = {
+            "name", "company_id", "project_id", "supplier_id", "equipment_name", "equipment_code",
+            "unit_name", "currency_id", "unit_price", "tax_rate", "effective_date", "expire_date",
+            "note", "legacy_fact_model", "legacy_fact_id", "legacy_fact_type",
+        }
+        if business_fields.intersection(vals) and any(not record._sc_can_save_form() for record in self):
+            raise UserError(_("单据已结束，不能修改业务内容。"))
         return super().write(vals)
 
     def _write_lifecycle_state(self, vals):

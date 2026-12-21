@@ -508,6 +508,12 @@ class TestScenarioDirectInitialization(
         self.assertEqual(managed.state, "done")
         self.assertEqual((managed.paid_amount, managed.unpaid_amount, managed.payment_state), (600, 400, "partial"))
 
+    def _assert_native_draft_creation(self, model, values, target):
+        with self.assertRaisesRegex(UserError, "必须从草稿开始"), self.env.cr.savepoint():
+            model.create([values, {**values, "state": target}])
+        with self.assertRaisesRegex(UserError, "必须从草稿开始"), self.env.cr.savepoint():
+            model.with_context(default_state=target).create(values.copy())
+
     def _assert_native_issue_and_fund_operations(self):
         from lxml import etree
         from types import SimpleNamespace
@@ -598,7 +604,9 @@ class TestScenarioDirectInitialization(
             })
             for kind in ("quality", "safety"):
                 model = self.env[f"sc.{kind}.issue"]
-                issue = model.create({"name": "发现问题", "project_id": project.id, "location": "现场"})
+                values = {"name": "发现问题", "project_id": project.id, "location": "现场"}
+                self._assert_native_draft_creation(model, values, "closed")
+                issue = model.create(values)
                 view = f"view_sc_{kind}_issue_form"
                 self.assertEqual(buttons(issue, view), {"action_submit", "action_cancel"})
                 with self.assertRaisesRegex(UserError, "正式办理动作"):
@@ -618,28 +626,72 @@ class TestScenarioDirectInitialization(
                 self.assertEqual(issue.state, "closed")
                 self.assertTrue(issue.closed_date)
                 self.assertEqual(buttons(issue, view), set())
+                with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+                    issue.write({"location": "不能修改的现场"})
+                self.assertEqual(issue.location, "现场")
 
             account = self.env["sc.fund.account"].create({"name": "资金账户验证"})
             model = self.env["sc.fund.account.operation"]
-            operation = model.create({
+            values = {
                 "operation_type": "balance_adjustment", "fund_account_id": account.id,
                 "before_balance": 0, "after_balance": 250, "operation_reason": "余额对账",
-            })
+            }
+            self._assert_native_draft_creation(model, values, "done")
+            operation = model.create(values)
             view = "view_sc_fund_account_operation_form"
             self.assertEqual(buttons(operation, view), {"action_confirm", "action_cancel"})
             operation.action_cancel()
             self.assertEqual(buttons(operation, view), {"action_reset_draft"})
+            with self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                operation.write({"after_balance": 300})
             operation.action_reset_draft()
             with self.assertRaisesRegex(UserError, "正式办理动作"):
                 operation.write({"state": "done"})
             operation.action_confirm()
             self.assertEqual(buttons(operation, view), {"action_done", "action_cancel"})
+            with self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                operation.write({"operation_date": "2026-12-31"})
             operation.action_done()
             self.assertEqual(operation.state, "done")
             self.assertFalse(operation._sc_can_save_form())
             self.assertEqual(account.current_account_balance, 250)
             self.assertEqual(account.balance_source_operation_id, operation)
             self.assertEqual(buttons(operation, view), set())
+            for changes in (
+                {"after_balance": 300}, {"fund_account_id": False},
+                {"operation_type": "fund_daily_report"}, {"amount": 400}, {"before_balance": 99},
+            ):
+                with self.subTest(changes=changes), self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                    operation.write(changes)
+            operation.invalidate_recordset()
+            account.invalidate_recordset()
+            self.assertEqual(operation.after_balance, 250)
+            self.assertEqual(operation.fund_account_id, account)
+            self.assertEqual(account.current_account_balance, 250)
+            self.assertEqual(account.balance_source_operation_id, operation)
+
+            daily = model.create({
+                "operation_type": "fund_daily_report", "operation_reason": "资金日报对账",
+                "project_id": project.id, "fund_account_id": account.id,
+                "daily_income": 35, "daily_expense": 14,
+                "account_balance": 271, "bank_balance": 270,
+            })
+            daily.action_confirm()
+            daily.action_done()
+            ledger = self.env["sc.treasury.ledger"]
+            ledger_domain = [("source_model", "=", daily._name), ("source_res_id", "=", daily.id)]
+            entries = ledger.search(ledger_domain)
+            self.assertEqual(sorted((row.direction, row.amount) for row in entries), [("in", 35), ("out", 14)])
+            with self.assertRaisesRegex(UserError, "不能修改业务数据"):
+                daily.write({"daily_income": 90, "account_balance": 300})
+            daily.invalidate_recordset()
+            account.invalidate_recordset()
+            entries.invalidate_recordset()
+            self.assertEqual(ledger.search(ledger_domain), entries)
+            self.assertEqual(sorted((row.direction, row.amount) for row in entries), [("in", 35), ("out", 14)])
+            self.assertEqual((daily.daily_income, daily.account_balance), (35, 271))
+            self.assertEqual(account.current_account_balance, 271)
+            self.assertEqual(account.balance_source_operation_id, daily)
             self._assert_native_catalog_and_safety_forms(project, buttons)
             fixture.rollback()
         return native_views
@@ -651,7 +703,9 @@ class TestScenarioDirectInitialization(
             name_field = {
                 "equipment": "equipment_name", "labor": "work_content", "subcontract": "work_scope",
             }[family]
-            price = model.create({name_field: "示例价格", "project_id": project.id, "unit_price": 20})
+            values = {name_field: "示例价格", "project_id": project.id, "unit_price": 20}
+            self._assert_native_draft_creation(model, values, "active")
+            price = model.create(values)
             view = f"view_sc_{family}_price_form"
             self.assertEqual(buttons(price, view), {"action_activate"})
             with self.assertRaisesRegex(UserError, "正式办理动作"):
@@ -660,12 +714,16 @@ class TestScenarioDirectInitialization(
             self.assertEqual(buttons(price, view), {"action_deactivate"})
             price.action_deactivate()
             self.assertEqual(buttons(price, view), {"action_reset_draft"})
+            with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+                price.write({"unit_price": 99})
+            self.assertEqual(price.unit_price, 20)
             price.action_reset_draft()
             self.assertEqual(price.state, "draft")
 
-        hazard = self.env["sc.hazard.source"].create({
-            "name": "危险源示例", "project_id": project.id, "location": "现场",
-        })
+        hazard_model = self.env["sc.hazard.source"]
+        values = {"name": "危险源示例", "project_id": project.id, "location": "现场"}
+        self._assert_native_draft_creation(hazard_model, values, "closed")
+        hazard = hazard_model.create(values)
         view = "view_sc_hazard_source_form"
         self.assertEqual(buttons(hazard, view), {"action_report"})
         with self.assertRaisesRegex(UserError, "正式办理动作"):
@@ -676,10 +734,15 @@ class TestScenarioDirectInitialization(
         self.assertEqual(buttons(hazard, view), {"action_close"})
         hazard.action_close()
         self.assertEqual(buttons(hazard, view), set())
+        with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+            hazard.write({"location": "不能修改的现场"})
 
-        patrol = self.env["sc.safety.patrol.task"].create({
-            "name": "安全巡检示例", "project_id": project.id, "planned_date": "2026-12-21",
-        })
+        patrol_model = self.env["sc.safety.patrol.task"]
+        values = {"name": "安全巡检示例", "project_id": project.id, "planned_date": "2026-12-21"}
+        self._assert_native_draft_creation(patrol_model, values, "done")
+        patrol = patrol_model.create(values)
+        with self.assertRaisesRegex(UserError, "正式办理动作"):
+            patrol.write({"state": "done"})
         view = "view_sc_safety_patrol_task_form"
         self.assertEqual(buttons(patrol, view), {"action_plan", "action_cancel"})
         patrol.action_cancel()
@@ -689,14 +752,17 @@ class TestScenarioDirectInitialization(
         self.assertEqual(buttons(patrol, view), {"action_done", "action_cancel"})
         patrol.action_done()
         self.assertEqual(buttons(patrol, view), set())
+        with self.assertRaisesRegex(UserError, "不能修改业务内容"):
+            patrol.write({"pass_rate": 99})
 
         wbs = self.env["construction.work.breakdown"].create({
             "name": "进度计量验证结构", "code": "native-progress", "project_id": project.id,
             "level_type": "work_package",
         })
-        progress = self.env["project.progress.entry"].create({
-            "project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 10,
-        })
+        progress_model = self.env["project.progress.entry"]
+        values = {"project_id": project.id, "wbs_id": wbs.id, "qty_done": 2, "progress_rate": 10}
+        self._assert_native_draft_creation(progress_model, values, "submitted")
+        progress = progress_model.create(values)
         self.assertEqual(buttons(progress, "view_project_progress_entry_form"), {"action_submit_progress"})
         with self.assertRaisesRegex(UserError, "PROGRESS_GUARD_DIRECT_STATE_WRITE"):
             progress.write({"state": "submitted"})

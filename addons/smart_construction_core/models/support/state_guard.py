@@ -37,3 +37,19 @@ def readiness_blocker(check, fallback_code):
         return {"reason_code": details.get("code") or fallback_code,
                 "message": reasons[0] if reasons else str(exc)}
     return None
+
+
+def require_draft_creation(model, vals_list, *, legacy_identity=()):
+    """Check the effective initial state before the ORM fills missing values."""
+    defaults = model.default_get(["state"])
+    for values in vals_list:
+        if values.get("state", defaults.get("state")) == "draft":
+            continue
+        if (
+            legacy_identity
+            and model.env.context.get("sc_tenant_payload_import")
+            and all(values.get(field) for field in legacy_identity)
+        ):
+            model.env["sc.tenant.payload.adapter"].assert_import_operator()
+            continue
+        raise UserError(_("新建单据必须从草稿开始。"))
