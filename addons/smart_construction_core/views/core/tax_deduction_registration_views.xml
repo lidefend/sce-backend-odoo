@@ -74,6 +74,7 @@
             <field name="arch" type="xml">
                 <form string="抵扣税务办理">
                     <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                         <field name="can_review" invisible="1"/>
                         <field name="validation_status" invisible="1"/>
                         <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
@@ -88,7 +89,7 @@
                                statusbar_visible="draft,confirmed,deducted,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
-                        <field name="reject_reason" invisible="not reject_reason"/>
+                        <field name="reject_reason" invisible="not reject_reason" readonly="not sc_approval_form_editable"/>
                         <group>
                             <group name="deduction_business_direction" data-sc-anchor="deduction_business_direction" string="业务方向">
                                 <field name="name" readonly="1"/>
@@ -102,47 +103,47 @@
                                 <field name="deduction_flow_label" readonly="1"
                                        invisible="not deduction_flow_label"/>
                                 <field name="deduction_scope" readonly="1"/>
-                                <field name="document_no" readonly="state == 'legacy_confirmed'"/>
-                                <field name="document_date" readonly="state == 'legacy_confirmed'"/>
-                                <field name="deduction_confirm_date" readonly="state == 'legacy_confirmed'"/>
+                                <field name="document_no" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="document_date" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="deduction_confirm_date" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             </group>
                             <group name="deduction_project_partner" data-sc-anchor="deduction_project_partner" string="项目与往来单位">
-                                <field name="project_id" readonly="state == 'legacy_confirmed'"/>
+                                <field name="project_id" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                 <field name="company_id" readonly="1"/>
                                 <field name="operation_strategy" readonly="1"/>
-                                <field name="partner_id"/>
+                                <field name="partner_id" readonly="not sc_approval_form_editable"/>
                                 <field name="partner_name" readonly="1"/>
                             </group>
                         </group>
                         <group name="deduction_invoice_info" data-sc-anchor="deduction_invoice_info" string="发票信息">
-                            <field name="invoice_no" readonly="state == 'legacy_confirmed'"/>
-                            <field name="invoice_code" readonly="state == 'legacy_confirmed'"/>
-                            <field name="invoice_date" readonly="state == 'legacy_confirmed'"/>
+                            <field name="invoice_no" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="invoice_code" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="invoice_date" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             <field name="tax_rate_text" readonly="1"/>
                         </group>
                         <group name="deduction_amount_tax" data-sc-anchor="deduction_amount_tax" string="抵扣金额与税额">
-                            <field name="invoice_amount_untaxed" readonly="state == 'legacy_confirmed'"/>
-                            <field name="invoice_tax_amount" readonly="state == 'legacy_confirmed'"/>
-                            <field name="invoice_amount_total" readonly="state == 'legacy_confirmed'"/>
-                            <field name="deduction_amount" readonly="state == 'legacy_confirmed'"/>
-                            <field name="deduction_tax_amount" readonly="state == 'legacy_confirmed'"/>
-                            <field name="deduction_surcharge_amount" readonly="state == 'legacy_confirmed'"/>
-                            <field name="is_transfer_out" readonly="state == 'legacy_confirmed'"/>
-                            <field name="withholding_amount" readonly="state == 'legacy_confirmed'"/>
+                            <field name="invoice_amount_untaxed" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="invoice_tax_amount" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="invoice_amount_total" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="deduction_amount" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="deduction_tax_amount" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="deduction_surcharge_amount" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="is_transfer_out" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="withholding_amount" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             <field name="currency_id" invisible="1" readonly="1"/>
                         </group>
                         <group name="deduction_handling" data-sc-anchor="deduction_handling" string="扣款办理">
-                            <field name="deduction_unit_name" readonly="state == 'legacy_confirmed'"/>
-                            <field name="deduction_reason" readonly="state == 'legacy_confirmed'"/>
+                            <field name="deduction_unit_name" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="deduction_reason" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                         </group>
                         <group name="deduction_note_attachment" data-sc-anchor="deduction_note_attachment" string="办理说明与附件">
-                            <field name="note"/>
-                            <field name="attachment_ids" widget="many2many_binary" readonly="state == 'legacy_confirmed'"/>
+                            <field name="note" readonly="not sc_approval_form_editable"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                         </group>
                         <notebook>
                             <page string="责任余额" invisible="not company_contractor_responsibility_summary_id">
                                 <group name="contractor_responsibility" data-sc-anchor="contractor_responsibility" string="公司-承包人责任约束">
-                                    <field name="company_contractor_responsibility_summary_id" invisible="1"/>
+                                    <field name="company_contractor_responsibility_summary_id" invisible="1" readonly="not sc_approval_form_editable"/>
                                     <field name="company_contractor_responsibility_state" readonly="1"/>
                                     <field name="company_contractor_arrival_unprocessed_amount" readonly="1"/>
                                     <field name="company_contractor_arrival_over_processed_amount" readonly="1"/>
@@ -164,7 +165,7 @@
                                     <field name="created_time" readonly="1"/>
                                     <field name="source_created_by" readonly="1"/>
                                     <field name="source_created_at" readonly="1"/>
-                                    <field name="active"/>
+                                    <field name="active" readonly="not sc_approval_form_editable"/>
                                 </group>
                             </page>
                         </notebook>

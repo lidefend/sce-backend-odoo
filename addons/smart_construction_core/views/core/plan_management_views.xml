@@ -188,23 +188,24 @@
         <field name="arch" type="xml">
             <form string="计划版本">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <button name="action_submit" string="提交" type="object" class="oe_highlight" invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="state != 'draft' or not can_review"/>
-                    <button name="reject_tier" string="退回" type="object" invisible="state != 'draft' or not can_review"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="state != 'draft' or not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="退回" type="object" invisible="state != 'draft' or not can_review or validation_status not in ('waiting', 'pending')"/>
                     <field name="state" widget="statusbar" readonly="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                 </header>
                 <sheet>
                     <group>
-                        <field name="plan_id" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <field name="version_no" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <field name="revision_type" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <field name="base_version_id" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <field name="version_date" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <field name="change_reason" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <field name="diff_summary" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <field name="snapshot_note" readonly="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
+                        <field name="plan_id" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
+                        <field name="version_no" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
+                        <field name="revision_type" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
+                        <field name="base_version_id" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
+                        <field name="version_date" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
+                        <field name="change_reason" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
+                        <field name="diff_summary" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
+                        <field name="snapshot_note" readonly="(state != 'draft' or validation_status in ('waiting', 'pending', 'validated')) or not sc_approval_form_editable"/>
                         <field name="approved_by" readonly="1"/>
                         <field name="approved_date" readonly="1"/>
                         <field name="reject_reason" readonly="1"/>

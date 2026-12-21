@@ -1202,7 +1202,7 @@ class ScMaterialAcceptanceLine(models.Model):
 class ScMaterialInbound(models.Model):
     _name = "sc.material.inbound"
     _description = "材料入库单"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -1743,7 +1743,7 @@ class ScMaterialInboundLine(models.Model):
 class ScMaterialOutbound(models.Model):
     _name = "sc.material.outbound"
     _description = "材料出库单"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin", "sc.approval.draft.form.mixin"]
     _order = "outbound_date desc, id desc"
     _sc_readonly_navigation_button_methods = {"action_open_transfer_inbound"}
     _FACT_IMMUTABLE_FIELDS = {
@@ -2634,7 +2634,7 @@ class ScMaterialRfqLine(models.Model):
 class ScMaterialSettlement(models.Model):
     _name = "sc.material.settlement"
     _description = "材料结算"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)

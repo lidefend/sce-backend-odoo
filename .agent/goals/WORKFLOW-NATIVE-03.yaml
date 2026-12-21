@@ -2,30 +2,26 @@ schema_version: 1
 
 goal:
   id: WORKFLOW-NATIVE-03
-  title: Migrate equivalent administration workflows to native authority
+  title: 工作流原生化统一交付
   status: active
   formal_product_layer: P1
-  layer_target: P1 document and certificate lifecycle with existing P0 native action and status projection.
+  layer_target: Odoo 模型、有效视图、企业审批及 P0 通用契约投影。
   module:
     - smart_construction_core
+    - smart_core
   standard_vs_user_specific: platform_delivery_standard
-  objective: Remove the document administration Profile after validating its native state, form and action behavior against the logical lifecycle.
-  product_result: Certificate and policy forms use native commands and record write eligibility without workflow contract data.
-  why_here: The document model already owns business checks and company attribution. The installed views carry button and field conditions.
+  objective: 在 PR 1319 逐批移交原生事实并退役重复工作流机制。
+  product_result: 普通按钮由有效视图和模型直接交付。审批、必填参数与业务证据通过实际审批实例、所属模型和现有通用契约交付。
+  why_here: 原生模型维护实际业务规则，视图维护条件，平台编译同一份事实。
   why_not_elsewhere:
-    - The existing platform projects the installed form and action facts.
-    - Retained payroll and unpublished entry candidates keep their current behavior pending separate evidence.
+    - 所有迁移提交在同一 PR 评审和运行集成门禁。
   blast_radius:
     behavior:
-      - Document administration lifecycle, editable content and terminal record protection.
-      - Existing archive and restore operations retain native write authorization.
+      - 普通生命周期、企业审批、模型业务前置条件、原生办理向导和表单渲染。
     exclusions:
-      - Dashboard and office administration without declared installed product form consumers.
-      - Payroll approval, ownership and payment-summary paths.
-      - New ORM selectors, browser matrices and new profile declarations.
+      - 新增 ORM 选择器、浏览器矩阵、手工 Profile 或替代注册表。
   acceptance:
-    - Both published forms declare the appropriate native actions and save eligibility for all four states.
-    - Records enforce legal state transitions and reject editing in cancelled and completed states.
-    - Archive and restore remain available under existing access checks.
-    - Retained model profiles and approval strategy keep their current declarations.
-  rollback: Revert the document model, view and Profile changes as one batch.
+    - 手工工作流 Profile、重复状态动作和方法绑定全部归零。
+    - 前端独立工作流裁决归零，新增原生按钮直接通过现有通用契约交付。
+    - 现有唯一安装态 ORM 与四项远端门禁在同一个最终提交通过。
+  rollback: 按原生迁移提交边界回退并重新核对具体受影响业务。

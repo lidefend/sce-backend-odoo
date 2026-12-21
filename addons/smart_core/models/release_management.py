@@ -349,6 +349,10 @@ class ScEditionReleaseSnapshot(models.Model):
     promotion_note = fields.Char()
     note = fields.Text()
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state == "candidate"
+
     def to_runtime_dict(self) -> dict[str, Any]:
         self.ensure_one()
         snapshot = self.snapshot_json

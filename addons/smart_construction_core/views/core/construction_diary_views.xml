@@ -59,6 +59,7 @@
             <field name="arch" type="xml">
                 <form string="施工日志">
                     <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                         <field name="can_review" invisible="1"/>
                         <field name="validation_status" invisible="1"/>
                         <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
@@ -76,7 +77,7 @@
                                statusbar_visible="draft,confirmed,done,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
-                        <field name="reject_reason" invisible="not reject_reason"/>
+                        <field name="reject_reason" invisible="not reject_reason" readonly="not sc_approval_form_editable"/>
                         <!-- U-C4 G10: 原生 arch 持有本入口的章节身份。四个业务组带稳定
                              `data-sc-anchor`，消费方按它生成本入口的业务章节与章节导航；
                              `view_sc_construction_diary_form` 是 729（施工日志）的原生承载。
@@ -91,41 +92,41 @@
                         <group name="construction_diary_overview">
                             <group name="construction_diary_log_main" data-sc-anchor="construction_diary_log_main" string="日志主信息">
                                 <field name="name" readonly="1"/>
-                                <field name="date_diary" readonly="state == 'legacy_confirmed'"/>
-                                <field name="report_period_start" readonly="state == 'legacy_confirmed'"/>
-                                <field name="report_period_end" readonly="state == 'legacy_confirmed'"/>
-                                <field name="document_no" readonly="state == 'legacy_confirmed'"/>
-                                <field name="title" readonly="state == 'legacy_confirmed'"/>
+                                <field name="date_diary" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="report_period_start" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="report_period_end" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="document_no" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="title" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             </group>
                             <group name="construction_diary_period_handler" data-sc-anchor="construction_diary_period_handler" string="期间与经办">
-                                <field name="project_id" readonly="state == 'legacy_confirmed'"/>
-                                <field name="diary_type" readonly="state == 'legacy_confirmed'"/>
-                                <field name="category" readonly="state == 'legacy_confirmed'"/>
-                                <field name="handler_name" readonly="state == 'legacy_confirmed'"/>
+                                <field name="project_id" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="diary_type" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="category" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="handler_name" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             </group>
                         </group>
                         <group name="construction_diary_site_information" data-sc-anchor="construction_diary_site_information" string="现场信息">
-                            <field name="construction_unit" readonly="state == 'legacy_confirmed'"/>
-                            <field name="project_manager" readonly="state == 'legacy_confirmed'"/>
-                            <field name="weather" readonly="state == 'legacy_confirmed'"/>
-                            <field name="manpower_count" readonly="state == 'legacy_confirmed'"/>
-                            <field name="attendance_equipment" readonly="state == 'legacy_confirmed'"/>
-                            <field name="quality_name" readonly="state == 'legacy_confirmed'"/>
+                            <field name="construction_unit" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="project_manager" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="weather" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="manpower_count" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="attendance_equipment" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="quality_name" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                         </group>
                         <group name="construction_diary_log_content" data-sc-anchor="construction_diary_log_content" string="日志内容">
-                            <field name="description" readonly="state == 'legacy_confirmed'"/>
-                            <field name="material_inspection_note" readonly="state == 'legacy_confirmed'"/>
-                            <field name="design_change_note" readonly="state == 'legacy_confirmed'"/>
-                            <field name="test_block_note" readonly="state == 'legacy_confirmed'"/>
-                            <field name="safety_note" readonly="state == 'legacy_confirmed'"/>
-                            <field name="hidden_acceptance_note" readonly="state == 'legacy_confirmed'"/>
-                            <field name="next_plan" readonly="state == 'legacy_confirmed'"/>
-                            <field name="header_description" readonly="state == 'legacy_confirmed'"/>
+                            <field name="description" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="material_inspection_note" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="design_change_note" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="test_block_note" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="safety_note" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="hidden_acceptance_note" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="next_plan" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="header_description" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="note"/>
-                            <field name="attachment_ids" widget="many2many_binary"/>
-                            <field name="active"/>
+                            <field name="note" readonly="not sc_approval_form_editable"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
+                            <field name="active" readonly="not sc_approval_form_editable"/>
                         </group>
                     </sheet>
                     <chatter/>

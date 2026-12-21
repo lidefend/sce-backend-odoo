@@ -53,7 +53,14 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         method = next(n for n in owner.body if isinstance(n, ast.FunctionDef) and n.name == method_name)
         guard = next(n for n in ast.walk(method) if isinstance(n, ast.Call) and getattr(n.func, "attr", None) == "_sc_require_state")
         allowed = ast.literal_eval(guard.args[0])
-        profile = load_profiles()[model]
+        profiles = load_profiles()
+        if model not in profiles:
+            for state in ("draft", "submitted", "approved", "received", "cancel", "unknown"):
+                with self.subTest(model=model, method=method_name, state=state):
+                    projected = self._native_approval_buttons(model, state, methods={method_name})
+                    self.assertEqual(method_name in projected, state in allowed)
+            return
+        profile = profiles[model]
         action_key = next(
             key for key, method in profile.get("method_by_action", {}).items()
             if method == method_name
@@ -93,10 +100,10 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertGreater(checked, 0)
 
     @staticmethod
-    def _native_draft_approval_buttons(model, state, validation_status="no", can_review=False):
+    def _native_approval_buttons(model, state, validation_status="no", can_review=False, methods=None):
         matched = []
         values = {"state": state, "validation_status": validation_status, "can_review": can_review}
-        for path in (DEFAULT_SERVICE.parents[2] / "views/core").glob("*.xml"):
+        for path in (DEFAULT_SERVICE.parents[2] / "views").rglob("*.xml"):
             for row in ET.parse(path).findall(".//record[@model='ir.ui.view']"):
                 if row.findtext("field[@name='model']") != model:
                     continue
@@ -105,7 +112,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                     continue
                 matched.append({
                     button.get("name") for button in form.findall("./header/button")
-                    if not eval(button.get("invisible") or "False", {"__builtins__": {}}, values)
+                    if (methods is None or button.get('name') in methods) and not eval(button.get("invisible") or "False", {"__builtins__": {}}, values)
                 })
         if not matched or any(result != matched[0] for result in matched):
             raise AssertionError(f"{model} has inconsistent native buttons: {matched}")
@@ -142,15 +149,15 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                     ("approved", "validated", False, {"action_cancel"}),
                 ):
                     with self.subTest(model=model, phase=phase, reviewer=reviewer):
-                        self.assertEqual(self._native_draft_approval_buttons(
+                        self.assertEqual(self._native_approval_buttons(
                             model, "submitted", status, reviewer,
                         ), expected)
                         self.assertNotIn(model, load_profiles())
 
     def test_purchase_request_uses_native_state_conditions(self):
         model = "sc.material.purchase.request"
-        self.assertEqual(self._native_draft_approval_buttons(model, "cancel"), {"action_reset_draft"})
-        self.assertEqual(self._native_draft_approval_buttons(model, "approved"), {"action_create_purchase_order", "action_create_rfq"})
+        self.assertEqual(self._native_approval_buttons(model, "cancel"), {"action_reset_draft"})
+        self.assertEqual(self._native_approval_buttons(model, "approved"), {"action_create_purchase_order", "action_create_rfq"})
 
     def test_rfq_projection_separates_review_quote_selection_and_reset(self):
         model = 'sc.material.rfq'
@@ -163,23 +170,22 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertEqual({row['method'] for row in approved}, {'action_select', 'action_cancel'})
 
     def test_material_settlement_confirmation_is_separate_from_approval(self):
-        model = 'sc.material.settlement'
-        for method in ('action_confirm', 'action_cancel', 'action_reset_draft'):
-            self._assert_material_state_projection('ScMaterialSettlement', model, method)
-        rows = self._general_contract_actions('submitted', model=model, approval_phase='pending', can_review=True, record_fields={'validation_status': 'pending'})
-        self.assertEqual({row['method'] for row in rows}, {'validate_tier', 'reject_tier', 'action_cancel'})
-        approved = self._general_contract_actions('approved', model=model)
-        confirm = next(row for row in approved if row['method'] == 'action_confirm')
-        self.assertEqual(confirm['action_semantics']['purpose'], 'complete')
+        model = "sc.material.settlement"
+        for method in ("action_cancel", "action_reset_draft"):
+            self._assert_material_state_projection("ScMaterialSettlement", model, method)
+        self._assert_native_confirmation_lifecycle(model)
 
-    def test_equipment_usage_settlement_confirmation_projection(self):
-        for model in ('sc.equipment.usage', 'sc.equipment.settlement'):
-            rows = self._general_contract_actions('submitted', model=model, approval_phase='pending', can_review=True, record_fields={'validation_status': 'pending'})
-            self.assertEqual({row['method'] for row in rows}, {'validate_tier', 'reject_tier', 'action_cancel'})
-            approved = self._general_contract_actions('approved', model=model)
-            self.assertEqual({row['method'] for row in approved}, {'action_confirm', 'action_cancel'})
-            self.assertEqual(next(row for row in approved if row['method'] == 'action_confirm')['action_semantics']['purpose'], 'complete')
-            self.assertEqual(self._general_contract_actions('confirmed', model=model), [])
+    def _assert_native_confirmation_lifecycle(self, model):
+        methods = {"validate_tier", "reject_tier", "action_confirm"}
+        self.assertEqual(self._native_approval_buttons(model, "submitted", "pending", False, methods), set())
+        self.assertEqual(self._native_approval_buttons(model, "submitted", "pending", True, methods),
+                         {"validate_tier", "reject_tier"})
+        self.assertEqual(self._native_approval_buttons(model, "approved", methods=methods), {"action_confirm"})
+        self.assertEqual(self._native_approval_buttons(model, "confirmed", methods=methods), set())
+
+    def test_equipment_usage_and_settlement_use_native_confirmation(self):
+        for model in ("sc.equipment.usage", "sc.equipment.settlement"):
+            self._assert_native_confirmation_lifecycle(model)
 
     def test_rental_approval_modifiers_declare_their_view_fields(self):
         path = DEFAULT_SERVICE.parents[2] / 'views/core/material_rental_views.xml'
@@ -277,14 +283,12 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertEqual(next(row for row in rows if row['method'] == 'action_confirm')['action_semantics']['purpose'], 'complete')
         self.assertFalse(any(row['method'] == 'action_paid' for row in rows))
 
-    def test_labor_execution_family_confirmation_projection(self):
-        for model in ('sc.attendance.checkin', 'sc.labor.usage', 'sc.labor.settlement'):
-            rows = self._general_contract_actions('submitted', model=model, approval_phase='pending', can_review=True, record_fields={'validation_status': 'pending'})
-            self.assertEqual({row['method'] for row in rows}, {'validate_tier', 'reject_tier', 'action_cancel'})
-            approved = self._general_contract_actions('approved', model=model)
-            self.assertEqual({row['method'] for row in approved}, {'action_confirm', 'action_cancel'})
-            self.assertEqual(next(row for row in approved if row['method'] == 'action_confirm')['action_semantics']['purpose'], 'complete')
-            self.assertEqual({row['method'] for row in self._general_contract_actions('cancel', model=model)}, {'action_reset_draft'})
+    def test_labor_execution_family_uses_native_confirmation(self):
+        for model in ("sc.attendance.checkin", "sc.labor.usage", "sc.labor.settlement"):
+            self._assert_native_confirmation_lifecycle(model)
+            for state in ("draft", "submitted", "approved", "confirmed", "cancel"):
+                buttons = self._native_approval_buttons(model, state, methods={"action_reset_draft"})
+                self.assertEqual("action_reset_draft" in buttons, state == "cancel")
 
     def test_material_inbound_reset_matches_business_sources(self):
         self._assert_material_state_projection("ScMaterialInbound", "sc.material.inbound", "action_reset_draft")
@@ -623,15 +627,11 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
 
     def test_document_archival_and_reset_follow_approval_boundaries(self):
         for state in ("draft", "review", "approved", "done", "cancel", "unknown"):
-            actions = self._general_contract_actions(state, model="sc.project.document")
-            resets = [a for a in actions if a["method"] == "action_reset_to_draft"]
-            self.assertEqual(bool(resets), state in ("done", "cancel"))
-            if resets:
-                self.assertEqual(resets[0]["action_semantics"]["purpose"], "reopen")
-            archives = [a for a in actions if a["method"] == "action_archive"]
-            self.assertEqual(bool(archives), state == "approved")
-            if archives:
-                self.assertEqual(archives[0]["action_semantics"]["purpose"], "complete")
+            actions = self._native_approval_buttons(
+                "sc.project.document", state, methods={"action_archive", "action_reset_to_draft"},
+            )
+            self.assertEqual("action_reset_to_draft" in actions, state in ("done", "cancel"))
+            self.assertEqual("action_archive" in actions, state == "approved")
 
     def test_fund_operation_uses_native_buttons(self):
         root = DEFAULT_SERVICE.parents[2]
@@ -790,12 +790,14 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
 
     def test_diary_completion_and_reviewer_actions_match_native_contract(self):
         for state in ('draft', 'confirmed', 'done', 'cancel', 'legacy_confirmed'):
-            actions = self._general_contract_actions(state, model='sc.construction.diary')
-            self.assertEqual('action_done' in {a['method'] for a in actions}, state == 'confirmed')
+            actions = self._native_approval_buttons("sc.construction.diary", state, methods={"action_done"})
+            self.assertEqual("action_done" in actions, state == "confirmed")
         for reviewer in (False, True):
-            actions = self._general_contract_actions('draft', model='sc.construction.diary', approval_phase='pending', can_review=reviewer)
-            self.assertEqual('validate_tier' in {a['method'] for a in actions}, reviewer)
-            self.assertEqual('reject_tier' in {a['method'] for a in actions}, reviewer)
+            actions = self._native_approval_buttons(
+                "sc.construction.diary", "draft", "pending", reviewer, {"validate_tier", "reject_tier"},
+            )
+            self.assertEqual("validate_tier" in actions, reviewer)
+            self.assertEqual("reject_tier" in actions, reviewer)
         tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/construction_diary_views.xml')
         buttons = {b.get('name'): b for b in tree.findall('.//header/button')}
         self.assertEqual(buttons['action_done'].get('invisible'), "state != 'confirmed'")
@@ -909,8 +911,10 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 with self.assertRaises(ValueError): namespace['action_deduct'](record)
                 self.assertEqual(record.calls, ['finance'])
                 self.assertEqual(record.state, state)
-            actions = self._general_contract_actions(state, model='sc.tax.deduction.registration')
-            self.assertEqual('action_deduct' in {a['method'] for a in actions}, state == 'confirmed')
+            actions = self._native_approval_buttons(
+                "sc.tax.deduction.registration", state, methods={"action_deduct"},
+            )
+            self.assertEqual("action_deduct" in actions, state == "confirmed")
         tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/tax_deduction_registration_views.xml')
         self.assertEqual(tree.find(".//button[@name='action_deduct']").get('invisible'), "state != 'confirmed'")
 

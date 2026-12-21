@@ -513,6 +513,13 @@ class TestScenarioDirectInitialization(
                 row["name"] for row in ProductCapabilityContractFacts._native_buttons(native, record=record)
             }
 
+        legacy = self.env["sc.workflow.instance"]
+        self.assertFalse(legacy._legacy_runtime_enabled())
+        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(legacy._name))
+        for state in ("draft", "running"):
+            instance = legacy.new({"state": state})
+            self.assertEqual(buttons(instance, "view_sc_workflow_instance_form"), {"action_cancel"})
+
         with self.env.cr.savepoint() as fixture:
             project = self.env["project.project"].create({
                 "name": "现场整改与资金验证", "company_id": self.env.company.id, "operation_strategy": "direct",

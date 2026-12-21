@@ -78,6 +78,10 @@ class ProjectSettlement(models.Model):
                 vals["name"] = seq.next_by_code("project.settlement") or _("Settlement")
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return False
+
     def write(self, vals):
         if not self.env.context.get(self._LEGACY_WRITE_CONTEXT):
             raise UserError(_("历史项目结算为只读兼容模型，不允许继续写入。"))

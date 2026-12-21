@@ -334,7 +334,7 @@ class ScLaborRequestLine(models.Model):
 class ScAttendanceCheckin(models.Model):
     _name = "sc.attendance.checkin"
     _description = "考勤记录"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)
@@ -446,7 +446,7 @@ class ScAttendanceCheckin(models.Model):
 class ScLaborUsage(models.Model):
     _name = "sc.labor.usage"
     _description = "劳务用工"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)
@@ -667,7 +667,7 @@ class ScLaborUsage(models.Model):
 class ScLaborSettlement(models.Model):
     _name = "sc.labor.settlement"
     _description = "劳务结算"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)

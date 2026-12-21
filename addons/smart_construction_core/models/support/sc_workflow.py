@@ -269,6 +269,16 @@ class ScWorkflowInstance(models.Model):
         if not _user_is_tenant_business_admin(self.env.user):
             raise UserError(_("You do not have permission to manage workflow instances."))
 
+    legacy_runtime_enabled = fields.Boolean(compute="_compute_legacy_runtime_enabled")
+
+    def _compute_legacy_runtime_enabled(self):
+        for instance in self:
+            instance.legacy_runtime_enabled = instance._legacy_runtime_enabled()
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self._legacy_runtime_enabled() and self.state == "draft"
+
     def _legacy_runtime_enabled(self):
         if self.env.su and self.env.context.get(LEGACY_WORKFLOW_RUNTIME_CONTEXT):
             return True

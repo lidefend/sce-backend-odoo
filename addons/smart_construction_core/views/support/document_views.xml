@@ -28,6 +28,7 @@
             <form string="工程资料">
 
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <button name="action_submit" type="object" string="提交审批" class="oe_highlight"
                         invisible="state not in ['draft', 'review'] or validation_status in ['waiting', 'pending', 'validated']"/>
                     <button name="validate_tier" type="object" string="审批通过"
@@ -57,35 +58,35 @@
                          模型级镜像 104 本批保持 active：它是同模型上 598／599／600／601
                          （安全资料／质量资料／自检资料／归档备案）唯一的结构载体，退役属另一组的工作。 -->
                     <group name="project_document_main" data-sc-anchor="project_document_main" string="资料主信息">
-                        <field name="name"/>
-                        <field name="document_kind"/>
-                        <field name="project_id" required="1"/>
-                        <field name="wbs_id"/>
-                        <field name="task_id"/>
-                        <field name="contract_id"/>
+                        <field name="name" readonly="not sc_approval_form_editable"/>
+                        <field name="document_kind" readonly="not sc_approval_form_editable"/>
+                        <field name="project_id" required="1" readonly="not sc_approval_form_editable"/>
+                        <field name="wbs_id" readonly="not sc_approval_form_editable"/>
+                        <field name="task_id" readonly="not sc_approval_form_editable"/>
+                        <field name="contract_id" readonly="not sc_approval_form_editable"/>
                     </group>
 
                     <group name="project_document_classification" data-sc-anchor="project_document_classification" string="业务分类">
-                        <field name="doc_type_id" required="1"/>
-                        <field name="doc_subtype_id"/>
-                        <field name="is_mandatory"/>
-                        <field name="date_doc"/>
-                        <field name="version"/>
+                        <field name="doc_type_id" required="1" readonly="not sc_approval_form_editable"/>
+                        <field name="doc_subtype_id" readonly="not sc_approval_form_editable"/>
+                        <field name="is_mandatory" readonly="not sc_approval_form_editable"/>
+                        <field name="date_doc" readonly="not sc_approval_form_editable"/>
+                        <field name="version" readonly="not sc_approval_form_editable"/>
                     </group>
 
                     <group name="project_document_responsibility" data-sc-anchor="project_document_responsibility" string="责任与归档">
-                        <field name="responsible_id"/>
+                        <field name="responsible_id" readonly="not sc_approval_form_editable"/>
                         <field name="attachment_count" readonly="1"/>
                         <field name="company_id" readonly="1"/>
                     </group>
 
                     <notebook>
                         <page string="说明">
-                            <field name="note"/>
+                            <field name="note" readonly="not sc_approval_form_editable"/>
                         </page>
 
                         <page string="附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
                     </notebook>
                 </sheet>

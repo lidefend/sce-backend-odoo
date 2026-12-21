@@ -349,7 +349,7 @@ class ScEquipmentRequestLine(models.Model):
 class ScEquipmentUsage(models.Model):
     _name = "sc.equipment.usage"
     _description = "机械台班登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)
@@ -621,7 +621,7 @@ class ScEquipmentUsage(models.Model):
 class ScEquipmentSettlement(models.Model):
     _name = "sc.equipment.settlement"
     _description = "设备结算"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     reject_reason = fields.Text(string="审批驳回原因", readonly=True, copy=False)

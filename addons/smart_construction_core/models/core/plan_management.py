@@ -390,7 +390,7 @@ class ScPlanVersion(models.Model):
     _name = "sc.plan.version"
     _description = "计划版本"
     _rec_name = "version_no"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft"]
     _state_to = ["approved"]
     _order = "plan_id, version_no desc, id desc"

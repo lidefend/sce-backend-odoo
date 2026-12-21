@@ -703,41 +703,41 @@
                         <button name="action_approve" type="object" string="审批" class="btn-secondary" invisible="state != 'candidate'"/>
                         <button name="action_release" type="object" string="发布" class="btn-primary" invisible="state not in ('candidate', 'approved')"/>
                         <button name="action_supersede" type="object" string="废弃" invisible="state not in ('released', 'approved')"/>
-                        <field name="state" widget="statusbar" statusbar_visible="candidate,approved,released,superseded"/>
+                        <field name="state" widget="statusbar" readonly="1" statusbar_visible="candidate,approved,released,superseded"/>
                     </header>
                     <sheet>
                         <group>
-                            <field name="active"/>
-                            <field name="product_key"/>
-                            <field name="label"/>
-                            <field name="base_product_key"/>
-                            <field name="edition_key"/>
-                            <field name="version"/>
-                            <field name="channel"/>
-                            <field name="is_active"/>
-                            <field name="source_policy_id"/>
+                            <field name="active" readonly="state != 'candidate'"/>
+                            <field name="product_key" readonly="state != 'candidate'"/>
+                            <field name="label" readonly="state != 'candidate'"/>
+                            <field name="base_product_key" readonly="state != 'candidate'"/>
+                            <field name="edition_key" readonly="state != 'candidate'"/>
+                            <field name="version" readonly="state != 'candidate'"/>
+                            <field name="channel" readonly="state != 'candidate'"/>
+                            <field name="is_active" readonly="state != 'candidate'"/>
+                            <field name="source_policy_id" readonly="state != 'candidate'"/>
                         </group>
                         <group>
-                            <field name="frozen_at"/>
-                            <field name="approved_at"/>
-                            <field name="released_at"/>
-                            <field name="activated_at"/>
-                            <field name="superseded_at"/>
-                            <field name="rollback_target_snapshot_id"/>
-                            <field name="replaced_by_snapshot_id"/>
+                            <field name="frozen_at" readonly="state != 'candidate'"/>
+                            <field name="approved_at" readonly="state != 'candidate'"/>
+                            <field name="released_at" readonly="state != 'candidate'"/>
+                            <field name="activated_at" readonly="state != 'candidate'"/>
+                            <field name="superseded_at" readonly="state != 'candidate'"/>
+                            <field name="rollback_target_snapshot_id" readonly="state != 'candidate'"/>
+                            <field name="replaced_by_snapshot_id" readonly="state != 'candidate'"/>
                         </group>
                         <notebook>
                             <page string="发布快照">
-                                <field name="snapshot_json" widget="json"/>
+                                <field name="snapshot_json" widget="json" readonly="state != 'candidate'"/>
                             </page>
                             <page string="元数据">
-                                <field name="meta_json" widget="json"/>
+                                <field name="meta_json" widget="json" readonly="state != 'candidate'"/>
                             </page>
                             <page string="说明">
                                 <group>
-                                    <field name="state_reason"/>
-                                    <field name="promotion_note"/>
-                                    <field name="note"/>
+                                    <field name="state_reason" readonly="state != 'candidate'"/>
+                                    <field name="promotion_note" readonly="state != 'candidate'"/>
+                                    <field name="note" readonly="state != 'candidate'"/>
                                 </group>
                             </page>
                         </notebook>

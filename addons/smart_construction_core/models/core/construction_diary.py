@@ -9,7 +9,7 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScConstructionDiary(models.Model):
     _name = "sc.construction.diary"
     _description = "施工日志"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "date_diary desc, id desc"
 
     name = fields.Char(string="日志编号", required=True, default="新建", copy=False)

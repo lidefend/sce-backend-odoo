@@ -377,14 +377,7 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             for model_name, profile in profiles.items()
             if profile["surface_kind"] != "business_document"
         }
-        self.assertEqual(
-            classified,
-            {
-                "sc.workflow.instance": "governance",
-                "sc.edition.release.snapshot": "product_configuration",
-                "project.risk.action": "operational_task",
-            },
-        )
+        self.assertEqual(classified, {})
         for model_name in classified:
             with self.subTest(model=model_name):
                 self.assertIsNone(
