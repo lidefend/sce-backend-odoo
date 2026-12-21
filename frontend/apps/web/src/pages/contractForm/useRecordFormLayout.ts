@@ -3,7 +3,6 @@ import { computed, watch, type ComputedRef, type Ref } from 'vue';
 import type { ContractV2NormalizedStore } from '../../app/contracts/v2';
 import type { NativeFormLayoutNode } from '../../components/template/NativeFormTreeRenderer.vue';
 import { buildRuntimeFieldStates } from '../../app/modifierEngine';
-import { contractGapError } from '../../app/contract/contractGap';
 import { resolveNativeContainerStateDerivedStatus } from '../../app/presentation/actionRuleDerivation';
 import { resolveOccurrenceAuthVerdict } from '../../app/contract/contractAuthLevel';
 import {
