@@ -30,11 +30,11 @@ class PaymentRequest(models.Model):
     _inherit = "payment.request"
 
     _sc_native_business_actions = (
-        ("action_search_settlement_sources", "query", "read", "business_data",
+        ("action_search_settlement_sources", "read",
          "settlement_search", "搜索结算单", "query"),
-        ("action_preview_settlement_source", "preview", "read", "business_data",
+        ("action_preview_settlement_source", "read",
          "settlement_preview", "预览结算明细", "settlement_id"),
-        ("action_introduce_settlement_lines", "document_helper", "write", "business_data",
+        ("action_introduce_settlement_lines", "write",
          "settlement_introduce", "引入结算明细", "selection"),
     )
 
@@ -55,7 +55,7 @@ class BoqLine(models.Model):
     _inherit = "project.boq.line"
 
     _sc_native_business_actions = (
-        ("action_patch_quantity", "document_helper", "write", "business_data",
+        ("action_patch_quantity", "write",
          "boq_quantity", "修改工程量", "patch"),
     )
 

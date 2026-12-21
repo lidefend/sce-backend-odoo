@@ -620,6 +620,8 @@
       "id": "native_view_workflow_action_coverage",
       "patterns": [
         "config/contract/native_view_undeclared_actions.v1.json",
+        "scripts/audit/workflow_state_inventory.py",
+        "scripts/verify/workflow_inventory_profile_method_guard.py",
         "scripts/verify/native_view_workflow_action_coverage_guard.py",
         "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
       ],
@@ -1327,6 +1329,7 @@
       "patterns": [
         ".agent/**",
         "AGENTS.md",
+        "ARCHITECTURE_GUARD.md",
         "scripts/git-hooks/**",
         "scripts/ops/git_safe_push.sh",
         "scripts/ops/agent_execution_pitfalls.py",

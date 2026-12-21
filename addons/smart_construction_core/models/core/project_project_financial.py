@@ -8,9 +8,6 @@ from odoo.addons.smart_core.delivery.runtime_route_authority import build_runtim
 
 class ProjectProjectFinancial(models.Model):
     _inherit = "project.project"
-    _sc_native_button_actions = (
-        ("action_open_project_budgets", "navigation", "write"),
-    )
     _sc_readonly_navigation_button_methods = (
         "action_open_project_contracts",
         "action_view_my_tasks",

@@ -13,9 +13,6 @@ class ScSettlementOrder(models.Model):
     _name = "sc.settlement.order"
     _description = "结算单"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
-    _sc_native_button_actions = (
-        ("action_sync_cost_ledger", "document_helper", "write"),
-    )
     _order = "id desc"
     _rec_names_search = [
         "name",

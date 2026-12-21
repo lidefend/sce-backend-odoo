@@ -136,9 +136,6 @@ class ConstructionContractIncome(models.Model):
     _description = "收入合同"
     _inherits = {"construction.contract": "contract_id"}
     _inherit = "construction.contract.professional.mixin"
-    _sc_native_button_actions = (
-        ("action_generate_lines_from_budget", "document_helper", "write"),
-    )
     _order = "project_id, id desc"
     _contract_type = "out"
 
@@ -176,9 +173,6 @@ class ConstructionContractExpense(models.Model):
     _description = "支出合同"
     _inherits = {"construction.contract": "contract_id"}
     _inherit = "construction.contract.professional.mixin"
-    _sc_native_button_actions = (
-        ("action_generate_lines_from_budget", "document_helper", "write"),
-    )
     _order = "project_id, id desc"
     _contract_type = "in"
 

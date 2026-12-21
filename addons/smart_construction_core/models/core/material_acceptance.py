@@ -329,12 +329,6 @@ class ScMaterialPurchaseRequest(models.Model):
     _name = "sc.material.purchase.request"
     _description = "材料采购申请"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
-    _sc_native_button_actions = (
-        ("action_create_purchase_order", "document_helper", "write"),
-        ("action_create_rfq", "document_helper", "write"),
-        ("action_view_purchase_orders", "navigation", "write"),
-        ("action_view_rfqs", "navigation", "write"),
-    )
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -828,10 +822,6 @@ class ScMaterialAcceptance(models.Model):
     _name = "sc.material.acceptance"
     _description = "材料进场验收"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
-    _sc_native_button_actions = (
-        ("action_load_purchase_order_lines", "document_helper", "write"),
-        ("action_load_purchase_request_lines", "document_helper", "write"),
-    )
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -1213,9 +1203,6 @@ class ScMaterialInbound(models.Model):
     _name = "sc.material.inbound"
     _description = "材料入库单"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
-    _sc_native_button_actions = (
-        ("action_load_acceptance_lines", "document_helper", "write"),
-    )
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -2297,9 +2284,6 @@ class ScMaterialRfq(models.Model):
     _name = "sc.material.rfq"
     _description = "材料询比价"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
-    _sc_native_button_actions = (
-        ("action_create_purchase_order", "document_helper", "write"),
-    )
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -2651,10 +2635,6 @@ class ScMaterialSettlement(models.Model):
     _name = "sc.material.settlement"
     _description = "材料结算"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.material.system.default.mixin"]
-    _sc_native_button_actions = (
-        ("action_create_remaining_payment_request", "document_helper", "write"),
-        ("action_open_payment_request", "navigation", "write"),
-    )
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)

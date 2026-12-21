@@ -31,9 +31,6 @@ class ConstructionContract(models.Model):
     _name = "construction.contract"
     _description = "项目合同"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.delete.guard.mixin"]
-    _sc_native_button_actions = (
-        ("action_generate_lines_from_budget", "document_helper", "write"),
-    )
     _state_from = ["draft"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"

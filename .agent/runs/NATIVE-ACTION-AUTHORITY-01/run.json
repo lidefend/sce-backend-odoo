@@ -5,6 +5,7 @@
     ".agent/active-runs.json",
     ".agent/goals/NATIVE-ACTION-AUTHORITY-01.yaml",
     ".agent/runs/NATIVE-ACTION-AUTHORITY-01/run.json",
+    "ARCHITECTURE_GUARD.md",
     "addons/smart_construction_core/models/core/expense_claim.py",
     "addons/smart_construction_core/models/core/material_acceptance.py",
     "addons/smart_construction_core/models/core/material_plan.py",
@@ -31,7 +32,8 @@
     "docs/ops/iterations/native_action_authority_01.md",
     "scripts/verify/native_view_workflow_action_coverage_guard.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/workflow_inventory_profile_method_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -85,10 +87,15 @@
         "addons/smart_construction_core/models/support/contract_professional.py",
         "addons/smart_construction_core/models/support/native_business_operations.py",
         "addons/smart_construction_core/models/support/project_extend_boq.py",
+        "addons/smart_construction_core/models/support/workflow_contract_service.py",
         "addons/smart_construction_core/services/native_business_action_contract.py",
         "addons/smart_core/core/native_action_permission.py",
+        "addons/smart_core/models/workflow_contract.py",
+        "scripts/audit/workflow_state_inventory.py",
         "scripts/verify/native_view_workflow_action_coverage_guard.py",
-        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+        "scripts/verify/workflow_action_semantics_completeness_guard.py",
+        "scripts/verify/workflow_inventory_profile_method_guard.py"
       ]
     },
     "product": {
@@ -122,7 +129,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Check the current candidate on the existing single product fact selector and four required PR gates.",
+  "next_exact_step": "Verify the simplified native action authority against the previous access behavior and existing product-fact and PR gates.",
   "id": "NATIVE-ACTION-AUTHORITY-01",
   "branch": "refactor/native-action-authority-01",
   "status": "active",

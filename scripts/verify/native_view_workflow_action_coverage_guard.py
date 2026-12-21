@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit native object buttons against workflow and model-owned declarations."""
+"""Audit view bindings, explicit button access and published workflow semantics."""
 
 from __future__ import annotations
 
@@ -16,15 +16,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import workflow_contract_profile_loader as profile_loader  # noqa: E402
+from workflow_action_semantics_completeness_guard import (  # noqa: E402
+    declares_published_pair, literal_assignments, load_action_semantics_authority,
+)
+from workflow_inventory_profile_method_guard import workflow_inventory_methods  # noqa: E402
 
 # Load the pure declaration protocol without importing the Odoo addon package.
 _protocol = runpy.run_path(str(ROOT / "addons/smart_core/core/native_action_permission.py"))
-NativeButtonFact = _protocol["NativeButtonFact"]
 NativeButtonDeclarationError = _protocol["NativeButtonDeclarationError"]
 declared_model = _protocol["declared_model"]
 merge_action_declarations = _protocol["merge_action_declarations"]
 _AUTHORITY_ATTRIBUTES = _protocol["AUTHORITY_ATTRIBUTES"]
 _ATTRIBUTES = {"_name", "_inherit"} | _AUTHORITY_ATTRIBUTES
+_RETIRED_DECLARATION = "_sc_native_button_actions"
+_RETIRED_REGISTRY = Path("config/contract/native_view_undeclared_actions.v1.json")
 
 
 @dataclass(frozen=True)
@@ -57,12 +62,28 @@ def adopted_models() -> set[str]:
     return profile_loader.adopted_models(profile_loader.load_profiles())
 
 
-def declared_methods() -> set[tuple[str, str]]:
-    return {
-        (model, method)
-        for model, profile in profile_loader.load_profiles().items()
-        for method in profile_loader.declared_methods({model: profile})
-    }
+def workflow_declarations(profiles, actions, semantics):
+    """Resolve existing workflow facts before looking at buttons in XML."""
+    methods, errors = {}, []
+    for model, profile in profiles.items():
+        bindings = profile.get("method_by_action") or {}
+        keys = set(bindings) | set(profile.get("approval_actions") or ()) | set(profile.get("action_inputs") or {})
+        for state_keys in (profile.get("state_actions") or {}).values():
+            keys.update(state_keys)
+        for key in sorted(keys):
+            spec = actions.get(key) or {}
+            method = bindings.get(key, spec.get("method"))
+            if not isinstance(method, str) or not method:
+                errors.append(f"{model}.{key}: workflow action has no method binding")
+                continue
+            if not declares_published_pair(semantics, spec.get("action_semantics")):
+                errors.append(f"{model}.{key}: workflow action has no valid published semantics")
+            identity = model, method
+            if identity in methods:
+                errors.append(f"{model}.{method}: workflow actions {methods[identity]} and {key} conflict")
+            else:
+                methods[identity] = key
+    return methods, errors
 
 
 def native_object_buttons(models: set[str], root: Path = ROOT):
@@ -95,7 +116,13 @@ def native_object_buttons(models: set[str], root: Path = ROOT):
 
 def _classes(root):
     for path in sorted(root.glob("addons/**/models/**/*.py")):
-        for node in ast.parse(path.read_text(encoding="utf-8"), filename=str(path)).body:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        retired = next((node for node in ast.walk(tree)
+                        if isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Store)
+                        and (node.id if isinstance(node, ast.Name) else node.attr) == _RETIRED_DECLARATION), None)
+        if retired is not None:
+            raise NativeButtonDeclarationError(f"{path}:{retired.lineno}: retired ordinary button purpose declaration")
+        for node in tree.body:
             if not isinstance(node, ast.ClassDef):
                 continue
             attributes = {}
@@ -119,103 +146,75 @@ def _classes(root):
             yield ModelClass(path.relative_to(root), node, attributes)
 
 
-def _method_implementations(model, by_model, by_file, visited):
-    if model in visited:
-        return set()
-    visited.add(model)
-    methods = set()
-    for cls in by_model.get(model, []):
-        methods.update(_python_methods(cls, by_file, set()))
-        inherited = cls.value("_inherit", ())
-        inherited = (inherited,) if isinstance(inherited, str) else inherited or ()
-        for parent in inherited:
-            methods.update(_method_implementations(parent, by_model, by_file, visited))
-    return methods
-
-
-def _python_methods(cls, by_file, visited):
-    if cls.node.name in visited:
-        return set()
-    visited.add(cls.node.name)
-    methods = {node.name for node in cls.node.body if isinstance(node, ast.FunctionDef)}
-    for base in cls.node.bases:
-        if isinstance(base, ast.Name):
-            parent = by_file.get((cls.file, base.id))
-            if parent is not None:
-                methods.update(_python_methods(parent, by_file, visited))
-    return methods
-
-
 def model_declarations(root: Path = ROOT):
-    """Index facts without importing model code or inferring purpose from names."""
-    by_model, by_file = defaultdict(list), {}
+    """Read explicit execution declarations through the same merge as the ORM."""
+    retired = root / _RETIRED_REGISTRY
+    if retired.exists() or retired.is_symlink():
+        raise NativeButtonDeclarationError(f"{_RETIRED_REGISTRY}: retired ordinary button registry")
+    by_model = defaultdict(list)
     for cls in _classes(root):
-        by_file[cls.file, cls.node.name] = cls
-        has_authority = bool(_AUTHORITY_ATTRIBUTES & cls.attributes.keys())
+        if not (_AUTHORITY_ATTRIBUTES & cls.attributes.keys()):
+            continue
         try:
             model = cls.identity()
         except ValueError as exc:
-            if has_authority:
-                raise NativeButtonDeclarationError(f"{cls.source}: dynamic model identity") from exc
-            continue
-        if model:
-            by_model[model].append(cls)
-        elif has_authority:
+            raise NativeButtonDeclarationError(f"{cls.source}: dynamic model identity") from exc
+        if not model:
             raise NativeButtonDeclarationError(f"{cls.source}: button declaration has no unambiguous model")
+        by_model[model].append(cls)
 
-    facts, errors = {}, []
-    for model, classes in by_model.items():
-        sources = [cls for cls in classes if _AUTHORITY_ATTRIBUTES & cls.attributes.keys()]
-        if not sources:
-            continue
+    authorities, errors = {}, []
+    for model, sources in by_model.items():
         try:
-            authority = merge_action_declarations(model, (
+            authorities[model] = merge_action_declarations(model, (
                 ({name: cls.value(name) for name in cls.attributes}, cls.source)
                 for cls in sources
             ))
         except (ValueError, TypeError) as exc:
             errors.append(f"{model}: {exc}")
-            continue
-        known = _method_implementations(model, by_model, by_file, set())
-        for method, (fact, source) in authority.facts.items():
-            if fact.implementation == "model" and method not in known:
-                errors.append(f"{model}.{method}: method is unavailable through its model or mixins ({source})")
-                continue
-            facts[model, method] = fact, source
-    return facts, errors
+    return authorities, errors
 
 
 def audit():
-    models = adopted_models()
-    if not models:
-        return [], ["no workflow projection profile was found"]
-    workflow = declared_methods()
-    buttons = native_object_buttons(models)
-    facts, errors = model_declarations()
-    if not buttons:
-        errors.append("no native object button was found on an adopted model")
-    conflicts = facts.keys() & workflow
+    profiles = profile_loader.load_profiles()
+    registry, registry_errors = literal_assignments(ROOT / "addons/smart_core/models/workflow_contract.py", {"ACTIONS"})
+    semantics = load_action_semantics_authority(ROOT)
+    if registry_errors or not registry.get("ACTIONS") or semantics is None:
+        return [], registry_errors or ["no published workflow action registry or semantics found"]
+    workflow, errors = workflow_declarations(profiles, registry["ACTIONS"], semantics)
+    inventory = workflow_inventory_methods()
+    authorities, declaration_errors = model_declarations()
+    errors.extend(declaration_errors)
+    explicit = {(model, method) for model, authority in authorities.items() for method in authority.access}
+    business = {(model, method) for model, authority in authorities.items() for method in authority.business_actions}
+    # Check both directions, including model operations without an XML occurrence.
+    conflicts = explicit & workflow.keys()
     errors.extend(f"{model}.{method}: workflow and model declarations conflict"
                   for model, method in sorted(conflicts))
+    models = profiles.keys() | {model for model, _ in business}
+    buttons = native_object_buttons(models)
+    if not any(model in profiles for model, _ in buttons):
+        errors.append("no native object button was found on an adopted model")
     coverage = []
-    for (model, method), locations in sorted(buttons.items()):
-        identity = model, method
-        fact = facts.get(identity)
-        if identity in conflicts:
+    for identity, locations in sorted(buttons.items()):
+        model, method = identity
+        if identity in business:
+            errors.append(f"{model}.{method}: parameterized business operation is bound as an XML button")
             continue
-        if fact and fact[0].surface == "business_operation":
-            errors.append(f"{model}.{method}: parameterized business operation is declared as an XML button")
+        if model not in profiles or identity in conflicts:
             continue
-        if not fact and identity not in workflow:
-            errors.append(f"{model}: native button {method!r} has no workflow or model declaration")
+        # The existing workflow inventory is an independent completeness signal.
+        # It does not grant access or assign a purpose to an ordinary button.
+        if method in inventory and identity not in workflow:
+            errors.append(f"{model}.{method}: inventoried workflow method has no profile binding")
             continue
         row = {"model": model, "method": method, "occurrence_count": len(locations),
                "occurrences": [asdict(location) for location in locations]}
-        if fact:
-            row.update(purpose=fact[0].purpose, access_mode=fact[0].access_mode,
-                       authority=fact[1], implementation=fact[0].implementation)
+        if identity in workflow:
+            row.update(authority="workflow", workflow_action=workflow[identity])
         else:
-            row["authority"] = "workflow"
+            authority = authorities.get(model)
+            row.update(authority="odoo_view", access_mode=authority.access_mode(method) if authority else "write")
         coverage.append(row)
     return coverage, errors
 

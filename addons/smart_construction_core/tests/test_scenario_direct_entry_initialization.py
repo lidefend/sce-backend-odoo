@@ -49,8 +49,8 @@ class TestScenarioDirectInitialization(
 
     def _assert_installed_native_button_authority(self):
         from odoo.addons.smart_core.core.native_action_permission import (
-            AUTHORITY_ATTRIBUTES, BUSINESS_ACTIONS, DECLARATION, READONLY_NAVIGATION, READ_SCOPED,
-            NativeButtonFact, declared_model, model_action_authority,
+            AUTHORITY_ATTRIBUTES, BUSINESS_ACTIONS, READONLY_NAVIGATION, READ_SCOPED,
+            button_access_mode, declared_model, model_action_authority,
         )
 
         checked = set()
@@ -65,26 +65,22 @@ class TestScenarioDirectInitialization(
             model = self.env[model_name]
             authority = model_action_authority(model)
             expected = {}
+            expected_business = {}
             for attributes in declarations:
                 checked.update(attributes.keys() & AUTHORITY_ATTRIBUTES)
-                for method in attributes.get(READONLY_NAVIGATION, ()):
-                    expected[method] = NativeButtonFact("navigation", "read")
-                for method, purpose, mode, *implementation in attributes.get(DECLARATION, ()):
-                    expected[method] = NativeButtonFact(purpose, mode, *implementation)
-                for method, purpose, mode, result, key, label, parameter in attributes.get(BUSINESS_ACTIONS, ()):
-                    expected[method] = NativeButtonFact(
-                        purpose, mode, result=result, surface="business_operation",
-                    )
-                    action = authority.business_actions[method]
-                    self.assertEqual((action.key, action.label, action.parameter), (key, label, parameter))
-                for method in attributes.get(READ_SCOPED, ()):
-                    self.assertEqual(authority.access_mode(method), "read", f"{model_name}.{method}")
-            self.assertEqual({method: fact for method, (fact, _) in authority.facts.items()}, expected, model_name)
-            for method, fact in expected.items():
+                for access_attribute in (READONLY_NAVIGATION, READ_SCOPED):
+                    for method in attributes.get(access_attribute, ()):
+                        expected[method] = "read"
+                for method, mode, key, label, parameter in attributes.get(BUSINESS_ACTIONS, ()):
+                    expected[method] = mode
+                    expected_business[method] = (method, mode, key, label, parameter)
+            self.assertEqual(authority.business_actions, expected_business, model_name)
+            self.assertEqual({method: mode for method, (mode, _) in authority.access.items()}, expected, model_name)
+            for method, mode in expected.items():
                 self.assertTrue(callable(getattr(model, method, None)), f"{model_name}.{method}")
-                self.assertEqual(authority.access_mode(method), fact.access_mode, f"{model_name}.{method}")
-        self.assertTrue({DECLARATION, READONLY_NAVIGATION, BUSINESS_ACTIONS} <= checked,
-                        "installation must include native buttons, readonly navigation and business operations")
+                self.assertEqual(button_access_mode(model, method), mode, f"{model_name}.{method}")
+        self.assertTrue({READONLY_NAVIGATION, BUSINESS_ACTIONS} <= checked,
+                        "installation must include explicit readonly access and parameterized business operations")
 
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""

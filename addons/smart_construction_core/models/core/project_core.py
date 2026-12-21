@@ -46,16 +46,6 @@ class ProjectProjectStage(models.Model):
 # =========================
 class ProjectProject(models.Model):
     _inherit = 'project.project'
-    _sc_native_button_actions = (
-        ("action_view_tasks", "navigation", "write", "odoo"),
-        ("project_update_all_action", "navigation", "write", "odoo"),
-        ("action_open_wbs", "navigation", "write"),
-        ("action_open_boq_import", "navigation", "write"),
-        ("action_open_cost_ledger", "navigation", "write"),
-        ("action_open_progress_entries", "navigation", "write"),
-        ("action_open_boq_versions", "navigation", "write"),
-        ("action_open_wbs_planning", "navigation", "write"),
-    )
     _description = '项目'
     _FORMAL_SETTLEMENT_PENDING_STATES = ('draft', 'submit', 'approve')
     _FORMAL_SETTLEMENT_ACCOUNTED_STATES = ('approve', 'done')

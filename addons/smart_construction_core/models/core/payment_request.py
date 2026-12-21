@@ -124,11 +124,6 @@ class PaymentRequest(models.Model):
         "sc.delete.guard.mixin",
         "sc.company.contractor.responsibility.context.mixin",
     ]
-    _sc_native_button_actions = (
-        ("action_create_payment_execution", "document_helper", "write"),
-        ("action_view_payment_execution", "navigation", "write"),
-        ("action_view_company_contractor_responsibility_summary", "navigation", "write"),
-    )
     _order = "id desc"
     _rec_names_search = [
         "name",
