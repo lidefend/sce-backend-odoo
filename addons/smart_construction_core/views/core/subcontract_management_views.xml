@@ -33,11 +33,12 @@
         <field name="arch" type="xml">
             <form string="分包计划">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review"/>
-                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'submitted')"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved" readonly="1"/>
@@ -46,23 +47,23 @@
                     <group>
                         <group>
                             <field name="name" readonly="1" invisible="not id"/>
-                            <field name="project_id"/>
-                            <field name="contract_id"/>
-                            <field name="plan_date"/>
-                            <field name="start_date"/>
-                            <field name="end_date"/>
-                            <field name="subcontract_scope"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="contract_id" readonly="not sc_approval_form_editable"/>
+                            <field name="plan_date" readonly="not sc_approval_form_editable"/>
+                            <field name="start_date" readonly="not sc_approval_form_editable"/>
+                            <field name="end_date" readonly="not sc_approval_form_editable"/>
+                            <field name="subcontract_scope" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="subcontractor_id"/>
-                            <field name="owner_id"/>
-                            <field name="currency_id" invisible="1"/>
-                            <field name="estimated_amount"/>
+                            <field name="subcontractor_id" readonly="not sc_approval_form_editable"/>
+                            <field name="owner_id" readonly="not sc_approval_form_editable"/>
+                            <field name="currency_id" invisible="1" readonly="not sc_approval_form_editable"/>
+                            <field name="estimated_amount" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="计划明细">
-                            <field name="line_ids">
+                            <field name="line_ids" readonly="not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="work_scope"/>
@@ -75,7 +76,7 @@
                             </field>
                         </page>
                         <page string="计划说明">
-                            <field name="note" nolabel="1"/>
+                            <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>
@@ -142,11 +143,12 @@
         <field name="arch" type="xml">
             <form string="分包申请">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review"/>
-                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'submitted')"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved" readonly="1"/>
@@ -155,26 +157,26 @@
                     <group>
                         <group>
                             <field name="name" readonly="1" invisible="not id"/>
-                            <field name="project_id"/>
-                            <field name="plan_id"/>
-                            <field name="contract_id"/>
-                            <field name="request_date"/>
-                            <field name="need_start_date"/>
-                            <field name="need_end_date"/>
-                            <field name="subcontract_scope"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="plan_id" readonly="not sc_approval_form_editable"/>
+                            <field name="contract_id" readonly="not sc_approval_form_editable"/>
+                            <field name="request_date" readonly="not sc_approval_form_editable"/>
+                            <field name="need_start_date" readonly="not sc_approval_form_editable"/>
+                            <field name="need_end_date" readonly="not sc_approval_form_editable"/>
+                            <field name="subcontract_scope" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="suggested_subcontractor_id"/>
-                            <field name="applicant_id"/>
-                            <field name="department_id"/>
-                            <field name="priority"/>
-                            <field name="currency_id" invisible="1"/>
-                            <field name="estimated_amount"/>
+                            <field name="suggested_subcontractor_id" readonly="not sc_approval_form_editable"/>
+                            <field name="applicant_id" readonly="not sc_approval_form_editable"/>
+                            <field name="department_id" readonly="not sc_approval_form_editable"/>
+                            <field name="priority" readonly="not sc_approval_form_editable"/>
+                            <field name="currency_id" invisible="1" readonly="not sc_approval_form_editable"/>
+                            <field name="estimated_amount" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="申请明细">
-                            <field name="line_ids">
+                            <field name="line_ids" readonly="not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="work_scope"/>
@@ -188,13 +190,13 @@
                             </field>
                         </page>
                         <page string="申请原因">
-                            <field name="request_reason" nolabel="1"/>
+                            <field name="request_reason" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="附件">
-                            <field name="attachment_ids" widget="many2many_binary" nolabel="1"/>
+                            <field name="attachment_ids" widget="many2many_binary" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="备注">
-                            <field name="note" nolabel="1"/>
+                            <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>

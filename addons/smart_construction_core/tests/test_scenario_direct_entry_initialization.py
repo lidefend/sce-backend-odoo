@@ -633,6 +633,61 @@ class TestScenarioDirectInitialization(
         self.assertFalse(progress._sc_can_save_form())
         self.assertEqual(buttons(progress, "view_project_progress_entry_form"), set())
 
+    def _assert_approval_uses_actual_tier_review(self):
+        from .business_case import BusinessTransactionCase
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        with self.env.cr.savepoint() as fixture:
+            company = self.env["res.company"].create({"name": "企业审批原生办理验证"})
+            BusinessTransactionCase.register_business_company(company, tenant_key="native-approval-workflow")
+            project_group = self.env.ref("smart_construction_core.group_sc_cap_project_manager")
+            safety_group = self.env.ref("smart_construction_core.group_sc_cap_safety_manager")
+            internal_group = self.env.ref("base.group_user")
+
+            def actor(login, groups):
+                return self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": login, "login": login, "company_id": company.id,
+                    "company_ids": [(6, 0, company.ids)], "groups_id": [(6, 0, groups.ids)],
+                })
+
+            author = actor("native-approval-author", internal_group | safety_group)
+            reviewer = actor("native-approval-reviewer", internal_group | safety_group | project_group)
+            project = self.env["project.project"].with_context(allowed_company_ids=company.ids).create({
+                "name": "审批方案验证", "user_id": reviewer.id, "company_id": company.id,
+                "operation_strategy": "direct",
+            })
+            self.env["sc.approval.policy"].with_company(company).create({
+                "name": "安全方案项目审批", "code": "test-native-safety-review", "target_model": "sc.safety.plan",
+                "approval_required": True, "mode": "single", "company_id": company.id,
+                "step_ids": [(0, 0, {
+                    "name": "项目经理审批", "approval_scope_key": "project_manager",
+                    "approve_group_id": project_group.id,
+                })],
+            })
+            model = self.env["sc.safety.plan"].with_user(author).with_context(allowed_company_ids=company.ids)
+            plan = model.create({"name": "安全方案", "project_id": project.id, "description": "验证审批实际办理"})
+            self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(plan._name))
+            self.assertTrue(plan.sc_approval_form_editable)
+            plan.action_submit()
+            self.assertEqual(plan.state, "submitted")
+            self.assertTrue(plan.review_ids)
+            self.assertFalse(plan.sc_approval_form_editable)
+            self.assertFalse(plan.can_review)
+            assigned = plan.with_user(reviewer)
+            self.assertTrue(assigned.can_review)
+            matrix = ProductCapabilityContractFacts
+            menu = self.env.ref("smart_construction_core.menu_sc_safety_plan_v2")
+            for record, expected in ((plan, False), (assigned, True)):
+                native = matrix._native_view(record.env, menu.action, "form", record_id=record.id)
+                visible = {row["name"] for row in matrix._native_buttons(native, actor=record.env, record=record)}
+                self.assertEqual(visible & {"validate_tier", "reject_tier"},
+                                 {"validate_tier", "reject_tier"} if expected else set())
+            assigned.validate_tier()
+            self.assertEqual(assigned.validation_status, "validated")
+            self.assertEqual(assigned.state, "approved")
+            self.assertFalse(assigned.sc_approval_form_editable)
+            fixture.rollback()
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -651,6 +706,7 @@ class TestScenarioDirectInitialization(
         self._assert_document_admin_native_lifecycle()
         verified_native_views = self._assert_unpublished_native_fact_forms()
         self._assert_payroll_native_lifecycle()
+        self._assert_approval_uses_actual_tier_review()
         verified_native_views.update(self._assert_native_issue_and_fund_operations())
 
         configuration_scope = json.loads(

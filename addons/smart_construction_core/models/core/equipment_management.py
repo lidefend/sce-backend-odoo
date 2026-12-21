@@ -11,7 +11,7 @@ _EQUIPMENT_APPROVAL_STATE_TOKEN = object()
 class ScEquipmentPlan(models.Model):
     _name = "sc.equipment.plan"
     _description = "设备计划"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -144,7 +144,7 @@ class ScEquipmentPlanLine(models.Model):
 class ScEquipmentRequest(models.Model):
     _name = "sc.equipment.request"
     _description = "设备申请"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)

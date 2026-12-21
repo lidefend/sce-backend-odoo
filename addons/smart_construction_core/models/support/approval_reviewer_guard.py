@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import _, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
@@ -52,6 +52,22 @@ def _group_reviewers(definition, record, company, requester_id):
             lambda user: bool(owner) and user.id == owner.id
         )
     return reviewers.filtered(lambda user: user.id != requester_id)
+
+
+class ScApprovalDraftFormMixin(models.AbstractModel):
+    _name = "sc.approval.draft.form.mixin"
+    _description = "审批单据草稿编辑资格"
+
+    sc_approval_form_editable = fields.Boolean(compute="_compute_sc_approval_form_editable")
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state == "draft" and self.validation_status not in ("waiting", "pending", "validated")
+
+    @api.depends("state", "validation_status")
+    def _compute_sc_approval_form_editable(self):
+        for record in self:
+            record.sc_approval_form_editable = record._sc_can_save_form()
 
 
 class TierValidationReviewerGuard(models.AbstractModel):

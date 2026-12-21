@@ -92,7 +92,26 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             checked += 1
         self.assertGreater(checked, 0)
 
-    def test_resubmission_profiles_require_actual_review_facts_for_review_actions(self):
+    @staticmethod
+    def _native_draft_approval_buttons(model, state, validation_status="no", can_review=False):
+        matched = []
+        values = {"state": state, "validation_status": validation_status, "can_review": can_review}
+        for path in (DEFAULT_SERVICE.parents[2] / "views/core").glob("*.xml"):
+            for row in ET.parse(path).findall(".//record[@model='ir.ui.view']"):
+                if row.findtext("field[@name='model']") != model:
+                    continue
+                form = row.find("./field[@name='arch']/form")
+                if form is None:
+                    continue
+                matched.append({
+                    button.get("name") for button in form.findall("./header/button")
+                    if not eval(button.get("invisible") or "False", {"__builtins__": {}}, values)
+                })
+        if not matched or any(result != matched[0] for result in matched):
+            raise AssertionError(f"{model} has inconsistent native buttons: {matched}")
+        return matched[0]
+
+    def test_native_resubmission_and_review_actions_follow_review_facts(self):
         sources = {
             "subcontract_management.py": ("sc.subcontract.plan", "sc.subcontract.request"),
             "safety_management.py": ("sc.safety.plan", "sc.safety.disclosure"),
@@ -123,26 +142,15 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                     ("approved", "validated", False, {"action_cancel"}),
                 ):
                     with self.subTest(model=model, phase=phase, reviewer=reviewer):
-                        actions = self._general_contract_actions("submitted", model=model,
-                            approval_phase=phase, can_review=reviewer,
-                            record_fields={"validation_status": status})
-                        self.assertEqual({row["method"] for row in actions}, expected)
-                        self.assertTrue(all(row["enabled"] for row in actions))
+                        self.assertEqual(self._native_draft_approval_buttons(
+                            model, "submitted", status, reviewer,
+                        ), expected)
+                        self.assertNotIn(model, load_profiles())
 
-    def test_purchase_request_actions_follow_review_facts_and_business_sources(self):
-        model = 'sc.material.purchase.request'
-        for method in ('action_cancel', 'action_reset_draft'):
-            self._assert_material_state_projection('ScMaterialPurchaseRequest', model, method)
-        historical = self._general_contract_actions('submitted', model=model, record_fields={'validation_status': 'no'})
-        self.assertEqual({row['method'] for row in historical}, {'action_submit', 'action_cancel'})
-        for reviewer in (False, True):
-            rows = self._general_contract_actions('submitted', model=model, approval_phase='pending', can_review=reviewer, record_fields={'validation_status': 'pending'})
-            expected = {'action_cancel'} | ({'validate_tier', 'reject_tier'} if reviewer else set())
-            self.assertEqual({row['method'] for row in rows}, expected)
-            for row in rows:
-                self.assertEqual(row['target']['model'], model)
-                self.assertEqual(row['target']['method'], row['method'])
-        self.assertEqual(self._general_contract_actions('approved', model=model), [])
+    def test_purchase_request_uses_native_state_conditions(self):
+        model = "sc.material.purchase.request"
+        self.assertEqual(self._native_draft_approval_buttons(model, "cancel"), {"action_reset_draft"})
+        self.assertEqual(self._native_draft_approval_buttons(model, "approved"), {"action_create_purchase_order", "action_create_rfq"})
 
     def test_rfq_projection_separates_review_quote_selection_and_reset(self):
         model = 'sc.material.rfq'
@@ -164,15 +172,6 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         confirm = next(row for row in approved if row['method'] == 'action_confirm')
         self.assertEqual(confirm['action_semantics']['purpose'], 'complete')
 
-    def test_equipment_plan_request_project_actual_review_actions(self):
-        for model in ('sc.equipment.plan', 'sc.equipment.request'):
-            for reviewer in (False, True):
-                rows = self._general_contract_actions('submitted', model=model, approval_phase='pending', can_review=reviewer, record_fields={'validation_status': 'pending'})
-                self.assertEqual({row['method'] for row in rows}, {'action_cancel'} | ({'validate_tier', 'reject_tier'} if reviewer else set()))
-            rows = self._general_contract_actions('submitted', model=model, record_fields={'validation_status': 'no'})
-            self.assertEqual({row['method'] for row in rows}, {'action_submit', 'action_cancel'})
-            self.assertEqual(self._general_contract_actions('approved', model=model), [])
-
     def test_equipment_usage_settlement_confirmation_projection(self):
         for model in ('sc.equipment.usage', 'sc.equipment.settlement'):
             rows = self._general_contract_actions('submitted', model=model, approval_phase='pending', can_review=True, record_fields={'validation_status': 'pending'})
@@ -181,14 +180,6 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertEqual({row['method'] for row in approved}, {'action_confirm', 'action_cancel'})
             self.assertEqual(next(row for row in approved if row['method'] == 'action_confirm')['action_semantics']['purpose'], 'complete')
             self.assertEqual(self._general_contract_actions('confirmed', model=model), [])
-
-    def test_labor_plan_request_actions_follow_review_facts(self):
-        for model in ('sc.labor.plan', 'sc.labor.request', 'sc.material.rental.plan'):
-            for reviewer in (False, True):
-                rows = self._general_contract_actions('submitted', model=model, approval_phase='pending', can_review=reviewer, record_fields={'validation_status': 'pending'})
-                self.assertEqual({row['method'] for row in rows}, {'action_cancel'} | ({'validate_tier', 'reject_tier'} if reviewer else set()))
-            self.assertEqual(self._general_contract_actions('approved', model=model), [])
-            self.assertEqual({row['method'] for row in self._general_contract_actions('cancel', model=model)}, {'action_reset_draft'})
 
     def test_rental_approval_modifiers_declare_their_view_fields(self):
         path = DEFAULT_SERVICE.parents[2] / 'views/core/material_rental_views.xml'

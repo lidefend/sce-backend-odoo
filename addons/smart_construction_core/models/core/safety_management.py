@@ -9,7 +9,7 @@ _SAFETY_APPROVAL_STATE_TOKEN = object()
 class ScSafetyPlan(models.Model):
     _name = "sc.safety.plan"
     _description = "安全施工方案"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -111,7 +111,7 @@ class ScSafetyPlan(models.Model):
 class ScSafetyDisclosure(models.Model):
     _name = "sc.safety.disclosure"
     _description = "安全交底"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)

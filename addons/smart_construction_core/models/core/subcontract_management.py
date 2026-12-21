@@ -34,7 +34,7 @@ _SUBCONTRACT_APPROVAL_STATE_TOKEN = object()
 class ScSubcontractPlan(models.Model):
     _name = "sc.subcontract.plan"
     _description = "分包计划"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)
@@ -217,7 +217,7 @@ class ScSubcontractPlanLine(models.Model):
 class ScSubcontractRequest(models.Model):
     _name = "sc.subcontract.request"
     _description = "分包申请"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _state_from = ["draft", "submitted"]
     _state_to = ["approved"]
     company_id = fields.Many2one("res.company", related="project_id.company_id", store=True, readonly=True)

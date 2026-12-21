@@ -84,31 +84,32 @@
         <field name="arch" type="xml">
             <form string="安全施工方案">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review"/>
-                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'submitted')"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved" readonly="1"/>
                 </header>
                 <sheet>
                     <group>
-                        <field name="name"/>
-                        <field name="plan_type"/>
-                        <field name="project_id"/>
-                        <field name="owner_id"/>
-                        <field name="plan_date"/>
-                        <field name="approval_deadline"/>
-                        <field name="copied_user_ids" widget="many2many_tags"/>
+                        <field name="name" readonly="not sc_approval_form_editable"/>
+                        <field name="plan_type" readonly="not sc_approval_form_editable"/>
+                        <field name="project_id" readonly="not sc_approval_form_editable"/>
+                        <field name="owner_id" readonly="not sc_approval_form_editable"/>
+                        <field name="plan_date" readonly="not sc_approval_form_editable"/>
+                        <field name="approval_deadline" readonly="not sc_approval_form_editable"/>
+                        <field name="copied_user_ids" widget="many2many_tags" readonly="not sc_approval_form_editable"/>
                     </group>
                     <notebook>
                         <page string="方案说明">
-                            <field name="description" nolabel="1"/>
+                            <field name="description" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="方案附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>
@@ -139,11 +140,12 @@
         <field name="arch" type="xml">
             <form string="安全交底">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
-                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review"/>
-                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review"/>
+                    <button name="validate_tier" string="审批通过" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
+                    <button name="reject_tier" string="驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state not in ('draft', 'submitted')"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved" readonly="1"/>
@@ -151,25 +153,25 @@
                 <sheet>
                     <group>
                         <group>
-                            <field name="name"/>
-                            <field name="project_id"/>
-                            <field name="safety_plan_id"/>
-                            <field name="disclosure_date"/>
-                            <field name="approval_deadline"/>
+                            <field name="name" readonly="not sc_approval_form_editable"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="safety_plan_id" readonly="not sc_approval_form_editable"/>
+                            <field name="disclosure_date" readonly="not sc_approval_form_editable"/>
+                            <field name="approval_deadline" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="owner_id"/>
-                            <field name="copied_user_ids" widget="many2many_tags"/>
+                            <field name="owner_id" readonly="not sc_approval_form_editable"/>
+                            <field name="copied_user_ids" widget="many2many_tags" readonly="not sc_approval_form_editable"/>
                             <field name="state" readonly="1"/>
                         </group>
                     </group>
                     <notebook>
                         <page string="交底内容">
-                            <field name="participant_note"/>
-                            <field name="content"/>
+                            <field name="participant_note" readonly="not sc_approval_form_editable"/>
+                            <field name="content" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="交底附件">
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </page>
 </notebook>
                 </sheet>

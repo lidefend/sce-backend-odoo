@@ -153,6 +153,7 @@
         <field name="arch" type="xml">
             <form string="采购申请">
                 <header>
+                    <field name="sc_approval_form_editable" invisible="1"/>
                     <field name="validation_status" invisible="1"/>
                     <field name="can_review" invisible="1"/>
                     <field name="reject_reason" readonly="1" invisible="not reject_reason"/>
@@ -168,25 +169,25 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button class="oe_stat_button" type="object" name="action_view_rfqs" icon="fa-comments-o">
-                            <field name="rfq_count" widget="statinfo" string="询价单"/>
+                            <field name="rfq_count" widget="statinfo" string="询价单" readonly="not sc_approval_form_editable"/>
                         </button>
                         <button class="oe_stat_button" type="object" name="action_view_purchase_orders" icon="fa-shopping-cart">
-                            <field name="purchase_order_count" widget="statinfo" string="采购订单"/>
+                            <field name="purchase_order_count" widget="statinfo" string="采购订单" readonly="not sc_approval_form_editable"/>
                         </button>
                     </div>
                     <group>
                         <group>
                             <field name="name" readonly="1" invisible="not id"/>
-                            <field name="project_id"/>
-                            <field name="request_date"/>
-                            <field name="required_date"/>
-                            <field name="source_material_plan_id"/>
+                            <field name="project_id" readonly="not sc_approval_form_editable"/>
+                            <field name="request_date" readonly="not sc_approval_form_editable"/>
+                            <field name="required_date" readonly="not sc_approval_form_editable"/>
+                            <field name="source_material_plan_id" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="requester_id"/>
-                            <field name="department_id"/>
-                            <field name="supplier_id"/>
-                            <field name="purpose"/>
+                            <field name="requester_id" readonly="not sc_approval_form_editable"/>
+                            <field name="department_id" readonly="not sc_approval_form_editable"/>
+                            <field name="supplier_id" readonly="not sc_approval_form_editable"/>
+                            <field name="purpose" readonly="not sc_approval_form_editable"/>
                         </group>
                     </group>
                     <group string="默认值来源" invisible="not sc_has_system_default">
@@ -195,7 +196,7 @@
                     </group>
                     <notebook>
                         <page string="申请明细">
-                            <field name="line_ids">
+                            <field name="line_ids" readonly="not sc_approval_form_editable">
                                 <tree editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="source_material_plan_line_id"/>
@@ -213,11 +214,11 @@
                             </field>
                         </page>
                         <page string="申请说明">
-                            <field name="note" nolabel="1"/>
+                            <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                         </page>
                         <page string="来源追溯">
                             <group>
-                                <field name="source_material_plan_id"/>
+                                <field name="source_material_plan_id" readonly="not sc_approval_form_editable"/>
                             </group>
                         </page>
                     </notebook>
