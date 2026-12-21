@@ -100,6 +100,10 @@ class _ConstructionContractProfessionalMixin(models.AbstractModel):
             vals["type"] = expected
         return vals
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.contract_id._sc_can_save_form()
+
     def _delegate_contract_action(self, method_name):
         contracts = self.mapped("contract_id")
         if not contracts:

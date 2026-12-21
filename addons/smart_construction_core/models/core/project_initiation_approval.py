@@ -60,6 +60,13 @@ class ProjectInitiationApproval(models.Model):
         self._check_initiation_ready()
         return super().request_validation()
 
+    can_submit_initiation = fields.Boolean(compute="_compute_can_submit_initiation")
+
+    @api.depends_context("uid")
+    def _compute_can_submit_initiation(self):
+        for project in self:
+            project.can_submit_initiation = project._has_initiation_submit_access()
+
     def _has_initiation_submit_access(self):
         return bool(
             self.env.user.has_group("smart_construction_core.group_sc_cap_project_user")

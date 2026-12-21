@@ -50,6 +50,7 @@ export type ContractAction = {
   visibleProfiles: Array<'create' | 'edit' | 'readonly'>;
   requiredParams: string[];
   requiresReason: boolean;
+  submissionRequirements?: unknown;
   reasonPresentation?: ReasonPresentation;
   presentationTier?: 'primary' | 'secondary' | 'overflow' | string;
   presentationPriority?: number;

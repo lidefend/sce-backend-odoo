@@ -8,6 +8,7 @@ from odoo.tools import config
 from . import operating_metrics as opm
 from .state_machine import ScStateMachine
 from .state_guard import raise_guard
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 
 
 _logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ class ConstructionContract(models.Model):
 
     _name = "construction.contract"
     _description = "项目合同"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.delete.guard.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.delete.guard.mixin", "sc.approval.draft.form.mixin"]
     _state_from = ["draft"]
     _state_to = ["confirmed"]
     _cancel_state = "cancel"
@@ -1073,12 +1074,57 @@ class ConstructionContract(models.Model):
         )
         return any(self.env[model_name].sudo().search_count(domain, limit=1) for model_name, domain in reference_specs)
 
+    confirm_action_guidance = fields.Json(compute="_compute_contract_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_contract_action_guidance", sc_ui_usage="interaction")
+    close_action_guidance = fields.Json(compute="_compute_contract_action_guidance", sc_ui_usage="interaction")
+    cancel_action_guidance = fields.Json(compute="_compute_contract_action_guidance", sc_ui_usage="interaction")
+    reset_action_guidance = fields.Json(compute="_compute_contract_action_guidance", sc_ui_usage="interaction")
+
+    def _contract_anchor_blocker(self):
+        self.ensure_one()
+        if not self.project_id:
+            return {"reason_code": "CONTRACT_MISSING_PROJECT", "message": _("项目合同必须关联项目。")}
+        if not self.partner_id:
+            return {"reason_code": "CONTRACT_MISSING_PARTNER", "message": _("项目合同必须选择合同方。")}
+        return None
+
+    def _contract_close_blocker(self):
+        self.ensure_one()
+        return self._contract_anchor_blocker() or (None if self.line_ids else {
+            "reason_code": "CONTRACT_MISSING_LINES_FOR_CLOSE",
+            "message": _("无合同明细的合同不可关闭，请补充明细。"),
+        })
+
+    def _contract_reversal_blocker(self):
+        self.ensure_one()
+        return None if not self.is_locked else {
+            "reason_code": "CONTRACT_LOCKED_BY_DOWNSTREAM_FACTS",
+            "message": _("合同已被付款申请/结算单引用，禁止取消或重置为草稿。"),
+        }
+
+    def _assert_contract_anchor(self):
+        blocker = self._contract_anchor_blocker()
+        if blocker:
+            raise UserError(blocker["message"])
+
+    @api.depends("project_id", "partner_id", "line_ids", "is_locked")
+    def _compute_contract_action_guidance(self):
+        for contract in self:
+            anchor = contract._contract_anchor_blocker()
+            reversal = contract._contract_reversal_blocker()
+            contract.confirm_action_guidance = blocking_action_guidance("action_confirm", anchor)
+            contract.review_action_guidance = blocking_action_guidance("validate_tier", anchor)
+            contract.close_action_guidance = blocking_action_guidance("action_close", contract._contract_close_blocker())
+            contract.cancel_action_guidance = blocking_action_guidance("action_cancel", reversal)
+            contract.reset_action_guidance = blocking_action_guidance("action_reset_draft", reversal)
+
     # --- State transitions -------------------------------------------------
     def action_confirm(self):
         policy = self.env["sc.approval.policy"]
         for contract in self:
             if contract.state != "draft":
                 continue
+            contract._assert_contract_anchor()
             if contract.review_ids and contract.validation_status == "validated":
                 contract.action_on_tier_approved()
                 continue
@@ -1107,6 +1153,7 @@ class ConstructionContract(models.Model):
         for contract in self:
             if contract.state != "draft" or not contract.review_ids or contract.validation_status != "validated":
                 continue
+            contract._assert_contract_anchor()
             contract.with_context(
                 skip_validation_check=True, allow_transition=True
             ).write({"state": "confirmed", "reject_reason": False})
@@ -1147,16 +1194,18 @@ class ConstructionContract(models.Model):
             if contract.state not in ("confirmed", "running"):
                 raise UserError("仅已生效/执行中的合同可关闭。")
             self.env["sc.approval.policy"]._assert_submission_approved(contract, ("confirmed", "running"))
-            if not contract.line_ids:
-                raise UserError("无合同明细的合同不可关闭，请补充明细。")
+            blocker = contract._contract_close_blocker()
+            if blocker:
+                raise UserError(blocker["message"])
             contract.with_context(allow_transition=True).write({"state": "closed"})
             if old != "closed":
                 contract._post_contract_state_message("合同状态：%s → 已关闭" % ("已生效" if old == "confirmed" else "执行中"))
 
     def action_cancel(self):
         for contract in self:
-            if contract.is_locked:
-                raise UserError("合同已被付款申请/结算单引用，禁止取消。")
+            blocker = contract._contract_reversal_blocker()
+            if blocker:
+                raise UserError(_("合同已被付款申请/结算单引用，禁止取消。"))
             if contract.state != "cancel":
                 contract.with_context(allow_transition=True).write({"state": "cancel"})
                 contract._post_contract_state_message("合同状态：取消")
@@ -1164,8 +1213,9 @@ class ConstructionContract(models.Model):
     def action_reset_draft(self):
         for contract in self:
             old = contract.state
-            if contract.is_locked:
-                raise UserError("合同已被付款申请/结算单引用，禁止重置为草稿。")
+            blocker = contract._contract_reversal_blocker()
+            if blocker:
+                raise UserError(_("合同已被付款申请/结算单引用，禁止重置为草稿。"))
             contract.with_context(allow_transition=True).write({"state": "draft"})
             if old != "draft":
                 contract._post_contract_state_message("合同状态：重置为草稿")

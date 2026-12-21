@@ -4,6 +4,7 @@ import logging
 
 import uuid
 
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo import models, fields, api
 from odoo.tools.float_utils import float_compare
 
@@ -1773,28 +1774,29 @@ class ProjectProject(models.Model):
             return True
         return False
 
-    _WORKFLOW_ACTION_TARGET = {
-        "activate": "in_progress",
-        "pause": "paused",
-        "resume": "in_progress",
-        "complete": "done",
-        "advance_closing": "closing",
-        "advance_warranty": "warranty",
-        "close": "closed",
-    }
+    start_action_guidance = fields.Json(compute="_compute_lifecycle_action_guidance", sc_ui_usage="interaction")
+    pause_action_guidance = fields.Json(compute="_compute_lifecycle_action_guidance", sc_ui_usage="interaction")
+    warranty_action_guidance = fields.Json(compute="_compute_lifecycle_action_guidance", sc_ui_usage="interaction")
+    close_action_guidance = fields.Json(compute="_compute_lifecycle_action_guidance", sc_ui_usage="interaction")
 
-    def _workflow_action_is_authorized(self, action_key):
-        """Read-only authorization projection shared with workflow contracts."""
+    def _sc_can_save_form(self):
         self.ensure_one()
-        key = str(action_key or "").strip()
-        if key == "submit":
-            return self._has_initiation_submit_access()
-        if key in ("approve", "reject"):
-            return bool(self.can_review)
-        target_state = self._WORKFLOW_ACTION_TARGET.get(key)
-        if target_state:
-            return self._has_lifecycle_transition_permission(target_state)
-        return False
+        return self.lifecycle_state != "draft" or self.validation_status not in ("waiting", "pending")
+
+    @api.depends("lifecycle_state", "sc_approval_state", "validation_status")
+    def _compute_lifecycle_action_guidance(self):
+        for project in self:
+            def guidance(method, target):
+                blockers = project._workflow_lifecycle_blockers(target)
+                blocker = blockers[0] if blockers else None
+                return blocking_action_guidance(method, {
+                    "reason_code": blocker["reasonCode"], "message": blocker["message"],
+                } if blocker else None)
+
+            project.start_action_guidance = guidance("action_sc_start", "in_progress")
+            project.pause_action_guidance = guidance("action_sc_pause", "paused")
+            project.warranty_action_guidance = guidance("action_sc_start_warranty", "warranty")
+            project.close_action_guidance = guidance("action_sc_close", "closed")
 
     def action_sc_pause(self):
         self.action_set_lifecycle_state("paused")
@@ -1869,22 +1871,6 @@ class ProjectProject(models.Model):
                     "reasonCode": "P0_PROJECT_TERMINAL_BLOCKED",
                     "message": "存在未完结付款申请：%s 条" % payment_count,
                 })
-        return blockers
-
-    def _workflow_business_blockers(self, action_keys):
-        """Project-owned availability projection consumed by V2 contracts."""
-        keys = [action_keys] if isinstance(action_keys, str) else list(action_keys or [])
-        blockers = []
-        for action_key in keys:
-            target_state = self._WORKFLOW_ACTION_TARGET.get(str(action_key or "").strip())
-            if not target_state:
-                continue
-            blockers.extend({
-                **blocker,
-                "actionKeys": [action_key],
-                "blocking": True,
-                "severity": "block",
-            } for blocker in self._workflow_lifecycle_blockers(target_state))
         return blockers
 
     @api.depends("owner_id", "location", "manager_id", "user_id", "boq_line_count")

@@ -1348,8 +1348,7 @@ const requestedSourceMode = computed(() => (
 ));
 const busy = computed(() => busyKind.value !== null || one2manyDefaultsPending.value);
 function validateSubmissionRequirements(action: ContractAction): boolean {
-  const errors = submissionRequirementErrors(action, resolveWorkflowContractFromStore(v2ContractStore.value),
-    formData, pendingNativeAttachments.value.length);
+  const errors = submissionRequirementErrors(action, formData, pendingNativeAttachments.value.length);
   if (!errors.length) return true;
   validationErrors.value = errors;
   submissionFeedback.value = { kind: 'error', message: errors.join('；') };

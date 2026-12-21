@@ -906,6 +906,7 @@ class _TreeFormParserMixin:
             confirm  = btn_node.get('confirm') or ''
             icon     = btn_node.get('icon') or next((c for c in classes if c.startswith('fa-') or c.startswith('oi-')), '')
             options_raw = btn_node.get('options')
+            native_options = self._safe_eval_expr(options_raw) if options_raw else {}
             domain_raw  = btn_node.get('domain')
             context_raw = btn_node.get('context')
             priority    = btn_node.get('priority')
@@ -989,9 +990,8 @@ class _TreeFormParserMixin:
                         else "overflow"
                     ),
                     **({"icon": icon} if icon else {}),
-                    **({"action_guidance": self._safe_eval_expr(options_raw)["action_guidance"]}
-                       if isinstance(self._safe_eval_expr(options_raw), dict)
-                       and "action_guidance" in self._safe_eval_expr(options_raw) else {}),
+                    **{key: native_options[key] for key in ("action_guidance", "submission_requirements")
+                       if isinstance(native_options, dict) and key in native_options},
                 },
                 "badge": badge or None,
                 "native_identity": {

@@ -697,22 +697,21 @@ for (const [data, expectedError] of [
 }
 console.log(`[scene-mutation-outcome] PASS cases=${mutationChecks}`);
 
-const requirementAction = { actionSemantics: { kind: 'business', purpose: 'submit', executor: 'contract.action' } } as never;
 const submissionRule = { kind: 'relation_required', field: 'documents', requiredWhen: { field: 'policy', equals: 'required' },
   pendingSource: 'native_attachment', reasonCode: 'DOCUMENT_REQUIRED', message: '请先选择凭证' };
-const requirementWorkflow = { submissionRequirements: [submissionRule] };
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required', documents: [] }, 0), ['请先选择凭证']);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required', documents: [] }, 1), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required' }, 0), ['请先选择凭证']);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required' }, 1), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'required', documents: [12] }, 0), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, requirementWorkflow, { policy: 'recommended', documents: [] }, 0), []);
-assert.deepEqual(submissionRequirementErrors({ actionSemantics: { kind: 'system', purpose: 'save' } } as never, requirementWorkflow, {}, 0), []);
-assert.deepEqual(submissionRequirementErrors(requirementAction, {}, {}, 0), []);
-assert.equal(submissionRequirementErrors(requirementAction, requirementWorkflow, { documents: [] }, 0).length, 1);
-assert.equal(submissionRequirementErrors(requirementAction, { submissionRequirements: 'invalid' }, {}, 0).length, 1);
-assert.equal(submissionRequirementErrors(requirementAction, { submissionRequirements: [{ ...submissionRule, kind: 'unsupported' }] }, {}, 0).length, 1);
-assert.deepEqual(submissionRequirementErrors(requirementAction, { submissionRequirements: [{ ...submissionRule, pendingSource: undefined }] }, { policy: 'required', documents: [] }, 3), ['请先选择凭证']);
+const requirementAction = { submissionRequirements: [submissionRule] };
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required', documents: [] }, 0), ['请先选择凭证']);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required', documents: [] }, 1), []);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required' }, 0), ['请先选择凭证']);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required' }, 1), []);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'required', documents: [12] }, 0), []);
+assert.deepEqual(submissionRequirementErrors(requirementAction, { policy: 'recommended', documents: [] }, 0), []);
+assert.deepEqual(submissionRequirementErrors({}, {}, 0), []);
+assert.deepEqual(submissionRequirementErrors({}, {}, 0), []);
+assert.equal(submissionRequirementErrors(requirementAction, { documents: [] }, 0).length, 1);
+assert.equal(submissionRequirementErrors({ submissionRequirements: 'invalid' }, {}, 0).length, 1);
+assert.equal(submissionRequirementErrors({ submissionRequirements: [{ ...submissionRule, kind: 'unsupported' }] }, {}, 0).length, 1);
+assert.deepEqual(submissionRequirementErrors({ submissionRequirements: [{ ...submissionRule, pendingSource: undefined }] }, { policy: 'required', documents: [] }, 3), ['请先选择凭证']);
 for (const create of [true, false]) {
   let writes = 0;
   const guarded = usePrimaryFormActionRuntime({

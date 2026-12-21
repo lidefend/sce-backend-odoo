@@ -2242,24 +2242,9 @@ class PaymentRequest(models.Model):
         if not self._has_finance_approve_access() and not any(self.mapped("can_review")):
             raise ValidationError(_("你没有审批付款/收款申请的权限。"))
 
-    def _workflow_action_is_authorized(self, action_key):
-        """Read-only authorization projection shared with workflow contracts."""
+    def _sc_can_save_form(self):
         self.ensure_one()
-        key = str(action_key or "").strip()
-        if key == "save_draft":
-            try:
-                self.check_access_rights("write", raise_exception=True)
-                self.check_access_rule("write")
-            except AccessError:
-                return False
-            return True
-        if key == "submit":
-            return self._has_submit_access()
-        if key in ("approve", "reject"):
-            return bool(self.can_review)
-        if key in ("done", "cancel"):
-            return self.env.user.has_group("smart_construction_core.group_sc_cap_finance_manager")
-        return False
+        return self.state in ("draft", "rejected") and self.validation_status not in ("waiting", "pending", "validated")
 
     @api.depends("settlement_id", "settlement_remaining_amount", "amount")
     def _compute_settlement_amount_insufficient(self):

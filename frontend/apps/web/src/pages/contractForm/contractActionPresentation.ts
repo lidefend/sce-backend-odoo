@@ -390,6 +390,7 @@ export function buildContractFormActions(params: {
       ...prompts,
       requiredParams: prompts.requiredParams ?? [],
       requiresReason: prompts.requiresReason === true || prompts.requiredParams?.includes('reason') === true,
+      submissionRequirements: presentation.submission_requirements,
       presentationTier,
       presentationPriority,
       destructive: presentation.semantic === 'destructive',
