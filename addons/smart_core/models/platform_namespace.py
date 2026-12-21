@@ -236,7 +236,9 @@ class ScPlatformNamespace(models.Model):
                 and opening_state in ("pending", "failed")
             )
             ready = not customer or opening_state == "ready"
-            record.can_provision_database = state == "declared" and not job
+            record.can_provision_database = (
+                state == "declared" and record.lifecycle_state == "declared" and not job
+            )
             record.can_activate = state == "provisioned" and ready
             record.can_suspend = state == "active"
             record.can_resume = state == "suspended" and ready

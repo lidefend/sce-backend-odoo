@@ -240,6 +240,7 @@
                     <field name="primary_alias"/>
                     <field name="tenant_data_purpose"/>
                     <field name="lifecycle_state" string="入口状态"/>
+                    <field name="database_lifecycle_state"/>
                     <field name="business_opening_state"/>
                     <field name="audience"/>
                 </tree>

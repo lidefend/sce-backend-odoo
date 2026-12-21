@@ -466,10 +466,17 @@ def exercise_customer_opening_queue(env):
         demo = Namespace.browse(demo_action["res_id"])
         if demo.tenant_data_purpose != "demo" or demo.can_request_business_opening:
             raise ValueError("REHEARSAL_DEMO_TENANT_PURPOSE_MISMATCH")
-        demo_states = []
+        # Reproduce a legacy Demo that was already published before its
+        # database registration was brought under management.
+        demo.write({"lifecycle_state": "active"})
+        if demo.can_provision_database:
+            raise ValueError("REHEARSAL_SERVING_DEMO_OFFERS_DATABASE_CREATE")
+        Registry._apply_operation(demo_database, "provision")
+        if demo.lifecycle_state != "active" or demo.database_lifecycle_state != "provisioned":
+            raise ValueError("REHEARSAL_DEMO_ADOPTION_INTERRUPTED_EXISTING_ENTRY")
+        demo_states = [{"operation": "provision", "state": "provisioned"}]
         for operation, expected in (
-            ("provision", "provisioned"), ("activate", "active"),
-            ("suspend", "suspended"), ("resume", "active"),
+            ("activate", "active"), ("suspend", "suspended"), ("resume", "active"),
         ):
             Registry._apply_operation(demo_database, operation)
             if demo.lifecycle_state != expected or demo.database_lifecycle_state != expected:
@@ -483,7 +490,7 @@ def exercise_customer_opening_queue(env):
     return {
         "scope": "isolated control database; synthetic receipt; no tenant application login",
         "customers": outcomes,
-        "demo_tenant": {"purpose": "demo", "transitions": demo_states},
+        "demo_tenant": {"purpose": "demo", "transitions": demo_states, "entry_preserved_during_adoption": True},
         "cross_customer_write_refused": True,
         "duplicate_claim_refused": True,
         "stale_receipt_refused": True,

@@ -33,7 +33,8 @@
     "config/nginx/templates/default.conf.template",
     "scripts/ops/daily_runtime_entry_verify.py",
     "scripts/release/production_route_manifest.py",
-    "scripts/release/test_production_route_manifest.py"
+    "scripts/release/test_production_route_manifest.py",
+    "scripts/ops/test_daily_runtime_namespace_route_entry.py"
   ],
   "environment": {
     "kind": "offline",

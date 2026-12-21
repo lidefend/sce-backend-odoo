@@ -275,8 +275,8 @@ Generated from repository source files. This report is informational during the 
 | 843 | Python source | `scripts/verify/test_scene_r3_action_target_scene_resolution.py` |
 | 841 | Python source | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` |
 | 840 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
+| 839 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 839 | Python source | `scripts/contract/generate_semantic_registry.py` |
-| 836 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 834 | Python source | `addons/smart_construction_core/models/support/approval_configuration_diagnostic.py` |
 | 833 | JavaScript source | `scripts/verify/frontend_geometry_scroll_audit.mjs` |
 | 833 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |

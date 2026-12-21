@@ -269,12 +269,15 @@ class ScPlatformDatabaseRegistration(models.Model):
         )
         record.write({"lifecycle_state": target})
         record.invalidate_recordset(["lifecycle_state"])
-        if namespace and not (operation == "provision" and namespace.lifecycle_state == "active"):
-            # Adopting a pre-existing serving tenant leaves the verified route
+        if namespace:
+            # Adopting a pre-existing serving tenant leaves its published route
             # online while its registry goes through provision and activate.
-            namespace.with_context(sc_platform_namespace_managed=True).write({
-                "lifecycle_state": target,
-            })
+            if not (operation == "provision" and namespace.lifecycle_state == "active"):
+                namespace.with_context(sc_platform_namespace_managed=True).write({
+                    "lifecycle_state": target,
+                })
+            # The computed database facts read the separate registration model.
+            namespace.invalidate_recordset()
         return record._write_readback(operation, reason=reason, execution_id=execution_id)
 
     @api.model
