@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: WORKFLOW-NATIVE-03
   title: 工作流原生化统一交付
-  status: active
+  status: completed
   formal_product_layer: P1
   layer_target: Odoo 模型、有效视图、企业审批及 P0 通用契约投影。
   module:
@@ -25,3 +25,17 @@ goal:
     - 前端独立工作流裁决归零，新增原生按钮直接通过现有通用契约交付。
     - 现有唯一安装态 ORM 与四项远端门禁在同一个最终提交通过。
   rollback: 按原生迁移提交边界回退并重新核对具体受影响业务。
+  completion:
+    batch: passed
+    mainline: merged
+    pull_request: 1319
+    reviewed_head: f65da4d0b5a0e5685239fe3b8f611bb23a3a4e24
+    merge_commit: 4a8f26162f6bc6f112ab3c493942685d339b7220
+    reviewed_tree: 990f3e914e05153c84a82260e11965bfb46e45f5
+    merge_tree: 990f3e914e05153c84a82260e11965bfb46e45f5
+    tree_match: true
+    archive_record: docs/ops/iterations/unified_task_archive_20261221.md
+    deployment: not_run
+    user_acceptance: not_run
+  run: .agent/runs/WORKFLOW-NATIVE-03/run.json
+  record: docs/ops/iterations/workflow_native_03.md

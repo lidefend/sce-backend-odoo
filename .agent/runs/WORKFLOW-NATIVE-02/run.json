@@ -48,10 +48,27 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Verify the workbench model and form for all four states in the existing product-fact closure and submit a Draft for independent review.",
+  "integration": {
+    "pull_request": 1318,
+    "candidate_head": "55ea8c899b0ede6c8e5067e6e299d26fedd26ddb",
+    "merge_commit": "c9725348db04375e9a2c18dabf64b556b3ae31e4",
+    "candidate_tree": "f48152f0c09f7500840406b691c19eeea5d6bb05",
+    "merge_tree": "f48152f0c09f7500840406b691c19eeea5d6bb05",
+    "tree_match": true,
+    "merged_at": "2026-12-21T06:30:51Z",
+    "mainline_contains_merge": true,
+    "archive_record": "docs/ops/iterations/unified_task_archive_20261221.md"
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1318 as c9725348db04375e9a2c18dabf64b556b3ae31e4; candidate and merge trees both equal f48152f0c09f7500840406b691c19eeea5d6bb05",
+    "deployment": "not_run",
+    "user_acceptance": "not_run"
+  },
+  "next_exact_step": "Completed via PR #1318 on main. Do not resume this topic; deployment and product acceptance remain separate work.",
   "id": "WORKFLOW-NATIVE-02",
   "branch": "refactor/workflow-native-02",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/WORKFLOW-NATIVE-02.yaml",
   "record": "docs/ops/iterations/workflow_native_02.md"
 }

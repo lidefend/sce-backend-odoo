@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: WORKFLOW-NATIVE-PROJECTION-01
   title: Use native action and status contracts for ordinary workflow actions
-  status: active
+  status: completed
   formal_product_layer: P0
   layer_target: P0 native action admission and P1 workbench terminal-state authority.
   module:
@@ -28,3 +28,17 @@ goal:
     - Ordinary native buttons participate without a new model profile or action registration.
     - Prior workflow gates and parameterized operations retain their authority while being migrated.
   rollback: Revert the action authority and workbench lifecycle changes.
+  completion:
+    batch: passed
+    mainline: merged
+    pull_request: 1317
+    reviewed_head: 01ab3722a6fec5295dd647829299a63a96f2528d
+    merge_commit: 0a656f9fcc6f94ffbd61f18bbb36473cc3ebfdb4
+    reviewed_tree: 340cb7dfe30ca1dabc8c327d769f67a66e0842a2
+    merge_tree: 340cb7dfe30ca1dabc8c327d769f67a66e0842a2
+    tree_match: true
+    archive_record: docs/ops/iterations/unified_task_archive_20261221.md
+    deployment: not_run
+    user_acceptance: not_run
+  run: .agent/runs/WORKFLOW-NATIVE-PROJECTION-01/run.json
+  record: docs/ops/iterations/workflow_native_projection_01.md

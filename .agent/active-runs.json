@@ -69,7 +69,6 @@
     "feature/fe-expression-03a-business-value-convergence-20261122": ".agent/runs/FE-EXPRESSION-03A-20261122/run.json",
     "feature/fe-expression-03b-p1a-p1b-20261122": ".agent/runs/FE-EXPRESSION-03B-P1A-P1B-20261122/run.json",
     "feature/industry-business-model-02-20261123": ".agent/runs/INDUSTRY-BUSINESS-MODEL-02/run.json",
-    "feature/init-data-04c-02a-approval-defaults": ".agent/runs/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215/run.json",
     "feature/init-data-04c-02b-purchase-manager-role": ".agent/runs/INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215/run.json",
     "feature/init-data-approval-review-safety-20261216": ".agent/runs/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216/run.json",
     "feature/init-data-05a-05b-enterprise-readiness-20261217": ".agent/runs/INIT-DATA-05A-05B-20261217/run.json",
@@ -404,11 +403,6 @@
     "fix/product-closeout-20261220": ".agent/runs/PRODUCT-CLOSEOUT-20261220/run.json",
     "fix/tenant-activation-20261220": ".agent/runs/TENANT-ACTIVATION-20261220/run.json",
     "fix/enterprise-scene-status-20261220": ".agent/runs/ENTERPRISE-SCENE-STATUS-20261220/run.json",
-    "fix/enterprise-scenes-in-business-sidebar-20261220": ".agent/runs/ENTERPRISE-SCENES-IN-SIDEBAR-20261220/run.json",
-    "refactor/native-action-authority-01": ".agent/runs/NATIVE-ACTION-AUTHORITY-01/run.json",
-    "refactor/workflow-native-projection-01": ".agent/runs/WORKFLOW-NATIVE-PROJECTION-01/run.json",
-    "refactor/workflow-native-02": ".agent/runs/WORKFLOW-NATIVE-02/run.json",
-    "refactor/workflow-native-03": ".agent/runs/WORKFLOW-NATIVE-03/run.json",
-    "refactor/workflow-native-04": ".agent/runs/WORKFLOW-NATIVE-04/run.json"
+    "fix/enterprise-scenes-in-business-sidebar-20261220": ".agent/runs/ENTERPRISE-SCENES-IN-SIDEBAR-20261220/run.json"
   }
 }
