@@ -257,6 +257,70 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 file.write_text(invalid)
                 self.assertIn('unresolved_fact_scope', impact.native_configuration_scope([path], root=root, base=base))
 
+    def test_repeated_native_record_declarations_follow_update_semantics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            path = 'addons/smart_construction_core/views/repeated.xml'
+            file = root / path
+            file.parent.mkdir(parents=True)
+            (file.parents[1] / '__manifest__.py').write_text(
+                repr({'data': ['views/repeated.xml']}),
+                encoding='utf-8',
+            )
+            original = (
+                '<odoo>'
+                '<record id="action" model="ir.actions.act_window">'
+                '<field name="name">Repeated action</field>'
+                '<field name="res_model">x.model</field>'
+                '</record>'
+                '<record id="action" model="ir.actions.act_window">'
+                '<field name="context">{"search_default_active": 1}</field>'
+                '</record>'
+                '</odoo>'
+            )
+            file.write_text(original, encoding='utf-8')
+            git('add', '.')
+            git('commit', '-qm', 'baseline')
+            base = git('rev-parse', 'HEAD')
+
+            file.write_text(
+                original.replace('search_default_active', 'search_default_archived'),
+                encoding='utf-8',
+            )
+            scope = impact.native_configuration_scope([path], root=root, base=base)
+
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual(
+                [['action', 'ir.actions.act_window'], ['action', 'ir.actions.act_window']],
+                scope['record_identities'][path],
+            )
+            self.assertEqual({'context'}, set(scope['changed_values'][path]['action']))
+
+            file.write_text(
+                original.replace(
+                    '</odoo>',
+                    '<record id="action" model="ir.ui.view"><field name="name">Conflict</field></record></odoo>',
+                ),
+                encoding='utf-8',
+            )
+            self.assertIn(
+                'unresolved_fact_scope',
+                impact.native_configuration_scope([path], root=root, base=base),
+            )
+
     def test_native_model_field_declarations_do_not_select_orm(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

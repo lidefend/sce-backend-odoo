@@ -103,9 +103,9 @@ Generated from repository source files. This report is informational during the 
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
+| 1567 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1557 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
-| 1556 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
@@ -156,6 +156,7 @@ Generated from repository source files. This report is informational during the 
 | 1283 | Python source | `addons/smart_construction_core/models/support/scene_orchestration.py` |
 | 1275 | Python source | `scripts/audit/native_scene_inventory.py` |
 | 1271 | Python source | `scripts/ops/retire_historical_branch_refs.py` |
+| 1270 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
 | 1245 | Python source | `addons/smart_construction_core/models/support/tender.py` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
@@ -165,7 +166,6 @@ Generated from repository source files. This report is informational during the 
 | 1218 | Python source | `scripts/ops/daily_candidate_clone_upgrade_executor.py` |
 | 1217 | Vue source | `frontend/apps/web/src/views/MenuConfigView.vue` |
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
-| 1206 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1205 | Python source | `addons/smart_construction_core/models/core/payment_execution.py` |
 | 1202 | Python source | `addons/smart_core/tests/test_business_config_surface.py` |
 | 1199 | JavaScript source | `scripts/verify/frontend_form_system_audit.mjs` |
