@@ -1242,6 +1242,21 @@
       "assembled_contract_cache_inputs_sha256": "2b3ddf68793f76e2ea5315282e39b43bd45f6b388744b6686f9ddf90778989d2",
       "browser_integration": "passed",
       "browser_receipt": ".runtime/native-analysis-inventory/r4-browser/browser-receipt.json"
+    },
+    "r5_review_20261221": {
+      "reviewed_head": "70ee281e5ba50d30b635822b5e395446f687eabe",
+      "search_identity": "passed",
+      "date_interval_identity": "passed_pivot_graph_four_filter_states",
+      "analysis_filter_view_switch": "passed_block_unrepresentable_list_scope",
+      "route_query": "passed",
+      "route_runtime_smoke": "passed",
+      "frontend_action_surface_renderer": "passed",
+      "frontend_typecheck": "passed",
+      "frontend_lint": "passed_with_existing_warnings",
+      "frontend_contract_basis": "passed",
+      "frontend_build": "not_run_environment_defect_missing_env_dev",
+      "product_fact_closure": "reuse_frontend_only_scope",
+      "browser_integration": "not_required_frontend_route_runtime_unit"
     }
   }
 }

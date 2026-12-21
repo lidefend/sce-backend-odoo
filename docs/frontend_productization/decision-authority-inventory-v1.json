@@ -289,10 +289,10 @@
       "literal": "api.data.aggregate",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2298,
-        2337,
-        2386,
-        2515
+        2278,
+        2317,
+        2366,
+        2495
       ],
       "occurrences": 4,
       "classification": "contract-derived",
@@ -1565,7 +1565,7 @@
       "literal": "available",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2137
+        2117
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1592,7 +1592,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1412
+        1414
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1619,7 +1619,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3506
+        3486
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

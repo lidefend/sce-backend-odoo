@@ -58,6 +58,46 @@ assert.deepEqual(
 const clearedFilter = pickContractNavQuery(listSelection, buildActionViewFilterPatch([]));
 assert.deepEqual(clearedFilter, { analysis_filters_cleared: '1' });
 assert.deepEqual(resolveActionViewFilterSelection(clearedFilter), []);
+for (const [key, value] of [
+  ['analysis_periods', JSON.stringify({ report_date: ['last_month'] })],
+  ['analysis_panel', JSON.stringify({ project_id: [7] })],
+] as const) {
+  assert.deepEqual(
+    buildActionViewModeSwitchState({ [key]: value }, 'tree'),
+    { blocked: true, patch: {} },
+    `${key} cannot become an unfiltered list`,
+  );
+}
+const emptyAnalysisCarrierSwitch = buildActionViewModeSwitchState(
+  { analysis_panel: '{}', analysis_periods: '{}' },
+  'tree',
+);
+assert.equal(emptyAnalysisCarrierSwitch.blocked, false, 'empty analysis filter carriers do not block the list view');
+assert.deepEqual(
+  pickContractNavQuery({ analysis_panel: '{}', analysis_periods: '{}' }, emptyAnalysisCarrierSwitch.patch),
+  { analysis_panel: '{}', analysis_periods: '{}', view_mode: 'tree' },
+);
+assert.deepEqual(
+  buildActionViewModeSwitchState({}, 'tree', true),
+  { blocked: true, patch: {} },
+  'an effective date or panel selection derived from the contract cannot silently disappear',
+);
+const analysisCarrierSwitch = buildActionViewModeSwitchState(
+  { analysis_panel: JSON.stringify({ project_id: [7] }), analysis_periods: JSON.stringify({ report_date: ['last_month'] }) },
+  'graph',
+);
+assert.equal(analysisCarrierSwitch.blocked, false, 'pivot and graph retain native analysis filter carriers');
+assert.deepEqual(
+  pickContractNavQuery(
+    { analysis_panel: JSON.stringify({ project_id: [7] }), analysis_periods: JSON.stringify({ report_date: ['last_month'] }) },
+    analysisCarrierSwitch.patch,
+  ),
+  {
+    analysis_panel: JSON.stringify({ project_id: [7] }),
+    analysis_periods: JSON.stringify({ report_date: ['last_month'] }),
+    view_mode: 'graph',
+  },
+);
 
 const malformedActionQuery = normalizeEmbeddedSceneQuery({
   menu_id: '379&action_id=506&view_mode=tree',

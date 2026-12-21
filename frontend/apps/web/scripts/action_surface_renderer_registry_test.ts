@@ -12,7 +12,14 @@ import {
   resolveActivitySurfaceModelFromProfile,
 } from '../src/app/contracts/actionViewActivityContract';
 import { resolveCalendarSurfaceModel } from '../src/app/contracts/actionViewCalendarContract';
-import { buildAnalysisChart, buildAnalysisRequest, buildPivotMatrix, formatAnalysisMeasure, resolveAnalysisSurfaceModel } from '../src/app/contracts/actionViewAnalysisContract';
+import {
+  analysisSearchIdentity,
+  buildAnalysisChart,
+  buildAnalysisRequest,
+  buildPivotMatrix,
+  formatAnalysisMeasure,
+  resolveAnalysisSurfaceModel,
+} from '../src/app/contracts/actionViewAnalysisContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
 import { shouldUseCanonicalCollectionDetail } from '../src/app/runtime/actionViewInteractionRuntime';
@@ -409,6 +416,45 @@ const graphGroupingPayload = (groupBy: string[]) => ({
     },
   },
 });
+for (const [viewType, payload] of [
+  ['pivot', pivotGrouping],
+  ['graph', graphGroupingPayload(['report_date:month'])],
+] as const) {
+  for (const [state, filter] of [
+    ['default', groupingFilter],
+    ['single', { ...groupingFilter, searchFilters: ['labor'] }],
+    ['cleared', { ...groupingFilter, searchFilters: [] }],
+    ['combined', { ...groupingFilter, searchFilters: ['labor', 'subcontract'] }],
+  ] as const) {
+    const request = buildAnalysisRequest(
+      { ...payload, sceneEnvelope: analysisScene },
+      viewType,
+      {},
+      filter,
+    );
+    const withInterval = buildAnalysisRequest(
+      { ...payload, sceneEnvelope: analysisScene },
+      viewType,
+      {},
+      {
+        ...filter,
+        intervals: {
+          scene: request.scene_key,
+          revision: request.query_revision,
+          view: viewType,
+          search: analysisSearchIdentity(request),
+          values: { report_date: 'year' },
+        },
+      },
+    );
+    assert.deepEqual(
+      withInterval.intervals,
+      { report_date: 'year' },
+      `${viewType} keeps the selected date grain for ${state} search identity`,
+    );
+  }
+}
+
 for (const interval of ['year', 'quarter', 'month', 'week', 'day']) {
   const payload = graphGroupingPayload([`report_date:${interval}`]);
   decodeContractV2Snapshot(payload);

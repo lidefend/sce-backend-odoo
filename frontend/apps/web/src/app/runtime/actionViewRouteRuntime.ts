@@ -1,4 +1,5 @@
 type Dict = Record<string, unknown>;
+type AnalysisPanelRouteValue = string | number;
 import { buildPageRouteTarget } from '../contracts/v2/pageEntry';
 
 export function normalizeActionViewRouteQuery(query: unknown): Dict {
@@ -200,11 +201,50 @@ export function buildActionViewFilterPatch(filters: string[] | undefined): Dict 
   };
 }
 
-export function buildActionViewModeSwitchState(query: Dict, mode: string) {
+export function routeAnalysisPeriods(query: Record<string, unknown>): Record<string, string[]> | undefined {
+  const raw = query.analysis_periods;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((periods) => !Array.isArray(periods) || periods.some((key) => typeof key !== 'string'))) {
+    throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  }
+  return parsed as Record<string, string[]>;
+}
+
+function isAnalysisPanelRouteValue(value: unknown): value is AnalysisPanelRouteValue {
+  return typeof value === 'string'
+    ? value.length > 0
+    : typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+export function routeAnalysisPanel(query: Record<string, unknown>): Record<string, AnalysisPanelRouteValue[]> | undefined {
+  const raw = query.analysis_panel;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((values) => !Array.isArray(values) || !values.every(isAnalysisPanelRouteValue))) {
+    throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  }
+  return parsed as Record<string, AnalysisPanelRouteValue[]>;
+}
+
+export function buildActionViewModeSwitchState(query: Dict, mode: string, hasEffectiveAnalysisSelection = false) {
   const targetMode = String(mode || '').trim();
   const filters = resolveActionViewFilterSelection(query);
-  if (!['pivot', 'graph'].includes(targetMode) && (filters?.length || 0) > 1) {
-    return { blocked: true, patch: {} };
+  if (!['pivot', 'graph'].includes(targetMode)) {
+    try {
+      if ((filters?.length || 0) > 1
+        || hasEffectiveAnalysisSelection
+        || Object.values(routeAnalysisPeriods(query) || {}).some((values) => values.length)
+        || Object.values(routeAnalysisPanel(query) || {}).some((values) => values.length)) {
+        return { blocked: true, patch: {} };
+      }
+    } catch {
+      return { blocked: true, patch: {} };
+    }
   }
   return {
     blocked: false,

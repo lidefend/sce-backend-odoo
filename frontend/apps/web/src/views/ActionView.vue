@@ -744,8 +744,8 @@ import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivity
 import AnalysisPage from '../pages/AnalysisPage.vue';
 import { downloadBase64 } from '../app/runtime/actionViewSelectionExportRuntime';
 import {
+  analysisSearchIdentity,
   buildAnalysisRequest,
-  isAnalysisPanelValue,
   pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisPanelValue, type AnalysisRequest, type PivotAxis, type PivotEdit, type PivotSelection,
   type AnalysisBranchState, type AnalysisDrilldownPage, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
 } from '../app/contracts/actionViewAnalysisContract';
@@ -974,6 +974,8 @@ import {
   normalizeActionViewRouteQuery,
   resolveActionViewRouteSnapshot,
   resolveActionViewFilterSelection,
+  routeAnalysisPanel,
+  routeAnalysisPeriods,
   buildActionViewSyncedRouteQuery,
   buildGroupByPatch,
   buildSavedFilterPatch,
@@ -1617,11 +1619,13 @@ const {
   resolveActionViewModeLabel,
   contract: actionContract,
   navigateToView: (mode) => {
-    const state = buildActionViewModeSwitchState(routeQueryMap.value, mode);
+    const hasEffectiveAnalysisSelection = analysisModel.value?.panel.some((section) => section.activeValues.length)
+      || analysisModel.value?.dateFilters.some((filter) => filter.activePeriods.length);
+    const state = buildActionViewModeSwitchState(routeQueryMap.value, mode, Boolean(hasEffectiveAnalysisSelection));
     if (state.blocked) {
       analysisError.value = t(
         'analysis_filter_combination_view_unavailable',
-        '当前组合筛选暂不支持切换到列表，请只保留一个筛选条件后再切换。',
+        '当前目标视图无法保留全部筛选条件。请清除分析搜索面板或日期周期筛选，并只保留一个普通筛选后再切换。',
       );
       return;
     }
@@ -2089,18 +2093,6 @@ const {
   applyRoutePatchAndReload,
 });
 
-function routeAnalysisPeriods(query: Record<string, unknown>): Record<string, string[]> | undefined {
-  const raw = query.analysis_periods;
-  if (raw === undefined) return undefined;
-  if (typeof raw !== 'string') throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
-  const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
-    || Object.values(parsed).some((periods) => !Array.isArray(periods) || periods.some((key) => typeof key !== 'string'))) {
-    throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
-  }
-  return parsed as Record<string, string[]>;
-}
-
 function replaceAnalysisFilters(keys: string[], periods = analysisRequest.value?.search_periods ?? {}) {
   const selection = Object.fromEntries(Object.entries(periods).filter(([key]) => keys.includes(key)));
   analysisError.value = '';
@@ -2118,18 +2110,6 @@ function toggleAnalysisFilter(key: string) {
 
 function removeAnalysisFilter(key?: string) {
   replaceAnalysisFilters(key ? (analysisModel.value?.activeFilters ?? []).filter((item) => item !== key) : []);
-}
-
-function routeAnalysisPanel(query: Record<string, unknown>): Record<string, AnalysisPanelValue[]> | undefined {
-  const raw = query.analysis_panel;
-  if (raw === undefined) return undefined;
-  if (typeof raw !== 'string') throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
-  const parsed: unknown = JSON.parse(raw);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
-    || Object.values(parsed).some((values) => !Array.isArray(values) || !values.every(isAnalysisPanelValue))) {
-    throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
-  }
-  return parsed as Record<string, AnalysisPanelValue[]>;
 }
 
 function chooseAnalysisPanelValues(key: string, values: AnalysisPanelValue[]) {
@@ -2469,7 +2449,7 @@ function selectAnalysisInterval(field: string, interval: string) {
   if (!query || !analysisModel.value?.intervals.some(({ field: item, options }) =>
     item.name === field && options.includes(interval))) return;
   const previous = analysisIntervals[query.view_type];
-  const search = JSON.stringify([query.search_filters ?? (query.search_filter || ''), query.favorite_filter || '', query.search_group, query.search_periods, query.search_panel]);
+  const search = analysisSearchIdentity(query);
   const values = previous?.scene === query.scene_key && previous.revision === query.query_revision && previous.search === search
     ? previous.values : {};
   analysisIntervals[query.view_type] = {
