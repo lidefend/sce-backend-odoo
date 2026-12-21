@@ -238,6 +238,7 @@ def validate_evidence(
         "enterprise_initialization_checks"
     )
     required_initialization_checks = {
+        "actionless_entry_rejected",
         "business_scope_default_save",
         "employee_account_role_route_chain",
         "published_menu_action_pair",

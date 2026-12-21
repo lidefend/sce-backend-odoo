@@ -17,12 +17,14 @@ from odoo.addons.smart_construction_scene.services.business_scene_enablement imp
     company_delivery_selection,
     effective_business_scene_keys,
 )
+from odoo.addons.smart_construction_scene.services.workspace_scenario_projection import (
+    authorized_scene_candidates,
+)
 from odoo.addons.smart_core.core.native_action_view_set import (
     ACTION_VIEW_RENDERER_CAPABILITIES,
     build_action_view_set,
 )
 from odoo.addons.smart_core.delivery.runtime_route_authority import (
-    menu_publication_decision,
     published_route_authority,
 )
 
@@ -212,8 +214,8 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 # Route authority is fail-closed: one unreadable user cannot
                 # manufacture an enterprise-ready result.
                 continue
-        authorized_keys = set()
-        renderability_by_key = {}
+        scene_entries = []
+        menu_refs = {}
         for location in scoped_index.values():
             placements = self._locations(location)
             if not placements:
@@ -222,16 +224,7 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             menu = self.env["ir.ui.menu"].sudo().browse(
                 menu_id
             ).exists()
-            action = menu.action if menu else False
-            action_id = int(getattr(action, "id", 0) or 0)
-            if not any(
-                menu_publication_decision(
-                    authority,
-                    menu_id,
-                    action_id,
-                ) is True
-                for authority in published_authorities
-            ):
+            if not menu:
                 continue
             active_keys = {
                 placement.get("scenario_key")
@@ -242,7 +235,47 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             }
             if not active_keys:
                 continue
-            authorized_keys.update(active_keys)
+            menu_ref = "menu:%s" % menu.id
+            menu_refs[menu_ref] = menu
+            for key in sorted(active_keys):
+                scene_entries.append({
+                    "code": key,
+                    "target": {"menu_xmlid": menu_ref},
+                })
+        authorized_keys = set()
+
+        def resolve_menu_reference(reference, raise_if_not_found=False):
+            del raise_if_not_found
+            return menu_refs.get(reference, False)
+
+        for authority in published_authorities:
+            authorized_keys.update(
+                authorized_scene_candidates(
+                    entries=scene_entries,
+                    authority=authority,
+                    resolve_ref=resolve_menu_reference,
+                )
+            )
+        authorized_keys &= enabled_keys
+        renderability_by_key = {}
+        for location in scoped_index.values():
+            placements = self._locations(location)
+            if not placements:
+                continue
+            menu_id = int(location.get("menu_id") or 0)
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                menu_id
+            ).exists()
+            action = menu.action if menu else False
+            active_keys = {
+                placement.get("scenario_key")
+                for placement in placements
+                if placement.get("scenario_key") in authorized_keys
+                and placement.get("company_center_enabled", True)
+                and placement.get("company_menu_enabled", True)
+            }
+            if not active_keys:
+                continue
             status = self._action_renderability(action)
             for key in active_keys:
                 current = renderability_by_key.get(key)

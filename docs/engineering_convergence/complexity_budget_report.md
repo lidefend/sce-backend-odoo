@@ -58,10 +58,10 @@ Generated from repository source files. This report is informational during the 
 | 2141 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2125 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
+| 2118 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2095 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
-| 2063 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2058 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2055 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2045 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
@@ -360,10 +360,10 @@ Generated from repository source files. This report is informational during the 
 | 2141 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2125 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
+| 2118 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2095 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
-| 2063 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2058 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 2055 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2045 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |

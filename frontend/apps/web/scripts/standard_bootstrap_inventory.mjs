@@ -118,7 +118,22 @@ try {
       const management = page.locator(`[data-center-key="${configCenter.key}"]`);
       await management.waitFor();
       for (const entry of configCenter.entries || []) await management.getByRole('button', { name: entry.label, exact: true }).waitFor();
-      assert.equal(new URL(observed.landing, base).pathname, '/s/enterprise.setup', 'administrator first hop reaches existing initialization scene');
+      assert.equal(new URL(observed.landing, base).pathname, '/admin/enterprise-initialization', 'administrator first hop reaches the registered initialization page');
+      const initializationPanel = page.locator('[data-semantic-component="EnterpriseInitializationPanel"][data-state="ready"]');
+      await initializationPanel.waitFor();
+      const initializationCatalog = observed.contracts
+        .filter(row => row.intent === 'enterprise.initialization.catalog.get')
+        .at(-1)?.payload?.data?.data
+        ?? observed.contracts
+          .filter(row => row.intent === 'enterprise.initialization.catalog.get')
+          .at(-1)?.payload?.data;
+      const scopeDomain = initializationCatalog?.domains?.find(domain => domain.domain_id === 'D-12');
+      const scopeAction = scopeDomain?.primary_action;
+      assert.ok(scopeAction?.target?.action_xmlid, 'D-12 exposes the business-scope entry');
+      await initializationPanel.locator(
+        `[data-domain-id="D-12"] [data-issue-action="${scopeAction.target.action_xmlid}"]`,
+      ).click();
+      await page.waitForURL(url => url.pathname.endsWith('/admin/enterprise-initialization/business-scope'));
       const catalogPanel = page.locator('[data-semantic-component="ScenarioActivationPanel"][data-state="ready"]');
       await catalogPanel.waitFor();
       const catalog = observed.contracts.find(row => row.intent === 'scenario.activation.catalog.get')?.payload?.data;
@@ -134,12 +149,6 @@ try {
         catalogCount: catalog.business_scenarios.length, mutationPerformed: false };
       await page.screenshot({ path: path.join(out, `${role}-configuration-entries.png`) });
       if (activationJourney) {
-        // Leave the first-hop page, then return using the persistent native menu.
-        await page.locator('.handling-surface').getByRole('button', { name: '企业信息', exact: true }).click();
-        await page.waitForURL(url => /^\/a\/\d+/.test(url.pathname));
-        await management.getByRole('button', { name: '企业初始化', exact: true }).click();
-        await page.waitForURL(url => url.pathname === '/s/enterprise.setup');
-        await catalogPanel.waitFor();
         const baseline = observed.contracts.filter(row => row.intent === 'scenario.activation.catalog.get').at(-1).payload.data;
         const selected = baseline.business_scenarios.find(row => row.scene_key === 'project.initiation');
         assert.ok(selected?.product_released && selected.actions.length);

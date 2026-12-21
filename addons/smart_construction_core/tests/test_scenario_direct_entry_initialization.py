@@ -840,6 +840,27 @@ class TestScenarioDirectInitialization(
             "enabled_keys": {selected_key},
             "selection_confirmed": True,
         }
+        no_action_menu = self.env["ir.ui.menu"].sudo().create({
+            "name": "INIT-DATA actionless business entry",
+            "parent_id": self.env.ref(
+                "smart_construction_core.menu_sc_root"
+            ).id,
+            "sequence": 9999,
+        })
+        scope_with_alternative = {
+            **restricted_scope,
+            "scoped_index": {
+                **restricted_scope["scoped_index"],
+                "actionless:%s" % no_action_menu.id: {
+                    "menu_id": no_action_menu.id,
+                    "scenario_locations": [{
+                        "scenario_key": selected_key,
+                        "company_center_enabled": True,
+                        "company_menu_enabled": True,
+                    }],
+                },
+            },
+        }
         valid_authority = {
             "primary_actions": [{
                 "menu_id": selected_menu_id,
@@ -848,8 +869,13 @@ class TestScenarioDirectInitialization(
         }
         wrong_action_authority = {
             "primary_actions": [{
-                "menu_id": selected_menu_id,
-                "action_id": selected_action_id + 100000,
+                "menu_id": no_action_menu.id,
+                "action_id": 999999,
+            }],
+        }
+        container_only_authority = {
+            "menu_containers": [{
+                "menu_id": no_action_menu.id,
             }],
         }
         scene_diagnosis_module = (
@@ -861,7 +887,7 @@ class TestScenarioDirectInitialization(
         with patch.object(
             type(diagnosis_model),
             "_company_delivery_scope",
-            return_value=restricted_scope,
+            return_value=scope_with_alternative,
         ), patch.object(
             type(self.env["sc.user.role.assignment"]),
             "search",
@@ -882,7 +908,7 @@ class TestScenarioDirectInitialization(
         with patch.object(
             type(diagnosis_model),
             "_company_delivery_scope",
-            return_value=restricted_scope,
+            return_value=scope_with_alternative,
         ), patch.object(
             type(self.env["sc.user.role.assignment"]),
             "search",
@@ -907,7 +933,7 @@ class TestScenarioDirectInitialization(
         with patch.object(
             type(diagnosis_model),
             "_company_delivery_scope",
-            return_value=restricted_scope,
+            return_value=scope_with_alternative,
         ), patch.object(
             type(self.env["sc.user.role.assignment"]),
             "search",
@@ -927,6 +953,34 @@ class TestScenarioDirectInitialization(
             wrong_action_facts["authorized_scenes"]["state"],
             "missing",
             "menu visibility cannot substitute for the published menu/action pair",
+        )
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=container_only_authority,
+        ):
+            container_only = diagnosis_model._evaluate_scenario_domain(
+                company
+            )
+            container_facts = {
+                row["fact_id"]: row
+                for row in container_only["facts"]
+            }
+        self.assertEqual(
+            container_facts["authorized_scenes"]["state"],
+            "missing",
+            "an actionless menu container cannot authorize business execution",
+        )
+        self.assertEqual(
+            viewer_results[0]["authorized_scenes"]["state"],
+            "satisfied",
         )
         self.assertEqual(
             viewer_results[0]["authorized_scenes"]["state"],
@@ -1063,6 +1117,7 @@ class TestScenarioDirectInitialization(
             renderable_fact["requirement"],
         )
         return {
+            "actionless_entry_rejected": True,
             "blocking_policy": True,
             "business_scope_default_save": True,
             "employee_account_role_route_chain": True,

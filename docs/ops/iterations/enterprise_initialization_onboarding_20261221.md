@@ -88,3 +88,15 @@ selector or full-module regression is introduced.
   wrapper hits.
 - `R2-06`: while rechecking, the page displays the contract rechecking label and
   disables Start using system until the new readiness result returns.
+
+## Third independent review remediation
+
+- `R3-01`: D-12 calls the existing `authorized_scene_candidates()` mechanism.
+  Only the actual resolved menu/action pair can authorize a scene entry; a
+  missing Action is excluded even when the published surface contains its menu
+  container or another Action. Another valid entry for the same scene can still
+  satisfy the check.
+- `R3-02`: enterprise reconstruction, local-dev consumption and bootstrap
+  inventory scripts enter the business-scope page from the D-12 action. They use
+  the registered initialization and business-scope routes, and no script
+  references the retired `/s/enterprise.setup` address.

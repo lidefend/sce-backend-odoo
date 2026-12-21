@@ -430,16 +430,28 @@ try {
       ),
     };
   } else {
+    initializationOpened ||= await openEnterpriseSetup(page);
+    const scopeDomain = initializationOpened.catalog.domains.find(
+      domain => domain.domain_id === 'D-12',
+    );
+    const scopeAction = scopeDomain?.primary_action;
+    assert.ok(scopeAction?.target?.action_xmlid);
     const catalogResponsePromise = page.waitForResponse((response) => (
       response.url().includes('/api/v1/intent')
       && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
     ), { timeout: 45000 });
-    await page.goto(`${BASE_URL}/s/enterprise.setup`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 45000,
-    });
+    await initializationOpened.panel.locator(
+      `[data-domain-id="D-12"] `
+      + `[data-issue-action="${scopeAction.target.action_xmlid}"]`,
+    ).click();
+    await page.waitForURL(
+      url => url.pathname.endsWith('/admin/enterprise-initialization/business-scope'),
+      { timeout: 45000 },
+    );
     let catalog = await catalogBodyFrom(await catalogResponsePromise);
-    await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
+    await page.locator(
+      '#enterprise-scenario-activation[data-state="ready"]',
+    ).waitFor({ timeout: 45000 });
     assert.equal(catalog.company_id, COMPANY_ID);
     assert.equal(catalog.actor.user_id, USER_ID);
     assert.equal(catalog.actor.login, LOGIN);

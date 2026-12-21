@@ -106,8 +106,9 @@
       "status": "passed",
       "test_count": 1,
       "template_module": "smart_construction_scene",
-      "evidence": ".runtime/test-baseline/1797828327875202984/receipt.json",
+      "evidence": ".runtime/test-baseline/1797830508492595289/receipt.json",
       "critical_assertions": [
+        "actionless_entry_rejected",
         "business_scope_default_save",
         "employee_account_role_route_chain",
         "published_menu_action_pair",
@@ -124,7 +125,7 @@
     {
       "check": "governed_runtime_consumer",
       "status": "passed",
-      "test_count": 26,
+      "test_count": 28,
       "evidence": "make verify.local.dev.enterprise_configuration.consumer.unit"
     },
     {
@@ -175,7 +176,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Refresh generated evidence, build, commit and update PR #1314 with R2 remediation results.",
+  "next_exact_step": "Refresh generated evidence, commit and update PR #1314 with R3 remediation results.",
   "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
   "branch": "feature/enterprise-initialization-steps-20261221",
   "status": "active",

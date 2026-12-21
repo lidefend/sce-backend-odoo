@@ -59,7 +59,29 @@ page.on('response', async response => {
 async function scenarioCatalog() {
   const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
     && bodyOf(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
-  await page.goto(`${BASE}/s/enterprise.setup`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/admin/enterprise-initialization/business-scope`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#enterprise-scenario-activation[data-state="ready"]').waitFor({ timeout: 45000 });
+  const catalogBody = await (await catalogResponse).json();
+  assert.equal(catalogBody.ok, true, JSON.stringify(catalogBody.error || {}));
+  return unwrap(catalogBody);
+}
+
+async function scenarioCatalogFromInitialization() {
+  const scopeDomain = await initializationDomain('D-12');
+  const action = scopeDomain.detail.primary_action;
+  assert.ok(
+    action?.target?.action_xmlid,
+    'D-12 must expose the business-scope action before confirmation',
+  );
+  const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
+    && bodyOf(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
+  await scopeDomain.panel.locator(
+    `[data-domain-id="D-12"] [data-issue-action="${action.target.action_xmlid}"]`,
+  ).click();
+  await page.waitForURL(
+    url => url.pathname.endsWith('/admin/enterprise-initialization/business-scope'),
+    { timeout: 45000 },
+  );
   await page.locator('#enterprise-scenario-activation[data-state="ready"]').waitFor({ timeout: 45000 });
   const catalogBody = await (await catalogResponse).json();
   assert.equal(catalogBody.ok, true, JSON.stringify(catalogBody.error || {}));
@@ -248,7 +270,7 @@ try {
   await page.locator('#login-password').fill(process.env.FRESH_DB_PASSWORD);
   await page.getByRole('button', { name: /^登录$/ }).click();
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 45000 });
-  const catalog = await scenarioCatalog();
+  const catalog = await scenarioCatalogFromInitialization();
   assert.equal(catalog.actor?.login, 'init_business_admin');
   assert.equal(catalog.actor?.platform_admin, false);
   await page.screenshot({ path: path.join(OUT, '00-initialization.png'), fullPage: true });
@@ -418,7 +440,7 @@ try {
     fs.writeFileSync(path.join(OUT, 'roles.failure.txt'), await page.locator('body').innerText());
   }
   try {
-    const catalog = await scenarioCatalog();
+    const catalog = await scenarioCatalogFromInitialization();
     const centers = catalog.business_centers;
     assert.equal(centers.length, 10, 'demo reference has ten enabled business centers');
     const sceneKeys = [...new Set(centers.flatMap(center => center.scene_keys))].sort();

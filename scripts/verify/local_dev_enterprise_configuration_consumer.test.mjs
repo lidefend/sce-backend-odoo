@@ -177,10 +177,14 @@ test('standard browser inventory compares authorization identities', () => {
     'domain.issues',
     'expectedIssueActions',
     'embedded_catalog_domains',
+    '/admin/enterprise-initialization',
+    '/admin/enterprise-initialization/business-scope',
+    'scopeDomain?.primary_action',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
   assert.doesNotMatch(script, /data-maintenance-action/);
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
 });
 
 test('enterprise reconstruction enters account and role actions by identity', () => {
@@ -196,11 +200,29 @@ test('enterprise reconstruction enters account and role actions by identity', ()
     'li[data-center-key=',
     'center_activation.selection_confirmed',
     'd12_business_scope_state',
+    'scenarioCatalogFromInitialization',
+    '/admin/enterprise-initialization/business-scope',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
   assert.doesNotMatch(script, /data-maintenance-action/);
   assert.doesNotMatch(script, /article\[data-center-key/);
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
+});
+
+test('local dev consumer enters business scope through D-12 action', () => {
+  const script = repositoryFile(
+    'scripts/verify/local_dev_enterprise_configuration_consumer.mjs',
+  );
+  for (const expected of [
+    '/admin/enterprise-initialization',
+    '/admin/enterprise-initialization/business-scope',
+    'scopeDomain?.primary_action',
+    'data-domain-id="D-12"',
+  ]) {
+    assert.ok(script.includes(expected), expected);
+  }
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
 });
 
 test('local clean probe uses domains and defers project member scope', () => {
@@ -220,6 +242,7 @@ test('local clean probe uses domains and defers project member scope', () => {
     assert.ok(script.includes(expected), expected);
   }
   assert.doesNotMatch(script, /data-maintenance-action/);
+  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
 });
 
 test('all enabled centers still require explicit business scope confirmation', () => {
@@ -264,4 +287,19 @@ test('all enabled centers still require explicit business scope confirmation', (
     }).state,
     'satisfied',
   );
+});
+
+test('current business-scope route mounts the reused center selector', () => {
+  const router = repositoryFile('frontend/apps/web/src/router/index.ts');
+  const view = repositoryFile(
+    'frontend/apps/web/src/views/EnterpriseInitializationView.vue',
+  );
+  for (const path of [
+    '/admin/enterprise-initialization',
+    '/admin/enterprise-initialization/business-scope',
+  ]) {
+    assert.ok(router.includes(`path: '${path}'`), path);
+  }
+  assert.match(view, /route\.name === 'enterprise-initialization-business-scope'/);
+  assert.match(view, /<ScenarioActivationPanel v-if="showBusinessScope"/);
 });
