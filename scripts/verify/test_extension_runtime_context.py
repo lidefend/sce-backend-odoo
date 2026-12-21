@@ -187,7 +187,8 @@ class ExtensionRuntimeContextTests(unittest.TestCase):
                 namespace = {}
                 exec(compile(ast.Module(body=[hook], type_ignores=[]), str(path / "hooks.py"), "exec"), namespace)
                 env = _Env(SimpleNamespace(), f"other,{name}_extra, {name},other_two,{name}", {})
-                from unittest.mock import patch
+                from unittest.mock import Mock, patch
+                env.cr = Mock()
                 with patch.dict(sys.modules, {"odoo.addons.smart_core.core.extension_loader": self.loader}):
                     namespace["uninstall_hook"](env)
                     self.assertEqual(env.configured, f"other,{name}_extra,other_two")

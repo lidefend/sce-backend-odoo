@@ -100,6 +100,11 @@ def load_manifest(path: Path) -> dict:
     return payload
 
 
+# Daily control can be provisioned before its first tenant or operate while all
+# tenant entries are suspended. Production release manifests still require a tenant.
+DAILY_CONTROL_ENVIRONMENTS = frozenset({"daily", "daily-dev"})
+
+
 def compose_manifest(
     namespace_projection: dict,
     upstream_bindings: dict,
@@ -211,7 +216,7 @@ def compose_manifest(
     ]
     if len(platform) != 1 or len(platform) + len(tenants) != len(active):
         raise RouteManifestError("exactly one active platform namespace is required")
-    if not tenants:
+    if not tenants and environment_id not in DAILY_CONTROL_ENVIRONMENTS:
         raise RouteManifestError("at least one active tenant namespace is required")
     platform_binding = by_duty[str(platform[0]["duty_key"])]
     if str(platform_binding.get("tenant_id") or ""):
@@ -353,7 +358,7 @@ def validate_manifest(manifest: dict) -> dict:
             raise RouteManifestError(f"entries[{index}].kind is invalid")
     if platform_count != 1:
         raise RouteManifestError("exactly one platform_control route is required")
-    if tenant_count < 1:
+    if tenant_count < 1 and environment not in DAILY_CONTROL_ENVIRONMENTS:
         raise RouteManifestError("at least one tenant route is required")
 
     hint = manifest.get("client_database_hint")

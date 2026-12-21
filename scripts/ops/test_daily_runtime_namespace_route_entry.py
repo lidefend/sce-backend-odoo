@@ -178,16 +178,33 @@ class DailyRuntimeNamespaceRouteEntryTests(unittest.TestCase):
                 base_entry(), declaration(), mismatch, environment_id="daily-dev"
             )
 
-    def test_inactive_platform_or_serving_namespace_fails_closed(self):
-        for index, pattern in ((0, "platform namespace"), (1, "serving namespace")):
-            payload = projection()
-            payload["namespaces"][index]["lifecycle_state"] = "suspended"
-            with self.subTest(index=index), self.assertRaisesRegex(
-                entry_builder.RouteEntryError, pattern
-            ):
-                entry_builder.normalize_entry(
-                    base_entry(), declaration(), payload, environment_id="daily-dev"
+    def test_inactive_platform_namespace_fails_closed(self):
+        payload = projection()
+        payload["namespaces"][0]["lifecycle_state"] = "suspended"
+        with self.assertRaisesRegex(entry_builder.RouteEntryError, "platform namespace"):
+            entry_builder.normalize_entry(base_entry(), declaration(), payload, environment_id="daily-dev")
+
+    def test_demo_pause_keeps_platform_and_other_active_tenants_routable(self):
+        from scripts.ops import daily_runtime_database_duty as runtime
+
+        payload = projection()
+        demo = payload["namespaces"][1]
+        demo["lifecycle_state"] = "suspended"
+        for other_state in ("active", "suspended"):
+            with self.subTest(other_state=other_state):
+                payload["namespaces"][2]["lifecycle_state"] = other_state
+                entry, receipt = entry_builder.normalize_entry(
+                    base_entry(), declaration(), payload, environment_id="daily-dev",
                 )
+                self.assertEqual(runtime.validate_entry(entry, declaration()), [])
+                expected = ["alpha", "platform"] if other_state == "active" else ["platform"]
+                self.assertEqual(runtime.runtime_route_maps(entry, declaration())["public_aliases"], expected)
+                self.assertEqual({row["alias"] for row in receipt["public_manifest"]["entries"]}, set(expected))
+                self.assertEqual(entry["public_entry"]["root_path_redirect_location"], "/platform-admin/")
+        demo["lifecycle_state"] = "active"
+        entry, _ = entry_builder.normalize_entry(base_entry(), declaration(), payload, environment_id="daily-dev")
+        self.assertEqual(runtime.runtime_route_maps(entry, declaration())["public_aliases"], ["demo", "platform"])
+        self.assertEqual(entry["public_entry"]["root_path_redirect_location"], "/t/demo/")
 
     def test_duplicate_active_alias_is_rejected_by_the_shared_composer(self):
         payload = projection()

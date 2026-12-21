@@ -10,7 +10,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
-from odoo import SUPERUSER_ID, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.modules.registry import Registry
 from odoo.service import db as db_service
@@ -354,6 +354,8 @@ class PlatformTenantOnboardWizard(models.TransientModel):
     tenant_name = fields.Char(string="租户名称", required=True)
     tenant_key = fields.Char(string="租户标识", required=True)
     alias = fields.Char(string="入口别名", required=True)
+    duty_key = fields.Char(string="部署职责标识", required=True,
+                           help="填写部署声明中与此租户对应的唯一职责标识。")
     database_name = fields.Char(string="数据库名称", required=True)
     data_purpose = fields.Selection(
         [
@@ -381,6 +383,11 @@ class PlatformTenantOnboardWizard(models.TransientModel):
         tenant_key = str(self.tenant_key or "").strip()
         alias = str(self.alias or "").strip()
         db_name = str(self.database_name or "").strip()
+        duty_key = str(self.duty_key or "").strip()
+        Namespace = self.env["sc.platform.namespace"].sudo()
+        Namespace._validate_duty_assignment(duty_key)
+        if Namespace.search_count([("duty_key", "=", duty_key)]):
+            raise ValidationError(_("此部署职责已绑定命名空间。"))
         if not tenant_key:
             raise ValidationError("PLATFORM_TENANT_KEY_REQUIRED")
         if not SAFE_DB_NAME.fullmatch(db_name):
@@ -400,12 +407,11 @@ class PlatformTenantOnboardWizard(models.TransientModel):
             database_role=tenant_database_role_name(db_name),
             reason=str(self.reason or "").strip(),
         )
-        Namespace = self.env["sc.platform.namespace"].sudo()
         namespace = Namespace.create({
             "namespace_id": self._tenant_namespace_id(),
             "display_name": str(self.tenant_name or "").strip(),
             "database_name": db_name,
-            "duty_key": "tenant",
+            "duty_key": duty_key,
             "tenant_key": tenant_key,
             "audience": "tenant",
         })
@@ -829,9 +835,6 @@ def _provision_database_job(env, job, *, commit):
         reason="platform tenant database provisioning",
         execution_id="job:%s" % job.id,
     )
-    namespace.sudo().with_context(sc_platform_namespace_managed=True).write({
-        "lifecycle_state": readback["lifecycle_state"],
-    })
     ownership = env["sc.platform.database.create.wizard"].sudo()
     database_role = payload["database_role"]
     ownership._transfer_database_ownership(db_name, database_role)

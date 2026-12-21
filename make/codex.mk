@@ -1384,6 +1384,17 @@ daily.runtime.namespace.projection: guard.prod.forbid verify.daily.runtime.names
 		--evidence "$(DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE)"
 
 daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.tenant.customer_bootstrap.unit
+ifeq ($(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION),dispatch)
+	@test "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" != "1" || { echo "opening dispatch requires explicit customer duties" >&2; exit 2; }
+	@python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+		$(foreach duty,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY),--duty "$(duty)") \
+		--carrier-root "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" \
+		--expected-sha "$(DAILY_RUNTIME_EXPECTED_SHA)" \
+		--operation dispatch \
+		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"
+else
 	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
 	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT is required for all-tenant mode" >&2; exit 2; }; \
 	else \
@@ -1416,7 +1427,7 @@ daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.
 		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN)),--existing-admin-password-stdin,) \
 		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
 	fi
-
+endif
 
 DAILY_RUNTIME_TENANT_RESET_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/customer-tenant-reset-bootstrap.json
 DAILY_RUNTIME_TENANT_RESET_SKIP_RECOVERY ?= 0
@@ -1533,6 +1544,9 @@ daily.runtime.database.duty.initialize: guard.prod.forbid verify.daily.runtime.d
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
 		--apply \
 		--phase initialize \
+		--customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" \
+		--customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
+		--customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--expect-declaration-digest "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)" \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_INITIALIZE_REPORT)"
 

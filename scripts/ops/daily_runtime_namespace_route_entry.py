@@ -43,7 +43,7 @@ def _digest(value) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def validate_projection(projection: dict, environment_id: str) -> list[dict]:
+def projection_rows(projection: dict, environment_id: str) -> list[dict]:
     if not isinstance(projection, dict) or set(projection) != {
         "schema_version",
         "environment_id",
@@ -57,7 +57,6 @@ def validate_projection(projection: dict, environment_id: str) -> list[dict]:
     rows = projection.get("namespaces")
     if not isinstance(rows, list) or not rows:
         raise RouteEntryError("namespace projection carries no namespaces")
-    active = []
     for index, row in enumerate(rows):
         if not isinstance(row, dict) or set(row) != {
             "namespace_id",
@@ -69,8 +68,12 @@ def validate_projection(projection: dict, environment_id: str) -> list[dict]:
             "tenant_key",
         }:
             raise RouteEntryError("namespace projection row %d is invalid" % index)
-        if row.get("lifecycle_state") == "active":
-            active.append(copy.deepcopy(row))
+    return rows
+
+
+def validate_projection(projection: dict, environment_id: str) -> list[dict]:
+    rows = projection_rows(projection, environment_id)
+    active = [copy.deepcopy(row) for row in rows if row.get("lifecycle_state") == "active"]
     if not active:
         raise RouteEntryError("namespace projection carries no active namespace")
     return active
@@ -127,10 +130,18 @@ def normalize_entry(base_entry: dict, declaration: dict, projection: dict,
 
     if PLATFORM_DUTY not in seen_duties:
         raise RouteEntryError("active platform namespace is required")
+    # The gateway container can serve the platform and other tenants while the
+    # tenant it is co-located with is deliberately offline.
     if serving not in seen_duties:
-        raise RouteEntryError("serving namespace is not active")
-    if not any(row.get("audience") == "tenant" for row in namespaces):
-        raise RouteEntryError("at least one active tenant namespace is required")
+        candidates = [row for row in projection_rows(projection, environment_id)
+                      if row["duty_key"] == serving]
+        if len(candidates) != 1:
+            raise RouteEntryError("serving duty must have one registered namespace")
+        namespace = candidates[0]
+        duty = duties[serving]
+        if namespace["audience"] != "tenant" or namespace["tenant_key"] != duty.get("tenant_key"):
+            raise RouteEntryError("serving namespace tenant identity does not match its duty")
+        namespaces.append({**namespace, "database": str(duty["database"])})
 
     route_version = "daily-" + _digest({
         "environment_id": environment_id,
@@ -166,17 +177,19 @@ def normalize_entry(base_entry: dict, declaration: dict, projection: dict,
     routes = []
     for duty_name, namespace in namespace_by_duty.items():
         duty = duties[duty_name]
-        entry_row = manifest_by_namespace[namespace["namespace_id"]]
+        entry_row = manifest_by_namespace.get(namespace["namespace_id"])
         routes.append({
             "database": duty["database"],
             "duty": duty_name,
-            "upstream": entry_row["upstream"],
+            "upstream": entry_row["upstream"] if entry_row else runtime_upstream(duty, serving),
             "default": duty_name == serving,
         })
     routes.sort(key=lambda row: (not row["default"], row["duty"]))
 
     entry = copy.deepcopy(base_entry)
     entry["routes"] = routes
+    if serving not in seen_duties:
+        entry["public_entry"]["root_path_redirect_location"] = "/platform-admin/"
     namespace_routes = copy.deepcopy(entry.get("namespace_routes") or {})
     namespace_routes["namespaces"] = [
         {

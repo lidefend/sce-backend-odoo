@@ -1628,7 +1628,7 @@ verify.local.dev.data_space_uncached_membership.orm: guard.prod.forbid
 # Owner-authorized independent control/target rehearsal. Never uses local.dev DBs.
 .PHONY: platform.database.rehearsal.prepare platform.database.rehearsal.preflight platform.database.rehearsal.exercise platform.database.rehearsal.continue platform.database.rehearsal.export platform.database.rehearsal.readback platform.database.rehearsal.recover platform.database.rehearsal.cleanup
 platform.database.rehearsal.prepare platform.database.rehearsal.preflight platform.database.rehearsal.exercise platform.database.rehearsal.continue platform.database.rehearsal.export platform.database.rehearsal.readback platform.database.rehearsal.recover platform.database.rehearsal.cleanup: guard.prod.forbid
-	@python3 scripts/ops/platform_database_rehearsal.py $(lastword $(subst ., ,$@))
+	@python3 scripts/ops/platform_database_rehearsal.py $(lastword $(subst ., ,$@)) $(if $(filter 1,$(PLATFORM_DATABASE_REHEARSAL_OPENING_QUEUE)),--opening-queue,)
 
 .PHONY: verify.platform.namespace.register.unit verify.platform.namespace.enrollment.evidence.unit verify.platform.namespace.enrollment.evidence
 verify.platform.namespace.register.unit: guard.prod.forbid

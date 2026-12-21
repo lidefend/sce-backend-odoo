@@ -1513,10 +1513,11 @@ class BusinessRoleAssignmentWizard(models.TransientModel):
         pending = existing.filtered(lambda row: row.state != 'active')
         missing_users = users - active_users - pending.mapped('user_id')
         if missing_users:
+            # Assignment creation reconciles any unassigned product default
+            # before selecting its current published version.
             pending |= Assignment.create([
                 {
                     'role_id': self.role_id.id,
-                    'version_id': self.role_id.current_version_id.id,
                     'user_id': user.id,
                 }
                 for user in missing_users

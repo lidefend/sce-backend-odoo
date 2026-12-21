@@ -912,6 +912,9 @@ class ProjectionAndRouteTests(unittest.TestCase):
     def test_tenants_payload_uses_the_registry_name_and_no_cross_db_company(self):
         ops_source = (CONTROLLERS / "platform_ops_controller.py").read_text(encoding="utf-8")
         self.assertIn('"tenant_name": namespace.display_name', ops_source)
+        self.assertIn('"tenant_key": tenant_key', ops_source)
+        self.assertIn('tenant_key = namespace.tenant_key', ops_source)
+        self.assertIn('"data_purpose": namespace.tenant_data_purpose or None', ops_source)
         # Unbound namespaces keep company_id/company_name empty instead of
         # borrowing the platform instance's own company.
         self.assertIn('"company_id": company.id if company is not None else None', ops_source)

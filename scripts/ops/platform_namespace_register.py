@@ -56,7 +56,7 @@ def resolve_request(environ) -> dict:
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_ID_INVALID")
     if not ALIAS.fullmatch(alias):
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_ALIAS_INVALID")
-    if not DUTY_KEY.fullmatch(duty_key):
+    if not DUTY_KEY.fullmatch(duty_key) or (operation == "register" and duty_key == "tenant"):
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_DUTY_KEY_INVALID")
     if audience not in {"platform-admin", "tenant"}:
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_AUDIENCE_INVALID")
@@ -203,6 +203,7 @@ def _run_operation(env, environ, receipt):
         if record.lifecycle_state == "active":
             changed = False
         elif record.lifecycle_state in {"declared", "provisioned"}:
+            record._assert_business_opening_before_activation(record._registration())
             record.write({"lifecycle_state": "active"})
             changed = True
         else:

@@ -1,0 +1,15 @@
+schema_version: 1
+goal:
+  id: TENANT-OPENING-CLOSEOUT-20261221
+  title: 从平台登记到新客户首笔业务
+  status: active
+  baseline_sha: 1f2b6c2ee56142129901e9f9afb47db083b0a83f
+  kind: platform_tenant_opening
+  acceptance:
+    - 两家隔离客户分别关联部署职责、数据库、存储和入口
+    - 行业安装前完成客户公司准备，内部身份绑定可先于公开路由
+    - 平台开通任务可领取、恢复和回读，公开入口验证绑定到同一开通结果
+    - 两位企业管理员分别经各自客户地址登录，完成企业初始化和首笔项目业务
+  exclusions:
+    - Practice、Demo 和生产客户运行态
+    - 真实客户历史数据迁移
