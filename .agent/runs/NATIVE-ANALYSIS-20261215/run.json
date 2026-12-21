@@ -14,6 +14,7 @@
     ".agent/runs/NATIVE-ANALYSIS-20261215/run.json",
     "docs/ops/iterations/tenant_opening_closeout_20261221.md",
     "docs/ops/iterations/native_analysis_20261215.md",
+    "docs/audit/init_data_04d/enterprise_initialization_fact_investigation.md",
     "docs/audit/native-scene-01/inventories/inventory_manifest.json",
     "docs/audit/native-scene-01/inventories/native_action_inventory.json",
     "docs/audit/native-scene-01/inventories/native_menu_inventory.json",
@@ -1188,6 +1189,7 @@
       "base": "f5f091ecb2502765243681cd7bfafd5e255a24bd",
       "previous_head": "31bece8ad7acc96379900bf6c2b70de34855aa0d",
       "merge_commit": "2b3ce275e2819cef77e942529ce4c573a6755ff0",
+      "candidate_head": "013fbac8d701c4c47e8c4a6ec98945692129def3",
       "preserved_published_commits": 48,
       "resolved_conflict_files": 21,
       "schema": "passed",
@@ -1198,8 +1200,8 @@
       "product_fact_closure": "passed",
       "product_fact_test_count": 1,
       "product_fact_template_module": "smart_construction_scene",
-      "product_fact_receipt": ".runtime/test-baseline/1797843987946847350/receipt.json",
-      "generated_evidence": "passed"
+      "product_fact_receipt": ".runtime/test-baseline/1797844821565882004/receipt.json",
+      "generated_evidence": "remote_integration_pending"
     }
   }
 }
