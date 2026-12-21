@@ -16,11 +16,7 @@
     "addons/smart_core/core/native_action_permission.py",
     "addons/smart_core/handlers/execute_button.py",
     "addons/smart_core/models/workflow_contract.py",
-    "scripts/verify/test_payment_approval_state_machine.py",
-    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
-    "frontend/apps/web/src/app/contracts/v2/workflowActionAvailability.ts",
-    "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
-    "frontend/apps/web/src/pages/contractForm/workflowContract.ts"
+    "scripts/verify/test_payment_approval_state_machine.py"
   ],
   "environment": {
     "kind": "offline",
@@ -52,7 +48,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Validate final workflow references and the persisted workbench lifecycle, then submit the exact Draft head for independent review.",
+  "next_exact_step": "Review the three corrected boundaries on the main-target Draft after its required checks complete.",
   "id": "WORKFLOW-NATIVE-PROJECTION-01",
   "branch": "refactor/workflow-native-projection-01",
   "status": "active",
