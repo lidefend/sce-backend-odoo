@@ -3,7 +3,7 @@
   "goal": {
     "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
     "title": "Make enterprise initialization explain what needs attention",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction-industry enterprise initialization",
     "layer_target": "Enterprise initialization catalog, issue blocking, native action labels and frontend presentation",
     "module": [
@@ -70,6 +70,11 @@
       "Deployment or user acceptance sign-off"
     ],
     "rollback": "Revert the enterprise-initialization contract and its consumers. No persisted onboarding state is written, so rollback does not require data repair.",
+    "completion": {
+      "mainline": "PR #1314 squash-merged as 586ee65c51c66879323bebfcb10d4a6475f2895c from exact head 54496349d54987f7115752475257bf0cb4f7cef5 against base c9725348db04375e9a2c18dabf64b556b3ae31e4; all required checks passed.",
+      "deployment": "not_run",
+      "user_acceptance": "not_run; deployment and real-user acceptance require separate authorization."
+    },
     "run": ".agent/runs/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221/run.json"
   }
 }

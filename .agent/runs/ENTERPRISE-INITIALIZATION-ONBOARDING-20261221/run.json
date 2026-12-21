@@ -177,10 +177,30 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Push the merged R4 candidate and verify all required PR checks on its exact HEAD.",
+  "integration": {
+    "pull_request": 1314,
+    "candidate_head": "54496349d54987f7115752475257bf0cb4f7cef5",
+    "base_sha": "c9725348db04375e9a2c18dabf64b556b3ae31e4",
+    "merge_commit": "586ee65c51c66879323bebfcb10d4a6475f2895c",
+    "merged_at": "2026-12-21T06:48:42Z",
+    "tree_sha": "79375893e4ad443b19fd43216dc4981f9ffb8e2b",
+    "required_checks": {
+      "public_guard": "success",
+      "frontend_release_gate": "success",
+      "professional_quality_gate": "success",
+      "merge_policy_gate": "success"
+    }
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1314 as 586ee65c51c66879323bebfcb10d4a6475f2895c; main and accepted candidate trees both equal 79375893e4ad443b19fd43216dc4981f9ffb8e2b",
+    "deployment": "not_run",
+    "user_acceptance": "not_run; deployment and real-user acceptance require separate authorization."
+  },
+  "next_exact_step": "Completed on main 586ee65c51c66879323bebfcb10d4a6475f2895c. Do not resume this topic; deployment and real-user acceptance remain separate work.",
   "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
   "branch": "feature/enterprise-initialization-steps-20261221",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221.yaml",
   "record": "docs/ops/iterations/enterprise_initialization_onboarding_20261221.md"
 }
