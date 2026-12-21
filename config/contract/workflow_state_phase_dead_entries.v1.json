@@ -6,17 +6,5 @@
     "phase:<raw_state>": "an unreachable key in state_phase",
     "actions:<raw_state>": "an unreachable key in state_actions"
   },
-  "entries": [
-    {
-      "model": "sc.fund.account.operation",
-      "keys": [
-        "actions:cancel",
-        "actions:in_progress",
-        "phase:cancel",
-        "phase:in_progress",
-        "phase:legacy_confirmed"
-      ],
-      "reason": "the shared _confirm_done_profiles template declares both cancel/cancelled and legacy_confirmed; this model's Selection cannot produce the listed keys, so the entries are unreachable"
-    }
-  ]
+  "entries": []
 }

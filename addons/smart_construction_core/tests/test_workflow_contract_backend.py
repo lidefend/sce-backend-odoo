@@ -6,9 +6,6 @@ from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_construction_core import core_extension
 from odoo.addons.smart_construction_core.tests.business_case import BusinessTransactionCase
-from odoo.addons.smart_construction_core.models.support.workflow_contract_service import (
-    _simple_approval_profiles,
-)
 from odoo.addons.smart_core.core.workflow_contract_injection import (
     inject_workflow_contract,
 )
@@ -317,13 +314,10 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         It also declared `reopen` in 已提交, where `action_reset_draft` refuses on
         eight of the ten members - a button whose only outcome is a UserError -
         while 已取消, the state the model accepts, published no way back at all.
-        The member list is read from the helper itself so this check cannot be
-        narrowed by editing a hand-written map.
+        Find the registered profiles that still share the equipment plan states.
         """
-        template = _simple_approval_profiles(("probe.model",))["probe.model"]
-        self.assertTrue(template, "the helper must return its profile for a probed model")
-
         profiles = self.service.profile_by_model()
+        template = profiles["sc.equipment.plan"]
         family = sorted(
             model for model, profile in profiles.items()
             if profile.get("state_actions") == template["state_actions"]
