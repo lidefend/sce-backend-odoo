@@ -500,7 +500,7 @@ class TestScenarioDirectInitialization(
 
         native_views = set()
 
-        def buttons(record, xmlid):
+        def buttons(record, xmlid, *, check_statusbar_readonly=True):
             view = self.env.ref(f"smart_construction_core.{xmlid}")
             effective = record.get_view(view_id=view.id, view_type="form")
             root = etree.fromstring(effective["arch"].encode())
@@ -508,10 +508,25 @@ class TestScenarioDirectInitialization(
             native_views.add(view.id)
             native = SimpleNamespace(_get_combined_arch=lambda: root)
             statusbar, = root.xpath("//field[@name='state'][@widget='statusbar']")
-            self.assertEqual(statusbar.get("readonly"), "1")
+            if check_statusbar_readonly:
+                self.assertEqual(statusbar.get("readonly"), "1")
             return {
                 row["name"] for row in ProductCapabilityContractFacts._native_buttons(native, record=record)
             }
+
+        for model_name, xmlid, draft_methods, terminal, terminal_methods in (
+            ("sc.plan.version", "view_sc_plan_version_form", {"action_submit"}, "approved", set()),
+            ("sc.attendance.checkin", "view_sc_attendance_checkin_form",
+             {"action_submit", "action_cancel"}, "confirmed", set()),
+        ):
+            model = self.env[model_name]
+            self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model_name))
+            draft = model.new({"state": "draft"})
+            finished = model.new({"state": terminal})
+            self.assertTrue(draft._sc_can_save_form())
+            self.assertFalse(finished._sc_can_save_form())
+            for record, expected in ((draft, draft_methods), (finished, terminal_methods)):
+                self.assertEqual(buttons(record, xmlid, check_statusbar_readonly=False), expected)
 
         legacy = self.env["sc.workflow.instance"]
         self.assertFalse(legacy._legacy_runtime_enabled())
