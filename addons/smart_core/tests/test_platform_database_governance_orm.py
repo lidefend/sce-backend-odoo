@@ -265,7 +265,7 @@ class TestPlatformDatabaseGovernance(TransactionCase):
             "namespace_id": namespace_id,
             "display_name": "DBGov provisioning tenant",
             "database_name": db_name,
-            "duty_key": "tenant",
+            "duty_key": db_name,
             "tenant_key": "dbgov-provision-job",
             "audience": "tenant",
         })

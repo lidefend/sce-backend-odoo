@@ -34,7 +34,9 @@
     "scripts/ops/daily_runtime_entry_verify.py",
     "scripts/release/production_route_manifest.py",
     "scripts/release/test_production_route_manifest.py",
-    "scripts/ops/test_daily_runtime_namespace_route_entry.py"
+    "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+    "scripts/ops/test_daily_runtime_duty_identity.py",
+    "scripts/verify/test_extension_runtime_context.py"
   ],
   "environment": {
     "kind": "offline",
@@ -54,7 +56,8 @@
         "scripts/ops/test_daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
         "scripts/ops/test_daily_runtime_namespace_route_entry.py",
-        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_duty_identity.py"
       ]
     },
     "namespace_route": {
@@ -131,6 +134,13 @@
         "addons/smart_core/controllers/platform_ops_controller.py",
         "addons/smart_core/models/platform_database_registry.py",
         "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+      ]
+    },
+    "extension_runtime_contract": {
+      "target": "verify.intent.execution_boundary.guard",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_extension_runtime_context.py"
       ]
     }
   },

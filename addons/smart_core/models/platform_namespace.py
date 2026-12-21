@@ -31,6 +31,7 @@ from ..security.database_governance import (
 )
 
 NAMESPACE_ID_PATTERN = re.compile(r"^ns_[0-9a-f]{12}$")
+DUTY_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 ALIAS_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
 AUDIENCE_PLATFORM = "platform-admin"
@@ -257,6 +258,19 @@ class ScPlatformNamespace(models.Model):
         ),
     ]
 
+    def init(self):
+        # Historical placeholder bindings are repaired through managed
+        # enrollment. They cannot be created again or claim a real duty.
+        self.env.cr.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS sc_platform_namespace_bound_duty_uniq
+            ON sc_platform_namespace (duty_key) WHERE duty_key <> 'tenant'
+        """)
+
+    @api.model
+    def _validate_duty_assignment(self, duty_key):
+        if duty_key == "tenant" or not DUTY_KEY_PATTERN.fullmatch(str(duty_key or "")):
+            raise ValidationError(_("请选择租户专属的部署职责标识。"))
+
     @api.constrains("namespace_id")
     def _check_namespace_id(self):
         for record in self:
@@ -286,6 +300,8 @@ class ScPlatformNamespace(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            self._validate_duty_assignment(vals.get("duty_key", self.env.context.get("default_duty_key")))
         if any(BUSINESS_OPENING_PROOF_FIELDS.intersection(vals) for vals in vals_list):
             raise AccessError("PLATFORM_BUSINESS_OPENING_PROOF_MANAGED")
         if any(f"default_{name}" in self.env.context for name in BUSINESS_OPENING_PROOF_FIELDS):
@@ -293,6 +309,8 @@ class ScPlatformNamespace(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
+        if "duty_key" in vals:
+            self._validate_duty_assignment(vals["duty_key"])
         if BUSINESS_OPENING_PROOF_FIELDS.intersection(vals):
             raise AccessError("PLATFORM_BUSINESS_OPENING_PROOF_MANAGED")
         if (

@@ -1649,6 +1649,34 @@ def ensure_ops_root():
     os.chmod(OPS_ROOT, 0o700)
 
 
+def assert_managed_instance_scope(declared, previous):
+    """Allow changes only to the reviewed instance records selected for this operation."""
+    if not declared.get("text"):
+        raise RuntimeError("the reviewed instance document is missing")
+    candidate = json.loads(declared["text"])
+    prior = json.loads(previous) if previous else {}
+    selected = {duty["duty"] for duty in PAYLOAD.get("duties", [])}
+    previous_rows = {row["duty"]: row for row in prior.get("duties", [])}
+    candidate_rows = {row["duty"]: row for row in candidate.get("duties", [])}
+    changed = {name for name in previous_rows.keys() | candidate_rows.keys()
+               if previous_rows.get(name) != candidate_rows.get(name)}
+    if changed - selected:
+        raise RuntimeError("managed instance changes outside selected duties: %s"
+                           % ", ".join(sorted(changed - selected)))
+    if previous_rows.keys() - selected:
+        if ({k: v for k, v in candidate.items() if k != "duties"}
+                != {k: v for k, v in prior.items() if k != "duties"}):
+            raise RuntimeError("managed instance document authority or metadata changed outside selected duties")
+        if PAYLOAD.get("compose_sha256") and not os.path.isfile(stack_compose_path()):
+            raise RuntimeError("shared stack definition changed outside selected duties")
+        if PAYLOAD.get("compose_sha256") and any(
+            name.startswith("duty-stack-") and name.endswith(".yml")
+            and os.path.join(OPS_ROOT, name) != stack_compose_path()
+            for name in os.listdir(OPS_ROOT)
+        ):
+            raise RuntimeError("shared stack cleanup would affect duties outside the selection")
+
+
 def materialise_managed_instances():
     """Write the reviewed customer binding into the governed directory.
 
@@ -1676,19 +1704,20 @@ def materialise_managed_instances():
     if not path or not expected or not text:
         entry["error"] = "the entry carries no managed duty binding to materialise"
         return entry
+    previous = b""
     if os.path.exists(path):
         with open(path, "rb") as stream:
-            entry["previous_sha256"] = hashlib.sha256(stream.read()).hexdigest()
+            previous = stream.read()
+        entry["previous_sha256"] = hashlib.sha256(previous).hexdigest()
     if MODE != "apply":
         entry["observed_sha256"] = entry["previous_sha256"]
         return entry
     if entry["previous_sha256"] == expected:
         entry["observed_sha256"] = expected
         return entry
+    assert_managed_instance_scope(declared, previous)
     ensure_ops_root()
     if entry["previous_sha256"]:
-        with open(path, "rb") as stream:
-            previous = stream.read()
         with open(path + ".previous", "wb") as stream:
             stream.write(previous)
         os.chmod(path + ".previous", 0o600)
@@ -3200,15 +3229,30 @@ def salvage_entry(duty, error):
     return entry
 
 
-for duty in PAYLOAD["duties"]:
+binding_error = ""
+if MODE == "apply" and "managed_instances" in PAYLOAD:
+    reviewed_instances = PAYLOAD["managed_instances"]
     try:
-        report["duties"].append(duty_entry(duty))
-    except Exception as error:
-        report["duties"].append(salvage_entry(duty, error))
+        previous_instances = b""
+        if os.path.exists(reviewed_instances["path"]):
+            with open(reviewed_instances["path"], "rb") as source:
+                previous_instances = source.read()
+        assert_managed_instance_scope(reviewed_instances, previous_instances)
+    except (OSError, ValueError, RuntimeError) as error:
+        binding_error = str(error)
 
-report["frontend_build"] = frontend_build_facts()
-report["managed_instances"] = materialise_managed_instances()
-report["writes"] = MODE == "apply"
+if binding_error:
+    report["managed_instances"] = {"wrote": False, "error": binding_error}
+else:
+    for duty in PAYLOAD["duties"]:
+        try:
+            report["duties"].append(duty_entry(duty))
+        except Exception as error:
+            report["duties"].append(salvage_entry(duty, error))
+
+    report["frontend_build"] = frontend_build_facts()
+    report["managed_instances"] = materialise_managed_instances()
+    report["writes"] = MODE == "apply"
 print(MARKER + json.dumps(report, ensure_ascii=False, sort_keys=True))
 '''
 
@@ -4031,8 +4075,8 @@ def main(argv=None):
         if options.apply and options.phase == "initialize":
             customers = [duty for duty in selected if duty["data_purpose"] == "customer"]
             if customers:
-                if len(customers) != 1:
-                    raise DutyError("customer initialization requires one signed customer duty")
+                if len(customers) != 1 or len(selected) != 1 or options.duty != [customers[0]["duty"]]:
+                    raise DutyError("customer initialization requires explicitly selecting exactly one customer duty")
                 initialize_identity = verified_customer_install_identity(
                     options, declaration, customers[0], phase="initialize",
                 )
@@ -4066,6 +4110,7 @@ def main(argv=None):
             )
         reset_identity = (customer_reset_identity(options, declaration, selected)
                           if options.apply and options.phase == "reset" else None)
+        compose_sha256 = hashlib.sha256(compose_text.encode("utf-8")).hexdigest()
         payload = {
             "mode": "apply" if options.apply else "plan",
             "customer_reset_identity": reset_identity,
@@ -4083,7 +4128,7 @@ def main(argv=None):
                 or (ROOT / "VERSION").read_text(encoding="utf-8").strip()
             ),
             "source_revision": remote_head,
-            "compose_sha256": hashlib.sha256(compose_text.encode("utf-8")).hexdigest(),
+            "compose_sha256": compose_sha256,
             "stack": {"compose_text": compose_text},
             "env_template": env_template_text,
             "data_destination": POSTGRES_DATA_DESTINATION,
@@ -4124,6 +4169,29 @@ def main(argv=None):
     # the reviewed declaration, and the plan's own digest is reported separately.
     # Printing a plan digest under the declaration's name would send an operator
     # to a mismatch on the one field that guards an unreviewed edit.
+    summary["potential_write_scope"] = {
+        "ops_root": payload["ops_root"],
+        "instance_document": managed["path"],
+        "shared_stack": f"{payload['ops_root']}/duty-stack-{compose_sha256[:12]}.yml",
+        "entry_network": (entry.get("network") or {}).get("name"),
+        "duties": [
+            {
+                "duty": duty["duty"],
+                "compose_project": duty["cluster"]["compose_project"],
+                "database": duty["database"],
+                "database_role": duty["database_role"],
+                "database_volume": duty["cluster"]["data_volume"],
+                "application_volumes": [duty["storage"]["odoo_data_volume"], duty["storage"]["redis_data_volume"]],
+                "route_map": f"{payload['ops_root']}/route-maps/{duty['duty']}/routes.map.conf",
+                "environment_files": [
+                    f"{payload['ops_root']}/{duty['duty']}.env",
+                    f"{payload['ops_root']}/{duty['cluster']['compose_project']}.env",
+                ],
+                "routing": duty["routing"],
+            }
+            for duty in selected
+        ],
+    }
     summary["plan_sha256"] = payload_digest(summary)
     report = {
         "schema": "daily.runtime.database_duty.v1",

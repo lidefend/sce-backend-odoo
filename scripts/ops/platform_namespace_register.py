@@ -56,7 +56,7 @@ def resolve_request(environ) -> dict:
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_ID_INVALID")
     if not ALIAS.fullmatch(alias):
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_ALIAS_INVALID")
-    if not DUTY_KEY.fullmatch(duty_key):
+    if not DUTY_KEY.fullmatch(duty_key) or (operation == "register" and duty_key == "tenant"):
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_DUTY_KEY_INVALID")
     if audience not in {"platform-admin", "tenant"}:
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_AUDIENCE_INVALID")

@@ -448,7 +448,18 @@ registrations = Registration.search([
 if len(registrations) > 1:
     raise RuntimeError("TCB_REGISTRATION_NOT_UNIQUE")
 
+if operation == "readback" and contract.get("managed_opening") and not registrations:
+    print(__MARKER__ + json.dumps({
+        "status": "pending",
+        "operation": "readback",
+        "database": database,
+        "tenant_key": contract["tenant_key"],
+    }))
+    raise SystemExit(0)
+
 if registrations:
+    if operation == "apply" and contract.get("managed_opening"):
+        operation = "readback"
     registration = registrations
     company = registration.company_id
     if company.is_platform_bootstrap_company:
@@ -911,6 +922,7 @@ def execute(
     contract = runtime_contract(manifest, env_values, capability)
     contract["database"] = str(duty["database"])
     contract["require_enterprise_initialization"] = publish_platform_proof
+    contract["managed_opening"] = opening_claim is not None
     if existing_admin_password:
         contract["existing_admin_password"] = existing_admin_password
     script = remote_script(remote_operation, contract)
@@ -939,6 +951,13 @@ def execute(
         if line.startswith(MARKER):
             payload = json.loads(line[len(MARKER):])
             break
+    if opening_claim and remote_operation == "readback" and payload == {
+        "status": "pending", "operation": "readback",
+        "database": contract["database"], "tenant_key": contract["tenant_key"],
+    }:
+        return {"status": "PENDING"}
+    if opening_claim and remote_operation == "apply" and isinstance(payload, dict) and payload.get("operation") == "readback":
+        remote_operation = "readback"  # Registration appeared after the initial probe.
     validate_receipt(payload, contract, remote_operation, duty)
     proof = None
     status = "PASS"
@@ -1038,11 +1057,31 @@ def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_roo
         instances_reader=duty_identity.ssh_instances_reader(ssh_host),
     )
     duties = select_customer_dev_duties(declaration, duty_names)
-    roots = {duty["stack"]["product_root"] for duty in duties}
-    for root in sorted(roots):
+    controls = [duty for duty in declaration["duties"] if duty.get("duty") == "platform_control"]
+    if len(controls) != 1:
+        raise BootstrapError("platform control duty is not uniquely declared")
+    targets = [*controls, *duties]
+    for root in sorted({duty["stack"]["product_root"] for duty in targets}):
         revision = _ssh(ssh_host, "git -C %s rev-parse HEAD" % shlex.quote(root))
         if revision.returncode or revision.stdout.strip() != expected_sha:
             raise BootstrapError("opening dispatch deployed revision mismatch")
+    running_version = None
+    for duty in targets:
+        project = str(duty["cluster"]["compose_project"])
+        if not COMPOSE_PROJECT.fullmatch(project):
+            raise BootstrapError("opening dispatch container identity is invalid")
+        readback = _ssh(ssh_host, shlex.join([
+            "docker", "exec", project + "-odoo-1", "printenv",
+            "DB_NAME", "SC_SOURCE_REVISION", "SC_PRODUCT_VERSION",
+        ]))
+        identity = readback.stdout.splitlines()
+        if (
+            readback.returncode or len(identity) != 3
+            or identity[:2] != [duty["database"], expected_sha]
+            or not identity[2].strip() or (running_version and running_version != identity[2])
+        ):
+            raise BootstrapError("opening dispatch runtime version mismatch: %s" % duty["duty"])
+        running_version = identity[2]
     results = []
     errors = (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError, subprocess.TimeoutExpired)
     for duty in duties:
@@ -1061,15 +1100,17 @@ def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_roo
         stage = "carrier"
         try:
             carrier = preflight_carrier(carrier_root, duty)
-            resume_receipt = claim.get("resume_receipt") is True
-            stage = "receipt" if resume_receipt else "tenant"
-            opened = execute(
+            stage = "receipt"
+            opening = dict(
                 ssh_host=ssh_host, declaration_path=declaration_path, duty_name=duty["duty"],
                 manifest_path=carrier["manifest"], signature_path=carrier["signature"],
-                public_key_path=carrier["public_key"], operation="readback" if resume_receipt else "apply",
-                publish_platform_proof=True, opening_claim=claim,
-                opening_declaration=declaration,
+                public_key_path=carrier["public_key"], publish_platform_proof=True,
+                opening_claim=claim, opening_declaration=declaration,
             )
+            opened = execute(operation="readback", **opening)
+            if opened["status"] == "PENDING":
+                stage = "tenant"
+                opened = execute(operation="apply", **opening)
             if opened["status"] != "PASS":
                 stage = "receipt"
                 raise BootstrapError("opening proof could not be confirmed")

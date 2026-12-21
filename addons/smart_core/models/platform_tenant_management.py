@@ -384,9 +384,8 @@ class PlatformTenantOnboardWizard(models.TransientModel):
         alias = str(self.alias or "").strip()
         db_name = str(self.database_name or "").strip()
         duty_key = str(self.duty_key or "").strip()
-        if not re.fullmatch(r"[a-z][a-z0-9_]{1,62}", duty_key) or duty_key == "tenant":
-            raise ValidationError(_("请选择租户专属的部署职责标识。"))
         Namespace = self.env["sc.platform.namespace"].sudo()
+        Namespace._validate_duty_assignment(duty_key)
         if Namespace.search_count([("duty_key", "=", duty_key)]):
             raise ValidationError(_("此部署职责已绑定命名空间。"))
         if not tenant_key:

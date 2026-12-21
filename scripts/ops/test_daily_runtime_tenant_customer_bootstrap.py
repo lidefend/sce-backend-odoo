@@ -255,18 +255,36 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertNotIn("do-not-forward", kwargs["input"])
         compile(kwargs["input"], "<platform-opening-proof>", "exec")
 
+    def dispatch_fixture(self, document, sha):
+        control = {
+            "duty": "platform_control", "database": "sc_platform_control",
+            "cluster": {"compose_project": "sc-platform-control-dev"},
+            "stack": {"product_root": "/opt/sce/control"},
+        }
+        for duty in document["duties"]:
+            duty["stack"]["product_root"] = "/opt/sce/product"
+        document["duties"].append(control)
+
+        def observed_version(host, command):
+            if command.startswith("git "):
+                return mock.Mock(returncode=0, stdout=sha)
+            selected = next(duty for duty in document["duties"]
+                            if duty["cluster"]["compose_project"] + "-odoo-1" in command)
+            return mock.Mock(returncode=0, stdout="\n".join([selected["database"], sha, "2.0.0-rc.16"]))
+        return observed_version
+
     def test_dispatch_continues_to_second_customer_after_first_fails(self):
         configured = multi_declaration()
-        for duty in configured["duties"]:
-            duty["stack"]["product_root"] = "/opt/sce/product"
         sha = "a" * 40
+        duty_names = [row["duty"] for row in configured["duties"]]
+        observed = self.dispatch_fixture(configured, sha)
         failed_claim = {"state": "claimed", "job_id": 40, "attempt": "first"}
         ready_claim = {"state": "claimed", "job_id": 41, "attempt": "second", "resume_receipt": True}
         response = {"status": "PASS", "platform_opening": {"namespace_id": "ns_0123456789ab"}}
         carrier = {field: Path(field) for field in ("manifest", "signature", "public_key")}
         with (
             mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
-            mock.patch.object(bootstrap, "_ssh", return_value=mock.Mock(returncode=0, stdout=sha)),
+            mock.patch.object(bootstrap, "_ssh", side_effect=observed),
             mock.patch.object(bootstrap, "opening_control", side_effect=[
                 failed_claim, {"state": "failed"}, ready_claim,
             ]) as control,
@@ -277,7 +295,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         ):
             result = bootstrap.dispatch_opening_jobs(
                 ssh_host="sc-root", declaration_path=Path("duties.json"),
-                duty_names=[row["duty"] for row in configured["duties"]],
+                duty_names=duty_names,
                 carrier_root=Path("/carriers"), expected_sha=sha,
             )
         self.assertEqual(result["status"], "FAIL")
@@ -290,7 +308,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
 
     def test_dispatch_refuses_revision_drift_before_claiming_any_jobs(self):
         configured = declaration()
-        configured["duties"][0]["stack"]["product_root"] = "/opt/sce/product"
+        self.dispatch_fixture(configured, "a" * 40)
         with (
             mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
             mock.patch.object(bootstrap, "_ssh", return_value=mock.Mock(returncode=0, stdout="b" * 40)),
@@ -301,6 +319,58 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 ssh_host="sc-root", declaration_path=Path("duties.json"),
                 duty_names=[configured["duties"][0]["duty"]], carrier_root=Path("/carriers"),
                 expected_sha="a" * 40,
+            )
+        control.assert_not_called()
+
+    def test_dispatch_recovery_reads_before_writing_after_timeout_or_lost_receipt(self):
+        for interrupt_after_write in (False, True):
+            with self.subTest(interrupt_after_write=interrupt_after_write):
+                configured = declaration()
+                duty_names = [configured["duties"][0]["duty"]]
+                sha = "a" * 40
+                observed = self.dispatch_fixture(configured, sha)
+                carrier = {field: Path(field) for field in ("manifest", "signature", "public_key")}
+                completed = {"status": "PASS", "platform_opening": {"namespace_id": "ns_0123456789ab"}}
+                interrupted = subprocess.TimeoutExpired(["ssh"], 600) if interrupt_after_write else {"status": "FAIL"}
+                with (
+                    mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
+                    mock.patch.object(bootstrap, "_ssh", side_effect=observed),
+                    mock.patch.object(bootstrap, "opening_control", side_effect=[
+                        {"state": "claimed", "job_id": 4, "attempt": "first"},
+                        bootstrap.BootstrapError("control temporarily unavailable"),
+                        {"state": "busy"},
+                        {"state": "claimed", "job_id": 4, "attempt": "expired"},
+                    ]),
+                    mock.patch.object(bootstrap, "preflight_carrier", return_value=carrier),
+                    mock.patch.object(bootstrap, "execute", side_effect=[
+                        {"status": "PENDING"}, interrupted, completed,
+                    ]) as run,
+                ):
+                    inputs = dict(ssh_host="sc-root", declaration_path=Path("duties.json"),
+                                  duty_names=duty_names, carrier_root=Path("/carriers"), expected_sha=sha)
+                    reports = [bootstrap.dispatch_opening_jobs(**inputs) for _ in range(3)]
+                self.assertEqual([r["jobs"][0]["state"] for r in reports], ["unconfirmed", "busy", "done"])
+                self.assertEqual([call.kwargs["operation"] for call in run.call_args_list],
+                                 ["readback", "apply", "readback"])
+
+    def test_control_runtime_version_mismatch_refuses_before_any_claim(self):
+        configured = declaration()
+        duty_names = [configured["duties"][0]["duty"]]
+        sha = "a" * 40
+        observed = self.dispatch_fixture(configured, sha)
+        def stale_control(host, command):
+            if command.startswith("docker exec sc-platform-control-dev"):
+                return mock.Mock(returncode=0, stdout="sc_platform_control\n" + "b" * 40 + "\n2.0.0-rc.16")
+            return observed(host, command)
+        with (
+            mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
+            mock.patch.object(bootstrap, "_ssh", side_effect=stale_control),
+            mock.patch.object(bootstrap, "opening_control") as control,
+            self.assertRaisesRegex(bootstrap.BootstrapError, "runtime version mismatch: platform_control"),
+        ):
+            bootstrap.dispatch_opening_jobs(
+                ssh_host="sc-root", declaration_path=Path("duties.json"),
+                duty_names=duty_names, carrier_root=Path("/carriers"), expected_sha=sha,
             )
         control.assert_not_called()
 

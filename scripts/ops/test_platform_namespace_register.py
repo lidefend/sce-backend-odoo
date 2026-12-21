@@ -69,6 +69,7 @@ class PlatformNamespaceRegisterTests(unittest.TestCase):
             (entry.NAMESPACE_ID_ENV, "demo"),
             (entry.ALIAS_ENV, "Bad Alias"),
             (entry.DUTY_KEY_ENV, "Tenant-Duty"),
+            (entry.DUTY_KEY_ENV, "tenant"),
             (entry.AUDIENCE_ENV, "admin"),
             (entry.DATABASE_ENV, "../postgres"),
         ):
