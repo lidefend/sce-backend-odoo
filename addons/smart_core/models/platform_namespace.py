@@ -26,7 +26,6 @@ from ..security.platform_admin import (
     user_is_security_admin,
 )
 from ..security.database_governance import (
-    DATABASE_DATA_PURPOSE_LABELS,
     PLATFORM_DATABASE_PROVISION_JOB_TYPE,
 )
 
@@ -101,7 +100,7 @@ class ScPlatformNamespace(models.Model):
         readonly=True,
     )
     tenant_data_purpose = fields.Selection(
-        list(DATABASE_DATA_PURPOSE_LABELS.items()),
+        [("customer", "客户业务"), ("demo", "演示数据"), ("test", "测试数据")],
         string="租户用途",
         compute="_compute_database_facts",
         readonly=True,
