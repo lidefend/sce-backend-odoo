@@ -73,6 +73,12 @@ class ScApprovalDraftFormMixin(models.AbstractModel):
 class TierValidationReviewerGuard(models.AbstractModel):
     _inherit = "tier.validation"
 
+    def _tier_validation_check_state_on_write(self, vals):
+        if self._state_field in vals:
+            # A review can complete in this transaction before its state callback.
+            self.invalidate_recordset(["need_validation"])
+        return super()._tier_validation_check_state_on_write(vals)
+
     def _get_sequences_to_approve(self, user):
         all_reviews = self.review_ids.filtered(
             lambda review: review.status in ("waiting", "pending")
