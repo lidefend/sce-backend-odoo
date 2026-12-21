@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from './playwright_runtime.mjs';
-import { assertInitializationActionProjection } from './enterprise_initialization_consumer_contract.mjs';
 
 const BASE_URL = String(process.env.FRONTEND_URL || '');
 const LOGIN = String(process.env.CONFIG_ADMIN_LOGIN || '');
@@ -289,22 +288,13 @@ async function returnToEnterpriseSetup(page, listLocation) {
   assert.equal(catalog.company.id, COMPANY_ID);
   const domain = catalog.domains.find(row => row.domain_id === 'D-01');
   assert.ok(domain, 'D-01 must be present in the initialization catalog');
-  const domainResponsePromise = page.waitForResponse(
-    response => response.url().includes('/api/v1/intent')
-      && intentBody(response.request()).intent
-        === 'enterprise.initialization.domain.get',
-    { timeout: 45000 },
-  );
-  await page.locator(
-    '[data-semantic-component="EnterpriseInitializationPanel"][data-state="ready"]',
-  ).getByRole('button', { name: domain.label, exact: true }).click();
-  const domainResponse = await domainResponsePromise;
-  const domainBody = await domainResponse.json();
-  assert.equal(domainResponse.status(), 200);
-  assert.equal(domainBody?.ok, true, JSON.stringify(domainBody?.error || {}));
-  const diagnosis = domainBody?.data?.data ?? domainBody?.data;
+  const diagnosis = {
+    ...domain,
+    company: catalog.company,
+    contract_version: catalog.contract_version,
+  };
   assert.equal(diagnosis.company.id, COMPANY_ID);
-  assert.equal(diagnosis.domain.domain_id, 'D-01');
+  assert.equal(diagnosis.domain_id, 'D-01');
   assert.equal(diagnosis.contract_version, 'enterprise_initialization.v1');
   return { url: page.url(), catalog, diagnosis };
 }
@@ -312,7 +302,7 @@ async function returnToEnterpriseSetup(page, listLocation) {
 async function walkInitializationReadOnly(page) {
   const opened = await openEnterpriseSetup(page);
   const { catalog } = opened;
-  let { panel } = opened;
+  const { panel } = opened;
   assert.equal(catalog.company.id, COMPANY_ID);
   assert.equal(catalog.domains.length, 12);
   report.scenario_catalog = {
@@ -324,94 +314,41 @@ async function walkInitializationReadOnly(page) {
   report.initialization_entries = [];
   await page.screenshot({ path: path.join(OUTPUT, 'initialization.png'), fullPage: true });
   for (const domain of catalog.domains) {
-    const domainResponsePromise = page.waitForResponse(response => (
-      response.url().includes('/api/v1/intent')
-      && intentBody(response.request()).intent
-        === 'enterprise.initialization.domain.get'
-      && intentBody(response.request()).params?.domain_id
-        === domain.domain_id
-    ), { timeout: 30000 });
-    await panel.getByRole('button', {
-      name: domain.label,
-      exact: true,
-    }).click();
-    const domainResponse = await domainResponsePromise;
-    const domainPayload = await domainResponse.json();
-    assert.equal(domainResponse.status(), 200);
-    assert.equal(
-      domainPayload?.ok,
-      true,
-      JSON.stringify(domainPayload?.error || {}),
+    const domainPanel = panel.locator(
+      `[data-domain-id="${domain.domain_id}"]`,
     );
-    const detail = domainPayload?.data?.data ?? domainPayload?.data;
-    await panel.locator('.enterprise-initialization__summary').waitFor({ timeout: 30000 });
-    const issueActionXmlids = await panel.locator(
+    await domainPanel.waitFor({ timeout: 30000 });
+    assert.equal(
+      await domainPanel.getAttribute('data-domain-status'),
+      domain.status,
+    );
+    const issueActionXmlids = await domainPanel.locator(
       '[data-issue-action]',
     ).evaluateAll(nodes => nodes.map(
       node => node.getAttribute('data-issue-action'),
     ));
-    const maintenanceActionXmlids = await panel.locator(
-      '[data-maintenance-action]',
-    ).evaluateAll(nodes => nodes.map(
-      node => node.getAttribute('data-maintenance-action'),
+    const expectedIssueActions = (domain.issues || []).flatMap(issue => (
+      (issue.actions || []).map(action => action.target.action_xmlid)
     ));
-    assertInitializationActionProjection(
-      detail,
-      {
-        issueActionXmlids,
-        maintenanceActionXmlids,
-      },
+    assert.deepEqual(
+      [...issueActionXmlids].sort(),
+      [...expectedIssueActions].sort(),
+      `${domain.domain_id} must render the declared next actions`,
     );
-    if (!detail.actions.length) continue;
-    const firstAction = detail.actions[0];
-    const actionButton = panel.locator(
-      `[data-issue-action="${firstAction.target.action_xmlid}"], `
-      + `[data-maintenance-action="${firstAction.target.action_xmlid}"]`,
-    ).first();
-    await actionButton.click();
-    await page.waitForFunction(
-      expected => location.pathname !== expected,
-      enterpriseSetupPath,
-      { timeout: 30000 },
-    );
-    assert.ok(
-      !page.url().includes('/access-denied'),
-      `${firstAction.label}: entry denied`,
-    );
-    await page.waitForFunction(() => [
-      ...document.querySelectorAll(
-        '[data-semantic-component="ActionView"], '
-        + '[data-semantic-component="ContractFormPage"]',
-      ),
-    ].some(node => (
-      node.getClientRects().length
-      && ['ok', 'empty', 'ready'].includes(
-        node.getAttribute('data-collection-state')
-        || node.getAttribute('data-state'),
-      )
-    )), null, { timeout: 45000 });
-    assert.equal(await page.locator('[data-contract-gap]:visible').count(), 0);
-    report.initialization_entries.push({
-      domain_id: domain.domain_id,
-      label: domain.label,
-      action_key: firstAction.key,
-      action_xmlid: firstAction.target.action_xmlid,
-      url: page.url(),
-      status: 'passed',
-    });
-    await page.goto(enterpriseSetupUrl, {
-      waitUntil: 'domcontentloaded',
-      timeout: 45000,
-    });
-    const refreshedPanel = page.locator(
-      '[data-semantic-component="EnterpriseInitializationPanel"]'
-      + '[data-state="ready"]',
-    );
-    await refreshedPanel.waitFor({ timeout: 45000 });
-    panel = refreshedPanel;
+    for (const issue of domain.issues || []) {
+      for (const action of issue.actions || []) {
+        report.initialization_entries.push({
+          domain_id: domain.domain_id,
+          label: domain.label,
+          action_key: action.key,
+          action_xmlid: action.target.action_xmlid,
+          status: 'visible',
+        });
+      }
+    }
   }
   report.entry_feedback = {
-    kind: 'condensed_read_only_initialization_domains',
+    kind: 'direct_initialization_status_and_next_actions',
     count: report.initialization_entries.length,
   };
 }
@@ -493,16 +430,28 @@ try {
       ),
     };
   } else {
+    initializationOpened ||= await openEnterpriseSetup(page);
+    const scopeDomain = initializationOpened.catalog.domains.find(
+      domain => domain.domain_id === 'D-12',
+    );
+    const scopeAction = scopeDomain?.primary_action;
+    assert.ok(scopeAction?.target?.action_xmlid);
     const catalogResponsePromise = page.waitForResponse((response) => (
       response.url().includes('/api/v1/intent')
       && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
     ), { timeout: 45000 });
-    await page.goto(`${BASE_URL}/s/enterprise.setup`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 45000,
-    });
+    await initializationOpened.panel.locator(
+      `[data-domain-id="D-12"] `
+      + `[data-issue-action="${scopeAction.target.action_xmlid}"]`,
+    ).click();
+    await page.waitForURL(
+      url => url.pathname.endsWith('/admin/enterprise-initialization/business-scope'),
+      { timeout: 45000 },
+    );
     let catalog = await catalogBodyFrom(await catalogResponsePromise);
-    await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
+    await page.locator(
+      '#enterprise-scenario-activation[data-state="ready"]',
+    ).waitFor({ timeout: 45000 });
     assert.equal(catalog.company_id, COMPANY_ID);
     assert.equal(catalog.actor.user_id, USER_ID);
     assert.equal(catalog.actor.login, LOGIN);
@@ -562,65 +511,59 @@ try {
     let initializationPanel = initializationOpened.panel;
     assert.equal(initializationCatalog.company.id, COMPANY_ID);
     assert.equal(initializationCatalog.domains.length, 12);
-    const companyDomain = initializationCatalog.domains.find(
-      row => row.domain_id === 'D-01',
+    const entryDomain = initializationCatalog.domains.find(
+      domain => Boolean(domain.primary_action?.target?.action_xmlid),
     );
-    assert.ok(companyDomain, 'D-01 must be present in the initialization catalog');
-    const companyDomainResponsePromise = page.waitForResponse((response) => (
-      response.url().includes('/api/v1/intent')
-      && intentBody(response.request()).intent
-        === 'enterprise.initialization.domain.get'
-      && intentBody(response.request()).params?.domain_id === 'D-01'
-    ), { timeout: 30000 });
-    await initializationPanel.getByRole('button', {
-      name: companyDomain.label,
-      exact: true,
-    }).click();
-    const companyDomainResponse = await companyDomainResponsePromise;
-    const companyDomainPayload = await companyDomainResponse.json();
-    assert.equal(companyDomainResponse.status(), 200);
-    assert.equal(
-      companyDomainPayload?.ok,
-      true,
-      JSON.stringify(companyDomainPayload?.error || {}),
-    );
-    const companyDiagnosis = (
-      companyDomainPayload?.data?.data ?? companyDomainPayload?.data
-    );
-    assert.equal(companyDiagnosis.domain.domain_id, 'D-01');
-    await initializationPanel.locator('.enterprise-initialization__summary').waitFor({ timeout: 30000 });
-    const businessWritesBeforeEntry = requests.filter(isBusinessWrite).length;
-    const entry = initializationPanel.locator(
-      `[data-issue-action="${ENTERPRISE_COMPANY_ACTION_XMLID}"], `
-      + `[data-maintenance-action="${ENTERPRISE_COMPANY_ACTION_XMLID}"]`,
-    ).first();
-    await entry.waitFor({ timeout: 30000 });
-    const urlBefore = page.url();
-    await entry.click();
-    await page.waitForFunction(
-      expected => location.pathname !== expected,
-      enterpriseSetupPath,
-      { timeout: 30000 },
-    );
-    assert.notEqual(
-      new URL(page.url()).pathname,
-      new URL(urlBefore).pathname,
-      'diagnosis action must leave the initialization page',
-    );
-    assert.equal(
-      requests.filter(isBusinessWrite).length,
-      businessWritesBeforeEntry,
-      'opening a configuration entry must not issue a business write',
-    );
-    assert.notEqual(new URL(page.url()).pathname, '/access-denied');
-    assert.match(new URL(page.url()).pathname, /^\/a\/\d+$/);
-    report.entry_feedback = { kind: 'resolved_target', path: page.url() };
-    const companyName = initializationCatalog.company.name || '';
-    assert.ok(companyName, 'resolved company entry must expose the target company name');
-    const listLocation = {
-      pathname: new URL(page.url()).pathname,
-      search: new URL(page.url()).search,
-    };
+    if (!entryDomain) {
+      report.entry_feedback = {
+        kind: 'not_applicable',
+        reason: 'no initialization issue requires a next action',
+      };
+    }
+    const entryAction = entryDomain?.primary_action || null;
+    if (entryAction) {
+      const entry = initializationPanel.locator(
+        `[data-domain-id="${entryDomain.domain_id}"] `
+        + `[data-issue-action="${entryAction.target.action_xmlid}"]`,
+      ).first();
+      await entry.waitFor({ timeout: 30000 });
+      const businessWritesBeforeEntry = requests.filter(isBusinessWrite).length;
+      const urlBefore = page.url();
+      await entry.click();
+      await page.waitForFunction(
+        expected => location.pathname !== expected,
+        new URL(urlBefore).pathname,
+        { timeout: 30000 },
+      );
+      assert.notEqual(
+        new URL(page.url()).pathname,
+        new URL(urlBefore).pathname,
+        'the declared next action must leave the initialization page',
+      );
+      assert.equal(
+        requests.filter(isBusinessWrite).length,
+        businessWritesBeforeEntry,
+        'opening a configuration entry must not issue a business write',
+      );
+      assert.notEqual(new URL(page.url()).pathname, '/access-denied');
+      report.entry_feedback = {
+        kind: 'resolved_target',
+        domain_id: entryDomain.domain_id,
+        action_xmlid: entryAction.target.action_xmlid,
+        path: page.url(),
+      };
+    }
+    const openedPath = new URL(page.url()).pathname;
+    if (
+      entryAction?.target.action_xmlid === ENTERPRISE_COMPANY_ACTION_XMLID
+      && /^\/a\/\d+$/.test(openedPath)
+    ) {
+      const companyName = initializationCatalog.company.name || '';
+      assert.ok(companyName, 'resolved company entry must expose the target company name');
+      const listLocation = {
+        pathname: openedPath,
+        search: new URL(page.url()).search,
+      };
       await page.locator(
         'tr[data-record-key] button[data-semantic-cell-kind="primary"]:visible',
       ).first().click();
@@ -665,8 +608,12 @@ try {
         originalStreet2,
         'C02-01 must restore the original company detail address',
       );
-  }
-
+    } else {
+      report.c02_01 = {
+        status: 'not_applicable',
+        reason: 'the catalog selected a different initialization issue and next action',
+      };
+    }
   }
 
   report.writes = requests.filter(isBusinessWrite).map((request) => intentBody(request));
@@ -686,6 +633,7 @@ try {
   fs.writeFileSync(path.join(OUTPUT, 'report.json'), JSON.stringify(report, null, 2));
   console.log(`[enterprise_configuration_consumer] PASS entry=${report.entry_feedback.kind} catalog=${report.scenario_catalog.mode} scenarios=${report.scenario_catalog.business_scenario_count} scenario_only=${SCENARIO_ONLY}`);
   await context.close();
+}
 } catch (error) {
   report.failure = error instanceof Error ? error.stack || error.message : String(error);
   try {

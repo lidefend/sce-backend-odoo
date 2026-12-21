@@ -29,6 +29,8 @@ def _policy(root: Path = ROOT) -> dict:
         or closure.get("schema") != "product-fact-closure/v1"
         or closure.get("target") != "verify.product.fact_closure.orm"
         or closure.get("module") != "smart_construction_core"
+        or not isinstance(closure.get("template_module"), str)
+        or not closure.get("template_module")
         or not isinstance(closure.get("selector"), str)
         or not isinstance(closure.get("test_path"), str)
         or closure.get("evidence_obligations")
@@ -94,6 +96,7 @@ def identity(root: Path = ROOT) -> dict:
     stem = Path(closure["test_path"]).stem
     return {
         "module": module,
+        "template_module": closure["template_module"],
         "selector": selector,
         "tag": "/" + selector.removeprefix("*/"),
         "case": f"{module}.tests.{stem}:{class_name}.{method_name}",
@@ -132,6 +135,7 @@ def validate_evidence(
         "status": "passed",
         "head": expected_head,
         "module": expected["module"],
+        "template_module": expected["template_module"],
         "tags": expected["tag"],
         "count": 1,
         "cases": [expected["case"]],
@@ -230,9 +234,31 @@ def validate_evidence(
         raise ValueError(
             "product fact closure alignment evidence missing: published_snapshot_checked"
         )
+    initialization_checks = alignment.get(
+        "enterprise_initialization_checks"
+    )
+    required_initialization_checks = {
+        "actionless_entry_rejected",
+        "authorized_renderability_pairing",
+        "business_scope_default_save",
+        "employee_account_role_route_chain",
+        "published_menu_action_pair",
+        "blocking_policy",
+        "request_reuse",
+        "viewer_independence",
+    }
+    if (
+        not isinstance(initialization_checks, dict)
+        or set(initialization_checks) != required_initialization_checks
+        or any(value is not True for value in initialization_checks.values())
+    ):
+        raise ValueError(
+            "product fact closure initialization assertion evidence mismatch"
+        )
     return {
         "status": "VERIFIED",
         "module": expected["module"],
+        "template_module": expected["template_module"],
         "selector": expected["selector"],
         "method": expected["case"],
         "test_count": 1,
@@ -245,6 +271,7 @@ def validate_evidence(
         "published_snapshot_checked": alignment[
             "published_snapshot_checked"
         ],
+        "enterprise_initialization_checks": initialization_checks,
         "receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
         "execution_log_sha256": hashlib.sha256(log_bytes).hexdigest(),
     }
@@ -272,6 +299,10 @@ def run_current(*, root: Path = ROOT) -> int:
         capture_output=True,
         text=True,
     ).stdout.strip()
+    environment = os.environ.copy()
+    environment["LOCAL_TEST_TEMPLATE_MODULE"] = expected[
+        "template_module"
+    ]
     result = subprocess.run(
         [
             "make",
@@ -281,6 +312,7 @@ def run_current(*, root: Path = ROOT) -> int:
             "TEST_TAGS=" + expected["tag"],
         ],
         cwd=root,
+        env=environment,
         text=True,
         capture_output=True,
     )

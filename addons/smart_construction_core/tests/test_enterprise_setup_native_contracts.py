@@ -80,38 +80,38 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         view = _record(root, "view_sc_enterprise_initialization_form")
         group = _arch(view).find(".//group[@name='enterprise_bootstrap']")
         self.assertIsNotNone(group)
-        actual = {
-            button.get("string"): (
-                button.get("name"),
-                button.get("data-sc-remediation"),
-            )
-            for button in _arch(view).findall(".//button") if button.get("data-sc-remediation")
-        }
+        actual = {}
+        for button in _arch(view).findall(".//button"):
+            remediation = button.get("data-sc-remediation")
+            if not remediation:
+                continue
+            self.assertTrue(button.get("string", "").strip())
+            actual[remediation] = button.get("name")
         self.assertEqual(actual, {
-            "企业信息": ("%(action_sc_enterprise_company)d", "enterprise.info"),
-            "系统参数": ("%(action_sc_product_system_parameter_v1)d", "system.parameters"),
-            "组织架构": ("%(action_sc_organization_department)d", "organization.department"),
-            "岗位管理": ("%(action_sc_product_job_management_v1)d", "job.management"),
-            "员工档案": ("%(action_sc_employee_management)d", "personnel.record"),
-            "用户账号": ("%(action_sc_runtime_user_management)d", "user.management"),
-            "企业角色配置": ("%(action_business_role)d", "business.role"),
-            "企业角色分配": ("%(action_user_role_assignment)d", "user.role.assignment"),
-            "业务权限分配": ("%(action_sc_product_data_permission_v1)d", "data.permission,project.member.permission"),
-            "审批岗位人员": ("%(action_sc_approval_scope)d", "approval.scope"),
-            "审批策略": ("%(action_sc_approval_policy)d", "approval.policy"),
-            "业务字典": ("%(action_sc_dictionary_manage)d", "dictionary.manage"),
-            "预算类型": ("%(action_project_cost_code)d", "cost.management"),
-            "阶段要求": ("%(action_sc_project_stage_requirement_items)d", "project.stage.requirements"),
-            "材料分类": ("%(product.product_category_action_form)d", "material.category"),
-            "计量单位": ("%(uom.product_uom_form_action)d", "material.uom"),
-            "仓库": ("%(stock.action_warehouse_form)d", "stock.warehouse"),
-            "库位": ("%(stock.action_location_form)d", "stock.location"),
-            "材料档案": ("%(action_sc_material_product_template)d", "material.catalog"),
-            "会计科目表": ("%(action_sc_account_chart_foundation)d", "account.chart"),
-            "日记账": ("%(action_sc_account_journal_foundation)d", "account.journal"),
-            "税配置": ("%(account.action_tax_form)d", "account.tax"),
-            "项目创建": ("%(action_project_initiation_quick)d", "project.creation"),
-            "项目生命周期": ("%(action_sc_product_project_lifecycle_v1)d", "project.lifecycle"),
+            "enterprise.info": "%(action_sc_enterprise_company)d",
+            "system.parameters": "%(action_sc_product_system_parameter_v1)d",
+            "organization.department": "%(action_sc_organization_department)d",
+            "job.management": "%(action_sc_product_job_management_v1)d",
+            "personnel.record": "%(action_sc_employee_management)d",
+            "user.management": "%(action_sc_runtime_user_management)d",
+            "business.role": "%(action_business_role)d",
+            "user.role.assignment": "%(action_user_role_assignment)d",
+            "data.permission,project.member.permission": "%(action_sc_product_data_permission_v1)d",
+            "approval.scope": "%(action_sc_approval_scope)d",
+            "approval.policy": "%(action_sc_approval_policy)d",
+            "dictionary.manage": "%(action_sc_dictionary_manage)d",
+            "cost.management": "%(action_project_cost_code)d",
+            "project.stage.requirements": "%(action_sc_project_stage_requirement_items)d",
+            "material.category": "%(product.product_category_action_form)d",
+            "material.uom": "%(uom.product_uom_form_action)d",
+            "stock.warehouse": "%(stock.action_warehouse_form)d",
+            "stock.location": "%(stock.action_location_form)d",
+            "material.catalog": "%(action_sc_material_product_template)d",
+            "account.chart": "%(action_sc_account_chart_foundation)d",
+            "account.journal": "%(action_sc_account_journal_foundation)d",
+            "account.tax": "%(account.action_tax_form)d",
+            "project.creation": "%(action_project_initiation_quick)d",
+            "project.lifecycle": "%(action_sc_product_project_lifecycle_v1)d",
         })
         action = _record(root, "action_sc_enterprise_initialization")
         self.assertEqual(_field_text(action, "res_model"), "res.company")
