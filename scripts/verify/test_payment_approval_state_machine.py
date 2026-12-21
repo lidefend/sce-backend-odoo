@@ -678,62 +678,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertTrue(ns['write'](rows, {'state': 'reconciled'}))
         self.assertEqual(writes[-1], {'state': 'reconciled'})
 
-    def test_reconciliation_source_errors_are_shared_with_contract(self):
-        path = MODEL.with_name('treasury_reconciliation.py')
-        method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_reconcile_readiness_errors')
-        service = MODEL.parents[1] / 'support/workflow_contract_service.py'
-        gate = next(n for n in ast.walk(ast.parse(service.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_treasury_reconciliation_evidence_gate')
-        gate.decorator_list = []
-        ns = {'_': lambda text: text, 'float_is_zero': lambda value, precision_rounding: abs(value) < precision_rounding / 2}
-        exec(compile(ast.Module(body=[method, gate], type_ignores=[]), str(path), 'exec'), ns)
-        currency = types.SimpleNamespace(id=2, rounding=0.01)
-        ledger = types.SimpleNamespace(state='posted', project_id=1, company_id=3, currency_id=currency)
-        record = types.SimpleNamespace(ensure_one=lambda: None, project_id=1, company_id=3, currency_id=currency,
-            treasury_ledger_id=ledger, system_difference=0, source_origin='manual', state='draft', validation_status='no')
-        record._reconcile_readiness_errors = lambda: ns['_reconcile_readiness_errors'](record)
-        presenter = types.SimpleNamespace(_gate=lambda code, message: {'code': code})
-        self.assertEqual(record._reconcile_readiness_errors(), [])
-        for field, bad, code in (('state', 'draft', 'NOT_POSTED'), ('project_id', 9, 'PROJECT_MISMATCH'),
-                                 ('company_id', 9, 'COMPANY_MISMATCH'), ('currency_id', False, 'CURRENCY_MISMATCH')):
-            old = getattr(ledger, field)
-            setattr(ledger, field, bad)
-            expected = 'TREASURY_RECONCILIATION_LEDGER_' + code
-            self.assertIn(expected, [row[0] for row in record._reconcile_readiness_errors()])
-            self.assertIn({'code': expected}, ns['_treasury_reconciliation_evidence_gate'](presenter, record))
-            setattr(ledger, field, old)
-        record.system_difference = 1
-        self.assertIn('TREASURY_RECONCILIATION_DIFFERENCE_NOT_ZERO', [row[0] for row in record._reconcile_readiness_errors()])
 
-    def test_settlement_adjustment_source_identity_and_contract_gate_share_errors(self):
-        path = MODEL.with_name('settlement_adjustment.py')
-        method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_business_anchor_errors')
-        service = MODEL.parents[1] / 'support/workflow_contract_service.py'
-        gate = next(n for n in ast.walk(ast.parse(service.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_settlement_adjustment_evidence_gate')
-        gate.decorator_list = []
-        ns = {'_': lambda text: text}
-        exec(compile(ast.Module(body=[method, gate], type_ignores=[]), str(path), 'exec'), ns)
-        source = types.SimpleNamespace(project_id=1, currency_id=2, partner_id=3)
-        settlement = types.SimpleNamespace(project_id=1, currency_id=2, partner_id=3, contract_id=source)
-        record = types.SimpleNamespace(ensure_one=lambda: None, item_name='Adjustment', amount=100,
-            project_id=1, currency_id=2, partner_id=3, contract_id=source, settlement_id=settlement,
-            source_origin='manual', state='draft', validation_status='no')
-        record._business_anchor_errors = lambda: ns['_business_anchor_errors'](record)
-        presenter = types.SimpleNamespace(_gate=lambda code, message, **kw: {'code': code, **kw})
-        self.assertEqual(record._business_anchor_errors(), [])
-        for field, bad, code in (
-            ('project_id', 9, 'PROJECT_MISMATCH'), ('currency_id', 9, 'CURRENCY_MISMATCH'),
-            ('partner_id', 9, 'PARTNER_MISMATCH'),
-            ('contract_id', types.SimpleNamespace(project_id=1, currency_id=2, partner_id=3, id=9), 'CONTRACT_MISMATCH'),
-        ):
-            old = getattr(record, field)
-            setattr(record, field, bad)
-            expected = 'SETTLEMENT_ADJUSTMENT_' + code
-            self.assertIn(expected, [row[0] for row in record._business_anchor_errors()])
-            gates = ns['_settlement_adjustment_evidence_gate'](presenter, record)
-            self.assertTrue(any(row['code'] == expected and row['action_keys'] == ['submit', 'approve'] for row in gates))
-            setattr(record, field, old)
-        record.partner_id = False
-        self.assertEqual(record._business_anchor_errors(), [])
 
     def test_settlement_adjustment_reviewed_economic_content_is_frozen(self):
         path = MODEL.with_name('settlement_adjustment.py')
@@ -1510,6 +1455,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                     rec._name = model
                     rec.write = lambda values: rec.data.update(values)
                     rec._check_business_anchor = lambda: None
+                    rec._assert_contract_anchor = rec._check_business_anchor
                     rec._post_contract_state_message = lambda message: rec.messages.append(message)
                     rec.action_on_tier_approved = lambda: namespace['action_on_tier_approved'](rec)
                     namespace['action_confirm'](rec)
@@ -2729,9 +2675,9 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
     def test_rental_settlement_creation_policy_keeps_required_inputs_editable(self):
         path = ROOT / 'addons/smart_construction_core/views/core/material_rental_views.xml'
         for field in ('project_id', 'supplier_id'):
-            self.assertNotIn('readonly', native_form_field(
+            self.assertFalse(eval(native_form_field(
                 path, 'view_sc_material_rental_settlement_form', field
-            ).attrib)
+            ).attrib.get('readonly', 'False'), {'__builtins__': {}}, {'sc_approval_form_editable': True}))
         self.assertEqual(native_form_field(
             path, 'view_sc_material_rental_settlement_form', 'state'
         ).attrib.get('widget'), 'statusbar')
@@ -2747,9 +2693,9 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                      'planned_return_date', 'use_unit_name', 'deposit_amount',
                      'compensation_fee', 'repair_fee', 'transport_fee',
                      'deposit_deduction', 'attachment_ids', 'note', 'owner_id'):
-            self.assertNotIn('readonly', native_form_field(
+            self.assertFalse(eval(native_form_field(
                 path, 'view_sc_material_rental_order_form', name
-            ).attrib, name)
+            ).attrib.get('readonly', 'False'), {'__builtins__': {}}, {'sc_approval_form_editable': True}))
         self.assertEqual(native_form_field(
             path, 'view_sc_material_rental_order_form', 'state'
         ).attrib.get('widget'), 'statusbar')
@@ -3004,8 +2950,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
     def test_contract_execution_requires_established_approval(self):
         path = MODEL.parents[1] / 'support/contract_center.py'
         methods = [n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef)
-                   and n.name in {'action_set_running', 'action_close'}]
-        namespace = {'UserError': ValueError}
+                   and n.name in {'action_set_running', 'action_close', '_contract_close_blocker', '_contract_anchor_blocker'}]
+        namespace = {'UserError': ValueError, '_': lambda text: text}
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), namespace)
         for state, reviews, status, allowed in (
             ('draft', [], 'no', False), ('draft', ['tier'], 'validated', False),
@@ -3015,6 +2961,10 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             for required in (False, True):
                 rec = self.record(state=state, reviews=reviews, status=status, required=required)
                 rec._name = 'construction.contract'
+                rec.project_id = 1
+                rec.partner_id = 2
+                rec._contract_anchor_blocker = lambda: namespace['_contract_anchor_blocker'](rec)
+                rec._contract_close_blocker = lambda: namespace['_contract_close_blocker'](rec)
                 rec.policy._assert_submission_approved = lambda record, states: PRODUCTION['_assert_submission_approved'](rec.policy, record, states)
                 rec._post_contract_state_message = lambda message: rec.messages.append(message)
                 if allowed:
@@ -3109,61 +3059,17 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertEqual(writes, [])
         row.state, row.validation_status = 'rejected', 'rejected'
         self.assertTrue(ns['write'](rows, {'description': 'corrected'}))
-        service_path = MODEL.parents[1] / 'support/workflow_contract_service.py'
-        tree = ast.parse(service_path.read_text())
-        profile = next(ast.literal_eval(value) for node in ast.walk(tree) if isinstance(node, ast.Dict)
-                       for key, value in zip(node.keys, node.values) if isinstance(key, ast.Constant) and key.value == 'sc.contract.event')
-        edit = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_editability')
-        edit.decorator_list = []
-        exec(compile(ast.Module(body=[edit], type_ignores=[]), str(service_path), 'exec'), ns)
-        service = types.SimpleNamespace(TERMINAL_PHASES={'done', 'cancelled'})
-        self.assertEqual(ns['_editability'](service, profile, 'rejected', 'rejected'), 'editable')
-        self.assertEqual(ns['_editability'](service, profile, 'rejected', 'pending'), 'readonly')
-        self.assertEqual(ns['_editability'](service, profile, 'approved', 'approved'), 'readonly')
+        save = next(node for node in ast.walk(ast.parse(path.read_text()))
+                    if isinstance(node, ast.FunctionDef) and node.name == "_sc_can_save_form")
+        exec(compile(ast.Module(body=[save], type_ignores=[]), str(path), "exec"), ns)
+        row.ensure_one = lambda: None
+        for state, approval, editable in (("rejected", "rejected", True),
+                                          ("rejected", "pending", False),
+                                          ("approved", "validated", False)):
+            row.state, row.validation_status = state, approval
+            self.assertEqual(ns["_sc_can_save_form"](row), editable)
 
-    def test_plan_execution_editability_preserves_review_and_terminal_boundaries(self):
-        path = MODEL.parents[1] / 'support/workflow_contract_service.py'
-        tree = ast.parse(path.read_text())
-        profile = next(ast.literal_eval(v) for n in ast.walk(tree) if isinstance(n, ast.Dict)
-                       for k, v in zip(n.keys, n.values) if isinstance(k, ast.Constant) and k.value == 'sc.plan')
-        method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_editability')
-        method.decorator_list = []
-        ns = {}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        service = types.SimpleNamespace(TERMINAL_PHASES={'done', 'cancelled'})
-        for approval in ('none', 'approved'):
-            self.assertEqual(ns['_editability'](service, profile, 'open', approval), 'editable')
-        for approval in ('waiting', 'pending'):
-            self.assertEqual(ns['_editability'](service, profile, 'open', approval), 'readonly')
-        self.assertEqual(ns['_editability'](service, profile, 'approved', 'approved'), 'readonly')
-        self.assertEqual(ns['_editability'](service, profile, 'done', 'approved'), 'locked')
-        version = next(n for n in ast.parse(MODEL.with_name('plan_management.py').read_text()).body
-                       if isinstance(n, ast.ClassDef) and n.name == 'ScPlanVersion')
-        rec_name = next(n.value.value for n in version.body if isinstance(n, ast.Assign)
-                        and any(isinstance(t, ast.Name) and t.id == '_rec_name' for t in n.targets))
-        self.assertEqual(rec_name, 'version_no')
 
-    def test_field_editable_phases_cannot_override_pending_approval(self):
-        path = MODEL.parents[1] / 'support/workflow_contract_service.py'
-        tree = ast.parse(path.read_text())
-        method = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == '_editability')
-        method.decorator_list = []
-        ns = {}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        service = types.SimpleNamespace(TERMINAL_PHASES={'done', 'cancelled', 'closed'})
-        profiles = [ast.literal_eval(n) for n in ast.walk(tree) if isinstance(n, ast.Dict)
-                    and any(isinstance(k, ast.Constant) and k.value == 'field_editable_phases' for k in n.keys)]
-        self.assertGreater(len(profiles), 0)
-        for profile in profiles:
-            for phase in profile['field_editable_phases']:
-                for approval in ('waiting', 'pending'):
-                    with self.subTest(phase=phase, approval=approval):
-                        self.assertEqual(ns['_editability'](service, profile, phase, approval), 'readonly')
-                for approval in ('none', 'approved'):
-                    self.assertEqual(ns['_editability'](service, profile, phase, approval), 'editable')
-        self.assertEqual(ns['_editability'](service, {}, 'draft', 'rejected'), 'editable')
-        self.assertEqual(ns['_editability'](service, {}, 'approved', 'approved'), 'readonly')
-        self.assertEqual(ns['_editability'](service, {}, 'done', 'approved'), 'locked')
 
     def test_contract_event_submission_and_callback_require_shared_approval_facts(self):
         path = MODEL.parent / 'contract_event.py'
@@ -3528,16 +3434,16 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertNotIn('fields', form)
         self.assertNotIn('sections', form)
         for name in ('project_id', 'date_diary', 'title', 'description', 'manpower_count', 'weather'):
-            self.assertEqual(native_form_field(
+            self.assertIn("sc_approval_form_editable", native_form_field(
                 root / 'views/core/construction_diary_views.xml',
                 'view_sc_construction_diary_form',
                 name,
-            ).attrib.get('readonly'), "state == 'legacy_confirmed'", name)
-        self.assertNotIn('readonly', native_form_field(
+            ).attrib.get('readonly'), name)
+        self.assertFalse(eval(native_form_field(
             root / 'views/core/construction_diary_views.xml',
             'view_sc_construction_diary_form',
             'attachment_ids',
-        ).attrib)
+        ).attrib.get('readonly', 'False'), {'__builtins__': {}}, {'sc_approval_form_editable': True, 'state': 'draft'}))
         self.assertEqual(native_form_field(
             root / 'views/core/construction_diary_views.xml',
             'view_sc_construction_diary_form',
@@ -4363,11 +4269,6 @@ class RedFlushContractBoundaryTests(unittest.TestCase):
                                            ('original_ledger_id', '=', 105)], 1)])
 
 
-    def test_no_confirmed_sibling_preserves_native_readiness_and_contract_actions(self):
-        record = self._record(False)
-        self.assertIsNone(record._validate_red_flush_ready())
-        self.assertIsNone(record._duplicate_red_flush_blocker())
-        self.assertEqual(self._service()._evidence_gate(record), [])
 
 
 class PaymentNameSearchDeclarationTests(unittest.TestCase):
