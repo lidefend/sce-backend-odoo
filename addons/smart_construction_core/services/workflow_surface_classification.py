@@ -15,21 +15,11 @@ PROFILE_SURFACE_KINDS = frozenset(
 BUSINESS_DOCUMENT_PROFILE_MODELS = frozenset(
     {
         "payment.request",
-        "sc.settlement.order",
         "sc.expense.claim",
         "construction.contract",
         "construction.contract.expense",
         "construction.contract.income",
-        "sc.payment.execution",
-        "sc.receipt.income",
-        "sc.invoice.registration",
-        "sc.self.funding.registration",
-        "sc.financing.loan",
-        "sc.treasury.reconciliation",
-        "sc.settlement.adjustment",
         "project.project",
-        "sc.material.rental.settlement",
-        "sc.output.invoice.adjustment",
     }
 )
 

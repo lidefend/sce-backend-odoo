@@ -143,19 +143,20 @@
             <field name="arch" type="xml">
                 <form string="发票税务办理">
                     <header>
-                        <button name="action_confirm" string="提交审批" type="object" class="btn-primary"
+                        <field name="sc_approval_form_editable" invisible="1"/>
+                        <button name="action_confirm" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="提交审批" type="object" class="btn-primary"
                                 invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <button name="validate_tier" string="审批通过" type="object" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="审批通过" type="object" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                         <button name="reject_tier" string="审批驳回" type="object"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
-                        <button name="action_register" string="已登记" type="object" class="btn-primary"
-                                invisible="state not in ('draft', 'confirmed')"/>
+                        <button name="action_register" groups="smart_construction_core.group_sc_cap_finance_manager" options="{'action_guidance': {'field': 'finish_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="已登记" type="object" class="btn-primary"
+                                invisible="state != 'confirmed'"/>
                         <button name="action_cancel" string="取消" type="object"
-                                invisible="state in ('cancel', 'legacy_confirmed')"/>
+                                invisible="state not in ('draft', 'confirmed') or source_origin == 'legacy' or validation_status in ('waiting', 'pending')"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar"
+                        <field name="state" readonly="1" widget="statusbar"
                                statusbar_visible="draft,confirmed,registered,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
@@ -164,27 +165,27 @@
                                 <field name="name" readonly="1"/>
                                 <field name="source_origin" invisible="1"/>
                                 <field name="invoice_flow_label" readonly="1"/>
-                                <field name="source_kind" readonly="state == 'legacy_confirmed'"/>
-                                <field name="direction" readonly="state == 'legacy_confirmed'"/>
+                                <field name="source_kind" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                <field name="direction" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                 <field name="document_no" readonly="state == 'legacy_confirmed'"/>
                                 <field name="document_date" required="1" readonly="state == 'legacy_confirmed'"/>
                                 <field name="application_date" readonly="state == 'legacy_confirmed'"/>
                             </group>
                             <group name="invoice_project" data-sc-anchor="invoice_project" string="项目与往来单位">
-                                <field name="project_id" readonly="state == 'legacy_confirmed'"/>
+                                <field name="project_id" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                 <field name="company_id" readonly="1"/>
                                 <field name="operation_strategy" readonly="1"/>
-                                <field name="partner_id"/>
+                                <field name="partner_id" readonly="not sc_approval_form_editable"/>
                                 <field name="legacy_partner_name" readonly="1" invisible="source_origin != 'legacy'" groups="smart_construction_core.group_sc_cap_config_admin"/>
-                                <field name="contract_id"/>
-                                <field name="settlement_id"/>
+                                <field name="contract_id" readonly="not sc_approval_form_editable"/>
+                                <field name="settlement_id" readonly="not sc_approval_form_editable"/>
                             </group>
                         </group>
                         <group name="invoice_tax_details" data-sc-anchor="invoice_tax_details" string="发票与税务信息">
                             <field name="invoice_state" readonly="state == 'legacy_confirmed'"/>
-                            <field name="invoice_date" readonly="state == 'legacy_confirmed'"/>
+                            <field name="invoice_date" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             <field name="recognition_date" readonly="state == 'legacy_confirmed'"/>
-                            <field name="invoice_no" readonly="state == 'legacy_confirmed'"/>
+                            <field name="invoice_no" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             <field name="invoice_code" readonly="state == 'legacy_confirmed'"/>
                             <field name="invoice_type" readonly="state == 'legacy_confirmed'"/>
                             <field name="tax_rate" readonly="state == 'legacy_confirmed'"/>
@@ -194,21 +195,21 @@
                             <field name="invoice_issue_company" readonly="state == 'legacy_confirmed'"/>
                             <field name="actual_invoice_issue_company" readonly="state == 'legacy_confirmed'"/>
                             <field name="invoice_provider_name" readonly="state == 'legacy_confirmed'"/>
-                            <field name="invoice_content" readonly="state == 'legacy_confirmed'"/>
+                            <field name="invoice_content" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             <field name="cost_category_name" readonly="state == 'legacy_confirmed'"/>
                             <field name="invoice_count" readonly="state == 'legacy_confirmed'"/>
                         </group>
                         <group name="invoice_prepaid_tax" data-sc-anchor="invoice_prepaid_tax" string="预缴税信息" invisible="source_kind != 'prepaid_tax' and direction != 'prepaid'">
                             <field name="tax_type" readonly="state == 'legacy_confirmed'"/>
                             <field name="prepaid_tax_date" readonly="state == 'legacy_confirmed'"/>
-                            <field name="tax_certificate_no" readonly="state == 'legacy_confirmed'"/>
+                            <field name="tax_certificate_no" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                         </group>
                         <group name="invoice_amount" data-sc-anchor="invoice_amount" string="发票金额与税额">
-                            <field name="amount_no_tax" readonly="state == 'legacy_confirmed'"/>
-                            <field name="tax_amount" readonly="state == 'legacy_confirmed'"/>
-                            <field name="amount_total" readonly="state == 'legacy_confirmed'"/>
+                            <field name="amount_no_tax" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="tax_amount" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                            <field name="amount_total" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             <field name="actual_invoice_amount" readonly="state == 'legacy_confirmed'"/>
-                            <field name="surcharge_amount" readonly="state == 'legacy_confirmed'"/>
+                            <field name="surcharge_amount" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                             <field name="related_receipt_amount" readonly="state == 'legacy_confirmed'"/>
                             <field name="contract_amount" readonly="state == 'legacy_confirmed'"/>
                             <field name="currency_id" invisible="1"/>
@@ -231,8 +232,8 @@
                                  stored derived copies (note_display, invoice_attachment_text)
                                  keep their model fields, list columns and API consumers, but are
                                  not projected into the form body a second time. -->
-                            <field name="note"/>
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="note" readonly="not sc_approval_form_editable"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                         </group>
                         <notebook>
                             <page string="红冲关联" invisible="not red_flush_adjustment_id and not red_flush_origin_invoice_no">

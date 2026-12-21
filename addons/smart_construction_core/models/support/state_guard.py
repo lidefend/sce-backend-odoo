@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 
 def raise_guard(code, obj, action, reasons=None, hints=None):
@@ -23,3 +23,17 @@ def raise_guard(code, obj, action, reasons=None, hints=None):
     error = UserError("\n".join(lines))
     error.sc_guard_details = {"code": code, "reasons": tuple(reasons), "hints": tuple(hints)}
     raise error
+
+
+def readiness_blocker(check, fallback_code):
+    """Read the first failure from a pure business validator."""
+    try:
+        check()
+    except AccessError:
+        raise
+    except UserError as exc:
+        details = getattr(exc, "sc_guard_details", {})
+        reasons = details.get("reasons") or ()
+        return {"reason_code": details.get("code") or fallback_code,
+                "message": reasons[0] if reasons else str(exc)}
+    return None

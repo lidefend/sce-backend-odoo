@@ -2,11 +2,12 @@
 import logging
 
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
 from psycopg2.errors import UniqueViolation
 
-from ..support.state_guard import raise_guard
+from ..support.state_guard import readiness_blocker, raise_guard
 
 
 _logger = logging.getLogger(__name__)
@@ -19,8 +20,28 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScPaymentExecution(models.Model):
     _name = "sc.payment.execution"
     _description = "付款执行"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.company.contractor.responsibility.context.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.company.contractor.responsibility.context.mixin"]
     _order = "date_payment desc, id desc"
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state in ('paid',) or super()._sc_can_save_form()
+
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "source_origin", "project_id", "company_id", "payment_request_id", "contract_id", "partner_id", "paid_amount", "currency_id", "payment_account_name", "payment_bank_name", "payment_account_no", "bank_account", "receipt_account_name", "receipt_bank_name", "receipt_account_no"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "confirmed"):
+                blocker = readiness_blocker(record._check_business_anchor_or_raise, "PAYMENT_EXECUTION_NOT_READY")
+            record.submit_action_guidance = blocking_action_guidance("action_confirm", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            record.finish_action_guidance = blocking_action_guidance("action_paid", blocker)
 
     def _message_post_non_blocking(self, body):
         for record in self:

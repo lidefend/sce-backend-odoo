@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
+from ..support.state_guard import readiness_blocker, raise_guard
 from odoo.exceptions import AccessError, UserError
 from odoo.tools.float_utils import float_compare
 
@@ -10,8 +12,23 @@ _INVOICE_STATE_TOKEN = object()
 class ScInvoiceRegistration(models.Model):
     _name = "sc.invoice.registration"
     _description = "发票登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "invoice_date desc, id desc"
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "project_id", "invoice_date", "amount_total", "tax_amount", "surcharge_amount", "source_kind", "direction", "tax_certificate_no", "invoice_no", "contract_id", "settlement_id", "partner_id"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "confirmed"):
+                blocker = readiness_blocker(record._check_business_anchor, "INVOICE_REGISTRATION_NOT_READY")
+            record.submit_action_guidance = blocking_action_guidance("action_confirm", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            record.finish_action_guidance = blocking_action_guidance("action_register", blocker)
 
     name = fields.Char(string="登记单号", required=True, default="新建", copy=False)
     source_origin = fields.Selection(
@@ -631,7 +648,7 @@ class ScInvoiceRegistration(models.Model):
                 if not rec.tax_certificate_no:
                     raise UserError(_("预缴税登记必须填写完税凭证号码。"))
             elif not rec.invoice_no:
-                raise UserError(_("发票登记必须填写发票号码。"))
+                raise_guard("INVOICE_REGISTRATION_MISSING_INVOICE_NO", rec.display_name, _("办理发票登记"), reasons=[_("发票登记必须填写发票号码。")])
             if rec.contract_id:
                 if rec.contract_id.project_id != rec.project_id:
                     raise UserError(_("发票登记合同必须属于当前项目。"))

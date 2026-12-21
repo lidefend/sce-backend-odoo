@@ -2,10 +2,11 @@
 import logging
 
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
 
-from ..support.state_guard import raise_guard
+from ..support.state_guard import readiness_blocker, raise_guard
 
 _logger = logging.getLogger(__name__)
 _RECEIPT_FACT_AUTHORITY_TOKEN = object()
@@ -14,8 +15,23 @@ _RECEIPT_FACT_AUTHORITY_TOKEN = object()
 class ScReceiptIncome(models.Model):
     _name = "sc.receipt.income"
     _description = "收款与收入登记"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.company.contractor.responsibility.context.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin", "sc.company.contractor.responsibility.context.mixin"]
     _order = "date_receipt desc, id desc"
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "source_origin", "project_id", "company_id", "payment_request_id", "contract_id", "partner_id", "amount"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "confirmed"):
+                blocker = readiness_blocker(lambda: record._check_business_anchor_or_raise(log_advisory=False), "RECEIPT_INCOME_NOT_READY")
+            record.submit_action_guidance = blocking_action_guidance("action_confirm", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            record.finish_action_guidance = blocking_action_guidance("action_received", blocker)
 
     name = fields.Char(string="单据号", required=True, default="新建", copy=False)
     source_origin = fields.Selection(
@@ -535,7 +551,7 @@ class ScReceiptIncome(models.Model):
                 "action_cancel",
             )
 
-    def _check_business_anchor_or_raise(self):
+    def _check_business_anchor_or_raise(self, *, log_advisory=True):
         for rec in self:
             if rec.source_origin == "legacy":
                 continue
@@ -580,7 +596,7 @@ class ScReceiptIncome(models.Model):
             # to logged advisory — spec tests confirm receipts without account
             # details (the account snapshot arrives with the payment request).
             receiving_account = rec.receiving_account_no or rec.receiving_account or rec.receiving_account_name
-            if not receiving_account:
+            if log_advisory and not receiving_account:
                 _logger.warning(
                     "sc.receipt.income %s confirmed without receiving account info",
                     rec.display_name,

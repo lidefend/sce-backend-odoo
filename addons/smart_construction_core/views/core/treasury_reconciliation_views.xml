@@ -58,19 +58,21 @@
             <field name="arch" type="xml">
                 <form string="资金对账">
                     <header>
-                        <button name="action_confirm" string="提交审批" type="object" class="btn-primary"
+                        <field name="sc_approval_form_editable" invisible="1"/>
+                        <button name="action_confirm" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="提交审批" type="object" class="btn-primary"
                                 invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-                        <button name="validate_tier" string="审批通过" type="object" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="审批通过" type="object" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                         <button name="reject_tier" string="审批驳回" type="object"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
-                        <button name="action_reconcile" string="对账完成" type="object" class="btn-primary"
+                        <button name="action_reconcile" options="{'action_guidance': {'field': 'finish_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="对账完成" type="object" class="btn-primary"
                                 invisible="state != 'confirmed'"/>
                         <button name="action_cancel" string="取消" type="object"
-                                invisible="state in ('cancel', 'legacy_confirmed')"/>
+                                invisible="state not in ('draft', 'confirmed') or source_origin == 'legacy'"/>
+                        <field name="source_origin" invisible="1"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar"
+                        <field name="state" readonly="1" widget="statusbar"
                                statusbar_visible="draft,confirmed,reconciled,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
@@ -81,7 +83,7 @@
                                 <field name="document_no" readonly="state == 'legacy_confirmed'"/>
                             </group>
                             <group>
-                                <field name="project_id" readonly="state == 'legacy_confirmed'"/>
+                                <field name="project_id" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
                                 <field name="operation_strategy" readonly="1"/>
                                 <field name="account_name" readonly="state == 'legacy_confirmed'"/>
                                 <field name="bank_account_no" readonly="state == 'legacy_confirmed'"/>
@@ -98,11 +100,11 @@
                         </group>
                         <group string="资金确认">
                             <field name="confirmation_amount" readonly="state == 'legacy_confirmed'"/>
-                            <field name="treasury_ledger_id"/>
+                            <field name="treasury_ledger_id" readonly="not sc_approval_form_editable"/>
                         </group>
                         <group>
-                            <field name="note"/>
-                            <field name="attachment_ids" widget="many2many_binary"/>
+                            <field name="note" readonly="not sc_approval_form_editable"/>
+                            <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                             <field name="active"/>
                         </group>
                     </sheet>

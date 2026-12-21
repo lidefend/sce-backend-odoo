@@ -623,12 +623,9 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         )
         settlement._write_lifecycle("submit")
 
-        contract = self.service.describe_record(settlement)
-
-        self.assertEqual(contract["rawState"], "submit")
-        self.assertEqual(contract["businessPhase"], "under_review")
-        self.assertIn(contract["approvalPhase"], {"waiting", "pending", "approved", "none"})
-        self.assertEqual(contract["editability"], "readonly")
+        self.assertEqual(settlement.state, "submit")
+        self.assertFalse(settlement._sc_can_save_form())
+        self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(settlement._name))
 
     def test_settlement_missing_lines_disables_submit(self):
         settlement = self.env["sc.settlement.order"].create(
@@ -638,12 +635,13 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(settlement)
-        submit = self._action(contract, "submit")
-
-        self.assertIn("SETTLEMENT_MISSING_LINES", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
-        self.assertEqual(submit["reason_code"], "SETTLEMENT_MISSING_LINES")
+        guidance = settlement.submit_action_guidance
+        self.assertEqual(settlement.state, "draft")
+        self.assertEqual(guidance["method"], "action_submit")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "SETTLEMENT_MISSING_LINES")
+        with self.assertRaises(UserError):
+            settlement.action_submit()
 
     def test_settlement_invalid_line_gate_matches_backend_submit_guard(self):
         settlement = self.env["sc.settlement.order"].create(
@@ -658,11 +656,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(settlement)
-        submit = self._action(contract, "submit")
-
-        self.assertIn("SETTLEMENT_INVALID_LINE_QTY", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
+        guidance = settlement.submit_action_guidance
+        self.assertEqual(settlement.state, "draft")
+        self.assertEqual(guidance["method"], "action_submit")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "SETTLEMENT_INVALID_LINE_QTY")
         with self.assertRaises(UserError):
             settlement.action_submit()
 
@@ -884,13 +882,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(execution)
-        submit = self._action(contract, "submit")
-
-        self.assertEqual(contract["rawState"], "draft")
-        self.assertEqual(contract["businessPhase"], "draft")
-        self.assertIn("PAYMENT_EXECUTION_MISSING_REQUEST", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
+        guidance = execution.submit_action_guidance
+        self.assertEqual(execution.state, "draft")
+        self.assertEqual(guidance["method"], "action_confirm")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "PAYMENT_EXECUTION_MISSING_REQUEST")
         with self.assertRaises(UserError):
             execution.action_confirm()
 
@@ -906,11 +902,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         ), "paid")
 
-        contract = self.service.describe_record(execution)
-
-        self.assertEqual(contract["businessPhase"], "done")
-        self.assertEqual(contract["editability"], "editable")
-        self.assertIn("reverse_payment", {row["key"] for row in contract["availableActions"]})
+        self.assertEqual(execution.state, "paid")
+        self.assertTrue(execution._sc_can_save_form())
+        view = self.env.ref("smart_construction_core.view_sc_payment_execution_form")
+        buttons = ProductCapabilityContractFacts._native_buttons(view, record=execution)
+        self.assertIn("action_reverse_payment", {button["name"] for button in buttons})
 
     def test_receipt_income_missing_request_disables_submit_and_backend_blocks_confirm(self):
         receipt_contract = self.env["construction.contract"].create(
@@ -932,13 +928,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(receipt)
-        submit = self._action(contract, "submit")
-
-        self.assertEqual(contract["rawState"], "draft")
-        self.assertEqual(contract["businessPhase"], "draft")
-        self.assertIn("RECEIPT_INCOME_MISSING_REQUEST", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
+        guidance = receipt.submit_action_guidance
+        self.assertEqual(receipt.state, "draft")
+        self.assertEqual(guidance["method"], "action_confirm")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "RECEIPT_INCOME_MISSING_REQUEST")
         with self.assertRaises(UserError):
             receipt.action_confirm()
 
@@ -952,13 +946,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(invoice)
-        submit = self._action(contract, "submit")
-
-        self.assertEqual(contract["rawState"], "draft")
-        self.assertEqual(contract["businessPhase"], "draft")
-        self.assertIn("INVOICE_REGISTRATION_MISSING_INVOICE_NO", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
+        guidance = invoice.submit_action_guidance
+        self.assertEqual(invoice.state, "draft")
+        self.assertEqual(guidance["method"], "action_confirm")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "INVOICE_REGISTRATION_MISSING_INVOICE_NO")
         with self.assertRaises(UserError):
             invoice.action_confirm()
 
@@ -973,13 +965,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(funding)
-        submit = self._action(contract, "submit")
-
-        self.assertEqual(contract["rawState"], "draft")
-        self.assertEqual(contract["businessPhase"], "draft")
-        self.assertIn("SELF_FUNDING_ATTACHMENT_REQUIRED", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
+        guidance = funding.submit_action_guidance
+        self.assertEqual(funding.state, "draft")
+        self.assertEqual(guidance["method"], "action_confirm")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "SELF_FUNDING_ATTACHMENT_REQUIRED")
         with self.assertRaises(UserError):
             funding.action_confirm()
 
@@ -991,13 +981,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(loan)
-        submit = self._action(contract, "submit")
-
-        self.assertEqual(contract["rawState"], "draft")
-        self.assertEqual(contract["businessPhase"], "draft")
-        self.assertIn("FINANCING_LOAN_MISSING_PARTNER", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
+        guidance = loan.submit_action_guidance
+        self.assertEqual(loan.state, "draft")
+        self.assertEqual(guidance["method"], "action_confirm")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "FINANCING_LOAN_MISSING_PARTNER")
         with self.assertRaises(UserError):
             loan.action_confirm()
 
@@ -1009,13 +997,11 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             }
         )
 
-        contract = self.service.describe_record(reconciliation)
-        submit = self._action(contract, "submit")
-
-        self.assertEqual(contract["rawState"], "draft")
-        self.assertEqual(contract["businessPhase"], "draft")
-        self.assertIn("TREASURY_RECONCILIATION_MISSING_LEDGER", {row["reasonCode"] for row in contract["evidenceGate"]})
-        self.assertFalse(submit["enabled"])
+        guidance = reconciliation.submit_action_guidance
+        self.assertEqual(reconciliation.state, "draft")
+        self.assertEqual(guidance["method"], "action_confirm")
+        self.assertTrue(guidance["blocking"])
+        self.assertEqual(guidance["reason_code"], "TREASURY_RECONCILIATION_MISSING_LEDGER")
         with self.assertRaises(UserError):
             reconciliation.action_confirm()
 

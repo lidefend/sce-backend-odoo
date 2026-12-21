@@ -9,6 +9,18 @@ def _gap(path):
     raise FormConfigurationError('NATIVE_ACTION_GUIDANCE_INVALID', path)
 
 
+def blocking_action_guidance(method, blocker):
+    """Adapt a model's readiness blocker to the existing action-guidance field."""
+    return {
+        "method": method,
+        "blocking": bool(blocker),
+        "requires_confirmation": False,
+        "message": str(blocker["message"]) if blocker else "",
+        "reason_code": str(blocker["reason_code"]) if blocker else "",
+        "severity": "error" if blocker else "none",
+    }
+
+
 def declared_fact(action):
     presentation = action.get('presentation') or {}
     if 'action_guidance' not in presentation:

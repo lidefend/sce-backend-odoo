@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
+from ..support.state_guard import readiness_blocker
 from odoo.exceptions import UserError
 
 
@@ -9,8 +11,21 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScSettlementAdjustment(models.Model):
     _name = "sc.settlement.adjustment"
     _description = "结算调整"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "date_adjustment desc, id desc"
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "item_name", "amount", "settlement_id", "contract_id", "project_id", "partner_id", "currency_id"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "confirmed"):
+                blocker = record._adjustment_readiness_blocker()
+            record.submit_action_guidance = blocking_action_guidance("action_confirm", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
 
     name = fields.Char(string="调整单号", required=True, default="新建", copy=False)
     source_origin = fields.Selection(
@@ -173,6 +188,13 @@ class ScSettlementAdjustment(models.Model):
         if self.settlement_id and self.contract_id and self.contract_id != self.settlement_id.contract_id:
             errors.append(("SETTLEMENT_ADJUSTMENT_CONTRACT_MISMATCH", _("结算调整合同必须与来源结算单合同一致。")))
         return errors
+
+    def _adjustment_readiness_blocker(self):
+        errors = self._business_anchor_errors()
+        if errors:
+            code, message = errors[0]
+            return {"reason_code": code, "message": message}
+        return None
 
     def _check_business_anchor(self):
         for rec in self:

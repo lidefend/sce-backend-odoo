@@ -210,78 +210,70 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         ):
             self.assertEqual(self._native_approval_buttons(model, state), methods)
 
-    def test_rental_payment_gap_is_visible_and_blocks_only_payment(self):
-        tree = ast.parse(DEFAULT_SERVICE.read_text())
-        methods = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in {'_evidence_gate', '_gate'}]
+    def _rental_action_guidance(self):
+        model_path = DEFAULT_SERVICE.parents[1] / "core/material_rental.py"
+        guidance_path = DEFAULT_SERVICE.parents[3] / "smart_core/core/action_guidance.py"
+        names = {"_compute_payment_action_guidance", "_payment_cancellation_blocker",
+                 "_payment_confirmation_blocker", "blocking_action_guidance"}
+        methods = [node for path in (model_path, guidance_path) for node in ast.walk(ast.parse(path.read_text()))
+                   if isinstance(node, ast.FunctionDef) and node.name in names]
         for method in methods:
             method.decorator_list = []
-        ns = {}
-        exec(compile(ast.fix_missing_locations(ast.Module(body=methods, type_ignores=[])), str(DEFAULT_SERVICE), 'exec'), ns)
-        path = DEFAULT_SERVICE.parents[1] / 'core/material_rental.py'
-        method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_payment_confirmation_blocker')
-        ns['_'] = lambda text: text
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
-        record = SimpleNamespace(_name='sc.material.rental.settlement', state='confirmed')
-        record.ensure_one = lambda: None
-        record.sudo = lambda: record
-        record.with_context = lambda **values: record
-        record.payment_request_ids = []
-        record._payment_cancellation_blocker = lambda: None
-        record._payment_confirmation_blocker = lambda: ns['_payment_confirmation_blocker'](record)
-        service = SimpleNamespace()
-        service._gate = lambda *args, **kw: ns['_gate'](service, *args, **kw)
-        gates = ns['_evidence_gate'](service, record)
-        rows = self._general_contract_actions('confirmed', model=record._name, evidence_gate=gates)
-        payment = next(row for row in rows if row['method'] == 'action_paid')
-        self.assertFalse(payment['enabled'])
-        self.assertEqual(payment['reason_code'], 'RENTAL_PAYMENT_ATTRIBUTION_MISSING')
-        self.assertTrue(payment['blocked_message'])
-        self.assertTrue(next(row for row in rows if row['method'] == 'action_cancel')['enabled'])
-        record.state = 'approved'
-        self.assertEqual(ns['_evidence_gate'](service, record), [])
+        env = {"_": lambda text: text}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(model_path), "exec"), env)
+        return env
 
-    def test_rental_cancellation_contract_uses_the_execution_predicate(self):
-        tree = ast.parse(DEFAULT_SERVICE.read_text())
-        methods = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in {'_evidence_gate', '_gate'}]
-        path = DEFAULT_SERVICE.parents[1] / 'core/material_rental.py'
-        methods.append(next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_payment_cancellation_blocker'))
-        for method in methods: method.decorator_list = []
-        ns = {'_': lambda text: text}
-        exec(compile(ast.fix_missing_locations(ast.Module(body=methods, type_ignores=[])), str(path), 'exec'), ns)
-        class Rows(list):
-            def filtered(self, predicate): return Rows(filter(predicate, self))
-            def mapped(self, name): return Rows(child for row in self for child in getattr(row, name))
-        record = SimpleNamespace(_name='sc.material.rental.settlement', state='confirmed', ensure_one=lambda: None, _payment_confirmation_blocker=lambda: None)
+    def test_rental_payment_guidance_uses_the_execution_predicate(self):
+        methods = self._rental_action_guidance()
+        record = SimpleNamespace(state="confirmed", ensure_one=lambda: None, payment_request_ids=[])
         record.sudo = lambda: record
         record.with_context = lambda **values: record
-        record._payment_cancellation_blocker = lambda: ns['_payment_cancellation_blocker'](record)
-        service = SimpleNamespace()
-        service._gate = lambda *args, **kw: ns['_gate'](service, *args, **kw)
-        for state, ledger_state, reason in [('approved', None, 'RENTAL_PAYMENT_OBLIGATIONS_ACTIVE'), ('cancel', 'posted', 'RENTAL_PAYMENT_FACTS_ACTIVE'), ('cancel', 'reversed', ''), ('draft', None, '')]:
-            record.payment_request_ids = Rows([SimpleNamespace(state=state, ledger_line_ids=Rows([SimpleNamespace(state=ledger_state)]) if ledger_state else Rows())])
-            blocker = record._payment_cancellation_blocker()
-            if reason:
-                self.assertEqual(blocker['reason_code'], reason)
-            else:
-                self.assertIsNone(blocker)
-            gates = ns['_evidence_gate'](service, record)
-            self.assertEqual(bool([gate for gate in gates if gate['blocking'] and 'cancel' in gate['actionKeys']]), bool(reason))
-            rows = self._general_contract_actions('confirmed', model=record._name, evidence_gate=gates)
-            cancel = next(row for row in rows if row['method'] == 'action_cancel')
-            self.assertEqual(cancel['enabled'], not bool(reason))
-            self.assertEqual(cancel['reason_code'], reason or 'OK')
-            self.assertEqual(bool(cancel['blocked_message']), bool(reason))
-            self.assertTrue(next(row for row in rows if row['method'] == 'action_paid')['enabled'])
+        record._payment_cancellation_blocker = lambda: None
+        record._payment_confirmation_blocker = lambda: methods["_payment_confirmation_blocker"](record)
+        methods["_compute_payment_action_guidance"]([record])
+        self.assertTrue(record.paid_action_guidance["blocking"])
+        self.assertEqual(record.paid_action_guidance["reason_code"], "RENTAL_PAYMENT_ATTRIBUTION_MISSING")
+        self.assertTrue(record.paid_action_guidance["message"])
+        self.assertFalse(record.cancel_action_guidance["blocking"])
+        record.state = "approved"
+        methods["_compute_payment_action_guidance"]([record])
+        self.assertFalse(record.paid_action_guidance["blocking"])
+
+    def test_rental_cancellation_guidance_preserves_financial_obligations(self):
+        methods = self._rental_action_guidance()
+
+        class Rows(list):
+            def filtered(self, predicate):
+                return Rows(filter(predicate, self))
+
+            def mapped(self, name):
+                return Rows(child for row in self for child in getattr(row, name))
+
+        record = SimpleNamespace(state="confirmed", ensure_one=lambda: None, _payment_confirmation_blocker=lambda: None)
+        record.sudo = lambda: record
+        record.with_context = lambda **values: record
+        record._payment_cancellation_blocker = lambda: methods["_payment_cancellation_blocker"](record)
+        for state, ledger_state, reason in (
+            ("approved", None, "RENTAL_PAYMENT_OBLIGATIONS_ACTIVE"),
+            ("cancel", "posted", "RENTAL_PAYMENT_FACTS_ACTIVE"),
+            ("cancel", "reversed", ""), ("draft", None, ""),
+        ):
+            ledger = Rows([SimpleNamespace(state=ledger_state)]) if ledger_state else Rows()
+            record.payment_request_ids = Rows([SimpleNamespace(state=state, ledger_line_ids=ledger)])
+            methods["_compute_payment_action_guidance"]([record])
+            self.assertEqual(record.cancel_action_guidance["blocking"], bool(reason))
+            self.assertEqual(record.cancel_action_guidance["reason_code"], reason)
+            self.assertEqual(bool(record.cancel_action_guidance["message"]), bool(reason))
+            self.assertFalse(record.paid_action_guidance["blocking"])
 
     def test_rental_settlement_review_and_confirmation_are_distinct(self):
-        model = 'sc.material.rental.settlement'
+        model = "sc.material.rental.settlement"
         for reviewer in (False, True):
-            rows = self._native_approval_buttons(model, 'submitted', 'pending', reviewer)
-            self.assertEqual(rows, {'validate_tier', 'reject_tier', 'action_cancel'} if reviewer else {'action_cancel'})
-        rows = self._general_contract_actions('approved', model=model)
-        self.assertEqual({row['method'] for row in rows}, {'action_confirm', 'action_cancel'})
-        self.assertEqual(next(row for row in rows if row['method'] == 'action_confirm')['action_semantics']['purpose'], 'complete')
-        self.assertFalse(any(row['method'] == 'action_paid' for row in rows))
+            methods = self._native_approval_buttons(model, "submitted", "pending", reviewer)
+            expected = {"action_cancel", "validate_tier", "reject_tier"} if reviewer else {"action_cancel"}
+            self.assertEqual(methods, expected)
+        self.assertEqual(self._native_approval_buttons(model, "approved"), {"action_confirm", "action_cancel"})
+        self.assertEqual(self._native_approval_buttons(model, "confirmed"), {"action_paid", "action_cancel"})
 
     def test_labor_execution_family_uses_native_confirmation(self):
         for model in ("sc.attendance.checkin", "sc.labor.usage", "sc.labor.settlement"):
@@ -569,20 +561,12 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             self.assertEqual("action_start" in methods, state == "confirmed")
 
     def test_red_flush_confirmation_requires_approved_state(self):
-        profile = load_profiles()["sc.output.invoice.adjustment"]
-        submit_states = {
-            state for state, keys in profile["state_actions"].items() if "submit" in keys
-        }
+        model = "sc.output.invoice.adjustment"
         for state in ("draft", "submitted", "approved", "rejected", "confirmed", "cancel", "unknown"):
-            actions = self._general_contract_actions(state, model="sc.output.invoice.adjustment")
-            methods = {action["method"] for action in actions}
-            # 提交是统一入口；办理动作只在审批通过后开放。
-            self.assertEqual("action_submit" in methods, state in submit_states)
+            methods = self._native_approval_buttons(model, state)
+            self.assertEqual("action_submit" in methods, state in ("draft", "submitted", "rejected"))
             self.assertEqual("action_confirm" in methods, state == "approved")
             self.assertEqual("action_cancel" in methods, state in ("draft", "rejected", "approved"))
-            for action in actions:
-                if action["method"] == "action_confirm":
-                    self.assertEqual(action["action_semantics"]["purpose"], "complete")
 
     def test_tender_guarantee_confirmed_cash_has_no_cancel_or_reset(self):
         model = "tender.guarantee"
@@ -643,7 +627,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 buttons = {button.get('name'): button for button in form.findall('.//header/button')}
                 self.assertNotIn('action_approve', buttons)
                 for action in ('approve', 'reject'):
-                    method = profiles[model]['method_by_action'][action]
+                    method = {"approve": "validate_tier", "reject": "reject_tier"}[action]
                     self.assertIn(method, buttons)
                     self.assertIn('can_review', buttons[method].get('invisible', ''))
                     self.assertIn('validation_status', buttons[method].get('invisible', ''))
@@ -657,8 +641,8 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             ('treasury_reconciliation', 'sc.treasury.reconciliation', 'action_reconcile'),
         ):
             for state in ('draft', 'confirmed'):
-                actions = self._general_contract_actions(state, model=model)
-                self.assertEqual(method in [action['method'] for action in actions], state == 'confirmed')
+                actions = self._native_approval_buttons(model, state, methods={method})
+                self.assertEqual(method in actions, state == 'confirmed')
             tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core' / (filename + '_views.xml'))
             buttons = tree.findall(".//button[@name='%s']" % method)
             self.assertTrue(buttons)
@@ -685,12 +669,8 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         }
         for state, methods in expected.items():
             with self.subTest(state=state):
-                actions = self._general_contract_actions(state, model='sc.payment.execution')
-                self.assertEqual({action['method'] for action in actions}, methods)
-                if state == 'paid':
-                    self.assertEqual(actions[0]['label'], '撤销付款')
-                    self.assertEqual(actions[0]['target'], {'model': 'sc.payment.execution', 'id': 23, 'method': 'action_reverse_payment'})
-                    self.assertEqual(actions[0]['action_semantics']['purpose'], 'cancel_record')
+                actions = self._native_approval_buttons("sc.payment.execution", state)
+                self.assertEqual(actions, methods)
         tree = ET.parse(DEFAULT_SERVICE.parents[2] / 'views/core/payment_execution_views.xml')
         for method, state in [('action_paid', 'confirmed'), ('action_reverse_payment', 'paid')]:
             buttons = tree.findall(".//button[@name='%s']" % method)

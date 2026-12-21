@@ -87,15 +87,16 @@
             <field name="arch" type="xml">
                 <form string="合同结算办理">
                     <header>
-                        <button name="action_submit" type="object" string="提交审批" class="btn-primary" invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"
+                        <field name="sc_approval_form_editable" invisible="1"/>
+                        <button name="action_submit" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="提交审批" class="btn-primary" invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"
                                 groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_settlement_user"/>
-                        <button name="validate_tier" type="object" string="审批通过" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="审批通过" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <button name="reject_tier" type="object" string="审批驳回"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
-                        <button name="action_done" type="object" string="完成" invisible="state not in ['approve']"
+                        <button name="action_done" options="{'action_guidance': {'field': 'finish_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="完成" invisible="state not in ['approve']"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <button name="action_sync_cost_ledger" type="object" string="同步成本归集" class="btn-secondary"
                                 invisible="settlement_type != 'out' or state not in ['approve', 'done']"
@@ -104,7 +105,7 @@
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar" statusbar_visible="draft,submit,approve,done,cancel"/>
+                        <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,submit,approve,done,cancel"/>
                     </header>
                     <sheet>
                         <field name="currency_id" required="1" invisible="1"/>
@@ -115,12 +116,12 @@
                                data-sc-form-structure-group="business_object">
                             <group>
                                     <field name="project_id" options="{'no_create': True}" required="1"
-                                           readonly="state in ['approve', 'done', 'cancel']"/>
+                                           readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="contract_source_kind" readonly="1"/>
                                     <field name="contract_id"
                                            domain="[('project_id','=',project_id),('company_id','=',company_id)]"
                                            invisible="contract_source_kind == 'general_contract'"
-                                           readonly="state in ['approve', 'done', 'cancel']"/>
+                                           readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="general_contract_id"
                                            domain="[('company_id','=',company_id),'|',('project_id','=',False),('project_id','=',project_id)]"
                                            options="{'no_create': True}"
@@ -131,7 +132,7 @@
                             </group>
                             <group>
                                     <field name="partner_id" options="{'no_create_edit': True}" required="1"
-                                           readonly="state in ['approve', 'done', 'cancel']"/>
+                                           readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="settlement_unit_id" options="{'no_create_edit': True}" invisible="1"/>
                                     <field name="operation_strategy" readonly="1"/>
                                     <field name="company_id" readonly="1"/>
@@ -149,7 +150,7 @@
                             </group>
                             <group>
                                     <field name="document_date" readonly="state in ['approve', 'done', 'cancel']"/>
-                                    <field name="date_settlement" readonly="state in ['approve', 'done', 'cancel']"/>
+                                    <field name="date_settlement" readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                                     <field name="settlement_period_start" readonly="1"/>
                                     <field name="settlement_period_end" readonly="1"/>
                                     <field name="planned_settlement_date" readonly="state in ['approve', 'done', 'cancel']"/>
@@ -174,7 +175,7 @@
                                     <field name="contract_id"
                                            domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
                                            options="{'no_create': True}"
-                                           invisible="parent.contract_source_kind == 'general_contract'"/>
+                                           invisible="parent.contract_source_kind == 'general_contract'" readonly="not parent.sc_approval_form_editable"/>
                                     <field name="general_contract_id"
                                            options="{'no_create': True}"
                                            invisible="parent.contract_source_kind != 'general_contract'"/>
@@ -189,7 +190,7 @@
                                         <field name="contract_id"
                                                domain="[('project_id','=',parent.project_id),('company_id','=',parent.company_id)]"
                                                options="{'no_create': True}"
-                                               invisible="parent.contract_source_kind == 'general_contract'"/>
+                                               invisible="parent.contract_source_kind == 'general_contract'" readonly="not sc_approval_form_editable"/>
                                         <field name="general_contract_id"
                                                options="{'no_create': True}"
                                                invisible="parent.contract_source_kind != 'general_contract'"/>
@@ -213,10 +214,10 @@
                                data-sc-form-structure-group="handling">
                             <group>
                                 <field name="settlement_description" readonly="state in ['approve', 'done', 'cancel']"/>
-                                <field name="note"/>
+                                <field name="note" readonly="not sc_approval_form_editable"/>
                             </group>
                             <group>
-                                <field name="attachment_ids" widget="many2many_binary"/>
+                                <field name="attachment_ids" widget="many2many_binary" readonly="not sc_approval_form_editable"/>
                             </group>
                         </group>
                         <group name="sc_settlement_execution" string="执行与匹配" col="4" invisible="not id"
@@ -250,8 +251,8 @@
                             <field name="payment_request_ids" readonly="1" context="{'create': False, 'edit': False}">
                                     <tree>
                                         <field name="name"/>
-                                        <field name="project_id"/>
-                                        <field name="partner_id"/>
+                                        <field name="project_id" readonly="not parent.sc_approval_form_editable"/>
+                                        <field name="partner_id" readonly="not parent.sc_approval_form_editable"/>
                                         <field name="amount"/>
                                         <field name="date_request"/>
                                         <field name="state"/>
@@ -260,8 +261,8 @@
                             <field name="payment_request_line_ids" readonly="1" context="{'create': False, 'edit': False}">
                                     <tree>
                                         <field name="request_id"/>
-                                        <field name="project_id"/>
-                                        <field name="partner_id"/>
+                                        <field name="project_id" readonly="not parent.sc_approval_form_editable"/>
+                                        <field name="partner_id" readonly="not parent.sc_approval_form_editable"/>
                                         <field name="source_document_no"/>
                                         <field name="source_line_type"/>
                                         <field name="current_pay_amount"/>
@@ -291,16 +292,16 @@
                                 <field name="purchase_order_ids"
                                        widget="many2many_tags"
                                        invisible="id and state != 'draft'"
-                                       readonly="state in ['approve', 'done', 'cancel']"
-                                       options="{'no_create': True}"/>
+
+                                       options="{'no_create': True}" readonly="(state in ['approve', 'done', 'cancel']) or not sc_approval_form_editable"/>
                             </group>
                             <field name="purchase_order_ids" nolabel="1" readonly="1"
                                    invisible="not id or state == 'draft'">
                                 <tree>
                                     <field name="name"/>
                                     <field name="date_order"/>
-                                    <field name="partner_id"/>
-                                    <field name="amount_total"/>
+                                    <field name="partner_id" readonly="not parent.sc_approval_form_editable"/>
+                                    <field name="amount_total" readonly="not parent.sc_approval_form_editable"/>
                                     <field name="state"/>
                                 </tree>
                             </field>
@@ -343,10 +344,11 @@
             <field name="arch" type="xml">
                 <form string="结算调整">
                     <header>
-                        <button name="action_confirm" type="object" string="提交审批" class="btn-primary"
+                        <field name="sc_approval_form_editable" invisible="1"/>
+                        <button name="action_confirm" options="{'action_guidance': {'field': 'submit_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="提交审批" class="btn-primary"
                                 invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"
                                 groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_settlement_user"/>
-                        <button name="validate_tier" string="审批通过" type="object" class="btn-primary"
+                        <button name="validate_tier" options="{'action_guidance': {'field': 'review_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" string="审批通过" type="object" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <button name="reject_tier" string="审批驳回" type="object"
@@ -357,7 +359,7 @@
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <field name="validation_status" invisible="1"/>
                         <field name="can_review" invisible="1"/>
-                        <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,legacy_confirmed,cancel"/>
+                        <field name="state" readonly="1" widget="statusbar" statusbar_visible="draft,confirmed,legacy_confirmed,cancel"/>
                     </header>
                     <sheet>
                         <notebook>
@@ -366,16 +368,16 @@
                                     <group>
                                         <field name="name" readonly="1"/>
                                         <field name="adjustment_type"
-                                               readonly="state in ['confirmed', 'legacy_confirmed', 'cancel']"/>
+                                               readonly="(state in ['confirmed', 'legacy_confirmed', 'cancel']) or not sc_approval_form_editable"/>
                                         <field name="date_adjustment"
-                                               readonly="state in ['confirmed', 'legacy_confirmed', 'cancel']"/>
+                                               readonly="(state in ['confirmed', 'legacy_confirmed', 'cancel']) or not sc_approval_form_editable"/>
                                     </group>
                                     <group>
                                         <field name="state" readonly="1"/>
                                         <field name="active"/>
                                         <field name="currency_id"
-                                               readonly="state in ['confirmed', 'legacy_confirmed', 'cancel']"
-                                               invisible="1"/>
+
+                                               invisible="1" readonly="(state in ['confirmed', 'legacy_confirmed', 'cancel']) or not sc_approval_form_editable"/>
                                     </group>
                                 </group>
                             </page>
@@ -383,12 +385,12 @@
                                 <group>
                                     <group>
                                         <field name="project_id"
-                                               readonly="state in ['confirmed', 'legacy_confirmed', 'cancel']"/>
-                                        <field name="settlement_id" readonly="state == 'legacy_confirmed'"/>
-                                        <field name="contract_id"/>
+                                               readonly="(state in ['confirmed', 'legacy_confirmed', 'cancel']) or not sc_approval_form_editable"/>
+                                        <field name="settlement_id" readonly="(state == 'legacy_confirmed') or not sc_approval_form_editable"/>
+                                        <field name="contract_id" readonly="not sc_approval_form_editable"/>
                                     </group>
                                     <group>
-                                        <field name="partner_id"/>
+                                        <field name="partner_id" readonly="not sc_approval_form_editable"/>
                                         <field name="company_id" readonly="1"/>
                                     </group>
                                 </group>
@@ -397,20 +399,20 @@
                                 <group>
                                     <group>
                                         <field name="item_name"
-                                               readonly="state in ['confirmed', 'legacy_confirmed', 'cancel']"/>
+                                               readonly="(state in ['confirmed', 'legacy_confirmed', 'cancel']) or not sc_approval_form_editable"/>
                                         <field name="account_name"
                                                readonly="state in ['confirmed', 'legacy_confirmed', 'cancel']"/>
                                     </group>
                                     <group>
                                         <field name="amount"
-                                               readonly="state in ['confirmed', 'legacy_confirmed', 'cancel']"/>
+                                               readonly="(state in ['confirmed', 'legacy_confirmed', 'cancel']) or not sc_approval_form_editable"/>
                                         <field name="signed_amount" readonly="1"/>
                                     </group>
                                 </group>
                             </page>
                             <page string="办理说明">
                                 <group>
-                                    <field name="note" nolabel="1"/>
+                                    <field name="note" nolabel="1" readonly="not sc_approval_form_editable"/>
                                 </group>
                                 <group string="审批结果"
                                        invisible="not reject_reason and validation_status not in ('waiting', 'pending', 'rejected')">

@@ -2,17 +2,18 @@
 import re
 
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from ..support import operating_metrics as opm
-from ..support.state_guard import raise_guard
+from ..support.state_guard import readiness_blocker, raise_guard
 from ..support.state_machine import ScStateMachine
 
 
 class ScSettlementOrder(models.Model):
     _name = "sc.settlement.order"
     _description = "结算单"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "id desc"
     _rec_names_search = [
         "name",
@@ -22,6 +23,21 @@ class ScSettlementOrder(models.Model):
         "settlement_unit_id.name",
         "contract_id.subject",
     ]
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "project_id", "partner_id", "legacy_fact_model", "line_ids.qty", "line_ids.price_unit", "amount_total"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "submit", "approve"):
+                blocker = readiness_blocker(record._check_business_anchor_or_raise, "SETTLEMENT_NOT_READY")
+            record.submit_action_guidance = blocking_action_guidance("action_submit", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            record.finish_action_guidance = blocking_action_guidance("action_done", blocker)
 
     _LIFECYCLE_CONTEXT_KEY = "sc_settlement_lifecycle_service"
     _LIFECYCLE_SERVICE_TOKEN = object()

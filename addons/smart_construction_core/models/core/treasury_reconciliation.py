@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
+from odoo.addons.smart_core.core.action_guidance import blocking_action_guidance
+from ..support.state_guard import readiness_blocker
 from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_is_zero
 
@@ -10,8 +12,23 @@ _DOCUMENT_STATE_TOKEN = object()
 class ScTreasuryReconciliation(models.Model):
     _name = "sc.treasury.reconciliation"
     _description = "资金对账"
-    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation", "sc.approval.draft.form.mixin"]
     _order = "date_document desc, id desc"
+    submit_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    review_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+    finish_action_guidance = fields.Json(compute="_compute_readiness_action_guidance", sc_ui_usage="interaction")
+
+    @api.depends(
+        "state", "project_id", "treasury_ledger_id", "treasury_ledger_id.state", "company_id", "currency_id", "system_difference"
+    )
+    def _compute_readiness_action_guidance(self):
+        for record in self:
+            blocker = None
+            if record.state in ("draft", "confirmed"):
+                blocker = record._reconcile_readiness_blocker()
+            record.submit_action_guidance = blocking_action_guidance("action_confirm", blocker)
+            record.review_action_guidance = blocking_action_guidance("validate_tier", blocker)
+            record.finish_action_guidance = blocking_action_guidance("action_reconcile", blocker)
 
     name = fields.Char(string="单据号", required=True, default="新建", copy=False)
     source_origin = fields.Selection(
@@ -202,6 +219,13 @@ class ScTreasuryReconciliation(models.Model):
         if not float_is_zero(self.system_difference or 0.0, precision_rounding=rounding):
             errors.append(("TREASURY_RECONCILIATION_DIFFERENCE_NOT_ZERO", _("银企差额未归零，不能完成资金对账。")))
         return errors
+
+    def _reconcile_readiness_blocker(self):
+        errors = self._reconcile_readiness_errors()
+        if errors:
+            code, message = errors[0]
+            return {"reason_code": code, "message": message}
+        return None
 
     def _check_reconcile_ready(self):
         errors = self._reconcile_readiness_errors()
