@@ -2331,7 +2331,7 @@
       },
       "schema_version": "2.0.0"
     },
-    "product_version": "2.0.0-rc.1",
+    "product_version": "2.0.0-rc.2",
     "record_context": {
       "clear_request_context": {
         "company_id": 1
