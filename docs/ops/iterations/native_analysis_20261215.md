@@ -221,8 +221,9 @@ R1 的远端专业门禁还发现严格 Schema 解码器中的诊断字符串被
 - 解决 21 个合并冲突，继续保留服务端原生聚合、查询版本、搜索面板、下钻和导出实现；
   主线新增的可打开记录资格等独立修复继续保留。分析空值统一复用
   `FIELD_VALUE_EMPTY_TEXT`，不再保留分析页私有文案。
-- 重新绑定契约生命周期 Schema 哈希 `2073b100796a…`，组装缓存提升到
-  `ui-contract-v2-demand-driven-snapshot-v302`，并按合并后的真实输入重新生成缓存摘要。
+- 重新绑定契约生命周期 Schema 哈希 `2073b100796a…`；R4 整改后组装缓存提升到
+  `ui-contract-v2-demand-driven-snapshot-v303`，并按真实输入重新绑定摘要
+  `2b3ddf68793f…`。
 - 重算正式菜单策略校验和、重建四份统一页面契约样例与原生场景库存，并刷新工程生成报告。
 - `verify.unified_page_contract.v2.schema`、`verify.backend.contract_lifecycle.authority`、
   `verify.unified_page_contract.v2.assembler`、`verify.native_scene.inventory.unit` 与
@@ -231,3 +232,17 @@ R1 的远端专业门禁还发现严格 Schema 解码器中的诊断字符串被
   `.runtime/test-baseline/1797843987946847350/receipt.json`。
 - #1313 的 goal/run 完成记录与 active-runs 解绑已并入本 PR，不单开收口 PR。
 - 本候选保持等待独立复评，不执行合并或部署。
+
+### R4 终审整改
+
+- 列表、透视和图表共用单一筛选选择：单条件写入 `preset_filter`，组合条件写入
+  `analysis_filters`；列表无法表达多条件时保留透视并显示明确阻断提示。
+- 原生 Action 的 `context_today()` 改为 `fields.Date.context_today(env.user)`，与日期
+  周期解析共用 Odoo 用户时区；覆盖跨月、跨年边界。
+- 显式选择或清除筛选时不再应用 `search_default_*`，公司、项目、记录规则和场景范围
+  继续作为强制执行范围。
+- 分析机制路径发生变化时，配置事实范围显式携带 `native_analysis_required`，唯一 ORM
+  在同一方法内实际执行并输出 `NATIVE_ANALYSIS_SCOPE`。
+- 同一候选的隔离浏览器链路验证列表、透视、图表、记录数、金额、下钻、XLSX 导出与
+  多条件切列表阻断，回执为
+  `.runtime/native-analysis-inventory/r4-browser/browser-receipt.json`。
