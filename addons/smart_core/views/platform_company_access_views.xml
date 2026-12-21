@@ -238,6 +238,7 @@
                     <field name="namespace_id"/>
                     <field name="display_name"/>
                     <field name="primary_alias"/>
+                    <field name="tenant_data_purpose"/>
                     <field name="lifecycle_state" string="入口状态"/>
                     <field name="business_opening_state"/>
                     <field name="audience"/>
@@ -281,6 +282,7 @@
                             <field name="namespace_id"/>
                             <field name="display_name"/>
                             <field name="primary_alias"/>
+                            <field name="tenant_data_purpose"/>
                             <field name="database_name"/>
                             <field name="lifecycle_state" string="入口状态"/>
                             <field name="business_opening_state"/>

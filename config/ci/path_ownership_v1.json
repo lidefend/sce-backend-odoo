@@ -1058,6 +1058,7 @@
       "id": "platform_namespace_enrollment",
       "patterns": [
         "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/controllers/platform_ops_controller.py",
         "addons/smart_core/models/platform_database_registry.py",
         "addons/smart_core/models/platform_tenant_management.py",
         "addons/smart_core/security/ir.model.access.csv",
@@ -1418,6 +1419,7 @@
         "config/ops/daily_runtime_duty_stack.env",
         "config/nginx/templates/default.conf.template",
         "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/daily_runtime_entry_verify.py",
         "scripts/ops/test_daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_entry.py",
         "scripts/verify/daily_runtime_entry_guard.py"

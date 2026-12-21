@@ -139,6 +139,10 @@ server {
     if ($sc_entry_platform_strip = "1") {
       return 308 /platform-admin/;
     }
+    set $sc_default_namespace ${SC_PROXY_DEFAULT_NAMESPACE};
+    if ($sc_default_namespace = "platform") {
+      return 308 /platform-admin/;
+    }
     return 308 /t/${SC_PROXY_DEFAULT_NAMESPACE}/;
   }
 

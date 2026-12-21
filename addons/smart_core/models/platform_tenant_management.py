@@ -836,9 +836,6 @@ def _provision_database_job(env, job, *, commit):
         reason="platform tenant database provisioning",
         execution_id="job:%s" % job.id,
     )
-    namespace.sudo().with_context(sc_platform_namespace_managed=True).write({
-        "lifecycle_state": readback["lifecycle_state"],
-    })
     ownership = env["sc.platform.database.create.wizard"].sudo()
     database_role = payload["database_role"]
     ownership._transfer_database_ownership(db_name, database_role)

@@ -171,6 +171,14 @@ class ProductionRouteManifestTests(unittest.TestCase):
         with self.assertRaises(routes.RouteManifestError):
             routes.validate_manifest(payload)
 
+    def test_platform_only_is_valid_for_daily_management_but_not_production(self) -> None:
+        payload = manifest()
+        payload["entries"] = [row for row in payload["entries"] if row["kind"] == "platform_control"]
+        with self.assertRaisesRegex(routes.RouteManifestError, "one tenant route"):
+            routes.validate_manifest(payload)
+        payload["environment_id"] = "daily"
+        self.assertEqual(routes.validate_manifest(payload), payload)
+
     def test_tenant_path_must_match_alias(self) -> None:
         payload = manifest()
         payload["entries"][1]["path_prefix"] = "/t/beta"

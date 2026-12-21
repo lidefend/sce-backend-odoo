@@ -1342,6 +1342,8 @@ def runtime_route_maps(entry, declaration):
             "tenant_key": tenant_key,
         }
         control_namespaces.append(namespace)
+        if namespace["lifecycle_state"] != "active":
+            continue
         bindings.append({
             "duty_key": duty_name,
             "upstream": str(route.get("upstream") or ""),
@@ -2018,11 +2020,13 @@ def render_env(duty, credentials):
         ))
     entry = PAYLOAD.get("entry") or {}
     serving = str((entry.get("public_entry") or {}).get("serving_duty") or "")
-    default_aliases = [row["alias"] for row in
-                       (entry.get("namespace_routes") or {}).get("namespaces", [])
-                       if row.get("duty") == serving]
-    if len(default_aliases) != 1:
+    default_namespaces = [row for row in
+                          (entry.get("namespace_routes") or {}).get("namespaces", [])
+                          if row.get("duty") == serving]
+    if len(default_namespaces) != 1:
         raise RuntimeError("serving duty must resolve exactly one declared default namespace")
+    default_namespace = default_namespaces[0]
+    default_alias = default_namespace["alias"] if default_namespace.get("lifecycle_state", "active") == "active" else "platform"
     platform_upstream = "odoo:8069"
     platform_duty = ""
     for route in entry.get("routes") or []:
@@ -2068,7 +2072,7 @@ def render_env(duty, credentials):
         "ODOO_BIND_HOST": declared_bind_host(duty, "odoo", serving),
         "NGINX_PORT": str(duty["routing"]["nginx_host_port"]),
         "NGINX_BIND_HOST": declared_bind_host(duty, "nginx", serving),
-        "SC_PROXY_DEFAULT_NAMESPACE": default_aliases[0],
+        "SC_PROXY_DEFAULT_NAMESPACE": default_alias,
         "SC_PROXY_DEFAULT_UPSTREAM": "odoo:8069",
         "SC_PROXY_PLATFORM_UPSTREAM": platform_upstream,
         "SC_DECLARED_NAMESPACE_ALIASES": entry_namespace_alias_pattern(entry),

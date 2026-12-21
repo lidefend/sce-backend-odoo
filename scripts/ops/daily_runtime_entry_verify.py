@@ -338,15 +338,24 @@ platform_prefix = str(namespace_routes.get("platform_prefix") or "/platform-admi
 namespace_rows = {
     str(row.get("alias") or ""): row for row in namespace_routes.get("namespaces") or []
 }
-demo_ns = namespace_rows.get("demo") or next(
+serving_namespace = next(
     (row for row in namespace_rows.values() if str(row.get("database") or "") == serving_db), {})
 platform_ns = namespace_rows.get("platform") or next(
     (row for row in namespace_rows.values() if str(row.get("database") or "") == platform_db), {})
-tenant_base = "%s/%s" % (tenant_prefix, str(demo_ns.get("alias") or "demo"))
+active_tenants = [
+    row for row in namespace_rows.values()
+    if row.get("audience", "tenant") == "tenant"
+    and row.get("lifecycle_state", "active") == "active"
+    and row.get("database") != platform_db
+]
+tenant = next((row for row in active_tenants if row == serving_namespace), None)
+tenant = tenant or next(iter(active_tenants), None)
 platform_base = platform_prefix
+tenant_base = "%s/%s" % (tenant_prefix, tenant["alias"]) if tenant else platform_base
+expected_database = tenant["database"] if tenant else platform_db
 
 public = ENTRY.get("public_entry") or {}
-code, served_html = http(str(public.get("demo_path") or "/"))
+code, served_html = http(tenant_base + "/")
 root_path = str(public.get("root_path") or "/")
 root_redirect_status = int(public.get("root_path_redirect_status") or 308)
 root_redirect_location = str(public.get("root_path_redirect_location") or "/t/demo/")
@@ -381,13 +390,14 @@ add("served_entry_asset_answers", bool(served_entry) and asset_code == 200,
 # Odoo emits its session cookie with `Path=/`.  The entry must scope it to the
 # namespace it served; a platform hop that also rewrites the path would produce
 # `/platform-admin/platform-admin/`, which the browser never sends back.
-demo_login_code, demo_login_headers = response_headers("%s/web/login" % tenant_base)
 platform_login_code, platform_login_headers = response_headers("%s/web/login" % platform_base)
-demo_cookie_paths = cookie_paths(demo_login_headers)
 platform_cookie_paths = cookie_paths(platform_login_headers)
-add("tenant_login_scopes_the_session_cookie_to_the_tenant_namespace",
-    demo_login_code == 200 and demo_cookie_paths == ["/t/demo/"],
-    {"code": demo_login_code, "paths": demo_cookie_paths, "expected": ["/t/demo/"]})
+if tenant:
+    tenant_login_code, tenant_login_headers = response_headers("%s/web/login" % tenant_base)
+    tenant_cookie_paths = cookie_paths(tenant_login_headers)
+    add("tenant_login_scopes_the_session_cookie_to_the_tenant_namespace",
+        tenant_login_code == 200 and tenant_cookie_paths == [tenant_base + "/"],
+        {"code": tenant_login_code, "paths": tenant_cookie_paths, "expected": [tenant_base + "/"]})
 add("platform_login_scopes_the_session_cookie_to_the_platform_namespace",
     platform_login_code == 200 and platform_cookie_paths == ["/platform-admin/"],
     {"code": platform_login_code, "paths": platform_cookie_paths,
@@ -421,7 +431,7 @@ spoof_code, spoof_payload, spoof_type = probe_headers(
     headers={"X-SC-Namespace": platform_ns.get("alias") or "platform",
              "X-SC-Audience": "platform-admin"},
 )
-spoof_expected_db = serving_db
+spoof_expected_db = expected_database
 unknown_path = "%s/%s/api/runtime-version" % (tenant_prefix, __UNKNOWN_ALIAS__)
 unknown_shell_path = "%s/%s/" % (tenant_prefix, __UNKNOWN_ALIAS__)
 invalid_prefix_path = "%s/%s/" % (tenant_prefix, "sc_undeclared_entry_probe")
@@ -429,10 +439,21 @@ unknown_status_observed, unknown_payload, unknown_type = probe(unknown_path)
 unknown_shell_status, unknown_shell_payload, unknown_shell_type = probe(unknown_shell_path)
 invalid_prefix_status, invalid_prefix_payload, invalid_prefix_type = probe(invalid_prefix_path)
 
-add("tenant_namespace_lands_on_the_serving_database",
-    tenant_code == 200 and tenant_version.get("database") == serving_db,
-    {"path": "%s/api/runtime-version" % tenant_base, "code": tenant_code,
-     "observed": tenant_version.get("database"), "declared": serving_db})
+if tenant:
+    tenant_check = (
+        "tenant_namespace_lands_on_the_serving_database" if tenant == serving_namespace
+        else "tenant_namespace_lands_on_its_declared_database"
+    )
+    add(tenant_check, tenant_code == 200 and tenant_version.get("database") == expected_database,
+        {"path": "%s/api/runtime-version" % tenant_base, "code": tenant_code,
+         "observed": tenant_version.get("database"), "declared": expected_database})
+if serving_namespace.get("lifecycle_state", "active") != "active":
+    disabled_path = "%s/%s/api/runtime-version" % (tenant_prefix, serving_namespace["alias"])
+    disabled_code, disabled_payload, disabled_type = probe(disabled_path)
+    add("inactive_gateway_tenant_namespace_is_refused",
+        disabled_code == unknown_status and disabled_payload.get("error") == unknown_code
+        and disabled_type == unknown_type_expected,
+        {"path": disabled_path, "code": disabled_code, "expected_status": unknown_status})
 add("platform_namespace_lands_on_the_platform_database",
     platform_code == 200 and platform_version.get("database") == platform_db,
     {"path": "%s/api/runtime-version" % platform_base, "code": platform_code,
@@ -488,7 +509,10 @@ add("invalid_namespace_prefix_is_refused",
      "body": invalid_prefix_payload, "content_type": invalid_prefix_type,
      "expected_status": unknown_status, "expected_code": unknown_code})
 
-for label, version in (("tenant", tenant_version), ("platform", platform_version)):
+versions = [("platform", platform_version)]
+if tenant:
+    versions.append(("tenant", tenant_version))
+for label, version in versions:
     add("%s_runtime_publishes_the_deployed_revision" % label,
         bool(EXPECTED_SHA) and version.get("git_sha") == EXPECTED_SHA,
         {"observed": version.get("git_sha"), "expected": EXPECTED_SHA})

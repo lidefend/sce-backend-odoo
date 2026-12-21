@@ -375,7 +375,7 @@ def exercise_customer_opening_queue(env):
         raise ValueError("REHEARSAL_CONTROL_DATABASE_MISMATCH")
     Namespace = env["sc.platform.namespace"].sudo()
     Registry = env["sc.platform.database.registration"].sudo()
-    database_names = [f"sc_tenant_opening{suffix}_dev" for suffix in ("a", "b")]
+    database_names = [f"sc_tenant_opening{suffix}_dev" for suffix in ("a", "b", "demo")]
     with closing(connect("maintenance")) as connection:
         verify_binding(connection)
         if scalar(connection, "SELECT COUNT(*) FROM pg_database WHERE datname = ANY(%s)", (database_names,)):
@@ -406,7 +406,7 @@ def exercise_customer_opening_queue(env):
             ])],
         })
         attempts = []
-        for suffix, database in zip(("a", "b"), database_names):
+        for suffix, database in zip(("a", "b"), database_names[:2]):
             tenant = f"opening{suffix}"
             duty = f"customer_tenant_{tenant}"
             wizard = env["sc.platform.tenant.onboard.wizard"].with_user(platform_admin).create({
@@ -456,6 +456,25 @@ def exercise_customer_opening_queue(env):
                 "job_status": "done",
                 "receipt_retry": claim["resume_receipt"],
             })
+        demo_database = database_names[-1]
+        demo_action = env["sc.platform.tenant.onboard.wizard"].with_user(platform_admin).create({
+            "tenant_name": "Opening rehearsal Demo",
+            "tenant_key": "openingdemo", "alias": "openingdemo",
+            "database_name": demo_database, "duty_key": "tenant_openingdemo",
+            "data_purpose": "demo", "reason": "Isolated Demo lifecycle rehearsal",
+        }).action_create_tenant()
+        demo = Namespace.browse(demo_action["res_id"])
+        if demo.tenant_data_purpose != "demo" or demo.can_request_business_opening:
+            raise ValueError("REHEARSAL_DEMO_TENANT_PURPOSE_MISMATCH")
+        demo_states = []
+        for operation, expected in (
+            ("provision", "provisioned"), ("activate", "active"),
+            ("suspend", "suspended"), ("resume", "active"),
+        ):
+            Registry._apply_operation(demo_database, operation)
+            if demo.lifecycle_state != expected or demo.database_lifecycle_state != expected:
+                raise ValueError("REHEARSAL_DEMO_LIFECYCLE_MISMATCH")
+            demo_states.append({"operation": operation, "state": expected})
     finally:
         env.cr.rollback()
         env.invalidate_all()
@@ -464,6 +483,7 @@ def exercise_customer_opening_queue(env):
     return {
         "scope": "isolated control database; synthetic receipt; no tenant application login",
         "customers": outcomes,
+        "demo_tenant": {"purpose": "demo", "transitions": demo_states},
         "cross_customer_write_refused": True,
         "duplicate_claim_refused": True,
         "stale_receipt_refused": True,

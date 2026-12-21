@@ -26,6 +26,7 @@ from ..security.platform_admin import (
     user_is_security_admin,
 )
 from ..security.database_governance import (
+    DATABASE_DATA_PURPOSE_LABELS,
     PLATFORM_DATABASE_PROVISION_JOB_TYPE,
 )
 
@@ -96,6 +97,12 @@ class ScPlatformNamespace(models.Model):
         "sc.platform.namespace.alias",
         "namespace_id",
         string="路径别名",
+        readonly=True,
+    )
+    tenant_data_purpose = fields.Selection(
+        list(DATABASE_DATA_PURPOSE_LABELS.items()),
+        string="租户用途",
+        compute="_compute_database_facts",
         readonly=True,
     )
     database_lifecycle_state = fields.Selection(
@@ -198,6 +205,8 @@ class ScPlatformNamespace(models.Model):
                 ("namespace_id", "=", record.id),
                 ("job_type", "=", PLATFORM_DATABASE_PROVISION_JOB_TYPE),
             ], order="id desc", limit=1)
+            purpose = registration.data_purpose if record.audience == AUDIENCE_TENANT and registration else False
+            record.tenant_data_purpose = purpose
             state = registration.lifecycle_state if registration else ""
             record.database_lifecycle_state = state or False
             record.database_last_operation = registration.last_operation if registration else ""
@@ -209,7 +218,7 @@ class ScPlatformNamespace(models.Model):
             record.provisioning_progress = job.progress if job else 0
             record.provisioning_stage = job.current_stage if job else ""
             record.provisioning_message = job.status_message if job else ""
-            customer = record.audience == AUDIENCE_TENANT and registration.data_purpose == "customer"
+            customer = purpose == "customer"
             opening_job = record._business_opening_job() if customer else Job.browse()
             record.business_opening_job_id = opening_job
             opening_state = False
@@ -329,8 +338,6 @@ class ScPlatformNamespace(models.Model):
         self.ensure_one()
         self._assert_platform_manager()
         registration = self._registration().with_user(SUPERUSER_ID).sudo()
-        if operation in ("activate", "resume"):
-            self._assert_business_opening_before_activation(registration)
         if operation == "provision":
             from odoo.service import db as db_service
 
@@ -341,9 +348,10 @@ class ScPlatformNamespace(models.Model):
             operation,
             reason="platform tenant management",
         )
-        self.sudo().with_context(sc_platform_namespace_managed=True).write(
-            {"lifecycle_state": readback["lifecycle_state"]}
-        )
+        if self.audience != AUDIENCE_TENANT:
+            self.sudo().with_context(sc_platform_namespace_managed=True).write(
+                {"lifecycle_state": readback["lifecycle_state"]}
+            )
         return readback
 
     def _business_opening_job(self):

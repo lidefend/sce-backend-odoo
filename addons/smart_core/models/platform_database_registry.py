@@ -255,11 +255,26 @@ class ScPlatformDatabaseRegistration(models.Model):
             target = resolve_operation_target_state(current, operation)
         except ValueError as error:
             raise ValidationError(str(error)) from error
+        namespace = self.env["sc.platform.namespace"].sudo().search([
+            ("database_name", "=", record.db_name),
+            ("audience", "=", "tenant"),
+        ])
+        if namespace:
+            if namespace.tenant_key != record.tenant_key:
+                raise ValidationError("PLATFORM_NAMESPACE_DATABASE_TENANT_MISMATCH")
+            if operation in ("activate", "resume"):
+                namespace._assert_business_opening_before_activation(record)
         record = record.sudo().with_context(
             sc_platform_database_managed=True, sc_platform_database_from_state=current
         )
         record.write({"lifecycle_state": target})
         record.invalidate_recordset(["lifecycle_state"])
+        if namespace and not (operation == "provision" and namespace.lifecycle_state == "active"):
+            # Adopting a pre-existing serving tenant leaves the verified route
+            # online while its registry goes through provision and activate.
+            namespace.with_context(sc_platform_namespace_managed=True).write({
+                "lifecycle_state": target,
+            })
         return record._write_readback(operation, reason=reason, execution_id=execution_id)
 
     @api.model
