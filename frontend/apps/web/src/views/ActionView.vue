@@ -313,6 +313,7 @@
       :list-limit="effectiveListLimit"
       :on-reload="reload"
       :on-card-click="handleCollectionRowClick"
+      :record-open-available="rowOpenAvailable"
       :on-page-change="handleListPageChange"
       :presentation-semantic="collectionPresentation.semantic" :group-field="collectionPresentation.groupField"
     >
@@ -1943,6 +1944,7 @@ const {
   resolveCarryQuery,
   resolveWorkbenchQuery,
   handleRowClick,
+  rowOpenAvailable,
 } = useActionViewNavigationRuntime({
   routeQueryMap,
   showHud,

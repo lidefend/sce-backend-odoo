@@ -1,0 +1,43 @@
+schema_version: 1
+goal:
+  id: CLOSE-03-BUSINESS-JOURNEY-USER-ACCEPTANCE-20261219
+  title: Exercise the first real construction business journey from initialization through contract and finance handling
+  status: completed
+  formal_product_layer: P1 construction business workflow and P0 contract consumption; P4 local acceptance carrier only
+  layer_target: Real role-based business operations in the initialized customer tenant
+  module:
+    - smart_construction_core
+    - frontend
+  standard_vs_user_specific: standard construction product workflows performed by enterprise-specific users
+  objective: >-
+    Continue from the completed enterprise initialization and exercise the first
+    real contract, cost, settlement, and payment journey through the custom
+    frontend with the appropriate business roles. Fix only concrete product
+    defects that block the journey; do not add a new workflow or configuration
+    subsystem.
+  why_here: >-
+    Initialization is only useful when ordinary business users can complete
+    their assigned work without developer intervention or database edits.
+  why_not_elsewhere:
+    - Do not add repository test frameworks, go-live gates, or historical scenario matrices.
+    - Do not use direct ORM writes to bypass missing product entry points.
+    - Do not grant payment or contract capabilities to roles that do not own them.
+    - Do not force approval policies where the product permits direct handling.
+    - Do not alter server or deployment configuration for this local acceptance.
+  blast_radius:
+    behavior:
+      - existing sc-local-clean lifecycle tenant only
+      - standard business roles and existing custom frontend entries
+      - contract-to-settlement-to-payment product journey
+    exclusions:
+      - no production deployment
+      - no new worktree or runtime profile
+      - no new initialization mechanism
+      - no broad test matrix or performance work
+  acceptance:
+    - Appropriate business users reach and operate their own released product entries.
+    - The contract recording and submission path works without unrelated finance ACL requirements.
+    - A settlement can be produced from the contract and followed by a payment request in the product UI.
+    - Saved business facts are read back from the database through the product contract.
+    - Any blocker is fixed in its owning layer without weakening access control.
+  rollback: Discard only the synthetic business records and role users created in the isolated sc-local-clean acceptance database.

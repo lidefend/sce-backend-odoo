@@ -1,4 +1,5 @@
 import type { ActionSemantics } from '@sc/schema';
+import type { OnchangeResponse } from '../../../api/onchange';
 export type ContractV2ClientType = 'web_pc' | 'wx_mini' | 'harmony_h5';
 export type ContractV2DeliveryProfile = 'full' | 'mobile_compact' | 'mobile_primary';
 export type ContractV2ViewType = 'form' | 'list' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'hierarchy' | 'activity' | 'dashboard' | 'combine';
@@ -521,6 +522,8 @@ export interface ContractV2FieldDescriptor extends ContractV2Dictionary {
   /** Same-record field containing the target model of a many2one_reference. */
   referenceModelField?: string;
   selection?: Array<[string, string]>;
+  /** Selection values are resolved dynamically and may legitimately be empty. */
+  selectionDynamic?: boolean;
   domain?: unknown;
   domainExpression?: unknown;
   context?: unknown;
@@ -1217,7 +1220,15 @@ export interface ContractV2Meta {
   };
 }
 
+export interface ContractV2CreateInitialization {
+  status: 'complete';
+  changedFields: string[];
+  values: ContractV2Dictionary;
+  onchange: OnchangeResponse;
+}
+
 export interface ContractV2Snapshot {
+  createInitialization?: ContractV2CreateInitialization;
   pageInfo: ContractV2PageInfo;
   sceneEnvelope?: ContractV2SceneEnvelope;
   layoutContract: ContractV2LayoutContract;

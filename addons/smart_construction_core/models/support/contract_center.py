@@ -668,8 +668,12 @@ class ConstructionContract(models.Model):
                 contract.subject = "%s补充合同" % (original.subject or original.name or "原合同")
 
     def _compute_ref_stats(self):
-        Pay = self.env["payment.request"]
-        Settle = self.env["sc.settlement.order"]
+        # Contract locking is a contract-owned integrity fact. Its aggregate
+        # lookup must not require the contract role to read finance or
+        # settlement documents; those records remain protected by their own
+        # ACL and record rules for direct access.
+        Pay = self.env["payment.request"].sudo()
+        Settle = self.env["sc.settlement.order"].sudo()
         cancel_states_pay = {"cancel", "rejected", "cancelled"}
         cancel_states_settle = {"cancel", "cancelled"}
         pay_domain = [("contract_id", "in", self.ids)]

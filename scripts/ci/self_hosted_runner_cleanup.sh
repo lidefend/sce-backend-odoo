@@ -65,7 +65,8 @@ if [[ "$project" == sc-fe-release-* ]]; then
     validate_frozen_frontend_release_ci_resources "$root_dir" optional
   else
     [[ "$frontend_mode" == "owned_logic" || "$frontend_mode" == "standard" \
-      || "$frontend_mode" == "skip" || -z "$frontend_mode" ]] || {
+      || "$frontend_mode" == "mainline_release" || "$frontend_mode" == "skip" \
+      || -z "$frontend_mode" ]] || {
       echo "[self_hosted_cleanup] invalid frontend lane" >&2; exit 2;
     }
     if command -v docker >/dev/null 2>&1; then

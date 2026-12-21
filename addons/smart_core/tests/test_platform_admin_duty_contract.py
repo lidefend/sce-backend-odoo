@@ -677,12 +677,18 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertEqual(
             set(lifecycle_buttons),
             {
+                "action_open_provisioning_job",
                 "action_open_create_database",
+                "action_open_business_opening",
                 "action_activate",
                 "action_suspend",
                 "action_resume",
                 "action_retire",
             },
+        )
+        self.assertEqual(
+            lifecycle_buttons["action_open_provisioning_job"].get("invisible"),
+            "not provisioning_job_id",
         )
         for name, guard_field in (
             ("action_open_create_database", "can_provision_database"),
@@ -698,6 +704,14 @@ class ProjectionAndRouteTests(unittest.TestCase):
             self.assertTrue(
                 namespace_form.find("./sheet/field[@name='%s']" % guard_field) is not None
             )
+
+        opening = namespace_form.findall("./header/button[@name='action_open_business_opening']")
+        self.assertEqual([button.get("invisible") for button in opening], [
+            "not can_request_business_opening",
+            "not business_opening_job_id or can_request_business_opening",
+        ])
+        for field in ("business_opening_state", "business_opened_at", "can_request_business_opening"):
+            self.assertIsNotNone(namespace_form.find("./sheet//field[@name='%s']" % field))
 
         expected_actions = {
             "action_sc_platform_tenant_onboard_wizard": (
@@ -772,7 +786,8 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertIn("admin_user.has_group(xmlid)", source)
         self.assertIn('("name", "=", "smart_core")', source)
         self.assertIn("_assert_platform_manager", source)
-        self.assertGreaterEqual(source.count('"entry_intent": "handling"'), 3)
+        self.assertIn('"entry_intent": "handling"', source)
+        self.assertGreaterEqual(source.count("_official_record_action("), 3)
         namespace_source = (ROOT / "models" / "platform_namespace.py").read_text(
             encoding="utf-8"
         )
@@ -897,6 +912,9 @@ class ProjectionAndRouteTests(unittest.TestCase):
     def test_tenants_payload_uses_the_registry_name_and_no_cross_db_company(self):
         ops_source = (CONTROLLERS / "platform_ops_controller.py").read_text(encoding="utf-8")
         self.assertIn('"tenant_name": namespace.display_name', ops_source)
+        self.assertIn('"tenant_key": tenant_key', ops_source)
+        self.assertIn('tenant_key = namespace.tenant_key', ops_source)
+        self.assertIn('"data_purpose": namespace.tenant_data_purpose or None', ops_source)
         # Unbound namespaces keep company_id/company_name empty instead of
         # borrowing the platform instance's own company.
         self.assertIn('"company_id": company.id if company is not None else None', ops_source)

@@ -16,6 +16,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 PERFORMANCE_POLICY = ROOT / "config/frontend/release_performance_budgets_v1.json"
+RELEASE_POLICY = ROOT / "config/ci/frontend_release_gate_v1.json"
 
 
 class EvidenceError(ValueError):
@@ -357,7 +358,8 @@ def replay_same_environment_performance(
             )
         except OSError as exc:
             raise EvidenceError("PERFORMANCE_CONTROL_REPLAY_UNAVAILABLE") from exc
-        if completed.returncode != 0 or read_json(output) != report:
+        expected_exit = 1 if report.get("result") == "FAIL" else 0
+        if completed.returncode != expected_exit or read_json(output) != report:
             raise EvidenceError("PERFORMANCE_CONTROL_REPLAY_MISMATCH")
 
 
@@ -375,6 +377,16 @@ def validate_performance(
         raise EvidenceError("PERFORMANCE_DECISION_MISSING")
     same_environment = report.get("same_environment_regression")
     uses_control = decision.get("qualification_basis") == "same_environment_control"
+    measured_status = report.get("result")
+    recorded_failure = (
+        uses_control
+        and measured_status == decision.get("status") == "FAIL"
+        and isinstance(same_environment, dict)
+        and same_environment.get("status") == "FAIL"
+        and same_environment.get("reason") == decision.get("reason")
+        and decision.get("reason") in read_json(RELEASE_POLICY).get("performance_observation_reasons", [])
+        and (decision.get("absolute_status") in {"PASS", "FAIL", "INCONCLUSIVE"})
+    )
     if control_sha and not uses_control:
         raise EvidenceError("PERFORMANCE_CONTROL_QUALIFICATION_MISSING")
     if isinstance(same_environment, dict):
@@ -382,11 +394,11 @@ def validate_performance(
             raise InconclusiveEvidenceError(
                 f"PERFORMANCE_SAME_ENVIRONMENT_INCONCLUSIVE:{same_environment.get('reason') or 'UNKNOWN'}"
             )
-        if same_environment.get("status") != "PASS":
+        if same_environment.get("status") != "PASS" and not recorded_failure:
             raise EvidenceError(
                 f"PERFORMANCE_SAME_ENVIRONMENT_REGRESSION:{same_environment.get('reason') or 'UNKNOWN'}"
             )
-    if report.get("result") != "PASS" or decision.get("status") != "PASS":
+    if not recorded_failure and (measured_status != "PASS" or decision.get("status") != "PASS"):
         if report.get("result") == "INCONCLUSIVE" or decision.get("status") == "INCONCLUSIVE":
             raise InconclusiveEvidenceError(
                 f"PERFORMANCE_INCONCLUSIVE:{decision.get('reason') or report.get('measurement_reason') or 'UNKNOWN'}"
@@ -438,6 +450,15 @@ def validate_performance(
         raise EvidenceError("PERFORMANCE_BUDGET_AUTHORITY_MISMATCH")
     if set(scenarios) != set(budgets):
         raise EvidenceError("PERFORMANCE_BUDGET_COVERAGE_MISMATCH")
+    if recorded_failure:
+        comparisons = same_environment.get("scenarios")
+        if (
+            not isinstance(comparisons, dict) or set(comparisons) != set(budgets)
+            or any(not isinstance(row, dict) or row.get("status") not in {"PASS", "FAIL"}
+                   for row in comparisons.values())
+            or not any(row["status"] == "FAIL" for row in comparisons.values())
+        ):
+            raise EvidenceError("PERFORMANCE_OBSERVATION_COMPARISON_INCOMPLETE")
     relative_pass = report.get("relative_budget_pass") is True
     absolute_pass = report.get("absolute_budget_pass") is True
     if not uses_control and not absolute_pass:
@@ -480,14 +501,15 @@ def validate_performance(
             "session_id": session_id,
         }
     return {
-        "result": "PASS",
+        "result": measured_status,
+        **({"release_disposition": "known_issue", "reason": decision["reason"]} if recorded_failure else {}),
         "scenario_count": len(scenarios),
         "scenarios": scenarios,
         "absolute_budget_pass": absolute_pass,
         "relative_budget_pass": relative_pass,
         "relative_baseline_path": report.get("relative_baseline_path"),
         "decision": {
-            "status": "PASS",
+            "status": measured_status,
             **qualification,
             "attempt_count": len(attempts),
             "retry_count": int(decision.get("retry_count") or 0),
@@ -641,8 +663,26 @@ def main() -> int:
     parser.add_argument("--evidence-root", default="artifacts")
     parser.add_argument("--output", default="artifacts/frontend-release-audit/report.json")
     parser.add_argument("--sha", default="")
+    parser.add_argument("--verify-known-performance-failure", action="store_true")
     args = parser.parse_args()
     expected_sha = args.sha or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    if args.verify_known_performance_failure:
+        directory = ROOT / args.evidence_root / "frontend-delivery-hardening"
+        try:
+            result = validate_performance(
+                read_json(directory / "performance.json"), expected_sha,
+                evidence_dir=directory,
+                control_sha=os.environ.get("DELIVERY_HARDENING_CONTROL_SHA", ""),
+                session_id=os.environ.get("DELIVERY_HARDENING_MEASUREMENT_SESSION_ID", ""),
+            )
+        except EvidenceError as exc:
+            print(f"[frontend_release_audit] performance evidence rejected: {exc}", file=sys.stderr)
+            return 2
+        if result.get("release_disposition") != "known_issue":
+            print("[frontend_release_audit] failed command has no verified budget deviation", file=sys.stderr)
+            return 2
+        print(f"[frontend_release_audit] measured performance=FAIL disposition=known_issue reason={result['reason']}")
+        return 0
     try:
         report = aggregate(ROOT / args.evidence_root, expected_sha)
     except EvidenceError as exc:

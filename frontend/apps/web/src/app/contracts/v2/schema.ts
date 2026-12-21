@@ -84,6 +84,7 @@ import type {
   ContractV2PatchStrategy,
   ContractV2SelectorStatus,
   ContractV2Snapshot,
+  ContractV2CreateInitialization,
   ContractV2SourceContext,
   ContractV2StatusContract,
   ContractV2RefreshMode,
@@ -4506,13 +4507,44 @@ function decodeSceneEnvelope(
   };
 }
 
+function decodeCreateInitialization(root: ContractV2Dictionary, issues: DecodeIssue[]): ContractV2CreateInitialization | undefined {
+  if (!Object.prototype.hasOwnProperty.call(root, 'createInitialization')) return undefined;
+  const path = '$.createInitialization';
+  const initialization = requiredRecord(root, 'createInitialization', '$', issues);
+  rejectUnknownKeys(initialization, ['status', 'changedFields', 'values', 'onchange'], path, issues);
+  const values = requiredRecord(initialization, 'values', path, issues);
+  const envelope = requiredRecord(initialization, 'onchange', path, issues);
+  const data = requiredRecord(envelope, 'data', `${path}.onchange`, issues);
+  const patch = requiredRecord(envelope, 'unified_page_patch_v2', `${path}.onchange`, issues);
+  const statusPatch = requiredRecord(patch, 'statusPatch', `${path}.onchange.unified_page_patch_v2`, issues);
+  const changedFields = initialization.changedFields;
+  if (initialization.status !== 'complete' || envelope.ok !== true || data.schema_version !== 'v1'
+    || !Array.isArray(changedFields) || !changedFields.every((field) => typeof field === 'string' && !!field)
+    || new Set(changedFields).size !== changedFields.length
+    || !isRecord(data.patch)
+    || !isRecord(data.modifiers_patch) || !Object.values(data.modifiers_patch).every(isRecord)
+    || !Array.isArray(data.warnings) || !data.warnings.every(isRecord)
+    || !Array.isArray(data.line_patches) || !data.line_patches.every((row) => isRecord(row) && typeof row.field === 'string' && !!row.field)
+    || !Array.isArray(data.applied_fields) || !data.applied_fields.every((field) => typeof field === 'string' && !!field)
+    || !Array.isArray(statusPatch.widgetStatus) || !statusPatch.widgetStatus.every((row) => isRecord(row) && typeof row.widgetId === 'string' && !!row.widgetId)) {
+    issues.push({ path, message: 'must carry a complete successful initialization with its native onchange result' });
+    return undefined;
+  }
+  return {
+    status: 'complete',
+    changedFields,
+    values,
+    onchange: { ...data, unified_page_patch_v2: patch },
+  };
+}
+
 export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
   const root = asRecord(value);
   const issues: DecodeIssue[] = [];
   rejectUnknownKeys(root, [
     'pageInfo', 'sceneEnvelope', 'layoutContract', 'statusContract', 'actionContract', 'dataContract', 'runtimeContract',
     'formStructureContract', 'searchContract', 'nativeActionContract', 'workflowContract', 'fieldOwnership', 'pageComposition', 'meta',
-    'noticeContract',
+    'noticeContract', 'createInitialization',
   ], '$', issues);
   const pageInfo = decodePageInfo(requiredRecord(root, 'pageInfo', '$', issues), issues);
   const sceneEnvelope = decodeSceneEnvelope(root.sceneEnvelope, pageInfo, issues);
@@ -4537,6 +4569,10 @@ export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
   const fieldOwnership = decodeFieldOwnership(root.fieldOwnership, issues);
   const pageComposition = decodePageComposition(root.pageComposition, issues);
   const noticeContract = decodeNoticeContract(root.noticeContract, issues);
+  const createInitialization = decodeCreateInitialization(root, issues);
+  if (createInitialization && (pageInfo.viewType !== 'form' || sceneEnvelope?.admission.mode !== 'scene')) {
+    issues.push({ path: '$.createInitialization', message: 'requires an admitted Scene form' });
+  }
   validateStrictFieldDescriptors(layoutContract, issues);
   validateDeliveryRequirements(pageInfo, layoutContract, actionContract, issues);
   rejectFrontendImplementationIdentity(root, issues);
@@ -4570,6 +4606,7 @@ export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
     ...(fieldOwnership ? { fieldOwnership } : {}),
     ...(pageComposition ? { pageComposition } : {}),
     ...(noticeContract ? { noticeContract } : {}),
+    ...(createInitialization ? { createInitialization } : {}),
   };
 }
 

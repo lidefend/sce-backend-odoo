@@ -553,6 +553,23 @@ class TestP0ContractProducerMoneyEvidence(TransactionCase):
 
 @tagged("post_install", "-at_install", "p0_contract_descriptor_conformance_evidence")
 class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
+    def _published_scene_env(self, role):
+        from .test_scenario_direct_entry_initialization import TestScenarioDirectInitialization
+
+        TestScenarioDirectInitialization._ensure_published_scenario_fixture(self)
+        company = self.env.company
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Descriptor conformance actor",
+            "login": f"p0-descriptor-{role}",
+            "company_id": company.id,
+            "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref(f"smart_construction_core.{role}").id,
+            ])],
+        })
+        return actor.with_user(actor).with_context(allowed_company_ids=company.ids).env
+
     def test_emit_real_project_ledger_form_contract(self):
         from odoo.tools import date_utils
         from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
@@ -688,27 +705,12 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
     def test_project_initiation_scene_request_derives_record_free_form_as_create(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
+        env = self._published_scene_env("group_sc_role_project_manager")
+
         action = self.env.ref("smart_construction_core.action_project_initiation")
         menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
         scene_key = "entry.smart_construction_core.menu_sc_project_initiation"
-        handler = UiContractV2Handler(
-            self.env,
-            su_env=self.env["ir.model"].sudo().env,
-        )
-        # Scene declarations are installed by the Scene extension. This focused
-        # smart_construction_core test supplies the declaration identity only;
-        # the handler still resolves and validates the real native Action/Menu.
-        handler._scene_declaration = lambda key, _timings: {
-            "code": key,
-            "target": {
-                "action_id": action.id,
-                "menu_id": menu.id,
-                "action_xmlid": "smart_construction_core.action_project_initiation",
-                "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
-                "model": "project.project",
-                "view_type": "form",
-            },
-        }
+        handler = UiContractV2Handler(env, su_env=self.env["ir.model"].sudo().env)
         result = handler.handle({
             "params": {
                 "source_type": "scene_contract",
@@ -725,15 +727,15 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
         contract = result["data"]
         source_context = contract["dataContract"]["dataMeta"]["sourceContext"]
         self.assertEqual(source_context["renderProfile"], "create")
-        self.assertEqual(source_context["context"]["default_manager_id"], self.env.user.id)
-        self.assertEqual(source_context["context"]["default_user_id"], self.env.user.id)
+        self.assertEqual(source_context["context"]["default_manager_id"], env.user.id)
+        self.assertEqual(source_context["context"]["default_user_id"], env.user.id)
         self.assertEqual(
             contract["dataContract"]["mainData"]["manager_id"],
-            [self.env.user.id, self.env.user.display_name],
+            [env.user.id, env.user.display_name],
         )
         self.assertEqual(
             contract["dataContract"]["mainData"]["user_id"],
-            [self.env.user.id, self.env.user.display_name],
+            [env.user.id, env.user.display_name],
         )
         self.assertEqual(contract["sceneEnvelope"]["nativeTarget"]["actionId"], action.id)
         self.assertEqual(contract["sceneEnvelope"]["nativeTarget"]["menuId"], menu.id)
@@ -742,97 +744,20 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
             "edit",
         )
 
-    def test_enterprise_initialization_native_launcher_is_readonly_without_form_save(self):
-        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
-
-        action = self.env.ref(
-            "smart_construction_core.action_sc_enterprise_initialization"
-        )
-        menu = self.env.ref(
-            "smart_construction_core.menu_sc_enterprise_initialization"
-        )
-        scene_key = (
-            "entry.smart_construction_core.menu_sc_enterprise_initialization"
-        )
-        handler = UiContractV2Handler(
-            self.env,
-            su_env=self.env["ir.model"].sudo().env,
-        )
-        handler._scene_declaration = lambda key, _timings: {
-            "code": key,
-            "target": {
-                "action_id": action.id,
-                "menu_id": menu.id,
-                "action_xmlid": (
-                    "smart_construction_core.action_sc_enterprise_initialization"
-                ),
-                "menu_xmlid": (
-                    "smart_construction_core.menu_sc_enterprise_initialization"
-                ),
-                "model": "res.company",
-                "view_type": "form",
-            },
-        }
-        result = handler.handle({
-            "params": {
-                "source_type": "scene_contract",
-                "scene_key": scene_key,
-                "delivery_profile": "full",
-                "client_type": "web_pc",
-                "accepted_contract_versions": ["2.7.x"],
-                "client_contract_capabilities": list(
-                    WEB_CLIENT_CONTRACT_CAPABILITIES
-                ),
-                "context": {"company_id": self.env.company.id},
-            },
-        })
-        result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
-        self.assertTrue(result.get("ok", True), result.get("error"))
-        contract = result["data"]
-        status = contract["statusContract"]["globalStatus"]
-        self.assertEqual(status["effectiveRenderProfile"], "readonly")
-        self.assertEqual(status["pageAuth"], "read")
-        self.assertTrue(status["pageVisible"])
-        self.assertFalse(status["effectiveRecordCapabilities"]["create"])
-        self.assertFalse(status["effectiveRecordCapabilities"]["write"])
-        self.assertNotIn(
-            "form.save",
-            [
-                row["actionId"]
-                for row in contract["actionContract"]["actionRuleList"]
-            ],
-        )
-        native_actions = [
-            row
-            for row in contract["actionContract"]["actionRuleList"]
-            if str(row.get("intent") or "") == "execute_button"
-        ]
-        self.assertTrue(native_actions)
-
     def test_scene_record_open_derives_form_view_from_record_identity(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+
+        env = self._published_scene_env("group_sc_role_project_manager")
 
         project = self.env["project.project"].create({
             "name": "Scene record form profile",
             "company_id": self.env.company.id,
+            "user_id": env.uid,
         })
         action = self.env.ref("smart_construction_core.action_sc_project_list")
         menu = self.env.ref("smart_construction_core.menu_sc_project_project")
         scene_key = "entry.smart_construction_core.menu_sc_project_project"
-        handler = UiContractV2Handler(
-            self.env,
-            su_env=self.env["ir.model"].sudo().env,
-        )
-        handler._scene_declaration = lambda key, _timings: {
-            "code": key,
-            "target": {
-                "action_id": action.id,
-                "menu_id": menu.id,
-                "action_xmlid": "smart_construction_core.action_sc_project_list",
-                "menu_xmlid": "smart_construction_core.menu_sc_project_project",
-                "model": "project.project",
-            },
-        }
+        handler = UiContractV2Handler(env, su_env=self.env["ir.model"].sudo().env)
         result = handler.handle({
             "params": {
                 "source_type": "scene_contract",

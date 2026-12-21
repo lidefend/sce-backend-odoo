@@ -73,8 +73,8 @@ test('capability catalog read does not permit sibling mutations or alternate tra
 });
 
 test('initialization observation reads catalogs without enabling scenes', () => {
-  for (const intent of ['scenario.activation.catalog.get', 'enterprise.readiness.diagnosis.get', 'workspace.scenario.projection.get']) assert.equal(allow('POST', '/api/v1/intent', { intent }), true);
-  for (const intent of ['scenario.activation.set', 'enterprise.readiness.diagnosis.set']) assert.equal(allow('POST', '/api/v1/intent', { intent }), false);
+  for (const intent of ['scenario.activation.catalog.get', 'enterprise.initialization.catalog.get', 'enterprise.initialization.domain.get', 'workspace.scenario.projection.get']) assert.equal(allow('POST', '/api/v1/intent', { intent }), true);
+  for (const intent of ['scenario.activation.set', 'enterprise.readiness.diagnosis.get', 'enterprise.readiness.diagnosis.set']) assert.equal(allow('POST', '/api/v1/intent', { intent }), false);
 });
 
 

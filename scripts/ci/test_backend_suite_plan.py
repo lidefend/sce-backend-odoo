@@ -77,11 +77,88 @@ class ShardPlanTest(unittest.TestCase):
             [closure['selector']],
             [row['execution_selector'] for row in result['changed_test_coverage']],
         )
+        self.assertEqual(
+            [f'*/{module}:TestBusinessRole.test_custom_role_business_duty_grants_native_capability'],
+            [row['execution_selector'] for row in result['nonselected_changed_tests']],
+        )
+        self.assertFalse(
+            {
+                row['execution_selector']
+                for row in result['changed_test_coverage']
+            }
+            & {
+                row['execution_selector']
+                for row in result['nonselected_changed_tests']
+            }
+        )
         self.assertEqual(1, len(result['shards']))
         tampered = copy.deepcopy(result)
         tampered['focused_selectors'][module].append(f'*/{module}:TestBusinessRole')
         with self.assertRaisesRegex(ValueError, 'Odoo native or unrelated validation is forbidden'):
             planner.validate_execution_plan(result, tampered)
+
+    def test_demo_only_closure_adds_sole_product_fact_method(self):
+        module = 'smart_construction_core'
+        changed_path = 'demo_addons/smart_construction_demo/seed/registry.py'
+        closure = {
+            'schema': 'product-fact-closure/v1',
+            'module': module,
+            'target': 'verify.product.fact_closure.orm',
+            'selector': (
+                f'*/{module}:TestScenarioDirectInitialization.'
+                'test_installed_database_facts_match_contract'
+            ),
+            'selectors': [
+                f'*/{module}:TestScenarioDirectInitialization.'
+                'test_installed_database_facts_match_contract'
+            ],
+            'test_path': (
+                f'addons/{module}/tests/'
+                'test_scenario_direct_entry_initialization.py'
+            ),
+            'paths': [changed_path],
+            'base': 'a' * 40,
+            'head': 'b' * 40,
+            'evidence_obligations': [
+                'database_installation',
+                'installed_facts_to_generated_contract',
+            ],
+            'reason': 'product_fact_installation_and_contract_reconciliation',
+        }
+        complete = {
+            'base': 'a' * 40,
+            'head': 'b' * 40,
+            'modules': [],
+            'excluded': [module],
+            'changed_paths': [changed_path],
+            'changed_test_coverage': [],
+            'independent_audits': {'audits': []},
+            'preparation_groups': [],
+        }
+        with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)), \
+                patch.object(
+                    planner.mechanism_impact,
+                    'product_fact_closure_scope',
+                    return_value=closure,
+                ):
+            result = planner.build_focused_plan('a' * 40, 'b' * 40)
+        self.assertEqual([module], result['modules'])
+        self.assertEqual([closure['selector']], result['focused_selectors'][module])
+        self.assertEqual(
+            [closure['selector']],
+            [row['execution_selector'] for row in result['changed_test_coverage']],
+        )
+        self.assertEqual('product_fact_closure_only', result['focused_reason'])
+
+        outside = dict(complete, changed_paths=['demo_addons/other/seed/registry.py'])
+        with patch.object(planner, 'build_plan', return_value=outside), \
+                patch.object(
+                    planner.mechanism_impact,
+                    'product_fact_closure_scope',
+                    return_value=closure,
+                ):
+            with self.assertRaisesRegex(ValueError, 'outside backend changed inputs'):
+                planner.build_focused_plan('a' * 40, 'b' * 40)
 
     def test_added_registration_selects_new_test_and_rejects_other_initialization(self):
         registration = 'addons/core/tests/__init__.py'
@@ -135,9 +212,28 @@ class ShardPlanTest(unittest.TestCase):
         path = f'addons/{module}/tests/test_example.py'
         baseline = {'module': module, 'tests': {path: ['TestExample.test_fact']},
                     'selectors': [f'/{module}:TestExample.test_fact']}
-        complete = {'modules': [module, 'smart_core'], 'reasons': ['unmapped'],
-                    'changed_paths': ['addons/smart_core/handler.py'],
-                    'changed_test_coverage': [], 'excluded': []}
+        complete = {
+            'modules': [module, 'smart_core'],
+            'reasons': ['unmapped'],
+            'changed_paths': ['addons/smart_core/handler.py'],
+            'changed_test_coverage': [
+                {
+                    'module': module,
+                    'path': path,
+                    'class': 'TestExample',
+                    'method': 'test_fact',
+                    'execution_selector': f'*/{module}:TestExample.test_fact',
+                },
+                {
+                    'module': module,
+                    'path': path,
+                    'class': 'TestExample',
+                    'method': 'test_unrelated',
+                    'execution_selector': f'*/{module}:TestExample.test_unrelated',
+                },
+            ],
+            'excluded': [],
+        }
         with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)), \
                 patch.object(planner.mechanism_impact, 'native_configuration_scope', return_value=None), \
                 patch.object(planner.mechanism_impact, 'reviewed_generation_baseline', return_value=baseline), \
@@ -146,6 +242,10 @@ class ShardPlanTest(unittest.TestCase):
         self.assertEqual([module], result['modules'])
         self.assertEqual(baseline['selectors'], result['focused_selectors'][module])
         self.assertEqual(['test_fact'], [r['method'] for r in result['changed_test_coverage']])
+        self.assertEqual(
+            ['test_unrelated'],
+            [r['method'] for r in result['nonselected_changed_tests']],
+        )
         tampered = copy.deepcopy(result)
         tampered['generation_baseline_scope']['selectors'] = []
         with self.assertRaisesRegex(ValueError, 'generation_baseline_scope'):
@@ -154,8 +254,9 @@ class ShardPlanTest(unittest.TestCase):
     def test_native_configuration_runs_only_its_fact_carrier(self):
         module = 'smart_construction_core'
         path = f'addons/{module}/views/core/contract_views.xml'
-        scope = {'module': module, 'selector': f'*/{module}:TestConfigurationFactValidity',
-                 'test_path': f'addons/{module}/tests/test_configuration_fact_validity.py',
+        scope = {'module': module,
+                 'selector': f'*/{module}:TestScenarioDirectInitialization.test_installed_database_facts_match_contract',
+                 'test_path': f'addons/{module}/tests/test_scenario_direct_entry_initialization.py',
                  'reason': 'native_configuration_facts_with_locked_mechanism'}
         complete = {'modules': [module, 'smart_construction_scene'], 'reasons': [],
                     'excluded': ['unrelated'], 'changed_paths': [path],

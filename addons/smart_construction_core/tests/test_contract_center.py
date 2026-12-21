@@ -124,6 +124,42 @@ class TestConstructionContract(TransactionCase):
         self.assertEqual(contract.state, "closed")
 
     @tagged("post_install", "-at_install", "sc_regression", "contract")
+    def test_contract_manager_can_compute_lock_without_payment_access(self):
+        role_group = self.env.ref(
+            "smart_construction_core.group_sc_role_contract_admin"
+        )
+        user = self.env["res.users"].with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Contract role without payment access",
+            "login": "contract_lock_without_payment_access",
+            "company_id": self.env.company.id,
+            "company_ids": [(6, 0, self.env.company.ids)],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                role_group.id,
+            ])],
+        })
+        payment_model = self.env["payment.request"].with_user(user)
+        self.assertFalse(
+            payment_model.check_access_rights("read", raise_exception=False)
+        )
+
+        contract_model = self.env["construction.contract.expense"].with_user(
+            user
+        ).with_context(allowed_company_ids=self.env.company.ids)
+        contract = contract_model.new({
+            "subject": "合同角色锁定状态计算",
+            "project_id": self.project.id,
+            "partner_id": self.partner.id,
+            "tax_id": self.tax_purchase_9.id,
+        })
+
+        self.assertFalse(contract.is_locked)
+        self.assertEqual(contract.payment_request_count, 0)
+        self.assertEqual(contract.settlement_count, 0)
+
+    @tagged("post_install", "-at_install", "sc_regression", "contract")
     def test_submit_approval_does_not_require_contract_details(self):
         contract = self.env["construction.contract"].create(
             {

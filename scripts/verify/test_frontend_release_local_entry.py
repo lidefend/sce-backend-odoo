@@ -670,7 +670,11 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
         loop = source.split("performanceReport.form_open_resets = [];", 1)[1].split(
             "const switchSamples = [];", 1
         )[0]
-        self.assertLess(loop.index("returnPaymentCreateToList("), loop.index("formSamples.push(await time("))
+        reset = loop.index("returnPaymentCreateToList(")
+        measured = loop.index("await measurePaymentCreateInteraction(")
+        sample = loop.index("formSamples.push(sample.click_to_editable_ms)")
+        self.assertLess(reset, measured)
+        self.assertLess(measured, sample)
         self.assertNotIn("navigateSpa(", loop)
 
     def test_delivery_hardening_payment_create_uses_product_list_path(self) -> None:
@@ -688,9 +692,13 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
         self.assertIn("active payment action view identity is not unique", helper)
         self.assertIn("const create = actionViewSurface.getByRole", helper)
         self.assertIn("name: '新建', exact: true", helper)
-        self.assertIn('data-form-model="payment.request"', helper)
-        self.assertIn('data-form-action-id="${target.action_id}"', helper)
-        self.assertNotIn('data-form-menu-id="${target.menu_id}"', helper)
+        selector = source.split("function paymentCreateSelector(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('data-form-model="payment.request"', selector)
+        self.assertIn('data-form-record="new"', selector)
+        self.assertIn('data-form-action-id="${target.action_id}"', selector)
+        self.assertNotIn('data-form-menu-id="${target.menu_id}"', selector)
+        self.assertIn('page.locator(`${paymentCreateSelector(target)}:visible`)', helper)
+        self.assertIn('payment create form identity is not unique', helper)
         self.assertNotIn("page.waitForURL((url) => /\\/payment\\.request\\/new$/.test(url.pathname)", helper)
         self.assertNotIn("新建付款申请", source)
 

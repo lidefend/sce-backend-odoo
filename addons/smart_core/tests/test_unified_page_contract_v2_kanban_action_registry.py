@@ -112,6 +112,30 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
         self.assertEqual(actions[0]["actionKey"], "open_project_dashboard")
         self.assertEqual(actions[0]["sourceWidgetId"], "page.row")
         self.assertEqual(actions[0]["triggerType"], "click")
+        self.assertEqual(actions[0]["target"], {
+            "route": "/s/project.management", "scene_key": "project.management",
+        })
+        self.assertEqual(actions[0]["button"], {})
+
+    def test_registered_record_open_preserves_explicit_target(self):
+        target = {
+            "view_type": "form",
+            "action_id": 42,
+            "record_entry": {
+                "model": "project.project", "action_id": 42,
+                "entry_intent": "explicit_readonly", "record_id": "${id}",
+            },
+        }
+        self.assembler.register_kanban_row_action(
+            "project.project", {"key": "open_record", "intent": "open", "target": target},
+        )
+        contract = self.assembler.assemble_unified_page_contract_v2(
+            _kanban_source(), source_type="ui.contract", client_type="web_pc", request_id="test.kanban.explicit",
+        )
+
+        (action,) = contract["actionContract"]["actionRuleList"]
+        self.assertEqual(action["target"], target)
+        self.assertEqual(action["button"], {})
 
     def test_kanban_surface_excludes_form_header_action_rules(self):
         source = _kanban_source()
@@ -411,6 +435,25 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
             self.assertEqual(strict["fieldType"], field_type)
             self.assertEqual(strict.get("relation"), relation)
             self.assertNotIn("referenceModelField", strict)
+
+    def test_dynamic_empty_selection_is_declared_without_inventing_options(self):
+        widget = self.assembler._field_widget(
+            {
+                "name": "qr_code_method",
+                "string": "付款二维码",
+                "type": "selection",
+                "selection": [],
+            },
+            layout_type="form",
+        )
+        dynamic = self.assembler._strict_field_descriptor(
+            widget,
+            dynamic_selection_fields={"qr_code_method"},
+        )
+        self.assertEqual(dynamic["selection"], [])
+        self.assertTrue(dynamic["selectionDynamic"])
+        static = self.assembler._strict_field_descriptor(widget)
+        self.assertNotIn("selectionDynamic", static)
 
     def test_reference_semantic_never_binds_an_editor_component(self):
         for field_type in ("many2one_reference", "reference"):

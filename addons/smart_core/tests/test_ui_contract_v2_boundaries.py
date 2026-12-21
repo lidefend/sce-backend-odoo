@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import ast
+import datetime
 import hashlib
 import importlib.util
 import json
@@ -218,7 +219,7 @@ def _load_handler():
     _install_module("odoo.addons.smart_core.handlers.ui_contract", UiContractHandler=_UiContractHandler)
 
     class _ActionDispatcher:
-        def __init__(self, env, su_env):
+        def __init__(self, env, su_env, *, requested_form_only=False):
             self.env = env
             self.su_env = su_env
 
@@ -553,6 +554,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
 
                     ns = dict(runtime_record_id=record, is_create_request=create, cache_key=key, source_token=token,
                               contract_v2=source, source_contract=source_contract, deepcopy=copy,
+                              initialize_create=False,
                               onchange_authorization=onchange, IntentExecutionResult=types.SimpleNamespace,
                               self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
@@ -640,6 +642,36 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
 
 
 class TestUiContractV2Boundaries(unittest.TestCase):
+    def test_workflow_distinguishes_profile_failure_from_unsupported_model(self):
+        service_name = "smart_core.workflow.contract"
+        model = "example.document"
+
+        class Env(dict):
+            registry = {service_name, model}
+
+        service = Mock()
+        record = Mock()
+        record.browse.return_value.exists.return_value = object()
+        env = Env({service_name: service, model: record})
+        for result, supported, failed in (({}, False, False), ({}, True, True), (None, False, True)):
+            with self.subTest(result=result, supported=supported):
+                service.describe_record.return_value = result
+                service.is_model_supported.return_value = supported
+                contract = {}
+                if failed:
+                    with self.assertRaises(self.module.FormConfigurationError) as raised:
+                        self.module.inject_workflow_contract(env, contract, {"record_id": 17}, model=model, view_type="form")
+                    self.assertEqual(raised.exception.code, "WORKFLOW_PROFILE_PROJECTION_FAILED")
+                else:
+                    self.module.inject_workflow_contract(env, contract, {"record_id": 17}, model=model, view_type="form")
+                self.assertNotIn("workflowContract", contract)
+
+        service.describe_record.side_effect = ValueError("invalid profile")
+        with self.assertRaises(self.module.FormConfigurationError) as raised:
+            self.module.inject_workflow_contract(env, {}, {"record_id": 17}, model=model, view_type="form")
+        self.assertEqual(raised.exception.code, "WORKFLOW_PROFILE_PROJECTION_FAILED")
+        self.assertIsInstance(raised.exception.__cause__, ValueError)
+
     def setUp(self):
         self.module = _load_handler()
 
@@ -968,9 +1000,121 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertEqual(set(selected), {"id", "name", "state", "z_form_value"})
         self.assertLess(len(selected), 10)
 
+    def test_create_form_snapshot_publishes_virtual_record_defaults(self):
+        class Field:
+            def __init__(self, field_type):
+                self.type = field_type
+
+        fields = {
+            "id": Field("integer"),
+            "name": Field("char"),
+            "state": Field("selection"),
+            "company_id": Field("many2one"),
+            "company_currency_id": Field("many2one"),
+            "currency_id": Field("many2one"),
+            "journal_id": Field("many2one"),
+            "team_id": Field("many2one"),
+            "parent_id": Field("many2one"),
+            "date": Field("date"),
+            "posted_at": Field("datetime"),
+            "line_ids": Field("one2many"),
+        }
+
+        class Relation:
+            def __init__(self, record_id):
+                self.id = record_id
+
+            def __bool__(self):
+                return bool(self.id)
+
+            def exists(self):
+                return self
+
+        class Draft:
+            _fields = fields
+            existing_relation = Relation(object())
+            existing_relation._origin = Relation(17)
+            values = {
+                "name": "BROWSER/0001",
+                "state": "draft",
+                "company_id": Relation(1),
+                "company_currency_id": Relation(6),
+                "currency_id": Relation(6),
+                "journal_id": Relation(3),
+                "team_id": existing_relation,
+                "parent_id": Relation(object()),
+                "date": datetime.date(2026, 12, 19),
+                "posted_at": datetime.datetime(2026, 12, 19, 9, 30, 0),
+                "line_ids": [],
+            }
+
+            def __getitem__(self, name):
+                return self.values[name]
+
+        class Model:
+            _fields = fields
+
+            def __init__(self):
+                self.context = {}
+                self.seed = None
+
+            def with_context(self, **context):
+                self.context = dict(context)
+                return self
+
+            def new(self, seed):
+                self.seed = dict(seed)
+                return Draft()
+
+            def check_field_access_rights(self, operation, names):
+                self.assertion = (operation, tuple(names))
+
+        model = Model()
+        handler = self.module.UiContractV2Handler(env={"x.move": model})
+        source = {
+            "render_profile": "create",
+            "nativeFormProjection": {
+                "model": "x.move",
+                "layout": [
+                    {"type": "field", "name": "name"},
+                    {"type": "field", "name": "date"},
+                    {"type": "field", "name": "posted_at"},
+                    {"type": "field", "name": "team_id"},
+                    {"type": "field", "name": "parent_id"},
+                ],
+                "fieldRequirements": {"x.move": ["name"]},
+            },
+        }
+        values = {
+            "name": "BROWSER/0001",
+            "line_ids": [],
+            "currency_id": [6, "CNY"],
+        }
+        hydrated, record = handler._hydrate_record_snapshot(
+            model="x.move",
+            record_id=0,
+            source_contract=source,
+            current_record=values,
+            view_type="form",
+        )
+        self.assertIsNone(record)
+        self.assertEqual(hydrated["name"], "BROWSER/0001")
+        self.assertEqual(hydrated["line_ids"], [])
+        self.assertEqual(hydrated["currency_id"], [6, "CNY"])
+        self.assertEqual(hydrated["company_id"], 1)
+        self.assertEqual(hydrated["company_currency_id"], 6)
+        self.assertEqual(hydrated["journal_id"], 3)
+        self.assertEqual(hydrated["team_id"], 17)
+        self.assertNotIn("parent_id", hydrated)
+        self.assertEqual(hydrated["state"], "draft")
+        self.assertEqual(hydrated["date"], "2026-12-19")
+        self.assertEqual(hydrated["posted_at"], "2026-12-19 09:30:00")
+        self.assertNotIn("line_ids", model.seed)
+        self.assertEqual(model.seed["name"], "BROWSER/0001")
+
     def test_native_form_source_preserves_sparse_view_field_requirements(self):
         class Dispatcher:
-            def __init__(self, env, su_env):
+            def __init__(self, env, su_env, *, requested_form_only=False):
                 pass
             def dispatch(self, payload):
                 del payload
@@ -1048,6 +1192,55 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 container_status=[],
                 widget_status=[],
             )
+
+    def test_runtime_assembly_retains_source_digest_without_a_provisional_contract_seal(self):
+        assembler = sys.modules["odoo.addons.smart_core.core._real_unified_page_contract_v2_assembler"]
+        from odoo.addons.smart_core.core.contract_lifecycle import seal_unified_page_contract
+
+        source = {
+            "model": "res.partner",
+            "view_type": "form",
+            "fields": {"name": {"name": "name", "type": "char", "string": "Name"}},
+            "views": {"form": {"layout": [{"type": "group", "children": [{"type": "field", "name": "name"}]}]}},
+        }
+        options = {"source_type": "ui.contract", "request_id": "request.test", "trace_id": "trace.test"}
+        standard = assembler.assemble_unified_page_contract_v2(deepcopy(source), **options)
+        digests = {}
+        single_seal = assembler.assemble_unified_page_contract_v2(deepcopy(source), runtime_source_digest=digests, **options)
+        self.assertEqual(digests, {"sourceSha256": standard["meta"]["lifecycle"]["generation"]["sourceSha256"]})
+        self.assertNotIn("lifecycle", single_seal["meta"])
+        for contract in (standard, single_seal):
+            contract["dataContract"]["mainData"] = {"name": "Changed during runtime"}
+            seal_unified_page_contract(
+                contract, source_payload=source, stage="runtime_delivery", reuse_digests=digests, **options,
+            )
+        self.assertEqual(single_seal, standard)
+
+    def test_native_layout_copies_node_payloads_without_borrowing_child_carriers(self):
+        assembler = sys.modules["odoo.addons.smart_core.core._real_unified_page_contract_v2_assembler"]
+        source = [{
+            "type": "sheet",
+            "attrs": {"class": "original-sheet"},
+            "items": [{
+                "kind": "group",
+                "attrs": {"class": "original-group"},
+                "children": [{"type": "field", "name": "name"}],
+            }],
+        }]
+        nodes = assembler._normalize_native_layout_nodes(
+            source, {"name": {"name": "name", "type": "char"}},
+            layout_type="form", container_status=[], widget_status=[],
+        )
+        root = nodes[0]
+        group = root["children"][0]
+        self.assertEqual(group["widgetList"][0]["fieldCode"], "name")
+        self.assertNotIn("items", root)
+        root["attributes"]["class"] = "changed"
+        group["attributes"]["class"] = "changed"
+        group["children"][0]["name"] = "changed"
+        self.assertEqual(source[0]["attrs"]["class"], "original-sheet")
+        self.assertEqual(source[0]["items"][0]["attrs"]["class"], "original-group")
+        self.assertEqual(source[0]["items"][0]["children"][0]["name"], "name")
 
     def test_change_set_target_role_is_distinct_from_owner(self):
         from odoo.addons.smart_core.core.form_structure_authority import assert_role_form_permissions_only
@@ -3286,6 +3479,18 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             [widget["fieldCode"] for widget in widgets],
             ["legacy_visible_02", "legacy_visible_01", "legacy_visible_03"],
         )
+
+    def test_scene_contract_distinguishes_no_admission_from_a_malformed_declaration(self):
+        handler = self.module.UiContractV2Handler(env=object())
+        params = {"scene_key": "entry.smart_construction_core.menu_sc_project_project"}
+        with patch.object(handler, "_scene_declaration", side_effect=[{}, {"code": params["scene_key"]}]):
+            denied = handler._handle_scene_contract(params, client_type="web_pc", delivery_profile="full")
+            malformed = handler._handle_scene_contract(params, client_type="web_pc", delivery_profile="full")
+
+        self.assertEqual(denied.code, 403)
+        self.assertEqual(denied.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
+        self.assertEqual(malformed.code, 409)
+        self.assertIn("SCENE_NATIVE_TARGET_INVALID", malformed.error["message"])
 
     def test_scene_contract_rejects_invalid_trim_limit(self):
         handler = self.module.UiContractV2Handler(env=object())

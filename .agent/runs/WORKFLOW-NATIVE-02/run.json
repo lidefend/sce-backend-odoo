@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "0a656f9fcc6f94ffbd61f18bbb36473cc3ebfdb4",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/WORKFLOW-NATIVE-02.yaml",
+    ".agent/runs/WORKFLOW-NATIVE-02/run.json",
+    "docs/ops/iterations/workflow_native_02.md",
+    "addons/smart_construction_core/models/core/business_menu_facts.py",
+    "addons/smart_construction_core/models/support/workflow_contract_service.py",
+    "addons/smart_construction_core/services/workflow_surface_classification.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
+    "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/native_view_workflow_action_coverage_guard.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "targeted contract guards and the sole product-fact ORM in disposable local PostgreSQL"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the installed workbench lifecycle and its effective native form, with the single existing product-fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run the four required checks on the current main-target Draft."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This batch is a single-model migration without a release transition."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The existing client consumes final native action and status facts."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Verify the workbench model and form for all four states in the existing product-fact closure and submit a Draft for independent review.",
+  "id": "WORKFLOW-NATIVE-02",
+  "branch": "refactor/workflow-native-02",
+  "status": "active",
+  "goal": ".agent/goals/WORKFLOW-NATIVE-02.yaml",
+  "record": "docs/ops/iterations/workflow_native_02.md"
+}

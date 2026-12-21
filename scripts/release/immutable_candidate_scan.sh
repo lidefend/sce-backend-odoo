@@ -40,19 +40,25 @@ docker run --rm \
   -v "$artifacts/trivy-cache:/root/.cache/" \
   aquasec/trivy:0.63.0@sha256:6fb0646988fcd2fdf7bf123f7174945ebc2c9c72d1fa1567c8d7daeeb70f8037 \
   image --format json --scanners vuln,secret \
-  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --ignore-unfixed=false --timeout 30m --skip-version-check \
+  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --ignore-unfixed=false --timeout 30m \
+  --skip-version-check \
   "$image" > "$artifacts/trivy.json"
 trivy_status=$?
 set -e
 [[ "$trivy_status" -eq 0 ]] || { echo "[candidate.scan] trivy execution failed" >&2; exit "$trivy_status"; }
 
 set +e
+# Neither product runtime contains Java code. Skip only a base-image system Java
+# directory for file analysis so a packaging-provided JAR cannot trigger Trivy's
+# separate Java vulnerability database; OS, Python, Node and secret scanning stay
+# enabled.
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$artifacts/trivy-cache:/root/.cache/" \
   aquasec/trivy:0.63.0@sha256:6fb0646988fcd2fdf7bf123f7174945ebc2c9c72d1fa1567c8d7daeeb70f8037 \
   image --format json --scanners vuln,secret \
-  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --ignore-unfixed=false --timeout 30m --skip-version-check \
+  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --ignore-unfixed=false --timeout 30m \
+  --skip-version-check --skip-dirs /usr/share/java \
   "$frontend_image" > "$artifacts/trivy-frontend.json"
 trivy_frontend_status=$?
 set -e

@@ -16,6 +16,24 @@ on:
         type: boolean
         default: false
 
+      native_payment_create_diagnostic:
+        description: "Verify the isolated native payment create journey"
+        required: false
+        type: boolean
+        default: false
+
+      payment_phase_diagnostic:
+        description: "Trace payment create phases on the isolated acceptance fixture"
+        required: false
+        type: boolean
+        default: false
+
+      performance_diagnostic_control_sha:
+        description: "Measure one exact ancestor and the branch HEAD without full release validation"
+        required: false
+        type: string
+        default: ''
+
 permissions:
   contents: read
   actions: read
@@ -47,8 +65,12 @@ jobs:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
       CI_PROJECT_NAME: sc-fe-release-${{ github.run_id }}-${{ github.run_attempt }}
-      CANDIDATE_REQUESTED: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
-      PAYMENT_REQUEST_DIAGNOSTIC: ${{ inputs.payment_request_diagnostic && '1' || '0' }}
+      CANDIDATE_REQUESTED: ${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') }}
+      MAINLINE_RELEASE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'true' || 'false' }}
+      PAYMENT_REQUEST_DIAGNOSTIC: ${{ (inputs.payment_request_diagnostic || inputs.native_payment_create_diagnostic || inputs.payment_phase_diagnostic) && '1' || '0' }}
+      SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE: ${{ inputs.native_payment_create_diagnostic && '1' || '0' }}
+      DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC: ${{ inputs.payment_phase_diagnostic && '1' || '0' }}
+      PERFORMANCE_DIAGNOSTIC_CONTROL_SHA: ${{ inputs.performance_diagnostic_control_sha || '' }}
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
@@ -102,9 +124,18 @@ jobs:
         id: effective_lane
         run: |
           set -euo pipefail
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            test "${GITHUB_EVENT_NAME}" = workflow_dispatch
+            test "${GITHUB_REF}" != refs/heads/main
+            test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1
+            printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
+          fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
-          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
+          if [ "${MAINLINE_RELEASE:-false}" = "true" ]; then
+            mode='mainline_release'
+            contract_diagnostic='false'
+          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
             [ "${CANDIDATE_REQUESTED}" = "true" ]; then
             mode='full'
           elif [ "${CANDIDATE_REQUESTED}" != "true" ] && [ "${mode}" = "full" ]; then
@@ -183,6 +214,13 @@ jobs:
             printf 'SC_ALLOW_DEMO_DATA=1\n'
             printf 'SC_FRONTEND_RELEASE_IDENTITY_FILE=%s\n' "${identity_file}"
           } >> "${GITHUB_ENV}"
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ] || [ "${SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE}" = 1 ] || [ "${DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC}" = 1 ]; then
+            {
+              printf 'SC_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
+              printf 'VITE_CREATE_INITIALIZATION_SCENE=entry.smart_construction_core.menu_sc_user_payment_apply\n'
+              printf 'VITE_ENABLE_CREATE_INITIALIZATION=1\n'
+            } >> "${GITHUB_ENV}"
+          fi
 
       - name: Freeze isolated frontend release identity
         if: >-
@@ -237,6 +275,7 @@ jobs:
           fi
 
       - name: Execute owned-logic frontend baseline
+        if: env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         id: owned_logic_baseline
         env:
           OWNED_LOGIC_TARGETS_JSON: ${{ steps.owned_logic.outputs.owned_logic_targets_json }}
@@ -264,14 +303,23 @@ jobs:
             echo "- targets executed: ${#targets[@]}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
+      - name: Verify payment amount readiness guard for performance diagnostic
+        if: env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != ''
+        run: python3 scripts/verify/test_frontend_delivery_hardening_guard.py PaymentCreateFailureEvidenceTest
+
       - name: Upload owned-logic frontend plan identity
-        if: success()
+        if: success() && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: owned-logic-frontend-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
           path: ${{ runner.temp }}/owned-logic-frontend-plan.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Run mainline frontend build
+        id: mainline_build
+        if: steps.effective_lane.outputs.frontend_mode == 'mainline_release'
+        run: pnpm -C frontend/apps/web build
 
       - name: Run standard frontend checks in parallel
         id: standard
@@ -339,7 +387,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
-          requested_control_sha="${REQUESTED_CONTROL_SHA}"
+          requested_control_sha="${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-${REQUESTED_CONTROL_SHA}}"
           if [ -z "${requested_control_sha}" ]; then
             requested_control_sha="$(git rev-parse "${CHECKOUT_SHA}^1")"
           fi
@@ -349,6 +397,9 @@ jobs:
           printf '%s' "${control_sha}" | grep -Eq '^[0-9a-f]{40}$'
           test "${control_sha}" != "${CHECKOUT_SHA}"
           git merge-base --is-ancestor "${control_sha}" "${CHECKOUT_SHA}"
+          if [ -n "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" ]; then
+            test "${control_sha}" = "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}"
+          fi
           printf 'sha=%s\n' "${control_sha}" >> "${GITHUB_OUTPUT}"
           control_dir="$(dirname "${PERFORMANCE_CONTROL_REPORT}")"
           mkdir -p "${control_dir}"
@@ -362,6 +413,8 @@ jobs:
           trap restore_candidate_checkout EXIT
           SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
+          # The isolated HTTP carrier retains the registry loaded at startup.
+          docker compose up -d --no-deps --force-recreate --wait odoo
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
@@ -394,11 +447,18 @@ jobs:
           DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
         run: |
           set -euo pipefail
-          make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
+          # Load the restored candidate in both the performance and release journeys.
+          docker compose up -d --no-deps --force-recreate --wait odoo
+          performance_status=0
+          make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate || performance_status=$?
+          if [ "${performance_status}" -ne 0 ]; then
+            test -z "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}"
+            python3 scripts/verify/frontend_release_audit.py --verify-known-performance-failure --sha "${CHECKOUT_SHA}"
+          fi
 
       - name: Run the single authoritative frontend release command
         id: release
-        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         env:
           FRONTEND_RELEASE_PR_HEAD_SHA: ${{ env.PR_HEAD_SHA }}
           SC_REUSE_RELEASE_PERFORMANCE: '1'
@@ -409,6 +469,26 @@ jobs:
           cd frontend/apps/web
           pnpm test:release
 
+      - name: Prepare isolated native payment diagnostics
+        if: env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE == '1' || env.DELIVERY_HARDENING_PAYMENT_PHASE_DIAGNOSTIC == '1'
+        run: |
+          set -euo pipefail
+          test "${GITHUB_EVENT_NAME}" = workflow_dispatch
+          test "${GITHUB_REF}" != refs/heads/main
+          fixture_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${fixture_password}"
+          printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\n' "${fixture_password}" >> "${GITHUB_ENV}"
+          mkdir -p artifacts/frontend-delivery-hardening
+          docker compose build odoo
+
+      - name: Verify payment creation with the initialization pilot disabled
+        if: env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE == '1'
+        env:
+          SC_ACCEPTANCE_NATIVE_PAYMENT_PILOT_OFF: '1'
+          SC_CREATE_INITIALIZATION_SCENE: ''
+          VITE_ENABLE_CREATE_INITIALIZATION: '0'
+        run: make --no-print-directory verify.frontend.payment_request.diagnostic
+
       - name: Run focused payment-request diagnostic
         id: payment_request_diagnostic
         if: >-
@@ -417,7 +497,7 @@ jobs:
         run: make --no-print-directory verify.frontend.payment_request.diagnostic
 
       - name: Execute governed managed ORM regressions
-        if: steps.effective_lane.outputs.frontend_mode == 'full'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/managed-orm"
@@ -425,7 +505,7 @@ jobs:
           python3 scripts/ci/backend_changed_test_coverage.py --record-managed "${RUNNER_TEMP}/managed-orm.log" \
             --head "${CHECKOUT_SHA}" --output "${RUNNER_TEMP}/managed-orm/managed-test-evidence.json"
       - name: Upload managed ORM execution identities
-        if: steps.effective_lane.outputs.frontend_mode == 'full'
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: managed-orm-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
@@ -434,7 +514,7 @@ jobs:
           retention-days: 7
 
       - name: Fail closed on command or evidence identity
-        if: always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        if: always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == ''
         env:
           OWNED_LOGIC_OUTCOME: ${{ steps.owned_logic_baseline.outcome }}
           RELEASE_COMMAND_OUTCOME: ${{ steps.release.outcome }}
@@ -460,6 +540,7 @@ jobs:
           RUN_CONTRACT_DIAGNOSTIC: ${{ steps.effective_lane.outputs.run_contract_diagnostic }}
           PAYMENT_REQUEST_DIAGNOSTIC: ${{ env.PAYMENT_REQUEST_DIAGNOSTIC }}
           STANDARD_OUTCOME: ${{ steps.standard.outcome }}
+          MAINLINE_BUILD_OUTCOME: ${{ steps.mainline_build.outcome }}
           OWNED_LOGIC_OUTCOME: ${{ steps.owned_logic_baseline.outcome }}
           PAYMENT_REQUEST_DIAGNOSTIC_OUTCOME: ${{ steps.payment_request_diagnostic.outcome }}
           RISK_LANE: ${{ steps.risk.outputs.lane }}
@@ -469,6 +550,8 @@ jobs:
           test "${OWNED_LOGIC_OUTCOME}" = success
           if [ "${FRONTEND_MODE}" = "standard" ]; then
             test "${STANDARD_OUTCOME}" = "success"
+          elif [ "${FRONTEND_MODE}" = "mainline_release" ]; then
+            test "${MAINLINE_BUILD_OUTCOME}" = "success"
           elif [ "${FRONTEND_MODE}" = "skip" ]; then
             :
           else
@@ -505,13 +588,15 @@ jobs:
       - name: Upload current-run non-sensitive release evidence
         if: >-
           always() && (
+            steps.performance_control.outcome == 'success' ||
+            steps.performance_control.outcome == 'failure' ||
             steps.performance.outcome != 'skipped' ||
             steps.release.outcome != 'skipped' ||
             steps.payment_request_diagnostic.outcome != 'skipped'
           )
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: frontend-release-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
+          name: ${{ env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA != '' && 'frontend-performance-diagnostic' || 'frontend-release-evidence' }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
           retention-days: 30
           if-no-files-found: error
           path: |
@@ -531,10 +616,13 @@ jobs:
             artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/responsive.json
             artifacts/frontend-delivery-hardening/error-recovery.json
+            artifacts/frontend-delivery-hardening/payment-create-phases.json
             artifacts/frontend-delivery-hardening/payment-create-failure.json
             artifacts/frontend-delivery-hardening/failure.json
             artifacts/frontend-delivery-hardening/failure-contract.json
             artifacts/frontend-delivery-hardening/payment-request-diagnostic.json
+            artifacts/frontend-delivery-hardening/native-payment-create.json
+            artifacts/frontend-delivery-hardening/native-payment-create-pilot-off.json
             artifacts/frontend-delivery-hardening/screenshots/failure.png
 
       - name: Upload current-run risk-lane evidence

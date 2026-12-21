@@ -352,11 +352,11 @@ class MissingRecordResponseTest(unittest.TestCase):
         function = source.split("function isExpectedMissingRecordResponse(row, expected) {", 1)[1].split("\nfunction capture", 1)[0]
         program = "const accepts = function(row, expected) {" + function + r"""
 const assert = require('node:assert/strict');
-const expected = {recordId: 73, actionId: 8};
-const valid = {status:404,intent:'ui.contract.v2',op:'action_open',reason_code:'RECORD_NOT_FOUND',res_id:73,action_id:8};
+const expected = {recordId: 73, sceneKey: 'entry.payment'};
+const valid = {status:404,intent:'ui.contract.v2',source_type:'scene_contract',scene_key:'entry.payment',reason_code:'RECORD_NOT_FOUND',res_id:73};
 assert.equal(accepts(valid,expected),true);
 for (const patch of [{status:409},{status:403},{status:500},{reason_code:'CONFIG_TARGET_STALE'},
- {reason_code:undefined},{op:'model'},{intent:'api.data'},{res_id:74},{action_id:9}]) {
+ {reason_code:undefined},{source_type:'ui.contract'},{intent:'api.data'},{res_id:74},{scene_key:'entry.project'}]) {
  assert.equal(accepts({...valid,...patch},expected),false,JSON.stringify(patch));
 }
 """
@@ -392,10 +392,56 @@ process.stdout.write(JSON.stringify(diagnose(surface)));
         self.assertFalse(fields[1]["inputs"][0]["visible"])
         self.assertTrue(fields[2]["inputs"][0]["visible"])
 
+    def test_form_open_budget_uses_browser_marks_and_requires_editability(self):
+        source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text()
+        helper = source.split("async function measurePaymentCreateInteraction(", 1)[1].split(
+            "async function clearPaymentCreateTiming(", 1
+        )[0]
+        program = "async function measurePaymentCreateInteraction(" + helper + r'''
+const createTimingPrefix = 'sce:create:';
+const paymentCreateSelector = () => '#payment';
+const openPaymentCreateFromList = async () => {};
+const time = async run => { await run(); return 1900; };
+const check = (value, reason) => { if (!value) throw new Error(reason); };
+let cleaned = 0;
+const clearPaymentCreateTiming = async () => { cleaned += 1; };
+let editable = true;
+const input = {
+  count: async () => 1,
+  isVisible: async () => true,
+  isEditable: async () => editable,
+};
+const page = {
+  locator: () => ({locator: () => input}),
+  waitForFunction: async (fn, prefix) => {
+    globalThis.performance = {
+      getEntriesByName: name => [{startTime: name === 'sce:create:clicked' ? 100 : 1675.2}],
+    };
+    return {jsonValue: async () => fn(prefix), dispose: async () => {}};
+  },
+};
+(async () => {
+  const assert = require('node:assert/strict');
+  const result = await measurePaymentCreateInteraction(page, {}, 'payment');
+  assert.equal(result.click_to_editable_ms, 1575);
+  assert.equal(result.automation_total_ms, 1900);
+  editable = false;
+  await assert.rejects(() => measurePaymentCreateInteraction(page, {}, 'payment'), /uniquely visible and editable/);
+  assert.equal(cleaned, 2);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'''
+        subprocess.run(["node", "-e", program], cwd=ROOT, text=True, capture_output=True, check=True)
+        self.assertIn("formSamples.push(sample.click_to_editable_ms)", source)
+        self.assertIn("performanceReport.form_open_automation_diagnostic", source)
+
     def test_failure_evidence_is_uploaded_and_input_requirement_is_preserved(self):
         source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text()
         workflow = (ROOT / ".github/workflows/frontend_release_gate.yml").read_text()
-        self.assertIn('paymentCreateSurface.locator(\'[data-field-name="amount"] input\').waitFor', source)
+        payment_create = source.split("async function openPaymentCreateFromList(", 1)[1]
+        self.assertIn('const amount = paymentCreateSurface.locator(\'[data-field-name="amount"] input\');', payment_create)
+        self.assertIn("amount.waitFor({ state: 'visible', timeout: 45000 })", payment_create)
+        self.assertIn("measureShortVisibilityWait([amount], performance.now(), 45000)", payment_create)
+        self.assertIn("check(confirmed.status === 'visible'", payment_create)
         for suffix in ("payment-create-failure.json", "failure.json", "screenshots/failure.png"):
             self.assertIn("artifacts/frontend-delivery-hardening/" + suffix, workflow)
 

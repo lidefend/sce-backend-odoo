@@ -148,7 +148,11 @@ def exercise(resume=False):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["prepare", "preflight", "exercise", "continue", "recover", "readback", "export", "cleanup"])
-    action = parser.parse_args().action
+    parser.add_argument("--opening-queue", action="store_true")
+    options = parser.parse_args()
+    action = options.action
+    if options.opening_queue and action != "readback":
+        parser.error("--opening-queue requires the readback action")
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with open(STATE / "execution.lock", "a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -163,9 +167,10 @@ def main():
             carrier("export_evidence")
         elif action in ("recover", "readback"):
             preflight()
+            arguments = ", opening_queue=True" if options.opening_queue else ""
             compose("run", "--rm", "--no-deps", "-T", "control", "odoo", "shell",
                     "-c", "/authority/control.conf", "--no-http", stdin=(
-                        "from scripts.ops.platform_database_rehearsal_runtime import " + action + "\n" + action + "(env)\n"))
+                        "from scripts.ops.platform_database_rehearsal_runtime import " + action + "\n" + action + "(env" + arguments + ")\n"))
         else:
             preflight()
             carrier("cleanup_check")

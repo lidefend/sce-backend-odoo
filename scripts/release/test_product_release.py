@@ -223,7 +223,7 @@ class ProductReleaseTests(unittest.TestCase):
 
     def test_explicit_target_version_uses_semver_not_string_order(self):
         contracts = ["tenant_payload_v1", "route_authority.v1"]
-        for target in ("1.0.0-rc.6", "1.0.0-rc.10", "1.10.0", "2.0.0-rc.1"):
+        for target in ("1.0.0-rc.6", "1.0.0-rc.10", "1.10.0", "2.0.0-rc.2"):
             with self.subTest(target=target):
                 release.verify_customer_compatibility(
                     "1.0.0-rc.6",

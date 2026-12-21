@@ -320,13 +320,16 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertTrue(policy.synced)
         self.assertTrue(result["data"]["runtime_approval_required"])
 
-    def test_enabling_payment_approval_without_steps_leaves_policy_unchanged(self):
+    def test_enabling_approval_without_steps_leaves_policy_unchanged(self):
         policy = _PolicyRecord(target_model="payment.request", approval_required=False, mode="none")
         env = _Env({"sc.approval.policy": _PolicyModel([policy])})
         handler = self.module.ApprovalPolicyConfigSetHandler(
             env=env, params={"model": "payment.request", "approval_required": True},
         )
-        with self.assertRaisesRegex(ValueError, "review step required"):
+        with self.assertRaisesRegex(
+            self.module.ValidationError,
+            "至少需要配置一个有效审批步骤",
+        ):
             handler.handle()
         self.assertEqual(policy.write_calls, [])
 
@@ -356,7 +359,9 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertFalse(first.active)
         self.assertEqual(len(step_model.created), 1)
         self.assertEqual(step_model.created[0]["sequence"], 20)
-        self.assertEqual(policy.write_calls[-1]["mode"], "linear")
+        self.assertTrue(policy.approval_required)
+        self.assertEqual(policy.mode, "linear")
+        self.assertEqual(policy.write_calls, [])
         self.assertTrue(policy.synced)
         self.assertEqual(result["data"]["policy"]["step_count"], 2)
 
@@ -390,7 +395,170 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertEqual(second.write_calls[-1]["sequence"], 10)
         self.assertEqual(result["data"]["policy"]["steps"][0]["id"], 12)
         self.assertEqual(result["data"]["policy"]["steps"][1]["id"], 11)
+        self.assertEqual(policy.write_calls, [])
         self.assertTrue(policy.synced)
+
+    def test_steps_set_creates_disabled_draft_without_inferring_enablement(self):
+        policy_model = _PolicyModel([])
+        step_model = _StepModel(policy_model)
+        env = _Env({
+            "sc.approval.policy": policy_model,
+            "sc.approval.step": step_model,
+        })
+        response = self.module.ApprovalPolicyStepsSetHandler(
+            env=env,
+            params={
+                "model": "sc.contract.event",
+                "steps": [{
+                    "name": "草稿审批步骤",
+                    "approval_scope_key": "executive",
+                    "active": True,
+                }],
+            },
+        ).handle()
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(len(policy_model.created), 1)
+        self.assertFalse(policy_model.created[0]["approval_required"])
+        self.assertEqual(policy_model.created[0]["mode"], "none")
+        self.assertEqual(len(step_model.created), 1)
+
+    def test_steps_set_applies_explicit_rule_state_with_steps_atomically(self):
+        policy = _PolicyRecord(
+            target_model="sc.contract.event",
+            approval_required=False,
+            mode="none",
+            step_ids=[],
+        )
+        policy_model = _PolicyModel([policy])
+        step_model = _StepModel(policy_model)
+        env = _Env({
+            "sc.approval.policy": policy_model,
+            "sc.approval.step": step_model,
+        })
+        response = self.module.ApprovalPolicyStepsSetHandler(
+            env=env,
+            params={
+                "model": "sc.contract.event",
+                "approval_required": True,
+                "mode": "linear",
+                "manager_scope_key": "executive",
+                "steps": [{
+                    "name": "启用步骤",
+                    "approval_scope_key": "executive",
+                    "active": True,
+                }],
+            },
+        ).handle()
+
+        self.assertTrue(response["ok"])
+        self.assertTrue(policy.approval_required)
+        self.assertEqual(policy.mode, "linear")
+        self.assertEqual(policy.manager_scope_key, "executive")
+        self.assertEqual(len(step_model.created), 1)
+        self.assertEqual(policy.write_calls[-1]["approval_required"], True)
+        self.assertEqual(policy.write_calls[-1]["mode"], "linear")
+        self.assertTrue(policy.synced)
+
+    def test_steps_set_explicit_disable_keeps_drafted_steps(self):
+        step = _StepRecord(
+            id=21,
+            name="保留草稿步骤",
+            approval_scope_key="executive",
+            active=True,
+        )
+        policy = _PolicyRecord(
+            target_model="sc.contract.event",
+            approval_required=True,
+            mode="linear",
+            step_ids=[step],
+        )
+        policy_model = _PolicyModel([policy])
+        env = _Env({
+            "sc.approval.policy": policy_model,
+            "sc.approval.step": _StepModel(policy_model),
+        })
+        response = self.module.ApprovalPolicyStepsSetHandler(
+            env=env,
+            params={
+                "model": "sc.contract.event",
+                "approval_required": False,
+                "mode": "none",
+                "steps": [{
+                    "id": 21,
+                    "name": "保留草稿步骤",
+                    "approval_scope_key": "executive",
+                    "active": True,
+                }],
+            },
+        ).handle()
+
+        self.assertTrue(response["ok"])
+        self.assertFalse(policy.approval_required)
+        self.assertEqual(policy.mode, "none")
+        self.assertTrue(step.active)
+        self.assertEqual(policy.write_calls[-1]["mode"], "none")
+
+    def test_enabled_rule_cannot_be_emptied_before_any_write(self):
+        step = _StepRecord(
+            id=21,
+            name="唯一有效步骤",
+            approval_scope_key="executive",
+            active=True,
+        )
+        policy = _PolicyRecord(
+            target_model="sc.contract.event",
+            approval_required=True,
+            mode="single",
+            step_ids=[step],
+        )
+        policy_model = _PolicyModel([policy])
+        step_model = _StepModel(policy_model)
+        env = _Env({
+            "sc.approval.policy": policy_model,
+            "sc.approval.step": step_model,
+        })
+        with self.assertRaisesRegex(
+            self.module.ValidationError,
+            "至少需要配置一个有效审批步骤",
+        ):
+            self.module.ApprovalPolicyStepsSetHandler(
+                env=env,
+                params={
+                    "model": "sc.contract.event",
+                    "steps": [],
+                },
+            ).handle()
+
+        self.assertTrue(policy.approval_required)
+        self.assertEqual(policy.mode, "single")
+        self.assertTrue(step.active)
+        self.assertEqual(policy.write_calls, [])
+        self.assertEqual(step.write_calls, [])
+        self.assertEqual(step_model.created, [])
+
+    def test_explicit_enable_without_steps_fails_before_policy_creation(self):
+        policy_model = _PolicyModel([])
+        step_model = _StepModel(policy_model)
+        env = _Env({
+            "sc.approval.policy": policy_model,
+            "sc.approval.step": step_model,
+        })
+        with self.assertRaisesRegex(
+            self.module.ValidationError,
+            "至少需要配置一个有效审批步骤",
+        ):
+            self.module.ApprovalPolicyStepsSetHandler(
+                env=env,
+                params={
+                    "model": "sc.contract.event",
+                    "approval_required": True,
+                    "mode": "single",
+                    "steps": [],
+                },
+            ).handle()
+        self.assertEqual(policy_model.created, [])
+        self.assertEqual(step_model.created, [])
 
 
     def test_amount_capability_is_returned_without_a_policy_and_on_both_writes(self):

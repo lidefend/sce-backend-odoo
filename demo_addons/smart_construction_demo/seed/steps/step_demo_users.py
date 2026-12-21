@@ -64,6 +64,7 @@ def run(env):
         groups_xmlids=[
             "base.group_user",
             "smart_construction_core.group_sc_role_business_admin",
+            "smart_construction_core.group_sc_business_full",
         ],
         password=password,
         lang=lang,

@@ -17,9 +17,8 @@ class ProjectCostPlan(models.Model):
     project_id = fields.Many2one("project.project", string="项目", required=True, index=True, tracking=True)
     boq_version_id = fields.Many2one(
         "project.boq.version",
-        string="来源清单版本",
-        required=True,
-        domain="[('project_id', '=', project_id), ('state', '=', 'published')]",
+        string="来源清单",
+        domain="[('project_id', '=', project_id), ('state', 'in', ('validated', 'published'))]",
         tracking=True,
     )
     version_code = fields.Char("版本号", required=True, index=True, tracking=True)
@@ -74,26 +73,60 @@ class ProjectCostPlan(models.Model):
     @api.constrains("project_id", "boq_version_id")
     def _check_source_scope(self):
         for rec in self:
-            if rec.boq_version_id.project_id != rec.project_id:
+            if rec.boq_version_id and rec.boq_version_id.project_id != rec.project_id:
                 raise ValidationError(_("成本计划与来源清单必须属于同一项目。"))
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        prepared = []
+        for raw_vals in vals_list:
+            vals = dict(raw_vals)
+            project_id = vals.get("project_id")
+            if project_id and not vals.get("version_code"):
+                base = f"V1-{fields.Date.context_today(self).strftime('%Y%m%d')}"
+                candidate = base
+                index = 2
+                while self.search_count(
+                    [
+                        ("project_id", "=", project_id),
+                        ("version_code", "=", candidate),
+                    ]
+                ):
+                    candidate = f"{base}-{index}"
+                    index += 1
+                vals["version_code"] = candidate
+            prepared.append(vals)
+        return super().create(prepared)
+
     def action_generate_from_boq(self):
-        """Generate a deterministic editable draft from the imported analysis snapshot."""
+        """Generate a deterministic draft from imported analysis and resource facts."""
         for plan in self:
             if plan.state not in ("draft", "adjusting"):
                 raise UserError(_("只有草稿或调整中的成本计划可以生成明细。"))
-            if plan.boq_version_id.state != "published":
-                raise UserError(_("成本计划只能基于已发布清单版本生成。"))
+            if not plan.boq_version_id:
+                raise UserError(_("请先选择来源清单。"))
+            if plan.boq_version_id.state not in ("validated", "published"):
+                raise UserError(_("成本计划只能基于已校验或已发布的清单生成。"))
             if plan.line_ids:
                 raise UserError(_("成本计划已有明细，不能重复生成。"))
             vals_list = []
-            for analysis in plan.boq_version_id.line_ids.mapped("analysis_id"):
+            analyses = plan.boq_version_id.analysis_ids
+            has_analysis_material = False
+            for analysis in analyses:
                 boq_qty = analysis.boq_line_id.quantity or 0.0
                 detailed_material_amount = 0.0
                 for resource in analysis.resource_line_ids:
                     detailed_material_amount += (
                         resource.budget_consumption * resource.budget_unit_price
                     )
+                    if (
+                        resource.resource_type == "material"
+                        and abs(
+                            resource.budget_consumption * resource.budget_unit_price
+                        )
+                        > 0.000001
+                    ):
+                        has_analysis_material = True
                     vals_list.append(
                         {
                             "plan_id": plan.id,
@@ -119,6 +152,7 @@ class ProjectCostPlan(models.Model):
                     )
                 material_residual = analysis.material_unit_amount - detailed_material_amount
                 if abs(material_residual) > 0.000001:
+                    has_analysis_material = True
                     vals_list.append(
                         {
                             "plan_id": plan.id,
@@ -126,7 +160,12 @@ class ProjectCostPlan(models.Model):
                             "analysis_id": analysis.id,
                             "cost_type": "material",
                             "line_role": "adjustment",
-                            "name": _("其他材料费（分析差额）"),
+                            "name": (
+                                _("材料费（清单汇总）")
+                                if analysis.source_component_basis == "boq_summary"
+                                and not analysis.resource_line_ids
+                                else _("其他材料费（分析差额）")
+                            ),
                             "unit_raw": analysis.uom_raw,
                             "boq_quantity": boq_qty,
                             "budget_unit_consumption": 1.0,
@@ -161,6 +200,30 @@ class ProjectCostPlan(models.Model):
                                 "calculation_mode": "amount",
                             }
                         )
+            if not has_analysis_material:
+                for resource in plan.boq_version_id.material_resource_ids:
+                    vals_list.append(
+                        {
+                            "plan_id": plan.id,
+                            "cost_type": "material",
+                            "line_role": (
+                                "deduction"
+                                if resource.budget_consumption < 0
+                                or resource.budget_unit_price < 0
+                                else "cost"
+                            ),
+                            "name": resource.name,
+                            "unit_raw": resource.unit_raw,
+                            "boq_quantity": 1.0,
+                            "budget_unit_consumption": resource.budget_consumption,
+                            "budget_unit_price": resource.budget_unit_price,
+                            "target_unit_consumption": resource.budget_consumption,
+                            "target_unit_price": resource.budget_unit_price,
+                            "adjustment_ratio": 100.0,
+                            "source_resource_line_id": resource.id,
+                            "calculation_mode": "consumption_price",
+                        }
+                    )
             analysed_lines = plan.boq_version_id.analysis_ids.mapped("boq_line_id")
             supplemental_lines = plan.boq_version_id.line_ids.filtered(
                 lambda line: line.line_type == "item"
@@ -220,7 +283,7 @@ class ProjectCostPlan(models.Model):
                     }
                 )
             if not vals_list:
-                raise UserError(_("来源清单没有可用于成本计划的综合单价分析。"))
+                raise UserError(_("来源清单没有可用于成本计划的综合单价分析或主要材料。"))
             self.env["project.cost.plan.line"].with_context(skip_cost_tree_sync=True).create(vals_list)
             plan._rebuild_cost_tree()
         return True
@@ -627,7 +690,11 @@ class ProjectCostPlanLine(models.Model):
             rec.variance_amount = rec.target_amount - rec.budget_amount
 
     @api.constrains(
-        "plan_id", "boq_line_id", "analysis_id", "source_summary_component_id"
+        "plan_id",
+        "boq_line_id",
+        "analysis_id",
+        "source_resource_line_id",
+        "source_summary_component_id",
     )
     def _check_scope(self):
         for rec in self:
@@ -635,6 +702,11 @@ class ProjectCostPlanLine(models.Model):
                 raise ValidationError(_("成本计划明细必须引用来源清单版本中的清单项。"))
             if rec.analysis_id and rec.analysis_id.boq_line_id != rec.boq_line_id:
                 raise ValidationError(_("成本计划明细的综合单价分析与清单项不一致。"))
+            if (
+                rec.source_resource_line_id
+                and rec.source_resource_line_id.version_id != rec.plan_id.boq_version_id
+            ):
+                raise ValidationError(_("成本计划明细的资源来源不属于当前清单版本。"))
             if (
                 rec.source_summary_component_id
                 and rec.source_summary_component_id.version_id != rec.plan_id.boq_version_id

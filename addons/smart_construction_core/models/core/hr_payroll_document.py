@@ -4,6 +4,9 @@ from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
+_CONTRIBUTION_FACT_TYPES = frozenset((
+    "social_person_registration", "social_registration", "provident_fund_registration",
+))
 _PAYROLL_STATE_TOKEN = object()
 _SALARY_PAYMENT_STATE_TOKEN = object()
 _SALARY_PAYMENT_SUMMARY_TOKEN = object()
@@ -14,8 +17,24 @@ class ScHrPayrollDocument(models.Model):
     _description = "人事薪酬办理单"
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin", "sc.delete.guard.mixin"]
     _order = "period_year desc, period_month desc, business_date desc, id desc"
+    _sc_scope_fact_type_changes = True
 
     fact_type = fields.Selection(default=False)
+
+    sc_show_payroll_submit = fields.Boolean(compute="_compute_payroll_workflow_visibility")
+    sc_show_payroll_manage = fields.Boolean(compute="_compute_payroll_workflow_visibility")
+
+    @api.depends("fact_type")
+    @api.depends_context("uid")
+    def _compute_payroll_workflow_visibility(self):
+        user = self.env.user
+        is_project_manager = user.has_group("smart_construction_core.group_sc_cap_project_manager")
+        is_initiator = user.has_group("smart_construction_core.group_sc_cap_business_initiator")
+        is_industry_config = user.has_group("smart_construction_core.group_sc_cap_config_admin")
+        for record in self:
+            manages_contributions = is_industry_config and record.fact_type in _CONTRIBUTION_FACT_TYPES
+            record.sc_show_payroll_submit = is_project_manager or is_initiator or manages_contributions
+            record.sc_show_payroll_manage = is_project_manager or manages_contributions
 
     def _selection_fact_type(self):
         return [

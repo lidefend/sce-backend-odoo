@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { FIELD_VALUE_EMPTY_TEXT } from '../src/utils/fieldSemantics';
 import {
   ACTION_SURFACE_RENDERER_REGISTRY,
   registeredActionSurfaceSemantics,
@@ -124,19 +125,19 @@ const booleanAggregate = {
 };
 const booleanModel = resolveAnalysisSurfaceModel(pivotContract, query, booleanAggregate);
 const booleanMatrix = buildPivotMatrix(booleanModel);
-assert.deepEqual(booleanMatrix.rows.map(({ label }) => label), ['是', '否', '—']);
+assert.deepEqual(booleanMatrix.rows.map(({ label }) => label), ['是', '否', FIELD_VALUE_EMPTY_TEXT]);
 for (const read of [
   (row: typeof booleanMatrix.rows[number]) => row.cells.get('all')?.measures.amount,
   (row: typeof booleanMatrix.rows[number]) => row.totals.amount,
 ]) {
-  assert.deepEqual(booleanMatrix.rows.map((row) => formatAnalysisMeasure(read(row), booleanModel.booleanLabels)), ['是', '否', '—']);
+  assert.deepEqual(booleanMatrix.rows.map((row) => formatAnalysisMeasure(read(row), booleanModel.booleanLabels)), ['是', '否', FIELD_VALUE_EMPTY_TEXT]);
 }
 assert.equal(formatAnalysisMeasure(booleanMatrix.columns[0]?.totals.amount, booleanModel.booleanLabels), '否');
 assert.equal(formatAnalysisMeasure(booleanModel.totals.amount, booleanModel.booleanLabels), '否');
 const localizedModel = resolveAnalysisSurfaceModel({
   ...pivotContract, searchContract: { ui_labels: { boolean_true: 'Yes' }, custom: { ui_labels: { boolean_false: 'No' } } },
 }, query, booleanAggregate);
-assert.deepEqual(localizedModel.groups.map(({ labels }) => labels[0]), ['Yes', 'No', '—']);
+assert.deepEqual(localizedModel.groups.map(({ labels }) => labels[0]), ['Yes', 'No', FIELD_VALUE_EMPTY_TEXT]);
 assert.equal(formatAnalysisMeasure(localizedModel.totals.amount, localizedModel.booleanLabels), 'No');
 assert.equal(buildAnalysisChart({ ...booleanModel, graphType: 'bar' }, 'Complete', 'Total'), null);
 const countGraph = buildAnalysisChart({

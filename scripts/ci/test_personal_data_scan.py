@@ -47,10 +47,10 @@ class PersonalDataScanTests(unittest.TestCase):
         path = (
             personal_data_scan.ROOT
             / "addons/smart_construction_core/tests/"
-            "test_scenario_direct_entry_initialization.py"
+            "test_runtime_user_management.py"
         )
         text = path.read_text(encoding="utf-8")
-        self.assertIn("synthetic-phone-1", text)
+        self.assertIn("synthetic-phone", text)
         self.assertEqual(personal_data_scan.scan_text(text, str(path), "e" * 40), [])
 
     def test_main_never_prints_match_values(self) -> None:

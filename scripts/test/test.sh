@@ -12,6 +12,14 @@ guard_prod_forbid
 log "dev test (upgrade + tests) DB=${DB_NAME} tags=${TEST_TAGS}"
 TEST_TAGS_FINAL="$(normalize_test_tags "${MODULE}" "${TEST_TAGS}")"
 
+# Product-fact closure exercises the installed construction product, including
+# Scene publication from the bundle. The requested test owner and tags stay exact.
+INSTALL_MODULES="${MODULE}"
+product_fact_selector='/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
+if [[ "${MODULE}" == "smart_construction_core" && "${TEST_TAGS_FINAL#\*}" == "${product_fact_selector}" ]]; then
+  INSTALL_MODULES="smart_construction_core,smart_construction_bundle"
+fi
+
 # Opt-in evidence capture in the existing test container after dependency install.
 # No extra database or test execution, and no environment/credential dump.
 RECEIPT_ARGS=()
@@ -89,7 +97,7 @@ compose ${COMPOSE_FILES} -f "${ROOT_DIR}/docker-compose.test-isolation.yml" run 
       --db_host=db --db_port=5432 --db_user=${DB_USER} --db_password=${DB_PASSWORD} \
       -d ${DB_NAME} ${PREPARATION_ODOO_ARGS} \
       --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,${ADDONS_EXTERNAL_MOUNT} \
-      -i ${MODULE} \
+      -i ${INSTALL_MODULES} \
       --without-demo=all \
       --no-http --workers=0 --max-cron-threads=0 \
       --test-enable \

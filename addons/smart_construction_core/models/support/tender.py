@@ -832,6 +832,7 @@ class TenderGuarantee(models.Model):
     _name = "tender.guarantee"
     _description = "投标保证金"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
+    _sc_readonly_navigation_button_methods = {"action_open_treasury_ledger"}
     _state_from = ["submitted"]
     _state_to = ["approved"]
 
@@ -1164,6 +1165,28 @@ class TenderGuarantee(models.Model):
         )
         self._write_finance_authority({"treasury_ledger_id": ledger.id})
         return ledger
+
+    def action_open_treasury_ledger(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        direction = "in" if self.type == "return" else "out"
+        domain = [
+            ("id", "=", self.treasury_ledger_id.id),
+            ("source_model", "=", self._name),
+            ("source_res_id", "=", self.id),
+            ("project_id", "=", self.project_id.id),
+            ("company_id", "=", self.company_id.id),
+            ("currency_id", "=", self.currency_id.id),
+            ("direction", "=", direction),
+            ("state", "=", "posted"),
+        ]
+        ledger = self.env["sc.treasury.ledger"].search(domain, limit=1)
+        if not ledger:
+            raise UserError(_("该保证金没有当前角色可读取的入账流水。"))
+        action = self.env.ref("smart_construction_core.action_sc_treasury_ledger").sudo().read()[0]
+        action.update(name=_("投标保证金资金流水"), domain=domain, context={"create": False})
+        return action
 
     def _check_submission_identity(self):
         for record in self:

@@ -180,19 +180,26 @@ def _append_rule(
     target_scope: str = "page",
     refresh_mode: str = "partial",
     intent: str = "",
+    label: str = "",
+    source_channel: str = "contract_action",
 ) -> None:
     normalized_action_id = _action_id(action_id)
+    action_key = normalized_action_id.removeprefix("action.")
     rule = {
         "actionId": normalized_action_id,
+        "actionKey": action_key,
+        "sourceActionKey": action_key,
+        "backendIdentity": f"contract_action:{action_key}",
+        "label": _text(label, action_key),
+        "intent": _text(intent, "ui.contract"),
         "triggerType": normalize_trigger_type(trigger_type),
         "sourceWidgetId": _stable_id(source_widget_id, "page.root"),
         "targetIds": [_stable_id(item, "target") for item in (target_ids or []) if _text(item)],
         "dispatchMode": _normalize_dispatch(dispatch_mode),
         "targetScope": normalize_target_scope(target_scope),
         "refreshMode": _normalize_refresh(refresh_mode),
+        "sourceChannel": _text(source_channel, "contract_action"),
     }
-    if intent:
-        rule["intent"] = intent
     action_contract["actionRuleList"].append(rule)
     graph = action_contract.setdefault("dependencyGraph", {})
     graph.setdefault(rule["sourceWidgetId"], [])
@@ -233,6 +240,8 @@ def append_onchange_rules(action_contract: dict[str, Any], source: dict[str, Any
             target_scope="widget",
             refresh_mode="partial",
             intent="api.onchange",
+            label=field_name,
+            source_channel="contract_onchange",
         )
 
 
@@ -251,6 +260,9 @@ def _append_action_schema_rules(action_contract: dict[str, Any], source: dict[st
             dispatch_mode=_normalize_dispatch(row.get("dispatchMode"), "server"),
             target_scope=_target_scope_for_intent(intent),
             refresh_mode=_normalize_refresh(row.get("refreshMode"), "partial"),
+            intent=intent,
+            label=_text(row.get("label") or row.get("name") or row.get("title"), key),
+            source_channel=_text(row.get("source_channel"), "action_schema"),
         )
 
 
@@ -268,6 +280,9 @@ def _append_policy_action_rules(action_contract: dict[str, Any], source: dict[st
             dispatch_mode=_normalize_dispatch(row.get("dispatchMode"), "serverBlocking" if row.get("enabled") is False else "server"),
             target_scope=_text(row.get("targetScope"), "page"),
             refresh_mode=_normalize_refresh(row.get("refreshMode"), "partial"),
+            intent=_text(row.get("intent"), "ui.contract"),
+            label=_text(row.get("label") or row.get("name") or row.get("title"), key),
+            source_channel=_text(row.get("source_channel"), "action_policy"),
         )
 
 
@@ -283,6 +298,9 @@ def _append_standard_form_rules(action_contract: dict[str, Any], source: dict[st
             dispatch_mode="serverBlocking",
             target_scope="page",
             refresh_mode="partial",
+            intent="api.data",
+            label="保存",
+            source_channel="platform_form_action",
         )
     if form_actions.get("validate") is True:
         _append_rule(
@@ -294,6 +312,9 @@ def _append_standard_form_rules(action_contract: dict[str, Any], source: dict[st
             dispatch_mode="server",
             target_scope="page",
             refresh_mode="none",
+            intent="ui.contract",
+            label="校验",
+            source_channel="platform_form_action",
         )
     delete_policy = _dict(source.get("delete_policy"))
     if delete_policy.get("allowed") is True:
@@ -306,6 +327,9 @@ def _append_standard_form_rules(action_contract: dict[str, Any], source: dict[st
             dispatch_mode="serverBlocking",
             target_scope="page",
             refresh_mode="partial",
+            intent="api.data",
+            label="删除",
+            source_channel="platform_form_action",
         )
     chain_actions = _list(source.get("chain_actions"))
     for chain in chain_actions:

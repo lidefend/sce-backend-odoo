@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { launchChromium } from './playwright_runtime.mjs';
+import {
+  ENTERPRISE_INITIALIZATION_ACTIONS,
+  assertInitializationActionAbsent,
+  assertBusinessScopeReadback,
+  businessScopeNeedsConfirmation,
+  requireInitializationAction,
+} from './enterprise_initialization_consumer_contract.mjs';
 
 const OUT = process.env.RECONSTRUCTION_OUT;
 const BASE = 'http://127.0.0.1:19083/t/clean';
@@ -49,29 +56,122 @@ page.on('response', async response => {
   } catch { /* explicit save/readback assertions remain authoritative */ }
 });
 
-async function enterprise() {
+async function scenarioCatalog() {
   const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
     && bodyOf(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
-  const diagnosisResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
-    && bodyOf(response.request()).intent === 'enterprise.readiness.diagnosis.get', { timeout: 60000 });
-  await page.goto(`${BASE}/s/enterprise.setup`, { waitUntil: 'domcontentloaded' });
-  await page.locator('button.handling-item[data-action-xmlid]').first().waitFor({ timeout: 45000 });
-  const [catalogBody, diagnosisBody] = await Promise.all([
-    catalogResponse.then(response => response.json()), diagnosisResponse.then(response => response.json()),
-  ]);
+  await page.goto(`${BASE}/admin/enterprise-initialization/business-scope`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#enterprise-scenario-activation[data-state="ready"]').waitFor({ timeout: 45000 });
+  const catalogBody = await (await catalogResponse).json();
   assert.equal(catalogBody.ok, true, JSON.stringify(catalogBody.error || {}));
-  assert.equal(diagnosisBody.ok, true, JSON.stringify(diagnosisBody.error || {}));
-  report.diagnosis = unwrap(diagnosisBody);
   return unwrap(catalogBody);
 }
 
-async function entry(label, create = true) {
-  await enterprise();
-  await page.locator('button.handling-item[data-action-xmlid]').filter({ hasText: label }).click();
+async function scenarioCatalogFromInitialization() {
+  const scopeDomain = await initializationDomain('D-12');
+  const action = scopeDomain.detail.primary_action;
+  assert.ok(
+    action?.target?.action_xmlid,
+    'D-12 must expose the business-scope action before confirmation',
+  );
+  const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
+    && bodyOf(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
+  await scopeDomain.panel.locator(
+    `[data-domain-id="D-12"] [data-issue-action="${action.target.action_xmlid}"]`,
+  ).click();
+  await page.waitForURL(
+    url => url.pathname.endsWith('/admin/enterprise-initialization/business-scope'),
+    { timeout: 45000 },
+  );
+  await page.locator('#enterprise-scenario-activation[data-state="ready"]').waitFor({ timeout: 45000 });
+  const catalogBody = await (await catalogResponse).json();
+  assert.equal(catalogBody.ok, true, JSON.stringify(catalogBody.error || {}));
+  return unwrap(catalogBody);
+}
+
+async function initializationCatalog() {
+  const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
+    && bodyOf(response.request()).intent === 'enterprise.initialization.catalog.get', { timeout: 60000 });
+  await page.goto(`${BASE}/admin/enterprise-initialization`, { waitUntil: 'domcontentloaded' });
+  const panel = page.locator('[data-semantic-component="EnterpriseInitializationPanel"][data-state="ready"]');
+  await panel.waitFor({ timeout: 45000 });
+  const catalogBody = await (await catalogResponse).json();
+  assert.equal(catalogBody.ok, true, JSON.stringify(catalogBody.error || {}));
+  const catalog = unwrap(catalogBody);
+  assert.equal(catalog.domains.length, 12, 'twelve initialization domains are delivered');
+  report.initialization_catalog = {
+    contract_version: catalog.contract_version,
+    company: catalog.company,
+    domains: catalog.domains.map(domain => domain.domain_id),
+  };
+  return { catalog, panel };
+}
+
+async function initializationDomain(domainId) {
+  const { catalog, panel } = await initializationCatalog();
+  const domain = catalog.domains.find(
+    row => row.domain_id === domainId,
+  );
+  assert.ok(domain, `${domainId} must exist in the initialization catalog`);
+  await panel.locator(`[data-domain-id="${domainId}"]`).waitFor({
+    timeout: 30000,
+  });
+  const detail = {
+    ...domain,
+    domain: {
+      domain_id: domain.domain_id,
+      key: domain.key,
+      label: domain.label,
+      group_key: domain.group_key,
+      group_label: domain.group_label,
+      sequence: domain.sequence,
+    },
+  };
+  return { panel, detail };
+}
+
+async function entry(target, create = true) {
+  assert.ok(
+    target?.domainId && target?.actionXmlid,
+    'initialization entry requires domain and action identities',
+  );
+  const { panel, detail } = await initializationDomain(
+    target.domainId,
+  );
+  const action = requireInitializationAction(
+    detail,
+    target.domainId,
+    target.actionXmlid,
+  );
+  const expectedIssueActions = (detail.issues || []).flatMap(
+    issue => (issue.actions || []).map(
+      action => action.target.action_xmlid,
+    ),
+  );
+  const issueActionXmlids = await panel.locator(
+    `[data-domain-id="${target.domainId}"] [data-issue-action]`,
+  ).evaluateAll(
+    nodes => nodes.map(node => node.getAttribute('data-issue-action')),
+  );
+  assert.deepEqual(
+    [...issueActionXmlids].sort(),
+    [...expectedIssueActions].sort(),
+  );
+  const actionButton = panel.locator(
+    `[data-domain-id="${target.domainId}"] `
+    + `[data-issue-action="${target.actionXmlid}"]`,
+  ).first();
+  await actionButton.waitFor({ timeout: 30000 });
+  report.diagnosis = detail;
+  await actionButton.click();
   await page.locator('[data-semantic-component="ActionView"]:visible').waitFor({ timeout: 45000 });
   if (create) await page.getByRole('button', { name: /^(新建|新增|创建)$/ }).first().waitFor({ timeout: 30000 });
   else await page.locator('tr[data-record-key] button[data-semantic-cell-kind="primary"]:visible').first().waitFor({ timeout: 45000 });
-  return page.url();
+  return {
+    url: page.url(),
+    detail,
+    action,
+    actionId: Number(action.target.action_id),
+  };
 }
 
 async function relation(field, label, expectedId) {
@@ -170,12 +270,32 @@ try {
   await page.locator('#login-password').fill(process.env.FRESH_DB_PASSWORD);
   await page.getByRole('button', { name: /^登录$/ }).click();
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 45000 });
-  const catalog = await enterprise();
+  const catalog = await scenarioCatalogFromInitialization();
   assert.equal(catalog.actor?.login, 'init_business_admin');
   assert.equal(catalog.actor?.platform_admin, false);
   await page.screenshot({ path: path.join(OUT, '00-initialization.png'), fullPage: true });
   save();
-  for (const [model, label] of [['hr.department', '组织架构'], ['hr.job', '岗位管理'], ['res.users', '人员与账号']]) {
+  for (const {
+    model,
+    domainId,
+    actionXmlid,
+  } of [
+    {
+      model: 'hr.department',
+      domainId: 'D-02',
+      actionXmlid: ENTERPRISE_INITIALIZATION_ACTIONS.organizationDepartment,
+    },
+    {
+      model: 'hr.job',
+      domainId: 'D-03',
+      actionXmlid: ENTERPRISE_INITIALIZATION_ACTIONS.jobManagement,
+    },
+    {
+      model: 'res.users',
+      domainId: 'D-04',
+      actionXmlid: ENTERPRISE_INITIALIZATION_ACTIONS.userManagement,
+    },
+  ]) {
     const stage = report.stages[model] = { status: 'running', records: previous?.stages?.[model]?.records || [], expected: 0 };
     try {
       save();
@@ -183,7 +303,8 @@ try {
       stage.expected = scopedRecords.length;
       if (model === 'res.users') report.technical_accounts_separate = reference.records.filter(row => row.model === model && !businessUsers.includes(row)).map(row => ({ xmlid: row.xmlid, login: value(row, 'login'), reason: 'direct platform capability fixture; owner excluded from business configuration parity' }));
       if (stage.records.length === stage.expected) { stage.status = 'passed'; stage.reused = true; save(); continue; }
-      const listUrl = await entry(label);
+      const openedEntry = await entry({ domainId, actionXmlid });
+      const listUrl = openedEntry.url;
       const created = new Map(stage.records.map(row => [row.xmlid, row]));
       if (model === 'res.users' && report.pendingRecord?.model === model && !created.has(report.pendingRecord.xmlid)) {
         // Recover the recorded successful first create; never repeat a committed write.
@@ -275,10 +396,15 @@ try {
   }
   const roles = report.stages.roles = { status: 'running', records: previous?.stages?.roles?.records || [] };
   try {
-    await entry('业务权限分配', false);
-    const permissionOpen = observed.filter(item => item.request.intent === 'ui.contract.v2' && item.request.params?.op === 'action_open').at(-1);
-    const actionId = Number(permissionOpen?.request.params.action_id);
-    assert.ok(Number.isInteger(actionId));
+    const projectProjection = await initializationDomain('D-11');
+    assertInitializationActionAbsent(
+      projectProjection.detail,
+      ENTERPRISE_INITIALIZATION_ACTIONS.productDataPermission,
+    );
+    const assignmentEntry = await entry({
+      domainId: 'D-05',
+      actionXmlid: ENTERPRISE_INITIALIZATION_ACTIONS.userRoleAssignment,
+    }, false);
     const groupFacts = JSON.parse(fs.readFileSync(path.join(OUT, 'configuration-facts.json'), 'utf8'))['res.groups'];
     const groupIdByXmlid = new Map(Object.entries(groupFacts.external_ids).map(([id, xmlid]) => [xmlid, Number(id)]));
     const groups = new Map(groupFacts.rows.map(group => [group.id, group]));
@@ -289,20 +415,23 @@ try {
       assert.ok(refs.length);
       const expected = refs.map(ref => groups.get(groupIdByXmlid.get(ref)));
       assert.ok(expected.every(Boolean));
-      const url = new URL(account.url);
-      url.searchParams.set('action_id', String(actionId));
-      await page.goto(url.href, { waitUntil: 'domcontentloaded' });
-      await page.locator('[data-semantic-component="ContractFormPage"][data-state="ok"]:visible').waitFor({ timeout: 30000 });
-      const field = page.locator('[data-field-name="sc_user_permission_group_ids"]:visible');
       // Roles are assigned by the actual native import batch. This step only
-      // verifies the resulting user-facing labels; do not repeat per-user writes.
+      // verifies the effective native facts and their D-05 assignment surface;
+      // do not repeat per-user writes.
       const userFacts = JSON.parse(fs.readFileSync(path.join(OUT, 'configuration-facts.json'), 'utf8'))['res.users'];
       const saved = userFacts.rows.find(row => row.id === account.id);
       assert.ok(expected.every(group => saved.groups_id.includes(group.id)), 'native role import must precede UI readback');
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.locator('[data-semantic-component="ContractFormPage"][data-state="ok"]:visible').waitFor({ timeout: 30000 });
-      for (const group of expected) await field.getByText(group.name, { exact: false }).first().waitFor({ timeout: 20000 });
-      roles.records.push({ xmlid: account.xmlid, user_id: account.id, groups: refs, status: 'passed' }); save();
+      const row = page.locator('tr[data-record-key]').filter({
+        has: page.getByText(value(source, 'name'), { exact: true }),
+      });
+      assert.ok(await row.count(), `D-05 must expose the assignment row for ${account.xmlid}`);
+      roles.records.push({
+        xmlid: account.xmlid,
+        user_id: account.id,
+        groups: refs,
+        assignment_action: assignmentEntry.action.target.action_xmlid,
+        status: 'passed',
+      }); save();
     }
     roles.status = roles.records.length === businessUsers.length ? 'passed' : 'partial';
   } catch (error) {
@@ -311,15 +440,20 @@ try {
     fs.writeFileSync(path.join(OUT, 'roles.failure.txt'), await page.locator('body').innerText());
   }
   try {
-    const catalog = await enterprise();
+    const catalog = await scenarioCatalogFromInitialization();
     const centers = catalog.business_centers;
     assert.equal(centers.length, 10, 'demo reference has ten enabled business centers');
     const sceneKeys = [...new Set(centers.flatMap(center => center.scene_keys))].sort();
     assert.equal(sceneKeys.length, 42, 'demo reference has 42 center-bound scenes');
-    if (centers.some(center => center.status !== 'enabled')) {
+    const selectionNeedsConfirmation = businessScopeNeedsConfirmation(
+      catalog,
+    );
+    if (selectionNeedsConfirmation) {
       for (const center of centers) {
         assert.equal(center.enable_allowed, true);
-        await checkVisible(page.locator(`article[data-center-key="${center.key}"]`));
+        if (center.status !== 'enabled') {
+          await checkVisible(page.locator(`li[data-center-key="${center.key}"]`));
+        }
       }
       const response = page.waitForResponse(res => bodyOf(res.request()).intent === catalog.center_activation.intent);
       await page.getByRole('button', { name: catalog.center_activation.apply_label, exact: true }).click();
@@ -330,11 +464,26 @@ try {
       assert.equal(readback.enabled_scene_count, 42);
       report.scenario_readback = readback;
     }
-    const refreshed = await enterprise();
+    const refreshed = await scenarioCatalog();
     assert.ok(refreshed.business_centers.every(center => center.status === 'enabled'));
+    const scopeDiagnosis = await initializationDomain('D-12');
+    const scopeFact = assertBusinessScopeReadback(
+      refreshed,
+      {
+        domains: [scopeDiagnosis.detail],
+      },
+    );
     report.stages.scenarios = { status: 'passed', centers: 10, scene_keys: sceneKeys,
+      selection_confirmed: refreshed.center_activation.selection_confirmed,
+      d12_business_scope_state: scopeFact.state,
       reference: 'enterprise-initialization-final/report.json: ten enabled centers, 42 scenes',
-      actor: refreshed.actor };
+      actor: refreshed.actor,
+      project_member_scope: 'deferred_until_project_exists' };
+    const projectProjection = await initializationDomain('D-11');
+    assertInitializationActionAbsent(
+      projectProjection.detail,
+      ENTERPRISE_INITIALIZATION_ACTIONS.productDataPermission,
+    );
   } catch (error) {
     report.stages.scenarios = { status: 'failed', error: error.message };
     report.errors.push(`scenarios: ${error.message}`);

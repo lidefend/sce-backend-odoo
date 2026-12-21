@@ -25,6 +25,7 @@ class TestPolicyDocumentCapability(TransactionCase):
         ).create({"name": "采购管理制度", "document_title": "采购管理制度", "policy_version": "V1.0"})
         self.assertEqual(policy.fact_type, "policy_document")
         self.assertFalse(policy.project_id)
+        self.assertEqual(policy.company_id, self.env.company)
 
         contract = self.env.ref("smart_construction_core.business_config_contract_policy_document_form_v1")
         self.assertEqual(contract.action_id, policy_action)
@@ -124,13 +125,19 @@ class TestDocumentNativeLowcode(TransactionCase):
         policy = self.ref("business_config_contract_policy_document_form_v1").contract_json["view_orchestration"]["views"]["form"]
         self.assertEqual(policy["fields"], [{"name": "fact_type", "readonly": True}])
         initiator = self.ref("group_sc_cap_business_initiator")
-        admin = self.ref("group_sc_cap_business_config_admin")
-        self.assertEqual(self.ref("action_sc_certificate_registration").groups_id, initiator | admin)
-        self.assertEqual(self.ref("action_sc_product_policy_document_v1").groups_id, admin)
-        for group, expected in ((initiator, (True, True, True, False)), (admin, (True, True, True, True))):
-            acl = self.env["ir.model.access"].search([("model_id.model", "=", "sc.document.admin.document"), ("group_id", "=", group.id)])
+        industry = self.ref("group_sc_cap_config_admin")
+        business_config = self.ref("group_sc_cap_business_config_admin")
+        self.assertEqual(self.ref("action_sc_certificate_registration").groups_id, initiator)
+        self.assertEqual(self.ref("action_sc_product_policy_document_v1").groups_id, industry)
+        access = self.env["ir.model.access"].search([("model_id.model", "=", "sc.document.admin.document")])
+        self.assertFalse(access.filtered(lambda acl: acl.group_id == business_config))
+        for group in (initiator, industry):
+            acl = access.filtered(lambda acl: acl.group_id == group)
             self.assertTrue(acl)
-            self.assertEqual(tuple(any(row[key] for row in acl) for key in ("perm_read", "perm_write", "perm_create", "perm_unlink")), expected)
+            self.assertEqual(
+                tuple(any(row[key] for row in acl) for key in ("perm_read", "perm_write", "perm_create", "perm_unlink")),
+                (True, True, True, False),
+            )
 
     def test_scoped_lowcode_preview_publish_and_rollback_after_migration(self):
         from odoo.addons.smart_core.handlers.business_config_change_set import (

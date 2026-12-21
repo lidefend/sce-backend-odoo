@@ -1,0 +1,33 @@
+schema_version: 1
+goal:
+  id: DEMO-SEED-DICTIONARY-SCOPE-20261220
+  title: Give Demo operational seats the declared dictionary read capability
+  status: active
+  kind: governed_delivery
+  baseline_sha: 3bc29c6c0961cf2015fe5b678239334385ee5417
+  formal_product_layer: P1
+  layer_target: smart_construction_demo operational and business-model composite seats
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo sample
+  why_here: The real rebuild shows Demo seats execute dictionary-backed business logic without the product read capability.
+  why_not_elsewhere: sc.dictionary ACL is intentional; Demo seats must include a permitted read capability rather than bypass product access.
+  blast_radius:
+    - Demo project, material, purchase, cost and domain operator seats
+    - offline sc.dictionary seat regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-SEED-DICTIONARY-SCOPE-20261220.yaml
+    - .agent/goals/DEMO-SEED-RUNTIME-CLOSEOUT-20261220.yaml
+    - .agent/runs/DEMO-SEED-DICTIONARY-SCOPE-20261220/run.json
+    - demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml
+    - demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml
+    - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
+    - docs/ops/iterations/demo_seed_chain_closeout_20261220.md
+  exclusions:
+    - product ACL, record rules, models and contracts
+    - frontend and deployment tooling
+  verification:
+    - verify.demo.lifecycle.unit
+    - exact-head required PR checks
+    - post-merge daily demo_full rebuild
+  rollback: Revert the Demo dictionary-read composition and regression; no product authorization rule changes.

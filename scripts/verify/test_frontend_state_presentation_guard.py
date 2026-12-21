@@ -79,11 +79,16 @@ class FrontendStatePresentationGuardTest(unittest.TestCase):
 
     def test_activity_draft_dirty_state_must_publish_synchronously(self):
         publication = (
-            "if (key && active) session.updateActivityPageDirty(key, dirty);\n  },\n"
+            "if (key && dirty !== undefined) session.updateActivityPageDirty(key, dirty);\n  },\n"
             "  { immediate: true, flush: 'sync' },"
         )
         self.assertEqual(self.sources["contract_form"].count(publication), 1)
         sources = self.altered("contract_form", publication, publication.replace("flush: 'sync'", "flush: 'post'"))
+        self.assertTrue(any("published synchronously" in error for error in validate(sources)))
+
+    def test_activity_draft_dirty_state_waits_for_initial_baseline(self):
+        sources = self.altered("contract_form", " && !installingNativeDraft.value ?", " ?")
+        self.assertNotEqual(sources["contract_form"], self.sources["contract_form"])
         self.assertTrue(any("published synchronously" in error for error in validate(sources)))
 
     def test_activity_draft_dirty_state_must_have_an_explicit_owner(self):

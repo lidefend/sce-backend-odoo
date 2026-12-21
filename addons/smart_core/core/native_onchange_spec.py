@@ -6,7 +6,7 @@ class NativeOnchangeSpecError(ValueError):
     pass
 
 
-def build_native_onchange_spec(model, view_id=None, *, include_root=False):
+def build_native_onchange_spec(model, view_id=None, *, include_root=False, include_view_id=False):
     # get_view applies the current user's group restrictions and inherited views.
     view = model.get_view(view_id=view_id, view_type="form")
     if view.get("id"):
@@ -107,8 +107,37 @@ def build_native_onchange_spec(model, view_id=None, *, include_root=False):
         return result
 
     spec = collect(model, root)
+    if include_view_id:
+        return spec, root, view.get("id") or view_id
     return (spec, root) if include_root else spec
 
+
+
+def native_form_input_occurrences(root):
+    """Return native writable occurrences and fields requiring modifier evaluation."""
+    eligible, dynamic = set(), set()
+    false_values = {"", "false", "0"}
+    true_values = {"true", "1"}
+
+    def walk(node, blocked=False, conditional=False):
+        restrictions = {
+            (node.get(marker) or "").strip().lower()
+            for marker in ("readonly", "invisible", "column_invisible", "disabled")
+        }
+        blocked = blocked or bool(restrictions & true_values)
+        conditional = conditional or bool(restrictions - false_values - true_values)
+        if node.tag == "field":
+            name = node.get("name")
+            if name and not blocked:
+                eligible.add(name)
+            if name and (conditional or (node.get("required") or "").strip().lower() not in false_values | true_values):
+                dynamic.add(name)
+            return
+        for child in node:
+            walk(child, blocked, conditional)
+
+    walk(root)
+    return eligible, dynamic
 
 def normalize_native_onchange_values(model, values):
     """Keep the public relation wire format while consuming web_read objects."""
@@ -121,6 +150,9 @@ def normalize_native_onchange_values(model, values):
             record_id = value.get("id")
             if record_id is False:
                 output[name] = False
+            elif type(record_id) is int and record_id > 0 and value.keys() == {"id"}:
+                # The native Web spec can omit the label for hidden relations.
+                output[name] = record_id
             elif type(record_id) is int and record_id > 0 and isinstance(value.get("display_name"), str):
                 output[name] = [record_id, value["display_name"]]
             else:

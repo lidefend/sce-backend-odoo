@@ -3,10 +3,9 @@ map $http_upgrade $connection_upgrade {
   ''      close;
 }
 
-# The namespace allowlist, upstream map and audience map are generated from the
-# active platform namespace projection. The serving entry receives every active
-# tenant upstream; a private tenant face receives only its own alias mapped to
-# its own odoo. Neither document carries a physical database name.
+# Daily runtime duties receive namespace maps generated from the active platform
+# projection. The base local profile mounts its declared local map at the same
+# path. Neither document carries a physical database name.
 include /etc/nginx/sc-routes/routes.map.conf;
 
 # Batch C: the path prefix decides the namespace.  A client database hint
@@ -138,6 +137,10 @@ server {
   location = / {
     add_header Cache-Control "no-store";
     if ($sc_entry_platform_strip = "1") {
+      return 308 /platform-admin/;
+    }
+    set $sc_default_namespace ${SC_PROXY_DEFAULT_NAMESPACE};
+    if ($sc_default_namespace = "platform") {
       return 308 /platform-admin/;
     }
     return 308 /t/${SC_PROXY_DEFAULT_NAMESPACE}/;

@@ -1291,6 +1291,22 @@ class SystemInitHandler(BaseIntentHandler):
             if key in params:
                 delivery_context[key] = params[key]
         env = self.env(context=delivery_context)
+        from odoo.addons.smart_core.security import data_space_provisioning
+
+        if data_space_provisioning.environment_role(env) == "customer_production":
+            tenant_key = env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key")
+            if tenant_key and not data_space_provisioning.onboarded_registrations(
+                env, purpose=data_space_provisioning.CUSTOMER_PURPOSE,
+            ).filtered_domain([("tenant_key", "=", tenant_key)]):
+                return {
+                    "ok": False,
+                    "error": {
+                        "code": 409,
+                        "reason_code": "TENANT_BUSINESS_OPENING_REQUIRED",
+                        "message": "当前租户待开通。请联系平台管理员在租户登记表办理「完成开通」。",
+                    },
+                    "meta": {"intent": "system.init"},
+                }
         request_context = SystemInitRequestContext(
             env,
             request_identity={

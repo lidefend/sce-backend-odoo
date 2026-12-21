@@ -5,7 +5,6 @@ from functools import cache
 from typing import Any, Dict, List
 from odoo.tools.safe_eval import safe_eval
 from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError
-from odoo.addons.smart_core.core.navigation_entry_target import build_compatibility_entry_target
 
 from odoo.addons.smart_construction_core.services import role_surface_contract as _role_surface_contract
 from odoo.addons.smart_construction_core.services import role_catalog_contract as _role_catalog_contract
@@ -179,13 +178,9 @@ for _scene_semantic_profile in (
 _PROJECT_DASHBOARD_ROW_ACTION = {
     "key": "open_project_dashboard",
     "name": "open_project_dashboard",
-    "label": "进入项目驾驶舱",
-    "intent": "open_scene",
-    "target": {
-        "route": "/s/project.management",
-        "scene_key": "project.management",
-        "query": {"project_id": "${id}"},
-    },
+    "label": "进入项目驾驶仓",
+    "intent": "open",
+    "target": {"view_type": "form"},
     "trigger": "row_click",
     "level": "row",
     "target_scope": "row",
@@ -593,6 +588,11 @@ def smart_core_contract_content(env, source, context):
         "attachment_roles": {field: role[0] for (owner, field), role in _contract_normalizers.ATTACHMENT_ROLE_DECLARATIONS.items() if owner == model},
     }
     return content
+
+
+smart_core_contract_content.contract_source_fields = (
+    "model", "view_type", "head", "context", "ui", "record_id", "recordId", "res_id",
+)
 
 
 def _sc_field_name(node: Any) -> str:
@@ -1576,6 +1576,11 @@ def smart_core_source_content(env, data, context):
     return content if len(content) > 2 else None
 
 
+smart_core_source_content.contract_source_fields = (
+    "model", "view_type", "action_id", "head", "record",
+)
+
+
 def smart_core_scene_package_service_class(env):
     del env
     return _service_builders.scene_package_service_class()
@@ -1669,31 +1674,6 @@ def smart_core_native_config_root_menu_xmlid(env):
 def smart_core_native_config_delivery_excluded_menu_xmlids(env):
     del env
     return _hook_facts.native_config_delivery_excluded_menu_xmlids()
-
-
-def smart_core_native_config_action_entry_target(env, action, menu_id):
-    """Bind enterprise initialization to the authenticated company record."""
-    expected = env.ref(
-        "smart_construction_core.action_sc_enterprise_initialization",
-        raise_if_not_found=False,
-    )
-    if not expected or int(getattr(action, "id", 0) or 0) != int(expected.id):
-        return None
-    model = str(getattr(action, "res_model", "") or "").strip()
-    if model != "res.company":
-        return None
-    return build_compatibility_entry_target(
-        env=env,
-        route=f"/r/{model}/{env.company.id}",
-        menu_id=menu_id,
-        action_id=action.id,
-        model=model,
-        view_modes=["form"],
-        record_id=env.company.id,
-        target_type="action",
-        delivery_mode="native_config_record_entry",
-        entry_intent="explicit_readonly",
-    )
 
 
 def smart_core_lowcode_system_config_menu_xmlids(env):

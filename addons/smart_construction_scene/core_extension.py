@@ -143,9 +143,6 @@ def get_intent_handler_contributions():
             ScenarioActivationSetHandler,
             WorkspaceScenarioProjectionGetHandler,
         )
-        from odoo.addons.smart_construction_scene.handlers.enterprise_readiness import (
-            EnterpriseReadinessDiagnosisGetHandler,
-        )
         from odoo.addons.smart_construction_scene.handlers.scenario_dependency import (
             ScenarioDependencyDiagnosisGetHandler,
         )
@@ -154,7 +151,6 @@ def get_intent_handler_contributions():
             ScenarioActivationSetHandler,
             ScenarioCenterActivationSetHandler,
             WorkspaceScenarioProjectionGetHandler,
-            EnterpriseReadinessDiagnosisGetHandler,
             ScenarioDependencyDiagnosisGetHandler,
         ]
     except Exception:  # pragma: no cover - keep the loader fail-safe

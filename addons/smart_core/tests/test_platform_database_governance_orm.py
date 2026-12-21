@@ -12,6 +12,7 @@ from unittest.mock import patch
 from odoo import SUPERUSER_ID, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.addons.smart_core.models import platform_tenant_management
 from odoo.addons.smart_core.security.platform_admin import platform_control_scope
 from odoo.addons.smart_core.security.namespace_resolver import resolve_instance
 from .entry_namespace_test_support import configure_test_entry_namespace
@@ -242,6 +243,320 @@ class TestPlatformDatabaseGovernance(TransactionCase):
                 environment_role="platform_internal_demo",
                 data_purpose="demo",
             )
+
+    def _declared_namespace(
+        self,
+        db_name,
+        namespace_id,
+        *,
+        data_purpose="demo",
+        environment_role="platform_internal_demo",
+    ):
+        self.Registry._register_database(
+            db_name=db_name,
+            environment_role=environment_role,
+            data_purpose=data_purpose,
+            tenant_key="dbgov-provision-job",
+            database_role="%s_app" % db_name,
+        )
+        return self.env["sc.platform.namespace"].sudo().with_context(
+            sc_platform_namespace_managed=True
+        ).create({
+            "namespace_id": namespace_id,
+            "display_name": "DBGov provisioning tenant",
+            "database_name": db_name,
+            "duty_key": db_name,
+            "tenant_key": "dbgov-provision-job",
+            "audience": "tenant",
+        })
+
+    def test_database_create_returns_an_observable_background_job(self):
+        db_name = "sc_db_gov_provision"
+        namespace = self._declared_namespace(
+            db_name,
+            "ns_123456789abc",
+        )
+        cron = self.env.ref(
+            "smart_core.ir_cron_sc_platform_database_provision"
+        )
+        trigger_count = self.env["ir.cron.trigger"].sudo().search_count([
+            ("cron_id", "=", cron.id),
+        ])
+        with patch.object(
+            platform_tenant_management,
+            "declared_tenant_product_modules",
+            return_value=["smart_core"],
+        ), patch.object(
+            platform_tenant_management,
+            "declared_tenant_admin_group_xmlids",
+            return_value=["smart_core.group_smart_core_admin"],
+        ), patch.object(
+            platform_tenant_management.db_service,
+            "exp_db_exist",
+            side_effect=[False, True],
+        ), patch.object(
+            platform_tenant_management.db_service,
+            "_create_empty_database",
+        ), patch.object(
+            platform_tenant_management.db_service,
+            "_initialize_db",
+        ), patch.object(
+            platform_tenant_management.PlatformDatabaseCreateWizard,
+            "_ensure_tenant_database_role",
+        ):
+            wizard = self.env[
+                "sc.platform.database.create.wizard"
+            ].with_user(self.platform_admin).create({
+                "namespace_id": namespace.id,
+                "company_name": "DBGov Provisioning Tenant",
+                "admin_login": "admin",
+                "admin_password": "test-only-password",
+                "language": "zh_CN",
+            })
+            result = wizard.action_create_database()
+            replay = wizard.action_create_database()
+
+        job = self.env["sc.ops.job"].sudo().browse(result["res_id"])
+        self.assertEqual(result["res_model"], "sc.ops.job")
+        self.assertEqual(
+            result.get("id"),
+            self.env.ref("smart_core.action_sc_ops_job").id,
+        )
+        self.assertEqual(result["view_mode"], "form")
+        self.assertEqual(replay["res_id"], job.id)
+        self.assertEqual(job.job_type, "platform.database.provision")
+        self.assertEqual(job.status, "queued")
+        self.assertEqual(job.progress, 10)
+        self.assertTrue(job.current_stage)
+        self.assertTrue(job.status_message)
+        self.assertNotIn("admin_password", job.payload_json)
+        self.assertNotIn("password", job.payload_json)
+        self.assertEqual(
+            job.payload_json["company_name"],
+            "DBGov Provisioning Tenant",
+        )
+        self.assertEqual(
+            self.env["ir.cron.trigger"].sudo().search_count([
+                ("cron_id", "=", cron.id),
+            ]),
+            trigger_count + 1,
+        )
+
+    def test_customer_opening_receipt_gates_activation(self):
+        db_name = "sc_db_gov_opening"
+        namespace = self._declared_namespace(
+            db_name,
+            "ns_42fedcba1234",
+            data_purpose="customer",
+            environment_role="customer_production",
+        )
+        self.Registry._apply_operation(db_name, "provision")
+        manager = namespace.with_user(self.platform_admin)
+        proof = {
+            "company_id": self.customer_company.id,
+            "registration_id": self.customer_registration.id,
+            "admin_id": self.bystander.id,
+            "enterprise_initialization_allowed": True,
+        }
+        args = {"database": db_name, "tenant_key": namespace.tenant_key, "proof": proof}
+        with self.assertRaisesRegex(UserError, "业务开通"):
+            manager.action_activate()
+        with self.assertRaises(AccessError):
+            manager._record_business_opening(**args)
+        with self.assertRaises(AccessError):
+            namespace.write({"business_opening_proof": proof})
+
+        idle_target = {"database": db_name, "tenant_key": namespace.tenant_key, "duty_key": namespace.duty_key}
+        self.assertEqual(namespace._claim_business_opening(**idle_target), {"state": "idle"})
+        self.assertEqual(namespace._claim_business_opening(
+            **dict(idle_target, database="sc_db_gov_not_registered"),
+        ), {"state": "idle"})
+        request = manager.action_open_business_opening()
+        self.assertEqual(manager.action_open_business_opening()["res_id"], request["res_id"])
+        self.assertEqual(manager.business_opening_state, "queued")
+        with self.assertRaisesRegex(ValidationError, "TARGET_MISMATCH"):
+            namespace._record_business_opening(**dict(args, tenant_key="wrong-tenant"))
+        target = {key: args[key] for key in ("database", "tenant_key")}
+        target["duty_key"] = namespace.duty_key
+        claim = namespace._claim_business_opening(**target)
+        self.assertEqual(claim["job_id"], request["res_id"])
+        self.assertEqual(namespace._claim_business_opening(**target), {"state": "busy"})
+        self.assertEqual(namespace._fail_business_opening(
+            **target, claim=claim, stage="receipt",
+        ), {"state": "failed"})
+        retry = manager.action_open_business_opening()
+        retry_claim = namespace._claim_business_opening(**target)
+        self.assertNotEqual(retry["res_id"], request["res_id"])
+        self.assertEqual(retry_claim["job_id"], retry["res_id"])
+        self.assertTrue(retry_claim["resume_receipt"])
+        with self.assertRaisesRegex(ValidationError, "CLAIM_MISMATCH"):
+            namespace._record_business_opening(**args, claim=claim, duty_key=target["duty_key"])
+        self.assertEqual(namespace._record_business_opening(
+            **args, claim=retry_claim, duty_key=target["duty_key"],
+        ), namespace.namespace_id)
+        self.assertEqual(namespace._record_business_opening(**args), namespace.namespace_id)
+        self.assertEqual(namespace._record_business_opening(**args), namespace.namespace_id)
+        self.assertEqual(namespace.business_opening_state, "ready")
+        self.assertEqual(namespace.business_opening_job_id.status, "done")
+        copied = namespace.copy_data()[0]
+        self.assertNotIn("business_opened_at", copied)
+        self.assertNotIn("business_opening_proof", copied)
+        self.assertTrue(manager.action_activate())
+        self.assertEqual(namespace.lifecycle_state, "active")
+
+    def test_database_provision_job_tracks_progress_and_recovers(self):
+        db_name = "sc_db_gov_progress"
+        namespace = self._declared_namespace(
+            db_name,
+            "ns_abcdef123456",
+            data_purpose="customer",
+            environment_role="customer_production",
+        )
+        registration = self.env[
+            "sc.platform.database.registration"
+        ].sudo().search([("db_name", "=", db_name)], limit=1)
+        job = self.env["sc.ops.job"].sudo().create({
+            "name": "Provision progress test",
+            "job_type": "platform.database.provision",
+            "namespace_id": namespace.id,
+            "status": "queued",
+            "payload_json": {
+                "namespace_id": namespace.id,
+                "registration_id": registration.id,
+                "db_name": db_name,
+                "database_role": registration.database_role,
+                "company_name": "DBGov Customer Tenant",
+                "admin_login": "admin",
+                "product_modules": [
+                    "smart_core",
+                    "smart_construction_core",
+                ],
+                "admin_group_xmlids": [
+                    "smart_core.group_smart_core_admin",
+                ],
+            },
+        })
+        with patch.object(
+            platform_tenant_management,
+            "_tenant_module_states",
+            side_effect=[
+                {
+                    "smart_core": "uninstalled",
+                    "smart_construction_core": "uninstalled",
+                },
+                {
+                    "smart_core": "installed",
+                    "smart_construction_core": "installed",
+                },
+            ],
+        ), patch.object(
+            platform_tenant_management,
+            "_install_tenant_module",
+        ) as install_module, patch.object(
+            platform_tenant_management,
+            "_prepare_customer_business_company",
+        ) as prepare_company, patch.object(
+            platform_tenant_management,
+            "_bind_tenant_environment_identity",
+        ) as bind_identity, patch.object(
+            platform_tenant_management,
+            "_assign_tenant_admin_groups",
+        ) as assign_groups, patch.object(
+            platform_tenant_management.PlatformDatabaseCreateWizard,
+            "_transfer_database_ownership",
+        ):
+            processed = (
+                platform_tenant_management
+                .process_platform_database_provision_jobs(
+                    self.env,
+                    commit=False,
+                )
+            )
+
+        self.assertEqual(processed, 1)
+        self.assertEqual(
+            [call.args for call in install_module.call_args_list],
+            [
+                (db_name, "smart_core"),
+                (db_name, "smart_construction_core"),
+            ],
+        )
+        prepare_company.assert_called_once_with(
+            db_name,
+            company_name="DBGov Customer Tenant",
+            admin_login="admin",
+        )
+        bind_identity.assert_called_once_with(
+            db_name,
+            tenant_key="dbgov-provision-job",
+            environment_role="customer_production",
+        )
+        assign_groups.assert_called_once_with(
+            db_name,
+            "admin",
+            ["smart_core.group_smart_core_admin"],
+        )
+        job.invalidate_recordset()
+        self.assertEqual(job.status, "done")
+        self.assertEqual(job.progress, 100)
+        self.assertEqual(job.current_stage, "完成")
+        self.assertEqual(
+            registration.lifecycle_state,
+            "provisioned",
+        )
+        self.assertEqual(namespace.lifecycle_state, "provisioned")
+
+    def test_database_provision_failure_is_visible_and_retryable(self):
+        db_name = "sc_db_gov_failure"
+        namespace = self._declared_namespace(
+            db_name,
+            "ns_987654321abc",
+        )
+        registration = self.env[
+            "sc.platform.database.registration"
+        ].sudo().search([("db_name", "=", db_name)], limit=1)
+        job = self.env["sc.ops.job"].sudo().create({
+            "name": "Provision failure test",
+            "job_type": "platform.database.provision",
+            "namespace_id": namespace.id,
+            "status": "queued",
+            "payload_json": {
+                "namespace_id": namespace.id,
+                "registration_id": registration.id,
+                "db_name": db_name,
+                "database_role": registration.database_role,
+                "admin_login": "admin",
+                "product_modules": ["smart_core"],
+                "admin_group_xmlids": [
+                    "smart_core.group_smart_core_admin",
+                ],
+            },
+        })
+        with patch.object(
+            platform_tenant_management,
+            "_tenant_module_states",
+            return_value={"smart_core": "uninstalled"},
+        ), patch.object(
+            platform_tenant_management,
+            "_install_tenant_module",
+            side_effect=ValidationError("module installation failed"),
+        ):
+            platform_tenant_management.process_platform_database_provision_jobs(
+                self.env,
+                commit=False,
+            )
+        job.invalidate_recordset()
+        self.assertEqual(job.status, "failed")
+        self.assertEqual(job.current_stage, "失败")
+        self.assertIn("module installation failed", job.error_message)
+        self.assertEqual(registration.lifecycle_state, "declared")
+
+        retry_job = job.with_user(self.platform_admin)
+        result = retry_job.action_retry_platform_database_provision()
+        job.invalidate_recordset()
+        self.assertEqual(result["res_id"], job.id)
+        self.assertEqual(job.status, "queued")
+        self.assertEqual(job.progress, 10)
 
     def test_operational_assertion_fails_closed_before_activation(self):
         self.Registry._register_database(

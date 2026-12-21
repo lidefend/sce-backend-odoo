@@ -1,6 +1,8 @@
 import json
+import subprocess
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import yaml
@@ -8,6 +10,88 @@ from scripts.dev import local_test_runner as runner
 
 
 class LocalTestRunnerTest(unittest.TestCase):
+    def test_explicit_network_skips_host_routes_docker_subnets_and_concurrent_leases(self):
+        project = "sc-local-test-0123456789ab"
+        commands = []
+
+        def docker(argv, env):
+            commands.append(argv)
+            if argv == ["docker", "network", "ls", "-q"]:
+                return SimpleNamespace(stdout="other")
+            if argv == ["docker", "network", "inspect", "other"]:
+                return SimpleNamespace(stdout=json.dumps([{
+                    "Name": "other", "IPAM": {"Config": [
+                        {"Subnet": "10.250.0.16/28"}, {"Subnet": "fd00::/64"},
+                    ]},
+                }]))
+            if argv[0] == "ip":
+                return SimpleNamespace(stdout='[{"dst":"default"},{"dst":"10.250.0.0/28"}]')
+            if "10.250.0.32/28" in argv:
+                raise subprocess.CalledProcessError(
+                    1, argv, stderr="Pool overlaps with other one on this address space",
+                )
+            return SimpleNamespace(stdout="network-id")
+
+        with patch.object(runner, "command", side_effect=docker):
+            self.assertEqual(runner.test_network(project, {}, create=True), project + "_default")
+        creation = [argv for argv in commands if argv[:3] == ["docker", "network", "create"]]
+        self.assertEqual(len(creation), 2)
+        self.assertEqual(creation[-1], [
+            "docker", "network", "create", "--driver", "bridge", "--subnet", "10.250.0.48/28",
+            "--label", f"com.docker.compose.project={project}", "--label",
+            "com.docker.compose.network=default", project + "_default",
+        ])
+
+    def test_owned_existing_bridge_is_reused_and_a_foreign_bridge_is_rejected(self):
+        project = "sc-local-test-0123456789ab"
+        name = project + "_default"
+        for owner in (project, "foreign"):
+            network = {"Name": name, "Driver": "bridge", "Scope": "local",
+                       "Labels": {"com.docker.compose.project": owner, "com.docker.compose.network": "default"}}
+            with self.subTest(owner=owner), patch.object(runner, "command", side_effect=[
+                SimpleNamespace(stdout="network-id"), SimpleNamespace(stdout=json.dumps([network])),
+            ]) as command:
+                if owner == project:
+                    self.assertEqual(runner.test_network(project, {}, create=True), name)
+                else:
+                    with self.assertRaisesRegex(ValueError, "unowned test network"):
+                        runner.test_network(project, {}, create=True)
+                self.assertEqual(command.call_count, 2)
+
+    def test_down_network_lookup_does_not_allocate_when_absent(self):
+        with patch.object(runner, "command", side_effect=[
+            SimpleNamespace(stdout="other"), SimpleNamespace(stdout='[{"Name":"other"}]'),
+        ]) as command:
+            self.assertIsNone(runner.test_network("sc-local-test-0123456789ab", {}, create=False))
+            self.assertEqual(command.call_count, 2)
+
+    def test_failed_start_releases_only_services_owned_by_the_test(self):
+        with tempfile.TemporaryDirectory() as root:
+            profile = self.profile_file(root)
+            for running in ("", "db\nredis"):
+                lifecycle = []
+
+                def command(argv, env):
+                    if argv[:3] == ["git", "rev-parse", "--git-common-dir"]:
+                        return SimpleNamespace(stdout=root)
+                    if argv[:3] == ["docker", "ps", "--filter"]:
+                        return SimpleNamespace(stdout=running)
+                    if argv[-3:] == ["config", "--format", "json"]:
+                        return SimpleNamespace(stdout="{}")
+                    if argv[-5:] == ["up", "-d", "--wait", "db", "redis"]:
+                        lifecycle.append("up")
+                        raise ValueError("synthetic carrier startup failure")
+                    if argv[-1] == "down":
+                        lifecycle.append("down")
+                    return SimpleNamespace(stdout="")
+
+                with self.subTest(running=running), patch.object(runner, "PROFILE", profile), \
+                        patch.object(runner, "command", side_effect=command), \
+                        patch.object(runner, "compose_config"), patch.object(runner, "test_network"):
+                    self.assertEqual(runner.main(["test", "--env-file", str(profile),
+                                                  "--module", "smart_core"]), 2)
+                self.assertEqual(lifecycle, ["up"] if running else ["up", "down"])
+
     def test_test_database_has_expanded_shared_memory(self):
         compose = yaml.safe_load(
             (runner.ROOT / "docker-compose.test-isolation.yml").read_text(
@@ -206,6 +290,32 @@ class LocalTestRunnerTest(unittest.TestCase):
                 'SC_NATIVE_FIELD_SCOPE={"scope":"field"}',
             ],
         )
+
+    def test_exact_contract_scopes_are_recorded_with_one_identity(self):
+        scopes = {
+            'SC_CONFIGURATION_FACT_SCOPE': '{"b":2,"a":1}',
+            'SC_NATIVE_FIELD_SCOPE': '{"mapping_status":"ready"}',
+        }
+        with patch.dict(runner.os.environ, scopes, clear=False):
+            configuration, field, digest = runner.test_scope_receipt_values()
+        self.assertEqual(configuration, {'a': 1, 'b': 2})
+        self.assertEqual(field, {'mapping_status': 'ready'})
+        with patch.dict(
+            runner.os.environ,
+            {
+                'SC_CONFIGURATION_FACT_SCOPE': '{"a":1,"b":2}',
+                'SC_NATIVE_FIELD_SCOPE': '{"mapping_status":"ready"}',
+            },
+            clear=False,
+        ):
+            _, _, reordered = runner.test_scope_receipt_values()
+        self.assertEqual(digest, reordered)
+        with patch.dict(
+            runner.os.environ,
+            {'SC_CONFIGURATION_FACT_SCOPE': '[]'},
+            clear=False,
+        ), self.assertRaisesRegex(ValueError, 'must be an object or null'):
+            runner.test_scope_receipt_values()
 
     def test_nonzero_unique_case_identities_and_module_are_required(self):
         database = runner.attempt_database_name('1795425004279808499')

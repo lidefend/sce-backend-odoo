@@ -92,12 +92,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             'product_fact_closure_scope',
             return_value=scope,
         ):
+            selected = set(select_iteration_targets(paths))
+            self.assertIn('verify.product.fact_closure.orm', selected)
             self.assertEqual(
-                ['verify.product.fact_closure.orm'],
-                select_iteration_targets(paths),
-            )
-            self.assertEqual(
-                {'verify.product.fact_closure.orm'},
+                selected,
                 selected_iteration_targets(
                     {
                         'validation_baseline': {
@@ -111,6 +109,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     paths,
                 ),
             )
+            self.assertFalse({
+                target for target in selected
+                if target.endswith('.orm')
+                and target != 'verify.product.fact_closure.orm'
+            })
+            self.assertFalse({
+                target for target in selected
+                if '.module_baseline' in target
+            })
+            self.assertIn(
+                'verify.business_role.orm',
+                set(select_targets(paths)),
+            )
+            self.assertNotIn('verify.business_role.orm', selected)
+            self.assertIn('verify.role_capability_group_authority.unit', selected)
 
     def test_validation_baseline_shares_one_channel_authority(self) -> None:
         run = {
@@ -239,7 +252,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn('verify.contract.generation.baseline.unit', selected)
         self.assertEqual(incremental.remote_integration_targets(selected),
                          {'verify.contract.generation.baseline.installed'})
-        self.assertIn('verify.backend_iteration_lanes.unit', selected)
+        self.assertIn('verify.ci.workflow.contract', selected)
         self.assertFalse(any(t.endswith('.orm') or 'module_baseline' in t for t in selected))
         without_proof = incremental.select_iteration_targets(paths, generation_scope=None)
         self.assertNotIn('verify.contract.generation.baseline.unit', without_proof)
@@ -263,7 +276,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             configuration_scope={'target': 'verify.configuration.fact_validity.orm'},
             generation_scope=None)
         self.assertIn('verify.configuration.fact_validity.orm', selected)
-        self.assertIn('verify.backend_iteration_lanes.unit', selected)
+        self.assertIn('verify.ci.workflow.contract', selected)
 
     def test_generation_decision_is_shared_by_all_per_path_obligations(self):
         paths = ['addons/smart_core/handlers/system_init.py', 'scripts/ci/backend_suite_plan.py']
@@ -272,7 +285,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         proof.assert_called_once_with(paths, source_head='WORKTREE')
         self.assertEqual(selected[paths[0]], {'verify.contract.generation.baseline.unit',
                                            'verify.contract.generation.baseline.installed'})
-        self.assertIn('verify.backend_iteration_lanes.unit', selected[paths[1]])
+        self.assertIn('verify.ci.workflow.contract', selected[paths[1]])
 
     def test_configuration_scope_is_frozen_once_for_per_path_selection(self):
         paths = ['addons/smart_construction_core/views/a.xml',
@@ -424,9 +437,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         selected = select_iteration_targets(["scripts/verify/frontend_performance_budget.test.mjs"])
         self.assertIn("verify.frontend.release_tools.unit", selected)
         self.assertNotIn("verify.frontend.release.unit", selected)
-        sampled = select_iteration_targets(["scripts/verify/frontend_runtime_performance_sample.mjs"])
-        self.assertIn("verify.frontend.release_tools.unit", sampled)
-        self.assertNotIn("verify.frontend.release.unit", sampled)
+        for path in (
+            "scripts/verify/frontend_runtime_performance_sample.mjs",
+            "scripts/verify/frontend_performance_harness.mjs",
+            "scripts/verify/frontend_performance_harness.paths",
+        ):
+            with self.subTest(path=path):
+                sampled = select_iteration_targets([path])
+                self.assertIn("verify.frontend.release_tools.unit", sampled)
+                self.assertNotIn("verify.frontend.release.unit", sampled)
         self.assertNotIn("verify.frontend.release_tools.unit", select_iteration_targets(["docs/unrelated.md"]))
 
     def test_native_import_synthetic_browser_is_available_in_development(self):
@@ -917,7 +936,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             '--head "${CHECKOUT_SHA}"',
             professional,
         )
-        self.assertIn("scope_mode: focused", professional)
+        self.assertIn(
+            "make --no-print-directory verify.product.fact_closure.orm",
+            professional,
+        )
+        self.assertNotIn("backend_impact_suite", professional)
+        self.assertNotIn("backend_iteration_lanes.py plan", professional)
         self.assertIn("make ${TOOL_CHECKS}", professional)
         self.assertIn(
             'test "${TOOL_CHECKS_RAN}" = true',
@@ -2527,6 +2551,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("process.env.C02_SCENARIO_ONLY", script)
         self.assertIn("scenario_only", script)
 
+    def test_initialization_consumer_contract_selects_both_consumers(self) -> None:
+        self.assertEqual(
+            set(select_targets([
+                "scripts/verify/"
+                "enterprise_initialization_consumer_contract.mjs",
+            ])),
+            {
+                "verify.enterprise.reconstruction.unit",
+                "verify.local.dev.enterprise_configuration.consumer.unit",
+            },
+        )
+
     def test_menu_metadata_batch_selects_its_executable_suite(self) -> None:
         self.assertEqual(select_targets(['scripts/verify/test_menu_metadata_batch.py']),
                          ['verify.product.menu.metadata_batch.unit'])
@@ -2638,7 +2674,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), [
-                    "verify.backend_iteration_lanes.unit",
                     "verify.ci.workflow.contract",
                 ])
 
@@ -3256,6 +3291,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     ["verify.form_structure_authority_unification.unit",
                      "verify.unified_page_contract.v2.stable_projection"],
                 )
+
+    def test_workbench_guard_maps_to_its_existing_executor(self) -> None:
+        targets = incremental.select_iteration_targets(
+            ["scripts/verify/product_workbench_wave1_guard.py"],
+        )
+        self.assertIn("verify.product.workbench.wave1.guard", targets)
 
     def test_backend_security_guard_selects_its_own_tests(self) -> None:
         for path in ("scripts/verify/github_actions_security_guard.py",
@@ -3944,11 +3985,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("verify.business_config.unit", shared_context_targets)
         self.assertIn("verify.business_config.approval_targets.unit", shared_context_targets)
 
-    def test_enterprise_readiness_contract_routes_to_navigation_consumers(self) -> None:
+    def test_enterprise_initialization_diagnosis_routes_to_navigation_consumers(self) -> None:
         for path in (
-            "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+            "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+            "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
             "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
-            "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+            "scripts/ops/test_scene_internal_action_authority.py",
         ):
             with self.subTest(path=path):
                 targets = set(select_targets([path]))
@@ -4491,6 +4533,27 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/ops/test_pr_review_submit.py"]),
             ["verify.pr.review.unit"],
         )
+
+    def test_release_acceptance_evidence_uses_the_existing_maturity_suite(self) -> None:
+        for path in (
+            "addons/smart_construction_core/data/capability_acceptance_contracts_v1.json",
+            "scripts/verify/capability_maturity_evidence.py",
+            "scripts/verify/test_capability_maturity_evidence.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), ["verify.capability.maturity.unit"])
+
+    def test_release_readiness_files_select_their_own_checks(self) -> None:
+        for path, target in (
+            ("docs/architecture/backend_business_model_ownership_specs_v1.json",
+             "verify.product.business_entry.ownership.guard"),
+            ("scripts/verify/test_business_entry_ownership_guard.py",
+             "verify.product.business_entry.ownership.guard"),
+            ("scripts/verify/product_cost_center_wave1_guard.py", "verify.product.cost_center.wave1.guard"),
+            ("scripts/verify/product_project_center_wave1_guard.py", "verify.product.project_center.wave1.guard"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), [target])
 
     def test_path_ownership_and_agent_files_route_to_their_own_checks(self) -> None:
         self.assertEqual(
@@ -5109,7 +5172,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "scripts/dev/local_clean_finance_pages_probe.mjs",
             "scripts/dev/local_clean_quality_tax_pages_probe.mjs",
-            "scripts/dev/local_clean_enterprise_setup_probe.mjs",
             "scripts/dev/local_clean_finance_approval_configure_probe.mjs",
             "scripts/dev/local_clean_finance_approval_journey_probe.mjs",
             "scripts/dev/local_clean_finance_data_permission_probe.mjs",
@@ -5119,6 +5181,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), expected)
+        self.assertEqual(
+            set(select_targets([
+                "scripts/dev/local_clean_enterprise_setup_probe.mjs",
+            ])),
+            {
+                "verify.frontend.playwright_vendor_coupling.guard",
+                "verify.local.dev.enterprise_configuration.consumer.unit",
+                "verify.local.development_lifecycle.unit",
+            },
+        )
         self.assertNotIn(
             "verify.frontend.playwright_vendor_coupling.guard",
             select_targets(["scripts/dev/local_test_runner.py"]),
@@ -5878,6 +5950,178 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual(second["executedTargetCount"], 0)
         self.assertEqual(second["reusedTargetCount"], len(FRONTEND_SOURCE_TARGETS))
         self.assertEqual(second["targetResults"], [])
+
+    def test_product_fact_target_receives_exact_planned_scopes(self) -> None:
+        target = "verify.product.fact_closure.orm"
+        path = "addons/smart_construction_core/views/a.xml"
+        self.root.joinpath(path).parent.mkdir(parents=True, exist_ok=True)
+        self.root.joinpath(path).write_text("<odoo/>\n", encoding="utf-8")
+        configuration = {"paths": [path], "scope": "configuration"}
+        native = {"mapping_status": "ready", "scope": "field"}
+        digest = "d" * 64
+        scope = {
+            "target": target,
+            "selector": (
+                "*/smart_construction_core:TestScenarioDirectInitialization."
+                "test_installed_database_facts_match_contract"
+            ),
+            "paths": [path],
+            "configuration_fact_scope": configuration,
+            "native_field_scope": native,
+            "scope_sha256": digest,
+            "residual_runtime_paths": [],
+            "product_fact_only": True,
+        }
+        calls = []
+
+        def run_target(
+            target,
+            root,
+            log_path,
+            *,
+            environment=None,
+            **_kwargs,
+        ):
+            calls.append(environment)
+            log_path.write_text(
+                "[product.fact.closure] VERIFIED "
+                f"selector={scope['selector']} "
+                f"scope_sha256={digest}\n",
+                encoding="utf-8",
+            )
+            return {
+                "target": target,
+                "command": ["make", "--no-print-directory", target],
+                "status": "passed",
+                "returncode": 0,
+                "durationSeconds": 0.0,
+                "log": str(log_path),
+                "logSha256": hashlib.sha256(
+                    log_path.read_bytes()
+                ).hexdigest(),
+            }
+
+        receipt_dir = self.root / "product-scope-receipt"
+        with (
+            mock.patch.object(
+                incremental,
+                "product_fact_closure_scope_for_iteration",
+                return_value=scope,
+            ),
+            mock.patch.object(
+                incremental,
+                "iteration_path_targets",
+                return_value={path: {target}},
+            ),
+            mock.patch.object(
+                incremental,
+                "_run_make_target",
+                side_effect=run_target,
+            ),
+        ):
+            code = execute_targets(
+                [path],
+                root=self.root,
+                prepared_targets=[target],
+                registered_targets={target},
+                non_reusable_targets={target},
+                receipt_dir=receipt_dir,
+                worktree_identity={
+                    "head": "a" * 40,
+                    "worktreeClean": True,
+                    "authoritySha256": {
+                        "planner.py": "b" * 64,
+                    },
+                },
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(
+            json.loads(calls[0]["SC_CONFIGURATION_FACT_SCOPE"]),
+            configuration,
+        )
+        self.assertEqual(
+            json.loads(calls[0]["SC_NATIVE_FIELD_SCOPE"]),
+            native,
+        )
+        receipt = json.loads(
+            (receipt_dir / "receipt.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            receipt["targetResults"][0]["scopeSha256"],
+            digest,
+        )
+        self.assertEqual(
+            receipt["productFactScope"]["scopeSha256"],
+            digest,
+        )
+        mismatch_dir = self.root / "product-scope-mismatch"
+
+        def run_wrong_scope(
+            target,
+            root,
+            log_path,
+            **_kwargs,
+        ):
+            log_path.write_text(
+                "[product.fact.closure] VERIFIED "
+                f"selector={scope['selector']} "
+                f"scope_sha256={'f' * 64}\n",
+                encoding="utf-8",
+            )
+            return {
+                "target": target,
+                "command": ["make", "--no-print-directory", target],
+                "status": "passed",
+                "returncode": 0,
+                "durationSeconds": 0.0,
+                "log": str(log_path),
+                "logSha256": hashlib.sha256(
+                    log_path.read_bytes()
+                ).hexdigest(),
+            }
+
+        with (
+            mock.patch.object(
+                incremental,
+                "product_fact_closure_scope_for_iteration",
+                return_value=scope,
+            ),
+            mock.patch.object(
+                incremental,
+                "iteration_path_targets",
+                return_value={path: {target}},
+            ),
+            mock.patch.object(
+                incremental,
+                "_run_make_target",
+                side_effect=run_wrong_scope,
+            ),
+        ):
+            mismatch_code = execute_targets(
+                [path],
+                root=self.root,
+                prepared_targets=[target],
+                registered_targets={target},
+                non_reusable_targets={target},
+                receipt_dir=mismatch_dir,
+                worktree_identity={
+                    "head": "a" * 40,
+                    "worktreeClean": True,
+                    "authoritySha256": {
+                        "planner.py": "b" * 64,
+                    },
+                },
+            )
+        self.assertNotEqual(mismatch_code, 0)
+        mismatch = json.loads(
+            (mismatch_dir / "receipt.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(mismatch["status"], "failed")
+        self.assertEqual(
+            mismatch["targetResults"][0]["reason"],
+            "product fact closure scope differs from plan",
+        )
 
     def test_tsx_execution_uses_the_same_base_targets(self) -> None:
         path = "frontend/apps/web/src/NewSurface.tsx"
@@ -7391,11 +7635,11 @@ def remote_integration_targets(targets):
         self.assertEqual(label, "[local.incremental.plan")
         self.assertEqual(
             payload["requiredLayers"],
-            ["backend"],
+            ["frontend", "backend", "governance"],
         )
         self.assertEqual(
             payload["executionLayers"],
-            ["backend"],
+            ["frontend", "backend", "governance"],
         )
 
 

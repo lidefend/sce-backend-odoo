@@ -30,6 +30,10 @@ RUNTIME_EVIDENCE = OUTPUT_DIR / "approval_runtime_evidence.json"
 RUNTIME_READBACK = ROOT / ".runtime/init_data_04c/approval_runtime_readback.json"
 ROLE_MATRIX = ROOT / "docs/audit/init_data_04b/role_authority_matrix.json"
 POLICY_MODEL = ROOT / "addons/smart_construction_core/models/support/approval_policy.py"
+REVIEWER_GUARD_MODEL = (
+    ROOT
+    / "addons/smart_construction_core/models/support/approval_reviewer_guard.py"
+)
 POLICY_SEED = ROOT / "addons/smart_construction_core/data/approval_policy_seed.xml"
 SCOPE_SEED = ROOT / "addons/smart_construction_core/data/approval_scope_seed.xml"
 TIER_SYNC = ROOT / "addons/smart_construction_core/data/approval_policy_tier_sync.xml"
@@ -2459,6 +2463,7 @@ def build_role_scope_matrix(
     runtime_scopes = {
         row["scope_key"]: row for row in (runtime or {}).get("approval_scopes", [])
     }
+    dynamic_eligibility = _dynamic_reviewer_eligibility_runtime_verified(runtime)
 
     rows: list[dict[str, Any]] = []
     for scope, xmlid in sorted(
@@ -2472,8 +2477,9 @@ def build_role_scope_matrix(
         runtime_row = runtime_scopes.get(scope, {})
         if scope == "project_manager":
             project_scope = (
-                "GROUP_USERS_ONLY: tier.review assigns every user in the capability "
-                "group; no project.user_id filter at assignment"
+                "CURRENT_PROJECT_OWNER_ONLY: the stored assignment is restricted to "
+                "the current project.user_id when that owner is an active member of "
+                "the qualification group in the record company"
             )
         elif scope == "business_admin":
             project_scope = "NOT_APPLICABLE: enterprise configuration/reserved scope"
@@ -2505,19 +2511,25 @@ def build_role_scope_matrix(
                 "duplicate_group": "true" if same_group else "false",
                 "empty_in_standard_roles": "true" if not roles else "false",
                 "company_scope": (
-                    "Tier Definition is company-scoped; group membership itself is global; "
-                    "record rules and workbench authorization gate cross-company access"
+                    "Tier Definition is company-scoped; reviewer assignment and every "
+                    "later decision keep only active users allowed in the record company"
                 ),
                 "project_scope": project_scope,
                 "candidate_assignment": (
-                    "reviewer_group_id.users at tier.review creation; no per-document approver list"
+                    "tier.review stores the original assigned reviewer snapshot at creation; "
+                    "later membership changes do not add replacement reviewers"
                 ),
                 "revocation_effect": (
-                    "system-role removal changes group membership; reviewer/access predicates "
-                    "are recomputed, but cross-request immediate revocation was not runtime-tested"
+                    "before every approve/reject, original assigned reviewers are filtered "
+                    "by current enabled state, role membership, company eligibility, project "
+                    "owner and adjacent-step exclusion; no effective reviewer fails closed"
                 ),
                 "current_group_user_count": runtime_row.get("user_count", ""),
-                "verification_status": "STATIC_ONLY",
+                "verification_status": (
+                    "VERIFIED"
+                    if scope == "project_manager" and dynamic_eligibility
+                    else "STATIC_ONLY"
+                ),
                 "evidence": (
                     "addons/smart_construction_core/models/support/approval_policy.py:"
                     f"{constants['APPROVAL_SCOPE_GROUP_XMLIDS__line']}|"
@@ -2551,15 +2563,28 @@ def _scope_seed_labels() -> dict[str, str]:
     return labels
 
 
-def build_configuration_surface() -> list[dict[str, Any]]:
+def build_configuration_surface(
+    constants: dict[str, Any],
+    runtime: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     handler = _relative(CONFIG_HANDLER)
     scope_view = "addons/smart_construction_core/views/support/approval_scope_views.xml"
     policy_model = _relative(POLICY_MODEL)
+    model_count = len(constants["BUSINESS_MODEL_SELECTION"])
+    scope_count = len(constants["APPROVAL_SCOPE_GROUP_XMLIDS"])
+    reviewer_guard_verified = _reviewer_guard_runtime_verified(runtime)
+    sync_verified = (
+        _consecutive_same_group_runtime_verified(runtime)
+        and _in_flight_definition_runtime_verified(runtime)
+    )
     rows = [
         {
             "capability": "查看全部可配置审批业务",
             "status": "SUPPORTED",
-            "behavior": "审批规则 selection 提供 50 个业务模型，规则页按业务模型读取当前公司或共享规则。",
+            "behavior": (
+                f"审批规则 selection 提供 {model_count} 个业务模型，"
+                "规则页按业务模型读取当前公司或共享规则。"
+            ),
             "evidence": f"{handler}:{_line_at(CONFIG_HANDLER, 'def _payload')}",
             "verification_status": "STATIC_ONLY",
         },
@@ -2594,7 +2619,10 @@ def build_configuration_surface() -> list[dict[str, Any]]:
         {
             "capability": "设置审批岗位",
             "status": "SUPPORTED",
-            "behavior": "步骤仅允许 17 个已声明 scope_key，并映射到对应 res.groups。",
+            "behavior": (
+                f"步骤仅允许 {scope_count} 个已声明 scope_key，"
+                "并映射到对应 res.groups。"
+            ),
             "evidence": f"{handler}:{_line_at(CONFIG_HANDLER, 'def _valid_scope_keys')}",
             "verification_status": "STATIC_ONLY",
         },
@@ -2607,17 +2635,31 @@ def build_configuration_surface() -> list[dict[str, Any]]:
         },
         {
             "capability": "查看岗位对应人员",
-            "status": "SUPPORTED",
-            "behavior": "原生审批岗位人员菜单只读展示 17 岗位、人数及授权用户；人员仍由系统角色授权生成。",
+            "status": "PARTIAL",
+            "behavior": (
+                f"原生审批岗位人员菜单只读展示 {scope_count} 个岗位的全局启用在岗"
+                "内部用户数及授权用户；该数量不按当前公司或具体项目资格过滤，"
+                "实际提交和办理仍以审批守卫的当前资格裁决为准。"
+            ),
             "evidence": f"{scope_view}:1|addons/smart_construction_core/models/support/approval_scope.py:{_line_at(ROOT / 'addons/smart_construction_core/models/support/approval_scope.py', 'def _compute_user_ids')}",
             "verification_status": "STATIC_ONLY",
         },
         {
             "capability": "识别无有效人员的岗位",
             "status": "PARTIAL",
-            "behavior": "岗位人员列表显示 user_count=0，但审批规则保存只校验岗位存在，不阻止选择没有有效用户的岗位。",
-            "evidence": f"{handler}:{_line_at(CONFIG_HANDLER, 'if scope_key and scope_key not in self._valid_scope_keys(Policy)')}",
-            "verification_status": "STATIC_ONLY",
+            "behavior": (
+                "允许保存未配齐人员的审批草稿；规则启用后，提交和每次办理都会"
+                "重新裁决原审批人的当前资格，无有效审批人时抛出明确配置异常，"
+                "不生成无法办理的新实例，也不修改已有业务事实。"
+            ),
+            "evidence": (
+                f"{handler}:{_line_at(CONFIG_HANDLER, 'if scope_key and scope_key not in self._valid_scope_keys(Policy)')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_current_review_configuration')}"
+            ),
+            "verification_status": (
+                "VERIFIED" if reviewer_guard_verified else "STATIC_ONLY"
+            ),
         },
         {
             "capability": "设置不同企业审批规则",
@@ -2628,10 +2670,16 @@ def build_configuration_surface() -> list[dict[str, Any]]:
         },
         {
             "capability": "保存后同步运行规则",
-            "status": "PARTIAL",
-            "behavior": "保存后会调用 sync_tier_definitions，但该同步原地修改 Tier Definition，可能影响已存在的审批实例。",
+            "status": "SUPPORTED",
+            "behavior": (
+                "保存后会调用 sync_tier_definitions；无在途审批时按当前排序和语义"
+                "正确合并或拆分定义，存在在途审批时创建新定义修订且保留旧定义语义，"
+                "重复同步结果稳定。"
+            ),
             "evidence": f"{policy_model}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}",
-            "verification_status": "STATIC_ONLY",
+            "verification_status": (
+                "VERIFIED" if sync_verified else "STATIC_ONLY"
+            ),
         },
         {
             "capability": "配置管理员不因维护审批配置获得业务审批权",
@@ -2644,10 +2692,738 @@ def build_configuration_surface() -> list[dict[str, Any]]:
     return rows
 
 
-def build_runtime_behavior() -> list[dict[str, Any]]:
+def build_configuration_usability_audit(
+    constants: dict[str, Any],
+    runtime: dict[str, Any] | None,
+    role_rows: list[dict[str, Any]],
+    policies: list[dict[str, Any]],
+    effective_steps: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Describe approval configuration usability without adding product rules."""
+    runtime_summary = (runtime or {}).get("summary", {})
+    runtime_scopes = (runtime or {}).get("approval_scopes", [])
+    scope_count = len(constants["APPROVAL_SCOPE_GROUP_XMLIDS"])
+    model_count = len(constants["BUSINESS_MODEL_SELECTION"])
+    role_count = len({
+        role_code
+        for row in role_rows
+        for role_code in str(row.get("standard_roles") or "").split(";")
+        if role_code
+    })
+    empty_role_scopes = [
+        row["scope_key"]
+        for row in role_rows
+        if row["empty_in_standard_roles"] == "true"
+    ]
+    configured_scopes = sum(
+        1 for row in runtime_scopes if int(row.get("user_count") or 0) > 0
+    )
+    empty_install_scopes = sum(
+        1 for row in runtime_scopes if int(row.get("user_count") or 0) == 0
+    )
+    total_scope_users = sum(
+        int(row.get("user_count") or 0) for row in runtime_scopes
+    )
+    amount_condition_steps = sum(
+        1
+        for step in effective_steps
+        if step.get("amount_min") or step.get("amount_max")
+    )
+    installed_policies = int(
+        runtime_summary.get("policy_count", len(policies))
+    )
+    installed_steps = int(
+        runtime_summary.get("step_count", len(effective_steps))
+    )
+    installed_reviews = int(
+        runtime_summary.get("initial_approval_instance_count", 0)
+    )
+    standard_roles = (
+        int(runtime_summary.get("installed_enterprise_role_count") or 0)
+        if runtime
+        else None
+    )
+    enabled_runtime_policies = sum(
+        1
+        for row in (runtime or {}).get("policies", [])
+        if row.get("active") and row.get("approval_required")
+    )
+    if not runtime:
+        enabled_runtime_policies = sum(
+            1 for row in policies if row["effective_approval_required"]
+        )
+    project_manager_roles = next(
+        (
+            row["standard_roles"].replace(";", ", ")
+            for row in role_rows
+            if row["scope_key"] == "project_manager"
+        ),
+        "",
+    )
+    scope_model = _relative(
+        ROOT / "addons/smart_construction_core/models/support/approval_scope.py"
+    )
+    config_handler = _relative(CONFIG_HANDLER)
+    scope_view = "addons/smart_construction_core/views/support/approval_scope_views.xml"
+    policy_view = "addons/smart_construction_core/views/support/approval_policy_views.xml"
+    policy_model = _relative(POLICY_MODEL)
+    reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
+    installed_scope_fact = (
+        f"标准安装 {scope_count} 个岗位中已配置 {configured_scopes} 个、"
+        f"空岗位 {empty_install_scopes} 个，全局启用在岗内部成员合计 {total_scope_users} 人"
+        if runtime
+        else f"已声明 {scope_count} 个岗位；安装态人数未采集"
+    )
+    project_owner_verified = _project_owner_approval_runtime_verified(runtime)
+    self_approval_verified = _self_approval_runtime_verified(runtime)
+    adjacent_verified = _consecutive_reviewer_dedupe_runtime_verified(runtime)
+    inflight_verified = (
+        _in_flight_definition_runtime_verified(runtime)
+        and _dynamic_reviewer_eligibility_runtime_verified(runtime)
+    )
+    capability_rows = [
+        {
+            "capability_id": "C-01",
+            "capability": "岗位人数",
+            "support_status": "PARTIAL",
+            "current_behavior": "岗位页只显示启用内部组成员总数，不按当前公司、具体项目、申请人回避或当前角色资格过滤。",
+            "installed_fact": installed_scope_fact,
+            "runtime_enforcement": "提交和每次办理时重新计算当前公司、启用、角色、项目与申请人资格。",
+            "configuration_feedback": "配置 payload 与岗位页不返回当前公司有效人数、项目动态人数或申请人排除后人数。",
+            "verification_status": "VERIFIED" if runtime else "STATIC_ONLY",
+            "gap_id": "ACFG-001",
+            "evidence": (
+                f"{scope_model}:{_line_at(ROOT / 'addons/smart_construction_core/models/support/approval_scope.py', 'def _compute_user_count')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _sc_current_eligible_reviewers')}"
+            ),
+        },
+        {
+            "capability_id": "C-02",
+            "capability": "岗位资格",
+            "support_status": "PARTIAL",
+            "current_behavior": "标准角色矩阵能追溯到审批岗位，但审批配置契约只返回岗位选项和标签，不返回岗位由哪些企业角色产生。",
+            "installed_fact": (
+                (
+                    f"标准企业角色 {standard_roles} 个，其中 {role_count} 个产生岗位映射；"
+                    if standard_roles is not None
+                    else f"当前 {role_count} 个标准角色产生岗位映射；安装角色数未采集；"
+                )
+                + "标准角色为空的岗位："
+                + (", ".join(empty_role_scopes) or "无")
+            ),
+            "runtime_enforcement": "当前系统角色授权和成员关系进入提交与办理资格裁决。",
+            "configuration_feedback": "管理员看不到每个岗位的结构化角色来源和授权影响范围。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-002",
+            "evidence": (
+                "docs/audit/init_data_04b/role_authority_matrix.json|"
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _scope_options')}"
+            ),
+        },
+        {
+            "capability_id": "C-03",
+            "capability": "项目负责人",
+            "support_status": "PARTIAL",
+            "current_behavior": "project_manager 在运行时动态解析当前项目负责人；配置契约仅给出岗位标签，不标记该岗位依赖项目负责人。",
+            "installed_fact": (
+                f"project_manager 标准角色来源：{project_manager_roles or '未映射'}；"
+                "项目负责人在具体项目记录上解析"
+            ),
+            "runtime_enforcement": (
+                "当前负责人且仍具备资格组/公司资格时才能办理，项目负责人变化后原审批人失效且不替换。"
+                if project_owner_verified
+                else "运行时动态绑定已实现，但当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置页没有“办理时动态判定”、当前项目负责人或负责人失格提示。",
+            "verification_status": (
+                "VERIFIED" if project_owner_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-003",
+            "evidence": (
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _current_project')}|"
+                f"{policy_view}:85"
+            ),
+        },
+        {
+            "capability_id": "C-04",
+            "capability": "审批步骤",
+            "support_status": "PARTIAL",
+            "current_behavior": "支持新增、编辑、排序和停用步骤；保存前不检查空岗位、重复步骤、不可执行步骤或申请人/相邻步骤耗尽。",
+            "installed_fact": (
+                f"标准安装 {installed_policies} 条规则、{installed_steps} 条步骤，"
+                f"默认启用规则 {enabled_runtime_policies} 条"
+            ),
+            "runtime_enforcement": "提交或办理时对空有效审批人、去重耗尽和资格失效失败关闭。",
+            "configuration_feedback": "仅对空名称、空岗位和无效 scope 做结构错误反馈，没有预启用诊断。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-004",
+            "evidence": (
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _step_vals')}|"
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}"
+            ),
+        },
+        {
+            "capability_id": "C-05",
+            "capability": "金额条件",
+            "support_status": "PARTIAL",
+            "current_behavior": "支持金额上下限并拒绝无金额字段模型；保存前不检查条件重叠、区间空洞、恒不匹配或全部步骤均无匹配。",
+            "installed_fact": (
+                f"{model_count} 个可选业务模型中，标准安装当前有 "
+                f"{amount_condition_steps} 条步骤配置金额条件"
+            ),
+            "runtime_enforcement": "Tier domain 在提交时求值；启用审批但没有匹配步骤时明确阻断。",
+            "configuration_feedback": "配置 payload 只声明金额字段、标签和是否支持，不返回区间分析。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-005",
+            "evidence": (
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def _tier_definition_domain')}|"
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _payload')}"
+            ),
+        },
+        {
+            "capability_id": "C-06",
+            "capability": "申请人回避",
+            "support_status": "PARTIAL",
+            "current_behavior": "运行时会排除申请人并拒绝自审，但配置页不提示岗位仅由申请人组成或排除后将无审批人。",
+            "installed_fact": "标准安装没有已启用审批规则和初始审批实例。",
+            "runtime_enforcement": (
+                "申请人从分配中排除，直接批准和驳回均被拒绝。"
+                if self_approval_verified
+                else "源码已实现回避，当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置契约没有申请人依赖或自审风险提示。",
+            "verification_status": (
+                "VERIFIED" if self_approval_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-006",
+            "evidence": (
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_not_self_approver')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}"
+            ),
+        },
+        {
+            "capability_id": "C-07",
+            "capability": "连续审批",
+            "support_status": "PARTIAL",
+            "current_behavior": "相邻步骤会去除上一级审批人并在耗尽时失败关闭，但配置页无法提前发现某一步没有可接续人员。",
+            "installed_fact": "标准安装规则默认关闭，当前没有已启用连续审批链。",
+            "runtime_enforcement": (
+                "相邻审批人不得重复，无人可接续时在创建实例前阻断。"
+                if adjacent_verified
+                else "源码已实现相邻去重，当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置契约不返回逐级剩余候选人数或不可达步骤。",
+            "verification_status": (
+                "VERIFIED" if adjacent_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-007",
+            "evidence": (
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _sc_current_eligible_reviewers')}"
+            ),
+        },
+        {
+            "capability_id": "C-08",
+            "capability": "规则启用",
+            "support_status": "PARTIAL",
+            "current_behavior": "规则草稿可保存；启用前只有 payment.request 特化检查至少一个有效步骤，其他业务模型可启用缺少步骤或人员的规则。",
+            "installed_fact": (
+                f"{model_count} 个业务模型，标准安装默认启用 "
+                f"{enabled_runtime_policies} 条规则"
+            ),
+            "runtime_enforcement": "无步骤或无有效审批人时在提交/办理阶段阻断，属于运行期失败关闭。",
+            "configuration_feedback": "没有统一的启用前确定性错误阻断和可定位处理入口。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-008",
+            "evidence": (
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'Policy._require_payment_review_chain')}|"
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def _require_payment_review_chain')}"
+            ),
+        },
+        {
+            "capability_id": "C-09",
+            "capability": "在途审批",
+            "support_status": "PARTIAL",
+            "current_behavior": "配置变化会保护在途定义语义，人员当前资格会重裁，但配置页不列出将被影响的等待/待办审批。",
+            "installed_fact": f"标准安装初始审批实例 {installed_reviews} 条。",
+            "runtime_enforcement": (
+                "规则变化创建新定义修订，旧实例保留原语义；资格变化阻断失效用户且不替换。"
+                if inflight_verified
+                else "源码已实现在途保护，当前安装证据不完整。"
+            ),
+            "configuration_feedback": "配置 payload 不返回受影响规则版本、实例数、记录或预计保留/切换行为。",
+            "verification_status": (
+                "VERIFIED" if inflight_verified else "STATIC_ONLY"
+            ),
+            "gap_id": "ACFG-009",
+            "evidence": (
+                f"{policy_model}:{_line_at(POLICY_MODEL, 'def _tier_definition_semantics_changed')}|"
+                f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_current_review_configuration')}"
+            ),
+        },
+        {
+            "capability_id": "C-10",
+            "capability": "配置反馈",
+            "support_status": "PARTIAL",
+            "current_behavior": "配置 payload 返回模型、规则、步骤、岗位选项和金额字段；没有统一 diagnostics、warning、blocking_error 或 remediation contract。",
+            "installed_fact": "当前配置菜单只有审批规则和审批岗位人员两个只读/编辑入口，没有启用前诊断入口。",
+            "runtime_enforcement": "确定性配置问题主要在提交或办理时以 UserError/ValidationError 暴露。",
+            "configuration_feedback": "缺少可提前发现、可解释且能跳转到角色/人员/步骤处理点的结构化反馈。",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-010",
+            "evidence": (
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _payload')}|"
+                f"{policy_view}:56"
+            ),
+        },
+        {
+            "capability_id": "C-11",
+            "capability": "保存与启停原子性",
+            "support_status": "PARTIAL",
+            "current_behavior": (
+                "审批步骤、显式启用状态和审批方式在一次请求中校验并提交；"
+                "保存步骤不改变启停状态，启用规则不能通过清空或停用最后步骤"
+                "被隐式关闭。"
+            ),
+            "installed_fact": "标准安装默认启用规则为 0，配置诊断不写入业务人员或默认策略。",
+            "runtime_enforcement": (
+                "已启用规则在一次请求中若不满足统一诊断，整次变更失败且规则、"
+                "步骤和运行定义保持原状。"
+            ),
+            "configuration_feedback": (
+                "启用前返回阻断诊断；保存草稿或显式停用时可保留停用步骤，"
+                "不会顺带启用或关闭审批。"
+            ),
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "ACFG-011",
+            "evidence": (
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'class ApprovalPolicyStepsSetHandler')}|"
+                f"{config_handler}:{_line_at(CONFIG_HANDLER, 'def _steps_set_rule_state')}"
+            ),
+        },
+    ]
+    required_behaviors = {
+        "ACFG-001": "岗位人数按当前公司和业务资格计算；项目依赖岗位显示为办理时动态判定，申请人排除后人数可解释。",
+        "ACFG-002": "配置能力矩阵显示每个审批岗位由哪些企业角色产生，并区分直接岗位与动态岗位。",
+        "ACFG-003": "project_manager 在配置中明确标记为办理时动态判定，并能说明具体项目负责人解析规则。",
+        "ACFG-004": "启用前检查重复、空岗位和不可执行步骤；草稿允许保存，确定性错误在启用时阻断。",
+        "ACFG-005": "启用前发现金额区间重叠、遗漏、恒不匹配和无规则匹配；只提示，不擅自改写条件。",
+        "ACFG-006": "识别岗位只含申请人或排除申请人后无有效人员的风险，并在启用时阻断或明确提示。",
+        "ACFG-007": "逐级计算可见审批人，提前发现相邻去重耗尽或无人员可接续的步骤。",
+        "ACFG-008": "统一所有业务模型的启用前检查；未启用规则允许直接办理，草稿可保存，确定性配置错误阻断启用。",
+        "ACFG-009": "应用配置前显示受影响的在途审批数量与记录，说明旧实例保留原语义、新实例使用新配置。",
+        "ACFG-010": "契约返回结构化诊断、严重级别、原因码、说明和处理入口；前端只消费，不在前端重算审批规则。",
+        "ACFG-011": "保存步骤不自动改变启停；草稿可保存，显式启用与步骤在同一请求原子提交，已启用规则修改后仍须可执行。",
+    }
+    behavior_by_gap = {
+        "ACFG-001": (
+            "配置诊断按当前公司、岗位成员和有效角色资格计算人数；项目权限岗位"
+            "标记为办理时动态判定，申请人回避风险单独说明，不伪造申请人排除后人数。"
+        ),
+        "ACFG-002": (
+            "配置诊断返回每个审批岗位的企业角色来源，并区分直接岗位来源和"
+            "项目负责人动态解析；运行资格仍只由当前授权与成员事实裁决。"
+        ),
+        "ACFG-003": (
+            "project_manager 明确标记为 project_owner_runtime：显示当前公司可用"
+            "资格池，具体审批人只在具体项目上解析，配置阶段不虚构固定负责人。"
+        ),
+        "ACFG-004": (
+            "草稿允许保存缺人员步骤；显式启用时检查无有效步骤、空岗位、相邻"
+            "审批人耗尽等确定性错误并整次阻断，不自动修复或授权。"
+        ),
+        "ACFG-005": (
+            "配置诊断按条件边界计算金额覆盖区间和实际命中链；重叠时说明逐级"
+            "审批链并允许成立，出现无匹配空洞时阻断启用。"
+        ),
+        "ACFG-006": (
+            "岗位当前只有一名有效人员时返回申请人回避警告；办理时仍以实际"
+            "申请人排除和自审阻断为权威，不用配置提示替代运行时裁决。"
+        ),
+        "ACFG-007": (
+            "连续步骤按实际运行时的同组同条件合并语义计算；相邻步骤排除上级"
+            "审批人后确定性耗尽时阻断启用，依赖项目负责人或申请人的混合"
+            "结果标为办理时动态风险，不自动寻找替代人员。"
+        ),
+        "ACFG-008": (
+            "同一配置诊断入口覆盖 52 个业务模型；草稿允许缺人员保存，规则"
+            "未启用时允许直接办理，显式启用遇到确定性配置错误时零写入阻断。"
+        ),
+        "ACFG-009": (
+            "应用配置前返回受影响的 waiting/pending 审批数量、记录和定义标识；"
+            "旧实例保留原规则语义，人员当前资格仍重新裁决。"
+        ),
+        "ACFG-010": (
+            "配置处理器和只读诊断接口返回统一 issues、严重级别、阻断标记、"
+            "范围事实、金额命中链和在途影响；前端只展示并调用后端诊断。"
+        ),
+        "ACFG-011": (
+            "规则状态与步骤只在显式请求中一起校验并原子保存；保存步骤不切换"
+            "启停，显式停用保留草稿步骤，已启用规则的无效变更整次拒绝。"
+        ),
+    }
+    feedback_by_gap = {
+        "ACFG-001": (
+            "配置 payload 返回当前公司有效人数、资格池与动态判定类型；"
+            "申请人回避作为办理时风险提示，不虚构具体申请人。"
+        ),
+        "ACFG-002": (
+            "岗位选项返回产生该资格的企业角色编码和名称，前端只展示"
+            "后端来源，不自行推导角色与岗位关系。"
+        ),
+        "ACFG-003": (
+            "项目负责人岗位返回 project_owner_runtime 和当前资格池人数，"
+            "明确具体审批人需在项目上下文判定。"
+        ),
+        "ACFG-004": (
+            "只读诊断和保存响应返回无有效步骤、空岗位及不可执行步骤；"
+            "草稿提示不阻断保存，显式启用时阻断确定性错误。"
+        ),
+        "ACFG-005": (
+            "返回金额覆盖区间、每个区间的实际命中链和重叠说明；"
+            "空洞作为阻断问题，合法逐级重叠不判错。"
+        ),
+        "ACFG-006": (
+            "岗位只有一名有效人员时返回申请人回避警告，保存响应保留"
+            "该风险；办理时继续执行真实申请人排除与自审阻断。"
+        ),
+        "ACFG-007": (
+            "连续审批返回同组合并后的实际层级；确定性耗尽阻断启用，"
+            "依赖项目负责人或申请人的组合标注办理时动态风险。"
+        ),
+        "ACFG-008": (
+            "52 个业务模型共享同一诊断入口；启用前返回阻断问题，"
+            "草稿可保存，未启用规则不写入默认审批策略。"
+        ),
+        "ACFG-009": (
+            "诊断返回受影响在途审批数量、记录标识和定义标识，"
+            "并说明旧实例保留原语义、人员资格在办理时重新裁决。"
+        ),
+        "ACFG-010": (
+            "统一返回 issues、严重级别、blocking、范围事实、金额覆盖、"
+            "在途影响和既有处理入口；前端不重新计算审批资格。"
+        ),
+        "ACFG-011": (
+            "规则状态与完整步骤在同一请求中显式校验并保存；保存步骤"
+            "不切换启停，显式停用保留草稿，无效变更零写入。"
+        ),
+    }
+    installed_by_gap = {
+        "ACFG-001": installed_scope_fact,
+        "ACFG-002": (
+            f"标准企业角色 {standard_roles if standard_roles is not None else role_count} 个；"
+            f"{role_count} 个角色产生岗位映射"
+        ),
+        "ACFG-003": (
+            f"project_manager 由标准企业角色 {project_manager_roles or '未映射'} 产生；"
+            "具体负责人只在项目记录上解析"
+        ),
+        "ACFG-004": (
+            f"标准安装 {installed_policies} 条规则、{installed_steps} 条步骤；"
+            f"默认启用 {enabled_runtime_policies} 条"
+        ),
+        "ACFG-005": (
+            f"{model_count} 个可选业务模型中，标准安装有 "
+            f"{amount_condition_steps} 条步骤配置金额条件"
+        ),
+        "ACFG-006": "标准安装没有已启用审批规则和初始审批实例。",
+        "ACFG-007": "标准安装没有已启用连续审批链。",
+        "ACFG-008": (
+            f"{model_count} 个业务模型共用配置诊断；默认启用 "
+            f"{enabled_runtime_policies} 条规则"
+        ),
+        "ACFG-009": f"标准安装初始审批实例 {installed_reviews} 条。",
+        "ACFG-010": (
+            "配置诊断随现有审批规则和审批岗位入口返回；"
+            "不新增配置中心、菜单或默认规则"
+        ),
+        "ACFG-011": "标准安装默认启用规则为 0；诊断和草稿读取不写业务事实。",
+    }
+    runtime_by_gap = {
+        "ACFG-001": "提交和办理时重新计算当前公司、启用、角色、项目与申请人资格。",
+        "ACFG-002": "运行资格只由当前角色授权、人员成员关系和公司范围裁决。",
+        "ACFG-003": "当前项目负责人必须仍具备资格组和公司资格，变化后不自动替换。",
+        "ACFG-004": "启用前诊断阻断确定性错误；提交和办理时继续执行真实资格守卫。",
+        "ACFG-005": "诊断展示金额命中链；运行时 Tier domain 继续决定实际审批层级。",
+        "ACFG-006": "实际申请人从分配中排除，直接批准和驳回均被拒绝。",
+        "ACFG-007": "确定性耗尽在启用前阻断；动态组合在提交时按实际人员再次阻断。",
+        "ACFG-008": "统一诊断阻止无效启用；提交和办理继续对未启用规则走直接办理。",
+        "ACFG-009": "规则修订保留旧实例语义；人员当前资格在每次办理时重新裁决。",
+        "ACFG-010": "前端只请求和展示诊断；处理器与运行时守卫仍是配置和办理权威。",
+        "ACFG-011": "无效变更在处理器校验阶段零写入；有效启停和步骤同事务提交。",
+    }
+    verified_by_gap = {
+        capability["gap_id"]: _configuration_usability_gap_verified(
+            runtime,
+            capability["gap_id"],
+        )
+        for capability in capability_rows
+    }
+    for capability in capability_rows:
+        gap_id = capability["gap_id"]
+        verified = verified_by_gap[gap_id]
+        capability["support_status"] = (
+            "SUPPORTED" if verified else "PARTIAL"
+        )
+        capability["current_behavior"] = behavior_by_gap[gap_id]
+        capability["installed_fact"] = installed_by_gap[gap_id]
+        capability["runtime_enforcement"] = runtime_by_gap[gap_id]
+        capability["configuration_feedback"] = feedback_by_gap[gap_id]
+        capability["verification_status"] = (
+            "VERIFIED" if verified else "STATIC_ONLY"
+        )
+        if verified:
+            capability["evidence"] += (
+                f"|{_relative(RUNTIME_EVIDENCE)}:"
+                f"configuration_usability.{gap_id}"
+            )
+    gap_rows = []
+    for capability in capability_rows:
+        gap_id = capability["gap_id"]
+        gap_rows.append({
+            "gap_id": gap_id,
+            "priority": (
+                "P1"
+                if gap_id in {
+                    "ACFG-001",
+                    "ACFG-004",
+                    "ACFG-005",
+                    "ACFG-008",
+                    "ACFG-009",
+                }
+                else "P2"
+            ),
+            "status": "CLOSED" if verified_by_gap[gap_id] else "OPEN",
+            "capability": capability["capability"],
+            "current_gap": (
+                "运行证据已覆盖所需行为。"
+                if verified_by_gap[gap_id]
+                else capability["current_behavior"]
+            ),
+            "required_behavior": required_behaviors[gap_id],
+            "owner_target": "INIT-DATA-04C-04B enterprise approval configuration diagnosis",
+            "evidence": capability["evidence"],
+        })
+    return {
+        "summary": {
+            "models_configurable": model_count,
+            "scopes": scope_count,
+            "roles_with_scope": role_count,
+            "standard_roles": standard_roles,
+            "installed_scopes_populated": configured_scopes,
+            "installed_scopes_empty": empty_install_scopes,
+            "installed_scope_users_global": total_scope_users,
+            "installed_policies": installed_policies,
+            "installed_steps": installed_steps,
+            "installed_enabled_policies": enabled_runtime_policies,
+            "installed_initial_review_instances": installed_reviews,
+            "amount_condition_steps": amount_condition_steps,
+            "capability_count": len(capability_rows),
+            "closed_gaps": sum(
+                1 for row in gap_rows if row["status"] == "CLOSED"
+            ),
+            "open_gaps": sum(
+                1 for row in gap_rows if row["status"] != "CLOSED"
+            ),
+        },
+        "capabilities": capability_rows,
+        "gaps": gap_rows,
+    }
+
+
+def render_configuration_usability_report(audit: dict[str, Any]) -> str:
+    summary = audit["summary"]
+    lines = [
+        "# INIT-DATA-04C-04A 企业审批配置可用性审计",
+        "",
+        "## 审计结论",
+        "",
+        "本审计从当前声明、配置处理器、角色矩阵和隔离安装回读生成，不修改产品实现。",
+        "审批配置在显式启用或变更前执行统一诊断；只在安装态运行证据覆盖后关闭对应缺口。",
+        "",
+        f"- 可配置业务模型：**{summary['models_configurable']}**",
+        f"- 审批岗位：**{summary['scopes']}**",
+        (
+            f"- 标准企业角色 / 其中产生岗位映射：**{summary['standard_roles']} / {summary['roles_with_scope']}**"
+            if summary["standard_roles"] is not None
+            else f"- 标准角色—岗位映射：**{summary['roles_with_scope']}**"
+        ),
+        f"- 标准安装已配置岗位 / 空岗位：**{summary['installed_scopes_populated']} / {summary['installed_scopes_empty']}**",
+        f"- 标准安装规则 / 步骤 / 默认启用：**{summary['installed_policies']} / {summary['installed_steps']} / {summary['installed_enabled_policies']}**",
+        f"- 标准安装初始审批实例：**{summary['installed_initial_review_instances']}**",
+        f"- 配置金额条件的安装步骤：**{summary['amount_condition_steps']}**",
+        (
+            f"- 配置可用性缺口：**{summary['closed_gaps']} CLOSED / "
+            f"{summary['open_gaps']} OPEN**"
+        ),
+        "",
+        "## 配置能力矩阵",
+        "",
+        "| 编号 | 能力 | 当前事实 | 运行期裁决 | 配置反馈 | 缺口 |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in audit["capabilities"]:
+        lines.append(
+            f"| {row['capability_id']} | {row['capability']} | "
+            f"{row['current_behavior']} | {row['runtime_enforcement']} | "
+            f"{row['configuration_feedback']} | `{row['gap_id']}` |"
+        )
+    lines.extend([
+        "",
+        "## 缺口清单",
+        "",
+        "| 编号 | 优先级 | 状态 | 能力 | 需要达到的行为 |",
+        "|---|---|---|---|---|",
+    ])
+    for row in audit["gaps"]:
+        lines.append(
+            f"| {row['gap_id']} | {row['priority']} | `{row['status']}` | "
+            f"{row['capability']} | {row['required_behavior']} |"
+        )
+    lines.extend([
+        "",
+        "## 04B 边界",
+        "",
+        "- 草稿允许保存，未启用规则允许直接办理。",
+        "- 确定性配置错误在启用时明确阻断；不自动授予审批权限，不预制人员，不默认启用规则。",
+        "- 诊断由后端声明并通过现有契约返回；前端不得自行计算审批资格或复制业务规则。",
+        "- 在途规则版本保持原语义，人员资格仍按当前事实裁决，不用自动替换掩盖配置异常。",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def build_runtime_behavior(
+    runtime: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     oca_validation = _relative(OCA_TIER_VALIDATION)
     oca_review = _relative(OCA_TIER_REVIEW)
     policy = _relative(POLICY_MODEL)
+    reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
+    reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
+    in_flight_definition_closed = _in_flight_definition_runtime_verified(runtime)
+    company_scoped_reviewers_closed = (
+        _company_scoped_reviewers_runtime_verified(runtime)
+    )
+    self_approval_closed = _self_approval_runtime_verified(runtime)
+    project_owner_approval_closed = (
+        _project_owner_approval_runtime_verified(runtime)
+    )
+    consecutive_reviewer_dedupe_closed = (
+        _consecutive_reviewer_dedupe_runtime_verified(runtime)
+    )
+    dynamic_reviewer_eligibility_closed = (
+        _dynamic_reviewer_eligibility_runtime_verified(runtime)
+    )
+    reviewer_guard_row = (
+        "tier.validation rejects a group step with no active reviewer before creating tier.review",
+        "blocked before an unreviewable task can be created",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _prepare_tier_review_vals')}",
+        "",
+    ) if reviewer_guard_closed else (
+        "source rejects a matching group step before tier.review creation when no enabled reviewer exists; current isolated runtime proof is incomplete",
+        "runtime closure evidence pending",
+        "STATIC_ONLY",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _prepare_tier_review_vals')}",
+        "G-004",
+    )
+    in_flight_definition_row = (
+        "sync creates a new definition revision for future submissions while leaving the old definition's reviewer, domain and callback semantics unchanged",
+        "in-flight reviews retain their original authority; new submissions use the current configuration",
+        "VERIFIED",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def _tier_definition_semantics_changed')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}",
+        "",
+    ) if in_flight_definition_closed else (
+        "source publishes a new definition revision when a live review would lose its original semantics; current isolated runtime proof is incomplete",
+        "runtime closure evidence pending",
+        "STATIC_ONLY",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}",
+        "G-005",
+    )
+    company_scoped_reviewers_row = (
+        "tier.review stores only enabled users allowed in the record company; the same filter gates submission",
+        "reviewer assignment and workbench company access agree",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _company_scoped_reviewers')}",
+        "",
+    ) if company_scoped_reviewers_closed else (
+        "source filters reviewer assignment and current decision eligibility by the record company; current two-way runtime proof is incomplete",
+        "runtime closure evidence pending",
+        "STATIC_ONLY",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _company_scoped_reviewers')}",
+        "G-010",
+    )
+    self_approval_row = (
+        "the requester is excluded from stored reviewers, self-only groups fail before creation and direct approve/reject calls are denied",
+        "segregation of duties is enforced at assignment and execution",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_not_self_approver')}",
+        "",
+    ) if self_approval_closed else (
+        "source excludes the requester from stored reviewers and denies self approve/reject; current isolated runtime proof is incomplete",
+        "runtime closure evidence pending",
+        "STATIC_ONLY",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_not_self_approver')}",
+        "G-009",
+    )
+    project_owner_approval_rows = (
+        (
+            "project_manager steps select the current project's owner when that owner is in the active company-qualified group",
+            "current project owner is the sole assigned approver",
+            "VERIFIED",
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _current_project')}",
+            "",
+        ),
+        (
+            "other project managers in the capability group and unowned projects do not receive reviewer assignment",
+            "peers are excluded and unowned or unqualified projects fail closed",
+            "VERIFIED",
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}",
+            "",
+        ),
+    ) if project_owner_approval_closed else (
+        (
+            "source binds project_manager steps to the current qualified project owner; current isolated runtime proof is incomplete",
+            "runtime closure evidence pending",
+            "STATIC_ONLY",
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _current_project')}",
+            "G-003",
+        ),
+        (
+            "source excludes peers and fails closed for an unowned or currently unqualified owner; current isolated runtime proof is incomplete",
+            "runtime closure evidence pending",
+            "STATIC_ONLY",
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}",
+            "G-003",
+        ),
+    )
+    consecutive_reviewer_row = (
+        "each adjacent review excludes reviewers assigned to the immediately preceding step",
+        "no user is asked to approve consecutive steps; exhausted groups fail closed",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}",
+        "",
+    ) if consecutive_reviewer_dedupe_closed else (
+        "source removes reviewers already assigned to the immediately preceding step and fails closed when exhausted; current isolated runtime proof is incomplete",
+        "runtime closure evidence pending",
+        "STATIC_ONLY",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}",
+        "G-008",
+    )
+    dynamic_reviewer_row = (
+        "reviewer_ids is the original assignment snapshot; every approve/reject re-adjudicates enabled state, role membership, company, current project owner and adjacent-step exclusion for those original reviewers, with no automatic substitute",
+        "ineligible users cannot decide; missing effective reviewers fail closed with a configuration error before any state write",
+        "VERIFIED",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _sc_current_eligible_reviewers')}|{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_current_reviewer_eligible')}",
+        "",
+    ) if dynamic_reviewer_eligibility_closed else (
+        "source re-adjudicates the original reviewer snapshot before every decision and fails closed without automatic substitution; current isolated runtime proof is incomplete",
+        "runtime closure evidence pending",
+        "STATIC_ONLY",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _sc_current_eligible_reviewers')}",
+        "",
+    )
     rows = [
         (
             "A01",
@@ -2679,11 +3455,7 @@ def build_runtime_behavior() -> list[dict[str, Any]]:
         (
             "A04",
             "步骤存在但没有审批人",
-            "tier.review is created from reviewer_group_id.users; no runtime check rejects an empty active user set",
-            "can become an unreviewable task",
-            "GAP",
-            f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
-            "G-004",
+            *reviewer_guard_row,
         ),
         (
             "A05",
@@ -2697,65 +3469,37 @@ def build_runtime_behavior() -> list[dict[str, Any]]:
         (
             "A06",
             "连续步骤为同一人员",
-            "sync creates one sequential Tier Definition per step without reviewer de-duplication",
-            "same person can be asked to approve consecutive steps",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}",
-            "G-008",
+            *consecutive_reviewer_row,
         ),
         (
             "A07",
             "申请人与审批人为同一人",
-            "no submitter-versus-reviewer exclusion is present in policy approval helper or OCA reviewer selection",
-            "self-approval allowed if user belongs to the reviewer group",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'def _approve_submission_review')}",
-            "G-009",
+            *self_approval_row,
         ),
         (
             "A08",
             "当前项目负责人审批",
-            "project_manager scope maps to the capability group; OCA selects all group users and does not query project.user_id",
-            "not dynamically bound to the current project's owner",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'APPROVAL_SCOPE_GROUP_XMLIDS')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
-            "G-003",
+            *project_owner_approval_rows[0],
         ),
         (
             "A09",
             "其他项目负责人",
-            "other users in the same capability group receive reviewer_ids; workbench/record-rule access may filter some records but assignment is not project-local",
-            "not deterministically excluded at approval assignment",
-            "GAP",
-            f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}|{_relative(WORKBENCH_SERVICE)}:{_line_at(WORKBENCH_SERVICE, 'def authorize_review_origin')}",
-            "G-003",
+            *project_owner_approval_rows[1],
         ),
         (
             "A10",
             "跨公司人员",
-            "Tier Definition/request are company-scoped; reviewer group membership is global; final access is checked by record ACL/rules and workbench company gate",
-            "company scope is not applied when reviewer_ids is computed",
-            "STATIC_ONLY",
-            f"{oca_validation}:{_line_at(OCA_TIER_VALIDATION, 'tier_definitions = td_obj.search')}|{_relative(WORKBENCH_SERVICE)}:{_line_at(WORKBENCH_SERVICE, 'company = record.company_id')}",
-            "G-010",
+            *company_scoped_reviewers_row,
         ),
         (
             "A11",
             "审批中修改审批规则",
-            "sync_tier_definitions updates the existing tier.definition referenced by tier.review; reviewer_group_id is related to that mutable definition",
-            "in-flight reviewer assignment can change",
-            "GAP",
-            f"{policy}:{_line_at(POLICY_MODEL, 'step.tier_definition_id.sudo().write(vals)')}|{oca_review}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}",
-            "G-005",
+            *in_flight_definition_row,
         ),
         (
             "A12",
             "审批中撤销人员角色",
-            "reviewer_ids is computed from reviewer_group_id.users and decision methods require current can_review membership",
-            "revocation is intended to take effect on the next authorization computation",
-            "STATIC_ONLY",
-            f"{oca_review}:{_line_at(OCA_TIER_REVIEW, 'def _compute_reviewer_ids')}|{policy}:{_line_at(POLICY_MODEL, 'if not record.can_review')}",
-            "",
+            *dynamic_reviewer_row,
         ),
         (
             "A13",
@@ -2808,18 +3552,121 @@ def build_runtime_behavior() -> list[dict[str, Any]]:
     ]
 
 
-def build_execution_closure() -> list[dict[str, Any]]:
+def build_execution_closure(
+    business_rows: list[dict[str, Any]],
+    gaps: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
     policy = _relative(POLICY_MODEL)
+    reviewer_guard = _relative(REVIEWER_GUARD_MODEL)
     workbench = _relative(WORKBENCH_SERVICE)
     payment_projection = _relative(PAYMENT_PROJECTION)
+    gaps_by_id = {row["gap_id"]: row for row in gaps}
+    unified_count = sum(
+        1 for row in business_rows if row["tier_enabled"] == "true"
+    )
+
+    def gated(
+        gap_ids: list[str],
+        implementation: str,
+        verified_behavior: str,
+        pending_behavior: str,
+        evidence: str,
+    ) -> dict[str, Any]:
+        unresolved = [
+            gaps_by_id[gap_id]
+            for gap_id in gap_ids
+            if gap_id in gaps_by_id
+            and gaps_by_id[gap_id]["status"] != "CLOSED"
+        ]
+        if gap_ids and not unresolved:
+            return {
+                "implementation": implementation,
+                "observed_behavior": verified_behavior,
+                "verification_status": "VERIFIED",
+                "gap_id": "",
+                "evidence": evidence,
+            }
+        return {
+            "implementation": implementation,
+            "observed_behavior": pending_behavior,
+            "verification_status": (
+                "GAP"
+                if any(row["status"] == "GAP" for row in unresolved)
+                else "STATIC_ONLY"
+            ),
+            "gap_id": ",".join(row["gap_id"] for row in unresolved),
+            "evidence": evidence,
+        }
+
+    submit = gated(
+        ["G-007"],
+        "model action calls _start_submission_review after its own guards",
+        (
+            f"unified {unified_count}-model set uses the common policy entry; "
+            "contract changes and site variations preserve direct handling only when no policy is configured"
+        ),
+        "one or more unified approval coverage gaps remain open",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def _start_submission_review')}",
+    )
+    reviewer_resolution = gated(
+        ["G-003", "G-004", "G-010"],
+        (
+            "tier.validation filters enabled, record-company, requester-excluded "
+            "and current-project-owner reviewers before assignment"
+        ),
+        (
+            "assignment stores the original eligible reviewer snapshot; empty, "
+            "project-unqualified and wrong-company candidates fail closed"
+        ),
+        "current source implements the filters, but one or more isolated runtime proofs remain open",
+        (
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _prepare_tier_review_vals')}|"
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}"
+        ),
+    )
+    decision = gated(
+        ["G-003", "G-004", "G-008", "G-009", "G-010"],
+        (
+            "common approve/reject entry re-adjudicates the original reviewer "
+            "assignment against current active, role, company, project-owner and "
+            "adjacent-step eligibility before any state write"
+        ),
+        (
+            "ineligible users are denied, no substitute reviewer is discovered, "
+            "and a missing effective approver raises a configuration error while "
+            "preserving review and business facts"
+        ),
+        "current source implements decision-time eligibility, but one or more isolated runtime proofs remain open",
+        (
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_current_reviewer_eligible')}|"
+            f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def _sc_current_eligible_reviewers')}"
+        ),
+    )
+    next_review = gated(
+        ["G-008"],
+        "OCA approve_sequence selects the next pending tier",
+        (
+            "sequential order is enforced; reviewers assigned to the immediately "
+            "preceding step are excluded, and later membership changes cannot "
+            "substitute an ineligible original reviewer"
+        ),
+        "current source implements adjacent-review de-duplication, but complete runtime proof remains open",
+        f"{reviewer_guard}:{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}",
+    )
+    continue_business = gated(
+        ["G-007"],
+        "model methods consume _assert_submission_approved and execute their own terminal transition",
+        (
+            "all unified models use the common policy path; models without a "
+            "configured policy retain their declared direct-handling path"
+        ),
+        "one or more enterprise business approvals still lack verified unified coverage",
+        f"{policy}:{_line_at(POLICY_MODEL, 'def _assert_submission_approved')}",
+    )
     return [
         {
             "stage": "业务单据提交",
-            "implementation": "model action calls _start_submission_review after its own guards",
-            "observed_behavior": "unified 50-model subset uses the common policy entry",
-            "verification_status": "STATIC_ONLY",
-            "gap_id": "G-007",
-            "evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def _start_submission_review')}",
+            **submit,
         },
         {
             "stage": "统一审批策略判定",
@@ -2841,22 +3688,22 @@ def build_execution_closure() -> list[dict[str, Any]]:
             "stage": "生成审批实例",
             "implementation": "request_validation creates tier.review rows from active Tier Definitions",
             "observed_behavior": "zero matching definitions raises a configuration error",
-            "verification_status": "STATIC_ONLY",
+            "verification_status": (
+                "VERIFIED"
+                if gaps_by_id.get("G-004", {}).get("status") == "CLOSED"
+                else "STATIC_ONLY"
+            ),
             "gap_id": "",
             "evidence": f"{_relative(OCA_TIER_VALIDATION)}:{_line_at(OCA_TIER_VALIDATION, 'def request_validation')}",
         },
         {
             "stage": "确定有效审批人",
-            "implementation": "tier.review.reviewer_ids = reviewer_group_id.users",
-            "observed_behavior": "global group membership; no project-owner or company filter at assignment",
-            "verification_status": "GAP",
-            "gap_id": "G-003,G-004,G-010",
-            "evidence": f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
+            **reviewer_resolution,
         },
         {
             "stage": "进入工作台待办",
-            "implementation": "CurrentWorkItemService queries tier.review assigned to current user and then authorizes record scope",
-            "observed_behavior": "workbench filters through record ACL/rule and business scope",
+            "implementation": "CurrentWorkItemService queries the original tier.review assignment and authorize_review_origin rechecks current decision eligibility plus record scope",
+            "observed_behavior": "revoked or otherwise ineligible assignees receive no action authority and no replacement task",
             "verification_status": "STATIC_ONLY",
             "gap_id": "",
             "evidence": f"{workbench}:{_line_at(WORKBENCH_SERVICE, 'reviews = review_env[\"tier.review\"]')}",
@@ -2872,10 +3719,7 @@ def build_execution_closure() -> list[dict[str, Any]]:
         {
             "stage": "审批处理",
             "implementation": "common _approve_submission_review/_reject_submission_review or payment-specific methods",
-            "observed_behavior": "validate/reject requires current can_review; reject can persist a reason",
-            "verification_status": "STATIC_ONLY",
-            "gap_id": "",
-            "evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def _reject_submission_review')}",
+            **decision,
         },
         {
             "stage": "前端审批办理契约",
@@ -2895,11 +3739,7 @@ def build_execution_closure() -> list[dict[str, Any]]:
         },
         {
             "stage": "下一审批步骤",
-            "implementation": "OCA approve_sequence selects the next pending tier",
-            "observed_behavior": "sequential order is enforced; duplicate reviewers or same person are not de-duplicated",
-            "verification_status": "GAP",
-            "gap_id": "G-008",
-            "evidence": f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _compute_can_review')}",
+            **next_review,
         },
         {
             "stage": "驳回后重新提交",
@@ -2911,11 +3751,7 @@ def build_execution_closure() -> list[dict[str, Any]]:
         },
         {
             "stage": "继续专业业务办理",
-            "implementation": "model methods consume _assert_submission_approved and execute their own terminal transition",
-            "observed_behavior": "implemented per model; two enterprise business approvals still bypass the unified policy",
-            "verification_status": "GAP",
-            "gap_id": "G-007",
-            "evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def _assert_submission_approved')}",
+            **continue_business,
         },
         {
             "stage": "专业控制与会计过账（审批闭环之外）",
@@ -2973,6 +3809,356 @@ def _purchase_manager_runtime_verified(
         for row in runtime.get("installed_business_roles") or []
     )
     return catalog_match and persisted_match
+
+
+def _reviewer_guard_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require empty rejection, active acceptance and rollback evidence."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("reviewer_guard")
+    if not isinstance(probe, dict):
+        return False
+    dynamic = _dynamic_reviewer_probe(runtime)
+    return (
+        probe.get("empty_group_rejected") is True
+        and "没有启用状态的审批人"
+        in str(probe.get("empty_group_error") or "")
+        and probe.get("empty_group_review_count") == 0
+        and probe.get("active_reviewer_accepted") is True
+        and int(probe.get("active_reviewer_count") or 0) > 0
+        and probe.get("active_reviewer_active_count")
+        == probe.get("active_reviewer_count")
+        and probe.get("rollback_verified") is True
+        and dynamic.get("inactive_user_blocked") is True
+        and dynamic.get("inactive_no_substitution") is True
+        and dynamic.get("role_revoked_blocked") is True
+        and dynamic.get("role_revoked_no_substitution") is True
+        and dynamic.get("facts_preserved") is True
+    )
+
+
+def _in_flight_definition_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require immutable in-flight semantics and a fresh submission revision."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("in_flight_definition")
+    if not isinstance(probe, dict):
+        return False
+    return all(
+        probe.get(key) is True
+        for key in (
+            "revision_created",
+            "old_definition_deactivated",
+            "new_definition_active",
+            "old_semantics_preserved",
+            "step_points_to_revision",
+            "pending_review_definition_preserved",
+            "pending_review_group_preserved",
+            "pending_reviewer_preserved",
+            "new_reviewer_group_changed",
+            "new_submission_uses_revision",
+            "rollback_verified",
+        )
+    )
+
+
+def _company_scoped_reviewers_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require reviewer filtering in both directions between two companies."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("company_scoped_reviewers")
+    if not isinstance(probe, dict):
+        return False
+    dynamic = _dynamic_reviewer_probe(runtime)
+    return all(
+        probe.get(key) is True
+        for key in (
+            "company_a_has_admin",
+            "company_a_excludes_other_company",
+            "company_b_has_other_company_user",
+            "company_b_excludes_company_a_user",
+            "rollback_verified",
+        )
+    ) and all(
+        dynamic.get(key) is True
+        for key in (
+            "company_lost_blocked",
+            "company_lost_no_substitution",
+            "facts_preserved",
+        )
+    )
+
+
+def _self_approval_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require self-only rejection, requester exclusion and action denial."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("self_approval")
+    if not isinstance(probe, dict):
+        return False
+    return (
+        probe.get("self_only_rejected") is True
+        and probe.get("self_only_review_count") == 0
+        and all(
+            probe.get(key) is True
+            for key in (
+                "review_created",
+                "requester_excluded",
+                "independent_reviewer_assigned",
+                "independent_can_review",
+                "approve_blocked",
+                "reject_blocked",
+                "rollback_verified",
+            )
+        )
+    )
+
+
+def _project_owner_approval_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require current-owner selection, peer exclusion and fail-closed cases."""
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("project_owner_approval")
+    if not isinstance(probe, dict):
+        return False
+    dynamic = _dynamic_reviewer_probe(runtime)
+    return all(
+        probe.get(key) is True
+        for key in (
+            "owner_assigned",
+            "peer_manager_excluded",
+            "unowned_rejected",
+            "unqualified_owner_rejected",
+            "rollback_verified",
+        )
+    ) and all(
+        dynamic.get(key) is True
+        for key in (
+            "project_owner_changed_blocked",
+            "project_owner_no_substitution",
+            "facts_preserved",
+        )
+    )
+
+
+def _consecutive_same_group_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("consecutive_same_group")
+    return isinstance(probe, dict) and all(
+        probe.get(key) is True
+        for key in (
+            "steps_share_definition",
+            "single_review_created",
+            "different_group_splits",
+            "no_inflight_group_split",
+            "no_inflight_domain_split",
+            "no_inflight_disable_preserves_remaining",
+            "no_inflight_sequence_preserves_order",
+            "no_inflight_delete_preserves_remaining",
+            "repeat_sync_stable",
+            "inflight_definition_preserved",
+            "rollback_verified",
+        )
+    )
+
+
+def _consecutive_reviewer_dedupe_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("consecutive_reviewer_dedupe")
+    dynamic = _dynamic_reviewer_probe(runtime)
+    return isinstance(probe, dict) and all(
+        probe.get(key) is True
+        for key in (
+            "two_reviews_created",
+            "first_step_reviewers",
+            "second_step_reviewers",
+            "no_adjacent_overlap",
+            "exhausted_rejected",
+            "rollback_verified",
+        )
+    ) and all(
+        dynamic.get(key) is True
+        for key in (
+            "adjacent_change_blocked",
+            "adjacent_change_no_substitution",
+            "facts_preserved",
+        )
+    )
+
+
+def _dynamic_reviewer_probe(
+    runtime: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if (
+        not isinstance(runtime, dict)
+        or runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return {}
+    probe = runtime.get("dynamic_reviewer_eligibility")
+    return probe if isinstance(probe, dict) else {}
+
+
+def _dynamic_reviewer_eligibility_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    probe = _dynamic_reviewer_probe(runtime)
+    return bool(probe) and all(
+        probe.get(key) is True
+        for key in (
+            "project_owner_changed_blocked",
+            "project_owner_no_substitution",
+            "inactive_user_blocked",
+            "inactive_no_substitution",
+            "role_revoked_blocked",
+            "role_revoked_no_substitution",
+            "company_lost_blocked",
+            "company_lost_no_substitution",
+            "adjacent_change_blocked",
+            "adjacent_change_no_substitution",
+            "facts_preserved",
+            "rollback_verified",
+        )
+    )
+
+
+def _unified_variation_approval_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("unified_variation_approval")
+    return isinstance(probe, dict) and all(
+        probe.get(key) is True
+        for key in (
+            "site_variation_submitted",
+            "site_variation_review",
+            "site_variation_confirmed",
+            "contract_change_submitted",
+            "contract_change_review",
+            "contract_change_effective",
+            "rollback_verified",
+        )
+    )
+
+
+_CONFIGURATION_USABILITY_EVIDENCE = {
+    "ACFG-001": ("headcount_company_filtered",),
+    "ACFG-002": ("role_sources_present",),
+    "ACFG-003": ("project_owner_marked_dynamic",),
+    "ACFG-004": (
+        "empty_scope_blocks_enable",
+        "draft_without_reviewer_allowed",
+    ),
+    "ACFG-005": (
+        "amount_overlap_reported",
+        "amount_gap_blocked",
+    ),
+    "ACFG-006": ("single_reviewer_warns",),
+    "ACFG-007": (
+        "adjacent_exhaustion_blocked",
+        "same_group_steps_coalesced",
+        "dynamic_project_adjacent_runtime_dependent",
+        "dynamic_project_adjacent_runtime_oracle",
+        "applicant_exhaustion_blocked",
+        "all_invalid_contexts_not_safe",
+    ),
+    "ACFG-008": (
+        "all_52_models_use_generic_precheck",
+        "generic_precheck_verified_models",
+        "draft_without_reviewer_allowed",
+    ),
+    "ACFG-009": ("in_flight_impact_visible",),
+    "ACFG-010": ("structured_response_diagnostics",),
+    "ACFG-011": (
+        "atomic_steps_do_not_toggle_enable",
+        "atomic_rule_and_steps_committed",
+        "explicit_disable_preserves_steps",
+        "enabled_invalid_change_rejected_atomically",
+    ),
+}
+
+
+def _configuration_usability_gap_verified(
+    runtime: dict[str, Any] | None,
+    gap_id: str,
+) -> bool:
+    if not isinstance(runtime, dict):
+        return False
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    probe = runtime.get("configuration_usability")
+    if not isinstance(probe, dict) or probe.get("rollback_verified") is not True:
+        return False
+    required_fields = _CONFIGURATION_USABILITY_EVIDENCE.get(gap_id, ())
+    if not required_fields:
+        return False
+    for field_name in required_fields:
+        if field_name == "generic_precheck_verified_models":
+            if probe.get(field_name) != 52:
+                return False
+        elif probe.get(field_name) is not True:
+            return False
+    return True
 
 
 def build_gap_register(
@@ -3088,6 +4274,24 @@ def build_gap_register(
     purchase_role_source_closed = (
         purchase_role_has_source and purchase_role_runtime_verified
     )
+    reviewer_guard_closed = _reviewer_guard_runtime_verified(runtime)
+    in_flight_definition_closed = _in_flight_definition_runtime_verified(runtime)
+    company_scoped_reviewers_closed = (
+        _company_scoped_reviewers_runtime_verified(runtime)
+    )
+    self_approval_closed = _self_approval_runtime_verified(runtime)
+    project_owner_approval_closed = (
+        _project_owner_approval_runtime_verified(runtime)
+    )
+    consecutive_same_group_closed = (
+        _consecutive_same_group_runtime_verified(runtime)
+    )
+    consecutive_reviewer_dedupe_closed = (
+        _consecutive_reviewer_dedupe_runtime_verified(runtime)
+    )
+    unified_variation_approval_closed = (
+        _unified_variation_approval_runtime_verified(runtime)
+    )
     gaps = [
         {
             "gap_id": "G-001",
@@ -3101,7 +4305,7 @@ def build_gap_register(
                 "物化角色版本绑定 group_sc_cap_purchase_manager，"
                 "并声明 purchase.approve"
                 if purchase_role_source_closed
-                else "采购审批岗位尚无同时由标准角色目录和安装后物化角色证据承接的来源"
+                else "采购审批岗位已由源码标准角色声明承接，但当前安装后物化角色证据尚不完整"
             ),
             "source_evidence": "docs/audit/init_data_04b/role_authority_matrix.json|"
             + policy
@@ -3116,65 +4320,111 @@ def build_gap_register(
         {
             "gap_id": "G-002",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if consecutive_same_group_closed else "GAP",
             "title": "合同模板连续步骤共享同一执行组",
             "impacted_business": "construction.contract,sc.general.contract",
             "observed_behavior": (
-                "contract_user and operation_user both map to "
-                "group_sc_cap_contract_user; default templates place them consecutively"
+                "consecutive active steps with the same approval group and amount domain "
+                "share one Tier Definition and one approval review; without in-flight "
+                "reviews, changing the group or amount domain, disabling, reordering or "
+                "deleting a step preserves the remaining step's active definition; repeated "
+                "sync is stable; live reviews retain the original definition semantics"
+                if consecutive_same_group_closed
+                else "current source reconciles equivalent adjacent steps and isolates "
+                "differing semantics, but the complete no-in-flight and in-flight runtime "
+                "evidence set is not available"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'APPROVAL_SCOPE_GROUP_XMLIDS')}"
+                f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}|"
+                f"{policy}:{_line_at(POLICY_MODEL, 'def _tier_definition_vals')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 approval chain design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C equivalent consecutive-step coalescing"
+                if consecutive_same_group_closed
+                else "INIT-DATA-04C-02 approval chain design"
+            ),
         },
         {
             "gap_id": "G-003",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if project_owner_approval_closed else "GAP",
             "title": "项目负责人审批资格未绑定当前项目负责人",
             "impacted_business": "project_manager approval steps",
             "observed_behavior": (
-                "Tier Definition uses project_manager capability group; OCA populates "
-                "reviewer_ids from all group users and has no project.user_id predicate"
+                "project_manager steps select only the current project.user_id when "
+                "that owner is an eligible active member of the qualification group; "
+                "other managers and unowned projects fail closed; changing the project "
+                "owner during approval blocks the former assignee without substituting "
+                "the new owner"
+                if project_owner_approval_closed
+                else "current source restricts project_manager assignment to the current "
+                "qualified project owner, but complete installed runtime evidence is unavailable"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'def _tier_definition_vals')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _current_project')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _group_reviewers')}|"
                 f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 dynamic approval identity design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C current-project-owner binding"
+                if project_owner_approval_closed
+                else "INIT-DATA-04C-02 dynamic approval identity design"
+            ),
         },
         {
             "gap_id": "G-004",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if reviewer_guard_closed else "GAP",
             "title": "有效审批组为空时仍可生成无法办理的审批实例",
             "impacted_business": "all enabled approval policies",
             "observed_behavior": (
-                "validation checks group presence, not active users; reviewer_ids becomes empty "
-                "and no user receives a reviewable task"
+                "tier.validation rejects a matching group step with no active reviewer "
+                "before tier.review creation; isolated runtime evidence verifies rejection, "
+                "active-reviewer acceptance and rollback"
+                if reviewer_guard_closed
+                else "current source rejects empty or currently ineligible reviewer sets "
+                "before a new unreviewable task can be created, but complete installed "
+                "runtime evidence is unavailable"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'def assert_user_can_approve')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _prepare_tier_review_vals')}|"
                 f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-03 configuration validation",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C approval reviewer guard"
+                if reviewer_guard_closed
+                else "INIT-DATA-04C-03 configuration validation"
+            ),
         },
         {
             "gap_id": "G-005",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if in_flight_definition_closed else "GAP",
             "title": "审批规则同步会原地修改进行中审批所用的 Tier Definition",
             "impacted_business": "all pending tier.review records after configuration change",
             "observed_behavior": (
-                "sync_tier_definitions writes existing step.tier_definition_id; tier.review "
-                "reviewer_group_id is related to that mutable definition and reviewer_ids is computed from it"
+                "sync creates and links a new definition revision when a live review exists; "
+                "the old definition's reviewer, domain and callback semantics remain "
+                "unchanged; a definition still used by an unchanged step remains active, "
+                "while one no longer used by any current step is removed from future matching"
+                if in_flight_definition_closed
+                else "current source creates a new definition revision when a live review's "
+                "original semantics would otherwise change, but complete installed runtime "
+                "evidence is unavailable"
             ),
             "source_evidence": (
-                f"{policy}:{_line_at(POLICY_MODEL, 'step.tier_definition_id.sudo().write(vals)')}|"
+                f"{policy}:{_line_at(POLICY_MODEL, 'def _tier_definition_semantics_changed')}|"
+                f"{policy}:{_line_at(POLICY_MODEL, 'TierDefinition.create(vals)')}|"
                 f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'reviewer_group_id = fields.Many2one')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 runtime snapshot design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C approval in-flight definition revision"
+                if in_flight_definition_closed
+                else "INIT-DATA-04C-02 runtime snapshot design"
+            ),
         },
         {
             "gap_id": "G-006",
@@ -3188,11 +4438,21 @@ def build_gap_register(
                 or "approval policy initialization"
             ),
             "observed_behavior": (
-                "Python templates are absent, the Python initializer is absent, XML policy "
-                f"functions={len(policy_functions)}, replaced XMLIDs={len(replaced_step_xmlids)}, "
-                f"installed XMLID steps={installed_source_step_count}, "
-                f"xmlidless steps={runtime_summary.get('xmlidless_approval_steps', 'not captured')}; "
-                f"Tier Definition exact match={bool(tier_exact)}"
+                (
+                    "Python templates are absent, the Python initializer is absent, XML policy "
+                    f"functions={len(policy_functions)}, replaced XMLIDs={len(replaced_step_xmlids)}, "
+                    f"installed XMLID steps={installed_source_step_count}, "
+                    f"xmlidless steps={runtime_summary.get('xmlidless_approval_steps', 'not captured')}; "
+                    f"Tier Definition exact match={bool(tier_exact)}"
+                    if initialization_closed
+                    else "current XML source and generated Tier Definition code are present, "
+                    "but installed reconciliation is incomplete: "
+                    f"XML policy functions={len(policy_functions)}, "
+                    f"replaced XMLIDs={len(replaced_step_xmlids)}, "
+                    f"installed XMLID steps={installed_source_step_count}, "
+                    f"xmlidless steps={runtime_summary.get('xmlidless_approval_steps', 'not captured')}, "
+                    f"Tier Definition exact match={bool(tier_exact)}"
+                )
             ),
             "source_evidence": (
                 f"addons/smart_construction_core/data/approval_policy_seed.xml|"
@@ -3208,56 +4468,110 @@ def build_gap_register(
         {
             "gap_id": "G-007",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if unified_variation_approval_closed else "GAP",
             "title": "两项企业业务审批未接入统一审批规则",
-            "impacted_business": ",".join(direct_business_models) or "none detected",
+            "impacted_business": (
+                "sc.site.variation,sc.contract.change"
+                if unified_variation_approval_closed
+                else ",".join(direct_business_models) or "none detected"
+            ),
             "observed_behavior": (
-                "business methods decide submitted/effective/rejected directly through capability "
-                "group checks instead of sc.approval.policy + tier.validation"
+                "both models inherit tier.validation, support unified policy configuration "
+                "and execute approval callbacks; no-policy direct handling remains available"
+                if unified_variation_approval_closed
+                else "current source routes contract changes and site variations through "
+                "sc.approval.policy and tier.validation while preserving no-policy direct "
+                "handling, but complete installed chain evidence is unavailable"
             ),
             "source_evidence": (
                 "addons/smart_construction_core/models/support/variation_change.py:"
-                f"{_line_at(ROOT / 'addons/smart_construction_core/models/support/variation_change.py', 'def action_effective')}"
+                f"{_line_at(ROOT / 'addons/smart_construction_core/models/support/variation_change.py', 'def action_on_tier_approved')}|"
+                "addons/smart_construction_core/models/support/approval_policy.py:"
+                f"{_line_at(POLICY_MODEL, 'sc.contract.change')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 approval coverage design",
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C unified variation approval coverage"
+                if unified_variation_approval_closed
+                else "INIT-DATA-04C-02 approval coverage design"
+            ),
         },
         {
             "gap_id": "G-008",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if consecutive_reviewer_dedupe_closed else "GAP",
             "title": "连续步骤未去重同一审批人",
             "impacted_business": "multi-step policies",
             "observed_behavior": (
-                "every configured step creates an independent sequential Tier Definition; "
-                "the same user may approve multiple consecutive steps"
+                "each adjacent review excludes reviewers already assigned to the "
+                "immediately preceding step; exhaustion fails before review creation"
+                if consecutive_reviewer_dedupe_closed
+                else "current source excludes reviewers already assigned to the immediately "
+                "preceding step and fails closed when exhausted, but complete installed "
+                "runtime evidence is unavailable"
             ),
-            "source_evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def sync_tier_definitions')}",
-            "recommendation_owner": "INIT-DATA-04C-02 chain simplicity design",
+            "source_evidence": (
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def request_validation')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'previous_reviews =')}"
+            ),
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C adjacent-review reviewer de-duplication"
+                if consecutive_reviewer_dedupe_closed
+                else "INIT-DATA-04C-02 chain simplicity design"
+            ),
         },
         {
             "gap_id": "G-009",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if self_approval_closed else "GAP",
             "title": "未禁止申请人审批本人单据",
             "impacted_business": "all unified policies",
             "observed_behavior": (
-                "approval helper checks can_review but does not compare submitter with reviewer"
+                "the requester is excluded from reviewer_ids; self-only groups fail "
+                "before creation and direct approve/reject calls are denied"
+                if self_approval_closed
+                else "current source excludes the requester from assignment and denies self "
+                "approve/reject, but complete installed runtime evidence is unavailable"
             ),
-            "source_evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def _approve_submission_review')}",
-            "recommendation_owner": "INIT-DATA-04C-02 segregation-of-duty design",
+            "source_evidence": (
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _assert_not_self_approver')}|"
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'if self.requested_by')}"
+            ),
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C segregation-of-duty guard"
+                if self_approval_closed
+                else "INIT-DATA-04C-02 segregation-of-duty design"
+            ),
         },
         {
             "gap_id": "G-010",
             "priority": "P2",
-            "status": "STATIC_ONLY",
+            "status": (
+                "CLOSED" if company_scoped_reviewers_closed else "STATIC_ONLY"
+            ),
             "title": "审批人组本身不按公司过滤",
             "impacted_business": "multi-company organizations",
             "observed_behavior": (
-                "Tier Definition and request are company-scoped, but reviewer_group_id.users "
-                "is global; record rules/workbench provide the downstream company guard"
+                "tier.review and the pre-creation guard keep only enabled users "
+                "allowed in the record company; two-way isolated runtime evidence "
+                "excludes cross-company group members"
+                if company_scoped_reviewers_closed
+                else "current source filters reviewer assignment and later decisions by the "
+                "record company, but the complete two-way installed runtime evidence is unavailable"
             ),
-            "source_evidence": f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}",
-            "recommendation_owner": "INIT-DATA-04C-02 company-scope design",
+            "source_evidence": (
+                f"{_relative(REVIEWER_GUARD_MODEL)}:"
+                f"{_line_at(REVIEWER_GUARD_MODEL, 'def _company_scoped_reviewers')}|"
+                f"{_relative(OCA_TIER_REVIEW)}:{_line_at(OCA_TIER_REVIEW, 'def _get_reviewers')}"
+            ),
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C company-scoped approval reviewers"
+                if company_scoped_reviewers_closed
+                else "INIT-DATA-04C-02 company-scope design"
+            ),
         },
         {
             "gap_id": "G-011",
@@ -3725,9 +5039,15 @@ def build_payload(
             }
         )
     role_rows, role_scopes = build_role_scope_matrix(constants, runtime)
-    runtime_behavior = build_runtime_behavior()
-    configuration = build_configuration_surface()
-    execution = build_execution_closure()
+    runtime_behavior = build_runtime_behavior(runtime)
+    configuration = build_configuration_surface(constants, runtime)
+    configuration_usability = build_configuration_usability_audit(
+        constants,
+        runtime,
+        role_rows,
+        policies,
+        effective_steps,
+    )
     auxiliary_sources = scan_auxiliary_initialization_sources()
     coverage = source_coverage()
     tier_models = sorted(
@@ -3762,6 +5082,7 @@ def build_payload(
         functions=functions,
         tier_analysis=tier_analysis,
     )
+    execution = build_execution_closure(business, gaps)
     delivery_rows = _delivery_rows(
         policies,
         effective_steps,
@@ -3883,6 +5204,9 @@ def build_payload(
         "duplicate_group_xmlids": shared_groups,
         "configuration_rows": len(configuration),
         "runtime_scenarios": len(runtime_behavior),
+        "dynamic_reviewer_eligibility_verified": (
+            _dynamic_reviewer_eligibility_runtime_verified(runtime)
+        ),
         "gaps": len(gaps),
         "gaps_closed": sum(1 for gap in gaps if gap["status"] == "CLOSED"),
         "gaps_open": sum(1 for gap in gaps if gap["status"] != "CLOSED"),
@@ -3978,6 +5302,7 @@ def build_payload(
         },
         "runtime_behavior": runtime_behavior,
         "configuration_surface": configuration,
+        "configuration_usability": configuration_usability,
         "execution_closure": execution,
         "lifecycle_field_definitions": lifecycle_field_definitions,
         "professional_control_coverage": professional_control_coverage,
@@ -4020,6 +5345,7 @@ def build_payload(
         "roles": role_rows,
         "runtime_behavior": runtime_behavior,
         "configuration": configuration,
+        "configuration_usability": configuration_usability,
         "execution": execution,
         "tier_analysis": tier_analysis,
         "gaps": gaps,
@@ -4128,6 +5454,28 @@ CSV_SCHEMAS = {
         "source_evidence",
         "recommendation_owner",
     ],
+    "approval_configuration_capability_matrix.csv": [
+        "capability_id",
+        "capability",
+        "support_status",
+        "current_behavior",
+        "installed_fact",
+        "runtime_enforcement",
+        "configuration_feedback",
+        "verification_status",
+        "gap_id",
+        "evidence",
+    ],
+    "approval_configuration_gap_register.csv": [
+        "gap_id",
+        "priority",
+        "status",
+        "capability",
+        "current_gap",
+        "required_behavior",
+        "owner_target",
+        "evidence",
+    ],
 }
 
 
@@ -4180,7 +5528,7 @@ def render_report(
     replaced_xmlids = payload["matrix"]["replaced_xml_step_xmlids"]
     gaps_by_id = {gap["gap_id"]: gap for gap in gaps}
     lines = [
-        "# INIT-DATA-04C 企业标准审批事实审计报告（04C-02B 更新）",
+        "# INIT-DATA-04C 企业标准审批事实审计报告（03R 更新）",
         "",
         "## 1. 结论摘要",
         "",
@@ -4225,7 +5573,7 @@ def render_report(
         ),
         "",
         (
-            f"50 个统一审批模型的生命周期字段已全部完成源码提取："
+            f"{summary['unified_lifecycle_models']} 个统一审批模型的生命周期字段已全部完成源码提取："
             f"**{summary['unified_lifecycle_resolved']}** 个为 `STATIC_ONLY`，"
             f"**{summary['unified_lifecycle_not_verified']}** 个为 `NOT_VERIFIED`。"
             "提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。"
@@ -4242,14 +5590,15 @@ def render_report(
             f"隔离标准安装后，{summary['fresh_install_empty_approval_scopes']} 个审批岗位均没有有效用户，"
             f"已有人选的岗位为 {summary['fresh_install_populated_approval_scopes']} 个。"
             "这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；"
-            "当前运行时不会因岗位为空而在提交前给出配置阻断。"
+            "规则草稿可以保存；规则启用后，没有当前有效原审批人的提交或办理会"
+            "明确失败关闭，不生成新审批实例，也不修改已有业务事实。"
             if runtime
             else "标准安装中的审批岗位人员数未采集。"
         ),
         "",
         f"问题登记结果：当前关闭 **{summary['gaps_closed']}** 项，仍开放 "
-        f"**{summary['gaps_open']}** 项。04C-02B 只依据安装后的标准角色事实关闭 "
-        "G-001，不扩大关闭其他审批缺口。",
+        f"**{summary['gaps_open']}** 项。状态从统一缺口登记和当前安装回读共同派生，"
+        "不按单次批次手写结论。",
         "",
         "### 四个优先问题的直接回答",
         "",
@@ -4258,10 +5607,17 @@ def render_report(
             f"{summary['standard_roles']} 个标准企业角色中，`purchase_manager` "
             "绑定既有采购审核能力组；采购经办和物资主管不因此获得采购审核资格。"
             if gaps_by_id["G-001"]["status"] == "CLOSED"
-            else "1. **采购审批岗位尚无标准企业角色承接。** 当前角色目录或安装后物化角色尚未同时证明采购审核能力来源。"
+            else "1. **采购审批岗位来源尚待安装证据收口。** 当前标准角色声明已存在，但安装后物化角色证据尚不完整。"
         ),
-        "2. **合同重复岗位映射仍然存在。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`；默认合同策略已不再预置连续多步，但企业配置时仍可能出现连续同组步骤。",
-        "3. **项目负责人审批尚未绑定当前项目负责人。** `project_manager` 只映射能力组，OCA Tier Review 把该组全部用户代入 `reviewer_ids`，没有 `project.user_id` 过滤。后续记录规则仍可能拒绝多数用户打开单据，但审批资格分配本身不是项目动态身份。",
+        "2. **合同岗位映射相同但不再形成重复审批层。** `contract_user` 与 `operation_user` 仍映射到同一个能力组；相邻且审批组、金额条件相同的启用步骤共享一个定义和一层审批，任一条件不同则保持独立定义。",
+        (
+            "3. **项目负责人审批已绑定当前项目负责人并持续复核。** "
+            "`project_manager` 步骤只分配给当前 `project.user_id`，且该负责人必须仍是"
+            "资格组内启用、归属当前公司的成员；审批期间负责人变化时，原审批人失去办理资格，"
+            "系统不会自动替换为新负责人。"
+            if gaps_by_id["G-003"]["status"] == "CLOSED"
+            else "3. **项目负责人审批绑定尚待当前运行证据收口。** 源码已限制到当前合格负责人，但完整安装回读尚不完整。"
+        ),
         (
             "4. **初始化重复来源已关闭。** XML 是唯一首次安装来源，Python 模板和替换函数均已移除；"
             "安装后步骤 XMLID、Tier Definition 与清理结果逐项匹配。"
@@ -4420,7 +5776,8 @@ def render_report(
             f"`{gaps_by_id['G-012']['status']}`；审批引擎、审批岗位授权关系及仍开放的 "
             f"{summary['gaps_open']} 项缺口不随本批改变。",
             "",
-            f"## 5. {summary['standard_roles']} 个标准角色与 17 个审批岗位",
+            f"## 5. {summary['standard_roles']} 个标准角色与 "
+            f"{summary['approval_scopes']} 个审批岗位",
             "",
             "| 岗位 | 标准角色 | 重复执行组 | 标准角色为空 |",
             "|---|---|:---:|:---:|",
@@ -4485,7 +5842,9 @@ def render_report(
         [
             "",
             "配置管理员能够维护规则、步骤、顺序、岗位、金额条件和公司覆盖规则，也能通过只读“审批岗位人员”页面看到每个岗位的实际人员。"
-            "当前缺口不是完全看不到空岗位，而是保存规则时不阻止选择没有有效人员的岗位，也不在运行时对空候选人给出明确配置错误。",
+            "岗位页的人数仍是全局启用在岗内部成员数，不按当前公司或具体项目资格过滤；"
+            "因此它只能辅助配置，不能替代提交和办理时的当前资格裁决。草稿允许保存，"
+            "启用规则若没有当前有效原审批人则明确失败关闭。",
             "",
             "## 7. 审批执行闭环",
             "",
@@ -4536,8 +5895,9 @@ def render_report(
     lines.extend(
         [
             "",
-            "工作台待办并不是直接相信 `reviewer_group_id`：`CurrentWorkItemService` 和 `authorize_review_origin` 还会检查当前记录读取 ACL、记录规则、当前公司、业务范围和 `can_review`。"
-            "但是审批实例的候选人集合本身仍是组级候选，不存在项目负责人动态绑定、空岗位阻断或审批中配置快照。",
+            "工作台待办不是直接相信 `reviewer_group_id`：`CurrentWorkItemService` 查询原始分配快照，"
+            "`authorize_review_origin` 还会检查当前记录读取 ACL、记录规则、当前公司、业务范围，"
+            "并通过 `can_review` 重新裁决当前资格。失效审批人不会继续获得办理权，也不会自动出现替代人员。",
             "",
             "## 8. A01-A16 运行行为",
             "",
@@ -4553,8 +5913,9 @@ def render_report(
     lines.extend(
         [
             "",
-            "A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行为矩阵。"
-            "凡无法由当前静态路径和无业务写入的安装回读确定的终态幂等性，均保留为 `NOT_VERIFIED`，而不是写成通过。",
+            "A01-A16 的每行状态独立取自当前源码和对应隔离回读：有完整运行探针的显示 "
+            "`VERIFIED`，只有源码路径的显示 `STATIC_ONLY`，仍缺证明的保留 `NOT_VERIFIED`。"
+            "终态幂等性等未充分覆盖的行为不会被写成通过。",
             "",
             "## 9. 问题登记",
             "",
@@ -4570,8 +5931,8 @@ def render_report(
     lines.extend(
         [
             "",
-            "本轮 R1 补强的是审计证据提取：生命周期分列、成本/会计覆盖和 Tier Definition 全字段对账。"
-            "这些问题属于审计口径修正，不回写为产品缺陷；产品缺口仍以上表为准，本批不改审批策略或角色。",
+            "上表是唯一缺口状态来源；报告正文、执行闭环和岗位矩阵都从同一登记及当前运行证据派生。"
+            "未取得完整运行证明的项保持开放，不以源码存在、旧回执或生成文件相互一致代替行为证明。",
         ]
     )
     lines.extend(
@@ -4602,9 +5963,8 @@ def render_report(
         [
             "",
             "- 本批覆盖全部自研模块中的审批政策模型、显式 Tier Validation 模型、直接审批/确认信号模型，以及标准角色矩阵、配置处理器、工作台和 OCA 审批路径。",
-            f"- 04C-02B 仅新增采购主管标准角色并同步审计证据；未修改审批策略、"
-            f"审批引擎、审批岗位授权关系、其他 {summary['standard_roles'] - 1} 个标准角色、"
-            "前端运行时或 Practice。",
+            "- 03R 只整改审批定义同步、动态资格裁决和审计事实一致性；不修改标准角色、ACL、"
+            "默认审批策略、OCA/原生 Odoo 源码、前端运行时或 Practice。",
             "- 默认审批链是否应启用、精简或改为可选模板，属于下一阶段产品裁定；本报告只给出事实、风险和决策入口。",
             "- 所有审计结果应在 `INIT-DATA-04C-02` 中逐项裁定，未裁定的模型不得由执行器自行设定默认审批。",
             "",
@@ -4615,6 +5975,9 @@ def render_report(
             "- `approval_role_scope_matrix.csv`",
             "- `approval_runtime_behavior.csv`",
             "- `approval_configuration_surface.csv`",
+            "- `approval_configuration_capability_matrix.csv`",
+            "- `approval_configuration_gap_register.csv`",
+            "- `approval_configuration_usability_audit.md`",
             "- `approval_execution_closure.csv`",
             "- `approval_gap_register.csv`",
             "- `approval_authority_matrix.json`",
@@ -4630,21 +5993,32 @@ def generate_outputs(runtime: dict[str, Any] | None = None) -> dict[str, str]:
     payload = build_payload(runtime=runtime)
     outputs: dict[str, str] = {}
     for filename, fields in CSV_SCHEMAS.items():
-        key = {
-            "approval_business_inventory.csv": "business",
-            "approval_initialization_inventory.csv": "initialization",
-            "approval_role_scope_matrix.csv": "roles",
-            "approval_runtime_behavior.csv": "runtime_behavior",
-            "approval_configuration_surface.csv": "configuration",
-            "approval_execution_closure.csv": "execution",
-            "approval_gap_register.csv": "gaps",
-        }[filename]
-        outputs[filename] = _csv_text(payload[key], fields)
+        if filename == "approval_configuration_capability_matrix.csv":
+            rows = payload["configuration_usability"]["capabilities"]
+        elif filename == "approval_configuration_gap_register.csv":
+            rows = payload["configuration_usability"]["gaps"]
+        else:
+            key = {
+                "approval_business_inventory.csv": "business",
+                "approval_initialization_inventory.csv": "initialization",
+                "approval_role_scope_matrix.csv": "roles",
+                "approval_runtime_behavior.csv": "runtime_behavior",
+                "approval_configuration_surface.csv": "configuration",
+                "approval_execution_closure.csv": "execution",
+                "approval_gap_register.csv": "gaps",
+            }[filename]
+            rows = payload[key]
+        outputs[filename] = _csv_text(rows, fields)
     outputs["approval_authority_matrix.json"] = (
         json.dumps(payload["matrix"], ensure_ascii=False, indent=2, sort_keys=True)
         + "\n"
     )
     outputs["approval_authority_audit.md"] = render_report(payload, runtime)
+    outputs["approval_configuration_usability_audit.md"] = (
+        render_configuration_usability_report(
+            payload["configuration_usability"]
+        )
+    )
     return outputs
 
 
@@ -4711,6 +6085,7 @@ def _runtime_capture_program(
 import json
 from pathlib import Path
 
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_construction_core.services.product_default_roles import (
     load_product_default_roles,
 )
@@ -4858,6 +6233,2006 @@ source_step_xmlids = json.loads(__SOURCE_STEP_JSON__)
 installed_xmlids = set(approval_xmlids)
 missing_step_xmlids = sorted(set(source_step_xmlids) - installed_xmlids)
 xmlidless_steps = sum(1 for policy in policies for step in policy["steps"] if not step["xmlid"])
+
+probe_code = "init_data_04c_reviewer_guard_runtime_probe"
+probe_group = env.ref(
+    "smart_construction_core.group_sc_cap_executive_approver"
+).sudo()
+probe_group_users_before = set(probe_group.users.ids)
+probe_finance_group = env.ref(
+    "smart_construction_core.group_sc_cap_finance_manager"
+).sudo()
+probe_finance_group_users_before = set(probe_finance_group.users.ids)
+probe_project_manager_group = env.ref(
+    "smart_construction_core.group_sc_cap_project_manager"
+).sudo()
+probe_project_manager_users_before = set(
+    probe_project_manager_group.users.ids
+)
+review_count_before = env["tier.review"].sudo().search_count([])
+tier_definition_count_before = env["tier.definition"].sudo().with_context(
+    active_test=False
+).search_count([])
+company_count_before = env["res.company"].sudo().search_count([])
+user_count_before = env["res.users"].sudo().with_context(
+    active_test=False
+).search_count([])
+admin = env.ref("base.user_admin").sudo()
+admin_company_before = admin.company_id.id or 0
+admin_companies_before = set(admin.company_ids.ids)
+reviewer_guard = {
+    "empty_group_rejected": False,
+    "empty_group_error": "",
+    "empty_group_review_count": -1,
+    "active_reviewer_accepted": False,
+    "active_reviewer_count": 0,
+    "active_reviewer_active_count": 0,
+    "rollback_verified": False,
+}
+in_flight_definition = {
+    "revision_created": False,
+    "old_definition_deactivated": False,
+    "new_definition_active": False,
+    "old_semantics_preserved": False,
+    "step_points_to_revision": False,
+    "pending_review_definition_preserved": False,
+    "pending_review_group_preserved": False,
+    "pending_reviewer_preserved": False,
+    "new_reviewer_group_changed": False,
+    "new_submission_uses_revision": False,
+    "rollback_verified": False,
+}
+company_scoped_reviewers = {
+    "company_a_has_admin": False,
+    "company_a_excludes_other_company": False,
+    "company_b_has_other_company_user": False,
+    "company_b_excludes_company_a_user": False,
+    "rollback_verified": False,
+}
+self_approval = {
+    "self_only_rejected": False,
+    "self_only_review_count": -1,
+    "review_created": False,
+    "requester_excluded": False,
+    "independent_reviewer_assigned": False,
+    "independent_can_review": False,
+    "approve_blocked": False,
+    "reject_blocked": False,
+    "rollback_verified": False,
+}
+project_owner_approval = {
+    "owner_assigned": False,
+    "peer_manager_excluded": False,
+    "unowned_rejected": False,
+    "unqualified_owner_rejected": False,
+    "rollback_verified": False,
+}
+consecutive_same_group = {
+    "steps_share_definition": False,
+    "single_review_created": False,
+    "different_group_splits": False,
+    "no_inflight_group_split": False,
+    "no_inflight_domain_split": False,
+    "no_inflight_disable_preserves_remaining": False,
+    "no_inflight_sequence_preserves_order": False,
+    "no_inflight_delete_preserves_remaining": False,
+    "repeat_sync_stable": False,
+    "inflight_definition_preserved": False,
+    "rollback_verified": False,
+}
+dynamic_reviewer_eligibility = {
+    "project_owner_changed_blocked": False,
+    "project_owner_no_substitution": False,
+    "inactive_user_blocked": False,
+    "inactive_no_substitution": False,
+    "role_revoked_blocked": False,
+    "role_revoked_no_substitution": False,
+    "company_lost_blocked": False,
+    "company_lost_no_substitution": False,
+    "adjacent_change_blocked": False,
+    "adjacent_change_no_substitution": False,
+    "facts_preserved": False,
+    "rollback_verified": False,
+}
+configuration_usability = {
+    "headcount_company_filtered": False,
+    "role_sources_present": False,
+    "project_owner_marked_dynamic": False,
+    "single_reviewer_warns": False,
+    "empty_scope_blocks_enable": False,
+    "draft_without_reviewer_allowed": False,
+    "atomic_steps_do_not_toggle_enable": False,
+    "atomic_rule_and_steps_committed": False,
+    "explicit_disable_preserves_steps": False,
+    "enabled_invalid_change_rejected_atomically": False,
+    "dynamic_project_adjacent_runtime_dependent": False,
+    "dynamic_project_adjacent_runtime_oracle": False,
+    "applicant_exhaustion_blocked": False,
+    "applicant_scope_excludes_external_accounts": False,
+    "applicant_scope_keeps_internal_runtime": False,
+    "applicant_scope_acl_exception_unconfirmed": False,
+    "all_invalid_contexts_not_safe": False,
+    "adjacent_exhaustion_blocked": False,
+    "same_group_steps_coalesced": False,
+    "amount_overlap_reported": False,
+    "amount_gap_blocked": False,
+    "in_flight_impact_visible": False,
+    "structured_response_diagnostics": False,
+    "all_52_models_use_generic_precheck": False,
+    "generic_precheck_verified_models": 0,
+    "rollback_verified": False,
+}
+consecutive_reviewer_dedupe = {
+    "two_reviews_created": False,
+    "first_step_reviewers": False,
+    "second_step_reviewers": False,
+    "no_adjacent_overlap": False,
+    "exhausted_rejected": False,
+    "rollback_verified": False,
+}
+unified_variation_approval = {
+    "site_variation_submitted": False,
+    "site_variation_review": False,
+    "site_variation_confirmed": False,
+    "contract_change_submitted": False,
+    "contract_change_review": False,
+    "contract_change_effective": False,
+    "rollback_verified": False,
+}
+probe_savepoint = env.cr.savepoint()
+probe_company_b_id = 0
+probe_other_user_id = 0
+probe_independent_user_id = 0
+try:
+    probe_group.write({"users": [(6, 0, [])]})
+    probe_policy = env["sc.approval.policy"].sudo().create({
+        "name": "Approval reviewer guard runtime probe",
+        "code": probe_code,
+        "target_model": "project.project",
+        "company_id": env.company.id,
+        "approval_required": True,
+        "mode": "single",
+        "step_ids": [(0, 0, {
+            "name": "Approval reviewer guard step",
+            "approval_scope_key": "executive",
+        })],
+    })
+    empty_reviewer_project = env["project.project"].sudo().create({
+        "name": "No active reviewer probe",
+        "company_id": env.company.id,
+    })
+    try:
+        empty_reviewer_project.request_validation()
+    except UserError as error:
+        reviewer_guard["empty_group_rejected"] = True
+        reviewer_guard["empty_group_error"] = str(error)
+    reviewer_guard["empty_group_review_count"] = env["tier.review"].sudo().search_count([
+        ("model", "=", "project.project"),
+        ("res_id", "=", empty_reviewer_project.id),
+    ])
+
+    probe_group.write({"users": [(4, admin.id)]})
+    active_reviewer_project = env["project.project"].sudo().create({
+        "name": "Active reviewer probe",
+        "company_id": env.company.id,
+    })
+    created_reviews = active_reviewer_project.request_validation()
+    reviewer_ids = created_reviews.mapped("reviewer_ids")
+    reviewer_guard["active_reviewer_accepted"] = bool(created_reviews)
+    reviewer_guard["active_reviewer_count"] = len(reviewer_ids)
+    reviewer_guard["active_reviewer_active_count"] = len(
+        reviewer_ids.filtered("active")
+    )
+
+    probe_step = probe_policy.step_ids
+    old_definition = probe_step.tier_definition_id.sudo()
+    old_semantics_before = {
+        "name": str(old_definition.name or ""),
+        "reviewer_group_id": old_definition.reviewer_group_id.id or 0,
+        "definition_domain": str(old_definition.definition_domain or ""),
+        "approve_sequence": bool(old_definition.approve_sequence),
+        "server_action_id": old_definition.server_action_id.id or 0,
+        "rejected_server_action_id": (
+            old_definition.rejected_server_action_id.id or 0
+        ),
+    }
+    probe_finance_group.write({"users": [(4, admin.id)]})
+    probe_step.write({
+        "name": "Approval reviewer guard revised step",
+        "approval_scope_key": "finance_manager",
+    })
+    new_definition = probe_step.tier_definition_id.sudo()
+    old_semantics_after = {
+        "name": str(old_definition.name or ""),
+        "reviewer_group_id": old_definition.reviewer_group_id.id or 0,
+        "definition_domain": str(old_definition.definition_domain or ""),
+        "approve_sequence": bool(old_definition.approve_sequence),
+        "server_action_id": old_definition.server_action_id.id or 0,
+        "rejected_server_action_id": (
+            old_definition.rejected_server_action_id.id or 0
+        ),
+    }
+    pending_review = created_reviews[:1]
+    revised_project = env["project.project"].sudo().create({
+        "name": "Revised definition probe",
+        "company_id": env.company.id,
+    })
+    revised_reviews = revised_project.request_validation()
+    in_flight_definition.update({
+        "revision_created": new_definition.id != old_definition.id,
+        "old_definition_deactivated": not bool(old_definition.active),
+        "new_definition_active": bool(new_definition.active),
+        "old_semantics_preserved": old_semantics_before == old_semantics_after,
+        "step_points_to_revision": probe_step.tier_definition_id == new_definition,
+        "pending_review_definition_preserved": (
+            bool(pending_review)
+            and pending_review.definition_id == old_definition
+        ),
+        "pending_review_group_preserved": (
+            bool(pending_review)
+            and pending_review.reviewer_group_id == probe_group
+        ),
+        "pending_reviewer_preserved": (
+            bool(pending_review)
+            and admin in pending_review.reviewer_ids
+        ),
+        "new_reviewer_group_changed": (
+            new_definition.reviewer_group_id == probe_finance_group
+        ),
+        "new_submission_uses_revision": (
+            bool(revised_reviews)
+            and all(
+                review.definition_id == new_definition
+                and review.reviewer_group_id == probe_finance_group
+                and admin in review.reviewer_ids
+                for review in revised_reviews
+            )
+        ),
+    })
+
+    admin.write({
+        "company_id": env.company.id,
+        "company_ids": [(6, 0, [env.company.id])],
+    })
+    probe_company_b = env["res.company"].sudo().create({
+        "name": "Approval company scope runtime probe",
+    })
+    probe_company_b_id = probe_company_b.id
+    probe_other_user = env["res.users"].sudo().with_context(
+        no_reset_password=True
+    ).create({
+        "name": "Other company approval reviewer probe",
+        "login": "init_data_other_company_reviewer_probe",
+        "company_id": probe_company_b.id,
+        "company_ids": [(6, 0, [probe_company_b.id])],
+        "groups_id": [(6, 0, [
+            env.ref("base.group_user").id,
+            probe_finance_group.id,
+        ])],
+    })
+    probe_other_user_id = probe_other_user.id
+    probe_finance_group.write({"users": [(4, probe_other_user.id)]})
+    env["sc.approval.policy"].sudo().create({
+        "name": "Approval company scope runtime policy",
+        "code": "init_data_04c_company_scope_runtime_probe",
+        "target_model": "project.project",
+        "company_id": probe_company_b.id,
+        "approval_required": True,
+        "mode": "single",
+        "step_ids": [(0, 0, {
+            "name": "Approval company scope runtime step",
+            "approval_scope_key": "finance_manager",
+        })],
+    })
+    revised_reviews.invalidate_recordset(["reviewer_ids"])
+    probe_company_b_project = env["project.project"].sudo().create({
+        "name": "Company B reviewer probe",
+        "company_id": probe_company_b.id,
+    })
+    probe_company_b_reviews = probe_company_b_project.with_company(
+        probe_company_b
+    ).request_validation()
+    company_scoped_reviewers.update({
+        "company_a_has_admin": admin in revised_reviews.reviewer_ids,
+        "company_a_excludes_other_company": (
+            probe_other_user not in revised_reviews.reviewer_ids
+        ),
+        "company_b_has_other_company_user": (
+            probe_other_user in probe_company_b_reviews.reviewer_ids
+        ),
+        "company_b_excludes_company_a_user": (
+            admin not in probe_company_b_reviews.reviewer_ids
+        ),
+    })
+
+    admin_actor = env["res.users"].browse(admin.id)
+    self_only_project = env["project.project"].sudo().create({
+        "name": "Self-approval blocked probe",
+        "company_id": env.company.id,
+    })
+    try:
+        self_only_project.with_user(admin_actor).request_validation()
+    except UserError as error:
+        self_approval["self_only_rejected"] = (
+            "没有独立于申请人的审批人" in str(error)
+        )
+    self_approval["self_only_review_count"] = env[
+        "tier.review"
+    ].sudo().search_count([
+        ("model", "=", "project.project"),
+        ("res_id", "=", self_only_project.id),
+    ])
+
+    probe_independent_user = env["res.users"].sudo().with_context(
+        no_reset_password=True
+    ).create({
+        "name": "Independent approval reviewer probe",
+        "login": "init_data_independent_reviewer_probe",
+        "company_id": env.company.id,
+        "company_ids": [(6, 0, [env.company.id])],
+        "groups_id": [(6, 0, [
+            env.ref("base.group_user").id,
+            env.ref("project.group_project_user").id,
+            probe_finance_group.id,
+        ])],
+    })
+    probe_independent_user_id = probe_independent_user.id
+    reviewed_project = env["project.project"].sudo().create({
+        "name": "Self-approval review probe",
+        "company_id": env.company.id,
+    })
+    self_review_records = reviewed_project.with_user(
+        admin_actor
+    ).request_validation()
+    self_review = self_review_records[:1]
+    self_approval.update({
+        "review_created": bool(self_review),
+        "requester_excluded": (
+            bool(self_review)
+            and admin not in self_review.reviewer_ids
+        ),
+        "independent_reviewer_assigned": (
+            bool(self_review)
+            and probe_independent_user in self_review.reviewer_ids
+        ),
+        "independent_can_review": bool(
+            self_review
+            and reviewed_project.with_user(
+                probe_independent_user
+            ).can_review
+        ),
+    })
+    try:
+        reviewed_project.with_user(admin_actor).validate_tier()
+    except AccessError:
+        self_approval["approve_blocked"] = True
+    try:
+        reviewed_project.with_user(admin_actor).reject_tier()
+    except AccessError:
+        self_approval["reject_blocked"] = True
+
+    probe_project_manager_group.write({"users": [(6, 0, [])]})
+    probe_project_manager_group.write({"users": [
+        (4, admin.id),
+        (4, probe_independent_user.id),
+    ]})
+    probe_step.write({
+        "name": "Current project owner approval step",
+        "approval_scope_key": "project_manager",
+    })
+    owned_project = env["project.project"].sudo().create({
+        "name": "Current project owner probe",
+        "company_id": env.company.id,
+        "user_id": probe_independent_user.id,
+    })
+    owned_reviews = owned_project.request_validation()
+    project_owner_approval.update({
+        "owner_assigned": (
+            bool(owned_reviews)
+            and probe_independent_user in owned_reviews.reviewer_ids
+        ),
+        "peer_manager_excluded": (
+            bool(owned_reviews)
+            and admin not in owned_reviews.reviewer_ids
+        ),
+    })
+    unowned_project = env["project.project"].sudo().create({
+        "name": "No project owner probe",
+        "company_id": env.company.id,
+        "user_id": False,
+    })
+    try:
+        unowned_project.request_validation()
+    except UserError as error:
+        project_owner_approval["unowned_rejected"] = (
+            "当前项目负责人不在有效审批资格" in str(error)
+        )
+    probe_project_manager_group.write({"users": [(3, probe_independent_user.id)]})
+    unqualified_project = env["project.project"].sudo().create({
+        "name": "Unqualified project owner probe",
+        "company_id": env.company.id,
+        "user_id": probe_independent_user.id,
+    })
+    try:
+        unqualified_project.request_validation()
+    except UserError as error:
+        project_owner_approval["unqualified_owner_rejected"] = (
+            "当前项目负责人不在有效审批资格" in str(error)
+        )
+
+    probe_step.write({"approval_scope_key": "finance_manager"})
+    probe_policy.write({
+        "mode": "linear",
+        "step_ids": [(0, 0, {
+            "name": "Coalesced approval step probe",
+            "sequence": 20,
+            "approval_scope_key": "finance_manager",
+        })],
+    })
+    chain_steps = probe_policy.step_ids.sorted(
+        lambda step: (step.sequence, step.id)
+    )
+    consecutive_same_group["steps_share_definition"] = (
+        len(chain_steps) == 2
+        and chain_steps[0].tier_definition_id
+        == chain_steps[1].tier_definition_id
+    )
+    chain_project = env["project.project"].sudo().create({
+        "name": "Coalesced approval request probe",
+        "company_id": env.company.id,
+    })
+    chain_reviews = chain_project.request_validation()
+    consecutive_same_group["single_review_created"] = len(chain_reviews) == 1
+    chain_steps[1].write({"approval_scope_key": "contract_manager"})
+    consecutive_same_group["different_group_splits"] = (
+        chain_steps[0].tier_definition_id
+        != chain_steps[1].tier_definition_id
+    )
+
+    reconcile_policy = env["sc.approval.policy"].sudo().create({
+        "name": "Definition reconciliation runtime probe",
+        "code": "init_data_04c_definition_reconciliation_probe",
+        "target_model": "sc.contract.event",
+        "company_id": env.company.id,
+        "approval_required": True,
+        "mode": "linear",
+        "step_ids": [
+            (0, 0, {
+                "name": "Reconcile executive first",
+                "sequence": 10,
+                "approval_scope_key": "executive",
+            }),
+            (0, 0, {
+                "name": "Reconcile executive second",
+                "sequence": 20,
+                "approval_scope_key": "executive",
+            }),
+            (0, 0, {
+                "name": "Reconcile finance third",
+                "sequence": 30,
+                "approval_scope_key": "finance_manager",
+            }),
+        ],
+    })
+    reconcile_steps = reconcile_policy.step_ids.sorted(
+        lambda step: (step.sequence, step.id)
+    )
+    first_step, second_step, third_step = reconcile_steps
+    initial_mapping = {
+        step.id: step.tier_definition_id.id
+        for step in reconcile_steps
+    }
+    reconcile_policy.sync_tier_definitions()
+    reconcile_policy.sync_tier_definitions()
+    initial_sync_stable = (
+        {
+            step.id: step.tier_definition_id.id
+            for step in reconcile_policy.step_ids.sorted(
+                lambda item: (item.sequence, item.id)
+            )
+        }
+        == initial_mapping
+    )
+
+    second_step.write({"approval_scope_key": "contract_manager"})
+    group_split = (
+        first_step.tier_definition_id != second_step.tier_definition_id
+        and first_step.tier_definition_id.active
+        and second_step.tier_definition_id.active
+        and first_step.tier_definition_id.reviewer_group_id
+        == probe_group
+        and second_step.tier_definition_id.reviewer_group_id
+        == env.ref(
+            "smart_construction_core.group_sc_cap_contract_manager"
+        ).sudo()
+    )
+    consecutive_same_group["no_inflight_group_split"] = group_split
+
+    second_step.write({"approval_scope_key": "executive"})
+    first_step.write({"amount_max": 99.0})
+    second_step.write({"amount_min": 100.0})
+    domain_split = (
+        first_step.tier_definition_id != second_step.tier_definition_id
+        and first_step.tier_definition_id.active
+        and second_step.tier_definition_id.active
+        and "amount_impact', '<=', 99.0"
+        in str(first_step.tier_definition_id.definition_domain or "")
+        and "amount_impact', '>=', 100.0"
+        in str(second_step.tier_definition_id.definition_domain or "")
+    )
+    consecutive_same_group["no_inflight_domain_split"] = domain_split
+
+    first_step.write({"amount_max": False})
+    second_step.write({"amount_min": False})
+    reconcile_policy.sync_tier_definitions()
+    coalesced_definition = first_step.tier_definition_id
+    second_step.write({"active": False})
+    consecutive_same_group[
+        "no_inflight_disable_preserves_remaining"
+    ] = (
+        first_step.tier_definition_id == coalesced_definition
+        and first_step.tier_definition_id.active
+        and second_step.tier_definition_id != first_step.tier_definition_id
+    )
+
+    second_step.write({"active": True})
+    third_step.write({"sequence": 5})
+    sequence_order = (
+        first_step.tier_definition_id == second_step.tier_definition_id
+        and first_step.tier_definition_id != third_step.tier_definition_id
+        and first_step.tier_definition_id.sequence == -2
+        and third_step.tier_definition_id.sequence == -1
+        and first_step.tier_definition_id.active
+        and third_step.tier_definition_id.active
+    )
+    consecutive_same_group["no_inflight_sequence_preserves_order"] = (
+        sequence_order
+    )
+
+    retained_definition = first_step.tier_definition_id
+    second_step.write({"active": False})
+    second_step.unlink()
+    remaining_steps = reconcile_policy.step_ids.sorted(
+        lambda step: (step.sequence, step.id)
+    )
+    final_mapping = {
+        step.id: step.tier_definition_id.id
+        for step in remaining_steps
+    }
+    consecutive_same_group[
+        "no_inflight_delete_preserves_remaining"
+    ] = (
+        len(remaining_steps) == 2
+        and first_step.tier_definition_id == retained_definition
+        and retained_definition.active
+        and len(final_mapping) == 2
+    )
+    reconcile_policy.sync_tier_definitions()
+    reconcile_policy.sync_tier_definitions()
+    final_sync_stable = (
+        {
+            step.id: step.tier_definition_id.id
+            for step in reconcile_policy.step_ids.sorted(
+                lambda item: (item.sequence, item.id)
+            )
+        }
+        == final_mapping
+    )
+    consecutive_same_group["repeat_sync_stable"] = (
+        initial_sync_stable and final_sync_stable
+    )
+    consecutive_same_group["inflight_definition_preserved"] = (
+        in_flight_definition.get("revision_created") is True
+        and in_flight_definition.get("old_semantics_preserved") is True
+        and in_flight_definition.get(
+            "pending_review_definition_preserved"
+        ) is True
+    )
+
+    chain_steps[0].write({"approval_scope_key": "executive"})
+    chain_steps[1].write({"approval_scope_key": "finance_manager"})
+    dedupe_project = env["project.project"].sudo().create({
+        "name": "Consecutive reviewer dedupe probe",
+        "company_id": env.company.id,
+    })
+    dedupe_reviews = dedupe_project.request_validation().sorted("sequence")
+    consecutive_reviewer_dedupe.update({
+        "two_reviews_created": len(dedupe_reviews) == 2,
+        "first_step_reviewers": (
+            len(dedupe_reviews) == 2
+            and set(dedupe_reviews[0].reviewer_ids.ids) == {admin.id}
+        ),
+        "second_step_reviewers": (
+            len(dedupe_reviews) == 2
+            and set(dedupe_reviews[1].reviewer_ids.ids)
+            == {probe_independent_user.id}
+        ),
+        "no_adjacent_overlap": (
+            len(dedupe_reviews) == 2
+            and not (
+                dedupe_reviews[0].reviewer_ids
+                & dedupe_reviews[1].reviewer_ids
+            )
+        ),
+    })
+    probe_finance_group.write({"users": [(3, probe_independent_user.id)]})
+    exhausted_project = env["project.project"].sudo().create({
+        "name": "Consecutive reviewer exhaustion probe",
+        "company_id": env.company.id,
+    })
+    try:
+        exhausted_project.request_validation()
+    except UserError as error:
+        consecutive_reviewer_dedupe["exhausted_rejected"] = (
+            "没有不同于上一步的审批人" in str(error)
+        )
+
+    for code, target_model, label in [
+        (
+            "init_data_04c_site_variation_runtime_probe",
+            "sc.site.variation",
+            "Site variation runtime approval",
+        ),
+        (
+            "init_data_04c_contract_change_runtime_probe",
+            "sc.contract.change",
+            "Contract change runtime approval",
+        ),
+    ]:
+        env["sc.approval.policy"].sudo().create({
+            "name": label,
+            "code": code,
+            "target_model": target_model,
+            "company_id": env.company.id,
+            "approval_required": True,
+            "mode": "single",
+            "step_ids": [(0, 0, {
+                "name": label + " step",
+                "approval_scope_key": "executive",
+            })],
+        })
+    variation_project = env["project.project"].sudo().create({
+        "name": "Unified variation approval probe",
+        "company_id": env.company.id,
+    })
+    variation_partner = env["res.partner"].sudo().create({
+        "name": "Unified variation approval partner",
+    })
+    probe_tax_group = env["account.tax.group"].sudo().create({
+        "name": "Unified variation approval tax group",
+        "company_id": env.company.id,
+    })
+    env["account.tax"].sudo().create({
+        "name": "13%",
+        "amount": 13.0,
+        "amount_type": "percent",
+        "type_tax_use": "purchase",
+        "company_id": env.company.id,
+        "tax_group_id": probe_tax_group.id,
+    })
+    variation_contract = env["construction.contract"].sudo().create({
+        "subject": "Unified variation approval contract",
+        "type": "in",
+        "project_id": variation_project.id,
+        "partner_id": variation_partner.id,
+        "amount_final": 1000,
+    })
+    variation_record = env["sc.site.variation"].sudo().create({
+        "project_id": variation_project.id,
+        "contract_id": variation_contract.id,
+        "subject": "Unified approval variation",
+        "estimated_amount_delta": 120,
+    })
+    variation_record.action_submit()
+    unified_variation_approval.update({
+        "site_variation_submitted": variation_record.state == "submitted",
+        "site_variation_review": bool(variation_record.review_ids),
+    })
+    variation_record.with_user(admin_actor).action_confirm()
+    unified_variation_approval["site_variation_confirmed"] = (
+        variation_record.state == "confirmed"
+    )
+
+    contract_change = env["sc.contract.change"].sudo().create({
+        "contract_id": variation_contract.id,
+        "subject": "Unified approval contract change",
+        "amount_delta": 120,
+    })
+    contract_change.action_submit()
+    unified_variation_approval.update({
+        "contract_change_submitted": contract_change.state == "submitted",
+        "contract_change_review": bool(contract_change.review_ids),
+    })
+    contract_change.with_user(admin_actor).action_effective()
+    unified_variation_approval["contract_change_effective"] = (
+        contract_change.state == "effective"
+    )
+
+    dynamic_third_user = env["res.users"].sudo().with_context(
+        no_reset_password=True
+    ).create({
+        "name": "Dynamic eligibility third reviewer probe",
+        "login": "init_data_dynamic_third_reviewer_probe",
+        "company_id": env.company.id,
+        "company_ids": [(6, 0, [env.company.id])],
+        "groups_id": [(6, 0, [
+            env.ref("base.group_user").id,
+            env.ref("project.group_project_user").id,
+        ])],
+    })
+    dynamic_third_user_id = dynamic_third_user.id
+
+    def dynamic_actions_blocked(record, actor, review):
+        review.invalidate_recordset()
+        record.invalidate_recordset()
+        review_before = review.read([
+            "status",
+            "done_by",
+            "reviewed_date",
+        ])
+        business_before = record.validation_status
+        actor_record = record.with_env(env(user=actor, su=True))
+        for method_name in ("validate_tier", "reject_tier"):
+            try:
+                getattr(actor_record, method_name)()
+                return False
+            except UserError as error:
+                if "没有仍具备审批资格" not in str(error):
+                    return False
+            review.invalidate_recordset()
+            record.invalidate_recordset()
+            if review.read([
+                "status",
+                "done_by",
+                "reviewed_date",
+            ]) != review_before:
+                return False
+            if record.validation_status != business_before:
+                return False
+        return True
+
+    owner_scenario = env.cr.savepoint()
+    try:
+        probe_project_manager_group.write({"users": [(6, 0, [
+            admin.id,
+            probe_independent_user.id,
+        ])]})
+        owner_policy_steps = probe_policy.step_ids.sorted(
+            lambda step: (step.sequence, step.id)
+        )
+        owner_policy_steps[1].write({"active": False})
+        owner_policy_steps[0].write({
+            "approval_scope_key": "project_manager",
+        })
+        owner_change_project = env["project.project"].sudo().create({
+            "name": "Dynamic project owner change probe",
+            "company_id": env.company.id,
+            "user_id": admin.id,
+        })
+        owner_change_review = owner_change_project.with_context(
+            skip_check_state_condition=True,
+        ).request_validation()
+        owner_change_project.with_context(
+            skip_validation_check=True,
+        ).write({"user_id": probe_independent_user.id})
+        dynamic_reviewer_eligibility[
+            "project_owner_changed_blocked"
+        ] = dynamic_actions_blocked(
+            owner_change_project,
+            admin,
+            owner_change_review,
+        )
+        owner_change_review.with_context(
+            active_test=False,
+        ).invalidate_recordset()
+        dynamic_reviewer_eligibility[
+            "project_owner_no_substitution"
+        ] = (
+            owner_change_review.with_context(
+                active_test=False,
+            ).reviewer_ids
+            == admin
+        )
+    finally:
+        owner_scenario.rollback()
+        env.invalidate_all()
+
+    dynamic_policy = reconcile_policy
+
+    def dynamic_policy_step_groups():
+        steps = dynamic_policy.step_ids.sorted(
+            lambda step: (step.sequence, step.id)
+        )
+        executive_steps = steps.filtered(
+            lambda step: step.approve_group_id == probe_group
+        )
+        finance_steps = steps.filtered(
+            lambda step: step.approve_group_id == probe_finance_group
+        )
+        return executive_steps[:1], finance_steps[:1]
+
+    def dynamic_event(label):
+        return env["sc.contract.event"].sudo().create({
+            "name": label,
+            "event_type": "design_change",
+            "project_id": variation_project.id,
+            "amount_impact": 50.0,
+        })
+
+    inactive_scenario = env.cr.savepoint()
+    try:
+        inactive_exec_step, inactive_finance_step = (
+            dynamic_policy_step_groups()
+        )
+        inactive_finance_step.write({"active": False})
+        inactive_exec_step.write({"active": True})
+        probe_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        inactive_event = dynamic_event("Dynamic inactive user probe")
+        inactive_event_review = inactive_event.with_context(
+            skip_check_state_condition=True,
+        ).request_validation()
+        probe_independent_user.write({"active": False})
+        dynamic_reviewer_eligibility["inactive_user_blocked"] = (
+            dynamic_actions_blocked(
+                inactive_event,
+                admin,
+                inactive_event_review,
+            )
+        )
+        inactive_event_review.with_context(
+            active_test=False,
+        ).invalidate_recordset()
+        dynamic_reviewer_eligibility[
+            "inactive_no_substitution"
+        ] = (
+            inactive_event_review.with_context(
+                active_test=False,
+            ).reviewer_ids
+            == probe_independent_user
+        )
+    finally:
+        inactive_scenario.rollback()
+        env.invalidate_all()
+
+    role_scenario = env.cr.savepoint()
+    try:
+        role_exec_step, role_finance_step = dynamic_policy_step_groups()
+        role_finance_step.write({"active": False})
+        role_exec_step.write({"active": True})
+        probe_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        role_event = dynamic_event("Dynamic role revocation probe")
+        role_event_review = role_event.with_context(
+            skip_check_state_condition=True,
+        ).request_validation()
+        probe_group.write({
+            "users": [(3, probe_independent_user.id)],
+        })
+        dynamic_reviewer_eligibility["role_revoked_blocked"] = (
+            dynamic_actions_blocked(
+                role_event,
+                probe_independent_user,
+                role_event_review,
+            )
+        )
+        role_event_review.with_context(
+            active_test=False,
+        ).invalidate_recordset()
+        dynamic_reviewer_eligibility[
+            "role_revoked_no_substitution"
+        ] = (
+            role_event_review.with_context(
+                active_test=False,
+            ).reviewer_ids
+            == probe_independent_user
+        )
+    finally:
+        role_scenario.rollback()
+        env.invalidate_all()
+
+    company_scenario = env.cr.savepoint()
+    try:
+        company_exec_step, company_finance_step = (
+            dynamic_policy_step_groups()
+        )
+        company_finance_step.write({"active": False})
+        company_exec_step.write({"active": True})
+        probe_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        company_event = dynamic_event("Dynamic company loss probe")
+        company_event_review = company_event.with_context(
+            skip_check_state_condition=True,
+        ).request_validation()
+        probe_independent_user.write({
+            "company_id": probe_company_b.id,
+            "company_ids": [(6, 0, [probe_company_b.id])],
+        })
+        dynamic_reviewer_eligibility["company_lost_blocked"] = (
+            dynamic_actions_blocked(
+                company_event,
+                probe_independent_user,
+                company_event_review,
+            )
+        )
+        company_event_review.with_context(
+            active_test=False,
+        ).invalidate_recordset()
+        dynamic_reviewer_eligibility[
+            "company_lost_no_substitution"
+        ] = (
+            company_event_review.with_context(
+                active_test=False,
+            ).reviewer_ids
+            == probe_independent_user
+        )
+    finally:
+        company_scenario.rollback()
+        env.invalidate_all()
+
+    adjacent_scenario = env.cr.savepoint()
+    try:
+        adjacent_exec_step, adjacent_finance_step = (
+            dynamic_policy_step_groups()
+        )
+        adjacent_finance_step.write({
+            "active": True,
+            "sequence": 20,
+        })
+        adjacent_exec_step.write({
+            "active": True,
+            "sequence": 10,
+        })
+        probe_group.write({"users": [(6, 0, [
+            admin.id,
+            probe_independent_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+            dynamic_third_user.id,
+        ])]})
+        adjacent_event = dynamic_event("Dynamic adjacent membership probe")
+        adjacent_event_reviews = adjacent_event.with_context(
+            skip_check_state_condition=True,
+        ).request_validation().sorted("sequence")
+        initial_adjacent_reviewer_sets = [
+            set(review.reviewer_ids.ids)
+            for review in adjacent_event_reviews
+        ]
+        probe_group.write({"users": [(6, 0, [
+            dynamic_third_user.id,
+        ])]})
+        dynamic_reviewer_eligibility["adjacent_change_blocked"] = (
+            len(adjacent_event_reviews) == 2
+            and dynamic_actions_blocked(
+                adjacent_event,
+                dynamic_third_user,
+                adjacent_event_reviews[0],
+            )
+        )
+        adjacent_event_reviews.invalidate_recordset()
+        dynamic_reviewer_eligibility[
+            "adjacent_change_no_substitution"
+        ] = (
+            len(adjacent_event_reviews) == 2
+            and [
+                set(review.reviewer_ids.ids)
+                for review in adjacent_event_reviews
+            ]
+            == initial_adjacent_reviewer_sets
+            and initial_adjacent_reviewer_sets[0]
+            == {admin.id, probe_independent_user.id}
+            and initial_adjacent_reviewer_sets[1]
+            == {dynamic_third_user.id}
+        )
+    finally:
+        adjacent_scenario.rollback()
+        env.invalidate_all()
+
+    from odoo.addons.smart_construction_core.handlers.approval_policy_configuration import (
+        ApprovalPolicyStepsSetHandler,
+    )
+
+    ConfigPolicy = env["sc.approval.policy"].sudo()
+    ConfigurationDiagnostic = env["sc.approval.configuration.diagnostic"]
+    config_target_model = "project.task"
+    configuration_policy_before = ConfigPolicy.search_count([
+        ("target_model", "=", config_target_model),
+    ])
+
+    def config_step(
+        label,
+        scope_key,
+        *,
+        sequence=10,
+        amount_min=False,
+        amount_max=False,
+    ):
+        return {
+            "name": label,
+            "approval_scope_key": scope_key,
+            "active": True,
+            "sequence": sequence,
+            "amount_min": amount_min,
+            "amount_max": amount_max,
+        }
+
+    def config_diagnose(steps, *, approval_required=True, mode="linear"):
+        return ConfigurationDiagnostic.diagnose(
+            ConfigPolicy.browse(),
+            model=config_target_model,
+            company=env.company,
+            proposed_steps=steps,
+            approval_required=approval_required,
+            mode=mode,
+        )
+
+    scope_scenario = env.cr.savepoint()
+    try:
+        probe_group.write({"users": [(6, 0, [
+            admin.id,
+            probe_independent_user.id,
+            probe_other_user.id,
+        ])]})
+        scope_result = config_diagnose([
+            config_step("Configuration scope probe", "executive"),
+        ])
+        executive_fact = next(
+            row for row in scope_result["scope_facts"]
+            if row["scope_key"] == "executive"
+        )
+        configuration_usability["headcount_company_filtered"] = (
+            executive_fact["company_user_count"] == 2
+            and executive_fact["effective_user_count"] == 2
+        )
+        configuration_usability["role_sources_present"] = bool(
+            executive_fact["role_sources"]
+        )
+    finally:
+        scope_scenario.rollback()
+        env.invalidate_all()
+
+    empty_config_scenario = env.cr.savepoint()
+    try:
+        probe_finance_group.write({"users": [(6, 0, [])]})
+        empty_enabled = config_diagnose([
+            config_step("Configuration empty scope", "finance_manager"),
+        ], mode="single")
+        empty_draft = config_diagnose([
+            config_step("Configuration empty scope", "finance_manager"),
+        ], approval_required=False, mode="none")
+        configuration_usability["empty_scope_blocks_enable"] = any(
+            issue["blocking"]
+            and issue["code"] == "APPROVAL_SCOPE_NO_EFFECTIVE_REVIEWERS"
+            for issue in empty_enabled["issues"]
+        )
+        configuration_usability["draft_without_reviewer_allowed"] = (
+            empty_draft["counts"]["blocking"] == 0
+        )
+        enable_params = {
+            "model": config_target_model,
+            "approval_required": True,
+            "mode": "single",
+            "steps": [
+                config_step("Configuration handler step", "finance_manager"),
+            ],
+        }
+        enable_blocked = False
+        try:
+            ApprovalPolicyStepsSetHandler(
+                env,
+                payload={"params": enable_params},
+            ).handle()
+        except ValidationError:
+            enable_blocked = True
+        configuration_usability["empty_scope_blocks_enable"] = (
+            configuration_usability["empty_scope_blocks_enable"]
+            and enable_blocked
+            and ConfigPolicy.search_count([
+                ("target_model", "=", config_target_model),
+            ]) == 0
+        )
+        draft_response = ApprovalPolicyStepsSetHandler(
+            env,
+            payload={
+                "params": {
+                    **enable_params,
+                    "approval_required": False,
+                    "mode": "none",
+                },
+            },
+        ).handle()
+        draft_policy = ConfigPolicy.search([
+            ("target_model", "=", config_target_model),
+        ], limit=1)
+        configuration_usability["draft_without_reviewer_allowed"] = (
+            configuration_usability["draft_without_reviewer_allowed"]
+            and draft_response.get("ok") is True
+            and bool(draft_policy)
+            and not draft_policy.approval_required
+            and draft_policy.mode == "none"
+        )
+        configuration_usability["structured_response_diagnostics"] = bool(
+            (draft_response.get("data") or {}).get("diagnostics")
+        )
+        second_draft = ApprovalPolicyStepsSetHandler(
+            env,
+            payload={
+                "params": {
+                    "model": config_target_model,
+                    "steps": [
+                        config_step(
+                            "Configuration draft step revised",
+                            "finance_manager",
+                        ),
+                    ],
+                },
+            },
+        ).handle()
+        draft_policy.invalidate_recordset()
+        configuration_usability[
+            "atomic_steps_do_not_toggle_enable"
+        ] = (
+            second_draft.get("ok") is True
+            and not draft_policy.approval_required
+            and draft_policy.mode == "none"
+        )
+        generic_precheck_verified_models = 0
+        for generic_model, _label in ConfigPolicy.BUSINESS_MODEL_SELECTION:
+            generic_result = ConfigurationDiagnostic.diagnose(
+                ConfigPolicy.browse(),
+                model=generic_model,
+                company=env.company,
+                proposed_steps=[
+                    config_step(
+                        "Configuration generic precheck",
+                        "finance_manager",
+                    ),
+                ],
+                approval_required=True,
+                mode="single",
+            )
+            if any(
+                issue["blocking"]
+                and issue["code"] == "APPROVAL_SCOPE_NO_EFFECTIVE_REVIEWERS"
+                for issue in generic_result["issues"]
+            ):
+                generic_precheck_verified_models += 1
+        configuration_usability[
+            "generic_precheck_verified_models"
+        ] = generic_precheck_verified_models
+        configuration_usability[
+            "all_52_models_use_generic_precheck"
+        ] = (
+            len(ConfigPolicy.BUSINESS_MODEL_SELECTION) == 52
+            and generic_precheck_verified_models == 52
+        )
+    finally:
+        empty_config_scenario.rollback()
+        env.invalidate_all()
+
+    atomic_config_scenario = env.cr.savepoint()
+    try:
+        probe_group.write({"users": [(6, 0, [
+            admin.id,
+            probe_independent_user.id,
+        ])]})
+        draft_create_response = ApprovalPolicyStepsSetHandler(
+            env,
+            payload={
+                "params": {
+                    "model": config_target_model,
+                    "approval_required": False,
+                    "mode": "none",
+                    "steps": [
+                        config_step(
+                            "Configuration atomic step",
+                            "executive",
+                        ),
+                    ],
+                },
+            },
+        ).handle()
+        atomic_policy = ConfigPolicy.search([
+            ("target_model", "=", config_target_model),
+        ], limit=1)
+        atomic_step = env["sc.approval.step"].sudo().with_context(
+            active_test=False,
+        ).search([
+            ("policy_id", "=", atomic_policy.id),
+        ], limit=1)
+        enable_response = ApprovalPolicyStepsSetHandler(
+            env,
+            payload={
+                "params": {
+                    "model": config_target_model,
+                    "approval_required": True,
+                    "mode": "single",
+                    "steps": [{
+                        "id": atomic_step.id,
+                        "name": atomic_step.name,
+                        "approval_scope_key": atomic_step.approval_scope_key,
+                        "active": True,
+                    }],
+                },
+            },
+        ).handle()
+        atomic_policy.invalidate_recordset()
+        atomic_step.invalidate_recordset()
+        configuration_usability["atomic_rule_and_steps_committed"] = (
+            draft_create_response.get("ok") is True
+            and enable_response.get("ok") is True
+            and atomic_policy.approval_required
+            and atomic_policy.mode == "single"
+            and atomic_step.active
+            and atomic_step.approval_scope_key == "executive"
+        )
+        invalid_change_blocked = False
+        try:
+            ApprovalPolicyStepsSetHandler(
+                env,
+                payload={
+                    "params": {
+                        "model": config_target_model,
+                        "steps": [{
+                            "id": atomic_step.id,
+                            "name": atomic_step.name,
+                            "approval_scope_key": "executive",
+                            "active": False,
+                        }],
+                    },
+                },
+            ).handle()
+        except ValidationError:
+            invalid_change_blocked = True
+        atomic_policy.invalidate_recordset()
+        atomic_step.invalidate_recordset()
+        configuration_usability[
+            "enabled_invalid_change_rejected_atomically"
+        ] = (
+            invalid_change_blocked
+            and atomic_policy.approval_required
+            and atomic_policy.mode == "single"
+            and atomic_step.active
+            and atomic_step.approval_scope_key == "executive"
+        )
+        disable_response = ApprovalPolicyStepsSetHandler(
+            env,
+            payload={
+                "params": {
+                    "model": config_target_model,
+                    "approval_required": False,
+                    "mode": "none",
+                    "steps": [{
+                        "id": atomic_step.id,
+                        "name": atomic_step.name,
+                        "approval_scope_key": atomic_step.approval_scope_key,
+                        "active": False,
+                    }],
+                },
+            },
+        ).handle()
+        atomic_policy.invalidate_recordset()
+        atomic_step.invalidate_recordset()
+        configuration_usability[
+            "explicit_disable_preserves_steps"
+        ] = (
+            disable_response.get("ok") is True
+            and not atomic_policy.approval_required
+            and atomic_policy.mode == "none"
+            and bool(atomic_step)
+            and not atomic_step.active
+        )
+    finally:
+        atomic_config_scenario.rollback()
+        env.invalidate_all()
+
+    project_config_scenario = env.cr.savepoint()
+    try:
+        probe_project_manager_group.write({"users": [(6, 0, [
+            admin.id,
+            probe_independent_user.id,
+        ])]})
+        project_result = config_diagnose([
+            config_step("Configuration project owner", "project_manager"),
+        ], mode="single")
+        project_fact = next(
+            row for row in project_result["scope_facts"]
+            if row["scope_key"] == "project_manager"
+        )
+        configuration_usability["project_owner_marked_dynamic"] = (
+            project_fact["resolution_mode"] == "project_owner_runtime"
+            and project_fact["effective_user_count"] is None
+            and project_fact["qualified_pool_count"] == 2
+            and any(
+                issue["code"] == "PROJECT_OWNER_DYNAMIC"
+                and not issue["blocking"]
+                for issue in project_result["issues"]
+            )
+        )
+    finally:
+        project_config_scenario.rollback()
+        env.invalidate_all()
+
+    dynamic_chain_scenario = env.cr.savepoint()
+    try:
+        probe_project_manager_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+            dynamic_third_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        dynamic_result = config_diagnose([
+            config_step(
+                "Configuration dynamic project owner",
+                "project_manager",
+                sequence=10,
+            ),
+            config_step(
+                "Configuration finance after dynamic owner",
+                "finance_manager",
+                sequence=20,
+            ),
+        ])
+        configuration_usability[
+            "dynamic_project_adjacent_runtime_dependent"
+        ] = (
+            dynamic_result["counts"]["blocking"] == 0
+            and not any(
+                issue["code"] == "ADJACENT_REVIEWER_EXHAUSTED"
+                for issue in dynamic_result["issues"]
+            )
+            and any(
+                issue["code"] == "ADJACENT_REVIEWER_RUNTIME_DEPENDENT"
+                and issue["severity"] == "warning"
+                for issue in dynamic_result["issues"]
+            )
+        )
+        project_policies = ConfigPolicy.search([
+            ("target_model", "=", "project.project"),
+            ("company_id", "in", [env.company.id, False]),
+        ])
+        dynamic_policy = project_policies[:1]
+        for other_policy in project_policies - dynamic_policy:
+            other_policy.write({
+                "approval_required": False,
+                "mode": "none",
+            })
+        dynamic_policy.step_ids.write({"active": False})
+        dynamic_policy.write({
+            "active": True,
+            "approval_required": True,
+            "mode": "linear",
+            "step_ids": [
+                (5, 0, 0),
+                (0, 0, config_step(
+                    "Configuration runtime project owner",
+                    "project_manager",
+                    sequence=10,
+                )),
+                (0, 0, config_step(
+                    "Configuration runtime finance",
+                    "finance_manager",
+                    sequence=20,
+                )),
+            ],
+        })
+        working_project = env["project.project"].sudo().create({
+            "name": "Configuration executable dynamic chain",
+            "company_id": env.company.id,
+            "user_id": dynamic_third_user.id,
+        })
+        working_reviews = working_project.with_context(
+            skip_check_state_condition=True,
+        ).request_validation().sorted("sequence")
+        blocked_project = env["project.project"].sudo().create({
+            "name": "Configuration exhausted dynamic chain",
+            "company_id": env.company.id,
+            "user_id": probe_independent_user.id,
+        })
+        blocked_rejected = False
+        try:
+            blocked_project.with_context(
+                skip_check_state_condition=True,
+            ).request_validation()
+        except UserError:
+            blocked_rejected = True
+        configuration_usability[
+            "dynamic_project_adjacent_runtime_oracle"
+        ] = (
+            bool(dynamic_policy)
+            and len(working_reviews) == 2
+            and working_reviews[0].reviewer_ids.ids
+            == [dynamic_third_user.id]
+            and working_reviews[1].reviewer_ids.ids
+            == [probe_independent_user.id]
+            and blocked_rejected
+            and not blocked_project.review_ids
+        )
+    finally:
+        dynamic_chain_scenario.rollback()
+        env.invalidate_all()
+
+    applicant_context_scenario = env.cr.savepoint()
+    try:
+        exact_company = env["res.company"].sudo().create({
+            "name": "Configuration exact applicant company",
+        })
+        probe_independent_user.write({
+            "company_ids": [(4, exact_company.id)],
+        })
+        dynamic_third_user.write({
+            "company_ids": [(4, exact_company.id)],
+        })
+        probe_project_manager_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+            dynamic_third_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            dynamic_third_user.id,
+        ])]})
+        exact_dynamic = ConfigurationDiagnostic.diagnose(
+            ConfigPolicy.browse(),
+            model=config_target_model,
+            company=exact_company,
+            proposed_steps=[
+                config_step(
+                    "Configuration exact project owner",
+                    "project_manager",
+                    sequence=10,
+                ),
+                config_step(
+                    "Configuration exact finance",
+                    "finance_manager",
+                    sequence=20,
+                ),
+            ],
+            approval_required=True,
+            mode="linear",
+        )
+        configuration_usability[
+            "all_invalid_contexts_not_safe"
+        ] = (
+            exact_dynamic["counts"]["blocking"] > 0
+            and any(
+                issue["code"] in {
+                    "ADJACENT_REVIEWER_EXHAUSTED",
+                    "APPLICANT_REVIEWER_EXHAUSTED",
+                }
+                and issue["blocking"]
+                for issue in exact_dynamic["issues"]
+            )
+        )
+
+        probe_other_user.write({
+            "company_ids": [(4, exact_company.id)],
+        })
+        probe_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            dynamic_third_user.id,
+        ])]})
+        contract_manager_group = env.ref(
+            "smart_construction_core.group_sc_cap_contract_manager"
+        ).sudo()
+        contract_manager_group.write({"users": [(6, 0, [
+            probe_other_user.id,
+        ])]})
+        project_user_group = env.ref(
+            "project.group_project_user"
+        ).sudo()
+        probe_other_user.write({
+            "groups_id": [(4, project_user_group.id)],
+        })
+        external_applicant = env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Configuration external applicant probe",
+            "login": "init_data_configuration_external_applicant_probe",
+            "company_id": exact_company.id,
+            "company_ids": [(6, 0, [exact_company.id])],
+            "groups_id": [(6, 0, [
+                env.ref("base.group_portal").id,
+            ])],
+        })
+        applicant_only = ConfigurationDiagnostic.diagnose(
+            ConfigPolicy.browse(),
+            model=config_target_model,
+            company=exact_company,
+            proposed_steps=[
+                config_step(
+                    "Configuration exact applicant A",
+                    "executive",
+                    sequence=10,
+                ),
+                config_step(
+                    "Configuration exact applicant B",
+                    "finance_manager",
+                    sequence=20,
+                ),
+                config_step(
+                    "Configuration exact applicant C",
+                    "contract_manager",
+                    sequence=30,
+                ),
+            ],
+            approval_required=True,
+            mode="linear",
+        )
+        configuration_usability[
+            "applicant_exhaustion_blocked"
+        ] = any(
+            issue["code"] == "APPLICANT_REVIEWER_EXHAUSTED"
+            and issue["blocking"]
+            for issue in applicant_only["issues"]
+        )
+        configuration_usability[
+            "applicant_scope_excludes_external_accounts"
+        ] = (
+            external_applicant.share
+            and configuration_usability[
+                "applicant_exhaustion_blocked"
+            ]
+        )
+        internal_applicant = env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Configuration internal applicant probe",
+            "login": "init_data_configuration_internal_applicant_probe",
+            "company_id": exact_company.id,
+            "company_ids": [(6, 0, [exact_company.id])],
+            "groups_id": [(6, 0, [
+                env.ref("base.group_user").id,
+                project_user_group.id,
+            ])],
+        })
+        applicant_runtime = ConfigurationDiagnostic.diagnose(
+            ConfigPolicy.browse(),
+            model=config_target_model,
+            company=exact_company,
+            proposed_steps=[
+                config_step(
+                    "Configuration runtime applicant A",
+                    "executive",
+                    sequence=10,
+                ),
+                config_step(
+                    "Configuration runtime applicant B",
+                    "finance_manager",
+                    sequence=20,
+                ),
+                config_step(
+                    "Configuration runtime applicant C",
+                    "contract_manager",
+                    sequence=30,
+                ),
+            ],
+            approval_required=True,
+            mode="linear",
+        )
+        configuration_usability[
+            "applicant_scope_keeps_internal_runtime"
+        ] = (
+            internal_applicant.active
+            and not internal_applicant.share
+            and applicant_runtime["counts"]["blocking"] == 0
+            and any(
+                issue["code"] == "ADJACENT_REVIEWER_RUNTIME_DEPENDENT"
+                and issue["severity"] == "warning"
+                for issue in applicant_runtime["issues"]
+            )
+        )
+        target_model_class = type(env[config_target_model])
+        original_check_access_rights = (
+            target_model_class.check_access_rights
+        )
+
+        def acl_probe_with_exception(
+            records,
+            operation,
+            raise_exception=False,
+        ):
+            if (
+                operation == "read"
+                and records.env.uid == internal_applicant.id
+            ):
+                raise RuntimeError("synthetic ACL probe failure")
+            return original_check_access_rights(
+                records,
+                operation,
+                raise_exception=raise_exception,
+            )
+
+        target_model_class.check_access_rights = (
+            acl_probe_with_exception
+        )
+        try:
+            acl_scope = (
+                ConfigurationDiagnostic._company_applicant_scope(
+                    exact_company,
+                    config_target_model,
+                )
+            )
+            acl_exception_result = ConfigurationDiagnostic.diagnose(
+                ConfigPolicy.browse(),
+                model=config_target_model,
+                company=exact_company,
+                proposed_steps=[
+                    config_step(
+                        "Configuration ACL error applicant A",
+                        "executive",
+                        sequence=10,
+                    ),
+                    config_step(
+                        "Configuration ACL error applicant B",
+                        "finance_manager",
+                        sequence=20,
+                    ),
+                    config_step(
+                        "Configuration ACL error applicant C",
+                        "contract_manager",
+                        sequence=30,
+                    ),
+                ],
+                approval_required=True,
+                mode="linear",
+            )
+        finally:
+            target_model_class.check_access_rights = (
+                original_check_access_rights
+            )
+        configuration_usability[
+            "applicant_scope_acl_exception_unconfirmed"
+        ] = (
+            internal_applicant
+            not in acl_scope["eligible"]
+            and internal_applicant in acl_scope["unknown"]
+            and acl_exception_result["counts"]["blocking"] == 0
+            and any(
+                issue["code"] == "ADJACENT_REVIEWER_RUNTIME_DEPENDENT"
+                and issue["severity"] == "warning"
+                for issue in acl_exception_result["issues"]
+            )
+        )
+    finally:
+        applicant_context_scenario.rollback()
+        env.invalidate_all()
+
+    single_config_scenario = env.cr.savepoint()
+    try:
+        probe_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        single_result = config_diagnose([
+            config_step("Configuration single reviewer", "executive"),
+        ])
+        configuration_usability["single_reviewer_warns"] = (
+            single_result["counts"]["blocking"] == 0
+            and any(
+                issue["code"] == "SINGLE_REVIEWER_APPLICANT_RISK"
+                and issue["severity"] == "warning"
+                for issue in single_result["issues"]
+            )
+            and not any(
+                issue["code"] in {
+                    "ADJACENT_REVIEWER_EXHAUSTED",
+                    "ADJACENT_REVIEWER_RUNTIME_DEPENDENT",
+                    "APPLICANT_REVIEWER_EXHAUSTED",
+                }
+                for issue in single_result["issues"]
+            )
+        )
+    finally:
+        single_config_scenario.rollback()
+        env.invalidate_all()
+
+    adjacent_config_scenario = env.cr.savepoint()
+    try:
+        probe_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        adjacent_result = config_diagnose([
+            config_step(
+                "Configuration adjacent first",
+                "executive",
+                sequence=10,
+            ),
+            config_step(
+                "Configuration adjacent second",
+                "finance_manager",
+                sequence=20,
+            ),
+        ])
+        configuration_usability["adjacent_exhaustion_blocked"] = any(
+            issue["code"] == "ADJACENT_REVIEWER_EXHAUSTED"
+            and issue["blocking"]
+            for issue in adjacent_result["issues"]
+        )
+    finally:
+        adjacent_config_scenario.rollback()
+        env.invalidate_all()
+
+    coalesced_config_scenario = env.cr.savepoint()
+    try:
+        probe_group.write({"users": [(6, 0, [
+            admin.id,
+            probe_independent_user.id,
+        ])]})
+        coalesced_result = config_diagnose([
+            config_step(
+                "Configuration coalesced first",
+                "executive",
+                sequence=10,
+            ),
+            config_step(
+                "Configuration coalesced second",
+                "executive",
+                sequence=20,
+            ),
+        ])
+        configuration_usability["same_group_steps_coalesced"] = (
+            not any(
+                issue["code"] == "ADJACENT_REVIEWER_EXHAUSTED"
+                for issue in coalesced_result["issues"]
+            )
+            and bool(coalesced_result["coverage"])
+            and all(
+                len(row["matched_levels"]) == 1
+                for row in coalesced_result["coverage"]
+            )
+        )
+    finally:
+        coalesced_config_scenario.rollback()
+        env.invalidate_all()
+
+    amount_config_scenario = env.cr.savepoint()
+    try:
+        probe_group.write({"users": [(6, 0, [admin.id])]})
+        probe_finance_group.write({"users": [(6, 0, [
+            probe_independent_user.id,
+        ])]})
+        contract_manager_group = env.ref(
+            "smart_construction_core.group_sc_cap_contract_manager"
+        ).sudo()
+        contract_manager_group.write({"users": [(6, 0, [
+            dynamic_third_user.id,
+        ])]})
+        amount_requester = env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Amount overlap ordinary requester probe",
+            "login": "init_data_amount_overlap_requester_probe",
+            "company_id": env.company.id,
+            "company_ids": [(6, 0, [env.company.id])],
+            "groups_id": [(6, 0, [
+                env.ref("base.group_user").id,
+                env.ref("project.group_project_user").id,
+            ])],
+        })
+        overlap_result = config_diagnose([
+            config_step(
+                "Configuration amount base",
+                "executive",
+                sequence=10,
+            ),
+            config_step(
+                "Configuration amount finance",
+                "finance_manager",
+                sequence=20,
+                amount_min=100.0,
+            ),
+            config_step(
+                "Configuration amount contract",
+                "contract_manager",
+                sequence=30,
+                amount_min=500.0,
+            ),
+        ])
+        configuration_usability["amount_overlap_reported"] = (
+            overlap_result["counts"]["blocking"] == 0
+            and amount_requester.active
+            and env.company.id in amount_requester.company_ids.ids
+            and any(
+                issue["code"] == "AMOUNT_RANGE_OVERLAP"
+                for issue in overlap_result["issues"]
+            )
+            and any(
+                row["conditioned_overlap"]
+                and len(row["matched_levels"]) == 3
+                for row in overlap_result["coverage"]
+            )
+        )
+        gap_result = config_diagnose([
+            config_step(
+                "Configuration amount gap",
+                "executive",
+                amount_max=100.0,
+            ),
+        ])
+        configuration_usability["amount_gap_blocked"] = any(
+            issue["code"] == "AMOUNT_COVERAGE_GAP"
+            and issue["blocking"]
+            for issue in gap_result["issues"]
+        )
+    finally:
+        amount_config_scenario.rollback()
+        env.invalidate_all()
+
+    flight_config_scenario = env.cr.savepoint()
+    try:
+        probe_group.write({"users": [(6, 0, [
+            admin.id,
+            probe_independent_user.id,
+        ])]})
+        flight_policy = ConfigPolicy.create({
+            "name": "Configuration in-flight probe",
+            "code": "init_data_04b_configuration_inflight_probe",
+            "target_model": config_target_model,
+            "company_id": env.company.id,
+            "approval_required": True,
+            "mode": "single",
+            "step_ids": [(0, 0, config_step(
+                "Configuration in-flight step",
+                "executive",
+            ))],
+        })
+        flight_task = env["project.task"].sudo().create({
+            "name": "Configuration diagnostic in-flight task",
+            "project_id": variation_project.id,
+        })
+        flight_review = flight_task.with_context(
+            skip_check_state_condition=True,
+        ).request_validation()
+        flight_result = ConfigurationDiagnostic.diagnose(
+            flight_policy,
+            model=config_target_model,
+            company=env.company,
+        )
+        configuration_usability["in_flight_impact_visible"] = (
+            bool(flight_review)
+            and flight_result["in_flight"]["review_count"] >= 1
+            and flight_result["in_flight"]["preserved_count"]
+            == flight_result["in_flight"]["review_count"]
+            and flight_review.id in {
+                row["id"] for row in flight_result["in_flight"]["records"]
+            }
+        )
+    finally:
+        flight_config_scenario.rollback()
+        env.invalidate_all()
+
+    dynamic_reviewer_eligibility["facts_preserved"] = all(
+        dynamic_reviewer_eligibility.get(key) is True
+        for key in (
+            "project_owner_changed_blocked",
+            "inactive_user_blocked",
+            "role_revoked_blocked",
+            "company_lost_blocked",
+            "adjacent_change_blocked",
+        )
+    )
+finally:
+    probe_savepoint.rollback()
+    env.invalidate_all()
+
+post_group = env.ref(
+    "smart_construction_core.group_sc_cap_executive_approver"
+).sudo()
+reviewer_guard["rollback_verified"] = (
+    env["sc.approval.policy"].sudo().search_count([
+        ("code", "=", probe_code),
+    ]) == 0
+    and set(post_group.users.ids) == probe_group_users_before
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+)
+post_finance_group = env.ref(
+    "smart_construction_core.group_sc_cap_finance_manager"
+).sudo()
+in_flight_definition["rollback_verified"] = (
+    set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
+post_admin = env.ref("base.user_admin").sudo()
+company_scoped_reviewers["rollback_verified"] = (
+    env["res.company"].sudo().search_count([
+        ("id", "=", probe_company_b_id),
+    ]) == 0
+    and env["res.users"].sudo().with_context(active_test=False).search_count([
+        ("id", "=", probe_other_user_id),
+    ]) == 0
+    and set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and (post_admin.company_id.id or 0) == admin_company_before
+    and set(post_admin.company_ids.ids) == admin_companies_before
+    and env["res.company"].sudo().search_count([]) == company_count_before
+    and env["res.users"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == user_count_before
+)
+self_approval["rollback_verified"] = (
+    env["res.users"].sudo().with_context(active_test=False).search_count([
+        ("id", "=", probe_independent_user_id),
+    ]) == 0
+    and set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and env["res.users"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == user_count_before
+)
+post_project_manager_group = env.ref(
+    "smart_construction_core.group_sc_cap_project_manager"
+).sudo()
+project_owner_approval["rollback_verified"] = (
+    set(post_project_manager_group.users.ids)
+    == probe_project_manager_users_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
+consecutive_same_group["rollback_verified"] = (
+    env["sc.approval.policy"].sudo().search_count([
+        ("code", "=", "init_data_04c_definition_reconciliation_probe"),
+    ]) == 0
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
+dynamic_reviewer_eligibility["rollback_verified"] = (
+    env["sc.approval.policy"].sudo().search_count([
+        ("code", "=", "init_data_04c_definition_reconciliation_probe"),
+    ]) == 0
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+    and env["res.users"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == user_count_before
+    and set(post_group.users.ids) == probe_group_users_before
+    and set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and set(post_project_manager_group.users.ids)
+    == probe_project_manager_users_before
+)
+consecutive_reviewer_dedupe["rollback_verified"] = (
+    set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
+unified_variation_approval["rollback_verified"] = (
+    env["sc.approval.policy"].sudo().search_count([
+        ("code", "in", [
+            "init_data_04c_site_variation_runtime_probe",
+            "init_data_04c_contract_change_runtime_probe",
+        ]),
+    ]) == 0
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
+configuration_usability["rollback_verified"] = (
+    env["sc.approval.policy"].sudo().search_count([
+        ("target_model", "=", "project.task"),
+    ]) == configuration_policy_before
+    and set(post_group.users.ids) == probe_group_users_before
+    and set(post_finance_group.users.ids) == probe_finance_group_users_before
+    and env["tier.review"].sudo().search_count([]) == review_count_before
+    and env["tier.definition"].sudo().with_context(
+        active_test=False
+    ).search_count([]) == tier_definition_count_before
+)
+
 summary = {
     "policy_count": len(policies),
     "policy_xmlid_count": sum(1 for row in policies if row["xmlid"]),
@@ -4880,7 +8255,7 @@ summary = {
     "installed_business_role_count": len(installed_business_roles),
 }
 payload = {
-    "schema": "sce.init_data_04c.approval_runtime_evidence.v2",
+    "schema": "sce.init_data_04c.approval_runtime_evidence.v6",
     "database_role": "disposable_standard",
     "database": env.cr.dbname,
     "environment_company_id": int(env.company.id or 0),
@@ -4891,6 +8266,16 @@ payload = {
     "installed_role_catalog": installed_role_catalog,
     "installed_business_roles": installed_business_roles,
     "tier_definitions": tier_definitions,
+    "reviewer_guard": reviewer_guard,
+    "in_flight_definition": in_flight_definition,
+    "company_scoped_reviewers": company_scoped_reviewers,
+    "self_approval": self_approval,
+    "project_owner_approval": project_owner_approval,
+    "consecutive_same_group": consecutive_same_group,
+    "dynamic_reviewer_eligibility": dynamic_reviewer_eligibility,
+    "configuration_usability": configuration_usability,
+    "consecutive_reviewer_dedupe": consecutive_reviewer_dedupe,
+    "unified_variation_approval": unified_variation_approval,
     "summary": summary,
 }
 Path("/mnt/approval-audit/readback.json").write_text(

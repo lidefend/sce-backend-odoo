@@ -29,8 +29,7 @@
     "scene_enablement_fact_writes": {
       "files": [
         "addons/smart_construction_scene/handlers/scenario_activation.py",
-        "addons/smart_construction_scene/services/tenant_scene_activation.py",
-        "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py"
+        "addons/smart_construction_scene/services/tenant_scene_activation.py"
       ],
       "sha256": null,
       "converged": true,

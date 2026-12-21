@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CANDIDATE-RUNTIME-SECURITY-20261220",
+    "title": "Remediate release candidate runtime image vulnerabilities",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "e28cac7338b56f43d2bad31db1cd64abe159d804",
+    "formal_product_layer": "P4",
+    "layer_target": "Production candidate runtime images",
+    "module": "Odoo and frontend release runtime packaging",
+    "standard_vs_user_specific": "standard immutable release candidate",
+    "why_here": "The release runtime owners define the pinned base images, explicit security package levels, and process dependencies used to build the immutable candidate.",
+    "why_not_elsewhere": "Product business source does not own base-image vulnerabilities, and weakening vulnerability thresholds or omitting scan coverage would hide the release blocker.",
+    "blast_radius": [
+      "Odoo candidate image Ubuntu security packages and PyJWT dependency",
+      "frontend static runtime base image and process entrypoint",
+      "candidate vulnerability scan result for both local images"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/CANDIDATE-RUNTIME-SECURITY-20261220.yaml",
+      ".agent/runs/CANDIDATE-RUNTIME-SECURITY-20261220/run.json",
+      "config/ci/path_ownership_v1.json",
+      "docs/ops/environment_tiers_unified_runbook_v1.md",
+      "docs/ops/iterations/candidate_runtime_security_20261220.md",
+      "Dockerfile.production-candidate",
+      "Dockerfile.production-frontend",
+      "requirements-odoo.txt",
+      "scripts/ci/test_ci_path_ownership.py",
+      "scripts/render_nginx_conf.sh",
+      "scripts/release/immutable_candidate_scan.sh",
+      "scripts/release/test_production_colocated_release.py",
+      "scripts/release/test_production_release_contract.py"
+    ],
+    "exclusions": [
+      "product business source or contract semantics",
+      "vulnerability severity or blocking-policy relaxation",
+      "registry publication, tag creation, release publication or deployment"
+    ],
+    "verification": [
+      "production release contract tests",
+      "rebuilt local runtime image vulnerability scan",
+      "exact-head required PR checks and exact-main release qualification"
+    ],
+    "rollback": "Revert the P4 runtime packaging change; no product source, database, registry publication or deployment state is changed."
+  }
+}

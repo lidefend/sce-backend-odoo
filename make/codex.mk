@@ -619,7 +619,6 @@ DELIVERY_MERGE_PREFLIGHT_REPORT ?= .runtime/validation-delivery/merge-preflight.
 pr.merge.preflight: guard.prod.forbid
 	@case "$(PR_STACK)" in 0|1) ;; *) echo "[DENY] pr.merge.preflight: PR_STACK must be 0 or 1"; exit 2 ;; esac
 	@python3 scripts/ops/validation_delivery_plan.py --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --expected-base "$(PR_BASE)" --manifest "$(ACCEPTANCE_EVOLUTION_EVIDENCE)" --output "$(DELIVERY_MERGE_PREFLIGHT_REPORT)" --require-ready
-	@$(if $(filter 1,$(PR_STACK)),echo "[pr.merge.preflight] stack=1 base=$(PR_BASE): backend main closure not applicable",python3 scripts/ci/backend_iteration_lanes.py verify-merge --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --receipt "$(BACKEND_ITERATION_RECEIPT)")
 
 # Read-only preparation: existing affected evidence/identity and live
 # PR readiness checks. Never route this name to pr.merge.prep (remote POST).
@@ -633,7 +632,6 @@ pr.merge.prepare: pr.merge.preflight
 pr.merge: guard.prod.forbid pr.merge.preflight
 	@python3 scripts/ops/integration_cycle.py merge-readiness --pr "$(PR)" $(if $(filter 1,$(PR_STACK)),--stack --expected-base "$(PR_BASE)",)
 	@python3 scripts/ops/validation_delivery_plan.py --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --expected-base "$(PR_BASE)" --manifest "$(ACCEPTANCE_EVOLUTION_EVIDENCE)" --output "$(DELIVERY_MERGE_PREFLIGHT_REPORT)" --verify-pr-identity
-	@$(if $(filter 1,$(PR_STACK)),echo "[pr.merge] stack=1 base=$(PR_BASE): backend main closure not applicable",python3 scripts/ci/backend_iteration_lanes.py verify-merge --pr "$(PR)" --expected-head "$(EXPECTED_HEAD)" --receipt "$(BACKEND_ITERATION_RECEIPT)")
 	@bash -c '\
 	set -euo pipefail; \
 	BR="$$(git rev-parse --abbrev-ref HEAD)"; \
@@ -1307,6 +1305,8 @@ DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL ?= 0
 DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION ?= readback
+DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF ?= 0
+DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN ?= 0
 DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY ?=
@@ -1384,6 +1384,17 @@ daily.runtime.namespace.projection: guard.prod.forbid verify.daily.runtime.names
 		--evidence "$(DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE)"
 
 daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.tenant.customer_bootstrap.unit
+ifeq ($(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION),dispatch)
+	@test "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" != "1" || { echo "opening dispatch requires explicit customer duties" >&2; exit 2; }
+	@python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+		$(foreach duty,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY),--duty "$(duty)") \
+		--carrier-root "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" \
+		--expected-sha "$(DAILY_RUNTIME_EXPECTED_SHA)" \
+		--operation dispatch \
+		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"
+else
 	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
 	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT is required for all-tenant mode" >&2; exit 2; }; \
 	else \
@@ -1400,6 +1411,8 @@ daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.
 		--all-customer-dev \
 		--carrier-root "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" \
 		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF)),--publish-platform-proof,) \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN)),--existing-admin-password-stdin,) \
 		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
 	else \
 	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
@@ -1410,9 +1423,11 @@ daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.
 		--signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
 		--public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLISH_PROOF)),--publish-platform-proof,) \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EXISTING_PASSWORD_STDIN)),--existing-admin-password-stdin,) \
 		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
 	fi
-
+endif
 
 DAILY_RUNTIME_TENANT_RESET_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/customer-tenant-reset-bootstrap.json
 DAILY_RUNTIME_TENANT_RESET_SKIP_RECOVERY ?= 0
@@ -1529,6 +1544,9 @@ daily.runtime.database.duty.initialize: guard.prod.forbid verify.daily.runtime.d
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
 		--apply \
 		--phase initialize \
+		--customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" \
+		--customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
+		--customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--expect-declaration-digest "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)" \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_INITIALIZE_REPORT)"
 
@@ -1656,6 +1674,9 @@ daily.runtime.database.duty.reset: guard.prod.forbid verify.daily.runtime.databa
 		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
 		--apply \
 		--phase reset \
+		--customer-bootstrap-manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" \
+		--customer-bootstrap-signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
+		--customer-bootstrap-public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--expect-declaration-digest "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)" \
 		$(if $(filter 1,$(DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT)),--skip-recovery-point --skip-recovery-point-reason "$(DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON)",) \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT)"

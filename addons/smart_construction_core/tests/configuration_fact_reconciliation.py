@@ -1,0 +1,882 @@
+"""Scoped configuration-fact assertions reused by the sole product closure test."""
+
+import ast
+import csv
+import hashlib
+import re
+from pathlib import Path
+
+from lxml import etree
+
+from odoo.tools.safe_eval import safe_eval
+
+
+CONFIGURATION_MODULE = "smart_construction_core"
+CONFIGURATION_PREFIX = "addons/smart_construction_core/"
+NATIVE_CONFIGURATION_MODELS = {
+    "ir.ui.view",
+    "ir.ui.menu",
+    "ir.actions.act_window",
+    "ir.actions.act_window.view",
+    "ui.business.config.contract",
+    "ir.model.access",
+    "ir.rule",
+}
+SCENARIO_INITIALIZATION_PATH = (
+    f"{CONFIGURATION_PREFIX}data/product_scenario_seed.xml"
+)
+POLICY_INITIALIZATION_PATH = (
+    f"{CONFIGURATION_PREFIX}data/product_policy_menu_sync.xml"
+)
+INITIALIZATION_FUNCTIONS = {
+    "sc.product.scenario": {
+        "initialize_navigation_entry_exemptions": 1,
+        "import_scenario_product_surface": 1,
+        "initialize_external_navigation_centers": 1,
+        "validate_handling_admission": 0,
+    },
+    "sc.product.policy": {
+        "sync_construction_menu_product_policies": 1,
+        "protect_product_menu_records": 0,
+    },
+}
+CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "project.budget": {
+        "models": ("project.project",),
+        "reason": "项目详情通过项目预算快捷动作呈现当前项目的预算版本。",
+    },
+    "project.cost.compare": {
+        "models": ("sc.comprehensive.cost.summary",),
+        "reason": "实际成本报表按项目及币种打开预算与实际对比。",
+    },
+    "sc.product.system.parameter.change": {
+        "models": ("sc.product.system.settings",),
+        "reason": (
+            "受管系统参数通过系统参数页对应的受管变更集写入，"
+            "该审计模型不拥有独立产品页面。"
+        ),
+    },
+    "project.boq.analysis.resource.line": {
+        "models": ("project.cost.plan",),
+        "reason": (
+            "清单分析资源行由成本计划编制的从清单分析生成流程读取，"
+            "该子模型不拥有独立产品页面。"
+        ),
+    },
+    "project.boq.version": {
+        "models": ("project.cost.plan",),
+        "reason": (
+            "清单版本通过成本计划来源关系和分析生成被消费，"
+            "该模型不进入本轮正式产品页面矩阵。"
+        ),
+    },
+    "project.boq.import.wizard": {
+        "models": ("project.cost.plan",),
+        "reason": (
+            "工程量清单导入向导由成本计划编制入口启动，"
+            "向导本身不拥有独立产品页面。"
+        ),
+    },
+}
+
+
+def select_configuration_consumer_rows(
+    all_rows,
+    *,
+    requirements=None,
+    models=(),
+    actions=(),
+    menus=(),
+):
+    """Validate entry declarations and resolve every changed-record consumer."""
+    all_rows = list(all_rows or ())
+    identities = [row.get("menu_xmlid", "") for row in all_rows]
+    if not identities or any(not identity for identity in identities):
+        raise ValueError("product entry declarations must be nonempty")
+    if len(set(identities)) != len(identities):
+        raise ValueError("duplicate product entry declarations")
+    if any(
+        not row.get("action_xmlid") or not row.get("model")
+        for row in all_rows
+    ):
+        raise ValueError(
+            "product entry action/model declaration is missing"
+        )
+    if requirements is None:
+        requirements = [{
+            "source": {
+                "path": "",
+                "xmlid": "",
+                "record_model": "",
+                "target_model": "",
+            },
+            "models": models,
+            "actions": actions,
+            "menus": menus,
+        }]
+    if not isinstance(requirements, (list, tuple)) or not requirements:
+        raise ValueError("configuration consumer requirements must be nonempty")
+    selected_menus = set()
+    unresolved = []
+    for requirement in requirements:
+        if not isinstance(requirement, dict):
+            raise ValueError("invalid configuration consumer requirement")
+        requirement_models = set(requirement.get("models") or ())
+        requirement_actions = set(requirement.get("actions") or ())
+        requirement_menus = set(requirement.get("menus") or ())
+        rows = [
+            row
+            for row in all_rows
+            if row["model"] in requirement_models
+            or row["action_xmlid"] in requirement_actions
+            or row["menu_xmlid"] in requirement_menus
+        ]
+        if not rows:
+            source = requirement.get("source") or {}
+            if not isinstance(source, dict):
+                source = {"path": str(source)}
+            unresolved.append(
+                {
+                    "source": (
+                        f"{source.get('path') or '<scope>'}::"
+                        f"{source.get('xmlid') or '<record>'}"
+                    ),
+                    "record_model": source.get("record_model") or "",
+                    "target_model": source.get("target_model") or "",
+                    "models": sorted(requirement_models),
+                    "actions": sorted(requirement_actions),
+                    "menus": sorted(requirement_menus),
+                }
+            )
+            continue
+        selected_menus.update(row["menu_xmlid"] for row in rows)
+    if unresolved:
+        details = "; ".join(
+            (
+                f"{item['source']} "
+                f"record_model={item['record_model'] or '-'} "
+                f"target_model={item['target_model'] or '-'} "
+                f"models={item['models']} "
+                f"actions={item['actions']} "
+                f"menus={item['menus']}"
+            )
+            for item in unresolved
+        )
+        raise ValueError(
+            "configuration projection has no declared consumer for: "
+            + details
+        )
+    selected = [
+        row for row in all_rows if row["menu_xmlid"] in selected_menus
+    ]
+    return all_rows, selected
+
+
+class ConfigurationFactReconciliationMixin:
+    """Reconcile only the changed installed configuration declarations."""
+
+    def assert_scoped_configuration_facts(self, scope):
+        scope = scope or {}
+        if scope.get("unresolved_fact_scope"):
+            self.fail(
+                "configuration result mapping required: "
+                + str(scope["unresolved_fact_scope"])
+            )
+        if scope.get("module") != CONFIGURATION_MODULE or not scope.get("paths"):
+            self.fail("invalid configuration fact scope")
+
+        root = Path(__file__).resolve().parents[1]
+        manifest = ast.literal_eval((root / "__manifest__.py").read_text())
+        checked = 0
+        changed_records = []
+        initialization_functions = scope.get("initialization_functions") or {}
+        previous_scope = getattr(self, "fact_scope", None)
+        self.fact_scope = scope
+        try:
+            for path in scope["paths"]:
+                if not path.startswith(CONFIGURATION_PREFIX):
+                    self.fail("configuration path is outside its owning module: " + path)
+                relative = path.removeprefix(CONFIGURATION_PREFIX)
+                if relative not in manifest["data"] or ".." in Path(relative).parts:
+                    self.fail("configuration path is not installed: " + path)
+                source = root / relative
+                if (
+                    hashlib.sha256(source.read_bytes()).hexdigest()
+                    != scope["source_sha256"][path]
+                ):
+                    self.fail("configuration source changed after planning: " + path)
+
+                if path in initialization_functions:
+                    checked += self._assert_initialization_functions(
+                        path,
+                        initialization_functions[path],
+                    )
+                    continue
+                identities = scope.get("record_identities", {}).get(path, [])
+                if relative.endswith(".csv"):
+                    for identity, model in identities:
+                        xmlid = (
+                            identity
+                            if "." in identity
+                            else CONFIGURATION_MODULE + "." + identity
+                        )
+                        record = self.env.ref(xmlid)
+                        self.assertEqual(record._name, model)
+                        self._assert_source_values(
+                            relative,
+                            identity,
+                            record,
+                        )
+                        checked += 1
+                        if scope.get("changed_values", {}).get(path, {}).get(
+                            identity
+                        ):
+                            changed_records.append((path, identity, model))
+                    continue
+
+                if not relative.startswith(("views/", "data/", "security/")):
+                    continue
+                tree = etree.parse(str(source))
+                declared_identities = []
+                for declaration in tree.xpath(
+                    "//record[@id] | //menuitem[@id]"
+                ):
+                    model = (
+                        "ir.ui.menu"
+                        if declaration.tag == "menuitem"
+                        else declaration.get("model")
+                    )
+                    if model not in NATIVE_CONFIGURATION_MODELS:
+                        continue
+                    identity = declaration.get("id")
+                    declared_identities.append([identity, model])
+                    xmlid = (
+                        identity
+                        if "." in identity
+                        else CONFIGURATION_MODULE + "." + identity
+                    )
+                    record = self.env.ref(xmlid, raise_if_not_found=False)
+                    self.assertTrue(
+                        record and record.exists(),
+                        "missing configured fact: " + xmlid,
+                    )
+                    self.assertEqual(model, record._name)
+                    self._assert_source_values(relative, identity, record)
+                    if model == "ir.ui.view":
+                        record._check_xml()
+                    elif model == "ir.actions.act_window":
+                        self.assertIn(record.res_model, self.env)
+                        self.assertTrue(record.view_mode)
+                    elif model == "ir.actions.act_window.view":
+                        self.assertTrue(record.act_window_id)
+                    checked += 1
+                    if scope.get("changed_values", {}).get(path, {}).get(
+                        identity
+                    ):
+                        changed_records.append((path, identity, model))
+                self.assertEqual(
+                    sorted(declared_identities),
+                    sorted(identities),
+                    (path, "installed record identities differ from plan"),
+                )
+        finally:
+            if previous_scope is None:
+                if hasattr(self, "fact_scope"):
+                    del self.fact_scope
+            else:
+                self.fact_scope = previous_scope
+
+        if changed_records:
+            checked += self._assert_configuration_consumers(scope, changed_records)
+        self.assertGreater(
+            checked,
+            0,
+            "no installed native configuration facts checked",
+        )
+
+    def _configuration_consumer_rows(self, scope, changed_records):
+        requirements = []
+        for path, identity, model in changed_records:
+            xmlid = (
+                identity
+                if "." in identity
+                else CONFIGURATION_MODULE + "." + identity
+            )
+            record = self.env.ref(xmlid)
+            models = set()
+            actions = set()
+            menus = set()
+            target_model = ""
+            if model in {"ir.ui.view", "ui.business.config.contract"}:
+                if record.model:
+                    models.add(record.model)
+                    target_model = record.model
+            elif model in {"ir.model.access", "ir.rule"}:
+                if record.model_id:
+                    models.add(record.model_id.model)
+                    target_model = record.model_id.model
+            elif model == "ir.actions.act_window":
+                actions.add(xmlid)
+                target_model = record.res_model or ""
+            elif model == "ir.actions.act_window.view":
+                action_xmlids = {
+                    value
+                    for value in record.act_window_id.get_external_id().values()
+                    if value
+                }
+                actions.update(action_xmlids)
+                target_model = record.act_window_id.res_model or ""
+            elif model == "ir.ui.menu":
+                menus.add(xmlid)
+                target_model = (
+                    record.action.res_model
+                    if record.action and hasattr(record.action, "res_model")
+                    else ""
+                )
+            else:
+                self.fail("unsupported configuration consumer source: " + model)
+            if not (models or actions or menus):
+                self.fail(
+                    "configuration consumer source has no stable target: "
+                    + xmlid
+                )
+            auxiliary = CONFIGURATION_AUXILIARY_CONSUMERS.get(
+                target_model,
+                {},
+            )
+            models.update(auxiliary.get("models") or ())
+            if auxiliary and not auxiliary.get("reason"):
+                self.fail(
+                    "auxiliary configuration consumer requires a reason: "
+                    + target_model
+                )
+            requirements.append({
+                "source": {
+                    "path": path,
+                    "xmlid": xmlid,
+                    "record_model": model,
+                    "target_model": target_model,
+                },
+                "models": sorted(models),
+                "actions": sorted(actions),
+                "menus": sorted(menus),
+            })
+
+        from odoo.modules.module import get_module_path
+
+        module_path = Path(get_module_path(CONFIGURATION_MODULE) or "")
+        candidates = (
+            module_path.parent.parent
+            / "docs"
+            / "product"
+            / "frontend_business_entry_acceptance_v1.csv",
+            Path("/mnt/docs/product/frontend_business_entry_acceptance_v1.csv"),
+        )
+        matrix_path = next((path for path in candidates if path.is_file()), None)
+        self.assertTrue(matrix_path, "formal product entry matrix is unavailable")
+        with matrix_path.open(encoding="utf-8", newline="") as handle:
+            all_rows = list(csv.DictReader(handle))
+        try:
+            return select_configuration_consumer_rows(
+                all_rows,
+                requirements=requirements,
+            )
+        except ValueError as exc:
+            self.fail(str(exc))
+
+    def _assert_configuration_consumers(self, scope, changed_records):
+        import unittest
+
+        from .test_product_capability_contract_matrix import (
+            ProductCapabilityContractFacts,
+        )
+
+        all_rows, rows = self._configuration_consumer_rows(
+            scope,
+            changed_records,
+        )
+        adapter = type(
+            "_ScopedConfigurationConsumerAudit",
+            (ProductCapabilityContractFacts,),
+            {},
+        )
+        probe = adapter.__new__(adapter)
+        unittest.TestCase.__init__(probe, "runTest")
+        probe.env = self.env
+        probe.audit_user = self.env.ref("base.user_root")
+        probe.fact_scope = scope
+        probe._matrix_rows = lambda: (all_rows, rows)
+        probe._audit_all_product_handling_capabilities_align_with_contract_facts()
+        probe._audit_all_product_action_controls_align_with_native_contract_facts()
+        return len(rows)
+
+    def _assert_initialization_functions(self, path, expected):
+        relative = path.removeprefix(CONFIGURATION_PREFIX)
+        root = Path(__file__).resolve().parents[1]
+        tree = etree.parse(str(root / relative))
+        self.assertFalse(
+            tree.xpath("//record[@id] | //menuitem[@id]"),
+            path + " mixes initialization functions with record declarations",
+        )
+        functions = []
+        checked = 0
+        for node in tree.xpath("//function"):
+            model = node.get("model")
+            name = node.get("name")
+            allowed = INITIALIZATION_FUNCTIONS.get(model, {})
+            self.assertIn(
+                name,
+                allowed,
+                "unregistered initialization function",
+            )
+            values = list(node)
+            self.assertEqual(
+                len(values),
+                allowed[name],
+                (path, model, name, "argument count"),
+            )
+            args = []
+            for value in values:
+                self.assertEqual(value.tag, "value", (path, model, name))
+                self.assertEqual(
+                    set(value.attrib),
+                    {"eval"},
+                    (path, model, name, "literal argument required"),
+                )
+                args.append(ast.literal_eval(value.get("eval")))
+            functions.append({
+                "model": model,
+                "name": name,
+                "argument_count": len(values),
+            })
+            if model == "sc.product.scenario" and name == (
+                "initialize_navigation_entry_exemptions"
+            ):
+                checked += self._assert_direct_platform_declarations(args[0])
+            elif model == "sc.product.scenario" and name == (
+                "import_scenario_product_surface"
+            ):
+                checked += self._assert_scenario_product_surface(args[0])
+            elif model == "sc.product.scenario" and name == (
+                "initialize_external_navigation_centers"
+            ):
+                checked += self._assert_external_navigation_centers(args[0])
+            elif model == "sc.product.scenario" and name == (
+                "validate_handling_admission"
+            ):
+                result = self.env[
+                    "sc.product.scenario"
+                ].sudo().validate_handling_admission()
+                self.assertEqual(result.get("status"), "ok", result)
+                checked += 1
+            elif model == "sc.product.policy" and name == (
+                "sync_construction_menu_product_policies"
+            ):
+                checked += self._assert_construction_policy_source(args[0])
+            elif model == "sc.product.policy" and name == (
+                "protect_product_menu_records"
+            ):
+                rows = self.env["ir.model.data"].sudo().search([
+                    ("model", "=", "ir.ui.menu"),
+                    ("module", "=", CONFIGURATION_MODULE),
+                    ("name", "=like", "menu_sc_%"),
+                ])
+                self.assertTrue(rows)
+                self.assertTrue(all(rows.mapped("noupdate")))
+                checked += len(rows)
+        self.assertEqual(
+            functions,
+            expected,
+            (path, "initialization functions differ from plan"),
+        )
+        self.assertGreater(checked, 0)
+        return checked
+
+    def _assert_direct_platform_declarations(self, declarations):
+        self.assertIsInstance(declarations, list)
+        self.assertTrue(declarations)
+        for declaration in declarations:
+            self.assertIsInstance(declaration, dict)
+            xmlid = declaration["menu_xmlid"]
+            menu = self.env.ref(xmlid, raise_if_not_found=False)
+            self.assertTrue(menu and menu._name == "ir.ui.menu", xmlid)
+            self.assertEqual(
+                menu.sc_direct_platform_kind,
+                declaration["kind"],
+                (xmlid, "direct platform kind"),
+            )
+            self.assertTrue(menu.sc_scenario_exempt, xmlid)
+        return len(declarations)
+
+    def _scenario_binding_rows(self, scenario):
+        bindings = scenario.get("bindings")
+        if isinstance(bindings, list) and bindings:
+            rows = [
+                (
+                    binding.get("menu_key"),
+                    binding.get("intent"),
+                    binding.get("sequence"),
+                )
+                for binding in bindings
+                if isinstance(binding, dict)
+            ]
+        else:
+            rows = [
+                (menu_xmlid, intent, 10)
+                for intent, menu_xmlids in (
+                    scenario.get("intents") or {}
+                ).items()
+                for menu_xmlid in menu_xmlids or []
+            ]
+        return sorted(
+            (
+                str(menu_xmlid),
+                intent if intent in {
+                    "handle", "view", "approve", "report", "master_data"
+                } else "view",
+                int(sequence or 10),
+            )
+            for menu_xmlid, intent, sequence in rows
+        )
+
+    def _assert_scenario_product_surface(self, surface):
+        from ..services.scenario_surface_projection import (
+            load_maintained_runtime_surface,
+        )
+
+        self.assertIsInstance(surface, dict)
+        Scenario = self.env[
+            "sc.product.scenario"
+        ].sudo().with_context(active_test=False)
+        Entry = self.env["sc.product.scenario.entry"].sudo()
+        maintained = load_maintained_runtime_surface(self.env)
+        generated = {
+            row["key"]: row
+            for row in maintained.get("scenarios") or []
+        }
+        scenarios = surface.get("scenarios")
+        self.assertIsInstance(scenarios, list)
+        self.assertTrue(scenarios)
+        checked = 0
+        for scenario in scenarios:
+            code = str(scenario.get("key") or "").strip()
+            self.assertTrue(code)
+            record = Scenario.search([("code", "=", code)], limit=1)
+            self.assertEqual(len(record), 1, code)
+            expected_values = {
+                "name": str(scenario.get("name") or code).strip(),
+                "description": str(scenario.get("description") or "").strip(),
+                "sequence": int(scenario.get("sequence") or 10),
+                "enablement_scope": str(
+                    scenario.get("enablement_scope") or ""
+                ).strip(),
+                "owner_center": str(
+                    scenario.get("owner_center") or ""
+                ).strip(),
+            }
+            for field_name, expected in expected_values.items():
+                self.assertEqual(
+                    record[field_name],
+                    expected,
+                    (code, field_name),
+                )
+            expected_bindings = self._scenario_binding_rows(scenario)
+            actual_bindings = sorted(
+                (
+                    entry.menu_xmlid,
+                    entry.intent,
+                    entry.sequence,
+                )
+                for entry in Entry.search([("scenario_id", "=", record.id)])
+            )
+            self.assertEqual(
+                actual_bindings,
+                expected_bindings,
+                (code, "installed scenario bindings"),
+            )
+            if expected_bindings:
+                self.assertIn(code, generated, code)
+                row = generated[code]
+                self.assertEqual(row["name"], expected_values["name"], code)
+                self.assertEqual(
+                    row["owner_center"],
+                    expected_values["owner_center"],
+                    code,
+                )
+                self.assertTrue(row["active"], code)
+                self.assertEqual(
+                    row["sequence"],
+                    expected_values["sequence"],
+                    code,
+                )
+                self.assertEqual(
+                    row.get("enablement_scope", ""),
+                    expected_values["enablement_scope"],
+                    code,
+                )
+                expected_intents = {}
+                for menu_xmlid, intent, _sequence in expected_bindings:
+                    expected_intents.setdefault(intent, []).append(menu_xmlid)
+                self.assertEqual(
+                    {
+                        intent: sorted(values)
+                        for intent, values in row["intents"].items()
+                    },
+                    {
+                        intent: sorted(values)
+                        for intent, values in expected_intents.items()
+                    },
+                    (code, "generated scenario intents"),
+                )
+                self.assertEqual(
+                    sorted(
+                        (
+                            binding["menu_key"],
+                            binding["intent"],
+                            binding["sequence"],
+                        )
+                        for binding in row["bindings"]
+                    ),
+                    expected_bindings,
+                    (code, "generated scenario bindings"),
+                )
+            checked += 1
+
+        generated_pages = {
+            row["menu_xmlid"]: row
+            for row in maintained.get("direct_platform_pages") or []
+        }
+        for declaration in surface.get("direct_platform_pages") or []:
+            xmlid = declaration["menu_xmlid"]
+            self.assertIn(xmlid, generated_pages)
+            self.assertEqual(
+                generated_pages[xmlid]["kind"],
+                declaration["kind"],
+                xmlid,
+            )
+            checked += 1
+        return checked
+
+    def _assert_external_navigation_centers(self, declarations):
+        self.assertIsInstance(declarations, list)
+        checked = 0
+        for declaration in declarations:
+            placement = declaration.get("external_presentation")
+            if not placement:
+                continue
+            menu = self.env.ref(
+                declaration["menu_xmlid"],
+                raise_if_not_found=False,
+            )
+            center = self.env.ref(
+                placement["center_xmlid"],
+                raise_if_not_found=False,
+            )
+            self.assertTrue(menu and center)
+            self.assertEqual(menu.sc_product_center_id, center)
+            checked += 1
+        self.assertGreater(checked, 0)
+        return checked
+
+    def _assert_construction_policy_source(self, source):
+        from ..services.locked_menu_policy_contract import (
+            load_locked_menu_policy_contract,
+        )
+        from ..services.product_menu_source import (
+            project,
+            resolve_native_source,
+        )
+
+        self.assertIsInstance(source, dict)
+        _, publication = project(resolve_native_source(source))
+        generated = load_locked_menu_policy_contract()
+        self.assertEqual(generated["payload"], publication)
+        products = {
+            row["product_key"]: row
+            for row in publication.get("products") or []
+            if isinstance(row, dict)
+        }
+        self.assertEqual(
+            set(products),
+            {"construction.standard", "construction.preview"},
+        )
+        Policy = self.env["sc.product.policy"].sudo().with_context(
+            active_test=False
+        )
+        checked = 1
+        for product_key in ("construction.standard", "construction.preview"):
+            product = products[product_key]
+            record = Policy.search(
+                [("product_key", "=", product_key)],
+                limit=1,
+            )
+            self.assertEqual(len(record), 1, product_key)
+            desired = Policy._policy_values_from_product(
+                product_key,
+                product,
+            )
+            desired.update(
+                role_catalog=publication["role_catalog"],
+                role_surface=product["role_surface"],
+            )
+            for field_name, expected in desired.items():
+                actual = record[field_name]
+                # Odoo's Json field cache represents empty containers as
+                # False; the production projection maps that back to the
+                # declared []/{}. Preserve strict comparison for every
+                # non-empty value and every other field type.
+                if (
+                    record._fields[field_name].type == "json"
+                    and actual is False
+                    and expected in ([], {})
+                ):
+                    actual = expected
+                self.assertEqual(
+                    actual,
+                    expected,
+                    (product_key, field_name),
+                )
+                checked += 1
+        return checked
+
+    def _assert_source_values(self, relative, identity, record):
+        if not self.fact_scope:
+            return
+        path = CONFIGURATION_PREFIX + relative
+        changes = self.fact_scope["changed_values"][path][identity]
+        for name, source in changes.items():
+            if record._name == "ir.ui.menu" and not source.startswith("<field"):
+                field_name = {"parent": "parent_id"}.get(name, name)
+                expected = source
+                if name in ("parent", "action"):
+                    xmlid = (
+                        source
+                        if "." in source
+                        else CONFIGURATION_MODULE + "." + source
+                    )
+                    expected = self.env.ref(xmlid)
+                elif name == "groups":
+                    for token in source.split(","):
+                        excluded = token.startswith("-")
+                        xmlid = token.lstrip("-")
+                        self.assertEqual(
+                            self.env.ref(xmlid) in record.groups_id,
+                            not excluded,
+                        )
+                    continue
+                elif name == "sequence":
+                    expected = int(source)
+                elif name == "active":
+                    expected = source.lower() not in ("false", "0")
+            else:
+                field = etree.fromstring(source.encode())
+                field_name = name
+                if field.get("ref"):
+                    xmlid = field.get("ref")
+                    expected = self.env.ref(
+                        xmlid
+                        if "." in xmlid
+                        else CONFIGURATION_MODULE + "." + xmlid
+                    )
+                elif field.get("type") == "xml":
+                    expected = "".join(
+                        etree.tostring(child, encoding="unicode")
+                        for child in field
+                    )
+                    expected = re.sub(
+                        r"%\(([^)]+)\)d",
+                        lambda match: str(
+                            self.env.ref(
+                                match.group(1)
+                                if "." in match.group(1)
+                                else CONFIGURATION_MODULE + "." + match.group(1)
+                            ).id
+                        ),
+                        expected,
+                    )
+                    parser = etree.XMLParser(remove_blank_text=True)
+                    actual = record.with_context(lang=None)[name]
+                    actual_root = etree.fromstring(
+                        ("<root>" + actual + "</root>").encode(), parser
+                    )
+                    expected_root = etree.fromstring(
+                        ("<root>" + expected + "</root>").encode(), parser
+                    )
+                    actual_nodes = list(actual_root)
+                    expected_nodes = list(expected_root)
+                    if (
+                        len(actual_nodes) == 1
+                        and actual_nodes[0].tag == "data"
+                    ):
+                        actual_nodes = list(actual_nodes[0])
+                    self.assertEqual(
+                        [
+                            etree.tostring(node, with_tail=False)
+                            for node in actual_nodes
+                        ],
+                        [
+                            etree.tostring(node, with_tail=False)
+                            for node in expected_nodes
+                        ],
+                        (identity, name, "installed XML differs from source"),
+                    )
+                    continue
+                elif field.get("eval") is not None:
+                    expected = safe_eval(
+                        field.get("eval"),
+                        {
+                            "ref": lambda value: self.env.ref(
+                                value
+                                if "." in value
+                                else CONFIGURATION_MODULE + "." + value
+                            ).id
+                        },
+                    )
+                    if (
+                        isinstance(expected, (list, tuple))
+                        and record._fields[name].type
+                        in ("many2many", "one2many")
+                    ):
+                        for command in expected:
+                            if command[0] == 6:
+                                self.assertEqual(
+                                    set(record[name].ids),
+                                    set(command[2]),
+                                )
+                            elif command[0] in (3, 4):
+                                self.assertEqual(
+                                    command[1] in record[name].ids,
+                                    command[0] == 4,
+                                )
+                            else:
+                                self.fail(
+                                    "unsupported relational result obligation: "
+                                    + repr(command)
+                                )
+                        continue
+                    if (
+                        isinstance(expected, (list, tuple, dict))
+                        and record._fields[name].type != "json"
+                    ):
+                        self.fail(
+                            "structured value requires explicit result comparison"
+                        )
+                else:
+                    expected = field.text or False
+                    descriptor = record._fields[name]
+                    if descriptor.type == "integer":
+                        expected = int(expected)
+                    elif descriptor.type == "boolean":
+                        expected = str(expected).lower() not in ("false", "0", "")
+            actual = record.with_context(lang=None)[field_name]
+            if record._fields[field_name].type == "many2one" and expected is False:
+                actual = bool(actual)
+            self.assertEqual(
+                actual,
+                expected,
+                (
+                    identity,
+                    field_name,
+                    "installed value differs from changed declaration",
+                ),
+            )

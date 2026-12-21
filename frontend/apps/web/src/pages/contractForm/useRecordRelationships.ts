@@ -205,10 +205,19 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     return formUiLabelFromLabels(formUiLabels(), key);
   }
 
-  function dynamicDomainFromDescriptor(descriptor?: FieldDescriptor) {
+  function dynamicDomainFromDescriptor(
+    descriptor?: FieldDescriptor,
+    draftDefaults: Record<string, string | number | boolean> = {},
+  ) {
+    const readContext = resolveContractFormReadContext(v2ContractStore.value);
     return dynamicRelationDomainFromDescriptor({
       descriptor,
-      resolveDependencyValue: resolveDynamicDomainDependencyValue,
+      resolveDependencyValue: (fieldName) => {
+        const current = resolveDynamicDomainDependencyValue(fieldName);
+        return current === undefined || current === null || current === '' || current === false
+          ? draftDefaults[fieldName] ?? readContext[fieldName] ?? current
+          : current;
+      },
       normalizeDependencyValue: (fieldName, value) => {
         const dependency = effectiveFieldDescriptor(fieldName);
         if (['many2many', 'one2many'].includes(fieldType(dependency))) {
@@ -261,10 +270,13 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     });
   }
 
-  function relationDomain(descriptor?: FieldDescriptor) {
+  function relationDomain(
+    descriptor?: FieldDescriptor,
+    draftDefaults: Record<string, string | number | boolean> = {},
+  ) {
     return relationDomainFromDescriptor({
       descriptor,
-      dynamicDomain: dynamicDomainFromDescriptor(descriptor),
+      dynamicDomain: dynamicDomainFromDescriptor(descriptor, draftDefaults),
       routeDefaultType: String(route.query.default_type || '').trim(),
     });
   }
@@ -277,8 +289,12 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     });
   }
 
-  function mergedRelationDomain(name: string, descriptor?: FieldDescriptor) {
-    return mergeRelationDomains(relationDomain(descriptor), runtimeRelationDomain(name));
+  function mergedRelationDomain(
+    name: string,
+    descriptor?: FieldDescriptor,
+    draftDefaults: Record<string, string | number | boolean> = {},
+  ) {
+    return mergeRelationDomains(relationDomain(descriptor, draftDefaults), runtimeRelationDomain(name));
   }
 
   function relationCandidateRequest(name: string, widgetId?: string) {
@@ -288,14 +304,26 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     if (!model || entry?.canRead !== true) return null;
     const nativeContext = widgetId ? relationContextForOccurrence(name, widgetId, descriptor) : undefined;
     if (nativeContext === null) return null;
-    let domain = mergedRelationDomain(name, descriptor);
+    let policy: ReturnType<typeof readRelationDraftPolicy> = undefined;
     let dependencyError = '';
     if (widgetId) {
       const info = resolveNativeRelationField(v2ContractStore.value, name, widgetId)?.fieldInfo;
       try {
-        const policy = readRelationDraftPolicy(info?.relationDraftPolicy, 'candidate_query');
-        domain = bindRelationDraftCandidate(policy, domain,
-          policy?.status === 'requires_draft_values' ? formData[policy.parentField] : undefined);
+        policy = readRelationDraftPolicy(info?.relationDraftPolicy, 'candidate_query');
+      } catch (error) {
+        dependencyError = error instanceof Error ? error.message : '关系候选依赖暂不可用。';
+      }
+    }
+    let domain = mergedRelationDomain(
+      name, descriptor,
+      policy?.status === 'independent' ? policy.defaults ?? {} : {},
+    );
+    if (widgetId && !dependencyError) {
+      try {
+        domain = bindRelationDraftCandidate(
+          policy, domain,
+          policy?.status === 'requires_draft_values' ? formData[policy.parentField] : undefined,
+        );
       } catch (error) {
         dependencyError = error instanceof Error ? error.message : '关系候选依赖暂不可用。';
       }

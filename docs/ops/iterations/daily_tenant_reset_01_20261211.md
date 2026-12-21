@@ -10,11 +10,11 @@
 2. 通过只读 plan 取得精确 declaration/entry digest；
 3. 默认捕获并验证恢复点；
 4. 只删除并重建选中的 customer `*_dev` 数据库；
-5. 安装该 duty 声明的模块；
+5. 先安装平台内核，按签名清单调用正式建库的客户公司准备步骤，再为该客户公司安装 duty 声明的其余模块；
 6. 重新执行签名 first-business bootstrap；
 7. 回读第一业务公司、管理员、tenant registration 和产品默认角色。
 
-该入口不按租户写死。Practice 只是本轮首个调用者；其他 customer dev duty 使用相同入口和各自签名 manifest。
+该入口不按租户写死。每个 customer dev duty 使用自己的签名清单。底层重置也校验签名、租户、数据库和开通凭据，只有客户公司准备和行业安装均回读成功才返回通过。练习组织、人员角色和样例项目通过正式前端办理，作为独立的租户输入。
 
 批量模式会从当前 managed duty declaration 发现全部 `data_purpose=customer` 的
 development duty。每个租户在 carrier root 下以自己的 tenant key 命名目录，并分别提供：

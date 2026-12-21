@@ -153,6 +153,23 @@ class TestContractPaymentAllocationFact(BusinessTransactionCase):
         )
         self.assertEqual(ledger.contract_allocation_status, "review_required")
 
+    def test_settlement_contract_is_header_allocation_authority(self):
+        request = self._request(
+            "Allocation Settlement Basis",
+            25.0,
+            settlement=self.settlement_a,
+        )
+        ledger = request.sudo()._ensure_payment_ledger(amount=25.0)
+        allocation = ledger.contract_allocation_ids
+        self.assertEqual(allocation.contract_id, self.contract_a)
+        self.assertEqual(allocation.settlement_id, self.settlement_a)
+        self.assertEqual(allocation.reason_code, "direct_contract")
+        self.assertEqual(ledger.contract_allocation_status, "complete")
+        self.assertEqual(
+            opm.contract_actual_paid_amount_map(self.env, [self.contract_a.id]),
+            {self.contract_a.id: 25.0},
+        )
+
     def test_multi_contract_partial_payment_uses_snapshotted_line_ratio(self):
         request = self._request(
             "Allocation Multi",
@@ -254,7 +271,10 @@ class TestContractPaymentAllocationFact(BusinessTransactionCase):
 
     def test_execution_header_contract_is_not_allocation_authority(self):
         request = self._request(
-            "Allocation Weak Execution", 25.0, contract=self.contract_a, settlement=self.settlement_a
+            "Allocation Weak Execution",
+            25.0,
+            contract=self.contract_a,
+            settlement=self.settlement_a,
         )
         self.env.cr.execute(
             """
@@ -292,7 +312,12 @@ class TestContractPaymentAllocationFact(BusinessTransactionCase):
             "UPDATE payment_request SET contract_id=NULL WHERE id=%s",
             (request.id,),
         )
-        request.invalidate_recordset(["contract_id"])
+        self.env.cr.execute(
+            "UPDATE sc_settlement_order SET contract_id=NULL WHERE id=%s",
+            (self.settlement_a.id,),
+        )
+        request.invalidate_recordset(["contract_id", "settlement_id"])
+        self.settlement_a.invalidate_recordset(["contract_id"])
         ledger = request.sudo()._ensure_payment_ledger(amount=25.0, execution=execution)
         self.assertEqual(ledger.contract_allocation_status, "review_required")
         self.assertEqual(ledger.contract_allocation_ids.allocation_state, "unresolved_global")

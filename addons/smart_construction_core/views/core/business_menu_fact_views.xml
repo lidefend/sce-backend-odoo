@@ -158,6 +158,8 @@
           <field name="source_model"/>
           <field name="source_res_id"/>
           <field name="state"/>
+          <button name="action_open_source" type="object" string="打开来源单据"
+                  invisible="not source_model or not source_res_id"/>
         </tree>
       </field>
     </record>
@@ -168,41 +170,42 @@
       <field name="arch" type="xml">
         <form string="工作台事项">
           <header>
+            <button name="action_open_source" type="object" string="打开来源单据"/>
             <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'"/>
             <button name="action_done" type="object" string="完成" class="btn-primary" invisible="state not in ['draft', 'in_progress']"/>
             <button name="action_cancel" type="object" string="取消" invisible="state in ['done', 'cancel']"/>
-            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state == 'draft'"/>
-            <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel"/>
+            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state in ['draft', 'done']"/>
+            <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,in_progress,done,cancel"/>
           </header>
           <sheet>
             <group>
               <group string="事项">
                 <field name="document_no"/>
-                <field name="name"/>
-                <field name="fact_type"/>
-                <field name="priority"/>
-                <field name="todo_deadline"/>
-                <field name="business_date"/>
+                <field name="name" readonly="state in ['done', 'cancel']"/>
+                <field name="fact_type" readonly="state in ['done', 'cancel']"/>
+                <field name="priority" readonly="state in ['done', 'cancel']"/>
+                <field name="todo_deadline" readonly="state in ['done', 'cancel']"/>
+                <field name="business_date" readonly="state in ['done', 'cancel']"/>
               </group>
               <group string="业务定位">
-                <field name="project_id"/>
-                <field name="partner_id"/>
-                <field name="requester_id"/>
-                <field name="handler_id"/>
+                <field name="project_id" readonly="state in ['done', 'cancel']"/>
+                <field name="partner_id" readonly="state in ['done', 'cancel']"/>
+                <field name="requester_id" readonly="state in ['done', 'cancel']"/>
+                <field name="handler_id" readonly="state in ['done', 'cancel']"/>
               </group>
             </group>
             <group>
               <group string="历史来源" groups="smart_construction_core.group_sc_cap_config_admin">
-                <field name="source_model"/>
-                <field name="source_res_id"/>
+                <field name="source_model" readonly="state in ['done', 'cancel']"/>
+                <field name="source_res_id" readonly="state in ['done', 'cancel']"/>
               </group>
               <group string="控制">
-                <field name="active"/>
+                <field name="active" readonly="state in ['done', 'cancel']"/>
               </group>
             </group>
             <group>
-              <field name="description"/>
-              <field name="result_note"/>
+              <field name="description" readonly="state in ['done', 'cancel']"/>
+              <field name="result_note" readonly="state in ['done', 'cancel']"/>
             </group>
           </sheet>
           <chatter/>

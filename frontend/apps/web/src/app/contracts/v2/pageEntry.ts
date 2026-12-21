@@ -75,6 +75,11 @@ export function normalizeScenePageViewType(value: unknown): string {
   return type === 'list' ? 'tree' : type;
 }
 
+// This hint is for warming code only. The admitted contract selects the view.
+export function resolveSceneRendererWarmHint(query: Record<string, unknown>): string {
+  return hasRecordPageRequest(query) ? 'form' : normalizeScenePageViewType(query.view_mode);
+}
+
 export function resolveScenePageView(
   snapshot: PageContractBootstrap['snapshot'],
   requestedViewType = '',
@@ -122,7 +127,7 @@ export function pageContractQueryHasLegacyIdentity(query: Record<string, unknown
     || (normalizeScenePageViewType(query.view_mode) !== '' && hasRecordPageRequest(query));
 }
 
-function hasRecordPageRequest(query: Record<string, unknown>): boolean {
+export function hasRecordPageRequest(query: Record<string, unknown>): boolean {
   return Boolean(text(query.record_id))
     || ['create', 'edit', 'readonly'].includes(text(query.render_profile));
 }

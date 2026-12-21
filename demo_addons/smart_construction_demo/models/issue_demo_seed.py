@@ -28,10 +28,21 @@ def close_demo_issue(issue, issue_xmlid, rectification_xmlid, rectification_valu
             or recheck_values['result'] != 'passed'):
         raise ValueError('Demo issue inputs must be explicit manual facts')
     prepare_project(issue.env, issue.project_id)
+    issue_seats = {
+        "sc.quality.issue": (
+            "smart_construction_demo.user_sc_quality_user",
+            "smart_construction_demo.user_demo_full",
+        ),
+        "sc.safety.issue": (
+            "smart_construction_demo.user_sc_safety_user",
+            "smart_construction_demo.user_demo_full",
+        ),
+    }
+    author_seat, checker_seat = issue_seats[issue._name]
     author = _demo_action_record(issue.env, issue, 'action_submit',
-                                'smart_construction_demo.user_sc_project_user')
+                                author_seat)
     checker = _demo_action_record(issue.env, issue, 'create',
-                                 'smart_construction_demo.user_sc_project_manager_cap')
+                                 checker_seat)
     if author.state == 'draft':
         author.action_submit()
 

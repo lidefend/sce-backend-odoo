@@ -391,9 +391,9 @@ assert.deepEqual(resolvePrimaryBusinessActionState({
 }), { show: true, disabled: true });
 
 assert.deepEqual(built.map((item) => item.key), [
-  'root-body', 'row-action', 'normalized-root', 'root-header-url',
-  'root-page-submit', 'second-primary', 'root-widget',
-]);
+  'normalized-root', 'second-primary', 'root-header-url', 'root-page-submit',
+  'root-body', 'root-widget', 'row-action',
+], 'equal-tier actions without a priority preserve the declared order');
 for (const [mode, targets] of [
   ['none', []], ['partial', ['scene_projection']], ['full', ['scene_projection', 'workbench_projection']],
 ] as const) {
@@ -456,7 +456,7 @@ assert.equal(
 assert.equal(built.find((item) => item.key === 'root-widget')?.level, 'smart');
 assert.equal(built.find((item) => item.key === 'row-action')?.level, 'body');
 assert.deepEqual(grouped.direct.map((item) => item.key), ['normalized-root', 'native-header']);
-assert.deepEqual(grouped.overflow.map((item) => item.key), ['root-header-url', 'root-page-submit', 'second-primary']);
+assert.deepEqual(grouped.overflow.map((item) => item.key), ['second-primary', 'root-header-url', 'root-page-submit']);
 const presented = presentContractHeaderActions({ direct: grouped.direct, overflow: grouped.overflow, excludedKeys: new Set() });
 assert.deepEqual(presented.direct.map((item) => item.key), ['normalized-root']);
 assert.equal([...presented.direct, ...presented.overflow]

@@ -1,6 +1,6 @@
 import type { FieldDescriptor } from '@sc/schema';
 import { readOnchangeWidgetStatus, type OnchangeWidgetStatus } from '../../../../../packages/schema/src/onchangeWidgetStatus';
-import type { OnchangeLinePatch, OnchangeResponse } from '../../api/onchange';
+import type { OnchangeLinePatch, OnchangeResponse, OnchangeWarning } from '../../api/onchange';
 import {
   fieldType,
   normalizeRelationIds,
@@ -41,7 +41,7 @@ export type NormalizedOnchangeResponse = {
   modifiersPatch: Record<string, Record<string, unknown>>;
   widgetStatus: OnchangeWidgetStatus[];
   linePatches: OnchangeLinePatch[];
-  warnings: Array<{ title?: string; message?: string; reason_code?: string }>;
+  warnings: OnchangeWarning[];
 };
 
 export function normalizeOnchangeResponse(response?: OnchangeResponse | null): NormalizedOnchangeResponse {

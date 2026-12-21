@@ -202,6 +202,9 @@ class TestSettlementFactImmutabilityV1(BusinessTransactionCase):
             (self.initiator, "initiator-submit"),
         ):
             allowed, _line = self._settlement(suffix)
+            allowed.settlement_category_id = self.env.ref(
+                "smart_construction_core.dict_expense_contract_category_material"
+            )
             allowed.with_user(user).action_submit()
             allowed.invalidate_recordset(["state"])
             # The owned synthetic company has no active settlement approval policy.
@@ -211,6 +214,10 @@ class TestSettlementFactImmutabilityV1(BusinessTransactionCase):
                 ("approval_required", "=", True),
             ]))
             self.assertEqual(allowed.state, "approve")
+            generated = self.env["project.cost.ledger"].search([
+                ("source_model", "=", allowed._name), ("source_id", "=", allowed.id),
+            ])
+            self.assertEqual(generated.cost_code_id.code, "MAT")
 
     def test_payment_line_uses_one_canonical_settlement_relation(self):
         settlement, settlement_line = self._settlement("canonical")
@@ -570,6 +577,18 @@ class TestSettlementFactConcurrencyV1(TransactionCase):
             env.flush_all()
             env["sc.settlement.order"].browse(ids["settlement"]).unlink()
             env["construction.contract"].browse(ids["contract"]).unlink()
+            # Settlement approval projects an immutable memorandum cost fact.
+            # This committed fixture owns that synthetic fact and must remove
+            # it before deleting the temporary project.
+            cursor.execute(
+                "DELETE FROM project_cost_ledger WHERE project_id = %s",
+                [ids["project"]],
+            )
+            cursor.execute(
+                "DELETE FROM project_cost_period WHERE project_id = %s",
+                [ids["project"]],
+            )
+            env.invalidate_all(flush=False)
             env["project.project"].browse(ids["project"]).unlink()
             env["res.partner"].browse(ids["partner"]).unlink()
             cursor.commit()

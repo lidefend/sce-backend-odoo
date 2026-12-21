@@ -3,8 +3,11 @@ import json
 from unittest.mock import patch
 
 from odoo import api
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.addons.smart_core.app_config_engine.services.dispatchers.action_dispatcher import (
+    ActionDispatcher,
+)
 from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import (
     PageAssembler,
 )
@@ -404,6 +407,28 @@ class TestRuntimeViewContractFailClosed(TransactionCase):
         )
         self.env.invalidate_all()
         return self.Contract.browse(record.id)
+
+    def test_unreadable_target_denies_before_view_projection(self):
+        user = self.env["res.users"].with_context(
+            no_reset_password=True
+        ).create({
+            "name": "Runtime contract denied view user",
+            "login": "runtime.contract.denied.view",
+            "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
+        })
+        action = self.env.ref(
+            "smart_construction_core.action_sc_material_product_template"
+        )
+        actor = api.Environment(self.env.cr, user.id, {})
+        dispatcher = ActionDispatcher(actor, self.env["ir.model"].sudo().env)
+        with self.assertRaisesRegex(
+            AccessError,
+            "当前用户无权读取该业务对象",
+        ):
+            dispatcher.dispatch({
+                "subject": "action",
+                "action_id": action.id,
+            })
 
     def test_valid_action_subset_is_effective(self):
         record = self.Contract.create({

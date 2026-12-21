@@ -188,12 +188,20 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         )
 
     def test_production_frontend_static_delivery_has_no_orm_scope(self):
-        path = "config/nginx/conf.d/production-candidate.conf"
-        result = ownership.classify_paths([path])
-        self.assertEqual(result.assignments[path], "production_frontend_static_delivery")
-        self.assertEqual(result.category_for(path).tool_checks, ("verify.environment.topology.guard",))
-        self.assertTrue(result.frontend_changed)
-        self.assertFalse(result.backend_runtime_changed)
+        for path in (
+            "config/nginx/conf.d/production-candidate.conf",
+            "scripts/render_nginx_conf.sh",
+        ):
+            result = ownership.classify_paths([path])
+            self.assertEqual(
+                result.assignments[path], "production_frontend_static_delivery"
+            )
+            self.assertEqual(
+                result.category_for(path).tool_checks,
+                ("verify.environment.topology.guard",),
+            )
+            self.assertTrue(result.frontend_changed)
+            self.assertFalse(result.backend_runtime_changed)
 
     def test_known_toolchain_config_paths_have_exact_nonruntime_owners(self):
         probe = "config/frontend/probe_toolchain_registry.json"
@@ -517,12 +525,6 @@ class FiveCiScenarioTest(unittest.TestCase):
         self.assertTrue(backend["required"])
         self.assertIn("verify.ci.workflow.contract", backend["tool_checks"])
         self.assertEqual(backend["scope_status"], "NOT_APPLICABLE")
-        iteration_backend = self.plan("scripts/ci/backend_iteration_lanes.py")
-        self.assertFalse(iteration_backend["required"])
-        self.assertIn(
-            "verify.backend_iteration_lanes.unit",
-            iteration_backend["tool_checks"],
-        )
 
     def test_pure_p4_ci_contract_is_control_plane_not_backend_runtime(self):
         for path in (
@@ -544,7 +546,7 @@ class FiveCiScenarioTest(unittest.TestCase):
                 self.assertEqual(backend["modules"], [])
                 self.assertFalse(backend["required"])
                 self.assertIn(
-                    "verify.backend_iteration_lanes.unit",
+                    "verify.ci.workflow.contract",
                     backend["tool_checks"],
                 )
 

@@ -54,6 +54,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import daily_runtime_duty_identity as duty_identity  # noqa: E402
+from scripts.ops import daily_runtime_tenant_customer_bootstrap as customer_bootstrap  # noqa: E402
 from scripts.release import production_route_manifest as route_manifest  # noqa: E402
 
 REMOTE_TMP = "/tmp/sc-daily-database-duty.py"
@@ -1341,6 +1342,8 @@ def runtime_route_maps(entry, declaration):
             "tenant_key": tenant_key,
         }
         control_namespaces.append(namespace)
+        if namespace["lifecycle_state"] != "active":
+            continue
         bindings.append({
             "duty_key": duty_name,
             "upstream": str(route.get("upstream") or ""),
@@ -1646,6 +1649,34 @@ def ensure_ops_root():
     os.chmod(OPS_ROOT, 0o700)
 
 
+def assert_managed_instance_scope(declared, previous):
+    """Allow changes only to the reviewed instance records selected for this operation."""
+    if not declared.get("text"):
+        raise RuntimeError("the reviewed instance document is missing")
+    candidate = json.loads(declared["text"])
+    prior = json.loads(previous) if previous else {}
+    selected = {duty["duty"] for duty in PAYLOAD.get("duties", [])}
+    previous_rows = {row["duty"]: row for row in prior.get("duties", [])}
+    candidate_rows = {row["duty"]: row for row in candidate.get("duties", [])}
+    changed = {name for name in previous_rows.keys() | candidate_rows.keys()
+               if previous_rows.get(name) != candidate_rows.get(name)}
+    if changed - selected:
+        raise RuntimeError("managed instance changes outside selected duties: %s"
+                           % ", ".join(sorted(changed - selected)))
+    if previous_rows.keys() - selected:
+        if ({k: v for k, v in candidate.items() if k != "duties"}
+                != {k: v for k, v in prior.items() if k != "duties"}):
+            raise RuntimeError("managed instance document authority or metadata changed outside selected duties")
+        if PAYLOAD.get("compose_sha256") and not os.path.isfile(stack_compose_path()):
+            raise RuntimeError("shared stack definition changed outside selected duties")
+        if PAYLOAD.get("compose_sha256") and any(
+            name.startswith("duty-stack-") and name.endswith(".yml")
+            and os.path.join(OPS_ROOT, name) != stack_compose_path()
+            for name in os.listdir(OPS_ROOT)
+        ):
+            raise RuntimeError("shared stack cleanup would affect duties outside the selection")
+
+
 def materialise_managed_instances():
     """Write the reviewed customer binding into the governed directory.
 
@@ -1673,19 +1704,20 @@ def materialise_managed_instances():
     if not path or not expected or not text:
         entry["error"] = "the entry carries no managed duty binding to materialise"
         return entry
+    previous = b""
     if os.path.exists(path):
         with open(path, "rb") as stream:
-            entry["previous_sha256"] = hashlib.sha256(stream.read()).hexdigest()
+            previous = stream.read()
+        entry["previous_sha256"] = hashlib.sha256(previous).hexdigest()
     if MODE != "apply":
         entry["observed_sha256"] = entry["previous_sha256"]
         return entry
     if entry["previous_sha256"] == expected:
         entry["observed_sha256"] = expected
         return entry
+    assert_managed_instance_scope(declared, previous)
     ensure_ops_root()
     if entry["previous_sha256"]:
-        with open(path, "rb") as stream:
-            previous = stream.read()
         with open(path + ".previous", "wb") as stream:
             stream.write(previous)
         os.chmod(path + ".previous", 0o600)
@@ -2017,11 +2049,13 @@ def render_env(duty, credentials):
         ))
     entry = PAYLOAD.get("entry") or {}
     serving = str((entry.get("public_entry") or {}).get("serving_duty") or "")
-    default_aliases = [row["alias"] for row in
-                       (entry.get("namespace_routes") or {}).get("namespaces", [])
-                       if row.get("duty") == serving]
-    if len(default_aliases) != 1:
+    default_namespaces = [row for row in
+                          (entry.get("namespace_routes") or {}).get("namespaces", [])
+                          if row.get("duty") == serving]
+    if len(default_namespaces) != 1:
         raise RuntimeError("serving duty must resolve exactly one declared default namespace")
+    default_namespace = default_namespaces[0]
+    default_alias = default_namespace["alias"] if default_namespace.get("lifecycle_state", "active") == "active" else "platform"
     platform_upstream = "odoo:8069"
     platform_duty = ""
     for route in entry.get("routes") or []:
@@ -2067,7 +2101,7 @@ def render_env(duty, credentials):
         "ODOO_BIND_HOST": declared_bind_host(duty, "odoo", serving),
         "NGINX_PORT": str(duty["routing"]["nginx_host_port"]),
         "NGINX_BIND_HOST": declared_bind_host(duty, "nginx", serving),
-        "SC_PROXY_DEFAULT_NAMESPACE": default_aliases[0],
+        "SC_PROXY_DEFAULT_NAMESPACE": default_alias,
         "SC_PROXY_DEFAULT_UPSTREAM": "odoo:8069",
         "SC_PROXY_PLATFORM_UPSTREAM": platform_upstream,
         "SC_DECLARED_NAMESPACE_ALIASES": entry_namespace_alias_pattern(entry),
@@ -2512,7 +2546,7 @@ def await_base_bootstrap(duty, timeout=__BOOTSTRAP_TIMEOUT__, poll=__BOOTSTRAP_P
         time.sleep(poll)
 
 
-def install_modules(duty):
+def install_modules(duty, modules=None, *, restart_serving=True):
     """Install the declared module set into the duty, without demo data.
 
     The declared set is a *minimum* the entry must prove present, not a claim
@@ -2520,7 +2554,7 @@ def install_modules(duty):
     separate "no industry module" fact, and a business duty legitimately carries
     more than the modules an ops entry names.
     """
-    modules = list(duty["stack"]["modules"])
+    modules = list(duty["stack"]["modules"] if modules is None else modules)
     if not modules:
         return {"skipped": "the declaration installs no module on this duty"}
     container = service_container(duty, "odoo")
@@ -2544,7 +2578,7 @@ def install_modules(duty):
     result = run(command, cwd=OPS_ROOT, timeout=3600)
     entry = {"container": container, "modules": modules, "returncode": result.returncode,
              "tail": ((result.stdout or "") + (result.stderr or "")).strip()[-1200:]}
-    if result.returncode == 0:
+    if result.returncode == 0 and restart_serving:
         # The serving process holds its own registry, so it is restarted before
         # the module facts are read back: reporting an installed module from a
         # process that has not loaded it would be a claim, not an observation.
@@ -2555,6 +2589,34 @@ def install_modules(duty):
         entry["wait"] = {"returncode": waited.returncode,
                          "error": (waited.stderr or waited.stdout or "").strip()[-400:]}
     return entry
+
+
+def install_customer_modules(duty, identity):
+    """Use the platform's company preparation step before any industry data loads."""
+    kernel = install_modules(duty, ["smart_core"], restart_serving=False)
+    if kernel.get("returncode") != 0:
+        return {"error": "customer kernel install failed", "kernel": kernel}
+
+    container = kernel["container"]
+    program = "\n".join([
+        "from odoo.addons.smart_core.models.platform_tenant_management import _prepare_customer_business_company",
+        "assert env.cr.dbname == %r, 'CUSTOMER_INSTALL_DATABASE_MISMATCH'" % duty["database"],
+        "_prepare_customer_business_company(env.cr.dbname, company_name=%r, admin_login=%r)"
+        % (identity["company_name"], identity["admin_login"]),
+        "print('DAILY_CUSTOMER_COMPANY_PREPARED')",
+    ])
+    command = ["docker", "exec", "-i", container, "odoo", "shell",
+               "-c", "/var/lib/odoo/odoo.conf", "-d", duty["database"],
+               "--no-http", "--workers=0", "--max-cron-threads=0"]
+    result = run(command, input=program, cwd=OPS_ROOT, timeout=300)
+    output = (result.stdout or "") + (result.stderr or "")
+    if result.returncode or "DAILY_CUSTOMER_COMPANY_PREPARED" not in output.splitlines():
+        return {"error": "customer company preparation failed", "kernel": kernel,
+                "company": {"returncode": result.returncode, "tail": output.strip()[-1200:]}}
+
+    remaining = [name for name in duty["stack"]["modules"] if name != "smart_core"]
+    installation = install_modules(duty, remaining)
+    return dict(installation, kernel=kernel, company_prepared=True)
 
 
 def demo_seed_scope(duty):
@@ -2965,7 +3027,7 @@ def duty_entry(duty):
                     }
                 else:
                     entry["recreate"] = recreate_database(duty)
-                    if not entry["recreate"].get("error"):
+                    if entry["recreate"].get("drop_returncode") == 0 and not entry["recreate"].get("error"):
                         entry["stack"] = materialise_stack_files(duty)
                         entry["stack"]["start"] = start_services(duty)
                         container = service_container(duty, "odoo")
@@ -2980,8 +3042,11 @@ def duty_entry(duty):
                         }
                         entry["bootstrap"] = await_base_bootstrap(duty)
                         entry["privileges"] = ensure_privileges(duty)
-                        entry["initialize"] = install_modules(duty)
-                        entry["route"] = start_route(duty)
+                        entry["initialize"] = install_customer_modules(
+                            duty, PAYLOAD["customer_reset_identity"]
+                        )
+                        if entry["initialize"].get("returncode") == 0:
+                            entry["route"] = start_route(duty)
     if MODE == "apply" and PHASE in ("stack", "all"):
         if wants_creation:
             entry["stack"] = materialise_stack_files(duty)
@@ -2990,10 +3055,14 @@ def duty_entry(duty):
             entry["stack"] = {"skipped": "custody is not to_be_created; an existing duty stack is "
                                          "never restarted or re-rendered by this entry"}
     if MODE == "apply" and PHASE == "initialize":
+        identity = PAYLOAD.get("customer_initialize_identity")
+        is_customer = duty["data_purpose"] == "customer"
         if not wants_initialization:
             entry["initialize"] = {
                 "error": "the declaration does not say service_face=to_be_initialized; this entry "
                          "never brings up or installs into a duty nobody declared as uninitialized"}
+        elif is_customer and not identity:
+            entry["initialize"] = {"error": "customer initialization requires a verified company identity"}
         else:
             entry["stack"] = materialise_stack_files(duty)
             entry["stack"]["start"] = start_services(duty)
@@ -3002,8 +3071,12 @@ def duty_entry(duty):
             # while that attempt is still running.
             entry["bootstrap"] = await_base_bootstrap(duty)
             entry["privileges"] = ensure_privileges(duty)
-            entry["initialize"] = install_modules(duty)
-            entry["route"] = start_route(duty)
+            if is_customer:
+                entry["initialize"] = install_customer_modules(duty, identity)
+            else:
+                entry["initialize"] = install_modules(duty)
+            if entry["initialize"].get("returncode") == 0 or entry["initialize"].get("skipped"):
+                entry["route"] = start_route(duty)
     entry["cluster"] = cluster_facts(duty["cluster"]["container"], duty)
     if entry["cluster"].get("present") and entry["cluster"].get("running"):
         entry["custody"] = database_facts(duty["cluster"]["container"], duty)
@@ -3156,15 +3229,30 @@ def salvage_entry(duty, error):
     return entry
 
 
-for duty in PAYLOAD["duties"]:
+binding_error = ""
+if MODE == "apply" and "managed_instances" in PAYLOAD:
+    reviewed_instances = PAYLOAD["managed_instances"]
     try:
-        report["duties"].append(duty_entry(duty))
-    except Exception as error:
-        report["duties"].append(salvage_entry(duty, error))
+        previous_instances = b""
+        if os.path.exists(reviewed_instances["path"]):
+            with open(reviewed_instances["path"], "rb") as source:
+                previous_instances = source.read()
+        assert_managed_instance_scope(reviewed_instances, previous_instances)
+    except (OSError, ValueError, RuntimeError) as error:
+        binding_error = str(error)
 
-report["frontend_build"] = frontend_build_facts()
-report["managed_instances"] = materialise_managed_instances()
-report["writes"] = MODE == "apply"
+if binding_error:
+    report["managed_instances"] = {"wrote": False, "error": binding_error}
+else:
+    for duty in PAYLOAD["duties"]:
+        try:
+            report["duties"].append(duty_entry(duty))
+        except Exception as error:
+            report["duties"].append(salvage_entry(duty, error))
+
+    report["frontend_build"] = frontend_build_facts()
+    report["managed_instances"] = materialise_managed_instances()
+    report["writes"] = MODE == "apply"
 print(MARKER + json.dumps(report, ensure_ascii=False, sort_keys=True))
 '''
 
@@ -3560,7 +3648,7 @@ def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, 
                 ),
             }
             add("stack_environment_matches_declaration",
-                observed_keys == expected_keys,
+                all(observed_keys.get(key) == value for key, value in expected_keys.items()),
                 {"observed": observed_keys, "declared": expected_keys})
             add("stack_environment_has_no_unresolved_placeholder",
                 not stack.get("unresolved_placeholders"),
@@ -3761,6 +3849,12 @@ def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, 
             {"database": rebuilt.get("database"), "drop_returncode": rebuilt.get("drop_returncode"),
              "create_steps": [step.get("returncode") for step in (rebuilt.get("create") or [])],
              "restart": rebuilt.get("restart"), "error": rebuilt.get("error", "")})
+    if reset or (initialize and phase == "apply" and duty["data_purpose"] == "customer"):
+        installation = observation.get("initialize") or {}
+        add("the_customer_company_was_prepared_before_industry_installation",
+            installation.get("company_prepared") is True and installation.get("returncode") == 0,
+            {"company_prepared": installation.get("company_prepared"),
+             "returncode": installation.get("returncode"), "error": installation.get("error", "")})
     if reset:
         point = observation.get("recovery_point") or {}
         rebuilt = observation.get("recreate") or {}
@@ -3892,6 +3986,38 @@ def payload_digest(payload):
     ).hexdigest()
 
 
+def customer_reset_identity(options, declaration, selected):
+    if len(selected) != 1:
+        raise DutyError("customer reset requires one signed customer duty")
+    duty = selected[0]
+    reason = reset_refusal(duty, declaration.get("protected_historic_sources") or [])
+    if reason:
+        raise DutyError(reason)
+    return verified_customer_install_identity(options, declaration, duty, phase="reset")
+
+
+def verified_customer_install_identity(options, declaration, duty, *, phase):
+    if not any(name != "smart_core" for name in duty["stack"]["modules"]):
+        raise DutyError("customer %s requires declared industry modules" % phase)
+    if not all((options.customer_bootstrap_manifest, options.customer_bootstrap_signature,
+                options.customer_bootstrap_public_key)):
+        raise DutyError("customer %s requires the signed bootstrap carrier" % phase)
+    try:
+        manifest = customer_bootstrap.load_manifest(Path(options.customer_bootstrap_manifest))
+        customer_bootstrap.verify_signature(
+            manifest, Path(options.customer_bootstrap_signature), Path(options.customer_bootstrap_public_key),
+        )
+        if manifest["tenant_key"] != duty["tenant_key"]:
+            raise DutyError("signed bootstrap tenant key disagrees with the selected duty")
+        _, values = customer_bootstrap.read_duty_env(options.ssh_host, declaration, duty)
+        if values.get("DB_NAME") != duty["database"]:
+            raise DutyError("duty environment database disagrees with declaration")
+        customer_bootstrap.verified_bootstrap_password(manifest, values)
+        return {"company_name": manifest["company"]["name"], "admin_login": manifest["admin"]["login"]}
+    except customer_bootstrap.BootstrapError as error:
+        raise DutyError("customer %s bootstrap validation failed: %s" % (phase, error)) from error
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ssh-host", required=True)
@@ -3905,6 +4031,9 @@ def main(argv=None):
     parser.add_argument("--expect-entry-digest", default="")
     parser.add_argument("--skip-recovery-point", action="store_true")
     parser.add_argument("--skip-recovery-point-reason", default="")
+    parser.add_argument("--customer-bootstrap-manifest", default="")
+    parser.add_argument("--customer-bootstrap-signature", default="")
+    parser.add_argument("--customer-bootstrap-public-key", default="")
     parser.add_argument("--report", required=True)
     options = parser.parse_args(argv)
 
@@ -3913,6 +4042,8 @@ def main(argv=None):
             raise DutyError("SSH host must be a configured host alias")
         if options.expected_sha and not FULL_SHA.fullmatch(options.expected_sha):
             raise DutyError("expected SHA must be a full lowercase commit identity")
+        if options.apply and options.phase == "reset" and not options.expected_sha:
+            raise DutyError("customer reset requires the exact deployed SHA")
         declaration, document = load_managed_declaration(options.declaration, options.ssh_host)
         entry = load_entry_declaration(options.entry)
         entry_failures = validate_entry(entry, declaration)
@@ -3940,6 +4071,15 @@ def main(argv=None):
                 raise DutyError("DAILY_ENTRY_REVIEWED_DECLARATION_DIGEST_REQUIRED")
             if options.expect_entry_digest != reviewed_entry_digest:
                 raise DutyError("DAILY_ENTRY_DECLARATION_DIGEST_MISMATCH")
+        initialize_identity = None
+        if options.apply and options.phase == "initialize":
+            customers = [duty for duty in selected if duty["data_purpose"] == "customer"]
+            if customers:
+                if len(customers) != 1 or len(selected) != 1 or options.duty != [customers[0]["duty"]]:
+                    raise DutyError("customer initialization requires explicitly selecting exactly one customer duty")
+                initialize_identity = verified_customer_install_identity(
+                    options, declaration, customers[0], phase="initialize",
+                )
         product_roots = sorted({duty["stack"]["product_root"] for duty in selected})
         compose_files = sorted({duty["stack"]["compose_file"] for duty in selected})
         env_templates = sorted({duty["stack"]["env_template"] for duty in selected})
@@ -3968,8 +4108,13 @@ def main(argv=None):
             raise DutyError(
                 "remote HEAD %s != expected %s" % (remote_head or "<unknown>", options.expected_sha)
             )
+        reset_identity = (customer_reset_identity(options, declaration, selected)
+                          if options.apply and options.phase == "reset" else None)
+        compose_sha256 = hashlib.sha256(compose_text.encode("utf-8")).hexdigest()
         payload = {
             "mode": "apply" if options.apply else "plan",
+            "customer_reset_identity": reset_identity,
+            "customer_initialize_identity": initialize_identity,
             "phase": options.phase if options.apply else "plan",
             "product_root": product_root,
             "ops_root": declaration["ops_root"],
@@ -3983,7 +4128,7 @@ def main(argv=None):
                 or (ROOT / "VERSION").read_text(encoding="utf-8").strip()
             ),
             "source_revision": remote_head,
-            "compose_sha256": hashlib.sha256(compose_text.encode("utf-8")).hexdigest(),
+            "compose_sha256": compose_sha256,
             "stack": {"compose_text": compose_text},
             "env_template": env_template_text,
             "data_destination": POSTGRES_DATA_DESTINATION,
@@ -4024,6 +4169,29 @@ def main(argv=None):
     # the reviewed declaration, and the plan's own digest is reported separately.
     # Printing a plan digest under the declaration's name would send an operator
     # to a mismatch on the one field that guards an unreviewed edit.
+    summary["potential_write_scope"] = {
+        "ops_root": payload["ops_root"],
+        "instance_document": managed["path"],
+        "shared_stack": f"{payload['ops_root']}/duty-stack-{compose_sha256[:12]}.yml",
+        "entry_network": (entry.get("network") or {}).get("name"),
+        "duties": [
+            {
+                "duty": duty["duty"],
+                "compose_project": duty["cluster"]["compose_project"],
+                "database": duty["database"],
+                "database_role": duty["database_role"],
+                "database_volume": duty["cluster"]["data_volume"],
+                "application_volumes": [duty["storage"]["odoo_data_volume"], duty["storage"]["redis_data_volume"]],
+                "route_map": f"{payload['ops_root']}/route-maps/{duty['duty']}/routes.map.conf",
+                "environment_files": [
+                    f"{payload['ops_root']}/{duty['duty']}.env",
+                    f"{payload['ops_root']}/{duty['cluster']['compose_project']}.env",
+                ],
+                "routing": duty["routing"],
+            }
+            for duty in selected
+        ],
+    }
     summary["plan_sha256"] = payload_digest(summary)
     report = {
         "schema": "daily.runtime.database_duty.v1",

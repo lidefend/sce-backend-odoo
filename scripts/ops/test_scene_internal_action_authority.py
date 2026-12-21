@@ -97,38 +97,40 @@ class TestSceneInternalActionAuthority(unittest.TestCase):
         self.assertEqual(_mod.build_scene_internal_actions(env, scenes), {})
 
 
-class TestReadinessNativeRemediation(unittest.TestCase):
-    def setUp(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('readiness', 'addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py')
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.decorate = module.decorate_remediation
-        self.rule = {'rule_key': 'enterprise.identity', 'remediation_entry': 'profile', 'applicability': True, 'status': 'CONFIGURED'}
-        self.item = {'key': 'native.profile', 'label': 'Native profile', 'remediation_keys': ['profile']}
-
-    def test_uses_native_identity_and_label(self):
-        self.decorate([self.rule], {'groups': [{'items': [self.item]}]})
-        self.assertEqual(self.rule['remediation'], {'kind': 'handling_entry', 'key': 'native.profile', 'label': 'Native profile'})
-
-    def test_no_authorized_entry_has_no_remediation(self):
-        self.decorate([self.rule], None)
-        self.assertIsNone(self.rule['remediation'])
-
-    def test_inapplicable_rule_has_no_remediation(self):
-        self.rule['applicability'] = False
-        self.decorate([self.rule], {'groups': [{'items': [self.item]}]})
-        self.assertIsNone(self.rule['remediation'])
-
-    def test_ambiguous_native_binding_fails_closed(self):
-        with self.assertRaisesRegex(ValueError, 'READINESS_REMEDIATION_AMBIGUOUS'):
-            self.decorate([self.rule], {'groups': [{'items': [self.item, self.item]}]})
-
-
 class TestNativeHandlingProjection(unittest.TestCase):
     def setUp(self):
         import importlib.util
+        import sys
+        from pathlib import Path
         from xml.etree import ElementTree as etree
+
+        root = Path(__file__).resolve().parents[2]
+        for package_name in (
+            "odoo",
+            "odoo.addons",
+            "odoo.addons.smart_core",
+            "odoo.addons.smart_core.core",
+            "odoo.addons.smart_core.delivery",
+        ):
+            package = sys.modules.setdefault(package_name, types.ModuleType(package_name))
+            package.__path__ = []
+        for module_name, relative_path in (
+            (
+                "odoo.addons.smart_core.core.navigation_entry_target",
+                "addons/smart_core/core/navigation_entry_target.py",
+            ),
+            (
+                "odoo.addons.smart_core.delivery.scene_identity",
+                "addons/smart_core/delivery/scene_identity.py",
+            ),
+        ):
+            dependency_spec = importlib.util.spec_from_file_location(
+                module_name,
+                root / relative_path,
+            )
+            dependency = importlib.util.module_from_spec(dependency_spec)
+            sys.modules[module_name] = dependency
+            dependency_spec.loader.exec_module(dependency)
         spec = importlib.util.spec_from_file_location(
             "native_handling_entry_catalog", "addons/smart_core/core/native_handling_entry_catalog.py")
         module = importlib.util.module_from_spec(spec)
@@ -139,7 +141,8 @@ class TestNativeHandlingProjection(unittest.TestCase):
         self.denied_models = set()
         self.action = types.SimpleNamespace(
             _name="ir.actions.act_window", id=7, res_model="res.company", name="Company",
-            groups_id={"test.config"}, get_external_id=lambda: {7: "test.action"})
+            view_mode="form", groups_id={"test.config"},
+            get_external_id=lambda: {7: "test.action"})
         self.view = types.SimpleNamespace(
             _name="ir.ui.view", active=True, type="form", model="res.company", groups_id={"test.config"},
             _get_combined_arch=lambda: self.arch)
@@ -164,7 +167,19 @@ class TestNativeHandlingProjection(unittest.TestCase):
         self.assertEqual(catalog["item_count"], 1)
         item = catalog["groups"][0]["items"][0]
         self.assertEqual(item["label"], "Updated native label")
-        self.assertEqual(item["target"], {"type": "action", "action_xmlid": "test.action"})
+        self.assertEqual(item["target"]["type"], "action")
+        self.assertEqual(item["target"]["action_xmlid"], "test.action")
+        self.assertEqual(item["target"]["action_id"], 7)
+        self.assertEqual(item["target"]["model"], "res.company")
+        self.assertEqual(item["target"]["view_modes"], ["form"])
+        self.assertEqual(
+            item["target"]["scene_key"],
+            "entry.test.action",
+        )
+        self.assertEqual(
+            item["target"]["entry_target"]["type"],
+            "scene",
+        )
         self.assertEqual(item["model"], self.action.res_model)
 
     def test_denied_view_acl_does_not_read_metadata_or_break_startup(self):

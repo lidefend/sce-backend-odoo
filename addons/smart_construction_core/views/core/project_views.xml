@@ -3,6 +3,8 @@
         <field name="name">项目预算</field>
         <field name="res_model">project.budget</field>
         <field name="view_mode">tree,form,graph</field>
+        <field name="context">{'active_test': False}</field>
+        <field name="domain">context.get('default_project_id') and [('project_id', '=', context.get('default_project_id'))] or []</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_cost_user')), (4, ref('smart_construction_core.group_sc_cap_cost_manager'))]" />
     </record>
     <record id="action_project_cost_ledger_quick" model="ir.actions.act_window">
@@ -113,7 +115,7 @@
                     </button>
                     <button name="action_open_wbs" string="执行结构" type="object" class="oe_stat_button" groups="smart_construction_core.group_sc_cap_project_read" />
                     <button name="action_open_boq_import" string="工程量清单" type="object" class="oe_stat_button" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
-                    <button name="%(smart_construction_core.action_project_budget_quick)d" string="预算/成本" type="action" class="oe_stat_button" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" context="{'default_project_id': id, 'search_default_project_id': id}" />
+                    <button name="%(smart_construction_core.action_project_budget_quick)d" string="项目预算" type="action" class="oe_stat_button" groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" context="{'default_project_id': id, 'search_default_project_id': id}" />
                     <button name="%(smart_construction_core.action_project_contract_overview)d" string="合同" type="action" class="oe_stat_button" groups="smart_construction_core.group_sc_cap_contract_user,smart_construction_core.group_sc_cap_contract_manager" context="{'search_default_project_id': [id], 'default_project_id': id}" />
                     <button name="%(smart_construction_core.action_project_material_plan)d" string="物资/采购" type="action" class="oe_stat_button" groups="smart_construction_core.group_sc_cap_material_user,smart_construction_core.group_sc_cap_material_manager" context="{'search_default_project_id': [id], 'default_project_id': id}" />
                     <button name="%(smart_construction_core.action_sc_finance_dashboard)d" string="结算/财务" type="action" class="oe_stat_button" groups="smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" context="{'search_default_project_id': [id], 'default_project_id': id}" />
@@ -143,7 +145,7 @@
                         <field name="source_created_at" readonly="1" />
                     </group>
                     <group col="4" string="成本与进度" groups="smart_construction_core.group_sc_cap_cost_read">
-                        <field name="budget_active_id" readonly="1" options="{'no_create': True}" />
+                        <field name="budget_active_ids" widget="many2many_tags" readonly="1" />
                         <field name="budget_active_cost_target" readonly="1" />
                         <field name="budget_active_revenue_target" readonly="1" />
                         <field name="cost_ledger_amount_actual" readonly="1" />
@@ -444,7 +446,7 @@
         </field>
     </record>
 
-    <!-- 项目看板只负责汇总、查看与跳转；独立业务对象在各自办理入口维护。 -->
+    <!-- 保留驾驶舱视图的既有 XML ID。记录编辑能力由运行时权限投影。 -->
     <record id="view_project_dashboard_readonly_form" model="ir.ui.view">
         <field name="name">project.project.form.sc.dashboard.readonly</field>
         <field name="model">project.project</field>
@@ -452,14 +454,8 @@
         <field name="priority">110</field>
         <field name="arch" type="xml">
             <xpath expr="//form" position="attributes">
-                <!-- Capability must not be owned by a view arch. This extension
-                     used to deny create/edit/delete/duplicate for the entire
-                     project form composition, which let a presentation view
-                     decide the capability of every project entry. It stays a
-                     registered extension (module upgrades never delete view
-                     records) but only restates the neutral default so any
-                     legacy denial is overwritten; the dashboard declares its
-                     read-only intent on the action entry instead. -->
+                <!-- Keep the inherited form neutral on installed databases.
+                     The effective permissions determine record editability. -->
                 <attribute name="create">1</attribute>
                 <attribute name="edit">1</attribute>
                 <attribute name="delete">1</attribute>

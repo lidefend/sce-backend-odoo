@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project one active customer namespace into its declared daily tenant."""
+"""Bind a registered customer namespace into its declared daily tenant."""
 
 from __future__ import annotations
 
@@ -62,17 +62,21 @@ def resolve_duty(declaration: dict, duty_name: str) -> dict:
 
 
 def selected_namespace(projection: dict, duty: dict) -> dict:
-    active = projection_entry.validate_projection(
+    projected = projection_entry.projection_rows(
         projection,
         str(projection.get("environment_id") or ""),
     )
     duty_name = str(duty.get("duty") or "")
-    rows = [row for row in active if row.get("duty_key") == duty_name]
+    rows = [row for row in projected if row.get("duty_key") == duty_name]
     if len(rows) != 1:
         raise TenantNamespaceProjectionError(
-            "customer duty must have exactly one active namespace: %s" % duty_name
+            "customer duty must have exactly one namespace: %s" % duty_name
         )
     namespace = rows[0]
+    if namespace.get("lifecycle_state") not in ("declared", "provisioned", "active"):
+        raise TenantNamespaceProjectionError(
+            "customer namespace is outside the opening and active lifecycle: %s" % duty_name
+        )
     expected_tenant = str(duty.get("tenant_key") or "")
     if namespace.get("tenant_key") != expected_tenant:
         raise TenantNamespaceProjectionError("namespace tenant key disagrees with duty")
@@ -167,6 +171,13 @@ if operation == "apply":
     }
     namespace = rows or by_database
     if namespace:
+        previous_stages = {
+            "declared": {"declared"},
+            "provisioned": {"declared", "provisioned"},
+        }
+        permitted = previous_stages.get(expected["lifecycle_state"])
+        if permitted is not None and namespace.lifecycle_state not in permitted:
+            fail("TPNP_STALE_PREOPENING_PROJECTION")
         immutable = {
             "namespace_id": namespace.namespace_id,
             "database_name": namespace.database_name,

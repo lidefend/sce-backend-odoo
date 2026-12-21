@@ -769,6 +769,15 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: intent_runtime_first_batch
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:local.test.test :: intent_runtime_first_batch/smart_construction_core:TestIntentRuntimeFirstBatch'
+  reason: The existing disposable ORM lane selects the class or affected methods explicitly.
+    This entry does not expand the scheduled or pull request test matrix.
+  review_by: '2026-12-31'
 - group: intent_surface_coverage_gate
   kind: odoo_tag
   status: unwired
@@ -895,6 +904,7 @@ entries:
   owner: platform-team
   dispose: class-selected
   gate: 'python3:scripts/ci/contract_mechanism_impact.py --field-test :: /smart_core:TestNativeModelFieldProjectionEvidence'
+  review_by: '2026-12-31'
   reason: Selected only for a proven changed native field declaration scope. The
     test installs the owning module, reconciles the installed field with the changed
     declaration and verifies the production Contract V2 descriptor projection.
@@ -2011,11 +2021,12 @@ entries:
 
 - group: configuration_fact_validity
   kind: odoo_tag
-  status: gated
+  status: on-demand
   owner: platform-ci
   dispose: class-selected
-  gate: 'make:verify.configuration.fact_validity.orm :: configuration_fact_validity'
-  reason: Native configuration validity on its installed owner; contract mechanism regressions remain separately selected.
+  gate: 'python3:scripts/ci/contract_mechanism_impact.py --configuration-test :: TestConfigurationFactValidity'
+  review_by: '2026-12-31'
+  reason: Explicit scoped diagnostic; ordinary product iterations execute the same installed-fact reconciliation inside the sole product-fact closure method.
 
 - group: scripts/ci/test_contract_mechanism_impact.py
   kind: ci_unit_script

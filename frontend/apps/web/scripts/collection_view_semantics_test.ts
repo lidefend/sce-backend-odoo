@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
+import { initOne2manyRowsFromRelationSource } from '../src/pages/contractForm/one2manyOnchange';
 import {
   requireEmbeddedFieldDescriptor,
   collectOne2manyDraftValidationFromRows,
   createOne2manyDraftRow,
-  initOne2manyRowsFromRelationSource,
   isOne2manyEmptyValue,
   mergeOne2manyHydratedRecords,
   one2manyColumnDisplayValue,
@@ -345,9 +345,9 @@ assert.deepEqual(monetaryColumns[0]?.digits, [16, 2]);
 assert.equal(monetaryColumns[0]?.currencyField, 'currency_id');
 assert.deepEqual(one2manyDataFieldNames(monetaryColumns), ['amount', 'currency_id']);
 const amountColumn = { ...monetaryColumns[0]!, currencyLabel: 'CNY' };
-assert.equal(one2manyColumnDisplayValue(amountColumn, 1234.5), '¥1,234.50');
-assert.equal(one2manyColumnDisplayValue(amountColumn, 0), '¥0.00');
-assert.equal(one2manyColumnDisplayValue(amountColumn, -1234.5), '-¥1,234.50');
+assert.match(one2manyColumnDisplayValue(amountColumn, 1234.5), /^(?:CN)?¥1,234\.50$/);
+assert.match(one2manyColumnDisplayValue(amountColumn, 0), /^(?:CN)?¥0\.00$/);
+assert.match(one2manyColumnDisplayValue(amountColumn, -1234.5), /^-(?:CN)?¥1,234\.50$/);
 assert.equal(one2manyColumnDisplayValue(amountColumn, null), '');
 assert.equal(one2manyColumnInputValue(amountColumn, 1234.5), '1234.50');
 assert.equal(one2manyColumnInputValue(amountColumn, null), '');

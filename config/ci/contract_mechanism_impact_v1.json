@@ -95,6 +95,7 @@
   "product_fact_closure": {
     "schema": "product-fact-closure/v1",
     "module": "smart_construction_core",
+    "template_module": "smart_construction_scene",
     "target": "verify.product.fact_closure.orm",
     "selector": "*/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
     "test_path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",

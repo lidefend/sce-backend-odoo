@@ -5,6 +5,8 @@
 历史模型门面 project.budget.line 已移动至 budget_compat.py，
 避免 cost_domain.py 里同时承担“领域服务 + 历史模型门面”的职责。
 """
+import re
+
 from psycopg2.extras import execute_values
 
 from odoo import _, api, fields, models
@@ -104,19 +106,143 @@ class ProjectBudget(models.Model):
         )
     ]
 
+    def init(self):
+        # Preserve the latest dated version of each category from legacy data.
+        self.env.cr.execute("""
+            WITH ranked AS (
+                SELECT id, row_number() OVER (
+                    PARTITION BY project_id, COALESCE(target_type, 'investment'), budget_kind
+                    ORDER BY version_date DESC NULLS LAST, id DESC
+                ) AS position
+                FROM project_budget
+                WHERE is_active
+            )
+            UPDATE project_budget b SET is_active = FALSE
+            FROM ranked
+            WHERE b.id = ranked.id AND ranked.position > 1
+        """)
+        self.env.cr.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS project_budget_one_active_target_kind
+            ON project_budget(project_id, COALESCE(target_type, 'investment'), budget_kind) WHERE is_active
+        """)
+        self.env.cr.execute("""
+            CREATE OR REPLACE VIEW project_budget_reporting_version AS
+            WITH candidates AS (
+                SELECT id, project_id, currency_id, budget_kind,
+                       CASE WHEN target_type = 'drawing_budget' THEN 1 ELSE 2 END AS target_priority
+                FROM project_budget
+                WHERE is_active AND COALESCE(target_type, 'investment') IN ('drawing_budget', 'investment')
+            ), qualified AS (
+                SELECT id, budget_kind, target_priority,
+                       MIN(target_priority) OVER (PARTITION BY project_id, currency_id) AS preferred_target,
+                       BOOL_OR(budget_kind = 'general') OVER (
+                           PARTITION BY project_id, currency_id, target_priority
+                       ) AS has_general
+                FROM candidates
+            )
+            SELECT id FROM qualified
+            WHERE target_priority = preferred_target
+              AND (budget_kind = 'general' OR NOT has_general)
+        """)
+
+    @api.model
+    def default_get(self, names):
+        defaults = super().default_get(names)
+        if "is_active" in names and "default_is_active" not in self.env.context:
+            defaults["is_active"] = False
+        return defaults
+
+    def _lock_budget_projects(self, project_ids):
+        project_ids = sorted(set(project_ids) - {False, None})
+        if project_ids:
+            self.env.cr.execute("""
+                SELECT id FROM project_project WHERE id IN %s
+                ORDER BY id FOR NO KEY UPDATE
+            """, (tuple(project_ids),))
+
+    def _deactivate_current_version(self, project_id, target_type, budget_kind):
+        target_domain = ([("target_type", "in", [False, "investment"])]
+                         if target_type == "investment" else [("target_type", "=", target_type)])
+        siblings = self.with_context(active_test=False).search(target_domain + [
+            ("project_id", "=", project_id), ("budget_kind", "=", budget_kind),
+            ("is_active", "=", True), ("id", "not in", self.ids),
+        ])
+        if siblings:
+            super(ProjectBudget, siblings).write({"is_active": False})
+            siblings.flush_recordset(["is_active"])
+
+    def _reporting_versions(self):
+        """Select the same accessible versions used by the SQL reports."""
+        if not self:
+            return self
+        self.flush_model(["project_id", "target_type", "budget_kind", "currency_id", "is_active"])
+        self.env.cr.execute("""
+            SELECT id FROM project_budget_reporting_version WHERE id IN %s
+        """, (tuple(self.ids),))
+        effective_ids = {row[0] for row in self.env.cr.fetchall()}
+        return self.filtered(lambda budget: budget.id in effective_ids)
+
     @api.model_create_multi
     def create(self, vals_list):
-        """在创建预算时自动填充版本号。"""
-        for vals in vals_list:
+        defaults = self.default_get(["project_id", "target_type", "budget_kind"])
+        values = [dict(defaults, **vals) for vals in vals_list]
+        project_ids = {vals.get("project_id") for vals in values}
+        self._lock_budget_projects(project_ids)
+        existing_versions = {}
+        occupied = set()
+        new_active = set()
+        existing = self.with_context(active_test=False).search([("project_id", "in", list(project_ids - {False, None}))])
+        for budget in existing:
+            existing_versions.setdefault(budget.project_id.id, set()).add(budget.version)
+            occupied.add((budget.project_id.id, budget.target_type or "investment", budget.budget_kind))
+        for vals in values:
             project_id = vals.get("project_id")
+            category = (project_id, vals.get("target_type") or "investment", vals.get("budget_kind") or "general")
+            versions = existing_versions.setdefault(project_id, set())
             if project_id and not vals.get("version"):
-                vals["version"] = self._generate_version_label(project_id)
-        return super().create(vals_list)
+                number = max(
+                    (int(version[1:]) for version in versions
+                     if version and re.fullmatch(r"V[0-9]+", version)),
+                    default=0,
+                )
+                vals["version"] = f"V{number + 1:03d}"
+            versions.add(vals.get("version"))
+            active_default = category not in occupied
+            vals.setdefault("is_active", self.env.context.get("default_is_active", active_default))
+            occupied.add(category)
+            if vals["is_active"]:
+                if category in new_active:
+                    raise ValidationError(_("同一项目、目标类型和预算分类只能启用一个版本。"))
+                new_active.add(category)
+        for category in sorted(new_active):
+            self._deactivate_current_version(*category)
+        return super().create(values)
 
-    def _generate_version_label(self, project_id):
-        """返回形如 V001 的连续版本号。"""
-        count = self.search_count([("project_id", "=", project_id)])
-        return f"V{count + 1:03d}"
+    def write(self, vals):
+        if not {"is_active", "project_id", "target_type", "budget_kind"}.intersection(vals):
+            return super().write(vals)
+        self.check_access_rights("write")
+        self.check_access_rule("write")
+        project_ids = set(self.mapped("project_id").ids)
+        if vals.get("project_id"):
+            project_ids.add(vals["project_id"])
+        self._lock_budget_projects(project_ids)
+        active_categories = set()
+        for budget in self:
+            if vals.get("is_active", budget.is_active):
+                category = (
+                    vals.get("project_id", budget.project_id.id),
+                    vals.get("target_type", budget.target_type) or "investment",
+                    vals.get("budget_kind", budget.budget_kind),
+                )
+                if category in active_categories:
+                    raise ValidationError(_("同一项目、目标类型和预算分类只能启用一个版本。"))
+                active_categories.add(category)
+        for category in sorted(active_categories):
+            self._deactivate_current_version(*category)
+        result = super().write(vals)
+        self.flush_recordset(["project_id", "target_type", "budget_kind", "is_active"])
+        return result
 
     @api.depends("amount_revenue_target", "amount_cost_target")
     def _compute_margin(self):
@@ -129,19 +255,7 @@ class ProjectBudget(models.Model):
             rec.margin_rate_target = revenue and (margin / revenue) * 100.0 or 0.0
 
     def action_set_active(self):
-        """Mark current budget as active and archive siblings."""
-        for budget in self:
-            if budget.is_active:
-                continue
-            others = self.search(
-                [
-                    ("project_id", "=", budget.project_id.id),
-                    ("is_active", "=", True),
-                    ("id", "!=", budget.id),
-                ]
-            )
-            others.write({"is_active": False})
-            budget.is_active = True
+        self.write({"is_active": True})
         return True
 
     def action_archive_version(self):
@@ -150,26 +264,37 @@ class ProjectBudget(models.Model):
         return True
 
     def action_copy_version(self):
-        """Duplicate budget; copy_allocations=False drops BoQ→科目映射."""
+        """Copy the budget and its BOQ, optionally carrying active allocations."""
         self.ensure_one()
-        copy_vals = {
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        copy_allocations = self.env.context.get("copy_allocations", True)
+        lines = []
+        for line in self.line_ids:
+            line_values = line.copy_data()[0]
+            line_values["alloc_ids"] = [
+                fields.Command.create(allocation.copy_data()[0])
+                for allocation in line.alloc_ids.filtered("active")
+            ] if copy_allocations else []
+            lines.append(fields.Command.create(line_values))
+        new_budget = self.copy({
             "name": f"{self.name} - 复制",
-            "version": self._generate_version_label(self.project_id.id),
             "is_active": False,
             "version_date": fields.Date.context_today(self),
             "origin_budget_id": self.id,
-        }
-        new_budget = self.copy(copy_vals)
-        if not self.env.context.get("copy_allocations", True):
-            new_budget.line_ids.mapped("alloc_ids").unlink()
+            "line_ids": lines,
+        })
         return {
             "type": "ir.actions.act_window",
             "res_model": "project.budget",
             "res_id": new_budget.id,
             "view_mode": "form",
             "target": "current",
-            "context": {"default_project_id": new_budget.project_id.id},
+            "context": {"default_project_id": new_budget.project_id.id, "active_test": False},
         }
+
+    def action_copy_version_without_allocations(self):
+        return self.with_context(copy_allocations=False).action_copy_version()
 
 
 class ProjectBudgetBoqLine(models.Model):
@@ -529,6 +654,7 @@ class ProjectCostLedger(models.Model):
         "sc.material.outbound": ("consumption", "operational_actual"),
         "sc.equipment.usage": ("consumption", "operational_actual"),
         "sc.material.settlement": ("settlement", "memorandum"),
+        "sc.settlement.order": ("settlement", "memorandum"),
         "account.move.line": ("accounting_actual", "financial_actual"),
     }
 
@@ -860,7 +986,7 @@ class ProjectCostLedger(models.Model):
         self._lock_generated_source_headers((identity[0], identity[1]) for identity in identities)
         normalized = self._normalize_generated_values(vals_list)
         identity_set = set(identities)
-        periods = self.env["project.cost.period"].browse(
+        periods = self.env["project.cost.period"].sudo().browse(
             sorted({vals["period_id"] for vals in normalized})
         )
         self._lock_cost_periods(periods)
@@ -931,7 +1057,7 @@ class ProjectCostLedger(models.Model):
             project = self.env["project.project"].browse(
                 vals.get("project_id") or row.project_id.id
             )
-            period = self.env["project.cost.period"].browse(
+            period = self.env["project.cost.period"].sudo().browse(
                 vals.get("period_id") or row.period_id.id
             )
             wbs = self.env["construction.work.breakdown"].browse(

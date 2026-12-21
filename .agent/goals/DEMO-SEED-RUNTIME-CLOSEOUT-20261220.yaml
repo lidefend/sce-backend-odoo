@@ -1,0 +1,35 @@
+schema_version: 1
+goal:
+  id: DEMO-SEED-RUNTIME-CLOSEOUT-20261220
+  title: Close Demo seed field-group scope defects found by the real rebuild
+  status: active
+  kind: governed_delivery
+  baseline_sha: 634b8f5af4e464572436ed7c33549332816793c6
+  formal_product_layer: P1
+  layer_target: smart_construction_demo profile execution seats and restricted-field writes
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo sample
+  why_here: The runtime failures are in Demo composite seats and the Demo profile writer.
+  why_not_elsewhere: Product field groups are intentional; Demo authors must hold the matching read capability or delegate the write to the owning operator.
+  blast_radius:
+    - Demo project, contract, cost and payment-request composite seats
+    - Demo settlement purchase-order association write
+    - Demo dictionary read capability for operational seats
+    - offline Demo field-scope regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-SEED-RUNTIME-CLOSEOUT-20261220.yaml
+    - .agent/runs/DEMO-SEED-RUNTIME-CLOSEOUT-20261220/run.json
+    - demo_addons/smart_construction_demo/data/demo/role_matrix_demo_users.xml
+    - demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml
+    - demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py
+    - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
+    - docs/ops/iterations/demo_seed_chain_closeout_20261220.md
+  exclusions:
+    - product field groups, ACL, record rules, models and contracts
+    - frontend and deployment tooling
+  verification:
+    - verify.demo.lifecycle.unit
+    - exact-head required PR checks
+    - post-merge daily demo_full rebuild
+  rollback: Revert the Demo seats and writer delegation; no product authorization rule changes.

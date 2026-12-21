@@ -97,6 +97,9 @@
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <button name="action_done" type="object" string="完成" invisible="state not in ['approve']"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
+                        <button name="action_sync_cost_ledger" type="object" string="同步成本归集" class="btn-secondary"
+                                invisible="settlement_type != 'out' or state not in ['approve', 'done']"
+                                groups="smart_construction_core.group_sc_cap_settlement_manager,smart_construction_core.group_sc_cap_cost_manager"/>
                         <button name="action_cancel" type="object" string="取消" invisible="state in ['done','cancel']"
                                 groups="smart_construction_core.group_sc_cap_settlement_manager"/>
                         <field name="validation_status" invisible="1"/>
@@ -106,7 +109,7 @@
                     <sheet>
                         <field name="currency_id" required="1" invisible="1"/>
                         <field name="settlement_stage" invisible="1"/>
-                        <field name="compliance_state" invisible="1" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_material_read,smart_construction_core.group_sc_cap_project_manager"/>
+                        <field name="compliance_state" invisible="1" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_project_manager"/>
                         <group name="sc_settlement_business_object" string="项目与合同相对方" col="4"
                                data-sc-anchor="settlement-business-object"
                                data-sc-form-structure-group="business_object">
@@ -219,11 +222,11 @@
                         <group name="sc_settlement_execution" string="执行与匹配" col="4" invisible="not id"
                                data-sc-anchor="settlement-execution" data-sc-form-structure-group="execution"
                                data-sc-collapsible="1" data-sc-collapsed-by-default="1">
-                            <field name="compliance_message" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_material_read,smart_construction_core.group_sc_cap_project_manager" nolabel="1" readonly="1" class="text-danger"
+                            <field name="compliance_message" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_project_manager" nolabel="1" readonly="1" class="text-danger"
                                    modifiers="{'invisible': [['compliance_state', '!=', 'block']]}"/>
-                            <field name="compliance_message" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_material_read,smart_construction_core.group_sc_cap_project_manager" nolabel="1" readonly="1" class="text-warning"
+                            <field name="compliance_message" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_project_manager" nolabel="1" readonly="1" class="text-warning"
                                    modifiers="{'invisible': [['compliance_state', '!=', 'warn']]}"/>
-                            <field name="compliance_message" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_material_read,smart_construction_core.group_sc_cap_project_manager" nolabel="1" readonly="1"
+                            <field name="compliance_message" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_executive_approver,smart_construction_core.group_sc_cap_project_manager" nolabel="1" readonly="1"
                                    modifiers="{'invisible': [['compliance_state', '!=', 'ok']]}"/>
                             <field name="requested_fund_amount" readonly="state in ['approve', 'done', 'cancel']"/>
                             <field name="amount_paid" readonly="1"/>

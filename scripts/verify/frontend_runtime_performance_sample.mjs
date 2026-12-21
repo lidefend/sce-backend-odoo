@@ -1,6 +1,37 @@
 // P4 measurement only. Never persist request parameters or response payloads.
 import os from 'node:os';
 import fs from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+
+// Check every control in the same poll so a transiently visible control
+// cannot latch readiness. The deadline also covers a stalled driver request.
+export async function measureShortVisibilityWait(locators, startedAt, timeoutMs) {
+  const deadline = startedAt + timeoutMs;
+  let timer;
+  const expires = new Promise(resolve => {
+    timer = setTimeout(() => resolve(null), Math.max(0, deadline - performance.now()));
+  });
+  try {
+    while (performance.now() < deadline) {
+      const visible = await Promise.race([
+        Promise.all(locators.map(locator => locator.isVisible())),
+        expires,
+      ]);
+      if (visible === null) break;
+      const now = performance.now();
+      if (visible.every(Boolean) && now <= deadline) {
+        return { status: 'visible', wait_ms: Math.round(now - startedAt) };
+      }
+      if (now < deadline) await delay(Math.min(40, deadline - now));
+    }
+    return { status: 'timeout', wait_ms: null };
+  } catch {
+    // A strict locator or detached-page failure is never treated as ready.
+    return { status: 'unavailable', wait_ms: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Observations, not budget normalization. Missing host facts stay unavailable.
 export function runnerSnapshot({ system = os, readFile = fs.readFileSync } = {}) {

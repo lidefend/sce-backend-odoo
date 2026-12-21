@@ -380,7 +380,8 @@ function idempotentIntentKey(path: string, options: RequestInit, headers: Header
     };
     const intent = String(payload.intent || '').trim();
     const op = String(payload.params?.op || '').trim();
-    const idempotent = intent === 'ui.contract.v2'
+    // An initialized create response carries a unique draft's dynamic facts.
+    const idempotent = (intent === 'ui.contract.v2' && payload.params?.create_initialization !== true)
       || intent === 'user.view.preference.get'
       || intent === 'chatter.timeline'
       || (intent === 'api.data' && ['read', 'list', 'search'].includes(op));

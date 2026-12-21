@@ -7,6 +7,7 @@ import { classifyRouteFailure, routeFailureRedirect } from '../src/app/routeFail
 import { parseIntentEnvelope } from '../src/api/envelope';
 import {
   buildRouteAuthorityValidationParams,
+  findAuthorizedActionByXmlid,
   findRouteAuthority,
   normalizeRouteAuthorityContract,
   routeAuthorityContextAllowed,
@@ -56,6 +57,12 @@ const raw = {
 
 const contract = normalizeRouteAuthorityContract(raw);
 assert.ok(contract);
+assert.equal(
+  findAuthorizedActionByXmlid(contract, 'x.user_management', 3)?.action_id,
+  51,
+);
+assert.equal(findAuthorizedActionByXmlid(contract, 'x.user_management', 2), null);
+assert.equal(findAuthorizedActionByXmlid(contract, 'x.denied', 3), null);
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, contract_version: 'route_authority.v1' }));
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, schema_version: '1.0.0' }));
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, source: 'test' }));
@@ -336,7 +343,7 @@ console.log('[route_failure_classification] PASS transport/auth/scope separation
 console.log('[route-authority-guard] PASS');
 
 // Dedicated configuration routes must retain the same authority gate on every entry.
-import { resolveAuthorizedConfigurationRoute, resolveActionWebRoute } from '../src/services/actionRoutePolicy';
+import { isAuthorizedSceneSurfaceRoute, resolveAuthorizedConfigurationRoute, resolveActionWebRoute } from '../src/services/actionRoutePolicy';
 const configAuthority = {
   action_id: 737,
   menu_id: 431,
@@ -370,7 +377,7 @@ assertGap(() => resolveActionWebRoute({ ...configAuthority, entry_target: { type
 assertGap(() => resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'unknown_surface', route: '/admin/unknown' } }));
 assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'menu_config', route: '/admin/menu-config' } }), '/admin/menu-config');
 assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'system_parameters', route: '/admin/system-parameters' } }), '/admin/system-parameters');
-assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'enterprise_initialization', route: '/s/enterprise.setup' } }), '/s/enterprise.setup');
+assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'enterprise_initialization', route: '/admin/enterprise-initialization' } }), '/admin/enterprise-initialization');
 console.log('[configuration_entry_routing] PASS cases=10');
 
 import { buildLowCodeReturnQuery } from '../src/pages/contractForm/formConfigHelpers';
@@ -440,6 +447,15 @@ assert.equal(declaredTargetContract.role_home_actions[0].menu_id, 1004);
 assert.equal(declaredTargetContract.role_home_actions[0].action_id, 0);
 assert.equal(declaredTargetContract.role_home_actions[0].scene_key, 'workspace.home');
 assert.equal(declaredTargetContract.role_home_actions[0].route, '/s/workspace.home');
+const roleHome = declaredTargetContract.role_home_actions[0];
+const homeSurface = { path: '/s/workspace.home', meta: { sceneKey: 'workspace.home' } };
+assert.equal(isAuthorizedSceneSurfaceRoute(roleHome, homeSurface), true);
+assert.equal(isAuthorizedSceneSurfaceRoute(roleHome, { ...homeSurface, meta: {} }), false);
+assert.equal(isAuthorizedSceneSurfaceRoute(roleHome, { ...homeSurface, path: '/s/my_work.workspace' }), false);
+const actionBackedHome = { ...roleHome, action_id: 679 };
+assert.equal(isAuthorizedSceneSurfaceRoute(actionBackedHome, homeSurface), true);
+assert.equal(isAuthorizedSceneSurfaceRoute(actionBackedHome, { ...homeSurface, meta: {} }), false);
+assert.equal(isAuthorizedSceneSurfaceRoute(actionBackedHome, { ...homeSurface, path: '/s/my_work.workspace' }), false);
 
 // An actionless role-home row without any declared target stays rejected, so the
 // admission cannot be widened into "any menu id is authorized".

@@ -5,7 +5,14 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.verify.capability_maturity_evidence import ACCEPTANCE_CONTRACTS, ROOT, gate, verify_bundle
+from scripts.verify.capability_maturity_evidence import (
+    ACCEPTANCE_CONTRACTS,
+    PRODUCT_MENU_POLICY,
+    ROOT,
+    gate,
+    verify_bundle,
+    verify_publication_entries,
+)
 
 
 class EvidenceBundleTests(unittest.TestCase):
@@ -193,6 +200,69 @@ class EvidenceBundleTests(unittest.TestCase):
         self.assertNotIn("interaction_roundtrip_browser", preview_cases)
         self.assertIn("interaction_roundtrip_browser", criteria["standard"]["query_regression"])
 
+    def native_entry_bundle(self, *, menu_overrides=None, binding_overrides=None, without_policy_dependency=False):
+        key = "construction.menu.example"
+        row = self.data["capabilities"][0]
+        row["capability_key"] = key
+        row["receipts"] = []
+        self.contract["publication_entries"] = binding_overrides if binding_overrides is not None else {
+            "example.menu_asset": "example.action_asset",
+        }
+        policy = {
+            "products": [{
+                "edition_key": "preview",
+                "active": True,
+                "included_release_states": ["released", "preview"],
+                "menu_groups": [{"menus": [{
+                    "capability_key": key,
+                    "menu_xmlid": "example.menu_asset",
+                    "action_xmlid": "example.action_asset",
+                    "enabled": True,
+                    "release_state": "preview",
+                    **(menu_overrides or {}),
+                }]}],
+            }],
+        }
+        raw_policy = json.dumps(policy).encode()
+        (self.root / PRODUCT_MENU_POLICY).write_bytes(raw_policy)
+        if not without_policy_dependency:
+            self.contract["product_dependencies"].append(str(PRODUCT_MENU_POLICY))
+            row["dependencies"][str(PRODUCT_MENU_POLICY)] = hashlib.sha256(raw_policy).hexdigest()
+        self.authority.write_text(json.dumps({
+            "schema": "capability.acceptance.contracts.v1",
+            "capabilities": {key: self.contract},
+        }))
+
+    def test_matching_native_entry_needs_evidence_for_the_requested_edition(self):
+        self.native_entry_bundle()
+        row = self.run_bundle()["capabilities"][0]
+        self.assertFalse(row["product_eligible"])
+        self.assertEqual(row["editions"]["preview"]["checks"]["read"], "EVIDENCE_MISSING")
+        with self.assertRaisesRegex(ValueError, "PUBLICATION_EDITION_UNAVAILABLE:standard"):
+            self.run_bundle("standard")
+
+    def test_native_entry_with_wrong_action_is_rejected(self):
+        self.native_entry_bundle(binding_overrides={"example.menu_asset": "example.other_action"})
+        with self.assertRaisesRegex(ValueError, "PUBLICATION_ENTRY_BINDING_MISMATCH"):
+            self.run_bundle()
+
+    def test_disabled_native_entry_is_rejected(self):
+        self.native_entry_bundle(menu_overrides={"enabled": False})
+        with self.assertRaisesRegex(ValueError, "PUBLICATION_ENTRY_BINDING_MISMATCH"):
+            self.run_bundle()
+
+    def test_native_entry_must_bind_policy_as_an_evidence_dependency(self):
+        self.native_entry_bundle(without_policy_dependency=True)
+        with self.assertRaisesRegex(ValueError, "PUBLICATION_POLICY_DEPENDENCY_REQUIRED"):
+            self.run_bundle()
+
+    def test_native_entry_qualification_is_invalid_after_policy_content_changes(self):
+        self.native_entry_bundle()
+        policy = self.root / PRODUCT_MENU_POLICY
+        policy.write_text(policy.read_text() + "\n")
+        with self.assertRaisesRegex(ValueError, "CANDIDATE_DEPENDENCY_CHANGED"):
+            self.run_bundle()
+
     def test_real_p1_pilot_references_implemented_capability_and_existing_inputs(self):
         authority = json.loads((ROOT / ACCEPTANCE_CONTRACTS).read_text())
         tree = ast.parse((ROOT / "addons/smart_construction_core/services/capability_registry.py").read_text())
@@ -210,10 +280,15 @@ class EvidenceBundleTests(unittest.TestCase):
         }
         for key, contract in authority["capabilities"].items():
             runtime_identities = canonical_to_runtime.get(key, {key})
-            self.assertTrue(
-                bool(runtime_identities & implemented),
-                f"{key} has no implemented runtime identity (checked {sorted(runtime_identities)})",
-            )
+            if "publication_entries" in contract or key.startswith("construction.menu."):
+                for edition in contract["product_criteria"]:
+                    with self.subTest(key=key, edition=edition):
+                        verify_publication_entries(ROOT, key=key, contract=contract, edition=edition)
+            else:
+                self.assertTrue(
+                    bool(runtime_identities & implemented),
+                    f"{key} has no implemented runtime identity (checked {sorted(runtime_identities)})",
+                )
             for path in contract["product_dependencies"] + contract["authorization_dependencies"]:
                 self.assertTrue((ROOT / path).is_file(), path)
             for check, cases in contract["product_criteria"]["preview"].items():

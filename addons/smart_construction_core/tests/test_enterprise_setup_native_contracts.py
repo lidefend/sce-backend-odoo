@@ -75,25 +75,43 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
                 declaration = _record(declarations, role.get("id"))
                 self.assertEqual(_field_text(declaration, "sc_assignable_user_permission"), "1")
 
-    def test_initialization_declares_all_six_native_entries(self):
+    def test_initialization_declares_required_native_entries(self):
         root = _root("views/support/enterprise_initialization_views.xml")
         view = _record(root, "view_sc_enterprise_initialization_form")
         group = _arch(view).find(".//group[@name='enterprise_bootstrap']")
         self.assertIsNotNone(group)
-        actual = {
-            button.get("string"): (
-                button.get("name"),
-                button.get("data-sc-remediation"),
-            )
-            for button in _arch(view).findall(".//button") if button.get("data-sc-remediation")
-        }
+        actual = {}
+        for button in _arch(view).findall(".//button"):
+            remediation = button.get("data-sc-remediation")
+            if not remediation:
+                continue
+            self.assertTrue(button.get("string", "").strip())
+            actual[remediation] = button.get("name")
         self.assertEqual(actual, {
-            "企业信息": ("%(action_sc_enterprise_company)d", "enterprise.info"),
-            "组织架构": ("%(action_sc_organization_department)d", "organization.department"),
-            "岗位管理": ("%(action_sc_product_job_management_v1)d", "job.management"),
-            "员工档案": ("%(action_sc_employee_management)d", "personnel.record"),
-            "用户账号": ("%(action_sc_runtime_user_management)d", "user.management"),
-            "业务权限分配": ("%(action_sc_product_data_permission_v1)d", "data.permission,project.member.permission"),
+            "enterprise.info": "%(action_sc_enterprise_company)d",
+            "system.parameters": "%(action_sc_product_system_parameter_v1)d",
+            "organization.department": "%(action_sc_organization_department)d",
+            "job.management": "%(action_sc_product_job_management_v1)d",
+            "personnel.record": "%(action_sc_employee_management)d",
+            "user.management": "%(action_sc_runtime_user_management)d",
+            "business.role": "%(action_business_role)d",
+            "user.role.assignment": "%(action_user_role_assignment)d",
+            "data.permission,project.member.permission": "%(action_sc_product_data_permission_v1)d",
+            "approval.scope": "%(action_sc_approval_scope)d",
+            "approval.policy": "%(action_sc_approval_policy)d",
+            "dictionary.manage": "%(action_sc_dictionary_manage)d",
+            "cost.management": "%(action_project_cost_code)d",
+            "project.stage.requirements": "%(action_sc_project_stage_requirement_items)d",
+            "material.category": "%(product.product_category_action_form)d",
+            "material.uom": "%(uom.product_uom_form_action)d",
+            "stock.warehouse": "%(stock.action_warehouse_form)d",
+            "stock.location": "%(stock.action_location_form)d",
+            "material.catalog": "%(action_sc_material_product_template)d",
+            "account.chart": "%(action_sc_account_chart_foundation)d",
+            "account.journal": "%(action_sc_account_journal_foundation)d",
+            "account.tax": "%(account.action_tax_form)d",
+            "project.creation": "%(action_project_initiation_quick)d",
+            "project.lifecycle": "%(action_sc_product_project_lifecycle_v1)d",
         })
         action = _record(root, "action_sc_enterprise_initialization")
         self.assertEqual(_field_text(action, "res_model"), "res.company")
@@ -108,12 +126,17 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             ".//group[@name='enterprise_role_authority']")
         self.assertIsNotNone(group)
         actions = ['action_business_role', 'action_user_role_assignment',
+                   'action_sc_product_data_permission_v1',
                    'action_business_role_change', 'action_business_role_event']
-        self.assertEqual([button.get('name') for button in group.findall('button') if not button.get('data-sc-remediation')],
+        role_actions = [
+            'action_business_role', 'action_user_role_assignment',
+            'action_business_role_change', 'action_business_role_event',
+        ]
+        self.assertEqual([button.get('name') for button in group.findall('button')],
                          ['%(' + name + ')d' for name in actions])
         self.assertTrue(all(button.get('type') == 'action' for button in group.findall('button')))
         roles = _root('views/support/business_role_views.xml')
-        for name in actions:
+        for name in role_actions:
             self.assertEqual(_record(roles, name).get('model'), 'ir.actions.act_window')
         for menu in roles.findall('menuitem'):
             self.assertEqual(menu.get('parent'), 'menu_sc_business_config_center')
@@ -158,7 +181,8 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         facts = runpy.run_path(str(CORE_DIR / 'services/product_menu_source.py'))['native_facts']()
         view = _arch(_record(_root('views/support/enterprise_initialization_views.xml'), 'view_sc_enterprise_initialization_form'))
         self.assertEqual([g.get('name') for g in view.findall('./sheet/group')], [
-            'enterprise_bootstrap', 'enterprise_business_foundation', 'enterprise_role_authority',
+            'enterprise_bootstrap', 'enterprise_business_foundation',
+            'enterprise_professional_operations', 'enterprise_role_authority',
             'enterprise_approval_configuration'])
         buttons = view.findall('.//button')
         self.assertTrue(buttons, "initialization must expose native actions")
@@ -167,9 +191,22 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             self.assertEqual(button.get('type'), 'action')
             name = button.get('name')
             self.assertTrue(name.startswith('%(') and name.endswith(')d'))
-            xmlid = 'smart_construction_core.' + name[2:-2]
-            self.assertIn(xmlid, facts)
-            self.assertEqual(facts[xmlid]['type'], 'ir.actions.act_window')
+            reference = name[2:-2]
+            xmlid = (
+                reference
+                if '.' in reference
+                else 'smart_construction_core.' + reference
+            )
+            module_name = xmlid.split('.', 1)[0]
+            if module_name == 'smart_construction_core':
+                self.assertIn(xmlid, facts)
+                self.assertEqual(facts[xmlid]['type'], 'ir.actions.act_window')
+            else:
+                self.assertIn(
+                    module_name,
+                    {'account', 'product', 'stock', 'uom'},
+                    'dependency action must be resolved by the installed module',
+                )
             self.assertNotEqual(xmlid, 'smart_construction_core.action_sc_enterprise_initialization')
 
     def test_core_initialization_does_not_own_scenario_enablement(self):

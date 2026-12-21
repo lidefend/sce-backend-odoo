@@ -20,7 +20,7 @@ export type AnalysisPanelSection = {
 };
 type Value = number | boolean | string | null;
 type BooleanLabels = { boolean_true: string; boolean_false: string };
-const analysisEmptyText = '—';
+const analysisEmptyText = FIELD_VALUE_EMPTY_TEXT;
 const measureFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 });
 export type AnalysisDrilldownPage = {
   groupKey: string;

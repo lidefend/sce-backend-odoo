@@ -72,10 +72,47 @@ const treeToolbarRule = {
   authorizationAllowed: true,
   businessAvailable: true,
 };
+const treeNavigationRule = {
+  actionId: 'action.id.607',
+  actionKey: 'id.607',
+  label: '导入工程量清单',
+  intent: 'open',
+  backendIdentity: 'native_button:action:607:/tree[1]/header[1]/button[1]:1',
+  sourceWidgetId: 'page.header',
+  sourceChannel: 'native_tree_toolbar_action',
+  executionScope: 'navigation',
+  selection: 'none',
+  button: {
+    name: '607',
+    type: 'action',
+  },
+  target: {
+    action_id: 607,
+    model: 'project.boq.import.wizard',
+    view_type: 'form',
+    view_modes: ['form'],
+    entry_target: {
+      type: 'scene',
+      scene_key: 'entry.smart_construction_core.action_project_boq_import_wizard',
+      route: '/s/entry.smart_construction_core.action_project_boq_import_wizard',
+    },
+  },
+  triggerType: 'click',
+  targetIds: [],
+  dispatchMode: 'server',
+  targetScope: 'page',
+  refreshMode: 'partial',
+  allowed: true,
+  enabled: true,
+  disabled: false,
+  entitlementEvaluated: true,
+  authorizationAllowed: true,
+  businessAvailable: null,
+};
 const store = {
   snapshot: {
     actionContract: {
-      actionRuleList: [rule, treeToolbarRule],
+      actionRuleList: [rule, treeToolbarRule, treeNavigationRule],
       surfacePolicies: {},
     },
     runtimeContract: {},
@@ -89,11 +126,17 @@ noRefreshRule.snapshot.actionContract.actionRuleList[0].refreshMode = 'none';
 const noRefresh = normalizeSceneActionProtocol(normalizeV2ActionRows(noRefreshRule)[0]);
 assert.deepEqual(noRefresh?.refresh_policy?.on_success, []);
 assert.equal(noRefresh?.refresh_policy?.mode, 'none');
-assert.equal(rows.length, 2);
+assert.equal(rows.length, 3);
 const toolbarRow = rows.find((row) => row.key === 'button_immediate_install');
 assert.ok(toolbarRow);
 assert.equal(toolbarRow.selection, 'multi');
 assert.equal(toolbarRow.unified_page_contract_v2_source_channel, 'native_tree_toolbar_action');
+const navigationRow = rows.find((row) => row.key === 'id.607');
+assert.ok(navigationRow);
+assert.equal(navigationRow.kind, 'open');
+assert.equal(navigationRow.native_button, false);
+assert.equal(navigationRow.selection, 'none');
+assert.equal(navigationRow.execution_scope, 'navigation');
 const declaredRefresh = { on_success: ['role_surface_projection'], mode: 'partial' };
 const decodedPromptRule = decodeContractV2ActionRule({
   ...treeToolbarRule,
@@ -147,6 +190,11 @@ selectedIds.value = [7];
 const selectedToolbarAction = buttonRuntime.toContractActionButton(toolbarRow, new Set());
 assert.ok(selectedToolbarAction);
 assert.equal(selectedToolbarAction.enabled, true);
+const unselectedNavigationAction = buttonRuntime.toContractActionButton(navigationRow, new Set());
+assert.ok(unselectedNavigationAction);
+assert.equal(unselectedNavigationAction.kind, 'open');
+assert.equal(unselectedNavigationAction.enabled, true);
+assert.equal(unselectedNavigationAction.entryTarget?.scene_key, 'entry.smart_construction_core.action_project_boq_import_wizard');
 
 const built = buildContractActionButtonRequest({
   model: action.model,

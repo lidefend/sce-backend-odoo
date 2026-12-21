@@ -10,8 +10,10 @@ template for that worktree. The template never records a test verdict.
 from __future__ import annotations
 import argparse
 import ast
+from contextlib import ExitStack
 import fcntl
 import hashlib
+from ipaddress import IPv4Network
 import json
 import os
 from pathlib import Path
@@ -27,6 +29,9 @@ from scripts.dev.local_test_inputs import fingerprint as test_surface_fingerprin
 
 ORDER_DRIVER = ROOT / 'scripts/test/odoo_ordered_tests.py'
 PROFILE = Path('/home/lidefend/workspace/sce-backend-odoo/.env.local.test')
+# Local-only pool with room for independent worktrees and short-lived carriers.
+LOCAL_TEST_NETWORK_POOL = IPv4Network('10.250.0.0/16')
+LOCAL_TEST_NETWORK_PREFIX = 28
 TEMPLATE_DATABASE_PREFIX = 'sc_test_template__'
 TEMPLATE_MARKER = ROOT / '.runtime/test-baseline/sc-test-template.json'
 PROFILE_IDENTITY = dict(ENV='dev', COMPOSE_PROJECT_NAME='sc-local-test', DB_NAME='sc_test',
@@ -89,6 +94,40 @@ def selected_test_scope_environment():
         'SC_CONFIGURATION_FACT_SCOPE=' + os.environ.get('SC_CONFIGURATION_FACT_SCOPE', ''),
         'SC_NATIVE_FIELD_SCOPE=' + os.environ.get('SC_NATIVE_FIELD_SCOPE', ''),
     ]
+
+
+def normalized_test_scope(env_name: str, label: str):
+    raw = os.environ.get(env_name, '')
+    if not raw.strip() or raw.strip() == 'null':
+        return None
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(label + ' is invalid JSON') from exc
+    if value is not None and not isinstance(value, dict):
+        raise ValueError(label + ' must be an object or null')
+    return value
+
+
+def test_scope_receipt_values():
+    configuration = normalized_test_scope(
+        'SC_CONFIGURATION_FACT_SCOPE',
+        'configuration fact scope',
+    )
+    native_field = normalized_test_scope(
+        'SC_NATIVE_FIELD_SCOPE',
+        'native field scope',
+    )
+    identity = json.dumps(
+        {
+            'configuration_fact_scope': configuration,
+            'native_field_scope': native_field,
+        },
+        ensure_ascii=True,
+        sort_keys=True,
+        separators=(',', ':'),
+    ).encode('utf-8')
+    return configuration, native_field, hashlib.sha256(identity).hexdigest()
 
 
 IDENTITY = test_identity(ROOT)
@@ -156,6 +195,47 @@ def selection(module: str, tags: str) -> tuple[str, str]:
 
 def command(argv, env, *, capture=True):
     return subprocess.run(argv, cwd=ROOT, env=env, text=True, capture_output=capture, check=True)
+
+
+def test_network(project, env, *, create=False):
+    """Find the exact project bridge or provision it with explicit IPAM."""
+    name = project + '_default'
+    labels = {'com.docker.compose.project': project, 'com.docker.compose.network': 'default'}
+    network_ids = command(['docker', 'network', 'ls', '-q'], env).stdout.split()
+    networks = json.loads(command(['docker', 'network', 'inspect', *network_ids], env).stdout)
+    matching = [network for network in networks if network['Name'] == name]
+    if matching:
+        network = matching[0]
+        if (len(matching) != 1 or network['Driver'] != 'bridge' or network['Scope'] != 'local'
+                or any((network.get('Labels') or {}).get(key) != value for key, value in labels.items())):
+            raise ValueError(f'unowned test network: {name}')
+        return name
+    if not create:
+        return None
+
+    routes = json.loads(command(['ip', '-j', '-4', 'route', 'show', 'table', 'all'], env).stdout)
+    occupied = [IPv4Network(route['dst'], strict=False) for route in routes if route.get('dst', 'default') != 'default']
+    occupied.extend(
+        IPv4Network(config['Subnet']) for network in networks for config in (network.get('IPAM') or {}).get('Config') or ()
+        if config.get('Subnet') and ':' not in config['Subnet']
+    )
+    for subnet in LOCAL_TEST_NETWORK_POOL.subnets(new_prefix=LOCAL_TEST_NETWORK_PREFIX):
+        if any(subnet.overlaps(used) for used in occupied):
+            continue
+        try:
+            command([
+                'docker', 'network', 'create', '--driver', 'bridge', '--subnet', str(subnet),
+                '--label', f'com.docker.compose.project={project}',
+                '--label', 'com.docker.compose.network=default', name,
+            ], env)
+        except subprocess.CalledProcessError as error:
+            if 'Pool overlaps with other one on this address space' not in (error.stderr or ''):
+                raise
+            # Another worktree acquired the subnet after discovery.
+            continue
+        print(f'[local.test] network={name} subnet={subnet}')
+        return name
+    raise ValueError(f'no free /{LOCAL_TEST_NETWORK_PREFIX} in local test network pool {LOCAL_TEST_NETWORK_POOL}')
 
 
 def compose_config(config: dict, identity: dict | None = None) -> None:
@@ -484,6 +564,11 @@ def main(argv=None):
         template_module = module
         template_database = ''
         if args.action == 'test':
+            (
+                configuration_fact_scope,
+                native_field_scope,
+                scope_sha256,
+            ) = test_scope_receipt_values()
             template_module = str(
                 os.environ.get("LOCAL_TEST_TEMPLATE_MODULE") or module
             ).strip()
@@ -511,7 +596,7 @@ def main(argv=None):
         # The lock is worktree-scoped. Different worktrees use different Compose
         # projects and volumes, so they cannot contend for the same database.
         common = Path(command(['git', 'rev-parse', '--git-common-dir'], env).stdout.strip()).resolve()
-        with (common / ('local-test-' + worktree_key(ROOT) + '.lock')).open('w') as lock:
+        with (common / ('local-test-' + worktree_key(ROOT) + '.lock')).open('w') as lock, ExitStack() as teardown:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             # Existing named resources must be owned by this exact project.
             for name in (
@@ -539,9 +624,14 @@ def main(argv=None):
             if args.action == 'prepare':
                 print('[local.test] validated registered identity; no runtime writes')
                 return 0
+            test_network(identity['COMPOSE_PROJECT_NAME'], env, create=args.action != 'down')
             if args.action == 'down':
-                command(dc + ['stop', 'db', 'redis'], env)
+                command(dc + ['down'], env)
                 return 0
+            if args.action == 'test' and not running:
+                # Preserve explicitly running test services. Fresh attempts own
+                # their containers and network, while named volumes keep the template.
+                teardown.callback(command, dc + ['down'], env)
             command(dc + ['up', '-d', '--wait', 'db', 'redis'], env)
             if args.action == 'up':
                 return 0
@@ -739,7 +829,10 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 cases = []
             receipt = dict(schema='local-test-execution/v1', head=head_before, source_fingerprint=source_before, source_unchanged=source_before == source_after, cleanup=cleanup,
                 dirty=command(['git','status','--porcelain'],env).stdout, profile=identity, purpose='test',
-                attempt_database=database, configuration_fact_scope=os.environ.get('SC_CONFIGURATION_FACT_SCOPE', ''),
+                attempt_database=database,
+                configuration_fact_scope=configuration_fact_scope,
+                native_field_scope=native_field_scope,
+                scope_sha256=scope_sha256,
                 test_surface_fingerprint=test_surface_before,
                 test_surface_unchanged=test_surface_before == test_surface_after,
                 profile_sha256=profile_sha, profile_unchanged=profile_unchanged, image_id=image_id, image_unchanged=image_id == image_after, module=module, tags=tags, order=args.order, seed=20261026, execution_order=[f'{m}:{case}' for db,m,case in START.findall(text) if db == database], packages_sha256=(re.findall(r'^LOCAL_TEST_PACKAGES=([a-f0-9]{64})$',text,re.M) or ['missing'])[0], fresh_database=True, transient_application_state=True,

@@ -263,6 +263,7 @@ class ResUsers(models.Model):
 
     @api.model
     def _sc_runtime_company_maintainable_user_ids(self):
+        request_user = self.env.user
         internal_group = self.env.ref("base.group_user", raise_if_not_found=False)
         if not internal_group:
             return []
@@ -278,7 +279,20 @@ class ResUsers(models.Model):
         privileged = self._sc_runtime_privileged_groups()
         if privileged:
             domain.append(("groups_id", "not in", privileged.ids))
-        return self.sudo().with_context(active_test=False).search(domain).ids
+        user_ids = set(self.sudo().with_context(active_test=False).search(domain).ids)
+        if (
+            not request_user.share
+            and request_user.login
+            and request_user.has_group(
+                "smart_construction_core.group_sc_cap_business_config_admin"
+            )
+            and request_user.company_id.id
+            in request_user._sc_authorized_company_ids()
+            and internal_group.id in request_user.groups_id.ids
+            and (not template_user or request_user.id != template_user.id)
+        ):
+            user_ids.add(request_user.id)
+        return sorted(user_ids)
 
     @api.depends_context("uid", "allowed_company_ids")
     def _compute_sc_runtime_company_maintainable(self):

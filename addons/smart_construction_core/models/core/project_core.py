@@ -9,7 +9,7 @@ from odoo.tools.float_utils import float_compare
 
 from ..support.state_guard import raise_guard
 from ..support.state_machine import ScStateMachine
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -746,13 +746,18 @@ class ProjectProject(models.Model):
         'project.budget', string='当前预算',
         compute='_compute_cost_control_stats', readonly=True
     )
+    budget_active_ids = fields.Many2many(
+        'project.budget', string='经营报表生效预算版本',
+        groups='smart_construction_core.group_sc_cap_project_cost_profit_read',
+        compute='_compute_cost_control_stats', readonly=True
+    )
     budget_active_cost_target = fields.Monetary(
-        '当前预算成本', currency_field='company_currency_id',
+        '生效预算头目标成本（公司本位币）', currency_field='company_currency_id',
         groups=PROJECT_COST_PROFIT_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True
     )
     budget_active_revenue_target = fields.Monetary(
-        '当前预算收入', currency_field='company_currency_id',
+        '生效预算头目标收入（公司本位币）', currency_field='company_currency_id',
         groups=PROJECT_COST_PROFIT_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True
     )
@@ -1158,6 +1163,10 @@ class ProjectProject(models.Model):
     # ---------- 成本控制 & 进度衍生指标 ----------
     @api.depends(
         'budget_ids.is_active',
+        'budget_ids.budget_kind',
+        'budget_ids.target_type',
+        'budget_ids.currency_id',
+        'company_currency_id',
         'budget_ids.amount_cost_target',
         'budget_ids.amount_revenue_target',
         'cost_ledger_ids.amount',
@@ -1201,24 +1210,23 @@ class ProjectProject(models.Model):
                 progress_rate_map[project_id] = rec.get('progress_rate_max', rec.get('progress_rate', 0.0)) or 0.0
                 progress_count_map[project_id] = rec.get('__count', 0)
 
+        projects_with_history = self.with_context(active_test=False)
+        reporting = projects_with_history.mapped('budget_ids')._reporting_versions() if can_budget else False
         for project in self:
             if can_budget:
-                budgets = project.budget_ids
-                active_budget = budgets.filtered(lambda b: b.is_active)
-                if not active_budget:
-                    active_budget = budgets
-                active_budget = active_budget.sorted(
-                    key=lambda b: (b.version_date or b.create_date or fields.Date.today()),
-                    reverse=True
-                )[:1]
-                budget_rec = active_budget[:1]
-
-                project.budget_active_id = budget_rec.id if budget_rec else False
-                project.budget_active_cost_target = budget_rec.amount_cost_target if budget_rec else 0.0
-                project.budget_active_revenue_target = budget_rec.amount_revenue_target if budget_rec else 0.0
+                budgets = project.with_context(active_test=False).budget_ids
+                active = budgets & reporting
+                company_currency_budgets = active.filtered(
+                    lambda budget: budget.currency_id == project.company_currency_id
+                )
+                project.budget_active_ids = active
+                project.budget_active_id = active[:1]
+                project.budget_active_cost_target = sum(company_currency_budgets.mapped('amount_cost_target'))
+                project.budget_active_revenue_target = sum(company_currency_budgets.mapped('amount_revenue_target'))
                 project.budget_count = len(budgets)
             else:
                 project.budget_active_id = False
+                project.budget_active_ids = False
                 project.budget_active_cost_target = 0.0
                 project.budget_active_revenue_target = 0.0
                 project.budget_count = 0
@@ -1298,7 +1306,14 @@ class ProjectProject(models.Model):
         # 收/付款申请金额
         payment_in_map = defaultdict(float)
         payment_out_map = defaultdict(float)
-        if self.ids and can_payment:
+        can_read_payment_amount = (
+            can_payment
+            and (
+                self.env.su
+                or self.env.user.has_group(PROJECT_FUNDING_READ_GROUP)
+            )
+        )
+        if self.ids and can_read_payment_amount:
             payment_read = self.env['payment.request'].read_group(
                 [
                     ('project_id', 'in', self.ids),
@@ -1329,8 +1344,16 @@ class ProjectProject(models.Model):
             project.dashboard_revenue_actual = revenue_val
             project.dashboard_invoice_amount = revenue_val
             project.dashboard_profit_actual = revenue_val - cost_val
-            project.dashboard_payment_in = payment_in_map.get(project.id, 0.0) if can_payment else 0.0
-            project.dashboard_payment_out = payment_out_map.get(project.id, 0.0) if can_payment else 0.0
+            project.dashboard_payment_in = (
+                payment_in_map.get(project.id, 0.0)
+                if can_read_payment_amount
+                else 0.0
+            )
+            project.dashboard_payment_out = (
+                payment_out_map.get(project.id, 0.0)
+                if can_read_payment_amount
+                else 0.0
+            )
             project.dashboard_document_completion = project.document_completion_rate
             project.dashboard_progress_rate = project.progress_rate_latest or 0.0
 
@@ -1404,30 +1427,43 @@ class ProjectProject(models.Model):
             project.sc_overview_task_count = stats.get("task", {}).get("count", 0)
             project.sc_overview_task_in_progress_count = stats.get("task", {}).get("in_progress", 0)
 
+    def _sc_required_stage_items(self):
+        # Requirement definitions are product configuration. Only those
+        # definitions are elevated; project values stay in the caller's env.
+        return self.env["sc.project.stage.requirement.item"].sudo().search([
+            ("active", "=", True),
+            ("required", "=", True),
+            ("lifecycle_state", "in", self.mapped("lifecycle_state")),
+        ])
+
+    @api.depends_context("uid", "company")
     def _compute_stage_progress(self):
-        Item = self.env["sc.project.stage.requirement.item"]
+        items_by_stage = defaultdict(list)
+        for item in self._sc_required_stage_items():
+            items_by_stage[item.lifecycle_state].append(item)
         for project in self:
-            items = Item.search([
-                ("active", "=", True),
-                ("lifecycle_state", "=", project.lifecycle_state),
-                ("required", "=", True),
-            ], order="sequence, id")
-            total = 0
-            done = 0
-            for item in items:
-                total += 1
-                if project._sc_is_requirement_done(item):
-                    done += 1
-            project.sc_stage_required_total = total
-            project.sc_stage_required_done = done
+            items = items_by_stage[project.lifecycle_state]
+            project.sc_stage_required_total = len(items)
+            project.sc_stage_required_done = sum(project._sc_is_requirement_done(item) for item in items)
 
     def _sc_is_requirement_done(self, item):
         target_field = (item.target_field or "").strip()
         if not target_field:
             return True
         if target_field == "manager_or_user":
-            return bool(self.user_id or self.manager_id)
-        return bool(getattr(self, target_field, False))
+            fields_to_check = ("user_id", "manager_id")
+        else:
+            fields_to_check = (target_field,)
+        for name in fields_to_check:
+            if name not in self._fields:
+                continue
+            try:
+                self.check_field_access_rights("read", [name])
+                if self[name]:
+                    return True
+            except AccessError:
+                continue
+        return False
 
     # ========== Action 打开各种子模块 ==========
     def action_open_project_budget(self):

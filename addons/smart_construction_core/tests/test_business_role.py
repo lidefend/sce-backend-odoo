@@ -760,6 +760,57 @@ class TestBusinessRole(BusinessTransactionCase):
         with self.assertRaisesRegex(ValidationError, 'ACL'):
             role.current_version_id._grant_roots()
 
+    def test_first_product_default_assignment_completes_installed_acl_authority(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.env['sc.business.role'].search([
+            ("company_id", "=", self.company.id),
+            ("code", "=", "project_member"),
+        ], limit=1)
+        self.assertTrue(role)
+        previous_version = role.current_version_id
+        previous_snapshot = deepcopy(previous_version.sudo().authority_snapshot)
+        self.assertFalse(role.assignment_ids)
+
+        access = self.env['ir.model.access'].create({
+            'name': 'Completed module authority',
+            'model_id': self.env['ir.model']._get_id('sc.equipment.price'),
+            'group_id': self.env.ref(
+                'smart_construction_core.group_sc_cap_project_read'
+            ).id,
+            'perm_read': True,
+            'perm_write': False,
+            'perm_create': False,
+            'perm_unlink': False,
+        })
+        self.env['ir.model.data'].create({
+            'module': 'base',
+            'name': 'test_completed_product_role_authority',
+            'model': 'ir.model.access',
+            'res_id': access.id,
+        })
+
+        assignment = self._assignment(role, self._subject(
+            'first_product_default_assignment'
+        ))
+
+        role.invalidate_recordset(['current_version_id'])
+        self.assertNotEqual(role.current_version_id, previous_version)
+        self.assertEqual(assignment.version_id, role.current_version_id)
+        self.assertEqual(
+            previous_version.sudo().authority_snapshot,
+            previous_snapshot,
+        )
+        self.assertIn(
+            access.id,
+            [
+                row[0]
+                for row in role.current_version_id.sudo()
+                .authority_snapshot['acl']
+            ],
+        )
+
     def test_product_default_operation_user_is_responsibility_not_department(self):
         definition = product_default_role("operation_user", self.env)
         self.assertEqual(definition["label"], "经营经办")
@@ -1957,6 +2008,28 @@ class TestBusinessRole(BusinessTransactionCase):
             after = user.token_version
             assignment.action_activate()
             self.assertEqual(user.token_version, after)
+
+    def test_activation_returns_the_formal_role_change_action(self):
+        with self._qualified_mapping():
+            role = self._role()
+            self._version(role).action_publish()
+            assignment = self._assignment(role, self._subject())
+
+            result = assignment.action_activate()
+            batch = self.env['sc.business.role.change'].browse(result['res_id'])
+            action = self.env.ref(
+                'smart_construction_core.action_business_role_change'
+            )
+            form_view = self.env.ref(
+                'smart_construction_core.view_business_role_change_form'
+            )
+
+            self.assertEqual(result['id'], action.id)
+            self.assertEqual(result['res_model'], batch._name)
+            self.assertEqual(result['res_id'], batch.id)
+            self.assertEqual(result['view_mode'], 'form')
+            self.assertEqual(result['views'], [(form_view.id, 'form')])
+            self.assertEqual(batch.state, 'done', batch.result_text)
 
 
     def test_cancel_pending_approval_leaves_all_effective_authority_unchanged(self):

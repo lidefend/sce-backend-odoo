@@ -157,7 +157,7 @@ class DeliveryTests(unittest.TestCase):
                 if key not in {'source_type', 'sourceType', 'scene_key', 'sceneKey'}
             }
             native.update(
-                model='res.partner',
+                model=self.fixture.record._name,
                 view_type='form',
                 client_type=client_type,
                 delivery_profile=delivery_profile,

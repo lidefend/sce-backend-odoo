@@ -121,9 +121,23 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
         assembler = PageAssembler(actor_env, actor_env['ir.model'].sudo().env)
         self.assertTrue(assembler._safe_model_can_read('hr.employee'))
         self.assertEqual(actor_env['hr.employee'].browse(employee.id).read(['name'])[0]['name'], employee.name)
-        asset = actor_env['sc.office.asset'].create({
+        self.assertFalse(actor_env['sc.office.asset'].check_access_rights('read', raise_exception=False))
+        company = self.env['sc.tenant.company.registration']._create_non_customer_space(
+            tenant_key='asset-custodian-test', purpose='test', company_name='Asset custodian test',
+        ).company_id
+        employee = self.env['hr.employee'].create({'name': 'Asset custodian', 'company_id': company.id})
+        admin.write({
+            'company_id': company.id,
+            'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(4, self.env.ref(xmlid).id) for xmlid in (
+                'smart_construction_core.group_sc_cap_config_admin',
+                'smart_core.group_smart_core_non_customer_data_user',
+            )],
+        })
+        asset_env = actor_env(context={'allowed_company_ids': company.ids})
+        asset = asset_env['sc.office.asset'].create({
             'name': 'Synthetic Configuration Asset', 'asset_code': 'CONFIG-CUSTODIAN',
-            'custodian_id': employee.id, 'company_id': self.env.company.id,
+            'custodian_id': employee.id, 'company_id': company.id,
         })
         asset.action_assign()
         self.assertEqual(asset.status, 'in_use')
@@ -186,6 +200,30 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
         users = self.env["res.users"].search([("sc_runtime_company_maintainable", "=", True)])
 
         self.assertNotIn(user, users)
+
+    def test_business_config_admin_can_maintain_own_profile_without_managing_other_privileged_users(self):
+        admin = self._create_business_config_admin("runtime_self_profile_admin")
+        admin.write({"groups_id": [(4, self.env.ref("base.group_system").id)]})
+        other = self._create_runtime_user("runtime_other_privileged", "其他特权用户")
+        other.write({"groups_id": [(4, self.env.ref("base.group_system").id)]})
+        job = self.env["hr.job"].create({
+            "name": "Self Profile Job",
+            "company_id": self.env.company.id,
+        })
+
+        Users = self.env["res.users"].with_user(admin)
+        maintainable = Users.search([("sc_runtime_company_maintainable", "=", True)])
+
+        self.assertIn(admin, maintainable)
+        self.assertNotIn(other, maintainable)
+        admin.with_user(admin).with_context(sc_runtime_user_management=True).write({
+            "sc_personnel_job_id": job.id,
+        })
+        self.assertEqual(admin.employee_id.job_id, job)
+        with self.assertRaises(ValidationError):
+            other.with_user(admin).with_context(sc_runtime_user_management=True).write({
+                "sc_personnel_job_id": job.id,
+            })
 
     def test_template_user_is_not_available_to_company_maintainer(self):
         template_user = self.env.ref("base.default_user", raise_if_not_found=False)

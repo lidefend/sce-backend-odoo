@@ -1,0 +1,314 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "fb9f1d9991add5466f95bdba64d96a703f807372",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216.yaml",
+    ".agent/runs/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216/run.json",
+    "docs/ops/iterations/init_data_04c_approval_reviewer_guard_20261216.md",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+    "addons/smart_construction_core/models/support/approval_policy.py",
+    "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+    "addons/smart_construction_core/models/support/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+    "addons/smart_construction_core/handlers/enterprise_initialization.py",
+    "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/core_extension_intent_handlers.py",
+    "addons/smart_construction_core/core_extension_system_init_rows.py",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "addons/smart_construction_core/models/support/tier_definition_ext.py",
+    "addons/smart_construction_core/models/support/variation_change.py",
+    "addons/smart_construction_core/data/finance_document_tier_actions.xml",
+    "addons/smart_construction_core/security/action_groups_patch.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_approval_policy_configuration_handler.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_scene/models/__init__.py",
+    "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+    "addons/smart_core/core/navigation_entry_target.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_backend_semantic_copy_supply.py",
+    "frontend/apps/web/scripts/business_config_approval_target_test.mjs",
+    "frontend/apps/web/src/api/businessConfig.ts",
+    "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",
+    "frontend/apps/web/src/views/businessConfigSurface/",
+    "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+    "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+    "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+    "frontend/apps/web/src/app/routeAuthority.ts",
+    "frontend/apps/web/src/app/enterpriseReadinessPresentation.ts",
+    "frontend/apps/web/src/router/index.ts",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "frontend/apps/web/scripts/bootstrap_inventory_policy.mjs",
+    "frontend/apps/web/scripts/bootstrap_inventory_policy_test.mjs",
+    "scripts/audit/approval_authority_audit.py",
+    "scripts/audit/test_approval_authority_audit.py",
+    "scripts/ci/personal_data_false_positives.json",
+    "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/audit/init_data_04c/approval_authority_audit.md",
+    "docs/audit/init_data_04c/approval_authority_matrix.json",
+    "docs/audit/init_data_04c/approval_business_inventory.csv",
+    "docs/audit/init_data_04c/approval_configuration_capability_matrix.csv",
+    "docs/audit/init_data_04c/approval_configuration_gap_register.csv",
+    "docs/audit/init_data_04c/approval_configuration_surface.csv",
+    "docs/audit/init_data_04c/approval_configuration_usability_audit.md",
+    "docs/audit/init_data_04c/approval_execution_closure.csv",
+    "docs/audit/init_data_04c/approval_gap_register.csv",
+    "docs/audit/init_data_04c/approval_initialization_inventory.csv",
+    "docs/audit/init_data_04c/approval_role_scope_matrix.csv",
+    "docs/audit/init_data_04c/approval_runtime_behavior.csv",
+    "docs/audit/init_data_04c/approval_runtime_evidence.json",
+    "docs/audit/init_data_04d/enterprise_initialization_domain_matrix.csv",
+    "docs/audit/init_data_04d/enterprise_initialization_fact_investigation.md",
+    "docs/audit/init_data_04d/enterprise_initialization_fact_authority_audit.md",
+    "docs/audit/init_data_04d/enterprise_initialization_gap_register.csv",
+    "docs/audit/init_data_04d/enterprise_initialization_readonly_fact_design.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make tools and the registered disposable standard-install runtime; no persistent database or service identity is reused."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the affected approval audit and generated-evidence checks plus the sole governed product fact selector; refresh runtime evidence only from its governed isolated installation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact PR head and current target base on the four required protected checks before review."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a PR batch; release qualification is evaluated only after mainline integration and does not substitute for PR CI."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The P1 approval/enterprise-initialization diagnostic contracts and their P3 businessConfigSurface and enterprise-initialization consumers are paired tasks in this run; frontend consumption must be verified against the same backend candidate."
+    }
+  },
+  "paired_tasks": [
+    {
+      "pair_id": "INIT-DATA-04C-04B-APPROVAL-CONFIGURATION",
+      "status": "verified",
+      "backend": {
+        "layer": "P1",
+        "owner": "smart_construction_core",
+        "task": "统一审批配置诊断、显式启停和原子步骤保存"
+      },
+      "frontend": {
+        "layer": "P3",
+        "owner": "frontend businessConfigSurface",
+        "task": "只消费后端诊断与资格事实，支持未启用草稿编辑并原子保存"
+      },
+      "same_run": true,
+      "candidate_binding": {
+        "source_commit": "c3a83caa2307e5bee552c7bea203f70fdc0cc9be",
+        "backend_receipt": ".runtime/agent-runs/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216/approval_configuration_targets.json",
+        "backend_log": ".runtime/init-data-04b-paired-config-c3a83caa2.log",
+        "frontend_consumption_check": "verify.business_config.approval_targets.unit",
+        "frontend_cases": 20,
+        "backend_cases": 36
+      }
+    },
+    {
+      "pair_id": "INIT-DATA-04B-R-AND-04D-03-04",
+      "status": "active",
+      "backend": {
+        "layer": "P1",
+        "owner": "smart_construction_core",
+        "task": "修正审批申请人范围和场景/业务事实来源，并收口 D-07～D-12 企业初始化只读诊断"
+      },
+      "frontend": {
+        "layer": "P3",
+        "owner": "frontend enterprise initialization",
+        "task": "按需读取领域目录和单领域事实，并通过 route authority 打开既有配置入口"
+      },
+      "same_run": true,
+      "candidate_binding": {
+        "source_commit": "48f1ed935a84614afff62fc4167f313ef092b4d3",
+        "backend_check": "verify.product.fact_closure.orm",
+        "backend_evidence": "governed publication preflight executes the sole product selector on the metadata head containing this source commit",
+        "approval_evidence": "verify.init_data.approval_audit.runtime; 11 CLOSED / 0 OPEN; isolated database cleanup removed",
+        "frontend_check": "verify.frontend.workspace_scenario_lifecycle.unit",
+        "frontend_result": "passed",
+        "source_scope": "same implementation bytes committed as the bound source commit"
+      }
+    }
+  ],
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/models/support/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+        "addons/smart_construction_core/handlers/enterprise_initialization.py",
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/core_extension_intent_handlers.py",
+        "addons/smart_construction_core/core_extension_system_init_rows.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_construction_core/models/support/tier_definition_ext.py",
+        "addons/smart_construction_core/models/support/variation_change.py",
+        "addons/smart_construction_core/data/finance_document_tier_actions.xml",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-04c-approval-reviewer-product-fact.log"
+      }
+    },
+    "approval_audit_unit": {
+      "target": "verify.init_data.approval_audit.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "scripts/audit/test_approval_authority_audit.py",
+        "make/init_data_audit.mk"
+      ]
+    },
+    "approval_audit_static": {
+      "target": "verify.init_data.approval_audit.static",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+        "docs/audit/init_data_04c",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "make/init_data_audit.mk"
+      ]
+    },
+    "approval_audit_runtime": {
+      "target": "verify.init_data.approval_audit.runtime",
+      "kind": "runtime",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+        "addons/smart_construction_core/data",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "make/init_data_audit.mk"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-04c-approval-reviewer-runtime.log"
+      }
+    },
+    "approval_configuration_targets": {
+      "target": "verify.business_config.approval_targets.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+        "addons/smart_construction_core/models/support/approval_configuration_diagnostic.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/approval_reviewer_guard.py",
+        "addons/smart_construction_core/tests/test_approval_policy_configuration_handler.py",
+        "frontend/apps/web/scripts/business_config_approval_target_test.mjs",
+        "frontend/apps/web/src/api/businessConfig.ts",
+        "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",
+        "frontend/apps/web/src/views/businessConfigSurface/",
+        "make/runtime_ops.mk"
+      ]
+    },
+    "frontend_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/apps/web/scripts",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/tsconfig.strict.json"
+      ]
+    },
+    "frontend_lint": {
+      "target": "verify.frontend.lint.src",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/apps/web/scripts",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/.eslintrc.cjs",
+        "frontend/apps/web/.eslintignore"
+      ]
+    },
+    "enterprise_initialization_frontend": {
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/handlers/enterprise_initialization.py",
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "frontend/apps/web/src",
+        "frontend/apps/web/scripts",
+        "make/frontend.mk",
+        "make/runtime_ops.mk"
+      ]
+    },
+    "navigation_route_authority": {
+      "target": "verify.nav.pro01r.route_authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/routeAuthority.ts",
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/scripts/route_authority_guard_test.ts",
+        "make/runtime_ops.mk"
+      ]
+    },
+    "bootstrap_inventory_policy": {
+      "target": "verify.frontend.bootstrap_inventory.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/bootstrap_inventory_policy.mjs",
+        "frontend/apps/web/scripts/bootstrap_inventory_policy_test.mjs",
+        "make/runtime_ops.mk"
+      ]
+    }
+  },
+  "last_iteration_execution": {
+    "receipt": ".runtime/frontend-dev-validation/executions/20261217T035837Z-1017359-291623324/receipt.json",
+    "status": "passed",
+    "source_head": "00238ef8a1797814ce42018d6ad75db7a54b37ab",
+    "source_scope": "current dirty candidate"
+  },
+  "blockers": [],
+  "next_exact_step": "Push source commit 48f1ed935a84614afff62fc4167f313ef092b4d3 and its metadata binding through the governed PR #1277 entry, then read exact-head remote checks and merge only after all required gates succeed.",
+  "id": "INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216",
+  "branch": "feature/init-data-approval-review-safety-20261216",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216.yaml",
+  "record": "docs/ops/iterations/init_data_04c_approval_reviewer_guard_20261216.md"
+}

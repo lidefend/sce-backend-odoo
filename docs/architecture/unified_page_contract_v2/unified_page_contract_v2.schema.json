@@ -32,6 +32,9 @@
     "dataContract": {
       "$ref": "#/$defs/dataContract"
     },
+    "createInitialization": {
+      "$ref": "#/$defs/createInitialization"
+    },
     "runtimeContract": {
       "$ref": "#/$defs/runtimeContract"
     },
@@ -68,6 +71,52 @@
     }
   },
   "$defs": {
+    "createInitialization": {
+      "description": "Atomic defaults and first onchange for the current authorized create request.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "values", "changedFields", "onchange"],
+      "properties": {
+        "status": {"const": "complete"},
+        "values": {"type": "object"},
+        "changedFields": {"type": "array", "items": {"type": "string"}},
+        "onchange": {
+          "type": "object",
+          "required": ["ok", "data", "unified_page_patch_v2"],
+          "properties": {
+            "ok": {"const": true},
+            "data": {
+              "type": "object",
+              "required": ["schema_version", "patch", "modifiers_patch", "line_patches", "warnings", "applied_fields"],
+              "properties": {
+                "schema_version": {"const": "v1"},
+                "patch": {"type": "object"},
+                "modifiers_patch": {"type": "object"},
+                "line_patches": {"type": "array", "items": {"$ref": "#/$defs/onchangeRelationLinePatch"}},
+                "warnings": {"type": "array"},
+                "applied_fields": {"type": "array", "items": {"type": "string"}}
+              }
+            },
+            "unified_page_patch_v2": {
+              "type": "object",
+              "required": ["statusPatch"],
+              "properties": {
+                "statusPatch": {
+                  "type": "object",
+                  "required": ["widgetStatus"],
+                  "properties": {
+                    "widgetStatus": {
+                      "type": "array",
+                      "items": {"type": "object", "required": ["widgetId"]}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "onchangeRelationLinePatch": {
       "description": "An explicit native onchange line patch. A producer-supplied virtual row key is stable within its parent draft and relation field. A persisted row uses its record ID.",
       "type": "object",

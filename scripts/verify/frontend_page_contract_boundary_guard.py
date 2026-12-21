@@ -53,6 +53,33 @@ def _check_forbidden(text: str, tokens: list[str], scope: str, errors: list[str]
             errors.append(f"{scope}: forbidden token present: {token}")
 
 
+def _check_scene_page_recovery(text: str, scope: str, errors: list[str]) -> None:
+    _check_required(
+        text,
+        [
+            "loadSceneContractV2(identity.sceneKey, identity.options)",
+            "buildStatusError(error,",
+            "if (!bootstrap.value) routeError.value = facts;",
+        ],
+        scope,
+        errors,
+    )
+    panel = re.search(r"<StatusPanel\b[^>]*>", text)
+    _check_required(
+        panel.group() if panel else "",
+        [
+            'v-else-if="routeError"',
+            'variant="error"',
+            ':error-code="routeError.code"',
+            ':reason-code="routeError.reasonCode"',
+            ':retryable="routeError.retryable"',
+            ':on-retry="reload"',
+        ],
+        scope,
+        errors,
+    )
+
+
 def _check_single_product_page_ingress(errors: list[str]) -> None:
     for path in sorted(FRONTEND_SRC.rglob("*")):
         if not path.is_file() or path.suffix not in {".ts", ".vue"}:
@@ -156,6 +183,7 @@ def main() -> int:
         "ApiKeyManagementView.vue",
         "AccessDeniedView.vue",
         "BusinessConfigSurfaceView.vue",
+        "EnterpriseInitializationView.vue",
         "HomeView.vue",
         "LoginView.vue",
         "MenuConfigView.vue",
@@ -257,6 +285,9 @@ def main() -> int:
         "MyCapabilitiesView.vue",
         "PlatformDutyView.vue",
         "RouteErrorView.vue",
+        # Admin surface backed by dedicated read-only Intent contracts and
+        # route authority, not a product Page Contract V2 instance.
+        "EnterpriseInitializationView.vue",
     }
 
     # A view may keep its extracted parts in a companion module directory of the
@@ -296,6 +327,11 @@ def main() -> int:
             _check_forbidden(text, ["listRecords("], rel, errors)
 
     per_view_required = {
+        "EnterpriseInitializationView.vue": [
+            "import EnterpriseReadinessPanel from '../components/scene/EnterpriseReadinessPanel.vue';",
+            "findAuthorizedActionByXmlid(",
+            "openAuthorizedAction(",
+        ],
         "MyCapabilitiesView.vue": [
             "import { useMyCapabilities } from '../composables/myCapabilities/useMyCapabilities';",
             "= useMyCapabilities();",
@@ -428,6 +464,22 @@ def main() -> int:
             "pageSectionEnabled('tables_role_user', true)",
         ],
     }
+    enterprise_panel = re.search(
+        r"<EnterpriseReadinessPanel\b[^>]*>",
+        _read(VIEWS_DIR / "EnterpriseInitializationView.vue"),
+        re.DOTALL,
+    )
+    if not enterprise_panel or not all(
+        event in enterprise_panel.group(0)
+        for event in (
+            '@open-action="openAction"',
+            '@start="startUsingSystem"',
+        )
+    ):
+        errors.append(
+            "EnterpriseInitializationView.vue: missing declared "
+            "EnterpriseReadinessPanel event contract"
+        )
     per_view_forbidden = {
         "HomeView.vue": [
             "return '审核付款申请';",
@@ -541,9 +593,8 @@ def main() -> int:
         )
 
     scene_page = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
-    _check_required(
+    _check_scene_page_recovery(
         _read(scene_page),
-        ["loadSceneContractV2(identity.sceneKey, identity.options)", "<ScErrorState", "errorMessage.value = errorText(error);"],
         scene_page.relative_to(ROOT).as_posix(),
         errors,
     )

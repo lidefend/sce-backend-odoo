@@ -7,6 +7,7 @@ from . import account_tax_contract_rate
 from . import stock_extend
 from . import product_extend
 from . import res_company
+from . import ir_module
 from . import quota_spec
 from . import contract_center
 from . import contract_professional
@@ -27,10 +28,12 @@ from . import res_config_settings
 from . import tier_definition_ext
 from . import sc_workflow
 from . import approval_policy
+from . import approval_reviewer_guard
+from . import approval_configuration_diagnostic
 from . import approval_scope
+from . import enterprise_initialization_diagnosis
 from . import sc_data_validator
 from . import operating_metrics
-from . import operating_metrics_project
 from . import state_machine
 from . import workflow_contract_service
 from . import state_guard

@@ -1,0 +1,38 @@
+schema_version: 1
+goal:
+  id: SCHEDULED-CI-RECOVERY-20261216
+  title: Restore deterministic scheduled mainline CI gates
+  status: active
+  formal_product_layer: P0 native contract verification, P1 settlement visibility facts, and P4 scheduled-gate evidence
+  layer_target: Scheduled mainline workflow contracts, deterministic offline tests, and installed product authority facts
+  module:
+    - smart_core
+    - smart_construction_core
+    - frontend
+  standard_vs_user_specific: standard_product_verification
+  objective: Remove the deterministic defects that prevent the nightly scheduled public, professional, frontend, merge-policy and release-candidate gates from passing on main, without weakening gates or rewriting history.
+  why_here: The failures come from verification fixtures, the governed history exception registry, settlement field visibility facts, and frontend test expectations in their owning layers.
+  why_not_elsewhere:
+    - Do not rewrite Git history or disable scheduled workflows.
+    - Do not add product semantics to frontend code or bypass native authority.
+    - Do not broaden payment-request access to make settlement compliance visible.
+    - Do not change performance budgets or hide release-gate failures.
+    - Do not deploy or modify Practice.
+  acceptance:
+    - The three existing oversized generated-audit blobs are explicitly and narrowly registered rather than removed from history.
+    - Historical synthetic contact fixtures from the merged standard-role revisions are registered by exact blob rather than left as false current findings.
+    - Node component fixtures model the requested model without masking real handler behavior.
+    - The release business-completion ORM selectors pass on current mainline.
+    - Currency assertions tolerate supported ICU symbol variants while still proving localized currency behavior.
+    - Settlement compliance visibility is available only to groups whose effective closure can read payment requests.
+    - All affected local checks and generated-evidence guards pass; the exact PR head passes all four required remote checks.
+    - After merge, the next scheduled mainline run is observed separately rather than inferred from PR CI.
+  exclusions:
+    - Git history rewrite
+    - Disabling or reducing scheduled workflows or required checks
+    - Performance-budget relaxation
+    - Payment-request permission broadening
+    - Deployment, Practice changes, user acceptance, or automatic merge
+    - General browser or full-module regression expansion
+  rollback: Revert the focused PR; scheduled workflows and product behavior return to the mainline state without database migration.
+  run: .agent/runs/SCHEDULED-CI-RECOVERY-20261216/run.json

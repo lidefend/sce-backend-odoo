@@ -1,0 +1,227 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "cb6d3019e7cb61e5fdf43fdd617b7b4492a9be59",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCT-CLOSEOUT-20261220.yaml",
+    ".agent/runs/PRODUCT-CLOSEOUT-20261220/run.json",
+    "docs/ops/iterations/product_closeout_20261220.md",
+    "addons/smart_construction_core/models/projection/cost_report.py",
+    "addons/smart_construction_core/models/projection/profit_report.py",
+    "addons/smart_construction_core/views/core/cost_domain_views.xml",
+    "addons/smart_construction_core/tests/test_cost_compare.py",
+    "addons/smart_construction_core/tests/test_profit_compare.py",
+    "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "scripts/verify/demo_formal_product_coverage_runtime.py",
+    "addons/smart_construction_core/views/menu_product_cost_wave1.xml",
+    "addons/smart_construction_core/views/core/project_views.xml",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/product_cost_center_wave1_guard.py",
+    "addons/smart_construction_core/models/optional_product_projection.py",
+    "addons/smart_construction_core/models/support/operating_metrics_project.py",
+    "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
+    "addons/smart_construction_core/models/projection/fund_daily_summary.py",
+    "addons/smart_construction_core/models/core/business_menu_facts.py",
+    "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
+    "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
+    "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
+    "addons/smart_construction_core/views/projection/fund_daily_views.xml",
+    "frontend/apps/web/src/app/contracts/actionViewAnalysisContract.ts",
+    "frontend/apps/web/scripts/action_surface_renderer_registry_test.ts",
+    "addons/smart_construction_core/models/support/tender.py",
+    "addons/smart_construction_core/views/support/tender_views.xml",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/security/action_groups_patch.xml",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/views/menu_product_workbench_wave1.xml",
+    "addons/smart_construction_core/views/menu_product_reporting_wave1.xml",
+    "addons/smart_construction_core/models/__init__.py",
+    "addons/smart_construction_core/models/support/__init__.py",
+    ".agent/EXECUTION_PITFALLS.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/models/core/cost_domain.py",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/models/projection/report_identity.py",
+    "addons/smart_construction_core/tests/test_budget.py",
+    "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
+    "addons/smart_construction_core/hooks.py",
+    "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_construction_core/views/core/project_budget_views.xml",
+    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+    "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py",
+    "scripts/verify/demo_release_seed.sh",
+    "make/dev_test.mk",
+    "demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "跨月 SQL 业务断言、受影响静态检查、唯一产品事实 ORM。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "正式候选对当前主线的四项必需集成检查。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/projection/cost_report.py",
+        "addons/smart_construction_core/models/projection/profit_report.py",
+        "addons/smart_construction_core/views/core/cost_domain_views.xml",
+        "addons/smart_construction_core/tests/test_cost_compare.py",
+        "addons/smart_construction_core/tests/test_profit_compare.py",
+        "addons/smart_construction_core/models/__init__.py",
+        "addons/smart_construction_core/models/support/__init__.py",
+        "addons/smart_construction_core/models/optional_product_projection.py",
+        "addons/smart_construction_core/models/support/operating_metrics_project.py",
+        "addons/smart_construction_core/models/projection/comprehensive_cost_summary.py",
+        "addons/smart_construction_core/models/projection/fund_daily_summary.py",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
+        "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
+        "addons/smart_construction_core/views/projection/fund_daily_views.xml",
+        "config/product_scenario_organization_v1.json",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/models/core/cost_domain.py",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/core/settlement_order.py",
+        "addons/smart_construction_core/models/projection/report_identity.py",
+        "addons/smart_construction_core/tests/test_budget.py",
+        "addons/smart_construction_core/tests/test_settlement_fact_immutability_v1.py",
+        "addons/smart_construction_core/hooks.py",
+        "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_construction_core/views/core/project_budget_views.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py"
+      ],
+      "kind": "runtime"
+    },
+    "demo_lifecycle": {
+      "target": "verify.demo.lifecycle.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+        "scripts/verify/demo_formal_product_coverage_runtime.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py"
+      ],
+      "kind": "offline"
+    },
+    "budget_entry_projection": {
+      "target": "verify.product.menu.contract_v1.guard",
+      "inputs": [
+        "addons/smart_construction_core/views/menu_product_cost_wave1.xml",
+        "addons/smart_construction_core/views/core/project_views.xml",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "config/product_menu_contract_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "docs/product/product_scenario_organization_v1.md",
+        "scripts/audit/build_scenario_product_organization.py",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/product_cost_center_wave1_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "analysis_consumer": {
+      "target": "verify.frontend.action_surface_renderer_registry.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/actionViewAnalysisContract.ts",
+        "frontend/apps/web/scripts/action_surface_renderer_registry_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "完成 R2 真实预算复制、草稿回找、版本切换报表与隔离 Demo 验收。",
+  "id": "PRODUCT-CLOSEOUT-20261220",
+  "branch": "fix/product-closeout-20261220",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRODUCT-CLOSEOUT-20261220.yaml",
+  "record": "docs/ops/iterations/product_closeout_20261220.md",
+  "active_batch": "CLOSE-05, CLOSE-08, CLOSE-09",
+  "batch_state": {
+    "CLOSE-04A": "offline_sql_passed",
+    "CLOSE-04B": "static_projection_passed",
+    "DEMO-CLOSE": "offline_tests_passed",
+    "CLOSE-05": "source_sql_and_menu_projection_passed",
+    "CLOSE-06": "pending",
+    "CLOSE-07": "pending",
+    "CLOSE-08": "workbench_guarantee_and_personnel_navigation_implemented",
+    "CLOSE-09": "boolean_regression_passed_full_range_pending"
+  },
+  "candidate_history": {
+    "9576369ea960e772db49c5defd525265c5acb278": {
+      "product_fact_closure": "passed",
+      "test_count": 1,
+      "installation_and_contract_comparison": ".runtime/test-baseline/1797751448162284183/receipt.json",
+      "github_pr": 1305,
+      "professional_quality_gate": "blocked by unsupported group_operator field declaration keyword"
+    },
+    "71a708ea1ecc282b9024434049f82810c27f6a32": {
+      "github_pr": 1305,
+      "product_fact_closure": "failed during installation before test collection",
+      "diagnosis": "operating metrics view was registered in the support import chain before sc.treasury.ledger",
+      "installation_log": ".runtime/test-baseline/1797752429005560380/prepare.log"
+    },
+    "422f192d3a94dcb5a095f805aaec9fe8058387e0": {
+      "product_fact_closure": "passed",
+      "test_count": 1,
+      "installation_and_contract_comparison": ".runtime/test-baseline/1797752572131516625/receipt.json",
+      "github_pr": 1305,
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "merge_base_at_execution": "634b8f5af4e464572436ed7c33549332816793c6"
+    },
+    "11684e237d693e19dd8a6ea3b6ed6fe89936b44d": {
+      "github_pr": 1305,
+      "configuration_scope": "blocked due to changed legacy XML files that mix native facts and procedural or deletion records",
+      "remediation": "retain existing report data scopes, declare the two product report actions in native-only reporting XML"
+    }
+  }
+}

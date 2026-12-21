@@ -1,0 +1,31 @@
+schema_version: 1
+goal:
+  id: DEMO-PAYROLL-RECORD-SCOPE-20261220
+  title: Close the Demo payroll record-scope defect found by the real rebuild
+  status: active
+  kind: governed_delivery
+  baseline_sha: 0062477fcded5ce8a4afbe9a8058edcd42210ea4
+  formal_product_layer: P1
+  layer_target: smart_construction_demo payroll approval seat
+  module: smart_construction_demo
+  standard_vs_user_specific: standard construction-industry Demo sample
+  why_here: The defect is in the Demo composite seat that executes the seeded bonus approval.
+  why_not_elsewhere: Product guard, ACL and record rules are correct and must not be weakened; the Demo seat must satisfy their intersection.
+  blast_radius:
+    - one Demo payroll approval seat
+    - offline payroll seat regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DEMO-PAYROLL-RECORD-SCOPE-20261220.yaml
+    - .agent/runs/DEMO-PAYROLL-RECORD-SCOPE-20261220/run.json
+    - demo_addons/smart_construction_demo/data/demo/sc_demo_users.xml
+    - demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py
+    - docs/ops/iterations/demo_seed_chain_closeout_20261220.md
+  exclusions:
+    - product models, guards, ACL and record rules
+    - frontend, contracts, CI and deployment tooling
+  verification:
+    - verify.demo.lifecycle.unit
+    - exact-head required PR checks
+    - post-merge daily demo_full rebuild
+  rollback: Revert the Demo seat and regression; no product authorization rule changes.

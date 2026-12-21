@@ -8,15 +8,20 @@ from unittest.mock import Mock
 
 SOURCE = Path(__file__).resolve().parents[2] / 'addons/smart_core/delivery/menu_service.py'
 ENTRY_TARGET_SOURCE = Path(__file__).resolve().parents[2] / 'addons/smart_core/core/navigation_entry_target.py'
+SCENE_IDENTITY_SOURCE = Path(__file__).resolve().parents[2] / 'addons/smart_core/delivery/scene_identity.py'
 CLASS = next(node for node in ast.parse(SOURCE.read_text()).body if isinstance(node, ast.ClassDef) and node.name == 'MenuService')
 METHODS = {'_action_xmlids_from_facts', '_route_entry_from_menu', '_native_visible_menu_paths', '_groups_authorize_current_user'}
 _ENTRY_TARGET_SPEC = importlib.util.spec_from_file_location('navigation_entry_target_under_test', ENTRY_TARGET_SOURCE)
 ENTRY_TARGET_MODULE = importlib.util.module_from_spec(_ENTRY_TARGET_SPEC)
 _ENTRY_TARGET_SPEC.loader.exec_module(ENTRY_TARGET_MODULE)
+_SCENE_IDENTITY_SPEC = importlib.util.spec_from_file_location('scene_identity_under_test', SCENE_IDENTITY_SOURCE)
+SCENE_IDENTITY_MODULE = importlib.util.module_from_spec(_SCENE_IDENTITY_SPEC)
+_SCENE_IDENTITY_SPEC.loader.exec_module(SCENE_IDENTITY_MODULE)
 namespace = {
     'MenuFactService': SimpleNamespace(ACTION_MODELS={'ir.actions.act_window', 'ir.actions.server'}),
     'build_web_surface_entry_target': ENTRY_TARGET_MODULE.build_web_surface_entry_target,
     'derive_entry_route': ENTRY_TARGET_MODULE.derive_entry_route,
+    'native_delegate_scene_key': SCENE_IDENTITY_MODULE.native_delegate_scene_key,
 }
 exec(compile(ast.Module(body=[node for node in CLASS.body if isinstance(node, ast.FunctionDef) and node.name in METHODS], type_ignores=[]), str(SOURCE), 'exec'), namespace)
 
@@ -75,9 +80,11 @@ class MenuMetadataBatchTests(unittest.TestCase):
         result = namespace['_route_entry_from_menu'](actor, row, route_kind='PRIMARY_NAV', source='test',
                                                      action_xmlids={('ir.actions.act_window', 1): ''})
         self.assertEqual(result['action_xmlid'], '')
+        self.assertEqual(result['scene_key'], 'entry.runtime.menu_2_action_1')
         actor._record_xmlid.assert_not_called()
         result = namespace['_route_entry_from_menu'](actor, row, route_kind='PRIMARY_NAV', source='test', action_xmlids={})
         self.assertEqual(result['action_xmlid'], 'singleton')
+        self.assertTrue(result['scene_key'].startswith('entry.runtime.menu_2.action_'))
         actor._record_xmlid.assert_called_once_with(action)
 
     def test_path_batch_keeps_native_model_identity_missing_and_duplicate_refs(self):

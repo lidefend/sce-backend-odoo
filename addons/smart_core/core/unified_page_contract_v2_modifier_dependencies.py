@@ -34,6 +34,9 @@ INITIAL_RECORD_SEED_FIELDS = (
     "document_no",
     "state",
     "company_id",
+    "company_currency_id",
+    "currency_id",
+    "journal_id",
     "project_id",
     "operation_strategy",
 )
@@ -306,7 +309,9 @@ def _relation_seed_shape(value: Any) -> Any:
     return value
 
 
-def _hydrate_create_modifier_dependencies(Model: Any, contract: dict[str, Any], logger: Any) -> None:
+def _hydrate_create_modifier_dependencies(
+    Model: Any, contract: dict[str, Any], logger: Any, *, carrier: Any = None,
+) -> None:
     """Materialize missing predicate inputs on an unsaved native record."""
     status = contract.get("statusContract", {}).get("globalStatus", {})
     if status.get("effectiveRenderProfile") != "create" or status.get("effectiveRecordCapabilities", {}).get("create") is not True:
@@ -336,7 +341,10 @@ def _hydrate_create_modifier_dependencies(Model: Any, contract: dict[str, Any], 
             return
         # default_get supplies native relation commands; never feed display
         # values or serialized relation rows from mainData into Model.new().
-        defaults = Model.default_get(sorted(readable - {"id", "display_name"}))
+        default_fields = sorted(readable - {"id", "display_name"})
+        defaults = carrier.take_create_defaults(Model, default_fields) if carrier is not None else None
+        if defaults is None:
+            defaults = Model.default_get(default_fields)
         values = dict(defaults)
         for name, value in main.items():
             if name not in readable or name not in fields:
@@ -404,6 +412,7 @@ def hydrate_final_modifier_dependencies(
     view_type: str,
     logger: Any = None,
     record: Any = None,
+    create_defaults_carrier: Any = None,
 ) -> None:
     """Read missing scalar fields required by the final form presentation.
 
@@ -450,7 +459,7 @@ def hydrate_final_modifier_dependencies(
             }
     if record_id_int <= 0:
         if view_type == "form":
-            _hydrate_create_modifier_dependencies(Model, contract_v2, logger)
+            _hydrate_create_modifier_dependencies(Model, contract_v2, logger, carrier=create_defaults_carrier)
         return
     data_contract = contract_v2.get("dataContract")
     if not isinstance(data_contract, dict):

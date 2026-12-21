@@ -1,0 +1,173 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e9f78ab744ad0c5048cce1d4e55a035e48c01246",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-05C-20261218.yaml",
+    ".agent/runs/INIT-DATA-05C-20261218/run.json",
+    "demo_addons/smart_construction_demo/tests/test_payment_request_floorplan_fixture_ownership.py",
+    "docs/ops/iterations/init_data_05c_20261218.md",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/handlers/enterprise_readiness.py",
+    "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+    "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "frontend/apps/web/scripts/bootstrap_inventory_policy.mjs",
+    "frontend/apps/web/scripts/bootstrap_inventory_policy_test.mjs",
+    "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
+    "scripts/dev/local_clean_enterprise_setup_probe.mjs",
+    "scripts/verify/enterprise_reconstruction_browser.mjs",
+    "scripts/verify/enterprise_initialization_consumer_contract.mjs",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    "scripts/verify/scene_fact_data_boundary_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/ops/test_scene_internal_action_authority.py",
+    "make/frontend.mk",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "config/acceptance/evolution_binding.v1.json",
+    "docs/architecture/scene_fact_data_boundary_ledger.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make tools and the registered disposable standard-install runtime; no persistent database or service identity is reused."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate unified domain facts, legacy intent removal, consumer migration, affected script syntax and selector/guard consistency."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact candidate against current protected main before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is an ordinary product iteration; release qualification is evaluated separately after integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The verification scripts consume the same-run catalog/domain contract."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-05c-product-fact-r2.log"
+      }
+    },
+    "contract_assembler_guard": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    },
+    "frontend_enterprise_initialization": {
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "make/frontend.mk",
+        "scripts/ops/test_scene_internal_action_authority.py",
+        "frontend/apps/web/scripts/bootstrap_inventory_policy.mjs",
+        "frontend/apps/web/scripts/bootstrap_inventory_policy_test.mjs"
+      ]
+    },
+    "frontend_incremental_classifier": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
+    },
+    "scene_fact_boundary": {
+      "target": "verify.scene.fact_data.boundary.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/scene_fact_data_boundary_guard.py",
+        "docs/architecture/scene_fact_data_boundary_ledger.json"
+      ]
+    },
+    "enterprise_consumer_script_checks": {
+      "target": "verify.local.dev.enterprise_configuration.consumer.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs",
+        "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
+        "scripts/verify/enterprise_reconstruction_browser.mjs",
+        "scripts/dev/local_clean_enterprise_setup_probe.mjs"
+      ]
+    },
+    "enterprise_reconstruction_checks": {
+      "target": "verify.enterprise.reconstruction.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/enterprise_reconstruction_browser.mjs",
+        "scripts/verify/test_enterprise_reconstruction.py",
+        "scripts/verify/enterprise_initialization_consumer_contract.mjs"
+      ]
+    }
+  },
+  "paired_tasks": [
+    {
+      "pair_id": "INIT-DATA-05C",
+      "status": "active",
+      "backend": {
+        "layer": "P1",
+        "owner": "smart_construction_core + smart_construction_scene",
+        "task": "Preserve unique facts in D-04/D-11, fix D-12 partial wording, and remove the legacy readiness diagnosis path"
+      },
+      "frontend": {
+        "layer": "P4 verification consumer",
+        "owner": "enterprise initialization verification scripts",
+        "task": "Consume enterprise initialization catalog/domain intents and the canonical admin surface"
+      },
+      "same_run": true
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Complete the governed main-sync merge for PR #1286, rerun affected validation on the exact merged head, push, and wait for all four required checks.",
+  "id": "INIT-DATA-05C-20261218",
+  "branch": "feature/init-data-05c-diagnosis-convergence-20261218",
+  "status": "verification_pending",
+  "goal": ".agent/goals/INIT-DATA-05C-20261218.yaml",
+  "record": "docs/ops/iterations/init_data_05c_20261218.md"
+}

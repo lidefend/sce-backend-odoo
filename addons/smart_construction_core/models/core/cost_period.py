@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import fields, models
+from odoo import api, fields, models
 
 from ..support.state_guard import raise_guard
 
@@ -25,6 +25,13 @@ class ProjectCostPeriod(models.Model):
     _sql_constraints = [
         ("uniq_project_period", "unique(project_id, period)", "期间已存在"),
     ]
+
+    @api.depends("project_id.display_name", "period")
+    def _compute_display_name(self):
+        for rec in self:
+            rec.display_name = " · ".join(
+                part for part in (rec.project_id.display_name, rec.period) if part
+            )
 
     def _audit_period(self, event_code, before_locked, after_locked, reason=None, require_reason=False):
         Audit = self.env["sc.audit.log"]

@@ -153,10 +153,10 @@
     },
     {
       "model": "sc.document.admin.document",
-      "anchor": "project_id.company_id",
+      "anchor": "company_id",
       "class": "root",
       "unsetOwner": "unknown",
-      "reason": "the project is this fact model's only ownership path and it is optional, so an unset project is incomplete attribution rather than shared reference data; the written/projected fact must not become public"
+      "reason": "company documents carry their own company; project assignment is optional and legacy documents with unresolved ownership remain private"
     },
     {
       "model": "sc.equipment.price",
@@ -730,6 +730,12 @@
       "dimension": "technical_state",
       "owner_module": "smart_core",
       "reason": "generated application menu navigation cache keyed by company/model/scene; regenerated from menus and actions, not customer business data"
+    },
+    {
+      "model": "sc.api.data.batch.result",
+      "dimension": "technical_state",
+      "owner_module": "smart_core",
+      "reason": "Private batch failure receipt with no direct model ACL. The owning service binds lookup to the actor, company, subject model and exact business scope; the result intent rechecks current source-record access before returning details."
     },
     {
       "model": "sc.contract.slo.observation",

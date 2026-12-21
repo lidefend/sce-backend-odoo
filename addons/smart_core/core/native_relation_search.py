@@ -331,6 +331,21 @@ def _load_source(handler, source, target_model, params, context):
             if type(action) is not int or action < 1 or type(menu) is not int or menu < 0:
                 raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
             query.update(action_id=action, menu_id=menu, scene_key=native_relation_scene_key(handler.env, action, menu))
+            native_action = handler.env["ir.actions.act_window"].sudo().browse(action).exists()
+            requested_view = native_source.get("view_id")
+            if native_action and requested_view:
+                action_view_ids = {
+                    int(row[0])
+                    for row in native_action.views
+                    if row and row[0]
+                }
+                if int(requested_view) not in action_view_ids:
+                    # Odoo may resolve the effective form from the action's
+                    # view_mode when the action binds no explicit form ID.
+                    # Replaying that effective view as an explicit override
+                    # would be rejected; omit it and let the same action
+                    # resolve the view, then verify the returned source below.
+                    query.pop("view_id", None)
     result = handler.execute_intent("ui.contract.v2", payload={"params": query}, context=context)
     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
     if isinstance(envelope, dict) and envelope.get("ok") is True:
@@ -342,6 +357,75 @@ def _load_source(handler, source, target_model, params, context):
             if spec.get("source") == source and entry.get("can_read") is True:
                 return contract, parent, native_node, entry, spec
     raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+
+
+def resolve_relation_operation_facts(handler, source, target_model, params, context, *, draft, admitted_fields):
+    """Resolve operation facts for IR-10 parity evaluation without delivering a parent page.
+
+    The caller supplies its server-side admitted fields. Dynamic visibility and draft
+    context expressions still need parity coverage before wiring the public query.
+    """
+    from .native_action_view_set import build_action_view_set, resolve_requested_action_view
+    from .native_relation_context import candidate_source, resolve_relation_business_domain
+    from .project_context import record_in_business_scope
+    from .relation_action_authority import resolve_relation_entry
+    from ..delivery.runtime_route_authority import iter_published_entries, published_route_authority
+    from ..security.intent_permission import check_intent_target_permission
+
+    route = source.get("entry") if isinstance(source, dict) else None
+    if not isinstance(route, dict) or route.get("kind") not in {"scene", "menu", "action"}:
+        raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+    action_id, menu_id = route.get("action_id"), route.get("menu_id")
+    if type(action_id) is not int or action_id <= 0 or type(menu_id) is not int or menu_id < 0:
+        raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+    scope = {**handler.env.context, **{key: val for key, val in context.items() if key in _REPLAY_SCOPE_KEYS}}
+    parent, node, ancestors = candidate_source(
+        handler.env, {key: val for key, val in source.items() if key != "entry"},
+        target_model, params, scope, record_in_business_scope, include_ancestors=True,
+    )
+    authority = published_route_authority(parent.env)
+    entry = resolve_relation_entry(
+        parent, action_id, menu_id, route.get("scene_key"), iter_published_entries(authority),
+    )
+    if not entry or entry[0] != route:
+        raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+    check_intent_target_permission(parent.env, "api.data", {
+        "model": parent._name, "op": "read", "action_id": action_id, "menu_id": menu_id,
+        "record_id": parent.id if parent else 0,
+    })
+    action = parent.env["ir.actions.act_window"].browse(action_id).exists()
+    if not action or action.res_model != parent._name:
+        raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+    view_set = build_action_view_set(views=action.views, view_mode=action.view_mode)
+    decision = resolve_requested_action_view(view_set, requested_view_type="form")
+    form_view = decision["view"].get("viewId")
+    if not form_view and decision["allowed"]:
+        form_view = parent.get_view(view_type="form").get("id")
+    if not decision["allowed"] or source["view_id"] != form_view:
+        decision = resolve_requested_action_view(
+            view_set, requested_view_id=source["view_id"], requested_view_type="form",
+        )
+        if not decision["allowed"]:
+            raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+    if any(
+        (element.get(marker) or "").strip().lower() not in {"", "0", "false"}
+        for element in (*ancestors, node) for marker in ("invisible", "column_invisible", "disabled")
+    ):
+        raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
+    field_name = source["field"]
+    business_domain = resolve_relation_business_domain(
+        parent, field_name, draft, admitted_fields, params, scope, record_in_business_scope,
+    )
+    record_id = parent.id if parent else 0
+    field_context = record_context(parent, record_id, node.get("context") or "{}", draft)
+    parent_domain = resolve_candidate_domain(parent, field_name, node.get("domain"), values=draft)
+    target = parent.env[target_model].with_context({
+        **field_context, "active_model": parent._name, "active_id": record_id or False,
+        "active_ids": [record_id] if record_id else [],
+    })
+    target.check_access_rights("read")
+    return target, AND([parent_domain, business_domain])
+
 
 
 def prepare_relation_search(handler, model, search, params, context):

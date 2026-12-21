@@ -24,10 +24,34 @@ SHA = re.compile(r'^[0-9a-f]{40}$')
 NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
                  'ui.business.config.contract', 'ir.model.access', 'ir.rule'}
 CONFIG_MODULE = 'smart_construction_core'
-CONFIG_TEST_PATH = f'addons/{CONFIG_MODULE}/tests/test_configuration_fact_validity.py'
-CONFIG_TEST_CLASS = 'TestConfigurationFactValidity'
-CONFIG_TARGET = 'verify.configuration.fact_validity.orm'
+CONFIG_TEST_PATH = (
+    f'addons/{CONFIG_MODULE}/tests/'
+    'test_scenario_direct_entry_initialization.py'
+)
+CONFIG_TEST_CLASS = 'TestScenarioDirectInitialization'
+CONFIG_TEST_METHOD = 'test_installed_database_facts_match_contract'
+CONFIG_TEST_SELECTOR = f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{CONFIG_TEST_METHOD}'
+CONFIG_TARGET = 'verify.product.fact_closure.orm'
 PRODUCT_FACT_CLOSURE_REASON = 'product_fact_installation_and_contract_reconciliation'
+CONFIGURATION_PATH = re.compile(
+    rf'addons/{CONFIG_MODULE}/(?:views|data|security)/.+\.(?:xml|json|csv)'
+)
+INITIALIZATION_PATHS = frozenset({
+    f'addons/{CONFIG_MODULE}/data/product_scenario_seed.xml',
+    f'addons/{CONFIG_MODULE}/data/product_policy_menu_sync.xml',
+})
+INITIALIZATION_FUNCTIONS = {
+    'sc.product.scenario': {
+        'initialize_navigation_entry_exemptions': 1,
+        'import_scenario_product_surface': 1,
+        'initialize_external_navigation_centers': 1,
+        'validate_handling_admission': 0,
+    },
+    'sc.product.policy': {
+        'sync_construction_menu_product_policies': 1,
+        'protect_product_menu_records': 0,
+    },
+}
 RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
 FIELD_CONTRACT_TYPES = {
     "Binary": "binary",
@@ -55,20 +79,31 @@ FIELD_STATIC_KWARGS = {
     "comodel_name",
     "company_dependent",
     "compute",
+    "currency_field",
+    "domain",
+    "groups",
     "help",
+    "index",
     "inverse_name",
     "inverse",
+    "ondelete",
     "readonly",
     "relation",
     "related",
     "required",
     "selection",
+    "store",
     "string",
 }
 FIELD_UNRESOLVED_KWARGS = {
     "default",
-    "domain",
-    "groups",
+}
+FIELD_KEYWORD_DEFAULTS = {
+    "company_dependent": False,
+    "index": False,
+    "readonly": False,
+    "required": False,
+    "store": True,
 }
 LOCAL_TEST_RECEIPT = re.compile(r'^\[local\.test\] receipt=(.+)$', re.M)
 FIELD_POSITIONAL_ARGS = {
@@ -149,6 +184,63 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     })
     if not selected:
         return None
+    configuration_scope = (
+        native_configuration_scope(
+            selected,
+            root=root,
+            base=base,
+            head=head,
+        )
+        if SHA.fullmatch(base or '')
+        else None
+    )
+    native_field_scope = (
+        native_model_field_scope(
+            selected,
+            root=root,
+            base=base,
+            head=head,
+        )
+        if SHA.fullmatch(base or '')
+        else None
+    )
+    configuration_paths = set()
+    if (
+        configuration_scope
+        and not configuration_scope.get('unresolved_fact_scope')
+    ):
+        configuration_paths.update(configuration_scope.get('paths') or ())
+    field_paths = set()
+    if (
+        native_field_scope
+        and native_field_scope.get('mapping_status') == 'ready'
+    ):
+        field_paths.update(native_field_scope.get('source_paths') or ())
+        field_paths.difference_update(
+            native_field_scope.get('non_field_changed_paths') or ()
+        )
+    test_paths = {
+        path for path in selected
+        if '/tests/' in path or path.rsplit('/', 1)[-1].startswith('test_')
+    }
+    residual_runtime_paths = sorted(
+        set(selected)
+        - configuration_paths
+        - field_paths
+        - test_paths
+    )
+    scope_payload = {
+        'configuration_fact_scope': configuration_scope,
+        'native_field_scope': native_field_scope,
+    }
+    scope_sha256 = hashlib.sha256(
+        json.dumps(
+            scope_payload,
+            ensure_ascii=True,
+            sort_keys=True,
+            separators=(',', ':'),
+        ).encode('utf-8')
+    ).hexdigest()
     return {
         'schema': closure['schema'],
         'module': module,
@@ -157,12 +249,33 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         'selectors': [selector],
         'test_path': test_path,
         'paths': selected,
+        'configuration_fact_scope': configuration_scope,
+        'native_field_scope': native_field_scope,
+        'scope_sha256': scope_sha256,
+        'residual_runtime_paths': residual_runtime_paths,
+        'test_paths': sorted(test_paths),
+        'product_fact_only': not residual_runtime_paths,
         'base': base,
         'head': head,
         'evidence_obligations': obligations,
         'forbidden_native_validation': forbidden,
         'reason': PRODUCT_FACT_CLOSURE_REASON,
     }
+
+
+def product_fact_closure_policy(root=ROOT):
+    """Return the validated sole product ORM target contract."""
+    policy = json.loads((Path(root) / POLICY).read_text(encoding='utf-8'))
+    closure = policy.get('product_fact_closure')
+    if (
+        not isinstance(closure, dict)
+        or closure.get('schema') != 'product-fact-closure/v1'
+        or closure.get('target') != 'verify.product.fact_closure.orm'
+        or not isinstance(closure.get('selector'), str)
+        or not closure['selector'].strip()
+    ):
+        raise ValueError('invalid product fact closure contract')
+    return closure
 
 
 def assert_product_fact_closure_selectors(scope, selectors):
@@ -202,15 +315,84 @@ def _without_field_declarations(tree):
     return ast.dump(tree, include_attributes=False)
 
 
+def _is_field_assignment(statement):
+    return (
+        isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+        and isinstance(statement.value, ast.Call)
+        and isinstance(statement.value.func, ast.Attribute)
+        and isinstance(statement.value.func.value, ast.Name)
+        and statement.value.func.value.id == "fields"
+    )
+
+
+def _is_docstring(statement):
+    return (
+        isinstance(statement, ast.Expr)
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
+
+
+def _is_model_identity(statement):
+    return (
+        isinstance(statement, ast.Assign)
+        and len(statement.targets) == 1
+        and isinstance(statement.targets[0], ast.Name)
+        and statement.targets[0].id in {"_name", "_inherit"}
+        and isinstance(statement.value, ast.Constant)
+        and isinstance(statement.value.value, str)
+    )
+
+
+def _new_model_has_non_field_logic(text, path):
+    """Tell whether a newly added model file owns behavior beyond fields."""
+    tree = ast.parse(text, filename=path)
+    for statement in tree.body:
+        if isinstance(statement, (ast.Import, ast.ImportFrom)):
+            continue
+        if _is_docstring(statement):
+            continue
+        if not isinstance(statement, ast.ClassDef):
+            return True
+        if statement.decorator_list or statement.keywords:
+            return True
+        for base in statement.bases:
+            if not (
+                isinstance(base, ast.Attribute)
+                and isinstance(base.value, ast.Name)
+                and base.value.id == "models"
+                and base.attr in {"Model", "TransientModel", "AbstractModel"}
+            ):
+                return True
+        for member in statement.body:
+            if (
+                _is_docstring(member)
+                or _is_model_identity(member)
+                or _is_field_assignment(member)
+            ):
+                continue
+            return True
+    return False
+
+
 def native_model_field_declaration_only(paths, *, root=ROOT, base='', head='WORKTREE'):
-    """Return model files only when the complete AST delta is field declarations."""
+    """Return model files whose complete AST delta is field declarations.
+
+    Non-model files are separate responsibilities and must not hide a precise
+    field declaration delta in a mixed development change.
+    """
     if not SHA.fullmatch(base or ''):
         return None
-    product = sorted(set(paths))
-    if not product or not all(
-        re.fullmatch(r'(?:addons|demo_addons|customer_addons)/[a-z0-9_]+/models?/.+\.py', path)
-        for path in product
-    ):
+    product = sorted({
+        path for path in paths
+        if re.fullmatch(
+            r'(?:addons|demo_addons|customer_addons)/[a-z0-9_]+/models?/.+\.py',
+            path,
+        )
+    })
+    if not product:
         return None
 
     def source(path, revision):
@@ -221,15 +403,16 @@ def native_model_field_declaration_only(paths, *, root=ROOT, base='', head='WORK
             return file.read_text()
         return _git(root, 'show', f'{revision}:{path}')
 
+    selected = []
     try:
         for path in product:
             old = ast.parse(source(path, base), filename=path)
             new = ast.parse(source(path, head), filename=path)
-            if _without_field_declarations(old) != _without_field_declarations(new):
-                return None
+            if _without_field_declarations(old) == _without_field_declarations(new):
+                selected.append(path)
     except (OSError, SyntaxError, subprocess.SubprocessError):
         return None
-    return product
+    return selected or None
 
 
 def _literal_ast_value(node):
@@ -349,6 +532,9 @@ def _expected_case_suffixes(selectors):
     return result
 
 
+_SCOPE_UNSET = object()
+
+
 def _run_local_test_with_evidence(
     command,
     env,
@@ -356,6 +542,8 @@ def _run_local_test_with_evidence(
     evidence_dir=None,
     expected_head='',
     expected_selectors=(),
+    expected_configuration_scope=_SCOPE_UNSET,
+    expected_native_field_scope=_SCOPE_UNSET,
 ):
     result = subprocess.run(
         command,
@@ -404,6 +592,28 @@ def _run_local_test_with_evidence(
     for suffix in _expected_case_suffixes(expected_selectors):
         if not any(suffix in case for case in cases):
             raise ValueError('local.test receipt is missing the expected selector')
+    if (
+        expected_configuration_scope is not _SCOPE_UNSET
+        or expected_native_field_scope is not _SCOPE_UNSET
+    ):
+        try:
+            from scripts.ci.product_fact_closure_evidence import scope_identity
+        except ImportError:
+            from product_fact_closure_evidence import scope_identity
+        configuration_scope, native_field_scope, scope_sha256 = scope_identity(
+            None
+            if expected_configuration_scope is _SCOPE_UNSET
+            else expected_configuration_scope,
+            None
+            if expected_native_field_scope is _SCOPE_UNSET
+            else expected_native_field_scope,
+        )
+        if (
+            receipt.get('configuration_fact_scope') != configuration_scope
+            or receipt.get('native_field_scope') != native_field_scope
+            or receipt.get('scope_sha256') != scope_sha256
+        ):
+            raise ValueError('local.test receipt scope differs from plan')
     if evidence_dir is not None:
         evidence_dir = Path(evidence_dir)
         evidence_dir.mkdir(parents=True, exist_ok=True)
@@ -507,7 +717,11 @@ def _field_change_properties(old_call, new_call, *, field_name):
         ):
             # The same semantic value moved from a keyword to a positional.
             continue
-        value = _literal_ast_value(new_keywords[name]) if name in new_keywords else None
+        value = (
+            _literal_ast_value(new_keywords[name])
+            if name in new_keywords
+            else FIELD_KEYWORD_DEFAULTS.get(name)
+        )
         if value is _UNRESOLVED:
             reasons.append(f"dynamic field declaration requires explicit mapping: {name}")
             continue
@@ -517,29 +731,109 @@ def _field_change_properties(old_call, new_call, *, field_name):
 
 def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
     """Resolve changed field declarations to exact installed-fact assertions."""
-    product = native_model_field_declaration_only(
-        paths,
-        root=root,
-        base=base,
-        head=head,
-    )
-    if not product:
+    if not SHA.fullmatch(base or ''):
+        return None
+    candidates = sorted({
+        path for path in paths
+        if re.fullmatch(
+            r'(?:addons|demo_addons|customer_addons)/[a-z0-9_]+/models?/.+\.py',
+            path,
+        )
+    })
+    if not candidates:
         return None
 
     def source(path, revision):
         if revision == "WORKTREE":
-            return (root / path).read_text()
+            file = root / path
+            if file.is_symlink():
+                raise ValueError("symlink model declaration")
+            return file.read_text()
         return _git(root, "show", f"{revision}:{path}")
+
+    def exists(path, revision):
+        if revision == "WORKTREE":
+            file = root / path
+            if file.is_symlink():
+                raise ValueError("symlink model declaration")
+            return file.is_file()
+        result = subprocess.run(
+            ["git", "ls-tree", revision, "--", path],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return bool(result.stdout.strip())
 
     modules = {}
     blocked = []
-    for path in product:
-        old = _declared_fields(source(path, base), path)
-        new = _declared_fields(source(path, head), path)
+    source_paths = []
+    non_field_changed_paths = []
+    added_paths = []
+    deleted_paths = []
+    modified_paths = []
+    for path in candidates:
+        try:
+            old_exists = exists(path, base)
+            new_exists = exists(path, head)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            blocked.append(
+                f"{path}: model source presence could not be read: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            continue
+        if not old_exists and not new_exists:
+            blocked.append(
+                f"{path}: model source is absent in both base and candidate"
+            )
+            continue
+        if old_exists and new_exists:
+            modified_paths.append(path)
+        elif new_exists:
+            added_paths.append(path)
+        else:
+            deleted_paths.append(path)
+        try:
+            old_text = source(path, base) if old_exists else None
+            new_text = source(path, head) if new_exists else None
+            old = _declared_fields(old_text, path) if old_text else {}
+            new = _declared_fields(new_text, path) if new_text else {}
+            if old_text is not None and new_text is not None and (
+                _without_field_declarations(
+                    ast.parse(old_text, filename=path)
+                )
+                != _without_field_declarations(
+                    ast.parse(new_text, filename=path)
+                )
+            ):
+                non_field_changed_paths.append(path)
+            elif old_text is None and new_text is not None and (
+                _new_model_has_non_field_logic(new_text, path)
+            ):
+                non_field_changed_paths.append(path)
+            elif new_text is None and old_text is not None and (
+                _new_model_has_non_field_logic(old_text, path)
+            ):
+                non_field_changed_paths.append(path)
+        except (OSError, SyntaxError, subprocess.SubprocessError) as exc:
+            blocked.append(
+                f"{path}: model field declarations could not be read: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            continue
         module = path.split("/", 2)[1]
+        path_changed_fields = 0
         for identity in sorted(set(old) | set(new)):
             old_row = old.get(identity)
             new_row = new.get(identity)
+            change = (
+                "added"
+                if old_row is None
+                else "removed"
+                if new_row is None
+                else "modified"
+            )
             before = ast.dump(old_row["call"]) if old_row else ""
             after = ast.dump(new_row["call"]) if new_row else ""
             if before == after:
@@ -558,14 +852,20 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 blocked.extend(
                     f"{path}:{identity[1]}: {reason}" for reason in reasons
                 )
+            path_changed_fields += 1
             modules.setdefault(module, []).append({
                 "path": path,
                 "model": model,
                 "field": identity[1],
                 "class": row["class"],
                 "field_type": FIELD_CONTRACT_TYPES.get(field_type, field_type),
+                "change": change,
                 "properties": properties,
             })
+        if path_changed_fields:
+            source_paths.append(path)
+    if not source_paths and not blocked:
+        return None
     for module in modules:
         closure = module_dependency_closure(module, root=root)
         if closure is None:
@@ -577,7 +877,6 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
     module_rows = [
         {
             "module": module,
-            "test_selector": "/smart_core:TestNativeModelFieldProjectionEvidence",
             "fields": sorted(fields, key=lambda row: (row["model"], row["field"])),
         }
         for module, fields in sorted(modules.items())
@@ -588,6 +887,11 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
         "blocked_reasons": sorted(set(blocked)),
         "base": base,
         "head": head,
+        "source_paths": source_paths,
+        "non_field_changed_paths": sorted(set(non_field_changed_paths)),
+        "added_paths": sorted(set(added_paths)),
+        "deleted_paths": sorted(set(deleted_paths)),
+        "modified_paths": sorted(set(modified_paths)),
         "modules": module_rows,
     }
 
@@ -673,6 +977,59 @@ def native_configuration_xml(path, text):
     return ElementTree.tostring(tree, encoding='unicode')
 
 
+def initialization_function_declarations(path, text):
+    """Validate and describe the registered installation fact functions."""
+    tree = ElementTree.fromstring(text)
+    if tree.tag != 'odoo':
+        raise ValueError('not a native configuration document')
+    containers = tree.findall('data')
+    if (
+        len(containers) != 1
+        or any(child.tag != 'data' for child in list(tree))
+    ):
+        raise ValueError(
+            'installation fact document requires one data block'
+        )
+    declarations = []
+    for node in list(containers[0]):
+        if node.tag != 'function':
+            raise ValueError(
+                'installation declaration outside registered fact loaders'
+            )
+        model = node.get('model')
+        name = node.get('name')
+        allowed = INITIALIZATION_FUNCTIONS.get(model, {})
+        if name not in allowed or set(node.attrib) != {'model', 'name'}:
+            raise ValueError(
+                'unregistered installation fact function: '
+                f'{model}.{name}'
+            )
+        values = list(node)
+        if (
+            len(values) != allowed[name]
+            or any(
+                value.tag != 'value'
+                or set(value.attrib) != {'eval'}
+                for value in values
+            )
+        ):
+            raise ValueError(
+                'installation function requires literal fact arguments'
+            )
+        for value in values:
+            ast.literal_eval(value.get('eval'))
+        declarations.append({
+            'model': model,
+            'name': name,
+            'argument_count': len(values),
+        })
+    if not declarations:
+        raise ValueError(
+            'zero registered installation fact functions: ' + path
+        )
+    return declarations
+
+
 def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     """Narrow only native configuration with an installed-fact test carrier.
 
@@ -680,51 +1037,51 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     binds their installed result carrier; it never schedules mechanism regressions.
     """
     paths = sorted(set(paths))
-    bookkeeping = ('.agent/goals/', '.agent/runs/', 'docs/ops/iterations/')
-    # Tool changes retain their own checks, without contaminating the database
-    # fact scope. Only registered P4 owners with executable checks qualify.
-    try:
-        from scripts.ci import ci_path_ownership
-    except ImportError:
-        import ci_path_ownership
-    ownership = ci_path_ownership.classify_paths(paths)
-    def tooling_only(path):
-        category = ownership.category_for(path)
-        return bool(category and category.control_plane and category.tool_checks
-                    and not category.backend_runtime and not category.frontend_runtime
-                    and not path.startswith(('addons/', 'demo_addons/', 'customer_addons/')))
-    product = [p for p in paths if p != '.agent/active-runs.json'
-               and not p.startswith(bookkeeping) and not tooling_only(p)]
-    if not product or assess(product, root=root, base=base, head=head)['mechanism_changed'] or not SHA.fullmatch(base or ''):
-        return None
     manifest_path = f'addons/{CONFIG_MODULE}/__manifest__.py'
-    manifest_changed = manifest_path in product
-    product = [p for p in product if p != manifest_path]
-    if not all(re.fullmatch(r'addons/smart_construction_core/(views|data|security)/.+\.(?:xml|json|csv)', p) for p in product):
+    candidates = [
+        path for path in paths
+        if path == manifest_path or CONFIGURATION_PATH.fullmatch(path)
+    ]
+    if not candidates or not SHA.fullmatch(base or ''):
+        return None
+    assessment = assess(candidates, root=root, base=base, head=head)
+    if assessment['mechanism_changed']:
+        return None
+    configuration_artifacts = set(
+        assessment.get('configuration_artifacts') or ()
+    )
+    manifest_changed = manifest_path in candidates
+    product = [path for path in candidates if path != manifest_path]
+    if not product:
         return None
 
     def unresolved(reason):
         # Missing result mapping is a bounded fact-evidence gap, not evidence
         # that the generation or execution mechanism changed.
-        return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET, 'test_path': CONFIG_TEST_PATH,
-                'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}',
-                'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
-                              ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
+        return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET,
+                'test_path': CONFIG_TEST_PATH,
+                'selector': CONFIG_TEST_SELECTOR,
+                'selectors': [CONFIG_TEST_SELECTOR],
                 'paths': product,
                 'base': base, 'head': head, 'unresolved_fact_scope': reason,
                 'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
                 'reason': 'configuration_result_mapping_required'}
 
-    if any(path.endswith('.json') for path in product):
-        return unresolved('disk JSON is not effective fact authority; bind installed database facts')
-
-    def source(path, revision):
+    def source_bytes(path, revision):
         if revision == 'WORKTREE':
             file = root / path
             if file.is_symlink():
                 raise ValueError('symlink configuration')
-            return file.read_text()
-        return _git(root, 'show', f'{revision}:{path}')
+            return file.read_bytes()
+        return subprocess.run(
+            ['git', 'show', f'{revision}:{path}'],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        ).stdout
+
+    def source(path, revision):
+        return source_bytes(path, revision).decode('utf-8')
 
     def configuration(text):
         tree = ElementTree.fromstring(text)
@@ -781,43 +1138,49 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         if manifest_changed and not product:
             return unresolved('manifest data load order requires installed-result mapping')
         declared = ast.literal_eval(manifest_source).get('data', [])
-        if not all(p.split(f'addons/{CONFIG_MODULE}/', 1)[1] in declared for p in product):
-            return unresolved('configuration loader is not registered in manifest data')
-        installation_paths = {
-            f'addons/{CONFIG_MODULE}/data/product_scenario_seed.xml',
-            f'addons/{CONFIG_MODULE}/data/product_policy_menu_sync.xml',
-        }
-        if product and set(product).issubset(installation_paths):
-            carrier = f'addons/{CONFIG_MODULE}/tests/test_scenario_direct_entry_initialization.py'
-            if source(carrier, base) != source(carrier, head):
-                return None
-            allowed = {
-                'sc.product.scenario': {'initialize_navigation_entry_exemptions', 'import_scenario_product_surface', 'initialize_external_navigation_centers', 'validate_handling_admission'},
-                'sc.product.policy': {'sync_construction_menu_product_policies', 'protect_product_menu_records'},
-            }
-            for path in product:
-                tree = ElementTree.fromstring(source(path, head))
-                for node in tree.iter():
-                    if node.tag in ('odoo', 'data'):
-                        continue
-                    if node.tag == 'function' and node.get('name') in allowed.get(node.get('model'), set()):
-                        if set(node.attrib) != {'model', 'name'} or any(child.tag != 'value' for child in node):
-                            raise ValueError('installation function requires literal fact arguments')
-                    elif node.tag == 'value' and set(node.attrib) == {'eval'}:
-                        ast.literal_eval(node.get('eval'))
-                    else:
-                        raise ValueError('installation declaration outside registered fact loaders')
-            selector = f'*/{CONFIG_MODULE}:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
-            return {'module': CONFIG_MODULE, 'target': 'verify.configuration.database_facts', 'test_path': carrier,
-                    'selector': selector, 'selectors': [selector], 'paths': product,
-                    'base': base, 'head': head,
-                    'source_sha256': {p: hashlib.sha256(source(p, head).encode()).hexdigest() for p in product},
-                    'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
-                    'reason': 'installed_database_facts_to_contract_only'}
-        # The carrier itself must exist at the candidate and remain unchanged.
-        if source(CONFIG_TEST_PATH, base) != source(CONFIG_TEST_PATH, head):
-            return None
+        installed_product = []
         for path in product:
+            relative = path.split(f'addons/{CONFIG_MODULE}/', 1)[1]
+            if relative in declared:
+                installed_product.append(path)
+                continue
+            if path.endswith('.json') and path in configuration_artifacts:
+                continue
+            return unresolved('configuration loader is not registered in manifest data')
+        if not installed_product:
+            return None
+        product = installed_product
+        if any(path.endswith('.json') for path in product):
+            return unresolved(
+                'disk JSON is not effective fact authority; bind installed database facts'
+            )
+        initialization_paths = [
+            path for path in product if path in INITIALIZATION_PATHS
+        ]
+        regular_paths = [
+            path for path in product if path not in INITIALIZATION_PATHS
+        ]
+        initialization_functions = {}
+        for path in initialization_paths:
+            old_declarations = initialization_function_declarations(
+                path,
+                source(path, base),
+            )
+            declarations = initialization_function_declarations(
+                path,
+                source(path, head),
+            )
+            if any(
+                row not in declarations for row in old_declarations
+            ):
+                return unresolved(
+                    'removed initialization fact function requires '
+                    'explicit presence/absence mapping: '
+                    + path
+                )
+            initialization_functions[path] = declarations
+
+        for path in regular_paths:
             old_text = native_configuration_xml(path, source(path, base))
             new_text = native_configuration_xml(path, source(path, head))
             old_records, old_security = configuration(old_text)
@@ -840,19 +1203,27 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
 
     except (ValueError, OSError, subprocess.CalledProcessError, ElementTree.ParseError, SyntaxError) as exc:
         return unresolved(type(exc).__name__ + ': ' + str(exc))
-    return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET, 'test_path': CONFIG_TEST_PATH,
-            'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}',
-                'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
-                              ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
-                'paths': product,
-            'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
-                          ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
-            'record_identities': records, 'base': base, 'head': head,
+    return {
+            'module': CONFIG_MODULE,
+            'target': CONFIG_TARGET,
+            'test_path': CONFIG_TEST_PATH,
+            'selector': CONFIG_TEST_SELECTOR,
+            'selectors': [CONFIG_TEST_SELECTOR],
+            'paths': product,
+            'initialization_paths': initialization_paths,
+            'initialization_functions': initialization_functions,
+            'record_identities': records,
+            'base': base,
+            'head': head,
             'changed_values': changed_values,
-            'source_sha256': {p: hashlib.sha256(source(p, head).encode()).hexdigest() for p in product},
+            'source_sha256': {
+                p: hashlib.sha256(source_bytes(p, head)).hexdigest()
+                for p in product
+            },
             'authorization_paths': authorization_paths,
             'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
-            'reason': 'native_configuration_facts_with_locked_mechanism'}
+            'reason': 'native_configuration_facts_with_locked_mechanism',
+    }
 
 
 def _matches(path, patterns):
@@ -1062,24 +1433,24 @@ def main():
             scope = native_configuration_scope(paths, base=base, head='WORKTREE')
         if scope is None:
             raise SystemExit('configuration lane requires proven configuration-only scope; use owning targeted checks')
-        env = dict(os.environ, SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope))
-        selectors = [
-            '/' + selector.removeprefix('*/')
-            for selector in scope.get('selectors', [scope['selector']])
-        ]
+        closure = product_fact_closure_policy()
+        env = dict(
+            os.environ,
+            SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope, separators=(',', ':')),
+        )
         try:
             status = _run_local_test_with_evidence(
                 [
                     'make',
                     '--no-print-directory',
-                    'local.test.test',
-                    'MODULE=' + CONFIG_MODULE,
-                    'TEST_TAGS=' + ','.join(selectors),
+                    closure['target'],
                 ],
                 env,
                 evidence_dir=os.environ.get('SC_CONFIGURATION_FACT_EVIDENCE_DIR'),
                 expected_head=_git(ROOT, 'rev-parse', 'HEAD').strip(),
-                expected_selectors=selectors,
+                expected_selectors=[closure['selector']],
+                expected_configuration_scope=scope,
+                expected_native_field_scope=None,
             )
         except (OSError, ValueError) as exc:
             print(f'[configuration.fact] BLOCKED {exc}', file=sys.stderr)
@@ -1097,78 +1468,66 @@ def main():
         if scope.get('mapping_status') != 'ready':
             raise SystemExit('native field projection mapping is blocked')
         modules = scope.get('modules')
-        if not isinstance(modules, list):
+        if not isinstance(modules, list) or not modules:
             raise SystemExit('invalid native field module scope')
-        summaries = []
-        expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
+        names = []
         for module_scope in modules:
             module = str(module_scope.get('module') or '')
-            selector = str(module_scope.get('test_selector') or '')
-            if not re.fullmatch(r'[a-z][a-z0-9_]*', module) or not selector:
+            if (
+                not re.fullmatch(r'[a-z][a-z0-9_]*', module)
+                or not module_scope.get('fields')
+                or module in names
+            ):
                 raise SystemExit('invalid native field module identity')
-            env = dict(
-                os.environ,
-                SC_NATIVE_FIELD_SCOPE=json.dumps(
-                    {
-                        "schema_version": scope["schema_version"],
-                        "mapping_status": "ready",
-                        "fields": module_scope["fields"],
-                    },
-                    separators=(',', ':'),
-                ),
-                LOCAL_TEST_TEMPLATE_MODULE=module,
-                LOCAL_TEST_REUSE_DATABASE="1",
+            names.append(module)
+        closure = product_fact_closure_policy()
+        expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
+        env = dict(
+            os.environ,
+            SC_NATIVE_FIELD_SCOPE=json.dumps(
+                scope,
+                separators=(',', ':'),
+            ),
+        )
+        evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')
+        try:
+            status = _run_local_test_with_evidence(
+                [
+                    'make',
+                    '--no-print-directory',
+                    closure['target'],
+                ],
+                env,
+                evidence_dir=evidence_root,
+                expected_head=expected_head,
+                expected_selectors=[closure['selector']],
+                expected_configuration_scope=None,
+                expected_native_field_scope=scope,
             )
-            module_evidence = None
-            evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')
-            if evidence_root:
-                module_evidence = Path(evidence_root) / module
-            try:
-                status = _run_local_test_with_evidence(
-                    [
-                        'make',
-                        '--no-print-directory',
-                        'local.test.test',
-                        'MODULE=smart_core',
-                        'TEST_TAGS=' + selector,
-                    ],
-                    env,
-                    evidence_dir=module_evidence,
-                    expected_head=expected_head,
-                    expected_selectors=[selector],
-                )
-            except (OSError, ValueError) as exc:
-                print(f'[native.field] BLOCKED {module}: {exc}', file=sys.stderr)
-                raise SystemExit(2) from exc
-            if status:
-                raise SystemExit(status)
-            if module_evidence is not None:
-                receipt = json.loads(
-                    (module_evidence / 'local-test-receipt.json').read_text(
-                        encoding='utf-8'
-                    )
-                )
-                summaries.append({
-                    'module': module,
-                    'test_module': 'smart_core',
-                    'head': receipt['head'],
-                    'attempt_database': receipt['attempt_database'],
-                    'cases': receipt['cases'],
-                    'count': receipt['count'],
-                    'receipt_sha256': hashlib.sha256(
-                        (module_evidence / 'local-test-receipt.json').read_bytes()
-                    ).hexdigest(),
-                    'execution_log_sha256': receipt['log_sha256'],
-                })
+        except (OSError, ValueError) as exc:
+            print(f'[native.field] BLOCKED: {exc}', file=sys.stderr)
+            raise SystemExit(2) from exc
+        if status:
+            raise SystemExit(status)
         if os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR'):
             evidence_root = Path(os.environ['SC_NATIVE_FIELD_EVIDENCE_DIR'])
-            evidence_root.mkdir(parents=True, exist_ok=True)
+            receipt_path = evidence_root / 'local-test-receipt.json'
+            receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
             (evidence_root / 'native-field-summary.json').write_text(
                 json.dumps(
                     {
                         'schema_version': 'native-model-field-execution/v1',
                         'head': expected_head,
-                        'modules': summaries,
+                        'target': closure['target'],
+                        'test_module': CONFIG_MODULE,
+                        'execution_count': 1,
+                        'modules': names,
+                        'cases': receipt['cases'],
+                        'count': receipt['count'],
+                        'receipt_sha256': hashlib.sha256(
+                            receipt_path.read_bytes()
+                        ).hexdigest(),
+                        'execution_log_sha256': receipt['log_sha256'],
                     },
                     indent=2,
                     sort_keys=True,

@@ -64,6 +64,7 @@ export type BusinessScenario = {
   scenario_sequence: number;
   configured_enabled: boolean;
   tenant_enabled: boolean;
+  released_menu_count?: number;
   menus: ScenarioMenu[];
   actions: ScenarioAction[];
 };
@@ -88,6 +89,7 @@ export type ScenarioCenterActivation = {
   selection_count_label: string;
   apply_label: string;
   intent: string;
+  selection_confirmed: boolean;
   recommended_center_keys: string[];
 };
 export type ScenarioCenterGroup = {
@@ -266,6 +268,7 @@ function requireCatalog(value: Catalog): Catalog {
       key => typeof value.center_activation[key as keyof ScenarioCenterActivation] !== 'string'
         || !value.center_activation[key as keyof ScenarioCenterActivation],
     )
+    || typeof value.center_activation.selection_confirmed !== 'boolean'
     || !Array.isArray(value.center_activation.recommended_center_keys)
     || value.center_activation.recommended_center_keys.some(
       key => typeof key !== 'string' || !value.business_centers.some(center => center.key === key),
@@ -386,7 +389,7 @@ export function requireScenarioReadback(
   return value;
 }
 
-export function useScenarioActivation() {
+export function useScenarioActivation(enabled: () => boolean = () => true) {
   const session = useSessionStore();
   const rows = ref<BusinessScenario[]>([]);
   const businessCenters = ref<ScenarioBusinessCenter[]>([]);
@@ -410,7 +413,7 @@ export function useScenarioActivation() {
   let mutation = 0;
   let disposed = false;
   let refreshRequired = false;
-  const contextKey = () => JSON.stringify([session.token, session.recordContext?.company_id,
+  const contextKey = () => JSON.stringify([enabled(), session.token, session.recordContext?.company_id,
     session.recordContext?.selected?.company_id]);
   const current = (key: string, epoch: number) => !disposed && contextKey() === key && isCurrentContextEpoch(epoch);
 
@@ -429,7 +432,7 @@ export function useScenarioActivation() {
     companyId = 0;
     state.value = 'loading';
     errorMessage.value = '';
-    if (!session.token) return;
+    if (!enabled() || !session.token) return;
     if (session.initStatus === 'error') {
       state.value = 'error';
       errorMessage.value = session.initError || '会话初始化失败，请刷新重试';
@@ -580,7 +583,7 @@ export function useScenarioActivation() {
   }
 
   async function refresh() {
-    if (busy.value) return;
+    if (!enabled() || busy.value) return;
     if (!session.token) { await load(); return; }
     const key = contextKey();
     const epoch = currentContextEpoch();

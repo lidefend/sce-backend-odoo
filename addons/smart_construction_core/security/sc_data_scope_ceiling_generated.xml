@@ -355,7 +355,7 @@
         <record id="rule_sc_data_scope_sc_document_admin_document" model="ir.rule">
             <field name="name">SC Data Scope - sc.document.admin.document by allowed companies</field>
             <field name="model_id" ref="model_sc_document_admin_document"/>
-            <field name="domain_force">[('project_id.company_id', 'in', company_ids), ('project_id.company_id', 'in', user._sc_data_company_ids())]</field>
+            <field name="domain_force">[('company_id', 'in', company_ids), ('company_id', 'in', user._sc_data_company_ids())]</field>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="True"/>
             <field name="perm_create" eval="True"/>

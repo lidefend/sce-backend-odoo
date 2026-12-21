@@ -285,11 +285,11 @@
       "risk_family": "tax entry overlap and noncash conservation",
       "business_object": "expense",
       "fact_source_model": ["sc.tax.deduction.registration"],
-      "allowed_support_models": ["sc.business.category", "project.project", "res.partner"],
+      "allowed_support_models": ["project.project", "res.partner"],
       "projection_models": ["sc.finance.business.fact", "sc.finance.business.project.summary", "sc.finance.project.capital.position"],
-      "boundary_rule": "The canonical tax deduction model owns both general and project-special deductions; deduction_scope and business category form one backend-owned, mutually exclusive entry contract.",
+      "boundary_rule": "The canonical tax deduction model owns both general and project-special deductions; deduction_scope forms the backend-owned, mutually exclusive entry contract.",
       "forbidden_drift": "Do not create a second project tax deduction model, expose overlapping general and project-special actions, let frontend infer scope, or post tax deductions into cash ledgers.",
-      "decision": "Add an explicit project-special scope and category to the existing deduction fact, isolate the two actions, and retain the established noncash tax projection chain.",
+      "decision": "Use the explicit project-special scope on the existing deduction fact, isolate the two actions, and retain the established noncash tax projection chain.",
       "formal_product_layer": "P1",
       "layer_target": "L2_industry_standard",
       "module": "smart_construction_core",
@@ -303,30 +303,27 @@
           "fact_model": "sc.tax.deduction.registration",
           "scope_field": "deduction_scope",
           "scope_value": "project_special",
-          "business_category_code": "tax.deduction.project_special",
           "view_contract_xmlid": "smart_construction_core.business_config_contract_project_special_tax_deduction_form_v1"
         }
       ],
       "source_isolation_actions": [
         {
           "action_xmlid": "smart_construction_core.action_sc_tax_deduction_registration_user",
-          "required_domain_tokens": ["deduction_scope", "general", "tax.deduction.registration"]
+          "required_domain_tokens": ["('deduction_scope', '=', 'general')"]
         },
         {
           "action_xmlid": "smart_construction_core.action_sc_product_project_tax_deduction_v1",
-          "required_domain_tokens": ["deduction_scope", "project_special", "tax.deduction.project_special"]
+          "required_domain_tokens": ["('deduction_scope', '=', 'project_special')"]
         }
       ],
       "conservation_invariants": [
         "one_deduction_has_exactly_one_scope",
-        "scope_and_business_category_are_consistent",
         "general_and_project_special_actions_do_not_overlap",
         "project_special_deduction_uses_the_existing_noncash_tax_fact_chain",
         "tax_deduction_balance_effect_remains_zero"
       ],
       "authority_carriers": [
         "addons/smart_construction_core/models/core/tax_deduction_registration.py",
-        "addons/smart_construction_core/data/business_category_seed.xml",
         "addons/smart_construction_core/views/core/tax_deduction_registration_views.xml",
         "addons/smart_construction_core/views/menu_business_taxonomy.xml",
         "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",

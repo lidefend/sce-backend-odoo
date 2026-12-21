@@ -2,15 +2,19 @@
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from .report_identity import dimension_key, install_dimension_source
+
 
 class ScComprehensiveCostSummary(models.Model):
     _name = "sc.comprehensive.cost.summary"
     _inherit = "sc.optional.product.projection"
     _description = "成本统计表（综合）"
     _auto = False
-    _rec_name = "display_name"
+    _rec_name = "project_id"
     _order = "project_id"
     _sc_readonly_navigation_button_methods = {
+        "action_open_actual_costs",
+        "action_open_cost_comparison",
         "action_open_income_contracts",
         "action_open_receipts",
         "action_open_output_invoices",
@@ -58,7 +62,7 @@ class ScComprehensiveCostSummary(models.Model):
     coverage_note = fields.Char(string="承载说明", readonly=True)
 
     def _raise_readonly_projection(self):
-        raise UserError("成本统计表（综合）是历史事实汇总结果，请从来源业务单据维护数据。")
+        raise UserError("实际成本报表由成本台账生成。")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -90,7 +94,7 @@ class ScComprehensiveCostSummary(models.Model):
         result = action.sudo().read()[0] if action else {"type": "ir.actions.act_window", "view_mode": "tree,form"}
         result.update(
             {
-                "name": "%s / %s" % (self.project_name or "项目", name),
+                "name": "%s / %s" % (self.project_id.display_name or "项目", name),
                 "domain": domain,
                 "context": context or self._project_context(),
                 "target": "current",
@@ -201,5 +205,52 @@ class ScComprehensiveCostSummary(models.Model):
             self._project_domain() + [("active", "=", True), ("state", "!=", "cancel")],
         )
 
+    def action_open_actual_costs(self):
+        self.ensure_one()
+        return self._open_action(
+            "smart_construction_core.action_project_cost_ledger",
+            "实际成本台账",
+            self._project_domain() + [
+                ("currency_id", "=", self.currency_id.id),
+                ("recognition_state", "=", "active"),
+                ("reporting_treatment", "in", ["financial_actual", "manual_actual"]),
+            ],
+        )
+
+    def action_open_cost_comparison(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        return self._open_action(
+            "smart_construction_core.action_project_cost_compare",
+            "成本预算与实际",
+            self._project_domain() + [("currency_id", "=", self.currency_id.id)],
+        )
+
     def init(self):
-        self._create_empty_projection_view()
+        key = dimension_key("l.project_id", "l.company_id", "l.currency_id")
+        install_dimension_source(
+            self.env.cr, "cost_summary", "project_cost_ledger", ("project_id", "company_id", "currency_id"),
+            f"SELECT l.id AS source_id, {key} AS dimensions FROM project_cost_ledger l",
+        )
+        self._create_product_projection_view(f"""
+            SELECT identity.id,
+                   l.project_id, l.company_id, l.currency_id,
+                   SUM(l.amount) AS total_cost_amount,
+                   COALESCE(SUM(l.amount) FILTER (WHERE c.type = 'material'), 0) AS material_cost_amount,
+                   COALESCE(SUM(l.amount) FILTER (WHERE c.type IN ('labor', 'subcontract')), 0) AS labor_cost_amount,
+                   COALESCE(SUM(l.amount) FILTER (WHERE c.type = 'machine'), 0) AS lease_cost_amount,
+                   COUNT(*) AS source_line_count
+            FROM project_cost_ledger l
+            LEFT JOIN project_cost_code c ON l.cost_code_id = c.id
+            JOIN sc_product_report_dimension identity
+                ON identity.report = 'cost_summary' AND identity.dimensions = {key}
+            WHERE l.recognition_state = 'active'
+              AND l.reporting_treatment IN ('financial_actual', 'manual_actual')
+              AND l.currency_id IS NOT NULL AND l.company_id IS NOT NULL
+            GROUP BY identity.id, l.project_id, l.company_id, l.currency_id
+        """, (
+            "project_id", "company_id", "currency_id",
+            "total_cost_amount", "material_cost_amount", "labor_cost_amount",
+            "lease_cost_amount", "source_line_count",
+        ))

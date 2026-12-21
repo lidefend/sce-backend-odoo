@@ -23,6 +23,8 @@ They are pure: no host is reached and no container is started.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import stat
@@ -737,6 +739,7 @@ class RemoteMaterialisationTests(unittest.TestCase):
             "stack": {"compose_text": "services: {}\n"},
             "env_template": "DB_NAME=@DB_NAME@\n",
             "data_destination": "/var/lib/postgresql/data",
+            "duties": [{"duty": "customer_tenant_dev"}],
             "managed_instances": {
                 "file": "daily_runtime_duty_instances.v1.json",
                 "path": str(self.binding),
@@ -780,6 +783,33 @@ class RemoteMaterialisationTests(unittest.TestCase):
         self.assertTrue(previous.exists())
         self.assertEqual(previous.read_text(encoding="utf-8"), first)
         self.assertEqual(stat.S_IMODE(previous.stat().st_mode), 0o600)
+
+    def test_selecting_one_duty_cannot_replace_or_remove_an_unselected_instance(self):
+        first = synthetic_instance(tenant_key="sample")
+        second = synthetic_instance(tenant_key="sample2")
+        second["duty"] = "customer_tenant_other"
+        baseline = json.loads(instances_document(first))
+        baseline["duties"].append(second)
+        self.binding.write_text(json.dumps(baseline), encoding="utf-8")
+        for proposed in ([first], [first, dict(second, database="sc_tenant_drift_dev")]):
+            changed = dict(baseline, duties=proposed)
+            with self.subTest(proposed=proposed), self.assertRaisesRegex(RuntimeError, "outside selected duties"):
+                self._materialise(self._payload(json.dumps(changed)))
+            self.assertEqual(json.loads(self.binding.read_text()), baseline)
+
+    def test_driver_refuses_scope_drift_before_observing_or_mutating_a_duty(self):
+        selected = synthetic_instance()
+        other = dict(synthetic_instance(tenant_key="sample2"), duty="customer_tenant_other")
+        baseline = dict(json.loads(instances_document(selected)), duties=[selected, other])
+        self.binding.write_text(json.dumps(baseline), encoding="utf-8")
+        rendered = duty_entry.render_remote_program(self._payload(instances_document(selected)))
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            namespace = {}
+            exec(compile(rendered, "<remote-carrier>", "exec"), namespace)
+        self.assertIn("outside selected duties: customer_tenant_other", output.getvalue())
+        self.assertFalse(namespace["report"]["writes"])
+        self.assertEqual(namespace["report"]["duties"], [])
+        self.assertEqual(json.loads(self.binding.read_text()), baseline)
 
     def test_an_apply_over_the_same_revision_writes_nothing(self):
         text = instances_document()
@@ -955,7 +985,7 @@ def _remote_prefix(payload: dict) -> str:
     nothing.
     """
     text = duty_entry.render_remote_program(payload)
-    marker = '\nfor duty in PAYLOAD["duties"]:'
+    marker = '\nbinding_error = ""'
     if marker not in text:
         raise AssertionError("the remote carrier lost its driver section")
     return text.split(marker, 1)[0]

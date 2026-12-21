@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CANDIDATE-SCAN-NO-JAVA-DB-20261220",
+    "title": "Skip Java-only vulnerability database for the non-Java product images",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "2046068fac08d8a5d7c281111c56967c538dc2d8",
+    "formal_product_layer": "P4",
+    "layer_target": "Immutable candidate image security scanning",
+    "module": "release candidate scan tooling",
+    "standard_vs_user_specific": "standard immutable release candidate",
+    "why_here": "The candidate security scan owns tool scope and vulnerability report production.",
+    "why_not_elsewhere": "Product modules and the upstream Nginx base image must not be changed to satisfy a scanner language heuristic.",
+    "blast_radius": [
+      "candidate image Trivy vulnerability and secret scans",
+      "security summary identity and blocking policy"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/CANDIDATE-SCAN-NO-JAVA-DB-20261220.yaml",
+      ".agent/runs/CANDIDATE-SCAN-NO-JAVA-DB-20261220/run.json",
+      "docs/ops/iterations/candidate_scan_no_java_db_20261220.md",
+      "scripts/release/immutable_candidate_scan.sh",
+      "scripts/release/test_candidate_scan_contract.py"
+    ],
+    "exclusions": [
+      "changes to product source or base images",
+      "disabling OS, Python, Node/frontend or secret scanning",
+      "registry publication, tag creation or deployment"
+    ],
+    "verification": [
+      "candidate scan contract tests",
+      "shell syntax and scan identity checks",
+      "exact-head required PR checks and exact-main release qualification"
+    ],
+    "rollback": "Revert the P4 scan-scope change; no product source, database or deployed state is affected."
+  }
+}

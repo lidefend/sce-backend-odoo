@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo.exceptions import AccessError, UserError
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import Form, TransactionCase, tagged
 
 
 @tagged("post_install", "-at_install", "admin_vis_p3_project_record_rule_orm")
@@ -148,6 +148,19 @@ class TestUmP2SettlementRelationAggregationOrm(TransactionCase):
         self.assertEqual(single.contract_id, self.contract_a)
         self.assertEqual(repeated.contract_id, self.contract_a)
         self.assertEqual(repeated.line_ids.mapped("contract_id"), self.contract_a)
+
+    def test_settlement_form_does_not_require_payment_request_access(self):
+        payment_model = self.caller_env["payment.request"]
+        self.assertFalse(
+            payment_model.check_access_rights("read", raise_exception=False)
+        )
+
+        form = Form(self.caller_env["sc.settlement.order"])
+        form.project_id = self.project_a
+        form.contract_id = self.contract_a
+
+        self.assertEqual(form.project_id, self.project_a)
+        self.assertEqual(form.contract_id, self.contract_a)
 
     def test_multiple_contract_details_are_preserved_with_empty_header(self):
         settlement = self._settlement([self.contract_a, self.contract_b])

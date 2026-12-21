@@ -13,6 +13,7 @@ from ...services.product_default_roles import (
     AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
     load_product_default_roles,
+    is_install_reconcilable_authority,
     product_default_role,
     product_default_authority_snapshot,
 )
@@ -509,6 +510,68 @@ class BusinessRole(models.Model):
             reset=True,
         )
         return True
+
+    def _reconcile_product_default_authority_for_assignment(self):
+        """Complete default-role installation facts before their first use.
+
+        Optional product modules can install native ACL rows after the core
+        module materializes its default roles. A role with no assignment
+        history has not bound an enterprise user to the partial installation
+        snapshot, so its current default may point to a newly materialized
+        immutable version. Any existing assignment history remains untouched.
+        """
+        for role in self:
+            if (
+                role.source_kind != PRODUCT_DEFAULT_SOURCE
+                or not role.source_key
+                or role.assignment_ids
+            ):
+                continue
+            current = role.current_version_id
+            if current and current.source_kind != PRODUCT_DEFAULT_SOURCE:
+                continue
+            catalog = load_product_default_roles(self.env)
+            definition = next(
+                (
+                    row
+                    for row in catalog["roles"]
+                    if row["role_code"] == role.source_key
+                ),
+                None,
+            )
+            if not definition:
+                raise UserError(
+                    _('产品默认角色目录缺少当前角色：%s') % role.source_key
+                )
+            installed_snapshot = product_default_authority_snapshot(
+                self.env,
+                definition,
+            )
+            current_snapshot = (
+                current.sudo().authority_snapshot
+                if current
+                else {}
+            )
+            if (
+                current
+                and current_snapshot.get("native_authority_digest")
+                == definition["native_authority_digest"]
+            ):
+                continue
+            if current and not is_install_reconcilable_authority(
+                self.env,
+                current_snapshot,
+                installed_snapshot,
+            ):
+                continue
+            version, _created = self.env[
+                'sc.business.role.version'
+            ].sudo()._ensure_product_default_version(role, definition)
+            if role.current_version_id != version:
+                super(BusinessRole, role).write({
+                    'current_version_id': version.id,
+                })
+                role.invalidate_recordset(['current_version_id'])
 
     def action_disable(self):
         self._check_management()
@@ -1068,8 +1131,13 @@ class BusinessRoleCapability(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
-        if set(vals) - {'capability_key'}:
+        extra = set(vals) - {'capability_key', 'version_id'}
+        if extra:
             raise AccessError(_('产品办理能力行只能调整能力身份。'))
+        if 'version_id' in vals:
+            target_version_id = int(vals.get('version_id') or 0)
+            if any(int(row.version_id.id or 0) != target_version_id for row in self):
+                raise AccessError(_('产品办理能力行不能改绑到其他角色版本。'))
         self.version_id._check_edit()
         from ...services.handling_capability_catalog import (
             selectable_handling_capability_keys,
@@ -1217,6 +1285,13 @@ class UserRoleAssignment(models.Model):
         _admin(self.env)
         roles = self.env['sc.business.role'].browse(list(dict.fromkeys(v.get('role_id') for v in vals_list))).exists()
         roles._check_management()
+        roles.filtered(
+            lambda role: (
+                role.source_kind == PRODUCT_DEFAULT_SOURCE
+                and not role.assignment_ids
+            )
+        )._reconcile_product_default_authority_for_assignment()
+        roles.invalidate_recordset(['current_version_id'])
         prepared = []
         for vals in vals_list:
             if set(vals) - {'role_id', 'version_id', 'user_id', 'note'}:
@@ -1263,6 +1338,30 @@ class UserRoleAssignment(models.Model):
     def action_prepare_adjustment(self):
         return self._prepare_change_batches('migrate')
 
+    def _role_change_action(self, batches, *, single):
+        action = self.env['ir.actions.act_window']._for_xml_id(
+            'smart_construction_core.action_business_role_change'
+        )
+        form_view = self.env.ref(
+            'smart_construction_core.view_business_role_change_form'
+        )
+        tree_view = self.env.ref(
+            'smart_construction_core.view_business_role_change_tree'
+        )
+        action.update({
+            'res_model': batches._name,
+            'res_id': batches.id if single else False,
+            'domain': [('id', 'in', batches.ids)],
+            'view_mode': 'form' if single else 'tree,form',
+            'views': (
+                [(form_view.id, 'form')]
+                if single
+                else [(tree_view.id, 'tree'), (form_view.id, 'form')]
+            ),
+            'target': 'current',
+        })
+        return action
+
     def _prepare_change_batches(self, operation):
         self._check_management()
         if not self or len(self.role_id) != 1:
@@ -1286,10 +1385,10 @@ class UserRoleAssignment(models.Model):
              'assignment_ids': [(6, 0, ordered[offset:offset + AUTHORITY_BATCH_LIMIT].ids)]}
             for offset in range(0, len(ordered), AUTHORITY_BATCH_LIMIT)
         ])
-        return {'type': 'ir.actions.act_window', 'res_model': batches._name,
-                'res_id': batches.id if len(batches) == 1 else False,
-                'domain': [('id', 'in', batches.ids)],
-                'view_mode': 'form' if len(batches) == 1 else 'tree,form', 'target': 'current'}
+        return self._role_change_action(
+            batches,
+            single=len(batches) == 1,
+        )
 
     def _route_authority_change(self, operation):
         self._check_management()
@@ -1305,8 +1404,7 @@ class UserRoleAssignment(models.Model):
             ('state', '=', 'preview'), ('preview_by', '=', self.env.uid),
         ]).filtered(lambda batch: set(batch.assignment_ids.ids) == set(pending.ids))[:1]
         if existing:
-            return {'type': 'ir.actions.act_window', 'res_model': existing._name,
-                    'res_id': existing.id, 'view_mode': 'form', 'target': 'current'}
+            return self._role_change_action(existing, single=True)
         batch = self.env['sc.business.role.change'].create({
             'name': _('%s：用户授权办理') % self.role_id.name,
             'role_id': self.role_id.id, 'operation': operation,
@@ -1314,8 +1412,7 @@ class UserRoleAssignment(models.Model):
         })
         batch.action_preview()
         batch.action_execute()
-        return {'type': 'ir.actions.act_window', 'res_model': batch._name,
-                'res_id': batch.id, 'view_mode': 'form', 'target': 'current'}
+        return self._role_change_action(batch, single=True)
 
     def action_activate(self):
         return self._route_authority_change('grant')
@@ -1416,10 +1513,11 @@ class BusinessRoleAssignmentWizard(models.TransientModel):
         pending = existing.filtered(lambda row: row.state != 'active')
         missing_users = users - active_users - pending.mapped('user_id')
         if missing_users:
+            # Assignment creation reconciles any unassigned product default
+            # before selecting its current published version.
             pending |= Assignment.create([
                 {
                     'role_id': self.role_id.id,
-                    'version_id': self.role_id.current_version_id.id,
                     'user_id': user.id,
                 }
                 for user in missing_users

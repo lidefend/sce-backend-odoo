@@ -697,6 +697,42 @@ def changed_runtime_modules(paths: list[str], deleted_paths: set[str]) -> set[st
     return modules
 
 
+def _changed_test_identity(row: dict) -> tuple:
+    execution_selector = row.get('execution_selector')
+    if execution_selector:
+        return (execution_selector,)
+    module = row.get('module')
+    class_name = row.get('class')
+    method = row.get('method')
+    if module and class_name and method:
+        return (f'*/{module}:{class_name}.{method}',)
+    return (row.get('path'), row.get('selector'))
+
+
+def _nonselected_rows(rows: list[dict], selected: list[dict]) -> list[dict]:
+    selected_keys = {_changed_test_identity(row) for row in selected}
+    return [
+        row for row in rows
+        if _changed_test_identity(row) not in selected_keys
+    ]
+
+
+def _product_fact_closure_row(closure: dict) -> dict:
+    selector = closure['selector']
+    class_name, method = selector.split(':', 1)[1].split('.', 1)
+    return {
+        'path': closure['test_path'],
+        'module': closure['module'],
+        'class': class_name,
+        'method': method,
+        'kind': 'orm',
+        'selector': selector[1:] if selector.startswith('*') else selector,
+        'execution_selector': selector,
+        'owner': 'backend_suite',
+        'status': 'pending',
+    }
+
+
 def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) -> dict:
     """Select test-only changes exactly; runtime scope needs dependency proof.
 
@@ -715,8 +751,10 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
     )
     if closure:
         module = closure['module']
-        if module not in complete.get('modules', []):
-            raise ValueError('product fact closure module is outside backend impact scope')
+        changed_paths = set(complete.get('changed_paths') or [])
+        closure_paths = set(closure.get('paths') or [])
+        if not closure_paths or not closure_paths <= changed_paths:
+            raise ValueError('product fact closure paths are outside backend changed inputs')
         rows = complete.get('changed_test_coverage') or []
         selected_rows = [
             row for row in rows
@@ -726,6 +764,11 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             closure,
             closure['selectors'],
         )
+        if not selected_rows:
+            # Demo-only changes are partitioned out of the product suite while
+            # still triggering the sole product-fact closure method. The
+            # closure policy is the authority for that cross-module proof.
+            selected_rows = [_product_fact_closure_row(closure)]
         tasks, _ = execution_tasks(head, [module], {}, segment_limits={})
         complete.update(
             scope_mode='focused',
@@ -742,7 +785,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             configuration_fact_scope=None,
             generation_baseline_scope=None,
             product_fact_closure_scope=closure,
-            nonselected_changed_tests=rows,
+            nonselected_changed_tests=_nonselected_rows(rows, selected_rows),
             changed_test_coverage=selected_rows,
         )
         return complete
@@ -785,7 +828,10 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             focused_modules=[module], focused_selectors={module: baseline['selectors']},
             focused_orm_files={module: sorted(baseline['tests'])}, focused_python_files={},
             focused_reason='reviewed_generation_baseline', generation_baseline_scope=baseline,
-            nonselected_changed_tests=complete.get('changed_test_coverage', []),
+            nonselected_changed_tests=_nonselected_rows(
+                complete.get('changed_test_coverage', []),
+                selected_rows,
+            ),
             changed_test_coverage=selected_rows,
         )
         return complete

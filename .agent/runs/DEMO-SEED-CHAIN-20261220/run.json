@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1b4f457268721ad3433fd9b988a51219ec3261b9",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DEMO-SEED-CHAIN-20261220.yaml",
+    ".agent/runs/DEMO-SEED-CHAIN-20261220/run.json",
+    "demo_addons/smart_construction_demo/data/scenario/s85_admin_finance_surface/10_admin_finance_records.xml",
+    "demo_addons/smart_construction_demo/tools/scenario_loader.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_funding_baseline_lifecycle.py",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "docs/ops/iterations/demo_seed_chain_20261220.md",
+    "scripts/ci/personal_data_false_positives.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing governed Demo unit checks and exact-head PR CI; no persistent database, server or contract mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate scenario organization preparation and existing Demo lifecycle contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P1 Demo scenario correction and sole product-fact closure against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a Demo fixture follow-up; release qualification is separate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared contract, frontend or behavior surface changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "demo_seed_contracts": {
+      "target": "verify.demo.lifecycle.unit",
+      "inputs": [
+        "demo_addons/smart_construction_demo"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "local.test runtime ORM remains blocked by Docker address-pool exhaustion; exact-head required PR checks own the sole product-fact closure."
+  ],
+  "next_exact_step": "Publish the manager-gate actor correction from the new branch, complete exact-head checks, then merge and rebuild the daily Demo again.",
+  "id": "DEMO-SEED-CHAIN-20261220",
+  "branch": "fix/demo-manager-gates-20261220",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DEMO-SEED-CHAIN-20261220.yaml",
+  "record": "docs/ops/iterations/demo_seed_chain_20261220.md"
+}

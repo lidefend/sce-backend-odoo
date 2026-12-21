@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: INIT-DATA-05A-05B-20261217
+  title: Make enterprise initialization facts and remediation entries operable
+  status: active
+  formal_product_layer: P1
+  layer_target: Enterprise initialization authoritative fact and remediation projection with paired frontend consumption
+  module:
+    - smart_construction_core
+    - smart_construction_scene
+    - frontend enterprise initialization
+  standard_vs_user_specific: enterprise_standard_product_fact
+  objective: >-
+    Make the diagnosis of every initialization fact point to the existing native
+    configuration authority that can actually maintain it, and present missing or
+    invalid configuration as a product-readable issue with its own action without
+    moving business decisions into the frontend.
+  why_here:
+    - >-
+      The diagnosis service summarizes existing business-model facts and must match
+      the same constraints used by those models. Remediation labels and targets are
+      declared by existing native actions and the enterprise-initialization native
+      view.
+    - >-
+      The frontend only renders the backend status, issue, and action projection. It
+      must not infer which configuration page fixes a problem.
+  why_not_elsewhere:
+    - No initialization status model, manual completion flag, or second configuration center.
+    - No duplicate business eligibility rules in frontend or scene code.
+    - No change to approval execution, performance work, deployment, or release qualification.
+    - No prefabricated enterprise organization, personnel, business records, or default approval.
+  acceptance:
+    - Cost source with no automatic source selected is accepted as a valid enterprise choice; only conflicting multiple sources are invalid.
+    - Default payment terms and cost source remediation resolve to the governed system-parameter surface rather than the read-only company profile.
+    - Material category, unit of measure, warehouse, internal location, and material-catalog facts each resolve to the native model action that maintains that fact.
+    - Finance facts reuse the available native finance or system-parameter entries and do not point to an unrelated page.
+    - Missing and invalid facts become issues with backend-provided titles, explanations, and exact remediation actions; runtime-dependent and not-applicable facts are not emitted as pending issues.
+    - Structured observations exposed to administrators include backend-provided readable text and never render raw technical keys.
+    - Real ORM verification proves save-and-recheck behavior for the corrected parameters and priority master-data entries without bypassing authority.
+    - Frontend tests prove issue-local action rendering, complete consumption of the backend projection, and absence of raw technical observation fields.
+  exclusions:
+    - Converging or deleting the legacy enterprise.readiness.diagnosis.get path (INIT-DATA-05C)
+    - Full empty-enterprise browser journey (INIT-DATA-05D)
+    - Approval-engine behavior, performance optimization, role topology changes, deployment, or release qualification
+  rollback: Revert the product, test, and record commits for this batch; no schema or persistent data migration is introduced.
+  run: .agent/runs/INIT-DATA-05A-05B-20261217/run.json

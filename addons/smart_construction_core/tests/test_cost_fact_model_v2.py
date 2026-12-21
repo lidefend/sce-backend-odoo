@@ -60,6 +60,7 @@ class TestCostFactModelV2(BusinessTransactionCase):
             ("sc.material.outbound", "consumption", "operational_actual"),
             ("sc.equipment.usage", "consumption", "operational_actual"),
             ("sc.material.settlement", "settlement", "memorandum"),
+            ("sc.settlement.order", "settlement", "memorandum"),
             ("account.move.line", "accounting_actual", "financial_actual"),
         )
         values = [
@@ -81,6 +82,124 @@ class TestCostFactModelV2(BusinessTransactionCase):
         self.assertEqual(
             self.Ledger.search_count([("source_id", "in", [value["source_id"] for value in values])]),
             len(mappings),
+        )
+
+    def test_approved_expense_settlement_creates_memorandum_cost_fact(self):
+        partner = self.env["res.partner"].create({"name": "结算成本同步供应商"})
+        category = self.env.ref(
+            "smart_construction_core.dict_expense_contract_category_material"
+        )
+        tax = self.env["account.tax"].search(
+            [("type_tax_use", "in", ("purchase", "none"))], limit=1
+        )
+        contract = self.env["construction.contract"].create(
+            {
+                "subject": "结算成本同步材料合同",
+                "type": "in",
+                "project_id": self.project.id,
+                "company_id": self.project.company_id.id,
+                "partner_id": partner.id,
+                "expense_contract_category_id": category.id,
+                "tax_id": tax.id if tax else False,
+            }
+        )
+        settlement = self.env["sc.settlement.order"].create(
+            {
+                "project_id": self.project.id,
+                "company_id": self.project.company_id.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "settlement_type": "out",
+                "settlement_category_id": category.id,
+                "title": "结算成本同步验收",
+                "line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": "钢材进度结算",
+                            "contract_id": contract.id,
+                            "qty": 2.0,
+                            "price_unit": 50.0,
+                        },
+                    )
+                ],
+            }
+        )
+        settlement._write_lifecycle("approve")
+        rows = self.Ledger.search(
+            [
+                ("source_model", "=", "sc.settlement.order"),
+                ("source_id", "=", settlement.id),
+            ]
+        )
+        self.assertEqual(len(rows), 1)
+        row = rows
+        self.assertEqual(row.amount, 100.0)
+        self.assertEqual(row.cost_code_id.code, "MAT")
+        self.assertEqual(row.recognition_stage, "settlement")
+        self.assertEqual(row.reporting_treatment, "memorandum")
+        self.assertEqual(row.cost_flow_label, "合同结算成本")
+        self.assertEqual(row.source_line_id, settlement.line_ids.id)
+        self.assertEqual(
+            row.period_id.display_name,
+            "%s · %s" % (self.project.display_name, row.period),
+        )
+
+        self.assertTrue(settlement.action_sync_cost_ledger())
+        self.assertEqual(len(rows), 1)
+
+        settlement._write_lifecycle("cancel")
+        row.invalidate_recordset()
+        self.assertEqual(row.recognition_state, "withdrawn")
+        with self.assertRaisesRegex(UserError, "已批准或已完成"):
+            settlement.action_sync_cost_ledger()
+
+    def test_income_settlement_does_not_create_cost_fact(self):
+        partner = self.env["res.partner"].create({"name": "收入结算客户"})
+        tax = self.env["account.tax"].search(
+            [("type_tax_use", "in", ("sale", "none"))], limit=1
+        )
+        contract = self.env["construction.contract"].create(
+            {
+                "subject": "收入结算合同",
+                "type": "out",
+                "project_id": self.project.id,
+                "company_id": self.project.company_id.id,
+                "partner_id": partner.id,
+                "tax_id": tax.id if tax else False,
+            }
+        )
+        settlement = self.env["sc.settlement.order"].create(
+            {
+                "project_id": self.project.id,
+                "company_id": self.project.company_id.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "settlement_type": "in",
+                "title": "收入结算不进入成本",
+                "line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": "业主计量",
+                            "contract_id": contract.id,
+                            "qty": 1.0,
+                            "price_unit": 200.0,
+                        },
+                    )
+                ],
+            }
+        )
+        settlement._write_lifecycle("approve")
+        self.assertFalse(
+            self.Ledger.search(
+                [
+                    ("source_model", "=", "sc.settlement.order"),
+                    ("source_id", "=", settlement.id),
+                ]
+            )
         )
 
     def test_generated_identity_and_payload_are_guarded(self):

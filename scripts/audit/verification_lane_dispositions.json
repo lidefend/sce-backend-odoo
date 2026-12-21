@@ -1648,11 +1648,6 @@
       "owner": "platform-team",
       "reason": "PRODUCT-ITERATION-V2-20261020 explicit scoped Make entry for verify.capability.maturity. Executed on demand for retirement, contract or role-surface evidence; no recurring CI claim."
     },
-    "verify.capability.maturity.unit": {
-      "disposition": "local_diagnostic",
-      "owner": "platform-team",
-      "reason": "PRODUCT-ITERATION-V2-20261020 explicit scoped Make entry for verify.capability.maturity.unit. Executed on demand for retirement, contract or role-surface evidence; no recurring CI claim."
-    },
     "verify.clean_product_tree": {
       "disposition": "candidate",
       "owner": "platform-team",

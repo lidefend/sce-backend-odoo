@@ -667,7 +667,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "sc.document.admin.document",
             "sc.hr.payroll.document",
             "sc.office.admin.document",
-            "sc.workbench.item",
         )),
         **_confirm_done_profiles((
             "sc.fund.account.operation",
@@ -765,7 +764,7 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_phase": {"draft": "draft", "in_progress": "effective", "paused": "paused", "done": "done", "closing": "closing", "warranty": "warranty", "closed": "closed"},
             "field_editable_phases": ["effective", "paused", "done", "closing", "warranty", "closed"],
             "state_actions": {
-                "draft": ["submit", "activate", "close"],
+                "draft": ["submit", "activate", "pause", "close"],
                 "in_progress": ["pause", "complete", "advance_closing", "close"],
                 "paused": ["resume", "close"],
                 "done": ["advance_closing", "advance_warranty", "close"],

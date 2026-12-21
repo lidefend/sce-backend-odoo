@@ -100,6 +100,45 @@ function harness(options: {
   };
 }
 
+{
+  const h = harness({
+    fields: {
+      file: { type: 'binary', name: 'file', filename: 'filename', readonly: false },
+    },
+    formData: { file: '', filename: '' },
+    originalValues: { file: false, filename: false },
+  });
+  h.context.canonicalFieldWritable = (name: string) => name !== 'filename';
+  h.api.setTechnicalCompanionTextField('filename', '真实工程量清单.xls');
+  h.context.formData.file = 'YWJj';
+  h.context.dirtyFieldSet.add('file');
+  const values = h.api.collectWritableValues();
+  assert.equal(values.file, 'YWJj');
+  assert.equal(values.filename, '真实工程量清单.xls');
+}
+
+// A formal field's native readonly expression can change after initialization.
+{
+  const writable = ref(false);
+  const h = harness({
+    fields: { amount: { type: 'monetary', readonly: true } },
+    formData: { amount: 30 },
+    originalValues: { amount: 30 },
+    fieldOccurrenceDecision: (_name, key) => writable.value && key === 'field.amount' ? 'writable' : 'blocked',
+  });
+  const context = { ...h.context, recordId: ref(null),
+    canonicalFieldWritable: () => writable.value, layoutNodes: computed(() => []) };
+  const form = useRecordFormState(context);
+  form.setTextField('amount', '31', 'field.amount');
+  assert.deepEqual(form.collectWritableValues(), {});
+  writable.value = true;
+  form.setTextField('amount', '31', 'field.amount');
+  assert.equal(context.formData.amount, '31');
+  assert.deepEqual(form.collectWritableValues(), { amount: 31 });
+  writable.value = false;
+  assert.deepEqual(form.collectWritableValues(), {});
+}
+
 // 1. A relation write-back that repeats the loaded value is not a change.
 {
   const h = harness({

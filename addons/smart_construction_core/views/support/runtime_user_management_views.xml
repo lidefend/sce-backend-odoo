@@ -101,6 +101,8 @@
                             <field name="email" string="工作邮箱" />
                             <field name="phone" string="工作电话" />
                             <field name="login" string="登录账号" readonly="1" />
+                            <button name="action_sc_manage_business_roles" type="object" string="查看和调整企业角色"
+                                    groups="smart_construction_core.group_sc_cap_business_config_admin"/>
                             <field name="company_id" string="公司" />
                         </group>
                     </group>
@@ -128,8 +130,8 @@
                 <field name="sc_personnel_department_id" string="部门" />
                 <field name="sc_personnel_job_id" string="岗位" />
                 <field name="company_id" string="公司" />
-                <filter string="在职" name="active_employee" domain="[('active', '=', True)]" />
-                <filter string="离职" name="inactive_employee" domain="[('active', '=', False)]" />
+                <filter string="账号启用" name="active_employee" domain="[('active', '=', True)]" />
+                <filter string="账号停用" name="inactive_employee" domain="[('active', '=', False)]" />
             </search>
         </field>
     </record>

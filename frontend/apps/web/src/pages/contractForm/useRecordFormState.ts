@@ -341,7 +341,7 @@ export function useRecordFormState(context: {
   const setSelectionField=(name:string,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;context.formData[name]=value||false;syncFieldDirty(name);};
   const setRelationMultiField=(name:string,target:HTMLSelectElement)=>setRelationIds(name,Array.from(target.selectedOptions).map(item=>Number(item.value)));
   const setTextField=(name:string,value:string,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;context.formData[name]=value;syncFieldDirty(name);};
-  const setTechnicalCompanionTextField=(name:string,value:string)=>{const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)return;context.formData[name]=value;syncFieldDirty(name);};
+  const setTechnicalCompanionTextField=(name:string,value:string)=>{const descriptor=context.formFields.value[name];if(descriptor?.readonly===true)return;context.formData[name]=value;syncFieldDirty(name);};
   const buildOnchangeValues=()=>buildOnchangeRequestPayload({fields:context.formFields.value,formData:context.formData,originalValues:context.originalValues.value,recordId:context.recordId.value,buildOne2manyValue:context.buildOne2manyCommandValue});
   const hasPendingOnchange = () => context.changedFieldSet.size > 0;
   const onchangeDraftFields = () => Object.keys(context.formFields.value);
@@ -402,43 +402,7 @@ export function useRecordFormState(context: {
       });
       // Patches, row deltas, modifiers and warnings all describe the same input draft.
       if (!ownsOnchangeDraft(ticket, draft)) return false;
-      const { patch, modifiersPatch, linePatches, warnings, widgetStatus } = normalizeOnchangeResponse(response);
-      const commits: Array<() => void> = [];
-      const feedbackChanged: string[] = [];
-      Object.entries(patch).forEach(([name, value]) => {
-        if (!(name in context.formFields.value)) return;
-        const node = context.layoutNodes.value.find(item => item.kind === 'field' && item.name === name);
-        const normalized = normalizeOnchangeFieldPatch({ descriptor: context.formFields.value[name],
-          readonly: Boolean(node?.readonly || context.formFields.value[name]?.readonly), value });
-        const commitRows = normalized.kind === 'x2many' && normalized.fieldType === 'one2many'
-          ? context.prepareOne2manyOnchange(name, value) : undefined;
-        commits.push(() => {
-          commitRows?.();
-          context.formData[name] = normalized.value;
-          if (normalized.kind === 'many2one') {
-            context.upsertRelationOption(name, normalized.option);
-            context.relationKeywords[name] = normalized.keyword || '';
-          }
-        });
-        feedbackChanged.push(name);
-      });
-      context.applyingOnchangePatch.value = true;
-      try {
-        commits.forEach(commit => commit());
-        context.onchangeWarnings.value = warnings;
-        context.onchangeLinePatches.value = linePatches;
-        if (Object.keys(modifiersPatch).length) context.onchangeModifiersPatch.value = { ...context.onchangeModifiersPatch.value, ...modifiersPatch };
-        if (widgetStatus.length) context.applyOnchangeWidgetStatus?.(widgetStatus);
-        if (linePatches.length) context.applyOnchangeLinePatches(linePatches);
-      } finally { context.applyingOnchangePatch.value = false; }
-      changed.forEach((name) => {
-        context.changedFieldSet.delete(name);
-        settledOnchangeFields.add(name);
-      });
-      feedbackChanged.forEach(noteFeedbackDraftChange);
-      if (hasPendingOnchange()) return false;
-      cancelOnchangeTimer();
-      return true;
+      return commitOnchangeResponse(normalizeOnchangeResponse(response), changed);
     } catch (error) {
       if (ownsOnchangeDraft(ticket, draft)) {
         context.validationErrors.value = [isContractGapError(error) ? error.message
@@ -448,12 +412,82 @@ export function useRecordFormState(context: {
     }
   }
 
+  function commitOnchangeResponse(
+    { patch, modifiersPatch, linePatches, warnings, widgetStatus }: NormalizedOnchangeResponse,
+    changed: string[],
+  ): boolean {
+    const commits: Array<() => void> = [];
+    const feedbackChanged: string[] = [];
+    Object.entries(patch).forEach(([name, value]) => {
+      if (!(name in context.formFields.value)) return;
+      const node = context.layoutNodes.value.find(item => item.kind === 'field' && item.name === name);
+      const normalized = normalizeOnchangeFieldPatch({ descriptor: context.formFields.value[name],
+        readonly: Boolean(node?.readonly || context.formFields.value[name]?.readonly), value });
+      const commitRows = normalized.kind === 'x2many' && normalized.fieldType === 'one2many'
+        ? context.prepareOne2manyOnchange(name, value) : undefined;
+      commits.push(() => {
+        commitRows?.();
+        context.formData[name] = normalized.value;
+        if (normalized.kind === 'many2one') {
+          context.upsertRelationOption(name, normalized.option);
+          context.relationKeywords[name] = normalized.keyword || '';
+        }
+      });
+      feedbackChanged.push(name);
+    });
+    context.applyingOnchangePatch.value = true;
+    try {
+      commits.forEach(commit => commit());
+      context.onchangeWarnings.value = warnings;
+      context.onchangeLinePatches.value = linePatches;
+      if (Object.keys(modifiersPatch).length) context.onchangeModifiersPatch.value = { ...context.onchangeModifiersPatch.value, ...modifiersPatch };
+      if (widgetStatus.length) context.applyOnchangeWidgetStatus?.(widgetStatus);
+      if (linePatches.length) context.applyOnchangeLinePatches(linePatches);
+    } finally { context.applyingOnchangePatch.value = false; }
+    changed.forEach((name) => {
+      context.changedFieldSet.delete(name);
+      settledOnchangeFields.add(name);
+    });
+    feedbackChanged.forEach(noteFeedbackDraftChange);
+    if (hasPendingOnchange()) return false;
+    cancelOnchangeTimer();
+    return true;
+  }
+
+  function applyCreateInitializationOnchange(
+    response: Parameters<typeof normalizeOnchangeResponse>[0], changedFields: string[],
+  ): boolean {
+    return commitOnchangeResponse(normalizeOnchangeResponse(response), changedFields);
+  }
+
   const collectWritableValues=()=>{const values=context.layoutNodes.value.filter(node=>node.kind==='field'&&!node.readonly&&context.isWritableFieldVisible(node.name)).reduce<Record<string,unknown>>((output,node)=>{const value=normalizeFieldValue(node.name,context.formData[node.name]);const type=fieldType(node.descriptor);if((type==='many2many'||type==='one2many')&&Array.isArray(value)&&!value.length)return output;if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:context.dirtyFieldSet.has(node.name),value,descriptor:node.descriptor}))return output;output[node.name]=value;return output;},{});
+    // A binary field's companion name is projected by the binary descriptor,
+    // not necessarily by a separate writable layout occurrence. Persist the
+    // uploaded filename with the binary value so the server can dispatch the
+    // file by its real extension after a create request.
+    for (const name of Object.keys(values)) {
+      const descriptor = context.formFields.value[name];
+      if (!descriptor || fieldType(descriptor) !== 'binary') continue;
+      const filenameField = String((descriptor as Record<string, unknown>).filename || '').trim();
+      if (!filenameField) continue;
+      const filename = normalizeFieldValue(filenameField, context.formData[filenameField]);
+      if (filename) values[filenameField] = filename;
+    }
     // Native forms legitimately use invisible companion fields (for example a
     // Binary field's `filename`) and onchange-updated technical values.  If the
     // UI explicitly changed such a field, persist it even though it has no
     // visible layout node; the native model/ACL remains the write authority.
-    for(const name of context.dirtyFieldSet){if(name in values||context.canonicalFieldWritable?.(name)===false)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
+    for (const name of context.dirtyFieldSet) {
+      if (name in values) continue;
+      const descriptor = context.formFields.value[name];
+      if (!descriptor) continue;
+      // Formal forms have no legacy layout nodes. Their live canonical
+      // occurrence verdict owns editability after an onchange transition.
+      const writable = context.canonicalFieldWritable?.(name) ?? (descriptor.readonly !== true);
+      if (!writable) continue;
+      const value = normalizeFieldValue(name, context.formData[name]);
+      if (shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor})) values[name] = value;
+    }
     const status=context.nativeStatusbar.value.field;if(context.recordId.value&&status&&context.dirtyFieldSet.has(status)&&!context.nativeStatusbar.value.readonly&&status in context.formFields.value&&!(status in values))values[status]=normalizeFieldValue(status,context.formData[status]);return values;};
-  return {initializeOnchangeFromDefaults, runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
+  return {initializeOnchangeFromDefaults, applyCreateInitializationOnchange, runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
 }

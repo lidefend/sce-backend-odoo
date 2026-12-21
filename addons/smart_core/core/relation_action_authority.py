@@ -55,26 +55,30 @@ def _source_context(entry, parent):
 
 
 def _entry_source(contract, action_id, menu_id, parent, published_entries):
-    model = parent._name
-    if not action_id:
-        return None
-    matching = [
-        row for row in published_entries
-        if row.get("model") == model
-        and positive_relation_id(row.get("action_id")) == action_id
-        and (positive_relation_id(row.get("menu_id")) or 0) == menu_id
-        and row.get("allowed") is not False and row.get("allowed_operation") != "none"
-    ]
     scene = contract.get("sceneEnvelope") or {}
     identity = scene.get("identity") or {}
     scene_key = identity.get("key") if identity.get("sourceAuthority") == "effective_scene_declaration" else None
     target = scene.get("nativeTarget") or {}
     if scene_key and (
-        target.get("model") != model
+        target.get("model") != parent._name
         or positive_relation_id(target.get("actionId")) != action_id
         or (positive_relation_id(target.get("menuId")) or 0) != menu_id
     ):
         return None
+    return resolve_relation_entry(parent, action_id, menu_id, scene_key, published_entries)
+
+
+def resolve_relation_entry(parent, action_id, menu_id, scene_key, published_entries):
+    """Resolve the existing published entry for delivery or an individual operation."""
+    if not action_id:
+        return None
+    matching = [
+        row for row in published_entries
+        if row.get("model") == parent._name
+        and positive_relation_id(row.get("action_id")) == action_id
+        and (positive_relation_id(row.get("menu_id")) or 0) == menu_id
+        and row.get("allowed") is not False and row.get("allowed_operation") != "none"
+    ]
     if scene_key:
         matching = [
             row for row in matching

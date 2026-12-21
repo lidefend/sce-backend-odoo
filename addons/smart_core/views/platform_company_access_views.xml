@@ -238,7 +238,10 @@
                     <field name="namespace_id"/>
                     <field name="display_name"/>
                     <field name="primary_alias"/>
-                    <field name="lifecycle_state"/>
+                    <field name="tenant_data_purpose"/>
+                    <field name="lifecycle_state" string="入口状态"/>
+                    <field name="database_lifecycle_state"/>
+                    <field name="business_opening_state"/>
                     <field name="audience"/>
                 </tree>
             </field>
@@ -250,9 +253,18 @@
             <field name="arch" type="xml">
                 <form create="0" edit="0" delete="0">
                     <header>
+                        <button name="action_open_provisioning_job" type="object"
+                                string="查看建库进度"
+                                invisible="not provisioning_job_id"/>
                         <button name="action_open_create_database" type="object"
                                 string="建库" class="btn-primary"
                                 invisible="not can_provision_database"/>
+                        <button name="action_open_business_opening" type="object"
+                                string="完成开通" class="btn-primary"
+                                invisible="not can_request_business_opening"/>
+                        <button name="action_open_business_opening" type="object"
+                                string="查看业务开通"
+                                invisible="not business_opening_job_id or can_request_business_opening"/>
                         <button name="action_activate" type="object"
                                 string="启用" class="btn-primary"
                                 invisible="not can_activate"/>
@@ -271,12 +283,24 @@
                             <field name="namespace_id"/>
                             <field name="display_name"/>
                             <field name="primary_alias"/>
+                            <field name="tenant_data_purpose"/>
                             <field name="database_name"/>
-                            <field name="lifecycle_state"/>
+                            <field name="lifecycle_state" string="入口状态"/>
+                            <field name="business_opening_state"/>
+                            <field name="business_opened_at" invisible="not business_opened_at"/>
+                            <field name="business_opening_job_id" invisible="1"/>
+                            <field name="can_request_business_opening" invisible="1"/>
                             <field name="database_lifecycle_state"/>
                             <field name="audience"/>
                             <field name="database_last_operation"/>
                             <field name="database_last_operation_at"/>
+                        </group>
+                        <group string="建库进度" invisible="not provisioning_job_id">
+                            <field name="provisioning_job_id" readonly="1"/>
+                            <field name="provisioning_status"/>
+                            <field name="provisioning_progress"/>
+                            <field name="provisioning_stage"/>
+                            <field name="provisioning_message"/>
                         </group>
                         <field name="can_provision_database" invisible="1"/>
                         <field name="can_activate" invisible="1"/>
@@ -377,6 +401,7 @@
                     <sheet>
                         <group>
                             <field name="tenant_name"/>
+                            <field name="duty_key"/>
                             <field name="tenant_key"/>
                             <field name="alias"/>
                             <field name="database_name"/>
@@ -443,6 +468,7 @@
                         <group>
                             <field name="namespace_id"/>
                             <field name="database_name"/>
+                            <field name="company_name"/>
                             <field name="admin_login"/>
                             <field name="admin_password"/>
                             <field name="language"/>
@@ -452,7 +478,8 @@
                     </sheet>
                     <footer>
                         <button name="action_create_database" type="object"
-                                string="创建数据库" class="btn-primary"/>
+                                string="创建数据库" class="btn-primary"
+                                confirm="将创建独立数据库并安装标准产品模块，预计需要数分钟。提交后可查看阶段和进度；安装失败可重试。"/>
                         <button special="cancel" string="取消"/>
                     </footer>
                 </form>
@@ -475,6 +502,8 @@
                     <field name="name" readonly="1"/>
                     <field name="job_type" readonly="1"/>
                     <field name="status" readonly="1"/>
+                    <field name="progress" readonly="1"/>
+                    <field name="current_stage" readonly="1"/>
                     <field name="started_at" readonly="1"/>
                     <field name="finished_at" readonly="1"/>
                 </tree>
@@ -486,12 +515,30 @@
             <field name="model">sc.ops.job</field>
             <field name="arch" type="xml">
                 <form create="0" edit="0" delete="0">
+                    <header>
+                        <button name="action_refresh_platform_database_provision"
+                                type="object" string="刷新进度"
+                                invisible="job_type != 'platform.database.provision'"
+                                class="btn-primary"/>
+                        <button name="action_retry_platform_database_provision"
+                                type="object" string="重试安装"
+                                invisible="job_type != 'platform.database.provision' or status != 'failed'"
+                                class="btn-primary"/>
+                        <button name="action_open_platform_namespace"
+                                type="object" string="查看租户"
+                                invisible="not namespace_id"/>
+                    </header>
                     <sheet>
                         <group>
                             <field name="name" readonly="1"/>
                             <field name="job_type" readonly="1"/>
                             <field name="status" readonly="1"/>
+                            <field name="namespace_id" readonly="1"/>
+                            <field name="progress" readonly="1"/>
+                            <field name="current_stage" readonly="1"/>
+                            <field name="status_message" readonly="1"/>
                             <field name="started_at" readonly="1"/>
+                            <field name="heartbeat_at" readonly="1"/>
                             <field name="finished_at" readonly="1"/>
                             <field name="trace_id" readonly="1"/>
                         </group>

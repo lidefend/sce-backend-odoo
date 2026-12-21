@@ -229,7 +229,7 @@ test('tail/max and stable median regressions fail without retry', () => {
   assert.equal(stable.scenario_decisions.login_to_interactive.reason, 'MEDIAN_BUDGET_EXCEEDED');
 });
 
-test('different measurement sessions or runner capabilities cannot be combined', () => {
+test('different session, runner, or harness identities cannot be combined', () => {
   const passing = () => withExecution(report({
     scenarios: {
       login_to_interactive: [1000, 1000, 1000, 1000, 1000],
@@ -263,6 +263,11 @@ test('different measurement sessions or runner capabilities cannot be combined',
     }), PERFORMANCE_RESULT.PASS),
   ], { policy });
   assert.equal(differentRunner.result, PERFORMANCE_RESULT.INCONCLUSIVE);
+
+  const changedHarness = passing();
+  changedHarness.measurement.harness_sha256 = 'b'.repeat(64);
+  const differentHarness = aggregatePerformanceAttempts([passing(), changedHarness], { policy });
+  assert.equal(differentHarness.decision.reason, 'PERFORMANCE_ATTEMPT_IDENTITY_MISMATCH');
 });
 
 test('retry limit is enforced and same-environment comparison requires one session', () => {
@@ -371,6 +376,30 @@ test('valid same-environment control distinguishes pass from regression', () => 
     }).status,
     PERFORMANCE_RESULT.FAIL,
   );
+});
+
+test('same-environment comparison requires the same driver readiness protocol', () => {
+  const samples = {
+    login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+    company_switch: [1000, 1000, 1000, 1000, 1000],
+    form_open: [1000, 1000, 1000, 1000, 1000],
+  };
+  const control = report({ scenarios: samples, gitSha: 'b'.repeat(40) });
+  const candidate = report({ scenarios: samples });
+  const compare = () => compareSameEnvironmentPerformance({
+    control, candidate, maximumRegressionPercent: 10,
+  });
+  assert.equal(compare().status, PERFORMANCE_RESULT.PASS, 'historical locator replay');
+  candidate.measurement.readiness_protocol = 'playwright-bounded-visibility-v1';
+  assert.equal(compare().reason, 'READINESS_PROTOCOL_MISMATCH');
+  control.measurement.readiness_protocol = candidate.measurement.readiness_protocol;
+  assert.equal(compare().reason, 'MEASUREMENT_HARNESS_MISMATCH', 'both current digests absent');
+  candidate.measurement.harness_sha256 = 'a'.repeat(64);
+  assert.equal(compare().reason, 'MEASUREMENT_HARNESS_MISMATCH');
+  control.measurement.harness_sha256 = 'b'.repeat(64);
+  assert.equal(compare().reason, 'MEASUREMENT_HARNESS_MISMATCH');
+  control.measurement.harness_sha256 = candidate.measurement.harness_sha256;
+  assert.equal(compare().status, PERFORMANCE_RESULT.PASS);
 });
 
 test('same-environment control qualifies hosted hardware without hiding a regression', () => {

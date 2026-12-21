@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CANDIDATE-SCAN-SKIP-SYSTEM-JAVA-20261220",
+    "title": "Skip only the system Java directory during candidate image scanning",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "cf5cb115cb411cda61e284b00243dfe9cd12ccdf",
+    "formal_product_layer": "P4",
+    "layer_target": "Immutable candidate security scan scope",
+    "module": "release candidate scan tooling",
+    "standard_vs_user_specific": "standard immutable release candidate",
+    "why_here": "The candidate scan entrypoint owns image-analysis path scope and must match the non-Java product stack.",
+    "why_not_elsewhere": "Product source and the upstream Nginx image must not be modified to work around a scanner language heuristic.",
+    "blast_radius": [
+      "frontend image file analysis",
+      "candidate vulnerability and secret scan summary"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/CANDIDATE-SCAN-SKIP-SYSTEM-JAVA-20261220.yaml",
+      ".agent/runs/CANDIDATE-SCAN-SKIP-SYSTEM-JAVA-20261220/run.json",
+      "docs/ops/iterations/candidate_scan_skip_system_java_20261220.md",
+      "scripts/release/immutable_candidate_scan.sh",
+      "scripts/release/test_candidate_scan_contract.py"
+    ],
+    "exclusions": [
+      "changes to product source or base images",
+      "disabling OS, Python, Node/frontend or secret scanning",
+      "registry publication, tag creation or deployment"
+    ],
+    "verification": [
+      "candidate scan contract tests",
+      "pinned Trivy replay without a Java database",
+      "exact-head required PR checks and exact-main release qualification"
+    ],
+    "rollback": "Revert the P4 scan-path change; no product source, database or deployed state is affected."
+  }
+}

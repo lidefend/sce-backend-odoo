@@ -40,32 +40,45 @@ def version_plan(
 ) -> dict:
     """Choose the next RC without advancing twice for one source revision."""
     base_core, base_rc = parse_rc(base_version)
+    base_core_key = tuple(int(part) for part in base_core.split("."))
     parsed = []
     for row in records:
         value = str(row.get("product_version") or "").strip()
         if not value:
-            parsed.append((row, "", 0))
+            parsed.append((row, "", 0, None))
             continue
         core, rc = parse_rc(value)
-        if core != base_core:
-            raise ProductVersionError("DAILY_PRODUCT_VERSION_BASE_DRIFT")
-        parsed.append((row, value, rc))
-    versions = [rc for _row, _value, rc in parsed if rc]
-    targets = [(row, value, rc) for row, value, rc in parsed
+        parsed.append((row, value, rc, core))
+    if any(
+        core and tuple(int(part) for part in core.split(".")) > base_core_key
+        for _row, _value, _rc, core in parsed
+    ):
+        raise ProductVersionError("DAILY_PRODUCT_VERSION_BASE_DRIFT")
+    versions = [
+        rc for _row, _value, rc, core in parsed if rc and core == base_core
+    ]
+    targets = [(row, value, rc, core) for row, value, rc, core in parsed
                if str(row.get("deployment_sha") or "") == expected_sha and rc]
     if targets:
-        target_values = {value for _row, value, _rc in targets}
-        if len(target_values) != 1:
+        target_values = {value for _row, value, _rc, _core in targets}
+        target_cores = {core for _row, _value, _rc, core in targets}
+        if len(target_values) != 1 or target_cores != {base_core}:
             raise ProductVersionError("DAILY_PRODUCT_VERSION_TARGET_DRIFT")
         selected = next(iter(target_values))
         _core, selected_rc = parse_rc(selected)
+        if selected_rc < base_rc:
+            raise ProductVersionError("DAILY_PRODUCT_VERSION_REGRESSION")
         if versions and max(versions) > selected_rc:
             raise ProductVersionError("DAILY_PRODUCT_VERSION_REGRESSION")
         # The deployment SHA is recorded in the build environment. Duty
         # environments intentionally carry only the selected product version;
         # requiring every duty to repeat the SHA would make an ordinary refresh
         # look like a partial write and rewrite identical files on every retry.
-        action = "reuse" if all(value == selected for _row, value, _rc in parsed) else "repair"
+        action = (
+            "reuse"
+            if all(value == selected for _row, value, _rc, _core in parsed)
+            else "repair"
+        )
         return {
             "action": action,
             "product_version": selected,
@@ -77,7 +90,7 @@ def version_plan(
         "action": "allocate",
         "product_version": f"{base_core}-rc.{next_rc}",
         "rc_number": next_rc,
-        "previous_rc_number": max([base_rc, *versions]),
+        "previous_rc_number": max(versions) if versions else base_rc,
     }
 
 

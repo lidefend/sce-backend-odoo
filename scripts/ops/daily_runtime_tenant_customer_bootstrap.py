@@ -360,9 +360,7 @@ def read_duty_env(host: str, declaration: dict, duty: dict) -> tuple[Path, dict]
     raise BootstrapError("duty environment is unavailable")
 
 
-def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
-    if not SHA256.fullmatch(capability or ""):
-        raise BootstrapError("maintenance capability must be 64 lowercase hex")
+def verified_bootstrap_password(manifest: dict, env_values: dict) -> str:
     password = env_values.get("ADMIN_PASSWD", "")
     if not password:
         raise BootstrapError("duty environment has no ADMIN_PASSWD")
@@ -371,6 +369,13 @@ def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
     bootstrap_login = env_values.get("SC_BOOTSTRAP_LOGIN", "admin")
     if manifest["admin"]["login"] != bootstrap_login:
         raise BootstrapError("admin.login disagrees with SC_BOOTSTRAP_LOGIN")
+    return password
+
+
+def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
+    if not SHA256.fullmatch(capability or ""):
+        raise BootstrapError("maintenance capability must be 64 lowercase hex")
+    password = verified_bootstrap_password(manifest, env_values)
     return {
         "tenant_key": manifest["tenant_key"],
         "source_module": manifest["source_module"],
@@ -407,6 +412,10 @@ if provisioning.environment_role(env) != "customer_production":
     raise RuntimeError("TCB_CUSTOMER_PRODUCTION_ROLE_REQUIRED")
 if env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key", "") != contract["tenant_key"]:
     raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
+if operation == "apply":
+    env.cr.execute("SELECT pg_try_advisory_xact_lock(302118, 1)")
+    if not env.cr.fetchone()[0]:
+        raise RuntimeError("TCB_OPENING_ALREADY_IN_PROGRESS")
 
 Company = env["res.company"].sudo().with_context(active_test=False)
 Users = env["res.users"].sudo().with_context(active_test=False)
@@ -439,7 +448,18 @@ registrations = Registration.search([
 if len(registrations) > 1:
     raise RuntimeError("TCB_REGISTRATION_NOT_UNIQUE")
 
+if operation == "readback" and contract.get("managed_opening") and not registrations:
+    print(__MARKER__ + json.dumps({
+        "status": "pending",
+        "operation": "readback",
+        "database": database,
+        "tenant_key": contract["tenant_key"],
+    }))
+    raise SystemExit(0)
+
 if registrations:
+    if operation == "apply" and contract.get("managed_opening"):
+        operation = "readback"
     registration = registrations
     company = registration.company_id
     if company.is_platform_bootstrap_company:
@@ -451,6 +471,8 @@ if registrations:
     if company.name != contract["company_name"]:
         raise RuntimeError("TCB_COMPANY_NAME_MISMATCH")
 else:
+    if operation != "apply" or contract.get("existing_admin_password"):
+        raise RuntimeError("TCB_REGISTRATION_NOT_PROVISIONED")
     companies = Company.search([("is_platform_bootstrap_company", "=", False)], limit=2)
     if len(companies) > 1:
         raise RuntimeError("TCB_BUSINESS_COMPANY_NOT_UNIQUE")
@@ -515,16 +537,16 @@ if operation == "apply":
         })
         registration = Registration.browse(registration.id)
         changed = True
-    admin.sudo().write({
-        "name": contract["admin_name"],
-        "email": contract["admin_email"],
-        "password": password,
-        "company_id": company.id,
-        "company_ids": [(6, 0, [company.id])],
-        "groups_id": [(6, 0, [group.id for group in desired_groups.values()])],
-        "active": True,
-    })
-    changed = True
+        admin.sudo().write({
+            "name": contract["admin_name"],
+            "email": contract["admin_email"],
+            "password": password,
+            "company_id": company.id,
+            "company_ids": [(6, 0, [company.id])],
+            "groups_id": [(6, 0, [group.id for group in desired_groups.values()])],
+            "active": True,
+        })
+        changed = True
 
 admin.invalidate_recordset()
 if not registration:
@@ -551,7 +573,9 @@ if any(xmlid in effective_xmlids for xmlid in forbidden_groups):
 if any(xmlid not in effective_xmlids for xmlid in desired_groups):
     raise RuntimeError("TCB_DESIRED_ADMIN_GROUP_NOT_EFFECTIVE")
 try:
-    admin.with_user(admin)._check_credentials(password, {"interactive": False})
+    admin.with_user(admin)._check_credentials(
+        contract.get("existing_admin_password") or password, {"interactive": False},
+    )
 except AccessDenied:
     raise RuntimeError("TCB_ADMIN_PASSWORD_READBACK_FAILED")
 if admin.company_id != company or set(admin.company_ids.ids) != {company.id}:
@@ -566,6 +590,24 @@ after_counts = {
 }
 if after_counts != before_counts:
     raise RuntimeError("TCB_PROTECTED_COUNTS_CHANGED")
+from odoo.addons.smart_core.delivery.runtime_route_authority import (
+    menu_publication_decision,
+    published_route_authority,
+)
+
+menu = env.ref("smart_construction_core.menu_sc_enterprise_initialization", raise_if_not_found=False)
+admin_env = env(
+    user=admin.id,
+    su=False,
+    context={**env.context, "allowed_company_ids": [company.id]},
+)
+enterprise_initialization_allowed = bool(
+    menu and menu.action and menu_publication_decision(
+        published_route_authority(admin_env), menu.id, menu.action.id,
+    )
+)
+if contract.get("require_enterprise_initialization") and not enterprise_initialization_allowed:
+    raise RuntimeError("TCB_ENTERPRISE_INITIALIZATION_NOT_PUBLISHED")
 if operation == "apply":
     env.cr.commit()
     env.registry.signal_changes()
@@ -605,6 +647,7 @@ print(__MARKER__ + json.dumps({
         "codes": role_codes,
         "import_result": role_import,
     },
+    "enterprise_initialization_allowed": enterprise_initialization_allowed,
     "before_counts": before_counts,
     "after_counts": after_counts,
 }, ensure_ascii=False, sort_keys=True))
@@ -715,6 +758,9 @@ def database_reset(
     ssh_host: str,
     declaration_path: Path,
     entry_path: Path,
+    manifest_path: Path,
+    signature_path: Path,
+    public_key_path: Path,
     duty_name: str,
     environment_id: str,
     expected_sha: str,
@@ -765,6 +811,9 @@ def database_reset(
         "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST": declaration_digest,
         "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST": entry_digest,
         "DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT": str(reset_report),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST": str(manifest_path),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE": str(signature_path),
+        "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY": str(public_key_path),
         "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT": "1" if skip_recovery_point else "0",
         "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON": reset_reason,
     }
@@ -832,10 +881,14 @@ def execute(
     skip_recovery_point: bool = False,
     reset_reason: str = "",
     evidence_path: Path | None = None,
+    publish_platform_proof: bool = False,
+    existing_admin_password: str = "",
+    opening_claim: dict | None = None,
+    opening_declaration: dict | None = None,
 ) -> dict:
     manifest = load_manifest(manifest_path)
     verify_signature(manifest, signature_path, public_key_path)
-    declaration = duty_identity.load_declaration(
+    declaration = opening_declaration or duty_identity.load_declaration(
         declaration_path,
         instances_reader=duty_identity.ssh_instances_reader(ssh_host),
     )
@@ -851,6 +904,9 @@ def execute(
             ssh_host=ssh_host,
             declaration_path=declaration_path,
             entry_path=entry_path,
+            manifest_path=manifest_path,
+            signature_path=signature_path,
+            public_key_path=public_key_path,
             duty_name=duty_name,
             environment_id=str(duty.get("environment_id") or ""),
             expected_sha=expected_sha,
@@ -865,6 +921,10 @@ def execute(
     capability = secrets.token_hex(32)
     contract = runtime_contract(manifest, env_values, capability)
     contract["database"] = str(duty["database"])
+    contract["require_enterprise_initialization"] = publish_platform_proof
+    contract["managed_opening"] = opening_claim is not None
+    if existing_admin_password:
+        contract["existing_admin_password"] = existing_admin_password
     script = remote_script(remote_operation, contract)
     result = subprocess.run(
         [
@@ -879,6 +939,7 @@ def execute(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
+        timeout=600 if opening_claim else None,
     )
     if result.returncode:
         raise BootstrapError(
@@ -890,10 +951,27 @@ def execute(
         if line.startswith(MARKER):
             payload = json.loads(line[len(MARKER):])
             break
+    if opening_claim and remote_operation == "readback" and payload == {
+        "status": "pending", "operation": "readback",
+        "database": contract["database"], "tenant_key": contract["tenant_key"],
+    }:
+        return {"status": "PENDING"}
+    if opening_claim and remote_operation == "apply" and isinstance(payload, dict) and payload.get("operation") == "readback":
+        remote_operation = "readback"  # Registration appeared after the initial probe.
     validate_receipt(payload, contract, remote_operation, duty)
+    proof = None
+    status = "PASS"
+    if publish_platform_proof:
+        try:
+            proof = publish_opening_proof(ssh_host, declaration, duty, payload, claim=opening_claim)
+        except (BootstrapError, subprocess.TimeoutExpired) as error:
+            # Tenant changes already committed. Persist the receipt so a retry
+            # can complete the platform step without replaying the opening.
+            status = "FAIL"
+            proof = {"verified": False, "error": str(error)}
     return {
         "schema_version": "daily_runtime_tenant_customer_bootstrap.v1",
-        "status": "PASS",
+        "status": status,
         "ssh_host": ssh_host,
         "operation": operation,
         "duty": duty_name,
@@ -903,7 +981,154 @@ def execute(
         "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
         "source_sha256": hashlib.sha256(script.encode("utf-8")).hexdigest(),
         "reset": reset_report,
+        "platform_opening": proof,
         "receipt": payload,
+    }
+
+
+def opening_control(host: str, declaration: dict, duty: dict, operation: str, **values):
+    """Execute one opening job operation on the declared control database."""
+    platform = [row for row in declaration.get("duties", []) if row.get("duty") == "platform_control"]
+    if len(platform) != 1:
+        raise BootstrapError("platform control duty is not uniquely declared")
+    control = platform[0]
+    project = str(control["cluster"]["compose_project"])
+    database = str(control["database"])
+    if not COMPOSE_PROJECT.fullmatch(project) or not MODEL.fullmatch(database):
+        raise BootstrapError("platform control duty has an invalid binding")
+    method = {
+        "claim": "_claim_business_opening",
+        "failure": "_fail_business_opening",
+        "receipt": "_record_business_opening",
+    }[operation]
+    identity = {
+        "database": str(duty["database"]),
+        "tenant_key": str(duty["tenant_key"]),
+        "duty_key": str(duty["duty"]),
+        **values,
+    }
+    marker = "PLATFORM_BUSINESS_OPENING="
+    program = (
+        "import json\n"
+        "if env.cr.dbname != %r: raise RuntimeError('TCB_PLATFORM_DATABASE_MISMATCH')\n"
+        "result = env['sc.platform.namespace'].%s(**json.loads(%r))\n"
+        "env.cr.commit()\n"
+        "print(%r + json.dumps(result))\n"
+    ) % (database, method, json.dumps(identity, sort_keys=True), marker)
+    command = shlex.join([
+        "docker", "exec", "-i", project + "-odoo-1", duty_runtime.APPLICATION_ENTRY,
+        "shell", "-c", duty_runtime.ODOO_CONF, "-d", database, "--no-http", "--log-level=error",
+    ])
+    result = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, command],
+        input=program, text=True, capture_output=True, check=False, timeout=90,
+    )
+    marked = [line[len(marker):] for line in result.stdout.splitlines() if line.startswith(marker)]
+    if result.returncode or len(marked) != 1:
+        raise BootstrapError("platform opening %s could not be confirmed" % operation)
+    try:
+        return json.loads(marked[0])
+    except ValueError as error:
+        raise BootstrapError("platform opening returned invalid data") from error
+
+
+def publish_opening_proof(host: str, declaration: dict, duty: dict, receipt: dict, *, claim=None) -> dict:
+    """Publish verified completion evidence to the declared platform control duty."""
+    if receipt.get("enterprise_initialization_allowed") is not True:
+        raise BootstrapError("the signed opening did not verify the enterprise initialization entry")
+    proof = {
+        "company_id": receipt["company"]["id"],
+        "registration_id": receipt["registration"]["id"],
+        "admin_id": receipt["admin"]["id"],
+        "enterprise_initialization_allowed": True,
+    }
+    namespace = opening_control(host, declaration, duty, "receipt", proof=proof, claim=claim)
+    if not isinstance(namespace, str) or not re.fullmatch(r"ns_[0-9a-f]{12}", namespace):
+        raise BootstrapError("platform opening returned an invalid namespace")
+    return {"namespace_id": namespace, "verified": True}
+
+
+def dispatch_opening_jobs(*, ssh_host, declaration_path, duty_names, carrier_root, expected_sha):
+    """Process one pass of queued jobs for the explicitly configured customer duties."""
+    if not duty_names or not FULL_SHA.fullmatch(expected_sha or "") or not carrier_root.is_absolute():
+        raise BootstrapError("opening dispatch requires explicit duties, a full deployed SHA and an absolute carrier root")
+    declaration = duty_identity.load_declaration(
+        declaration_path,
+        instances_reader=duty_identity.ssh_instances_reader(ssh_host),
+    )
+    duties = select_customer_dev_duties(declaration, duty_names)
+    controls = [duty for duty in declaration["duties"] if duty.get("duty") == "platform_control"]
+    if len(controls) != 1:
+        raise BootstrapError("platform control duty is not uniquely declared")
+    targets = [*controls, *duties]
+    for root in sorted({duty["stack"]["product_root"] for duty in targets}):
+        revision = _ssh(ssh_host, "git -C %s rev-parse HEAD" % shlex.quote(root))
+        if revision.returncode or revision.stdout.strip() != expected_sha:
+            raise BootstrapError("opening dispatch deployed revision mismatch")
+    running_version = None
+    for duty in targets:
+        project = str(duty["cluster"]["compose_project"])
+        if not COMPOSE_PROJECT.fullmatch(project):
+            raise BootstrapError("opening dispatch container identity is invalid")
+        readback = _ssh(ssh_host, shlex.join([
+            "docker", "exec", project + "-odoo-1", "printenv",
+            "DB_NAME", "SC_SOURCE_REVISION", "SC_PRODUCT_VERSION",
+        ]))
+        identity = readback.stdout.splitlines()
+        if (
+            readback.returncode or len(identity) != 3
+            or identity[:2] != [duty["database"], expected_sha]
+            or not identity[2].strip() or (running_version and running_version != identity[2])
+        ):
+            raise BootstrapError("opening dispatch runtime version mismatch: %s" % duty["duty"])
+        running_version = identity[2]
+    results = []
+    errors = (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError, subprocess.TimeoutExpired)
+    for duty in duties:
+        result = {"duty": duty["duty"], "tenant_key": duty["tenant_key"]}
+        results.append(result)
+        try:
+            claim = opening_control(ssh_host, declaration, duty, "claim")
+            if not isinstance(claim, dict) or claim.get("state") not in ("idle", "busy", "done", "claimed"):
+                raise BootstrapError("platform returned an invalid opening claim")
+        except errors:
+            result.update(state="unconfirmed", stage="claim")
+            continue
+        result["state"] = claim["state"]
+        if claim["state"] != "claimed":
+            continue
+        stage = "carrier"
+        try:
+            carrier = preflight_carrier(carrier_root, duty)
+            stage = "tenant"
+            opening = dict(
+                ssh_host=ssh_host, declaration_path=declaration_path, duty_name=duty["duty"],
+                manifest_path=carrier["manifest"], signature_path=carrier["signature"],
+                public_key_path=carrier["public_key"], publish_platform_proof=True,
+                opening_claim=claim, opening_declaration=declaration,
+            )
+            opened = execute(operation="readback", **opening)
+            if opened["status"] == "PENDING":
+                if claim.get("resume_receipt") is True:
+                    result["error"] = "tenant registration missing during receipt recovery"
+                    raise BootstrapError(result["error"])
+                opened = execute(operation="apply", **opening)
+            if opened["status"] != "PASS":
+                stage = "receipt"
+                raise BootstrapError("opening proof could not be confirmed")
+            result.update(state="done", namespace_id=opened["platform_opening"]["namespace_id"])
+        except errors:
+            try:
+                settled = opening_control(ssh_host, declaration, duty, "failure", claim=claim, stage=stage)
+                state = settled.get("state") if isinstance(settled, dict) else None
+                result.update(state=state if state in ("failed", "unchanged") else "unconfirmed", stage=stage)
+            except errors:
+                result.update(state="unconfirmed", stage=stage)
+    return {
+        "schema_version": "daily_runtime_customer_opening_dispatch.v1",
+        "status": "PASS" if all(row["state"] in ("done", "idle", "busy") for row in results) else "FAIL",
+        "source_revision": expected_sha,
+        "jobs": results,
     }
 
 
@@ -1036,8 +1261,11 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--signature", type=Path)
     parser.add_argument("--public-key", type=Path)
-    parser.add_argument("--operation", choices=("readback", "apply", "reset"), required=True)
+    parser.add_argument("--operation", choices=("readback", "apply", "reset", "dispatch"), required=True)
     parser.add_argument("--entry", type=Path)
+    parser.add_argument("--publish-platform-proof", action="store_true")
+    parser.add_argument("--existing-admin-password-stdin", action="store_true",
+                        help="verify a rotated password when recording proof for an already registered tenant")
     parser.add_argument("--expected-sha", default="")
     parser.add_argument("--skip-recovery-point", action="store_true")
     parser.add_argument("--reset-reason", default="")
@@ -1046,6 +1274,22 @@ def main(argv=None) -> int:
     try:
         if not SSH_HOST.fullmatch(options.ssh_host):
             raise BootstrapError("ssh host is invalid")
+        if options.operation == "dispatch":
+            if not options.carrier_root or options.all_customer_dev or any((
+                options.manifest, options.signature, options.public_key, options.entry,
+                options.publish_platform_proof, options.existing_admin_password_stdin,
+                options.skip_recovery_point, options.reset_reason,
+            )):
+                raise BootstrapError("opening dispatch requires only explicit duties and a signed carrier root")
+            if os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
+                raise BootstrapError("%s must equal %s" % (CONFIRM_ENV, CONFIRM_VALUE))
+            report = dispatch_opening_jobs(
+                ssh_host=options.ssh_host, declaration_path=options.declaration,
+                duty_names=options.duty, carrier_root=options.carrier_root, expected_sha=options.expected_sha,
+            )
+            write_report(options.evidence, report)
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+            return 0 if report["status"] == "PASS" else 1
         batch_mode = options.all_customer_dev or options.carrier_root is not None
         if options.all_customer_dev and options.duty:
             raise BootstrapError("--all-customer-dev cannot be combined with --duty")
@@ -1070,6 +1314,15 @@ def main(argv=None) -> int:
                 raise BootstrapError(
                     "single-tenant mode requires manifest, signature and public key"
                 )
+        if options.publish_platform_proof and (batch_mode or options.operation != "apply"):
+            raise BootstrapError("platform proof requires one explicitly authorized apply")
+        if options.existing_admin_password_stdin and not options.publish_platform_proof:
+            raise BootstrapError("an existing admin password is only accepted for a platform opening proof")
+        existing_admin_password = ""
+        if options.existing_admin_password_stdin:
+            existing_admin_password = sys.stdin.readline().rstrip("\r\n")
+            if not existing_admin_password or len(existing_admin_password) > 1024:
+                raise BootstrapError("the existing admin password is invalid")
         if options.operation in ("apply", "reset") and os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
             raise BootstrapError("%s must equal %s" % (CONFIRM_ENV, CONFIRM_VALUE))
         if options.operation == "reset":
@@ -1112,6 +1365,8 @@ def main(argv=None) -> int:
                 skip_recovery_point=options.skip_recovery_point,
                 reset_reason=options.reset_reason,
                 evidence_path=options.evidence,
+                publish_platform_proof=options.publish_platform_proof,
+                existing_admin_password=existing_admin_password,
             )
         write_report(options.evidence, report)
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
@@ -1122,7 +1377,7 @@ def main(argv=None) -> int:
     except (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError) as exc:
         print("[daily.runtime.tenant.customer_bootstrap] BLOCKED %s" % exc, file=sys.stderr)
         return 2
-    return 0
+    return 0 if report["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":

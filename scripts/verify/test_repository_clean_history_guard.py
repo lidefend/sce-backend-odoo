@@ -109,6 +109,134 @@ class RepositoryCleanHistoryGuardTests(unittest.TestCase):
         self.assertNotEqual(global_result.returncode, 0)
         self.assertIn("RH018", global_result.stderr)
 
+    def test_candidate_accepts_exception_live_in_another_public_ref(self):
+        path = "contracts/generated/retained-report.json"
+        self.git("checkout", "-b", "retained-oversized")
+        content = "x" * (1024 * 1024 + 1)
+        self.write("contracts/generated/earlier-report.json", content)
+        self.write(path, content)
+        blob_id = self.git("hash-object", path).stdout.strip()
+        retained = self.commit("retain oversized evidence at two paths")
+        self.assertNotIn(
+            f"{blob_id} {path}",
+            self.git("rev-list", "--objects", retained).stdout.splitlines(),
+        )
+        self.git("update-ref", "refs/remotes/origin/retained-oversized", retained)
+        self.git("checkout", "main")
+        self.register_oversized_blob_exception(path=path, blob_id=blob_id)
+        candidate = self.commit("register retained public oversized evidence")
+
+        result = self.run_guard("--candidate-head", candidate)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("oversized_exceptions=1", result.stdout)
+
+    def test_isolated_main_source_defers_global_exception_liveness(self):
+        path = "contracts/generated/retained-report.json"
+        self.git("checkout", "-b", "retained-oversized")
+        self.write(path, "x" * (1024 * 1024 + 1))
+        blob_id = self.git("hash-object", path).stdout.strip()
+        retained = self.commit("retain oversized evidence on another public ref")
+        self.git("update-ref", "refs/remotes/origin/retained-oversized", retained)
+        self.git("checkout", "main")
+        self.register_oversized_blob_exception(path=path, blob_id=blob_id)
+        self.commit("register retained public oversized evidence")
+
+        clone = Path(self.temporary.name) / "isolated-main"
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "--no-local",
+                "--no-tags",
+                "--single-branch",
+                "--branch",
+                "main",
+                str(self.root),
+                str(clone),
+            ],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        subprocess.run(
+            [
+                "git",
+                "remote",
+                "set-url",
+                "origin",
+                "https://example.invalid/new-product.git",
+            ],
+            cwd=clone,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        objects = subprocess.run(
+            ["git", "rev-list", "--objects", "HEAD"],
+            cwd=clone,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        ).stdout
+        self.assertNotIn(blob_id, objects)
+
+        command = [
+            "python3",
+            str(SCRIPT),
+            "--root",
+            str(clone),
+            "--policy",
+            str(clone / "policy.json"),
+            "--local-hygiene",
+        ]
+        public_only = subprocess.run(
+            command,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertNotEqual(public_only.returncode, 0)
+        self.assertIn("STALE_OVERSIZED_BLOB_EXCEPTION", public_only.stderr)
+
+        isolated = subprocess.run(
+            [*command, "--isolated-source"],
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(isolated.returncode, 0, isolated.stderr)
+        self.assertIn("isolated_source=true", isolated.stdout)
+
+        self.assertEqual(self.run_guard("--isolated-source").returncode, 2)
+        self.assertEqual(
+            self.run_guard(
+                "--isolated-source",
+                "--local-hygiene",
+                "--candidate-head",
+                self.base,
+            ).returncode,
+            2,
+        )
+
+    def test_candidate_rejects_exception_unreachable_from_public_refs(self):
+        self.register_oversized_blob_exception(
+            path="contracts/generated/missing.json",
+            blob_id="a" * 40,
+        )
+        candidate = self.commit("register unreachable oversized exception")
+
+        result = self.run_guard("--candidate-head", candidate)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("RH021", result.stderr)
+        self.assertIn("STALE_OVERSIZED_BLOB_EXCEPTION", result.stderr)
+
     def test_candidate_rejects_deleted_sensitive_ancestor(self):
         self.write("docs/technical-id.txt", "13800" + "138000")
         self.commit("bad ancestor")

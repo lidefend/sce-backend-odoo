@@ -455,13 +455,13 @@ _DEMO_LIFECYCLE_CHAINS = {
     ("sc.attendance.checkin", "confirmed"): ("action_submit", "action_confirm"),
     ("sc.equipment.plan", "approved"): ("action_submit",),
     ("sc.equipment.request", "approved"): ("action_submit",),
-    ("sc.equipment.usage", "confirmed"): ("action_confirm",),
+    ("sc.equipment.usage", "confirmed"): ("action_submit", "action_confirm"),
     ("sc.financing.loan", "confirmed"): ("action_confirm",),
     ("sc.hr.payroll.document", "done"): ("action_submit", "action_done"),
     ("sc.subcontract.plan", "approved"): ("action_submit",),
     ("sc.subcontract.request", "approved"): ("action_submit",),
     ("sc.subcontract.register", "active"): ("action_register",),
-    ("sc.subcontract.settlement", "confirmed"): ("action_confirm",),
+    ("sc.subcontract.settlement", "confirmed"): ("action_submit", "action_confirm"),
     ("tender.doc.purchase", "approved"): ("action_submit",),
     ("sc.expense.claim", "done"): ("action_submit", "action_approve", "action_done"),
     ("sc.material.rental.plan", "approved"): ("action_submit",),
@@ -496,6 +496,14 @@ _DEMO_LIFECYCLE_CHAINS = {
     ('sc.workbench.item', 'done'): ('action_submit', 'action_done'),
 }
 
+# From these intermediate states only the remaining business action is legal.
+_DEMO_LIFECYCLE_RESUME_ACTIONS = {
+    ("sc.equipment.usage", "confirmed", "approved"): "action_confirm",
+    ("sc.subcontract.settlement", "confirmed", "approved"): "action_confirm",
+    ("sc.hr.payroll.document", "done", "in_progress"): "action_done",
+}
+
+
 # These terminal states are produced by role-bound XML orchestration, not by
 # a generic state action. Missing closure must fail rather than fabricate it.
 _DEMO_LIFECYCLE_XML_ACTIONS = {
@@ -516,14 +524,15 @@ _DEMO_LIFECYCLE_FACT_WRITES = {
     },
 }
 
-# Record-specific operational seats: project salary and company bonus have
-# different native permission requirements. Pending approval seats are resolved
-# separately from the actual review instance, never from these overrides.
+# Record-specific operational seats. Salary and bonus hit two different native
+# gates: the business method checks a project capability while ACL checks the
+# matching business capability, so the demo uses explicit composite seats
+# instead of borrowing a manager, root or product administration identity.
 _DEMO_LIFECYCLE_REVIEWER = {
-    ("sc_demo_hr_payroll_085_salary", "action_submit"): "smart_construction_demo.user_sc_project_user",
+    ("sc_demo_hr_payroll_085_salary", "action_submit"): "smart_construction_demo.user_sc_project_payroll_user",
     ("sc_demo_hr_payroll_085_salary", "action_done"): "smart_construction_demo.user_sc_project_manager_cap",
     ("sc_demo_hr_payroll_085_bonus", "action_submit"): "smart_construction_demo.user_demo_role_project_a_member",
-    ("sc_demo_hr_payroll_085_bonus", "action_done"): "smart_construction_demo.user_sc_business_config_demo",
+    ("sc_demo_hr_payroll_085_bonus", "action_done"): "smart_construction_demo.user_sc_payroll_config_admin",
 }
 
 # Approval tier seat map: reviewer group -> the demo account that owns that
@@ -558,6 +567,11 @@ _DEMO_APPROVAL_ACTORS = {
     "smart_construction_core.group_sc_cap_cost_user": "smart_construction_demo.user_sc_cost_user_cap",
     "smart_construction_core.group_sc_cap_material_manager": "smart_construction_demo.user_sc_material_mgr_01",
     "smart_construction_core.group_sc_cap_purchase_manager": "smart_construction_demo.user_sc_purchase_manager_cap",
+    "smart_construction_core.group_sc_cap_quality_manager": "smart_construction_demo.user_demo_full",
+    "smart_construction_core.group_sc_cap_safety_manager": "smart_construction_demo.user_demo_full",
+    "smart_construction_core.group_sc_cap_equipment_manager": "smart_construction_demo.user_demo_full",
+    "smart_construction_core.group_sc_cap_subcontract_manager": "smart_construction_demo.user_demo_full",
+    "smart_construction_core.group_sc_cap_labor_manager": "smart_construction_demo.user_demo_full",
     "smart_construction_core.group_sc_role_project_user": "smart_construction_demo.user_sc_project_user",
     "smart_construction_core.group_sc_cap_project_user": "smart_construction_demo.user_sc_project_user",
     "smart_construction_core.group_sc_cap_business_config_admin": "smart_construction_demo.user_sc_business_config_demo",
@@ -568,15 +582,76 @@ _DEMO_APPROVAL_ACTORS = {
 # first approval tier (财务经办确认) stays a different seat, as in real use.
 _DEMO_DOCUMENT_SUBMITTER = "smart_construction_demo.user_demo_role_project_a_member"
 
-# Seats whose payment-request record rule is scoped to "project manager or
-# project follower": the business initiator who raises the request and the
-# 财务经办 who takes the first tier. The rules are domain-required, so these
-# demo seats must follow the project their request belongs to; the driver wires
-# that org fact instead of every scenario repeating it.
-_DEMO_PAYMENT_SCOPED_SEATS = (
-    _DEMO_DOCUMENT_SUBMITTER,
-    _DEMO_APPROVAL_ACTORS["smart_construction_core.group_sc_role_finance_user"],
-    _DEMO_APPROVAL_ACTORS["smart_construction_core.group_sc_cap_finance_user"],
+# Every release scenario declares the projects reached by its project_id
+# references. Keeping this audit table next to the unified member set lets the
+# seed prepare one complete project scope instead of rediscovering the same
+# missing follower after each failed replay.
+_DEMO_SCENARIO_PROJECTS = {
+    "s00_min_path": ("sc_demo_project_001",),
+    "s10_contract_payment": ("sc_demo_project_001",),
+    "s20_settlement_clearing": ("sc_demo_project_001",),
+    "s30_settlement_workflow": ("sc_demo_project_001",),
+    "s60_project_cockpit": ("sc_demo_project_001",),
+    "s65_cost_budget_funding_surface": ("sc_demo_project_065_cost_funding",),
+    "s66_ledger_entity_surface": ("sc_demo_project_001",),
+    "s68_cockpit_workbench_surface": (
+        "sc_demo_project_001",
+        "sc_demo_project_065_cost_funding",
+    ),
+    "s69_payment_ledger_surface": ("sc_demo_project_069_payment_ledger",),
+    "s70_daily_business_surface": ("sc_demo_project_001",),
+    "s71_governance_audit_surface": ("sc_demo_project_069_payment_ledger",),
+    "s72_project_governance_surface": ("sc_demo_project_065_cost_funding",),
+    "s73_risk_settlement_surface": ("sc_demo_project_073_risk",),
+    "s78_project_document_wbs_surface": ("sc_demo_project_001",),
+    "s79_execution_structure_surface": ("sc_demo_project_001",),
+    "s80_execution_management_surface": ("sc_demo_project_001",),
+    "s85_admin_finance_surface": ("sc_demo_project_001",),
+    "s86_tender_rental_finance_surface": ("sc_demo_project_001",),
+    "s87_resource_contract_surface": ("sc_demo_project_001",),
+    "s88_output_invoice_surface": ("sc_demo_project_001",),
+    "s89_quality_safety_surface": ("sc_demo_project_001",),
+}
+
+# One project membership authority for Demo work. Product ACLs and record rules
+# still decide what each account can read or do; this only supplies the native
+# project-membership facts required by those rules for every authored seat.
+_DEMO_PROJECT_PARTICIPANT_SEATS = (
+    "user_demo_full",
+    "user_demo_project_manager",
+    "user_demo_role_executive",
+    "user_demo_role_project_a_member",
+    "user_sc_accounting_manager_demo",
+    "user_sc_business_config_demo",
+    "user_sc_business_initiator",
+    "user_sc_config_admin",
+    "user_sc_contract_01",
+    "user_sc_contract_manager_cap",
+    "user_sc_contract_user_cap",
+    "user_sc_cost_01",
+    "user_sc_cost_manager_cap",
+    "user_sc_cost_user_cap",
+    "user_sc_equipment_user",
+    "user_sc_fin_01",
+    "user_sc_fin_mgr_01",
+    "user_sc_finance_read_cap",
+    "user_sc_finance_user_cap",
+    "user_sc_labor_user",
+    "user_sc_material_01",
+    "user_sc_material_mgr_01",
+    "user_sc_operation_demo",
+    "user_sc_payroll_config_admin",
+    "user_sc_project_manager_cap",
+    "user_sc_project_payroll_user",
+    "user_sc_project_user",
+    "user_sc_purchase_01",
+    "user_sc_purchase_manager_cap",
+    "user_sc_quality_user",
+    "user_sc_rental_payment_checker_demo",
+    "user_sc_safety_user",
+    "user_sc_settlement_manager_cap",
+    "user_sc_settlement_user_cap",
+    "user_sc_subcontract_user",
 )
 
 
@@ -601,43 +676,32 @@ def _demo_project_members(env, project, user_xmlids) -> None:
         project.message_subscribe(partner_ids=missing.ids)
 
 
+def _prepare_demo_project_scope(env, project) -> None:
+    """Install the complete declared Demo membership for one project."""
+    _demo_project_members(
+        env,
+        project,
+        tuple(
+            "smart_construction_demo." + seat
+            for seat in _DEMO_PROJECT_PARTICIPANT_SEATS
+        ),
+    )
+
+
 def _prepare_scenario_organization(env, scenario):
     """Install declared demo membership before business execution starts.
 
     Approval execution never changes its own visibility or membership.
-    The declared projects include only their required operational seats.
+    The same declared set is prepared for every project reached by the
+    scenario, including scenarios with more than one project.
     """
-    project_xmlid = {
-        "s73_risk_settlement_surface": "sc_demo_project_073_risk",
-        "s65_cost_budget_funding_surface": "sc_demo_project_065_cost_funding",
-        "s69_payment_ledger_surface": "sc_demo_project_069_payment_ledger",
-        "s70_daily_business_surface": "sc_demo_project_001",
-        "s86_tender_rental_finance_surface": "sc_demo_project_001",
-        "s80_execution_management_surface": "sc_demo_project_001",
-    }.get(scenario)
-    if project_xmlid:
-        project = env.ref("smart_construction_demo." + project_xmlid)
-        seats = {
-            "s69_payment_ledger_surface": _DEMO_PAYMENT_SCOPED_SEATS + (
-                "smart_construction_demo.user_sc_settlement_user_cap",
-                "smart_construction_demo.user_sc_project_user",
-                "smart_construction_demo.user_sc_purchase_manager_cap",
-                "smart_construction_demo.user_demo_project_manager",
-                "smart_construction_demo.user_sc_cost_manager_cap",
-                "smart_construction_demo.user_sc_settlement_manager_cap",
-                "smart_construction_demo.user_sc_fin_mgr_01",
-                "smart_construction_demo.user_demo_role_executive",
-            ),
-            "s80_execution_management_surface": ("smart_construction_demo.user_sc_material_01",),
-            "s86_tender_rental_finance_surface": _DEMO_PAYMENT_SCOPED_SEATS + (
-                "smart_construction_demo.user_sc_rental_payment_checker_demo",
-                "smart_construction_demo.user_sc_project_user",
-                "smart_construction_demo.user_sc_material_01",
-            ),
-            "s65_cost_budget_funding_surface": ("smart_construction_demo.user_sc_cost_user_cap",),
-            "s73_risk_settlement_surface": ("smart_construction_demo.user_sc_project_user", "smart_construction_demo.user_sc_fin_01"),
-        }.get(scenario, _DEMO_PAYMENT_SCOPED_SEATS)
-        _demo_project_members(env, project, seats)
+    for project_xmlid in _DEMO_SCENARIO_PROJECTS.get(scenario, ()):
+        project = env.ref(
+            "smart_construction_demo." + project_xmlid,
+            raise_if_not_found=False,
+        )
+        if project:
+            _prepare_demo_project_scope(env, project)
 
 
 def _demo_drive_approval(env, record, submitter_xmlid: str | None = None):
@@ -697,10 +761,13 @@ _DEMO_LIFECYCLE_ACTION_ACTORS = {
     ("sc.material.inbound", "action_receive"): "user_sc_material_mgr_01",
     ("sc.material.outbound", "action_issue"): "user_sc_material_mgr_01",
     ("sc.material.settlement", "action_confirm"): "user_sc_material_mgr_01",
-    ("sc.labor.usage", "action_submit"): "user_demo_project_manager",
-    ("sc.labor.usage", "action_confirm"): "user_demo_project_manager",
-    ("sc.equipment.usage", "action_confirm"): "user_demo_project_manager",
-    ("sc.subcontract.register", "action_register"): "user_demo_project_manager",
+    ("sc.labor.usage", "action_submit"): "user_sc_labor_user",
+    ("sc.labor.usage", "action_confirm"): "user_demo_full",
+    ("sc.equipment.usage", "action_submit"): "user_sc_equipment_user",
+    ("sc.equipment.usage", "action_confirm"): "user_demo_full",
+    ("sc.subcontract.register", "action_register"): "user_demo_full",
+    ("sc.subcontract.settlement", "action_submit"): "user_sc_subcontract_user",
+    ("sc.subcontract.settlement", "action_confirm"): "user_sc_subcontract_user",
     ("sc.receipt.income", "action_confirm"): "user_sc_fin_01",
     ("sc.receipt.income", "action_received"): "user_sc_fin_mgr_01",
     ("sc.payment.execution", "action_confirm"): "user_sc_fin_01",
@@ -722,22 +789,22 @@ _DEMO_LIFECYCLE_ACTION_ACTORS = {
     ("sc.project.document", "action_archive"): "user_sc_project_user",
     ("sc.construction.diary", "action_confirm"): "user_sc_project_user",
     ("sc.plan.report", "action_submit"): "user_sc_project_user",
-    ("sc.safety.plan", "action_submit"): "user_sc_project_user",
-    ("sc.safety.disclosure", "action_submit"): "user_sc_project_user",
-    ("sc.labor.plan", "action_submit"): "user_sc_project_user",
-    ("sc.labor.request", "action_submit"): "user_sc_project_user",
-    ("sc.equipment.plan", "action_submit"): "user_sc_project_user",
-    ("sc.equipment.request", "action_submit"): "user_sc_project_user",
-    ("sc.subcontract.plan", "action_submit"): "user_sc_project_user",
-    ("sc.subcontract.request", "action_submit"): "user_sc_project_user",
-    ("tender.doc.purchase", "action_submit"): "user_sc_project_user",
-    ("sc.attendance.checkin", "action_submit"): "user_sc_project_user",
-    ("sc.attendance.checkin", "action_confirm"): "user_sc_project_user",
-    ("sc.labor.settlement", "action_submit"): "user_sc_project_user",
-    ("sc.labor.settlement", "action_confirm"): "user_sc_project_user",
-    ("sc.equipment.settlement", "action_submit"): "user_sc_project_user",
-    ("sc.equipment.settlement", "action_confirm"): "user_sc_project_user",
-    ("sc.subcontract.settlement", "action_confirm"): "user_sc_project_user",
+    ("sc.safety.plan", "action_submit"): "user_sc_safety_user",
+    ("sc.safety.disclosure", "action_submit"): "user_sc_safety_user",
+    ("sc.labor.plan", "action_submit"): "user_sc_labor_user",
+    ("sc.labor.request", "action_submit"): "user_sc_labor_user",
+    ("sc.equipment.plan", "action_submit"): "user_sc_equipment_user",
+    ("sc.equipment.request", "action_submit"): "user_sc_equipment_user",
+    ("sc.subcontract.plan", "action_submit"): "user_sc_subcontract_user",
+    ("sc.subcontract.request", "action_submit"): "user_sc_subcontract_user",
+    ("tender.doc.purchase", "action_submit"): "user_sc_project_manager_cap",
+    ("sc.attendance.checkin", "action_submit"): "user_sc_labor_user",
+    ("sc.attendance.checkin", "action_confirm"): "user_sc_labor_user",
+    ("sc.labor.settlement", "action_submit"): "user_sc_labor_user",
+    ("sc.labor.settlement", "action_confirm"): "user_sc_labor_user",
+    ("sc.equipment.settlement", "action_submit"): "user_sc_equipment_user",
+    ("sc.equipment.settlement", "action_confirm"): "user_sc_equipment_user",
+    ("sc.subcontract.settlement", "action_confirm"): "user_sc_subcontract_user",
     ("sc.material.rental.plan", "action_submit"): "user_sc_material_01",
     ("sc.material.rental.order", "action_submit"): "user_sc_material_01",
     ("sc.material.rental.order", "action_activate"): "user_sc_material_01",
@@ -750,33 +817,33 @@ _DEMO_LIFECYCLE_ACTION_ACTORS = {
     ("sc.contract.event", "action_done"): "user_sc_contract_user_cap",
     ("sc.settlement.adjustment", "action_confirm"): "user_sc_settlement_user_cap",
     ("project.funding.baseline", "action_activate"): "user_sc_fin_mgr_01",
-    ("tender.guarantee", "action_confirm"): "user_sc_project_user",
+    ("tender.guarantee", "action_confirm"): "user_sc_project_manager_cap",
     ("sc.expense.claim", "write"): "user_sc_fin_01",
     ('sc.general.contract', 'action_confirm'): 'user_sc_contract_user_cap',
     ('construction.contract', 'action_confirm'): 'user_sc_contract_manager_cap',
     ('construction.contract', 'action_set_running'): 'user_sc_contract_manager_cap',
     ('sc.general.contract', 'action_signed'): 'user_sc_contract_user_cap',
-    ('sc.quality.issue', 'action_submit'): 'user_sc_project_user',
-    ('sc.safety.issue', 'action_submit'): 'user_sc_project_user',
-    ('sc.hazard.source', 'action_report'): 'user_sc_project_user',
-    ('sc.hazard.source', 'action_control'): 'user_sc_project_user',
-    ('sc.safety.patrol.task', 'action_plan'): 'user_sc_project_user',
-    ('sc.safety.patrol.task', 'action_done'): 'user_sc_project_user',
-    ('sc.document.admin.document', 'action_submit'): 'user_sc_business_config_demo',
-    ('sc.document.admin.document', 'action_done'): 'user_sc_business_config_demo',
-    ('sc.office.admin.document', 'action_submit'): 'user_sc_business_config_demo',
-    ('sc.office.admin.document', 'action_done'): 'user_sc_business_config_demo',
+    ('sc.quality.issue', 'action_submit'): 'user_sc_quality_user',
+    ('sc.safety.issue', 'action_submit'): 'user_sc_safety_user',
+    ('sc.hazard.source', 'action_report'): 'user_sc_safety_user',
+    ('sc.hazard.source', 'action_control'): 'user_sc_safety_user',
+    ('sc.safety.patrol.task', 'action_plan'): 'user_sc_safety_user',
+    ('sc.safety.patrol.task', 'action_done'): 'user_sc_safety_user',
+    ('sc.document.admin.document', 'action_submit'): 'user_sc_business_initiator',
+    ('sc.document.admin.document', 'action_done'): 'user_sc_business_initiator',
+    ('sc.office.admin.document', 'action_submit'): 'user_sc_business_initiator',
+    ('sc.office.admin.document', 'action_done'): 'user_sc_business_initiator',
     ('sc.fund.account.operation', 'action_confirm'): 'user_sc_fin_01',
     ('sc.fund.account.operation', 'action_done'): 'user_sc_fin_01',
-    ('tender.bid', 'action_to_submitted'): 'user_sc_project_user',
-    ('tender.bid', 'action_mark_won'): 'user_sc_project_user',
+    ('tender.bid', 'action_to_submitted'): 'user_sc_project_manager_cap',
+    ('tender.bid', 'action_mark_won'): 'user_sc_project_manager_cap',
     ('project.risk.action', 'action_claim'): 'user_sc_project_user',
     ('project.risk.action', 'action_escalate'): 'user_sc_project_user',
     ('sc.dashboard.cockpit.fact', 'action_submit'): 'user_sc_project_user',
     ('sc.dashboard.cockpit.fact', 'action_done'): 'user_sc_project_user',
     ('sc.workbench.item', 'action_submit'): 'user_sc_project_user',
     ('sc.workbench.item', 'action_done'): 'user_sc_project_user',
-    ('tender.bid', 'write'): 'user_sc_project_user',
+    ('tender.bid', 'write'): 'user_sc_project_manager_cap',
 }
 
 
@@ -805,13 +872,31 @@ def drive_seeded_record(env, record, target: str, *, actors=None):
     record already at (or past) the target is returned untouched, so a reload
     never replays an approval.
     """
-    actors = actors or {}
+    explicit_actors = actors or {}
+    record.ensure_one()
+    record_xmlid = record.get_external_id().get(record.id) or ""
+    declared_actors = {}
+    if record_xmlid:
+        record_xmlid = record_xmlid.split(".", 1)[-1]
+        declared_actors = {
+            method: seat
+            for (declared_xmlid, method), seat in _DEMO_LIFECYCLE_REVIEWER.items()
+            if declared_xmlid == record_xmlid
+        }
+    actors = dict(declared_actors)
+    actors.update(explicit_actors)
     state_field = getattr(record, "_state_field", "state")
     chain = _DEMO_LIFECYCLE_CHAINS.get((record._name, target))
     if not chain:
         raise ValueError(
             "demo lifecycle: no action chain for %s -> %s" % (record._name, target)
         )
+    current_state = record[state_field]
+    if current_state in _DEMO_LIFECYCLE_BEYOND_TARGET.get((record._name, target), ()):
+        return record
+    resume_action = _DEMO_LIFECYCLE_RESUME_ACTIONS.get((record._name, target, current_state))
+    if resume_action:
+        chain = chain[chain.index(resume_action):]
     for method_name in chain:
         if record[state_field] == target:
             break
@@ -970,6 +1055,8 @@ def load_scenario(
     files = _filter_files(files, step)
 
     if scenario in ("s70_daily_business_surface", "s86_tender_rental_finance_surface"):
+        # Their XML functions act through business users before the generic
+        # post-load pass below; projects created later still prepare afterwards.
         _prepare_scenario_organization(env, scenario)
 
     # idref is used by Odoo converter to resolve xmlids in-file
@@ -1201,8 +1288,10 @@ def _ensure_s86_tender_guarantee_lifecycle(env) -> None:
     ):
         guarantee = env.ref(xmlid)
         if guarantee.state != "confirmed":
-            _demo_drive_approval(env, guarantee,
-                                 "smart_construction_demo.user_sc_project_user")
+            _demo_drive_approval(
+                env, guarantee,
+                "smart_construction_demo.user_sc_project_manager_cap",
+            )
             _demo_action_record(env, guarantee, "action_confirm").action_confirm()
         if guarantee.state != "confirmed" or not guarantee.treasury_ledger_id:
             raise ValueError("Demo guarantee did not produce its native treasury fact")

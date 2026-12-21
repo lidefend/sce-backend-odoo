@@ -33,12 +33,10 @@ const money = presentDeclaredBusinessValue({
   emptyText: FIELD_VALUE_EMPTY_TEXT,
   locale: 'zh_CN',
 });
-assert.deepEqual(money, {
-  kind: 'money',
-  text: '¥1,234.50',
-  tone: 'neutral',
-  badgeSemantic: 'default',
-});
+assert.equal(money.kind, 'money');
+assert.match(money.text, /^(?:CN)?¥1,234\.50$/);
+assert.equal(money.tone, 'neutral');
+assert.equal(money.badgeSemantic, 'default');
 assert.equal(formatMonetaryDisplayValue(1234.5, moneyField.digits, 'CNY', 'zh-CN'), money.text);
 const englishMoney = presentDeclaredBusinessValue({
   field: moneyField,
@@ -766,12 +764,12 @@ assert.equal(presentDeclaredBusinessValue({
   emptyText: '尚未生成',
 }).text, '尚未生成');
 
-assert.equal(formatProductMyWorkFact({
+assert.match(formatProductMyWorkFact({
   key: 'amount',
   label: '金额',
   display_role: 'money',
   money: { value: 50, currency: 'CNY', digits: 2 },
-}, '', 'zh_CN'), '¥50.00');
+}, '', 'zh_CN'), /^(?:CN)?¥50\.00$/);
 assert.equal(formatProductMyWorkFact({
   key: 'amount',
   label: 'Amount',

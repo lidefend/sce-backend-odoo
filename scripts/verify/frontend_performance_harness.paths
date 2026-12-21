@@ -1,0 +1,15 @@
+config/frontend/release_performance_budgets_v1.json
+scripts/common/frontend_release_ci_identity.sh
+scripts/verify/frontend_authenticated_intent.mjs
+scripts/verify/frontend_delivery_hardening_browser.mjs
+scripts/verify/frontend_evidence_capture_guard.mjs
+scripts/verify/frontend_performance_budget.mjs
+scripts/verify/frontend_performance_decision.mjs
+scripts/verify/frontend_performance_gate.sh
+scripts/verify/frontend_performance_harness.mjs
+scripts/verify/frontend_performance_harness.paths
+scripts/verify/frontend_runtime_performance_sample.mjs
+scripts/verify/lib/frontend_acceptance_environment.mjs
+scripts/verify/lib/frontend_acceptance_lease.mjs
+scripts/verify/playwright_runtime.mjs
+scripts/verify/released_navigation_target.mjs

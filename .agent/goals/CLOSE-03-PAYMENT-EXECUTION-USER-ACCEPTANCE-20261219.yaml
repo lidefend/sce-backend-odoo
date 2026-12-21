@@ -1,0 +1,41 @@
+schema_version: 1
+goal:
+  id: CLOSE-03-PAYMENT-EXECUTION-USER-ACCEPTANCE-20261219
+  title: Complete payment execution from the approved payment request through the custom frontend
+  status: completed
+  formal_product_layer: P1 construction finance workflow and P0 contract consumption; P4 local acceptance carrier only
+  layer_target: Real role-based payment registration and execution in the initialized customer tenant
+  module:
+    - smart_construction_core
+    - frontend
+  standard_vs_user_specific: standard construction payment-execution workflow performed by enterprise-specific users
+  objective: >-
+    Continue from approved payment request PRQ2600002 and complete the formal
+    payment-registration and payment-execution workflow through the custom
+    frontend, then read back payment, settlement, and contract amounts. Fix only
+    concrete product defects that block this journey.
+  why_here: >-
+    An approved payment request is useful only when finance users can complete
+    the actual payment handling and the originating settlement and contract
+    reflect the posted fact without developer intervention.
+  why_not_elsewhere:
+    - Do not add a new payment workflow, ledger, or configuration mechanism.
+    - Do not bypass product actions with direct ORM or database writes.
+    - Do not grant finance or procurement capabilities to unrelated roles.
+    - Do not simulate bank connectivity or change deployment configuration.
+  blast_radius:
+    behavior:
+      - existing sc-local-clean lifecycle tenant only
+      - approved payment request PRQ2600002, settlement STO2600001, and contract CONOUT2600001
+      - payment execution ledger and parent paid/status facts
+    exclusions:
+      - no production deployment
+      - no new worktree or runtime profile
+      - no new initialization mechanism
+      - no broad test or performance matrix
+  acceptance:
+    - An authorized finance user reaches the approved payment request and its formal payment-registration entry.
+    - A payment execution can be created and completed through the custom frontend.
+    - The payment request, settlement, and contract read back consistent paid amounts and statuses.
+    - Any blocker is fixed in its owning layer without weakening access control.
+  rollback: Discard only the synthetic payment-execution and business records created in the isolated sc-local-clean acceptance database.

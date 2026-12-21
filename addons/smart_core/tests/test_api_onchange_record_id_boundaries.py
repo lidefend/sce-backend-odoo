@@ -25,7 +25,7 @@ class _Model:
         return True
 
     def check_field_access_rights(self, mode, names):
-        return names
+        return list(self._fields) if names is None else names
 
     def get_view(self, view_id=None, view_type="form"):
         return {"arch": "<form>" + "".join('<field name="%s"/>' % name for name in self._fields) + "</form>"}
@@ -185,46 +185,84 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         from unittest.mock import call
 
         projection = types.ModuleType("odoo.addons.smart_core.handlers.ui_contract_v2_projection")
-        projection.project_onchange_widget_status = lambda *args: ({}, {"name"})
+        status = Mock(return_value=({}, {"name"}))
+        facts = object()
+        projection.project_onchange_widget_status = status
+        projection.resolve_form_draft_facts = lambda form, source, draft, fields, **options: (
+            facts, {name: draft[name] for name in fields & draft.keys()},
+        )
 
         for persisted in (False, True):
-            with self.subTest(persisted=persisted):
-                model = _Model()
-                model._fields = {"name": _Field("char"), "line_ids": _Field("one2many", "x.line")}
-                model.get_view = lambda **kwargs: {"arch": """
-                    <form><field name="name"/>
-                        <field name="line_ids" readonly="name != 'Unlocked'">
-                            <tree><field name="name"/></tree>
-                        </field>
-                    </form>
-                """}
-                model.browse = lambda *args: model
-                model.exists = lambda: model
-                model.check_access_rule = lambda *args: None
-                model.env = _Env({"x.line": _LineModel()})
-                model.default_get = Mock(return_value={"line_ids": [[6, 0, [37]]]})
+            for response_format in ({}, {"include_v2_patch": True}, {"contract_version": "2.7.0"}):
+                with self.subTest(persisted=persisted, response_format=response_format):
+                    model = _Model()
+                    model._fields = {"name": _Field("char"), "line_ids": _Field("one2many", "x.line")}
+                    model.get_view = lambda **kwargs: {"arch": """
+                        <form><field name="name"/>
+                            <field name="line_ids" readonly="name != 'Unlocked'">
+                                <tree><field name="name"/></tree>
+                            </field>
+                        </form>
+                    """}
+                    model.browse = lambda *args: model
+                    model.exists = lambda: model
+                    model.check_access_rule = lambda *args: None
+                    model.env = _Env({"x.line": _LineModel()})
+                    model.default_get = Mock(return_value={"line_ids": [[6, 0, [37]]]})
 
-                def onchange(values, names, spec):
-                    self.assertEqual(names, ["name"])
-                    self.assertEqual(values, {"name": "updated"} if persisted else {
-                        "name": "updated", "line_ids": [[6, 0, [37]]],
+                    def onchange(values, names, spec):
+                        self.assertEqual(names, ["name"])
+                        self.assertEqual(values, {"name": "updated"} if persisted else {
+                            "name": "updated", "line_ids": [[6, 0, [37]]],
+                        })
+                        return {}
+
+                    model.onchange = onchange
+                    handler = self.module.ApiOnchangeHandler(env=_Env({"x.model": model}), params={
+                        "model": "x.model", "view_id": 17, "res_id": 42 if persisted else 0,
+                        "values": {"name": "updated", "line_ids": [[6, 0, [91]]]},
+                        "changed_fields": ["name"], **response_format,
                     })
-                    return {}
+                    with patch.dict(sys.modules, {projection.__name__: projection}), patch.object(
+                        handler, "_read_onchange_authorization", return_value=(
+                            {"dataContract": {"mainData": {"line_ids": [37]}}}, {}, {"name"},
+                        ),
+                    ), patch.object(self.module, "record_in_business_scope", return_value=(True, {})):
+                        result = handler.handle()
+                    self.assertTrue(result["ok"], result)
+                    self.assertEqual("unified_page_patch_v2" in result, bool(response_format))
+                    self.assertEqual(model.default_get.mock_calls, [] if persisted else [call(["line_ids"])])
+                    if response_format:
+                        self.assertIs(status.call_args.kwargs["draft_facts"], facts)
+                    else:
+                        status.assert_not_called()
+                    status.reset_mock()
 
-                model.onchange = onchange
+    def test_static_occurrence_constraints_apply_without_page_authorization(self):
+        screens = {
+            "static_readonly": '<field name="amount" readonly="1"/>',
+            "static_hidden": '<field name="amount" invisible="True"/>',
+            "parent_hidden": '<group invisible="1"><field name="amount"/></group>',
+            "parent_disabled": '<group disabled="True"><field name="amount"/></group>',
+            "static_readonly_with_unrelated_modifier": (
+                '<field name="amount" readonly="1"/><field name="mode" invisible="mode == &quot;pay&quot;"/>'
+            ),
+        }
+        for case, arch in screens.items():
+            with self.subTest(case=case):
+                model = _Model()
+                model._fields = {"amount": _Field("float"), "mode": _Field("char")}
+                model.get_view = lambda **kwargs: {"arch": f"<form>{arch}</form>"}
+                model.onchange = Mock(return_value={})
                 handler = self.module.ApiOnchangeHandler(env=_Env({"x.model": model}), params={
-                    "model": "x.model", "view_id": 17, "res_id": 42 if persisted else 0,
-                    "values": {"name": "updated", "line_ids": [[6, 0, [91]]]},
-                    "changed_fields": ["name"], "include_v2_patch": True,
+                    "model": "x.model", "values": {"amount": 42}, "changed_fields": ["amount"],
                 })
-                with patch.dict(sys.modules, {projection.__name__: projection}), patch.object(
-                    handler, "_read_onchange_authorization", return_value=(
-                        {"dataContract": {"mainData": {"line_ids": [37]}}}, {}, {"name"},
-                    ),
-                ), patch.object(self.module, "record_in_business_scope", return_value=(True, {})):
+                with patch.object(handler, "_read_onchange_authorization") as get_facts:
                     result = handler.handle()
                 self.assertTrue(result["ok"], result)
-                self.assertEqual(model.default_get.mock_calls, [] if persisted else [call(["line_ids"])])
+                self.assertEqual(result["data"]["applied_fields"], [])
+                model.onchange.assert_not_called()
+                get_facts.assert_not_called()
 
     def test_invalid_native_line_identity_rejects_the_whole_response(self):
         model = _OnchangeModel()
@@ -838,6 +876,10 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         self.assertEqual(result, {"menu_id": [7, "Native menu"],
                                  "line_ids": [[1, "virtual_a", {"partner_id": [9, "Native partner"]}]]})
         self.assertIsInstance(raw["menu_id"], dict)
+        identity_only = {"menu_id": {"id": 7},
+                         "line_ids": [[1, "virtual_a", {"partner_id": {"id": 9}}]]}
+        expected_identity_only = {"menu_id": 7, "line_ids": [[1, "virtual_a", {"partner_id": 9}]]}
+        self.assertEqual(self.module.normalize_native_onchange_values(model, identity_only), expected_identity_only)
         handler = self.module.ApiOnchangeHandler(env=_Env({"x.manual": model}), params={
             "model": "x.manual", "values": {"menu_id": 1}, "changed_fields": ["menu_id"],
         })
@@ -845,6 +887,9 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
             response = handler.handle()
         self.assertTrue(response["ok"], response)
         self.assertEqual(response["data"]["patch"], result)
+        with patch.object(model, "onchange", return_value={"value": identity_only}):
+            response = handler.handle()
+        self.assertEqual(response["data"]["patch"], expected_identity_only)
         with patch.object(model, "onchange", return_value={"value": {"menu_id": {"id": True}}}):
             response = handler.handle()
         self.assertEqual(response["error"]["reason_code"], "ONCHANGE_RESPONSE_INVALID")

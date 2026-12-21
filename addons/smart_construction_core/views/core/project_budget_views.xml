@@ -39,9 +39,8 @@
                     <button name="action_copy_version" type="object" string="复制并保留分摊"
                             class="btn-secondary"
                             groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager"/>
-                    <button name="action_copy_version" type="object" string="复制不带分摊"
+                    <button name="action_copy_version_without_allocations" type="object" string="复制不带分摊"
                             class="btn-secondary"
-                            context="{'copy_allocations': False}"
                             groups="smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager"/>
                     <field name="is_active"/>
                 </header>

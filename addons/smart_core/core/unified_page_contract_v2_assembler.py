@@ -32,7 +32,7 @@ from .action_semantics_vocabulary import (
     PURPOSES as ACTION_SEMANTICS_PURPOSES,
     is_declared as action_semantics_purpose_is_declared,
 )
-from .contract_lifecycle import payload_sha256, seal_unified_page_contract
+from .contract_lifecycle import payload_sha256, seal_unified_page_contract, strip_request_transport_identity
 from .contract_runtime.semantic_resolver import (
     annotate_projected_semantics as _annotate_projected_semantics,
     is_field_semantic as _is_field_semantic,
@@ -1478,7 +1478,9 @@ def _strict_field_descriptor(
     *,
     currency_digits_by_field: dict[str, list[int]] | None = None,
     model_name: str = "",
+    dynamic_selection_fields: set[str] | None = None,
 ) -> dict[str, Any] | None:
+    dynamic_selection_fields = dynamic_selection_fields or set()
     legacy = _dict(widget.get("fieldDescriptor"))
     config = _dict(widget.get("componentConfig"))
     if not legacy:
@@ -1595,6 +1597,13 @@ def _strict_field_descriptor(
                 pairs.append([_text(key), _text(label)])
         if pairs:
             descriptor["selection"] = pairs
+    if (
+        field_type == "selection"
+        and field_code in dynamic_selection_fields
+        and not descriptor.get("selection")
+    ):
+        descriptor["selection"] = []
+        descriptor["selectionDynamic"] = True
     if isinstance(digits, list) and len(digits) == 2:
         descriptor["digits"] = digits
     if currency_field:
@@ -1653,6 +1662,21 @@ def _upgrade_contract_v2_field_descriptors(
     model_name = _text(page_info.get("model"))
     record_id = _positive_int(main_data.get("id"), 0)
     monetary_field_codes: set[str] = set()
+    dynamic_selection_fields: set[str] = set()
+    if env is not None and model_name:
+        try:
+            model = env[model_name]
+            for field_name, field_obj in getattr(model, "_fields", {}).items():
+                if getattr(field_obj, "type", None) != "selection":
+                    continue
+                raw_selection = getattr(field_obj, "selection", None)
+                if callable(raw_selection) or (
+                    isinstance(raw_selection, str)
+                    and callable(getattr(model, raw_selection, None))
+                ):
+                    dynamic_selection_fields.add(field_name)
+        except Exception:
+            dynamic_selection_fields = set()
 
     def collect_currency_fields(rows: list[Any]) -> None:
         for row in rows:
@@ -1694,6 +1718,7 @@ def _upgrade_contract_v2_field_descriptors(
                     widget,
                     currency_digits_by_field=currency_digits_by_field,
                     model_name=model_name,
+                    dynamic_selection_fields=dynamic_selection_fields,
                 )
                 if strict:
                     widget["fieldDescriptor"] = strict
@@ -1740,6 +1765,7 @@ def _assemble_unified_page_contract_v2(
     node_actor_env=None,
     contract_version: str = CONTRACT_VERSION,
     scene_envelope: dict[str, Any] | None = None,
+    runtime_source_digest: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     started_at = time.monotonic()
     source = _dict(source_contract)
@@ -1812,22 +1838,26 @@ def _assemble_unified_page_contract_v2(
     if isinstance(scene_envelope, dict) and scene_envelope:
         projected_contract["sceneEnvelope"] = deepcopy(scene_envelope)
     _assert_no_frontend_implementation_identity(projected_contract)
-    sealed = seal_unified_page_contract(
-        projected_contract,
-        source_payload=payload if resolved not in {
-            "ui.contract",
-            "native_form_projection",
-            "native_surface_projection",
-        } else source,
-        source_type=resolved,
-        request_id=request_id,
-        trace_id=trace_id,
-        client_type=client_type,
-        stage="assembly",
-        generator=SOURCE_KIND,
-        generator_version=CONTRACT_VERSION,
-        source_authority=source_authority_contract(),
-    )
+    seal_source = source if resolved in {
+        "ui.contract", "native_form_projection", "native_surface_projection",
+    } else payload
+    if runtime_source_digest is not None:
+        # The caller delivers only after applying runtime facts. Preserve the
+        # assembly source identity without hashing a contract that will change.
+        runtime_source_digest["sourceSha256"] = payload_sha256(strip_request_transport_identity(seal_source))
+    else:
+        projected_contract = seal_unified_page_contract(
+            projected_contract,
+            source_payload=seal_source,
+            source_type=resolved,
+            request_id=request_id,
+            trace_id=trace_id,
+            client_type=client_type,
+            stage="assembly",
+            generator=SOURCE_KIND,
+            generator_version=CONTRACT_VERSION,
+            source_authority=source_authority_contract(),
+        )
     if stage_timings is not None:
         stage_timings.update({
             "v2_source_assembly": int((assembled_at - started_at) * 1000),
@@ -1835,7 +1865,7 @@ def _assemble_unified_page_contract_v2(
             "v2_action_binding": int((actions_bound_at - actions_merged_at) * 1000),
             "v2_seal": int((time.monotonic() - actions_bound_at) * 1000),
         })
-    return sealed
+    return projected_contract
 
 
 def _project_native_view_widget_payloads(contract: dict[str, Any], env: Any) -> None:
@@ -2821,7 +2851,7 @@ def _assemble_ui_contract(
     _append_ui_contract_actions(contract, ui, source_widget_id="page.root", main_data=contract["dataContract"]["mainData"])
     _append_ui_contract_tree_header_actions(contract, ui)
     _append_ui_contract_row_actions(contract, ui, source=source)
-    _append_registered_kanban_row_action(contract, model=model, view_type=view_type)
+    _append_registered_kanban_row_action(contract, model=model, view_type=view_type, ui=ui, source=source)
     _ensure_native_surface_policies(contract, source)
     surface_policies = contract["actionContract"].get("surfacePolicies", {})
     surface_policies.pop("collection_field_actions", None)
@@ -4143,6 +4173,17 @@ def _compile_native_subview_domain_expressions(value: dict[str, Any]) -> dict[st
     return out
 
 
+_NATIVE_LAYOUT_CHILD_CARRIERS = ("children", "pages", "tabs", "nodes", "items")
+
+
+def _copy_native_layout_node(row: dict[str, Any], node_type: str) -> dict[str, Any]:
+    if node_type in {"field", "widget"}:
+        return deepcopy(row)
+    # The recursive projection owns its child copies. Copying the full
+    # subtree here would copy every descendant once for each ancestor.
+    return deepcopy({key: value for key, value in row.items() if key not in _NATIVE_LAYOUT_CHILD_CARRIERS})
+
+
 def _normalize_native_layout_nodes(
     rows: list[dict[str, Any]],
     fields_by_name: dict[str, dict[str, Any]],
@@ -4163,7 +4204,8 @@ def _normalize_native_layout_nodes(
         if not isinstance(row, dict):
             continue
         node_path = f"{path}.{index}"
-        node = deepcopy(row)
+        node_type = _text(row.get("type") or row.get("kind"), "group").lower()
+        node = _copy_native_layout_node(row, node_type)
         alias_pairs = (
             ("field_info", "fieldInfo"),
             ("attrs", "attributes"),
@@ -4187,7 +4229,6 @@ def _normalize_native_layout_nodes(
         ):
             if alias in node and canonical not in node:
                 node[canonical] = deepcopy(node.get(alias))
-        node_type = _text(node.get("type") or node.get("kind"), "group").lower()
         node["type"] = node_type
         native_attributes = _dict(node.get("attributes") or node.get("attrs"))
         node_name = _text(node.get("name") or node.get("field") or native_attributes.get("name"))
@@ -4364,10 +4405,10 @@ def _normalize_native_layout_nodes(
         node.setdefault("label", label)
         container_status.append({"containerId": container_id, "visible": not bool(invisible), "disabled": False})
         child_carriers: list[tuple[str, list[Any]]] = []
-        for key in ("children", "pages", "tabs", "nodes", "items"):
-            if key in node and not isinstance(node.get(key), list):
+        for key in _NATIVE_LAYOUT_CHILD_CARRIERS:
+            if key in row and not isinstance(row.get(key), list):
                 raise ValueError(f"native layout node {node_path}.{key} must be an array")
-            child_rows = node.get(key) if isinstance(node.get(key), list) else []
+            child_rows = row.get(key) or []
             if child_rows:
                 child_carriers.append((key, child_rows))
         if len(child_carriers) > 1:
@@ -5250,6 +5291,22 @@ def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any
 
     runtime_governance = _dict(_dict(contract.get("runtimeContract")).get("governance"))
     workflow = _dict(contract.get("workflowContract"))
+    status_contract = _dict(contract.get("statusContract"))
+    capabilities = _dict(_dict(status_contract.get("globalStatus")).get("effectiveRecordCapabilities"))
+    if _dict(save_rule.get("target")).get("operation") == "write" and capabilities.get("write") is False:
+        action_contract = contract["actionContract"]
+        action_contract["actionRuleList"].remove(save_rule)
+        dependency_graph = _dict(action_contract.get("dependencyGraph"))
+        for action_ids in dependency_graph.values():
+            if isinstance(action_ids, list):
+                action_ids[:] = [action_id for action_id in action_ids if action_id != "form.save"]
+        status_contract["buttonStatus"] = [
+            row for row in _list(status_contract.get("buttonStatus"))
+            if _dict(row).get("backendIdentity") != save_rule["backendIdentity"]
+            and _dict(row).get("btnId") != "btn.form.save"
+        ]
+        return contract
+
     runtime_form_governance = _dict(runtime_governance.get("form_governance"))
     workflow_form_governance = _dict(workflow.get("form_governance"))
     form_governance = {
@@ -7110,6 +7167,7 @@ def _append_action_schema(contract: dict[str, Any], actions: dict[str, Any], *, 
             {
                 "actionId": action_id,
                 "actionKey": action_key,
+                "sourceActionKey": action_key,
                 "label": _text(source_row.get("label") or source_row.get("name") or source_row.get("title"), action_key),
                 "intent": _text(source_row.get("intent"), "ui.contract"),
                 "target": deepcopy(_dict(source_row.get("target"))),
@@ -7120,6 +7178,7 @@ def _append_action_schema(contract: dict[str, Any], actions: dict[str, Any], *, 
                 "dispatchMode": "server",
                 "targetScope": "page",
                 "refreshMode": "partial",
+                "sourceChannel": _text(source_row.get("sourceChannel") or source_row.get("source_channel"), "contract_action"),
                 **({
                     "authorizationAllowed": source_row.get("authorization_allowed"),
                 } if isinstance(source_row.get("authorization_allowed"), bool) else {}),
@@ -7670,6 +7729,17 @@ def _row_declared_action_semantics(
     return None
 
 
+def _default_native_row_open(row: dict[str, Any], target: dict[str, Any]) -> bool:
+    return (
+        _text(row.get("intent"), "open").lower() == "open"
+        and _text(target.get("view_type")).lower() == "form"
+        and not any(target.get(key) for key in (
+            "record_entry", "entry_target", "action_id", "action_ref", "xml_id",
+            "url", "route", "target", "scene_key", "sceneKey",
+        ))
+    )
+
+
 def _complete_native_row_record_entry(
     contract: dict[str, Any],
     ui: dict[str, Any],
@@ -7688,13 +7758,7 @@ def _complete_native_row_record_entry(
     Explicit action, route, scene, URL and record-entry targets remain untouched.
     """
 
-    if any(target.get(key) for key in (
-        "record_entry", "action_id", "action_ref", "xml_id", "url", "route", "target",
-    )):
-        return
-    if _text(row.get("intent"), "open").lower() != "open":
-        return
-    if _text(target.get("view_type")).lower() != "form":
+    if not _default_native_row_open(row, target):
         return
 
     page_info = _dict(contract.get("pageInfo"))
@@ -7716,10 +7780,9 @@ def _complete_native_row_record_entry(
         0,
     )
     global_status = _dict(_dict(contract.get("statusContract")).get("globalStatus"))
-    model_rights = _dict(global_status.get("modelRights"))
-    write_authority = model_rights.get("write")
+    write_authority = _dict(global_status.get("effectiveRecordCapabilities")).get("write")
     if not isinstance(write_authority, bool):
-        write_authority = _dict(global_status.get("effectiveRecordCapabilities")).get("write")
+        write_authority = _dict(global_status.get("modelRights")).get("write")
     if not model or not action_id or not isinstance(write_authority, bool):
         return
 
@@ -8162,6 +8225,10 @@ def _append_ui_contract_tree_header_actions(
         )
         if not method:
             raise ValueError("NATIVE_TREE_HEADER_ACTION_IDENTITY_MISSING")
+        button_type = _text(
+            payload.get("type") or _dict(row.get("button")).get("type"),
+            "object",
+        ).lower()
         rows.append({
             **row,
             "key": method,
@@ -8169,10 +8236,15 @@ def _append_ui_contract_tree_header_actions(
             "button": {
                 **_dict(row.get("button")),
                 "name": method,
-                "type": _text(payload.get("type"), "object"),
+                "type": button_type,
             },
             "trigger": "click",
             "target_scope": "page",
+            "execution_scope": (
+                "navigation"
+                if button_type in {"action", "url"}
+                else row.get("execution_scope")
+            ),
             "source_widget_id": "page.header",
             "source_channel": "native_tree_toolbar_action",
         })
@@ -8183,7 +8255,9 @@ def _append_ui_contract_tree_header_actions(
     )
 
 
-def _append_registered_kanban_row_action(contract: dict[str, Any], *, model: str, view_type: str) -> None:
+def _append_registered_kanban_row_action(
+    contract: dict[str, Any], *, model: str, view_type: str, ui: dict[str, Any], source: dict[str, Any],
+) -> None:
     action = _KANBAN_ROW_ACTION_REGISTRY.get((_text(model), _text(view_type)))
     if not action:
         return
@@ -8193,11 +8267,15 @@ def _append_registered_kanban_row_action(contract: dict[str, Any], *, model: str
             continue
         if _text(row.get("triggerType")) == "row_click" or _text(row.get("sourceWidgetId")) == "page.row":
             return
-    _append_actions(
-        contract,
-        [deepcopy(action)],
-        source_widget_id="page.row",
-    )
+    action = deepcopy(action)
+    target = _dict(action.get("target"))
+    if _default_native_row_open(action, target):
+        if not _row_open_view_available(contract):
+            return
+        _complete_native_row_record_entry(contract, ui, action, target, source=source)
+        if target.get("record_entry"):
+            action["source_channel"] = "contract_kanban_row_action"
+    _append_actions(contract, [action], source_widget_id="page.row")
 
 
 def _assemble_unknown(source: dict[str, Any], *, client_type: str, request_id: str) -> dict[str, Any]:

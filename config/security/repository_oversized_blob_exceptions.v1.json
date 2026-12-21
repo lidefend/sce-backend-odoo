@@ -21,6 +21,27 @@
       "blob_id": "f7fb7749b6696e8950150768a5f389bef9cb3ff3",
       "classification": "OVERSIZED_BLOB",
       "reason": "governed generated product-view structure evidence from the registered exporter (native view closure refresh)"
+    },
+    {
+      "rule_id": "RH007",
+      "path": "docs/audit/init_data_01/init_data_fact_inventory.json",
+      "blob_id": "74a4e6d5bfaccbeb22618efa1e74a442ba0848db",
+      "classification": "OVERSIZED_BLOB",
+      "reason": "governed historical generated initialization fact inventory retained as immutable audit evidence"
+    },
+    {
+      "rule_id": "RH007",
+      "path": "docs/audit/init_data_01/runtime_reconciliation_demo.json",
+      "blob_id": "6ad6e3f2847cd06454a14ee2a214f1b9af76b7b3",
+      "classification": "OVERSIZED_BLOB",
+      "reason": "governed historical generated demo reconciliation evidence retained as immutable audit evidence"
+    },
+    {
+      "rule_id": "RH007",
+      "path": "docs/audit/init_data_01/runtime_reconciliation_standard.json",
+      "blob_id": "4b3462307a36a4d524ca9b975badc9842f8e468a",
+      "classification": "OVERSIZED_BLOB",
+      "reason": "governed historical generated standard reconciliation evidence retained as immutable audit evidence"
     }
   ]
 }

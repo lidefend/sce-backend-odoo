@@ -1165,7 +1165,111 @@
 - 验证：Re-run verify.product.fact_closure.orm after changing the template assertion to compare required fields one by one.
 - 来源：.runtime/test-baseline/1797152196671185680/odoo.log: template row dict_items mismatch at test_scenario_direct_entry_initialization.py line 310
 
-### PIT-144 — 分析搜索面板必须来自 Action 生效搜索视图
+### PIT-144 — Repository history verification needs published refs
+
+- 现象：PR #1275 professional quality reported RH021 for three registered audit blobs still present on GitHub.
+- 根因：The exact-candidate professional runner fetched only the base, head and origin/main. The audit blob paths were reachable from a separate public remediation branch.
+- 必须：Provide authoritative public branches and tags when the professional runner invokes the repository-wide history guard. Recheck exact checkout identity after fetching refs.
+- 验证：Use the workflow contract to verify fetch scope and ordering. Require the exact PR quality gate to pass with the existing exception registry.
+- 来源：GitHub Actions run 49632104135, job 152856017014
+
+### PIT-145 — Git object enumeration drops reused blob paths
+
+- 现象：A live oversized evidence exception was rejected with RH021 when the same blob also existed at an earlier path.
+- 根因：git rev-list --objects provides a single path hint per blob. Exact exception liveness requires every committed path occurrence.
+- 必须：Use the same committed path occurrence metadata as the full history guard when checking a candidate exception against public refs. Keep exception matches bound to the exact path, object and size.
+- 验证：Run the history guard regression with one oversized blob at two retained paths and require the candidate guard to find the registered second path.
+- 来源：Independent review of GitHub PR #1275 at 62efe5eda and test_candidate_accepts_exception_live_in_another_public_ref
+
+### PIT-146 — 隔离浏览器写入探针需要独立工具身份
+
+- 现象：付款新建诊断在构建和登录通过后，被 delivery-hardening 的 isolated-write 策略拒绝
+- 根因：通用交付诊断工具的操作目录只授权只读与模拟写入，新增真实保存探针沿用了该身份
+- 必须：真实保存使用独立的测试 profile 工具身份与专属写入租约，保留原通用工具的操作边界
+- 验证：验证旧工具继续拒绝实际写入，专用工具仅接受 test profile 隔离写入，并绑定候选重跑
+- 来源：GitHub run 49976459559 exact e0446bf9f
+
+### PIT-147 — 原生明细回放需要包含契约声明的金额辅助字段
+
+- 现象：真实付款初始化请求返回 HTTP 200 后，Vue 在 one2many_initial_snapshot 停机
+- 根因：明细命令回放只按列名校验，金额列的 currencyField 已声明为数据依赖但不是独立显示列
+- 必须：回放使用现有明细数据字段集，保留已声明技术字段参与后续计算并拒绝未声明字段，写入继续遵循原有字段权限
+- 验证：原生收据确认货币字段，回归覆盖 CREATE 和 LINK 技术字段、后续联动载体及未声明字段拒绝，待隔离浏览器重跑
+- 来源：run 49977790361 和付款原生明细收据
+
+### PIT-148 — 原生联动差分需要保留新建草稿的只读计算基线
+
+- 现象：新建付款删除最后一条明细后仍显示上次合计及只读金额，无法回到直接填写
+- 根因：自有准入过滤掉原生联动用于比较的只读非存储计算值，原生在空明细时把默认 false 和 0 视为无变化
+- 必须：已准入关系变化可携带其原生声明的只读计算基线，保留现有写入准入与审批状态保护
+- 验证：真实 ORM 对账保留和省略显示基线，修复后清空明细返回 false 和 0；现有审批状态与字段边界测试继续通过
+- 来源：GitHub run 49979110671 及本地安装态 run 1797483781044845297
+
+### PIT-149 — 浏览器真实回读先解析 Intent 响应包
+
+- 现象：付款直接填写后的创建返回新记录身份，回读却报告字段不匹配
+- 根因：浏览器已认证请求辅助函数返回 status 和 body 的响应包，断言误从外层读取 records
+- 必须：用既有 successfulIntentData 校验并解析响应包后对账，保存回读必须保留原字段断言
+- 验证：按当前浏览器验收入口重跑创建及记录回读，并保留脱敏字段差异
+- 来源：GitHub run 49980896785
+
+### PIT-150 — 动态恢复可编辑后保存使用当前正式控件状态
+
+- 现象：正式付款表单删除明细后恢复输入 31，创建与回读仍得到 0
+- 根因：正式表单无旧布局节点；补收脏字段时，初始只读描述符否决了当前可编辑的契约控件
+- 必须：正式表单的编辑与拾取已修改字段应以当前同一控件权威为准；无正式裁决时使用既有描述符，并保留后端权限
+- 验证：前端测试覆盖未授权、只读转编辑可保存 31、再次只读阻断；真实 ORM 接收 31 明细为空后保存并回读 31；浏览器增加提交金额断言
+- 来源：GitHub run 49982419669 和 ORM 1797485208845594623
+
+### PIT-151 — SQL 报表模型在来源表之后注册
+
+- 现象：标准经营总览视图在空库安装时报 UndefinedTable，缺少 sc_treasury_ledger。
+- 根因：核心模型间接导入 support，提前注册了经营总览视图；安装逐模型执行 init，资金台账实体尚未建表。
+- 必须：在模块依赖表注册完成的位置导入依赖实体的 SQL 报表模型；不得捕获缺表后静默建空视图。
+- 验证：受管空库安装并通过唯一产品事实对账，同时保留 SQL 报表真实数据源回归。
+- 来源：PR #1305 71a708ea1 安装日志 .runtime/test-baseline/1797752429005560380/prepare.log
+
+### PIT-152 — Demo 通用驾驶舱覆盖场景风险投影
+
+- 现象：隔离 Demo 校验在 S73 失败，风险治理项目返回 warn。
+- 根因：场景已写入成本和进度风险输入，通用驾驶舱种子又两次显式写入存储计算字段 health_state。
+- 必须：由专属场景持有的计算投影必须保留业务事实来源，种子重放从指标重新计算而非写死风险结果。
+- 验证：保持 demo.verify 的 S73 风险投影断言，完整隔离装载和重放均应从实际业务指标读到 risk。
+- 来源：demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; scripts/demo/verify.sh; GitHub demo.ci 50603410419
+
+### PIT-153 — Demo 重放结算采购依据沿用经办身份
+
+- 现象：从完整场景装载进入同库发布样本重放，校验已审批结算的采购关联时触发字段 AccessError。
+- 根因：草稿写入使用既有结算经办岗，已审批校验却回到原提交人读取受采购读取能力保护的字段。
+- 必须：种子重放按同一字段的既有授权席位回读不可变关联，继续核对采购状态、行额和产品。
+- 验证：通过现有 Demo 生命周期验证及 demo.ci 的同库 load_release，保持产品 ACL 和验收断言。
+- 来源：demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py; GitHub demo.ci 50605132820
+
+### PIT-154 — Demo 发布回读必须匹配真实业务单据身份
+
+- 现象：完整场景及同库发布种子装载通过，发布验收仍按已停用的 DEMO_COCKPIT_R2 前缀查到零条。
+- 根因：种子改由原生模型和状态机生成真实合同、成本及收付款，验证继续依赖历史标记名称。
+- 必须：发布回读核对同项目成组的真实合同方向与状态、成本明细和收付款阶段，保留样本完整性断言。
+- 验证：用现有 demo.ci 验证同库重放、发布样例与正式产品覆盖。
+- 来源：scripts/verify/demo_release_seed.sh; demo_addons/smart_construction_demo/models/project_demo_cockpit_seed.py; GitHub demo.ci 50606356841
+
+### PIT-155 — Demo 正式产品覆盖报告由宿主回收
+
+- 现象：全量场景、同库重放及发布样例均通过，覆盖状态生成后因 Odoo 容器无法写宿主目录而丢失。
+- 根因：执行入口在宿主创建 artifacts/demo，但 Odoo 运行身份无权写该挂载路径。
+- 必须：覆盖报告先写入容器临时目录，受管入口沿用 compose cp 取回，报告和失败断言不依赖宿主目录开放写权限。
+- 验证：使用既有 demo.ci 完成覆盖检查并验证回收报告。
+- 来源：make/dev_test.mk; scripts/verify/demo_formal_product_coverage_runtime.py; GitHub demo.ci 50607704499
+
+### PIT-156 — Demo 正式入口覆盖使用实际用户和正式场景身份
+
+- 现象：正式入口审计识别了 144 个菜单，但角色首页没有解析，四项配置样例为空。
+- 根因：通用审计将纯 Scene 的运行菜单身份等同于 Odoo 原生菜单，同时发布样例缺少企业授权操作轨迹和可编辑的菜单配置。
+- 必须：以 Demo 实际用户解析正式发布场景，通过既有作用域匹配场景身份，用合法配置动作生成业务样本并保持产品默认权限。
+- 验证：同一隔离环境运行现有场景重建、同库非重置重放、正式入口和样例覆盖检查。
+- 来源：scripts/verify/demo_formal_product_coverage_runtime.py; demo_addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py; GitHub demo.ci 50608772811
+
+### PIT-157 — 分析搜索面板必须来自 Action 生效搜索视图
 
 - 现象：通用 Search View 解析器已包含面板字段，安装态发布契约却缺少 search_panel，分析页无法取候选及计数。
 - 根因：Action 使用 app.search.config 单独解析，原路径跳过面板字段，模型默认 Search View 编排也可能覆盖 Action 自有面板。
@@ -1173,7 +1277,7 @@
 - 验证：唯一 ORM 门禁以已安装劳务报表继承视图核对面板、计数、范围、下钻和工作簿，并用同源码浏览器路径对账。
 - 来源：NATIVE-ANALYSIS-20261215 20a7fdfe6 .runtime/test-baseline/1797320259970949435/receipt.json
 
-### PIT-145 — 搜索视图定义的原地修改必须使契约缓存失效
+### PIT-158 — 搜索视图定义的原地修改必须使契约缓存失效
 
 - 现象：Action 和 Search View ID 保持不变时，继承视图改了筛选域，热缓存仍交付旧筛选和旧分析查询版本。
 - 根因：缓存源令牌只绑定最新视图记录写入时间，同一事务内变更无差异，非最新的继承视图也可能未反映在令牌。
@@ -1181,7 +1285,7 @@
 - 验证：在安装态与真实浏览器热缓存中原地改域，核对新聚合金额，旧统计、下钻与工作簿请求拒绝。
 - 来源：NATIVE-ANALYSIS-20261215 2451cac6c .runtime/test-baseline/1797321166544105875/receipt.json
 
-### PIT-146 — 前端调用新 Intent 时必须发布其契约目录
+### PIT-159 — 前端调用新 Intent 时必须发布其契约目录
 
 - 现象：实际分析请求可执行，但集成预检没有办法从前端清单确认分析 Intent 已发布。
 - 根因：回读覆盖了运行态处理器，生成目录与前端权威登记未同步。
@@ -1189,7 +1293,7 @@
 - 验证：verify.contract.catalog 与 verify.frontend.decision_authority.unit 均通过。
 - 来源：NATIVE-ANALYSIS-20261215 .runtime/native-analysis-inventory/hierarchy-generated-preflight-r2.log
 
-### PIT-147 — 分析页原生控件的职责应由设计系统接管
+### PIT-160 — 分析页原生控件的职责应由设计系统接管
 
 - 现象：透视和层级筛选通过运行回读，但发布预检识别出分析页、配置面板与矩阵的原生行为绕过。
 - 根因：分析页面直接管理控件 DOM 和按钮外观，未复用设计系统控制入口。

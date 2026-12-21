@@ -47,14 +47,17 @@ class TestDemoLoadedChains(TransactionCase):
         from lxml import etree
         from odoo.tools.misc import file_path
 
-        author = self.env.ref('smart_construction_demo.user_sc_project_user')
-        checker = self.env.ref('smart_construction_demo.user_sc_project_manager_cap')
         for relative in (
             's80_execution_management_surface/10_execution_management_records.xml',
             's89_quality_safety_surface/10_quality_safety_records.xml',
         ):
             tree = etree.parse(file_path('smart_construction_demo/data/scenario/' + relative))
             for call in tree.xpath('//function[@name="sc_demo_close_issue"]'):
+                if call.get('model') == 'sc.quality.issue':
+                    author = self.env.ref('smart_construction_demo.user_sc_quality_user')
+                else:
+                    author = self.env.ref('smart_construction_demo.user_sc_safety_user')
+                checker = self.env.ref('smart_construction_demo.user_demo_full')
                 args = [ast.literal_eval(v.get('eval')) for v in list(call)[1:]]
                 issue = self.env.ref(args[0])
                 rectification = self.env.ref('smart_construction_demo.' + args[1])
@@ -86,6 +89,85 @@ class TestDemoLoadedChains(TransactionCase):
                 bad[2] = dict(args[2], result='conflicting replay')
                 with self.assertRaises(ValueError):
                     issue.sc_demo_close_issue(*bad)
+
+    def test_declared_demo_seed_seats_match_current_native_acl(self):
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+
+        from odoo.tools.misc import file_path
+
+        from ..seed import business_roles
+
+        demo_root = Path(file_path("smart_construction_demo"))
+        scenario_models = {}
+        for path in (demo_root / "data/scenario").glob("*/*.xml"):
+            for record in ET.parse(path).getroot().iter("record"):
+                if record.get("id"):
+                    scenario_models[record.get("id")] = record.get("model")
+
+        failures = []
+
+        def check_seat(label, model_name, user_xmlid, operations):
+            user = self.env.ref(user_xmlid, raise_if_not_found=False)
+            if not user or not user.active or user.id == 1:
+                failures.append("%s: missing or invalid user %s" % (label, user_xmlid))
+                return
+            actor = self.env[model_name].with_user(user).sudo(False)
+            denied = [
+                operation for operation in operations
+                if not actor.check_access_rights(operation, raise_exception=False)
+            ]
+            if denied:
+                failures.append(
+                    "%s: %s lacks %s on %s"
+                    % (label, user.login, ",".join(denied), model_name)
+                )
+
+        for (model_name, action), seat in sorted(
+            scenario_loader._DEMO_LIFECYCLE_ACTION_ACTORS.items()
+        ):
+            check_seat(
+                "lifecycle:%s" % action,
+                model_name,
+                "smart_construction_demo." + seat,
+                ("read", "write"),
+            )
+
+        for model_name, seat in sorted(business_roles.MODEL_SEATS.items()):
+            check_seat(
+                "business_model:create",
+                model_name,
+                "smart_construction_demo." + seat,
+                ("read", "write", "create"),
+            )
+
+        for (xmlid, action), seat_xmlid in sorted(
+            scenario_loader._DEMO_LIFECYCLE_REVIEWER.items()
+        ):
+            model_name = scenario_models.get(xmlid)
+            if not model_name:
+                failures.append("reviewer:%s: unknown scenario record %s" % (action, xmlid))
+                continue
+            check_seat(
+                "reviewer:%s" % action,
+                model_name,
+                seat_xmlid,
+                ("read", "write"),
+            )
+
+        for group_xmlid, user_xmlid in sorted(
+            scenario_loader._DEMO_APPROVAL_ACTORS.items()
+        ):
+            user = self.env.ref(user_xmlid, raise_if_not_found=False)
+            if not user or not user.active or user.id == 1:
+                failures.append("approval: missing or invalid user %s" % user_xmlid)
+            elif not user.has_group(group_xmlid):
+                failures.append(
+                    "approval: %s does not belong to %s"
+                    % (user.login, group_xmlid)
+                )
+
+        self.assertFalse(failures, "\n".join(failures))
 
     def test_loaded_payment_and_receipt_chains_retain_real_sources(self):
         from ..seed.steps.step_40_contracts_demo import _ensure_purchase_order

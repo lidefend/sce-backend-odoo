@@ -9,8 +9,8 @@ from ..tier_flow import advance_settlement, approve_tier_chain
 from ...tools.scenario_loader import (
     _bind_generated_demo_xmlid, _demo_action_record, _demo_finish_reviews,
     _generated_demo_model_data,
-    _demo_project_members, _demo_drive_approval, _DEMO_DOCUMENT_SUBMITTER,
-    _DEMO_PAYMENT_SCOPED_SEATS,
+    _prepare_demo_project_scope, _demo_drive_approval,
+    _DEMO_DOCUMENT_SUBMITTER,
 )
 
 
@@ -39,6 +39,10 @@ DEMO_WARN_PROJECT_CODES = {
     "DEMO-PJ-TENDER",
 }
 DEMO_FUNDING_AMOUNT = 2000000.0
+SCENARIO_FUNDING_BASELINES = (
+    "smart_construction_demo.sc_demo_funding_baseline_065",
+    "smart_construction_demo.sc_demo_funding_baseline_069_payment",
+)
 DEMO01_FIXED_PAYMENT_NOTE = "DEMO-01 主业务链已审批付款申请。"
 DEMO01_DRAFT_NOTE = "DEMO-01 可操作草稿：第二期分包付款"
 DEMO02_FIXED_RECEIPT_NOTE = "DEMO-02 主业务链已审批收款申请。"
@@ -58,6 +62,15 @@ def _ensure_funding_baseline(env, project):
     baseline = Funding.search(
         [("project_id", "=", project.id), ("state", "=", "active")], limit=1
     )
+    for xmlid in SCENARIO_FUNDING_BASELINES:
+        declared = env.ref(xmlid, raise_if_not_found=False)
+        if not declared or declared.project_id != project:
+            continue
+        if baseline:
+            return baseline
+        declared = Funding.browse(declared.id)
+        declared.action_activate()
+        return declared
     if baseline:
         rounding = baseline.currency_id.rounding or 0.01
         if not float_compare(
@@ -179,6 +192,12 @@ def _approve_settlement(env, settlement, *, complete=False):
 def _ensure_purchase_order(env, settlement, split_first_line=False, product=None):
     Purchase = _demo_action_record(env, env["purchase.order"], "button_confirm", "smart_construction_demo.user_sc_purchase_manager_cap")
     PurchaseLine = env["purchase.order.line"].with_user(Purchase.env.user).sudo(False)
+    Settlement = _demo_action_record(
+        env,
+        settlement,
+        "write",
+        "smart_construction_demo.user_sc_settlement_user_cap",
+    )
     Product = env["product.product"].sudo()
     uom_unit = env.ref("uom.product_uom_unit", raise_if_not_found=False)
     if not uom_unit:
@@ -273,7 +292,7 @@ def _ensure_purchase_order(env, settlement, split_first_line=False, product=None
         for name in desired_by_name
     )
     if settlement.state != "draft":
-        if po not in settlement.purchase_order_ids or po.state not in ("purchase", "done"):
+        if po not in Settlement.purchase_order_ids or po.state not in ("purchase", "done"):
             raise UserError("已审批演示结算单缺少不可变采购依据。")
         if not lines_match:
             raise UserError("已审批演示结算单的采购依据金额与结算事实不一致。")
@@ -281,7 +300,7 @@ def _ensure_purchase_order(env, settlement, split_first_line=False, product=None
     if po.state != "draft":
         if not lines_match:
             raise UserError("已确认采购单与待提交演示结算事实不一致，禁止回退改写。")
-        settlement.write({"purchase_order_ids": [(4, po.id)]})
+        Settlement.write({"purchase_order_ids": [(4, po.id)]})
         return po
 
     for spec in desired_lines:
@@ -320,7 +339,7 @@ def _ensure_purchase_order(env, settlement, split_first_line=False, product=None
         # Defensive: the final tier level normally fires the server action
         # callback that confirms the order; finish it directly if not.
         po.button_confirm()
-    settlement.write({"purchase_order_ids": [(4, po.id)]})
+    Settlement.write({"purchase_order_ids": [(4, po.id)]})
     return po
 
 
@@ -895,13 +914,7 @@ def run(env):
     split_codes = {"DEMO-PJ-TENDER"}
 
     for project in projects:
-        _demo_project_members(env, project, _DEMO_PAYMENT_SCOPED_SEATS + (
-            "smart_construction_demo.user_sc_contract_manager_cap",
-            "smart_construction_demo.user_sc_project_user",
-            "smart_construction_demo.user_sc_fin_mgr_01",
-            "smart_construction_demo.user_sc_settlement_user_cap",
-            "smart_construction_demo.user_sc_purchase_manager_cap",
-        ))
+        _prepare_demo_project_scope(env, project)
         is_core_demo = bool(project.project_code and project.project_code.startswith("DEMO-"))
         if not is_core_demo and project.lifecycle_state == "paused":
             continue

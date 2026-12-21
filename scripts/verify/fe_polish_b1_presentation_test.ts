@@ -49,6 +49,24 @@ assert.equal(
   'only the exact contract-provided amount is de-duplicated',
 );
 
+assert.equal(
+  productMyWorkIdentityDisplay(`付款申请 / ${formatProductMyWorkFact(amount)} / PRQ-2026-004`, amount),
+  '付款申请 / PRQ-2026-004',
+  'the localized monetary segment is still de-duplicated',
+);
+
+assert.equal(
+  productMyWorkIdentityDisplay('付款申请 / US$10,000.00 / PRQ-2026-004', amount),
+  '付款申请 / US$10,000.00 / PRQ-2026-004',
+  'matching digits in a different currency must remain in the label',
+);
+
+assert.equal(
+  productMyWorkIdentityDisplay('付款申请  /  PRQ-2026-004', amount),
+  '付款申请  /  PRQ-2026-004',
+  'the original label is preserved when no amount segment matches',
+);
+
 assert.deepEqual(
   productMyWorkTaskFacts([project, amount], true).map((fact) => fact.key),
   ['project'],
@@ -67,4 +85,4 @@ assert.throws(
   'my-work money facts cannot use a frontend precision fallback',
 );
 
-console.log('[OK] FE-POLISH-B1 presentation unit: 6 cases');
+console.log('[OK] FE-POLISH-B1 presentation unit: 9 cases');

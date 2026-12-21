@@ -116,7 +116,7 @@
       "literal": "ui.contract.v2",
       "path": "frontend/apps/web/src/app/contracts/v2/client.ts",
       "lines": [
-        128
+        134
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -289,10 +289,10 @@
       "literal": "api.data.aggregate",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2285,
-        2324,
-        2373,
-        2503
+        2287,
+        2326,
+        2375,
+        2505
       ],
       "occurrences": 4,
       "classification": "contract-derived",
@@ -371,7 +371,7 @@
       "literal": "/",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        92
+        99
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -400,6 +400,20 @@
       "path": "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
       "lines": [
         759
+      ],
+      "occurrences": 1,
+      "classification": "excluded-render-interaction",
+      "reason": "shell_navigation_destination",
+      "declaredClass": "navigation_shell",
+      "ownerLayer": "P0_frontend_renderer"
+    },
+    {
+      "decisionKey": "R3_router_literal_destination|/|frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+      "rule": "R3_router_literal_destination",
+      "literal": "/",
+      "path": "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+      "lines": [
+        72
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -578,12 +592,25 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|container|frontend/apps/web/src/app/canonicalNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "container",
+      "path": "frontend/apps/web/src/app/canonicalNavigation.ts",
+      "lines": [
+        194
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/delivery/menu_service.py:1105",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|disabled|frontend/apps/web/src/app/canonicalNavigation.ts",
       "rule": "R4_business_state_literal",
       "literal": "disabled",
       "path": "frontend/apps/web/src/app/canonicalNavigation.ts",
       "lines": [
-        185
+        187
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -679,8 +706,8 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
       "lines": [
-        217,
-        233
+        218,
+        234
       ],
       "occurrences": 2,
       "classification": "contract-derived",
@@ -693,7 +720,7 @@
       "literal": "unsupported",
       "path": "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
       "lines": [
-        213
+        214
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -706,7 +733,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2013
+        2014
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -719,7 +746,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2013
+        2014
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -732,7 +759,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2013
+        2014
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -745,7 +772,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1702
+        1703
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -758,7 +785,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2013
+        2014
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -772,7 +799,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1702
+        1703
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -786,11 +813,50 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1702
+        1703
       ],
       "occurrences": 1,
       "classification": "contract-derived",
       "evidence": "addons/smart_core/core/view_contract_presence.py:60",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|allowed|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "allowed",
+      "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "lines": [
+        49
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/delivery/menu_service.py:1109",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|disabled|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "disabled",
+      "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "lines": [
+        45
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "frontend/apps/web/src/stores/session.ts:406",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|enabled|frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "enabled",
+      "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+      "lines": [
+        49
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/delivery/menu_service.py:1103",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
@@ -976,7 +1042,7 @@
       "literal": "ok",
       "path": "frontend/apps/web/src/app/performance/startupTiming.ts",
       "lines": [
-        81
+        93
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1191,8 +1257,8 @@
       "literal": "error",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        85,
-        91
+        92,
+        98
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -1206,9 +1272,9 @@
       "literal": "loading",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        42,
-        93,
-        95
+        49,
+        100,
+        102
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1468,12 +1534,25 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|independent|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "independent",
+      "path": "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+      "lines": [
+        319
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:571",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|requires_draft_values|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
       "rule": "R4_business_state_literal",
       "literal": "requires_draft_values",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
       "lines": [
-        298
+        325
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1486,7 +1565,7 @@
       "literal": "available",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2130
+        2132
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1513,7 +1592,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1409
+        1410
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1540,7 +1619,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3494
+        3496
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1581,8 +1660,8 @@
       "literal": "ready",
       "path": "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",
       "lines": [
-        384,
-        389
+        387,
+        392
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -1924,21 +2003,21 @@
     }
   ],
   "summary": {
-    "totalFindings": 168,
-    "distinctDecisions": 132,
+    "totalFindings": 174,
+    "distinctDecisions": 138,
     "byRule": {
       "R2_intent_literal": 27,
-      "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 130
+      "R3_router_literal_destination": 12,
+      "R4_business_state_literal": 135
     },
     "byClassification": {
-      "contract-derived": 86,
-      "excluded-render-interaction": 82
+      "contract-derived": 91,
+      "excluded-render-interaction": 83
     },
     "unclassified": 0,
-    "contractDerived": 86,
+    "contractDerived": 91,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 82
+    "excludedRenderInteraction": 83
   }
 }

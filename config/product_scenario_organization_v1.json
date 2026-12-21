@@ -14,10 +14,10 @@
   "validation": {
     "ok": true,
     "errors": [],
-    "released_page_count": 143,
-    "organized_page_count": 143,
+    "released_page_count": 144,
+    "organized_page_count": 144,
     "scenario_count": 49,
-    "unique_page_count": 143,
+    "unique_page_count": 144,
     "duplicate_page_count": 0,
     "unassigned_page_count": 0,
     "unknown_page_count": 0
@@ -1226,25 +1226,24 @@
         "成本科目和审批策略"
       ],
       "result_objects": [
-        "project.budget",
         "project.cost.plan"
       ],
-      "result": "形成已确认项目预算和成本计划。",
+      "result": "形成已确认的目标成本计划。项目预算版本在项目详情维护，生效版本供盈亏分析读取。",
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_p1_project_budget",
-          "purpose": "建立并确认项目目标成本和预算控制口径。",
+          "purpose": "查看和确认项目目标成本计划。",
           "mode": "先办",
-          "source_menu_name": "项目预算",
-          "menu_name": "项目预算",
+          "source_menu_name": "目标成本计划",
+          "menu_name": "目标成本计划",
           "center_key": "construction.center.cost",
           "center_name": "成本中心",
           "native_group_name": "",
           "alternative_group": "",
-          "page_output": "产生或更新 project.cost.plan 业务记录（项目预算）",
+          "page_output": "产生或更新 project.cost.plan 业务记录（目标成本计划）",
           "preceding_or_related": "启动依据：启用中的项目；项目清单或预算基础；成本科目和审批策略",
           "following": "同组后续：成本计划编制；采购与资源计划引用成本计划：supply.procurement、resource.labor、resource.equipment",
-          "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；项目清单或预算基础；成本科目和审批策略；可选择或新建：可新建或选择项目预算对应的业务记录；续办时携带 project.cost.plan ID；结果展示：产生或更新 project.cost.plan 业务记录（项目预算）后到成本中心/项目预算回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；项目清单或预算基础；成本科目和审批策略；可选择或新建：可新建或选择目标成本计划对应的业务记录；续办时携带 project.cost.plan ID；结果展示：产生或更新 project.cost.plan 业务记录（目标成本计划）后到成本中心/目标成本计划回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 11,
           "page_sequence": 0
@@ -1260,9 +1259,9 @@
           "native_group_name": "",
           "alternative_group": "",
           "page_output": "产生或更新 project.cost.plan 业务记录（成本计划编制）",
-          "preceding_or_related": "同组前序：项目预算",
+          "preceding_or_related": "同组前序：目标成本计划",
           "following": "采购与资源计划引用成本计划：supply.procurement、resource.labor、resource.equipment",
-          "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：项目预算；可选择或新建：可新建或选择成本计划编制对应的业务记录；续办时携带 project.cost.plan ID；结果展示：产生或更新 project.cost.plan 业务记录（成本计划编制）后到成本中心/成本计划编制回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：目标成本计划；可选择或新建：可新建或选择成本计划编制对应的业务记录；续办时携带 project.cost.plan ID；结果展示：产生或更新 project.cost.plan 业务记录（成本计划编制）后到成本中心/成本计划编制回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 11,
           "page_sequence": 1
@@ -1462,16 +1461,36 @@
       "prerequisites": [
         "启用中的项目",
         "合格供应商",
+        "材料档案",
         "材料需求和成本控制"
       ],
       "result_objects": [
+        "sc.material.catalog",
         "project.material.plan",
         "sc.material.purchase.request",
         "sc.material.rfq",
         "sc.material.acceptance"
       ],
-      "result": "形成材料计划、采购申请、询比价和采购验收依据。",
+      "result": "形成材料档案、材料计划、采购申请、询比价和采购验收依据。",
       "pages": [
+        {
+          "menu_xmlid": "smart_construction_core.menu_sc_material_catalog",
+          "purpose": "维护企业材料档案、规格型号以及库存和采购单位，为采购、库存和领用提供统一目录。",
+          "mode": "先办",
+          "source_menu_name": "材料档案",
+          "menu_name": "材料档案",
+          "center_key": "construction.center.supply_chain",
+          "center_name": "供应链与资源中心",
+          "native_group_name": "材料管理",
+          "alternative_group": "",
+          "page_output": "产生或更新 sc.material.catalog 业务记录（材料档案）",
+          "preceding_or_related": "启动依据：启用中的项目；合格供应商；材料档案",
+          "following": "同组后续：材料计划；验收入库：supply.inventory，携带采购申请、供应商和验收记录",
+          "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；合格供应商；材料档案；可选择或新建：可新建或选择材料档案对应的业务记录；续办时携带 sc.material.catalog ID；结果展示：产生或更新 sc.material.catalog 业务记录（材料档案）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "shared_reference": "",
+          "scenario_sequence": 15,
+          "page_sequence": 0
+        },
         {
           "menu_xmlid": "smart_construction_core.menu_project_material_plan",
           "purpose": "编制项目材料需求和进场计划。",
@@ -1483,12 +1502,12 @@
           "native_group_name": "材料管理",
           "alternative_group": "",
           "page_output": "产生或更新 project.material.plan 业务记录（材料计划）",
-          "preceding_or_related": "启动依据：启用中的项目；合格供应商；材料需求和成本控制",
+          "preceding_or_related": "同组前序：材料档案",
           "following": "同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录",
-          "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；合格供应商；材料需求和成本控制；可选择或新建：可新建或选择材料计划对应的业务记录；续办时携带 project.material.plan ID；结果展示：产生或更新 project.material.plan 业务记录（材料计划）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表；采购场景主归属；成本场景引用材料计划作为成本控制依据。",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：材料档案；可选择或新建：可新建或选择材料计划对应的业务记录；续办时携带 project.material.plan ID；结果展示：产生或更新 project.material.plan 业务记录（材料计划）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表；采购场景主归属；成本场景引用材料计划作为成本控制依据。",
           "shared_reference": "采购场景主归属；成本场景引用材料计划作为成本控制依据。",
           "scenario_sequence": 15,
-          "page_sequence": 0
+          "page_sequence": 1
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_material_purchase_request",
@@ -1506,7 +1525,7 @@
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：材料计划；可选择或新建：可新建或选择采购申请对应的业务记录；续办时携带 sc.material.purchase.request ID；结果展示：产生或更新 sc.material.purchase.request 业务记录（采购申请）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 15,
-          "page_sequence": 1
+          "page_sequence": 2
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_material_rfq",
@@ -1524,7 +1543,7 @@
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；依赖：已审批采购申请和采购范围；询价结果供验收使用；可选择或新建：可新建或选择询比价对应的业务记录；续办时携带 sc.material.rfq ID；结果展示：产生或更新 sc.material.rfq 业务记录（询比价）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 15,
-          "page_sequence": 2
+          "page_sequence": 3
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_material_acceptance",
@@ -1542,7 +1561,7 @@
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：采购申请；可选择或新建：可新建或选择材料进场验收对应的业务记录；续办时携带 sc.material.acceptance ID；结果展示：产生或更新 sc.material.acceptance 业务记录（材料进场验收）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 15,
-          "page_sequence": 3
+          "page_sequence": 4
         }
       ],
       "dependencies": [
@@ -3258,7 +3277,7 @@
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_operating_metrics_project",
-          "purpose": "查看项目经营指标和异常提示。",
+          "purpose": "按项目和币种查看累计收款、入账收支、发票与支出结算。",
           "mode": "查看",
           "source_menu_name": "数据总览",
           "menu_name": "数据总览",
@@ -3278,8 +3297,8 @@
           "menu_xmlid": "smart_construction_core.menu_sc_project_kanban",
           "purpose": "按项目阶段浏览项目并进入项目办理。",
           "mode": "查看",
-          "source_menu_name": "项目看板",
-          "menu_name": "项目看板",
+          "source_menu_name": "项目驾驶仓",
+          "menu_name": "项目驾驶仓",
           "center_key": "workspace.home.workbench",
           "center_name": "工作台",
           "native_group_name": "",
@@ -3287,7 +3306,7 @@
           "page_output": "返回按阶段组织的项目卡片",
           "preceding_or_related": "启动依据：已授权项目范围；项目及经营指标事实",
           "following": "以当前页面显示查询或回读结果；点击项目后进入项目台账或对应业务办理面；返回工作台",
-          "entry_context_and_return": "必须/可选事实：必须已有：已授权项目范围；项目及经营指标事实；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.project ID 和筛选上下文；结果展示：返回按阶段组织的项目卡片后到工作台/项目看板回读；执行返回：有来源则回原来源，无来源则回该列表；工作台提供项目卡片；项目台账和报表继续办理或分析。",
+          "entry_context_and_return": "必须/可选事实：必须已有：已授权项目范围；项目及经营指标事实；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.project ID 和筛选上下文；结果展示：返回按阶段组织的项目卡片后到工作台/项目驾驶仓回读；执行返回：有来源则回原来源，无来源则回该列表；工作台提供项目卡片；项目台账和报表继续办理或分析。",
           "shared_reference": "工作台提供项目卡片；项目台账和报表继续办理或分析。",
           "scenario_sequence": 37,
           "page_sequence": 1
@@ -3335,7 +3354,7 @@
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_project_operation_statistics_report",
-          "purpose": "查看项目经营统计并钻取项目事实。",
+          "purpose": "按项目和币种对账累计收款、入账收支、发票与支出结算。",
           "mode": "查看",
           "source_menu_name": "项目报表",
           "menu_name": "项目报表",
@@ -3353,7 +3372,7 @@
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_comprehensive_cost_statistics_report",
-          "purpose": "查看成本汇总和偏差。",
+          "purpose": "按项目和币种查看财务实际及手工实际成本，核对来源台账。",
           "mode": "查看",
           "source_menu_name": "成本报表",
           "menu_name": "成本报表",
@@ -3371,7 +3390,7 @@
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_fund_daily_summary",
-          "purpose": "查看资金日报和收支执行。",
+          "purpose": "按日期、项目与币种查看已入账资金收支及流水。",
           "mode": "查看",
           "source_menu_name": "资金报表",
           "menu_name": "资金报表",
@@ -3379,10 +3398,10 @@
           "center_name": "报表中心",
           "native_group_name": "",
           "alternative_group": "",
-          "page_output": "返回资金日报查询结果",
+          "page_output": "返回已入账资金收支及来源流水",
           "preceding_or_related": "启动依据：已发布的经营事实；当前公司/项目授权范围；口径已声明",
           "following": "以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面",
-          "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.fund.daily.summary ID 和筛选上下文；结果展示：返回资金日报查询结果后到报表中心/资金报表回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.fund.daily.summary ID 和筛选上下文；结果展示：返回已入账资金收支及来源流水后到报表中心/资金报表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 38,
           "page_sequence": 2
@@ -4573,11 +4592,11 @@
   "gaps": [
     {
       "id": "GAP-01",
-      "status": "deferred_scene_responsibility",
-      "evidence": "原生菜单树存在 menu_sc_material_catalog，但 product_menu_source 未发布该入口；project.material.plan 在提交前强制要求 material_catalog_id。",
-      "issue": "已发布办理面缺少“材料档案”。",
-      "impact": "材料计划提交要求 material_catalog_id，但当前用户没有已发布的材料档案维护入口。",
-      "recommendation": "转场景职责专题：原子能力链已存在，但场景产品导航尚未纳入材料档案；由场景职责同步专题决定场景归属、顺序和发布口径，本 INIT 批次不关闭该场景缺口。",
+      "status": "resolved_published_material_catalog",
+      "evidence": "原生菜单 menu_sc_material_catalog、action_sc_material_product_template 与物资角色权限均已存在；product_menu_source 现已将材料档案发布为 released 入口。",
+      "issue": "已发布办理面曾缺少“材料档案”。",
+      "impact": "物资经办现在可从供应链与资源中心的材料管理进入材料档案并完成建档，材料计划所需的 material_catalog_id 已有正常来源。",
+      "recommendation": "复用现有原生菜单和动作，不新增页面或权限；由场景导航按已发布入口交付。",
       "affected_paths": "supply.procurement → supply.inventory → material.settlement"
     },
     {

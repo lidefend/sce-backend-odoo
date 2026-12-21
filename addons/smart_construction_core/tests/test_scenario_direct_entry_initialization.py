@@ -1,20 +1,13 @@
 import json
 import runpy
-import ast
-import base64
-import csv
-import io
 import os
+import hashlib
 from copy import deepcopy
-from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
-from xml.etree import ElementTree
 
-from odoo import SUPERUSER_ID, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
-from odoo.tools import html2plaintext
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
     WEB_CLIENT_CONTRACT_CAPABILITIES,
@@ -38,1270 +31,286 @@ from odoo.addons.smart_construction_scene.services.business_scene_enablement imp
     filter_business_authority,
     location_business_enabled,
 )
+from odoo.addons.smart_core.tests.native_model_field_reconciliation import (
+    NativeModelFieldReconciliationMixin,
+)
+from .configuration_fact_reconciliation import (
+    ConfigurationFactReconciliationMixin,
+)
 
 
 @tagged('post_install', '-at_install', 'sc_gate', 'scenario_direct_initialization')
-class TestScenarioDirectInitialization(TransactionCase):
+class TestScenarioDirectInitialization(
+    ConfigurationFactReconciliationMixin,
+    NativeModelFieldReconciliationMixin,
+    TransactionCase,
+):
     """Run in local.test against installed declarations and isolated test records."""
 
+    def _assert_installed_native_button_authority(self):
+        from odoo.addons.smart_core.core.native_action_permission import (
+            AUTHORITY_ATTRIBUTES, BUSINESS_ACTIONS, READONLY_NAVIGATION, READ_SCOPED,
+            button_access_mode, declared_model, model_action_authority,
+        )
+
+        checked = set()
+        for model_name, registered in self.env.registry.models.items():
+            declarations = [
+                attributes for extension in registered.__mro__
+                if (attributes := vars(extension)).keys() & AUTHORITY_ATTRIBUTES
+                and declared_model(attributes.get("_name"), attributes.get("_inherit")) == model_name
+            ]
+            if not declarations:
+                continue
+            model = self.env[model_name]
+            authority = model_action_authority(model)
+            expected = {}
+            expected_business = {}
+            for attributes in declarations:
+                checked.update(attributes.keys() & AUTHORITY_ATTRIBUTES)
+                for access_attribute in (READONLY_NAVIGATION, READ_SCOPED):
+                    for method in attributes.get(access_attribute, ()):
+                        expected[method] = "read"
+                for method, mode, key, label, parameter in attributes.get(BUSINESS_ACTIONS, ()):
+                    expected[method] = mode
+                    expected_business[method] = (method, mode, key, label, parameter)
+            self.assertEqual(authority.business_actions, expected_business, model_name)
+            self.assertEqual({method: mode for method, (mode, _) in authority.access.items()}, expected, model_name)
+            for method, mode in expected.items():
+                self.assertTrue(callable(getattr(model, method, None)), f"{model_name}.{method}")
+                self.assertEqual(button_access_mode(model, method), mode, f"{model_name}.{method}")
+        self.assertTrue({READONLY_NAVIGATION, BUSINESS_ACTIONS} <= checked,
+                        "installation must include explicit readonly access and parameterized business operations")
+
+    def _assert_workbench_native_lifecycle(self):
+        from odoo.addons.smart_core.core.native_action_permission import (
+            action_rule_allows_execution,
+            action_status_allows_execution,
+            resolve_action_status,
+        )
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        matrix = ProductCapabilityContractFacts
+        menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
+        model = self.env["sc.workbench.item"]
+        expected_actions = {
+            "draft": {"action_submit", "action_done", "action_cancel"},
+            "in_progress": {"action_done", "action_cancel", "action_reset_draft"},
+            "cancel": {"action_reset_draft"},
+            "done": set(),
+        }
+        lifecycle_buttons = set().union(*expected_actions.values())
+        with self.env.cr.savepoint() as workbench_fixture:
+            item = model.create({"name": "工作台事项生命周期验证", "fact_type": "my_todo"})
+            actor = item.with_user(self.env.ref("base.user_root")).env
+            for transition, state, denied in (
+                (None, "draft", item.action_reset_draft),
+                (item.action_submit, "in_progress", item.action_submit),
+                (item.action_cancel, "cancel", item.action_done),
+                (item.action_reset_draft, "draft", None),
+                (item.action_done, "done", None),
+            ):
+                if transition:
+                    transition()
+                item.invalidate_recordset(["state"])
+                self.assertEqual(item.state, state)
+                if denied:
+                    with self.assertRaisesRegex(UserError, "当前状态不允许此操作"), self.env.cr.savepoint():
+                        denied()
+                    item.invalidate_recordset(["state"])
+                    self.assertEqual(item.state, state)
+
+                form = matrix._contract_for(
+                    self, actor, menu.action, menu, "form", record_id=item.id, render_profile="edit",
+                )
+                self.assertNotIn("workflowContract", form)
+                self.assertEqual(form["dataContract"]["mainData"]["state"], state)
+                status = form["statusContract"]
+                global_status = status["globalStatus"]
+                editable = state in {"draft", "in_progress"}
+                self.assertNotIn("approvalPhase", global_status)
+                self.assertEqual(global_status["effectiveRecordCapabilities"]["write"], editable)
+                self.assertEqual(global_status["effectiveRenderProfile"], "edit" if editable else "readonly")
+                self.assertEqual(bool(matrix._assert_platform_persistence_alignment(
+                    actor[model._name], form, render_profile="edit",
+                )), editable)
+                native_view = matrix._native_view(actor, menu.action, "form", record_id=item.id)
+                visible_buttons = {
+                    row["name"] for row in matrix._native_buttons(native_view, actor=actor, record=item)
+                }
+                self.assertEqual(visible_buttons & lifecycle_buttons, expected_actions[state])
+                statusbar, = native_view._get_combined_arch().xpath("//field[@name='state'][@widget='statusbar']")
+                self.assertEqual(statusbar.get("statusbar_visible"), "draft,in_progress,done,cancel")
+                statuses = status["buttonStatus"]
+                rules = form["actionContract"]["actionRuleList"]
+                actionable = set()
+                for button in matrix._contract_buttons(form):
+                    if button["name"] not in lifecycle_buttons:
+                        continue
+                    rule = button["rule"]
+                    button_status = resolve_action_status(rule, statuses, action_rules=rules)
+                    if button_status and action_status_allows_execution(button_status) and action_rule_allows_execution(rule):
+                        actionable.add(button["name"])
+                self.assertEqual(actionable, expected_actions[state])
+                name_states = [
+                    row["readonly"] for row in status["widgetStatus"]
+                    if row["widgetId"] == "field.name" or row["widgetId"].startswith("field.name.occ.")
+                ]
+                self.assertTrue(name_states, "工作台事项名称必须有字段状态")
+                self.assertEqual(set(name_states), {not editable})
+                if state == "cancel":
+                    with self.assertRaisesRegex(UserError, "须重置为草稿"), self.env.cr.savepoint():
+                        item.write({"name": "不能修改"})
+                    item.invalidate_recordset(["name"])
+                    self.assertEqual(item.name, "工作台事项生命周期验证")
+
+            for operation in (
+                item.action_submit, item.action_done, item.action_cancel, item.action_reset_draft,
+                lambda: item.write({"state": "draft"}),
+                lambda: item.write({"name": "不能修改"}),
+            ):
+                with self.assertRaisesRegex(AccessError, "已完成的工作台事项不能修改"), self.env.cr.savepoint():
+                    operation()
+                item.invalidate_recordset(["state", "name"])
+                self.assertEqual(item.state, "done")
+                self.assertEqual(item.name, "工作台事项生命周期验证")
+
+            alternate = model.create({"name": "工作台事项合法转换验证", "fact_type": "my_todo"})
+            for transition, state in (
+                (alternate.action_cancel, "cancel"), (alternate.action_reset_draft, "draft"),
+                (alternate.action_submit, "in_progress"), (alternate.action_reset_draft, "draft"),
+                (alternate.action_submit, "in_progress"), (alternate.action_done, "done"),
+            ):
+                transition()
+                alternate.invalidate_recordset(["state"])
+                self.assertEqual(alternate.state, state)
+            workbench_fixture.rollback()
+        self.assertFalse((item | alternate).exists())
+
     def test_installed_database_facts_match_contract(self):
-        """Acceptance only: installed facts -> actual draft/published contracts."""
-        from ..services.scenario_surface_projection import load_published_runtime_surface
+        """Core closure: installed facts -> generated product contracts."""
+        from ..services.scenario_surface_projection import (
+            load_published_runtime_surface,
+        )
         from ..services.role_catalog_contract import load_role_catalog_contract
         from ..services.role_surface_contract import load_role_surface_contract
-        import os, json, hashlib
-        scope = json.loads(os.environ.get('SC_CONFIGURATION_FACT_SCOPE') or '{}')
+        from ..services.locked_menu_policy_contract import (
+            load_locked_menu_policy_contract,
+        )
+        from ..services.handling_capability_catalog import (
+            handling_capability_catalog,
+        )
+
+        self._assert_workbench_native_lifecycle()
+
+        configuration_scope = json.loads(
+            os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"
+        )
+        if configuration_scope is not None:
+            self.assert_scoped_configuration_facts(configuration_scope)
         analysis = None
-        if not scope:
+        if configuration_scope is None:
             with self.env.cr.savepoint() as analysis_fixture:
                 self._assert_boolean_analysis()
                 analysis = self._assert_installed_report_aggregation()
                 analysis_fixture.rollback()
-            print("NATIVE_ANALYSIS_SCOPE=" + json.dumps(analysis, sort_keys=True), flush=True)
-        if scope:
-            self.assertFalse(scope.get('unresolved_fact_scope'), scope)
-            self.assertEqual(scope['module'], 'smart_construction_core')
-            root = Path(__file__).resolve().parents[1]
-            for path in scope['paths']:
-                relative = path.removeprefix('addons/smart_construction_core/')
-                self.assertIn(relative, ('data/product_scenario_seed.xml', 'data/product_policy_menu_sync.xml'))
-                self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), scope['source_sha256'][path])
-        self._assert_standard_approval_initialization_facts()
-        self._assert_default_disabled_submission_flows()
-        Dictionary = self.env['sc.dictionary'].sudo()
-        expected_dictionaries = {
-            'project_type': {
-                'PT_BUILD': '房屋建筑工程',
-                'PT_MUNICIPAL': '市政公用工程',
-                'PT_ROAD': '公路工程',
-                'PT_WATER': '水利水电工程',
-                'PT_POWER': '电力工程',
-                'PT_MEP': '机电安装工程',
-                'PT_FITOUT': '装饰装修工程',
-                'PT_LANDSCAPE': '园林绿化工程',
-                'PT_OTHER': '其他工程',
-            },
-            'project_category': {
-                'PROJECT_CATEGORY_DIRECT': '公司直营',
-                'PROJECT_CATEGORY_JOINT': '联营项目',
-            },
-            'contract_type': {
-                'BASE_CONTRACT_OUT': '收入合同',
-                'BASE_CONTRACT_IN': '支出合同',
-            },
-            'contract_category': {
-                'BASE_CONTRACT_BUILD': '施工合同',
-                'CC_MATERIAL': '材料采购合同',
-                'CC_LABOR': '劳务合同',
-                'CC_MACHINE': '机械作业合同',
-                'CC_RENT': '租赁合同',
-                'CC_SUB': '专业分包合同',
-                'CC_SERVICE': '技术服务合同',
-                'CC_OTHER': '其他合同',
-            },
-            'expense_contract_category': {
-                'material': '材料',
-                'labor': '劳务',
-                'machine': '机械',
-                'rental': '租赁',
-                'subcontract': '专业分包',
-                'other': '其他',
-            },
-        }
-        for dictionary_type, expected in expected_dictionaries.items():
-            installed = Dictionary.search([('type', '=', dictionary_type)])
-            self.assertEqual(
-                {row.code: row.name for row in installed},
-                expected,
-                dictionary_type,
+            print(
+                "NATIVE_ANALYSIS_SCOPE=" + json.dumps(analysis, sort_keys=True),
+                flush=True,
             )
-            self.assertEqual(
-                len(installed),
-                len(expected),
-                '%s contains duplicate facts' % dictionary_type,
-            )
-        self.assertFalse(Dictionary.search([
-            ('type', '=', 'project_type'),
-            ('code', '=', 'BASE_PROJECT_TYPE'),
-        ]))
-        self.assertFalse(Dictionary.search([
-            ('type', '=', 'project_category'),
-            ('code', '=', 'BASE_PROJECT_CATEGORY'),
-        ]))
-        self.assertFalse(Dictionary.search([
-            ('type', 'in', ('project_type', 'project_category', 'contract_type', 'contract_category')),
-            ('code', 'in', ('PT01', 'PT02', 'PT03', 'PC01', 'PC02', 'PC03', 'CT_OUT', 'CT_IN', 'CC01', 'CC02', 'CC03')),
-        ]))
-        Project = self.env['project.project'].sudo()
-        self.assertEqual(
-            Project._project_category_for_operation_strategy('direct').code,
-            'PROJECT_CATEGORY_DIRECT',
+        field_scope = json.loads(
+            os.environ.get("SC_NATIVE_FIELD_SCOPE") or "null"
         )
-        self.assertEqual(
-            Project._project_category_for_operation_strategy('joint').code,
-            'PROJECT_CATEGORY_JOINT',
-        )
-        supplier_types = self.env['sc.supplier.type'].sudo().search([])
-        self.assertEqual(
-            {row.code: (row.name, row.sequence) for row in supplier_types},
-            {
-                'material': ('材料供应商', 10),
-                'labor': ('劳务供应商', 20),
-                'subcontract': ('分包单位', 30),
-                'service': ('服务供应商', 40),
-                'equipment': ('设备供应商', 50),
-                'other': ('其他', 90),
-            },
-        )
-        Data = self.env['ir.model.data'].sudo()
+        if field_scope is not None:
+            self.assert_native_model_field_reconciliation(field_scope)
+        scope_sha256 = hashlib.sha256(
+            json.dumps(
+                {
+                    "configuration_fact_scope": configuration_scope,
+                    "native_field_scope": field_scope,
+                },
+                ensure_ascii=True,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        ).hexdigest()
 
-        def assert_xmlid_noupdate(xmlid, expected):
-            module, name = xmlid.split('.', 1)
-            row = Data.search([
-                ('module', '=', module),
-                ('name', '=', name),
-            ], limit=1)
-            self.assertTrue(row, xmlid)
-            self.assertEqual(row.noupdate, expected, xmlid)
+        module = self.env["ir.module.module"].sudo().search(
+            [("name", "=", "smart_construction_core")],
+            limit=2,
+        )
+        self.assertEqual(len(module), 1)
+        self.assertEqual(module.state, "installed")
+        self._assert_installed_native_button_authority()
 
-        assert_xmlid_noupdate(
-            'smart_construction_core.dict_expense_contract_category_material',
-            True,
+        Scenario = self.env["sc.product.scenario"].sudo().with_context(
+            active_test=False
         )
-        settlement_stage_xmlids = (
-            'dict_settlement_stage_plan',
-            'dict_settlement_stage_declared',
-            'dict_settlement_stage_preliminary',
-            'dict_settlement_stage_first_review',
-            'dict_settlement_stage_second_review',
-            'dict_settlement_stage_final',
-            'dict_settlement_stage_spot_check',
-        )
-        for name in settlement_stage_xmlids:
-            assert_xmlid_noupdate(
-                'smart_construction_core.%s' % name,
-                False,
-            )
-        payment_term = self.env.ref(
-            'smart_construction_core.account_payment_term_60days'
-        )
-        self.assertEqual(payment_term.name, '60 天内全额付款')
-        self.assertEqual(
-            html2plaintext(payment_term.note).strip(),
-            '按单据计算基准日加 60 天，全额到期。',
-        )
-        self.assertEqual(len(payment_term.line_ids), 1)
-        payment_line = payment_term.line_ids
-        self.assertEqual(payment_line.value, 'percent')
-        self.assertAlmostEqual(payment_line.value_amount, 100.0)
-        self.assertEqual(payment_line.nb_days, 60)
-
-        CostCode = self.env['project.cost.code'].sudo().with_context(active_test=False)
-        parent_types = {
-            'LAB': 'labor',
-            'MAT': 'material',
-            'MACH': 'machine',
-            'SUB': 'subcontract',
-            'OH': 'overhead',
-            'MEAS': 'measure',
-            'TAX': 'tax',
-            'OTH': 'other',
-        }
-        child_codes = {
-            'LAB-01': ('LAB', '自有作业人员人工'),
-            'LAB-02': ('LAB', '零星用工'),
-            'MAT-01': ('MAT', '钢材'),
-            'MAT-02': ('MAT', '混凝土及制品'),
-            'MAT-03': ('MAT', '砂石及胶凝材料'),
-            'MAT-04': ('MAT', '安装材料'),
-            'MAT-05': ('MAT', '装饰材料'),
-            'MACH-01': ('MACH', '机械台班'),
-            'MACH-02': ('MACH', '设备租用'),
-            'MACH-03': ('MACH', '机械燃料及维修'),
-            'SUB-01': ('SUB', '专业工程分包'),
-            'SUB-02': ('SUB', '劳务分包'),
-            'OH-01': ('OH', '管理人员薪酬'),
-            'OH-02': ('OH', '办公及差旅'),
-            'OH-03': ('OH', '项目后勤'),
-            'MEAS-01': ('MEAS', '临时设施'),
-            'MEAS-02': ('MEAS', '安全文明施工'),
-            'MEAS-03': ('MEAS', '脚手架与支撑'),
-            'TAX-01': ('TAX', '经企业确认计入项目成本的税金'),
-            'OTH-01': ('OTH', '检验检测'),
-            'OTH-02': ('OTH', '其他经确认支出'),
-        }
-        target_cost_codes = set(parent_types) | set(child_codes)
-        installed_cost_codes = CostCode.search([
-            ('code', 'in', sorted(target_cost_codes)),
-        ])
-        self.assertEqual(set(installed_cost_codes.mapped('code')), target_cost_codes)
-        self.assertEqual(len(installed_cost_codes), 29)
-        parents = {
-            record.code: record
-            for record in installed_cost_codes
-            if record.code in parent_types
-        }
-        for code, cost_type in parent_types.items():
-            record = parents[code]
-            self.assertFalse(record.parent_id, code)
-            self.assertEqual(record.type, cost_type, code)
-        for code, (parent_code, name) in child_codes.items():
-            record = installed_cost_codes.filtered(lambda row: row.code == code)
-            self.assertEqual(record.name, name, code)
-            self.assertEqual(record.parent_id, parents[parent_code], code)
-            self.assertEqual(record.type, parents[parent_code].type, code)
-        for code in ('MAT', 'MACH'):
-            seeded = parents[code]
-            resolved = CostCode._get_or_create_standard_code(
-                code,
-                seeded.name,
-                seeded.type,
-                seeded.note or '',
-            )
-            self.assertEqual(resolved, seeded, code)
-            seeded.active = False
-            reactivated = CostCode._get_or_create_standard_code(
-                code,
-                seeded.name,
-                seeded.type,
-                seeded.note or '',
-            )
-            self.assertEqual(reactivated, seeded, code)
-            self.assertTrue(reactivated.active, code)
-            assert_xmlid_noupdate(
-                'smart_construction_core.cost_code_%s' % code.lower(),
-                True,
-            )
-
-        base_group = self.env.ref('base.group_user')
-        config_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_business_config_admin'
-        )
-        job_import_user = self.env['res.users'].sudo().with_context(
-            no_reset_password=True,
-        ).create({
-            'name': 'INIT-DATA-04A job importer',
-            'login': 'init_data_04a_job_importer',
-            'email': 'init_data_04a_job_importer@example.invalid',
-            'password': 'init-data-04a-job-importer-password',
-            'company_id': self.env.company.id,
-            'company_ids': [(6, 0, self.env.company.ids)],
-            'groups_id': [(6, 0, [base_group.id, config_group.id])],
-            'sc_runtime_user_managed': True,
-        })
-        Job = self.env['hr.job'].with_user(job_import_user).with_context(
-            active_test=False,
-            allowed_company_ids=self.env.company.ids,
-        )
-        self.assertFalse(Job.search([]))
-        job_template_path = (
-            Path(__file__).resolve().parents[1]
-            / 'data/import_templates/sc_job_reference_template.csv'
-        )
-        with job_template_path.open(encoding='utf-8', newline='') as handle:
-            job_template_rows = list(csv.DictReader(handle))
-        self.assertEqual(len(job_template_rows), 32)
-        self.assertEqual(list(job_template_rows[0]), [
-            'sc_job_code',
-            'name',
-            'sc_responsibility',
-            'sc_qualification',
-        ])
-        self.assertEqual(
-            len({row['sc_job_code'] for row in job_template_rows}),
-            32,
-        )
-        self.assertEqual(
-            {row['sc_job_code'].split('-', 1)[0] for row in job_template_rows},
-            {'GOV', 'OPS', 'PM', 'ENG', 'QAS', 'COM', 'SUP', 'FIN', 'HR'},
-        )
-        for row in job_template_rows:
-            self.assertTrue(row['sc_job_code'])
-            self.assertTrue(row['name'])
-            self.assertGreater(len(row['sc_responsibility']), 50, row['sc_job_code'])
-            self.assertGreater(len(row['sc_qualification']), 40, row['sc_job_code'])
-            self.assertIn('建议具备', row['sc_qualification'])
-
-        job_menu = self.env.ref(
-            'smart_construction_core.menu_sc_product_job_management_v1'
-        )
-        job_action = self.env.ref(
-            'smart_construction_core.action_sc_product_job_management_v1'
-        )
-        job_form = self.env.ref(
-            'smart_construction_core.view_sc_product_job_form_v1'
-        )
-        self.assertTrue(job_menu.active)
-        self.assertEqual(job_menu.action, job_action)
-        self.assertEqual(job_action.res_model, 'hr.job')
-        self.assertIn('tree', job_action.view_mode)
-        self.assertIn('form', job_action.view_mode)
-        self.assertEqual(job_form.model, 'hr.job')
-        for field_name in (
-            'sc_job_code',
-            'name',
-            'sc_responsibility',
-            'sc_qualification',
-            'department_id',
-            'company_id',
-        ):
-            self.assertIn('name="%s"' % field_name, job_form.arch_db)
-        job_contract_result = UiContractV2Handler(
-            self.env,
-            su_env=self.env['ir.model'].sudo().env,
-        ).handle({
-            'op': 'action_open',
-            'model': 'hr.job',
-            'action_id': job_action.id,
-            'menu_id': job_menu.id,
-            'scene_key': (
-                'entry.smart_construction_core.'
-                'menu_sc_product_job_management_v1'
-            ),
-            'view_type': 'form',
-            'render_profile': 'create',
-            'client_type': 'web_pc',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(
-                WEB_CLIENT_CONTRACT_CAPABILITIES
-            ),
-            'delivery_profile': 'full',
-            'context': {'company_id': self.env.company.id},
-        })
-        job_contract_result = (
-            job_contract_result.to_legacy_dict()
-            if hasattr(job_contract_result, 'to_legacy_dict')
-            else job_contract_result
-        )
-        self.assertTrue(
-            job_contract_result.get('ok', True),
-            job_contract_result.get('error'),
-        )
-        job_contract_fields = set()
-        pending_nodes = list(
-            job_contract_result['data']['layoutContract']['containerTree']
-        )
-        while pending_nodes:
-            node = pending_nodes.pop()
-            if node.get('type') == 'field':
-                job_contract_fields.add(node.get('name'))
-            pending_nodes.extend(node.get('children') or [])
-        self.assertTrue({
-            'sc_job_code',
-            'name',
-            'sc_responsibility',
-            'sc_qualification',
-            'department_id',
-            'company_id',
-        }.issubset(job_contract_fields))
-
-        from odoo.addons.smart_core.handlers.api_data_import import (
-            ApiDataImportHandler,
-        )
-        job_template_headers = list(job_template_rows[0])
-        job_import_content = job_template_path.read_bytes()
-        protected_models = (
-            'hr.department',
-            'hr.employee',
-            'res.users',
-            'res.groups',
-            'sc.business.role',
-            'sc.user.role.assignment',
-        )
-        protected_counts = {
-            model_name: self.env[model_name].sudo().search_count([])
-            for model_name in protected_models
-        }
-        self.env.flush_all()
-
-        def import_jobs(idempotency_key):
-            result = ApiDataImportHandler(
-                env=Job.env,
-                su_env=self.env,
-                context={'allowed_company_ids': self.env.company.ids},
-                payload={'params': {
-                    'model': 'hr.job',
-                    'phase': 'execute',
-                    'file_name': job_template_path.name,
-                    'file_type': 'text/csv',
-                    'file': base64.b64encode(job_import_content).decode(),
-                    'fields': job_template_headers,
-                    'columns': job_template_headers,
-                    'has_headers': True,
-                    'idempotency_key': idempotency_key,
-                    'request_id': idempotency_key,
-                }},
-            ).handle()
-            self.assertTrue(result.get('ok'), result)
-            return result
-
-        imported_jobs_result = import_jobs(
-            'import:v2:init-data-04a-job-template-1'
-        )
-        self.assertTrue(
-            imported_jobs_result['data']['valid'],
-            imported_jobs_result['data']['messages'],
-        )
-        self.assertEqual(
-            imported_jobs_result['data']['imported_count'],
-            32,
-        )
-        imported_jobs = Job.browse(imported_jobs_result['data']['ids'])
-        self.assertEqual(
-            set(imported_jobs.mapped('sc_job_code')),
-            {row['sc_job_code'] for row in job_template_rows},
-        )
-        self.assertEqual(
-            set(imported_jobs.mapped('company_id')),
-            {self.env.company},
-        )
-        self.assertFalse(imported_jobs.mapped('department_id'))
-        for row in job_template_rows:
-            job = imported_jobs.filtered(
-                lambda item: item.sc_job_code == row['sc_job_code']
-            )
-            self.assertEqual(job.name, row['name'])
-            self.assertEqual(
-                job.sc_responsibility,
-                row['sc_responsibility'],
-            )
-            self.assertEqual(
-                job.sc_qualification,
-                row['sc_qualification'],
-            )
-        replay_jobs_result = import_jobs(
-            'import:v2:init-data-04a-job-template-1'
-        )
-        self.assertTrue(replay_jobs_result['data']['idempotent_replay'])
-        self.assertEqual(Job.search_count([]), 32)
-        duplicate_jobs_result = import_jobs(
-            'import:v2:init-data-04a-job-template-2'
-        )
-        self.assertFalse(duplicate_jobs_result['data']['valid'])
-        self.assertEqual(duplicate_jobs_result['data']['imported_count'], 0)
-        self.assertGreater(duplicate_jobs_result['data']['error_count'], 0)
-        self.assertEqual(Job.search_count([]), 32)
-        with self.assertRaises(AccessError):
-            imported_jobs[0].unlink()
-        for model_name, expected_count in protected_counts.items():
-            self.assertEqual(
-                self.env[model_name].sudo().search_count([]),
-                expected_count,
-                model_name,
-            )
-
-        material_categories = {
-            'material_category_steel': '钢材',
-            'material_category_concrete': '商品混凝土',
-            'material_category_aggregate': '砂石及胶凝材料',
-            'material_category_masonry': '砌筑材料',
-            'material_category_waterproof': '防水材料',
-            'material_category_plumbing': '给排水材料',
-            'material_category_electrical': '电气材料',
-            'material_category_finish': '装饰材料',
-            'material_category_turnover': '周转材料',
-            'material_category_sundry': '零星辅材',
-        }
-        categories = {}
-        for xmlid, name in material_categories.items():
-            category = self.env.ref('smart_construction_core.%s' % xmlid)
-            self.assertEqual(category.name, name)
-            assert_xmlid_noupdate(
-                'smart_construction_core.%s' % xmlid,
-                True,
-            )
-            categories[xmlid] = category
-        MaterialCatalog = self.env['sc.material.catalog'].sudo()
-        self.assertFalse(MaterialCatalog.with_context(active_test=False).search([]))
-        template_path = (
-            Path(__file__).resolve().parents[1]
-            / 'data/import_templates/sc_material_catalog_reference_template.csv'
-        )
-        with template_path.open(encoding='utf-8', newline='') as handle:
-            template_rows = list(csv.DictReader(handle))
-        self.assertEqual(len(template_rows), 23)
-        self.assertEqual(len({row['code'] for row in template_rows}), 23)
-        self.assertEqual(
-            {row['category_id/id'] for row in template_rows},
-            {
-                'smart_construction_core.%s' % xmlid
-                for xmlid in material_categories
-            },
-        )
-        self.assertEqual(
-            {row['uom_id/id'] for row in template_rows},
-            {
-                'uom.product_uom_meter',
-                'uom.uom_square_meter',
-                'uom.product_uom_cubic_meter',
-                'uom.product_uom_kgm',
-                'uom.product_uom_ton',
-            },
-        )
-        forbidden_template_fields = {
-            'planned_price',
-            'internal_price',
-            'supplier_id',
-            'vendor_id',
-            'stock_qty',
-            'brand',
-        }
-        self.assertFalse(forbidden_template_fields.intersection(template_rows[0]))
-        for field_name, expected in {
-            'code': 'CL-01-001',
-            'name': '热轧带肋钢筋',
-            'category_id/id': 'smart_construction_core.material_category_steel',
-            'spec_model': 'HRB400E Φ16',
-            'uom_id/id': 'uom.product_uom_ton',
-        }.items():
-            self.assertEqual(template_rows[0][field_name], expected)
-
-        material_menu = self.env.ref(
-            'smart_construction_core.menu_sc_material_catalog'
-        )
-        material_action = self.env.ref(
-            'smart_construction_core.action_sc_material_product_template'
-        )
-        material_form = self.env.ref(
-            'smart_construction_core.view_sc_material_catalog_form'
-        )
-        self.assertTrue(material_menu.active)
-        self.assertEqual(material_menu.action, material_action)
-        self.assertEqual(material_action.res_model, 'sc.material.catalog')
-        self.assertIn('form', material_action.view_mode)
-        self.assertEqual(material_form.model, 'sc.material.catalog')
-        for field_name in (
-            'code',
-            'name',
-            'spec_model',
-            'category_id',
-            'company_id',
-            'uom_id',
-            'uom_po_id',
-            'product_id',
-            'active',
-        ):
-            self.assertIn('name="%s"' % field_name, material_form.arch_db)
-        from odoo.addons.smart_construction_scene.services.capability_scene_targets import (
-            CAPABILITY_ENTRY_NATIVE_TARGETS,
-            CAPABILITY_ENTRY_SCENE_MAP,
-        )
-        self.assertEqual(
-            CAPABILITY_ENTRY_SCENE_MAP['material.catalog.open'],
-            'material.catalog',
-        )
-        self.assertEqual(
-            CAPABILITY_ENTRY_NATIVE_TARGETS['material.catalog.open']['menu_xmlid'],
-            'smart_construction_core.menu_sc_material_catalog',
-        )
-        material_contract_result = UiContractV2Handler(
-            self.env,
-            su_env=self.env['ir.model'].sudo().env,
-        ).handle({
-            'op': 'action_open',
-            'model': 'sc.material.catalog',
-            'action_id': material_action.id,
-            'menu_id': material_menu.id,
-            'scene_key': (
-                'entry.smart_construction_core.'
-                'menu_sc_material_catalog'
-            ),
-            'view_type': 'form',
-            'render_profile': 'create',
-            'client_type': 'web_pc',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(
-                WEB_CLIENT_CONTRACT_CAPABILITIES
-            ),
-            'delivery_profile': 'full',
-            'context': {'company_id': self.env.company.id},
-        })
-        material_contract_result = (
-            material_contract_result.to_legacy_dict()
-            if hasattr(material_contract_result, 'to_legacy_dict')
-            else material_contract_result
-        )
-        self.assertTrue(
-            material_contract_result.get('ok', True),
-            material_contract_result.get('error'),
-        )
-        contract_fields = set()
-        pending_nodes = list(
-            material_contract_result['data']['layoutContract']['containerTree']
-        )
-        while pending_nodes:
-            node = pending_nodes.pop()
-            if node.get('type') == 'field':
-                contract_fields.add(node.get('name'))
-            pending_nodes.extend(node.get('children') or [])
-        self.assertTrue({
-            'code',
-            'name',
-            'spec_model',
-            'category_id',
-            'company_id',
-            'uom_id',
-            'uom_po_id',
-            'product_id',
-        }.issubset(contract_fields))
-
-        from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
-        template_headers = list(template_rows[0])
-        import_content = template_path.read_bytes()
-        self.env.flush_all()
-
-        def import_materials(idempotency_key):
-            result = ApiDataImportHandler(
-                env=MaterialCatalog.env,
-                su_env=self.env,
-                context={'allowed_company_ids': self.env.company.ids},
-                payload={'params': {
-                    'model': 'sc.material.catalog',
-                    'phase': 'execute',
-                    'file_name': template_path.name,
-                    'file_type': 'text/csv',
-                    'file': base64.b64encode(import_content).decode(),
-                    'fields': template_headers,
-                    'columns': template_headers,
-                    'has_headers': True,
-                    'idempotency_key': idempotency_key,
-                    'request_id': idempotency_key,
-                }},
-            ).handle()
-            self.assertTrue(result.get('ok'), result)
-            self.assertTrue(result['data']['valid'], result['data']['messages'])
-            self.assertEqual(result['data']['imported_count'], 23)
-            return result
-
-        imported = import_materials('import:v2:init-data-03-material-template-1')
-        self.assertEqual(len(imported['data']['ids']), 23)
-        imported_rows = MaterialCatalog.browse(imported['data']['ids'])
-        self.assertEqual(set(imported_rows.mapped('code')), {
-            row['code'] for row in template_rows
-        })
-        self.assertEqual(set(imported_rows.mapped('company_id')), {self.env.company})
-        self.assertFalse(any(imported_rows.mapped('planned_price')))
-        self.assertFalse(any(imported_rows.mapped('internal_price')))
-        self.assertFalse(any(imported_rows.mapped('project_id')))
-        for row in template_rows:
-            material = imported_rows.filtered(lambda item: item.code == row['code'])
-            self.assertEqual(material.name, row['name'])
-            self.assertEqual(material.spec_model, row['spec_model'])
-            self.assertEqual(material.uom_id, self.env.ref(row['uom_id/id']))
-            self.assertEqual(
-                material.category_id,
-                self.env.ref(row['category_id/id']),
-            )
-            self.assertTrue(material.product_id)
-            self.assertEqual(material.product_id.default_code, row['code'])
-            self.assertEqual(material.product_id.company_id, self.env.company)
-            self.assertEqual(material.product_id.categ_id, material.category_id)
-            self.assertEqual(material.product_id.uom_id, material.uom_id)
-            self.assertEqual(material.product_id.uom_po_id, material.uom_id)
-            self.assertEqual(material.product_id.qty_available, 0.0)
-            self.assertEqual(material.product_id.standard_price, 0.0)
-        replay = import_materials('import:v2:init-data-03-material-template-1')
-        self.assertTrue(replay['data']['idempotent_replay'])
-        self.assertEqual(MaterialCatalog.search_count([]), 23)
-        import_materials('import:v2:init-data-03-material-template-2')
-        self.assertEqual(MaterialCatalog.search_count([]), 46)
-        self.assertEqual(
-            len(MaterialCatalog.search([]).mapped('product_id')),
-            46,
-        )
-
-        cubic_meter = self.env.ref('uom.product_uom_cubic_meter')
-        ton = self.env.ref('uom.product_uom_ton')
-        kilogram = self.env.ref('uom.product_uom_kgm')
-        first_material = MaterialCatalog.create({
-            'code': 'TEST-MAT-C30',
-            'name': '预拌混凝土',
-            'category_id': categories['material_category_concrete'].id,
-            'company_id': self.env.company.id,
-            'spec_model': 'C30',
-            'uom_id': cubic_meter.id,
-        })
-        second_material = MaterialCatalog.create({
-            'code': 'TEST-MAT-C35',
-            'name': '预拌混凝土',
-            'category_id': categories['material_category_concrete'].id,
-            'company_id': self.env.company.id,
-            'spec_model': 'C35',
-            'uom_id': cubic_meter.id,
-        })
-        self.assertIn('C30', first_material.display_name)
-        self.assertIn('C35', second_material.display_name)
-        self.assertNotEqual(first_material.display_name, second_material.display_name)
-        self.assertNotEqual(first_material.product_id, second_material.product_id)
-        self.assertEqual(first_material.product_id.uom_id, cubic_meter)
-        self.assertEqual(first_material.product_id.uom_po_id, cubic_meter)
-        material_project = self.env['project.project'].sudo().create({
-            'name': 'Material plan unit propagation project',
-        })
-        material_plan = self.env['project.material.plan'].sudo().create({
-            'project_id': material_project.id,
-        })
-        material_line = self.env['project.material.plan.line'].sudo().create({
-            'plan_id': material_plan.id,
-            'material_catalog_id': first_material.id,
-            'quantity': 12.0,
-        })
-        self.assertEqual(material_line.material_catalog_id, first_material)
-        self.assertEqual(material_line.spec_model, 'C30')
-        self.assertEqual(material_line.product_id, first_material.product_id)
-        self.assertEqual(material_line.uom_id, cubic_meter)
-        rebar = MaterialCatalog.create({
-            'code': 'TEST-MAT-REBAR16',
-            'name': '热轧带肋钢筋',
-            'category_id': categories['material_category_steel'].id,
-            'company_id': self.env.company.id,
-            'spec_model': 'HRB400E Φ16',
-            'uom_id': ton.id,
-        })
-        material_line.write({
-            'material_catalog_id': rebar.id,
-            'spec': 'C30',
-            'uom_id': cubic_meter.id,
-        })
-        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
-        self.assertEqual(material_line.product_id, rebar.product_id)
-        self.assertEqual(material_line.uom_id, ton)
-        material_line.invalidate_recordset()
-        self.assertEqual(material_line.material_catalog_id, rebar)
-        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
-        self.assertEqual(material_line.uom_id, ton)
-        material_line.write({'quantity': 2.0})
-        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
-        self.assertEqual(material_line.uom_id, ton)
-        material_line.write({'spec': '企业自定义规格'})
-        self.assertEqual(material_line.spec_model, '企业自定义规格')
-        with self.assertRaises(ValidationError):
-            material_line.write({'uom_id': cubic_meter.id})
-
-        concrete_plan = self.env['project.material.plan'].sudo().create({
-            'project_id': material_project.id,
-            'line_ids': [(0, 0, {
-                'material_catalog_id': first_material.id,
-                'quantity': 12.0,
-            })],
-        })
-        concrete_line = concrete_plan.line_ids
-        self.assertEqual(concrete_line.product_id, first_material.product_id)
-        self.assertEqual(concrete_line.uom_id, cubic_meter)
-        purchase_request = self.env['sc.material.purchase.request'].sudo().create(
-            concrete_plan._prepare_purchase_request_vals()
-        )
-        self.assertEqual(purchase_request.line_ids.qty, 12.0)
-        self.assertEqual(purchase_request.line_ids.product_id, first_material.product_id)
-        self.assertEqual(purchase_request.line_ids.product_uom_id, cubic_meter)
-
-        inbound = self.env['sc.material.inbound'].sudo().create({
-            'project_id': material_project.id,
-        })
-        inbound_line = self.env['sc.material.inbound.line'].sudo().create({
-            'inbound_id': inbound.id,
-            'material_catalog_id': rebar.id,
-            'product_uom_id': kilogram.id,
-            'qty': 2000.0,
-            'unit_price': 3.5,
-        })
-        self.assertEqual(inbound_line.product_id, rebar.product_id)
-        self.assertEqual(inbound_line.product_uom_id, kilogram)
-        self.assertAlmostEqual(
-            kilogram._compute_quantity(2000.0, rebar.product_id.uom_id),
-            2.0,
-        )
-        self.assertEqual(inbound_line.amount, 7000.0)
-
-        rebar20 = MaterialCatalog.create({
-            'code': 'TEST-MAT-REBAR20',
-            'name': '热轧带肋钢筋',
-            'category_id': categories['material_category_steel'].id,
-            'company_id': self.env.company.id,
-            'spec_model': 'HRB400E Φ20',
-            'uom_id': ton.id,
-        })
-        self.assertNotEqual(rebar.product_id, rebar20.product_id)
-        with self.assertRaises(ValidationError):
-            material_line.write({'product_id': rebar20.product_id.id})
-
-        rebar_kg = MaterialCatalog.create({
-            'code': 'TEST-MAT-REBAR16-KG',
-            'name': '热轧带肋钢筋',
-            'category_id': categories['material_category_steel'].id,
-            'company_id': self.env.company.id,
-            'spec_model': 'HRB400E Φ16 采购吨',
-            'uom_id': kilogram.id,
-            'uom_po_id': ton.id,
-        })
-        self.assertEqual(rebar_kg.product_id.uom_id, kilogram)
-        self.assertEqual(rebar_kg.product_id.uom_po_id, ton)
-
-        locked_plan = self.env['project.material.plan'].sudo().create({
-            'project_id': material_project.id,
-            'state': 'approved',
-            'line_ids': [(0, 0, {
-                'material_catalog_id': rebar20.id,
-                'quantity': 1.0,
-            })],
-        })
-        with self.assertRaises(UserError):
-            locked_plan.line_ids.write({'product_id': rebar.product_id.id})
-
-        supplier = self.env['res.partner'].sudo().create({
-            'name': 'Material UOM supplier',
-            'supplier_rank': 1,
-        })
-        purchase_order = self.env['purchase.order'].sudo().create({
-            'partner_id': supplier.id,
-            'project_id': material_project.id,
-            'order_line': [(0, 0, {
-                'product_id': rebar.product_id.id,
-                'name': rebar.product_id.display_name,
-                'product_qty': 2.0,
-                'product_uom': ton.id,
-                'price_unit': 3567.89,
-                'date_planned': fields.Datetime.now(),
-            })],
-        })
-        acceptance = self.env['sc.material.acceptance'].sudo().create({
-            'project_id': material_project.id,
-            'supplier_id': supplier.id,
-            'purchase_order_id': purchase_order.id,
-            'line_ids': [(0, 0, {
-                'purchase_order_line_id': purchase_order.order_line.id,
-                'material_catalog_id': rebar.id,
-                'received_qty': 2000.0,
-                'accepted_qty': 2000.0,
-                'product_uom_id': kilogram.id,
-                'result': 'accepted',
-            })],
-        })
-        converted_inbound = self.env['sc.material.inbound'].sudo().create({
-            'project_id': material_project.id,
-            'supplier_id': supplier.id,
-            'acceptance_id': acceptance.id,
-        })
-        converted_inbound.action_load_acceptance_lines()
-        converted_line = converted_inbound.line_ids
-        self.assertEqual(converted_line.product_id, rebar.product_id)
-        self.assertEqual(converted_line.product_uom_id, kilogram)
-        self.assertEqual(converted_line.qty, 2000.0)
-        self.assertAlmostEqual(converted_line.unit_price, 3.56789, places=5)
-        self.assertAlmostEqual(converted_line.amount, 7135.78)
-
-        source_line = self.env['sc.material.inbound.line'].sudo().create({
-            'inbound_id': inbound.id,
-            'material_catalog_id': rebar.id,
-            'qty': 1.0,
-            'unit_price': 3567.89,
-        })
-        load_inbound = self.env['sc.material.inbound'].sudo().create({
-            'project_id': material_project.id,
-            'supplier_id': supplier.id,
-            'line_ids': [(0, 0, {
-                'material_catalog_id': rebar.id,
-                'product_uom_id': ton.id,
-                'qty': 1.0,
-                'unit_price': 3567.89,
-            })],
-        })
-        loaded_return = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': load_inbound.id,
-            'supplier_id': supplier.id,
-        })
-        loaded_return.action_load_inbound_lines()
-        loaded_line = loaded_return.line_ids
-        self.assertTrue(loaded_line.price_auto_generated)
-        self.assertAlmostEqual(loaded_line.unit_price, 3567.89, places=5)
-        loaded_line.write({'unit_price': loaded_line.unit_price})
-        loaded_line.invalidate_recordset()
-        self.assertTrue(loaded_line.price_auto_generated)
-        loaded_line.write({
-            'product_uom_id': kilogram.id,
-            'qty': 501.0,
-            'unit_price': 3567.89,
-        })
-        loaded_line.invalidate_recordset()
-        self.assertTrue(loaded_line.price_auto_generated)
-        self.assertAlmostEqual(loaded_line.unit_price, 3.56789, places=5)
-        self.assertAlmostEqual(loaded_line.amount, 1787.51)
-
-        first_return = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': inbound.id,
-            'supplier_id': supplier.id,
-            'line_ids': [(0, 0, {
-                'source_inbound_line_id': source_line.id,
-                'material_catalog_id': rebar.id,
-                'product_uom_id': kilogram.id,
-                'qty': 501.0,
-            })],
-        })
-        first_return_line = first_return.line_ids
-        self.assertAlmostEqual(first_return_line.unit_price, 3.56789, places=5)
-        self.assertAlmostEqual(first_return_line.amount, 1787.51)
-        self.assertTrue(first_return_line.price_auto_generated)
-        first_return.state = 'returned'
-        second_return = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': inbound.id,
-            'supplier_id': supplier.id,
-            'line_ids': [(0, 0, {
-                'source_inbound_line_id': source_line.id,
-                'material_catalog_id': rebar.id,
-                'product_uom_id': kilogram.id,
-                'qty': 499.0,
-                'unit_price': 3.56789,
-            })],
-        })
-        second_return._check_returnable_quantities()
-        excessive_return = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': inbound.id,
-            'supplier_id': supplier.id,
-            'line_ids': [(0, 0, {
-                'source_inbound_line_id': source_line.id,
-                'material_catalog_id': rebar.id,
-                'product_uom_id': ton.id,
-                'qty': 3.0,
-                'unit_price': 3500.0,
-            })],
-        })
-        with self.assertRaises(ValidationError):
-            excessive_return._check_returnable_quantities()
-        grouped_return = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': inbound.id,
-            'supplier_id': supplier.id,
-            'line_ids': [
-                (0, 0, {
-                    'source_inbound_line_id': source_line.id,
-                    'material_catalog_id': rebar.id,
-                    'product_uom_id': kilogram.id,
-                    'qty': 1200.0,
-                    'unit_price': 3.56789,
-                }),
-                (0, 0, {
-                    'source_inbound_line_id': source_line.id,
-                    'material_catalog_id': rebar.id,
-                    'product_uom_id': kilogram.id,
-                    'qty': 900.0,
-                    'unit_price': 3.56789,
-                }),
-            ],
-        })
-        with self.assertRaises(ValidationError):
-            grouped_return._check_returnable_quantities()
-
-        negotiated_return = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': inbound.id,
-            'supplier_id': supplier.id,
-            'line_ids': [(0, 0, {
-                'source_inbound_line_id': source_line.id,
-                'material_catalog_id': rebar.id,
-                'product_uom_id': kilogram.id,
-                'qty': 1.0,
-                'unit_price': 4.0,
-            })],
-        })
-        negotiated_line = negotiated_return.line_ids
-        self.assertFalse(negotiated_line.price_auto_generated)
-        negotiated_line.write({
-            'product_uom_id': ton.id,
-        })
-        self.assertAlmostEqual(negotiated_line.unit_price, 4000.0)
-        self.assertFalse(negotiated_line.price_auto_generated)
-
-        batch_source_line = self.env['sc.material.inbound.line'].sudo().create({
-            'inbound_id': inbound.id,
-            'material_catalog_id': rebar.id,
-            'product_uom_id': kilogram.id,
-            'qty': 1000.0,
-            'unit_price': 3.56789,
-        })
-        batch_return_a = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': inbound.id,
-            'supplier_id': supplier.id,
-            'line_ids': [(0, 0, {
-                'source_inbound_line_id': batch_source_line.id,
-                'material_catalog_id': rebar.id,
-                'product_uom_id': kilogram.id,
-                'qty': 600.0,
-            })],
-        })
-        batch_return_b = self.env['sc.material.supplier.return'].sudo().create({
-            'project_id': material_project.id,
-            'source_inbound_id': inbound.id,
-            'supplier_id': supplier.id,
-            'line_ids': [(0, 0, {
-                'source_inbound_line_id': batch_source_line.id,
-                'material_catalog_id': rebar.id,
-                'product_uom_id': kilogram.id,
-                'qty': 600.0,
-            })],
-        })
-        with self.assertRaises(ValidationError):
-            (batch_return_a | batch_return_b)._check_returnable_quantities()
-
-        business_company = self.env[
-            'sc.tenant.company.registration'
-        ]._create_non_customer_space(
-            tenant_key='material-uom-business-user',
-            purpose='test',
-            company_name='Material UOM business company',
-        ).company_id
-        business_user = self.env['res.users'].sudo().create({
-            'name': 'Material UOM business user',
-            'login': 'material_uom_business_user',
-            'email': 'material_uom_business_user@example.invalid',
-            'company_id': business_company.id,
-            'company_ids': [(6, 0, [business_company.id])],
-            'groups_id': [(6, 0, [
-                self.env.ref('base.group_user').id,
-                self.env.ref('project.group_project_user').id,
-                self.env.ref(
-                    'smart_core.group_smart_core_non_customer_data_user'
-                ).id,
-                self.env.ref(
-                    'smart_construction_core.group_sc_cap_material_user'
-                ).id,
-            ])],
-        })
-        business_material = MaterialCatalog.with_user(business_user).create({
-            'code': 'TEST-MAT-BUSINESS-CREATE',
-            'name': '企业材料首次登记',
-            'company_id': business_company.id,
-            'spec_model': 'BUSINESS-SPEC',
-            'uom_id': kilogram.id,
-        })
-        self.assertTrue(business_material.product_id)
-        self.assertEqual(
-            MaterialCatalog.with_user(business_user).browse(
-                business_material.id
-            ).product_id,
-            business_material.product_id,
-        )
-        self.assertEqual(business_material.product_id.uom_id, kilogram)
-        self.assertEqual(business_material.product_id.uom_po_id, kilogram)
-        forbidden_target = MaterialCatalog.sudo().create({
-            'code': 'TEST-MAT-BUSINESS-TARGET',
-            'name': '禁止绑定目标产品',
-            'company_id': business_company.id,
-            'uom_id': kilogram.id,
-        })
-        with self.assertRaises(UserError):
-            MaterialCatalog.with_user(business_user).create({
-                'code': 'TEST-MAT-BUSINESS-FORBIDDEN-BIND',
-                'name': '禁止绑定既有产品',
-                'company_id': business_company.id,
-                'uom_id': kilogram.id,
-                'product_id': forbidden_target.product_id.id,
-            })
-        with self.assertRaises(UserError):
-            business_material.with_user(business_user).write({
-                'product_id': False,
-            })
-        product_snapshot = business_material.product_id.read([
-            'name',
-            'default_code',
-            'categ_id',
-            'company_id',
-            'uom_id',
-            'uom_po_id',
-            'type',
-            'purchase_ok',
-            'sale_ok',
-            'active',
-        ])[0]
-        business_project = self.env['project.project'].sudo().create({
-            'name': 'Material UOM business project',
-            'company_id': business_company.id,
-        })
-        business_plan = self.env['project.material.plan'].with_user(
-            business_user
-        ).create({
-            'project_id': business_project.id,
-            'line_ids': [(0, 0, {
-                'material_catalog_id': business_material.id,
-                'quantity': 1.0,
-            })],
-        })
-        self.assertEqual(
-            business_plan.line_ids.product_id,
-            business_material.product_id,
-        )
-        self.assertEqual(
-            business_material.product_id.read(list(product_snapshot))[0],
-            product_snapshot,
-        )
-        with self.assertRaises(UserError):
-            business_material.with_user(business_user).write({
-                'product_id': forbidden_target.product_id.id,
-            })
-
-        Scenario = self.env['sc.product.scenario'].sudo().with_context(active_test=False)
         records = Scenario.search([])
-        self.assertTrue(records, 'installation produced no scenario facts')
+        self.assertTrue(records, "installation produced no scenario facts")
         surface = load_maintained_runtime_surface(self.env)
-        projected = {row['key']: row for row in surface['scenarios']}
-        self.assertEqual(set(projected), {record.code for record in records if record.entry_ids})
+        projected = {
+            row["key"]: row for row in surface["scenarios"]
+        }
+        self.assertEqual(
+            set(projected),
+            {record.code for record in records if record.entry_ids},
+        )
         for record in records.filtered(lambda rec: rec.entry_ids):
             row = projected[record.code]
-            self.assertEqual((row['name'], row['active'], row['sequence'], row.get('owner_center', ''), row.get('enablement_scope', '')),
-                             (record.name, record.active, record.sequence, record.owner_center or '', record.enablement_scope or ''))
-            expected = sorted((entry.menu_id.id, entry.intent, entry.sequence) for entry in record.entry_ids)
-            actual = sorted((entry['menu_id'], entry['intent'], entry['sequence']) for entry in row['bindings'])
-            self.assertEqual(actual, expected, record.code)
-        menus = self.env['ir.ui.menu'].sudo().with_context(**{'ir.ui.menu.full_list': True}).search([('sc_direct_platform_kind', '!=', False)])
-        self.assertTrue(menus, 'installation produced no direct-entry facts')
-        self.assertEqual(sorted((menu.id, menu.sc_direct_platform_kind) for menu in menus),
-                         sorted((row['menu_id'], row['kind']) for row in surface['direct_platform_pages']))
-
-        initialization_action = self.env.ref(
-            'smart_construction_core.action_sc_enterprise_initialization'
-        )
-        initialization_menu = self.env.ref(
-            'smart_construction_core.menu_sc_enterprise_initialization'
-        )
-        initialization_view = self.env.ref(
-            'smart_construction_core.view_sc_enterprise_initialization_form'
-        )
-        result = UiContractV2Handler(
-            self.env,
-            su_env=self.env['ir.model'].sudo().env,
-        ).handle({
-            'op': 'action_open',
-            'model': 'res.company',
-            'action_id': initialization_action.id,
-            'menu_id': initialization_menu.id,
-            'scene_key': (
-                'entry.smart_construction_core.'
-                'menu_sc_enterprise_initialization'
-            ),
-            'view_type': 'form',
-            'render_profile': 'readonly',
-            'client_type': 'web_pc',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(
-                WEB_CLIENT_CONTRACT_CAPABILITIES
-            ),
-            'delivery_profile': 'full',
-            'context': {'company_id': self.env.company.id},
-        })
-        result = (
-            result.to_legacy_dict()
-            if hasattr(result, 'to_legacy_dict')
-            else result
-        )
-        self.assertTrue(result.get('ok', True), result.get('error'))
-        action_rules = {
-            str(row.get('actionId') or ''): row
-            for row in result['data']['actionContract']['actionRuleList']
-            if str(row.get('intent') or '') == 'execute_button'
-        }
-        native_actions = [
-            button
-            for button in initialization_view.sudo()._get_combined_arch().iter(
-                'button'
-            )
-            if button.get('type') == 'action'
-        ]
-        self.assertTrue(native_actions)
-        initialization_target_contract_count = 0
-        for button in native_actions:
-            action_id = int(button.get('name') or 0)
-            self.assertGreater(action_id, 0, button.attrib)
-            rule = action_rules.get(f'action.id.{action_id}')
-            self.assertIsNotNone(
-                rule,
-                f'installed native action {action_id} is absent from Contract V2',
-            )
-            target = (
-                rule.get('target')
-                if isinstance(rule.get('target'), dict)
-                else {}
-            )
-            entry_target = (
-                target.get('entry_target')
-                if isinstance(target.get('entry_target'), dict)
-                else {}
-            )
-            self.assertEqual(rule.get('executionScope'), 'navigation', rule)
-            self.assertEqual(int(target.get('action_id') or 0), action_id, rule)
-            self.assertEqual(entry_target.get('type'), 'scene', rule)
-            self.assertTrue(
-                str(entry_target.get('scene_key') or '').strip(),
-                rule,
-            )
-            target_scene_key = str(entry_target['scene_key']).strip()
-            target_result = UiContractV2Handler(
-                self.env,
-                su_env=self.env['ir.model'].sudo().env,
-            ).handle({
-                'params': {
-                    'source_type': 'scene_contract',
-                    'scene_key': target_scene_key,
-                    'client_type': 'web_pc',
-                    'accepted_contract_versions': ['2.7.x'],
-                    'client_contract_capabilities': list(
-                        WEB_CLIENT_CONTRACT_CAPABILITIES
-                    ),
-                    'context': {'company_id': self.env.company.id},
-                },
-            })
-            target_result = (
-                target_result.to_legacy_dict()
-                if hasattr(target_result, 'to_legacy_dict')
-                else target_result
-            )
-            self.assertTrue(
-                target_result.get('ok', True),
-                {
-                    'source_action_id': action_id,
-                    'target_scene_key': target_scene_key,
-                    'error': target_result.get('error'),
-                },
-            )
-            target_contract = target_result['data']
             self.assertEqual(
-                target_contract['sceneEnvelope']['identity']['key'],
-                target_scene_key,
+                (
+                    row["name"],
+                    row["active"],
+                    row["sequence"],
+                    row.get("owner_center", ""),
+                    row.get("enablement_scope", ""),
+                ),
+                (
+                    record.name,
+                    record.active,
+                    record.sequence,
+                    record.owner_center or "",
+                    record.enablement_scope or "",
+                ),
             )
             self.assertEqual(
-                target_contract['sceneEnvelope']['nativeTarget']['actionId'],
-                action_id,
-            )
-            initialization_target_contract_count += 1
-        for rule in action_rules.values():
-            execution_scope = str(rule.get('executionScope') or '').strip()
-            self.assertIn(execution_scope, {'navigation', 'context'}, rule)
-            if execution_scope != 'context':
-                continue
-            button = (
-                rule.get('button')
-                if isinstance(rule.get('button'), dict)
-                else {}
-            )
-            self.assertEqual(button.get('type'), 'server_action', rule)
-            self.assertGreater(
-                int(button.get('server_action_id') or 0),
-                0,
-                rule,
+                sorted(
+                    (
+                        entry["menu_id"],
+                        entry["intent"],
+                        entry["sequence"],
+                    )
+                    for entry in row["bindings"]
+                ),
+                sorted(
+                    (entry.menu_id.id, entry.intent, entry.sequence)
+                    for entry in record.entry_ids
+                ),
+                record.code,
             )
 
-        wbs_commands = self._assert_installed_wbs_command_facts()
+        menus = self.env["ir.ui.menu"].sudo().with_context(
+            **{"ir.ui.menu.full_list": True}
+        ).search([("sc_direct_platform_kind", "!=", False)])
+        self.assertTrue(
+            menus, "installation produced no direct-entry facts"
+        )
+        self.assertEqual(
+            sorted(
+                (menu.id, menu.sc_direct_platform_kind) for menu in menus
+            ),
+            sorted(
+                (row["menu_id"], row["kind"])
+                for row in surface["direct_platform_pages"]
+            ),
+        )
 
-        record = self.env['sc.product.policy'].sudo().search([('product_key', '=', 'construction.standard')])
+        record = self.env["sc.product.policy"].sudo().search(
+            [("product_key", "=", "construction.standard")]
+        )
         self.assertEqual(len(record), 1)
         policy = record.to_runtime_dict()
-        from ..services.locked_menu_policy_contract import (
-            load_locked_menu_policy_contract,
-        )
-
         generated = load_locked_menu_policy_contract()["products"][
             "construction.standard"
         ]
@@ -1320,14 +329,6 @@ class TestScenarioDirectInitialization(TransactionCase):
             for group in policy["menu_groups"]
             for menu in group.get("menus") or []
         ]
-        self.assertEqual(
-            len({
-                str(menu.get("scene_key") or "").strip()
-                for menu in product_menus
-            }),
-            len(product_menus),
-        )
-        self.assertTrue(all(str(menu.get("scene_key") or "").strip() for menu in product_menus))
         actual_rows = {
             menu["menu_xmlid"]: {
                 "scene_key": menu.get("scene_key"),
@@ -1339,2768 +340,1219 @@ class TestScenarioDirectInitialization(TransactionCase):
         }
         self.assertEqual(actual_rows, generated_rows)
         self.assertEqual(
-            record.role_catalog,
-            load_locked_menu_policy_contract()["payload"]["role_catalog"],
+            len({
+                str(menu.get("scene_key") or "").strip()
+                for menu in product_menus
+            }),
+            len(product_menus),
         )
-        admission = self.env["sc.product.scenario"].validate_handling_admission()
+        self.assertTrue(
+            all(
+                str(menu.get("scene_key") or "").strip()
+                for menu in product_menus
+            )
+        )
+
+        generated_policy = load_locked_menu_policy_contract()["payload"]
+        self.assertEqual(record.role_catalog, generated_policy["role_catalog"])
+        self.assertEqual(policy["role_catalog"], record.role_catalog)
+        self.assertEqual(policy["role_surface"], record.role_surface)
+        admission = self.env[
+            "sc.product.scenario"
+        ].validate_handling_admission()
         self.assertEqual(admission["status"], "ok")
-        self.assertEqual(admission["product_entry_count"], len(product_menus))
-        from ..services.handling_capability_catalog import handling_capability_catalog
+        self.assertEqual(
+            admission["product_entry_count"], len(product_menus)
+        )
         handling_rows = handling_capability_catalog(self.env)
         self.assertTrue(handling_rows)
-        self.assertTrue(all(row["industry_capabilities"] for row in handling_rows))
-        self.assertTrue(all(row["entry_scene_keys"] for row in handling_rows))
+        self.assertTrue(
+            all(row["industry_capabilities"] for row in handling_rows)
+        )
+        self.assertTrue(
+            all(row["entry_scene_keys"] for row in handling_rows)
+        )
 
-        # Upgrade reconciliation: maintained scenario composition is XML-owned
-        # and must converge an existing database, including removal of stale
-        # entries left by an older product surface.
-        seed_path = Path(__file__).resolve().parents[1] / 'data' / 'product_scenario_seed.xml'
-        seed_root = ElementTree.parse(seed_path).getroot()
-        surface = None
-        for function in seed_root.iter('function'):
-            if function.get('model') == 'sc.product.scenario' and function.get('name') == 'import_scenario_product_surface':
-                value = function.find('value')
-                self.assertIsNotNone(value)
-                surface = ast.literal_eval(value.get('eval'))
-                break
-        self.assertIsNotNone(surface)
-        accounting_surface = next(
-            row for row in surface['scenarios'] if row['key'] == 'accounting.foundation'
-        )
-        accounting_scenario = self.env['sc.product.scenario'].sudo().search([
-            ('code', '=', 'accounting.foundation'),
+        snapshot = self.env["sc.edition.release.snapshot"].sudo().search([
+            ("product_key", "=", "construction.standard"),
+            ("state", "=", "released"),
+            ("is_active", "=", True),
+            ("active", "=", True),
         ], limit=1)
-        self.assertTrue(accounting_scenario)
-        declared_menus = {
-            self.env.ref(binding['menu_key']).id
-            for binding in accounting_surface['bindings']
-        }
-        stale_menu = self.env.ref(
-            'smart_construction_core.menu_sc_project_project'
-        )
-        self.env['sc.product.scenario.entry'].sudo().create({
-            'scenario_id': accounting_scenario.id,
-            'menu_id': stale_menu.id,
-            'intent': 'view',
-            'sequence': 99,
-        })
-        reconciled = accounting_scenario.import_scenario_product_surface(surface)
-        self.assertGreaterEqual(reconciled['removed_entries'], 1)
-        self.assertEqual(
-            set(accounting_scenario.entry_ids.mapped('menu_id').ids),
-            declared_menus,
-        )
-        self.assertEqual(policy['role_catalog'], record.role_catalog)
-        self.assertEqual(policy['role_surface'], record.role_surface)
-        def menu_facts(groups):
-            return sorted((
-                group.get('center_key'), group.get('group_label'), group.get('sequence'),
-                group.get('navigation_placement'), group.get('native_menu_xmlid'),
-                sorted((menu.get('menu_xmlid'), menu.get('release_state'), menu.get('enabled'))
-                       for menu in group.get('menus', [])),
-            ) for group in groups)
-        self.assertEqual(menu_facts(policy['menu_groups']), menu_facts(record.menu_groups))
-        snapshot = self.env['sc.edition.release.snapshot'].sudo().search([
-            ('product_key', '=', 'construction.standard'), ('state', '=', 'released'),
-            ('is_active', '=', True), ('active', '=', True)], limit=1)
         if snapshot:
             published = load_published_runtime_surface(self.env)
-            self.assertEqual(published['scenarios'], snapshot.snapshot_json['policy']['business_scene_composition']['scenarios'])
-        catalog = policy['role_catalog']
-        roles = sorted(catalog['default_roles'], key=lambda row: (row.get('precedence') or 0, row['role_code']))
+            self.assertEqual(
+                published["scenarios"],
+                snapshot.snapshot_json["policy"][
+                    "business_scene_composition"
+                ]["scenarios"],
+            )
+
+        catalog = policy["role_catalog"]
+        roles = sorted(
+            catalog["default_roles"],
+            key=lambda row: (
+                row.get("precedence") or 0,
+                row["role_code"],
+            ),
+        )
         actual_catalog = load_role_catalog_contract(self.env)
-        self.assertEqual(actual_catalog['status'], 'ok')
-        self.assertEqual(actual_catalog['role_groups_explicit'], {row['role_code']: tuple(row['group_xmlids']) for row in roles})
-        self.assertEqual(actual_catalog['role_precedence'], tuple(row['role_code'] for row in roles if row['role_code'] not in catalog.get('capability_role_codes', [])))
-        expected_landings = {key: row['landing_scene_candidates'] for key, row in policy['role_surface']['roles'].items()}
-        self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
-        self._assert_installed_collection_favorite_contract()
-        self._assert_installed_relation_origin_contract()
-        # The intake probe publishes a temporary snapshot even on a leaf install.
-        with self.env.cr.savepoint() as intake_fixture:
-            self._assert_installed_project_intake_scene()
-            intake_fixture.rollback()
-        self._assert_installed_tax_quick_create_contract()
-        self._assert_attachment_upload_parent_receipt()
-        self._assert_authorized_related_field_projections()
-        self._assert_payment_funding_advisory_projection()
-        self._assert_form_onchange_authorization()
-        account_chart_cascade = self._assert_account_chart_acceptance_identity()
-        business_company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
-            tenant_key="business-workflow-feedback", purpose="test", company_name="Business workflow test",
-        ).company_id
-        self._assert_project_manager_payment_form_authority(business_company)
-        self._assert_supplier_uses_native_payable_default(business_company)
-        self._assert_practice_configuration_contracts()
-        self._assert_role_authority_and_user_import_boundaries()
-        payment_method_projection = self._assert_payment_execution_without_method_does_not_block_submit()
-        print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
-            'database': self.env.cr.dbname, 'scenarios': len(projected),
-            'native_analysis_scope': analysis,
-            'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
-            'direct_menus': len(menus), 'roles': len(roles),
-            'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
-            'initialization_target_contracts': initialization_target_contract_count,
-            'wbs_commands': wbs_commands,
-            'contract_tax_quick_create': 'matched',
-            'attachment_upload_parent_receipt': 'matched',
-            'attachment_delete_parent_receipt': 'matched',
-            'attachment_timeline_paging': 'matched',
-            'zero_decimal_monetary_descriptor': 'matched',
-            'authorized_related_field_projections': 'matched',
-            'payment_funding_advisory_projection': 'matched',
-            'form_onchange_authorization': 'matched',
-            'practice_configuration_contracts': 'matched',
-            'standard_approval_defaults': 'matched',
-            'account_chart_acceptance_identity': 'matched',
-            'account_chart_cascade': account_chart_cascade,
-            'project_manager_payment_form_authority': 'matched',
-            'supplier_native_payable_default': 'matched',
-            'payment_execution_without_method': payment_method_projection,
-            'relation_search_controls': 'matched',
-            'relation_delivery_boundaries': 'matched',
-            'mobile_row_entry_delivery': 'matched',
-            'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
-        }, sort_keys=True))
-
-    def _assert_standard_approval_initialization_facts(self):
-        source = (
-            Path(__file__).resolve().parents[1]
-            / 'data'
-            / 'approval_policy_seed.xml'
+        self.assertEqual(actual_catalog["status"], "ok")
+        self.assertEqual(
+            actual_catalog["role_groups_explicit"],
+            {
+                row["role_code"]: tuple(row["group_xmlids"])
+                for row in roles
+            },
         )
-        root = ElementTree.parse(source).getroot()
-
-        def field(node, name):
-            child = node.find("field[@name='%s']" % name)
-            return (child.text or '').strip() if child is not None else ''
-
-        policy_nodes = [
-            node for node in root.findall('.//record')
-            if node.get('model') == 'sc.approval.policy'
-        ]
-        step_nodes = [
-            node for node in root.findall('.//record')
-            if node.get('model') == 'sc.approval.step'
-        ]
-        self.assertEqual(len(policy_nodes), 15)
-        self.assertEqual(len(step_nodes), 15)
-
-        Policy = self.env['sc.approval.policy'].sudo()
-        policies = Policy.browse()
-        for node in policy_nodes:
-            policy = self.env.ref(
-                'smart_construction_core.%s' % node.get('id')
-            ).sudo()
-            policies |= policy
-            self.assertEqual(Policy.search_count([('code', '=', field(node, 'code'))]), 1)
-            self.assertTrue(policy.active)
-            self.assertFalse(policy.approval_required)
-            self.assertEqual(policy.mode, 'none')
-            self.assertEqual(len(policy.step_ids), 1)
-            self.assertNotIn(
-                'user_visible_approval_template',
-                policy.note or '',
-            )
-        self.assertEqual(len(policies), len(policy_nodes))
-
-        expected_step_xmlids = {
-            'smart_construction_core.%s' % node.get('id')
-            for node in step_nodes
+        self.assertEqual(
+            actual_catalog["role_precedence"],
+            tuple(
+                row["role_code"]
+                for row in roles
+                if row["role_code"]
+                not in catalog.get("capability_role_codes", [])
+            ),
+        )
+        expected_landings = {
+            key: row["landing_scene_candidates"]
+            for key, row in policy["role_surface"]["roles"].items()
         }
-        steps = policies.mapped('step_ids')
-        self.assertEqual(len(steps), len(step_nodes))
         self.assertEqual(
-            set(steps.get_external_id().values()),
-            expected_step_xmlids,
+            load_role_surface_contract(self.env)["roles"],
+            expected_landings,
         )
+        enterprise_initialization_checks = (
+            self._assert_enterprise_initialization_convergence()
+        )
+        self._assert_payment_amount_permission_safety()
 
-        target_models = sorted(set(policies.mapped('target_model')))
-        for target_model in target_models:
-            self.assertFalse(
-                Policy.is_approval_required(
-                    target_model,
-                    company=self.env.company,
-                ),
-                target_model,
+        print(
+            "CONFIG_FACT_ALIGNMENT="
+            + json.dumps(
+                {
+                    "database": self.env.cr.dbname,
+                    "installed_module": module.name,
+                    "scenarios": len(projected),
+                    "scenario_entries": sum(
+                        len(row["bindings"])
+                        for row in projected.values()
+                    ),
+                    "direct_menus": len(menus),
+                    "roles": len(roles),
+                    "centers": len(record.menu_groups),
+                    "published_snapshot_checked": bool(snapshot),
+                    "enterprise_initialization_checks": (
+                        enterprise_initialization_checks
+                    ),
+                    "native_analysis_scope": analysis,
+                    "result": "matched",
+                    "scope_sha256": scope_sha256,
+                    "obligations": [
+                        "database_installation",
+                        "installed_facts_to_generated_contract",
+                    ],
+                },
+                sort_keys=True,
             )
-        definitions = self.env['tier.definition'].sudo().with_context(
-            active_test=False
-        ).search([('model', 'in', target_models)])
-        linked_definitions = steps.mapped('tier_definition_id')
-        self.assertEqual(len(definitions), len(steps))
-        self.assertFalse(set(definitions.ids) - set(linked_definitions.ids))
-        self.assertFalse(set(linked_definitions.ids) - set(definitions.ids))
-        self.assertEqual(len(linked_definitions), len(steps))
-        self.assertFalse(definitions.filtered('active'))
-        self.assertEqual(
-            self.env['tier.review'].sudo().search_count([]),
-            0,
         )
 
-        scope_source = (
-            Path(__file__).resolve().parents[1]
-            / 'data'
-            / 'approval_scope_seed.xml'
+    def _assert_enterprise_initialization_convergence(self):
+        from ..services.enterprise_initialization_diagnosis import (
+            enterprise_initialization_catalog,
+            evaluate_enterprise_initialization_domain,
         )
-        scope_root = ElementTree.parse(scope_source).getroot()
-        scope_nodes = [
-            node for node in scope_root.findall('.//record')
-            if node.get('model') == 'sc.approval.scope'
+
+        company = self.env.company
+        diagnosis_model = self.env[
+            "sc.enterprise.initialization.diagnosis"
         ]
-        self.assertEqual(len(scope_nodes), 17)
-        for node in scope_nodes:
-            scope = self.env.ref(
-                'smart_construction_core.%s' % node.get('id')
-            ).sudo()
-            self.assertEqual(scope.name, field(node, 'name'))
-
-        approval_class = type(Policy)
-        self.assertFalse(hasattr(approval_class, 'USER_VISIBLE_APPROVAL_TEMPLATES'))
-        self.assertFalse(hasattr(approval_class, 'USER_VISIBLE_TEMPLATE_MARKER'))
-        self.assertFalse(
-            hasattr(approval_class, 'apply_user_visible_approval_templates')
+        from odoo.addons.smart_construction_scene.models import (
+            enterprise_initialization_diagnosis as scene_diagnosis_module,
+        )
+        from odoo.addons.smart_core.core import (
+            native_handling_entry_catalog,
         )
 
-        payment_policy = policies.filtered(
-            lambda policy: policy.code == 'payment_request_approval'
+        with patch.object(
+            native_handling_entry_catalog,
+            "project_native_handling_catalog",
+            wraps=native_handling_entry_catalog.project_native_handling_catalog,
+        ) as project_native, patch.object(
+            scene_diagnosis_module,
+            "load_maintained_runtime_surface",
+            wraps=scene_diagnosis_module.load_maintained_runtime_surface,
+        ) as delivery_scope_read:
+            catalog = enterprise_initialization_catalog(
+                self.env,
+                company,
+            )
+        self.assertEqual(project_native.call_count, 1)
+        self.assertEqual(delivery_scope_read.call_count, 1)
+        self.assertIsNone(
+            scene_diagnosis_module._initialization_request_cache(),
         )
-        self.assertEqual(len(payment_policy), 1)
-        with self.env.cr.savepoint() as maintenance_fixture:
-            from odoo.tools.safe_eval import safe_eval
-
-            maintained_step = payment_policy.step_ids
-            maintained_definition_id = maintained_step.tier_definition_id.id
-            self.assertFalse(maintained_step.tier_definition_id.active)
-
-            payment_policy.write({
-                'approval_required': True,
-                'mode': 'single',
-            })
-            self.assertEqual(
-                maintained_step.tier_definition_id.id,
-                maintained_definition_id,
-            )
-            self.assertTrue(maintained_step.tier_definition_id.active)
-            self.assertFalse(maintained_step.tier_definition_id.approve_sequence)
-
-            payment_policy.write({'mode': 'linear'})
-            maintained_step.write({
-                'name': '企业财务复核',
-                'sequence': 25,
-                'amount_min': 1000.0,
-            })
-            before_sync = maintained_step.read([
-                'id',
-                'name',
-                'sequence',
-                'approve_group_id',
-                'amount_min',
-                'tier_definition_id',
-            ])
-            payment_policy.sync_tier_definitions()
-            payment_policy.sync_tier_definitions()
-            self.assertEqual(
-                maintained_step.read([
-                    'id',
-                    'name',
-                    'sequence',
-                    'approve_group_id',
-                    'amount_min',
-                    'tier_definition_id',
-                ]),
-                before_sync,
-            )
-            self.assertEqual(
-                maintained_step.tier_definition_id.id,
-                maintained_definition_id,
-            )
-            self.assertTrue(maintained_step.tier_definition_id.active)
+        self.assertEqual(
+            catalog["contract_version"],
+            "enterprise_initialization.v1",
+        )
+        self.assertEqual(
+            [row["domain_id"] for row in catalog["domains"][:2]],
+            ["D-01", "D-12"],
+            "business scope must be the second onboarding domain",
+        )
+        self.assertEqual(
+            catalog["blocking_issue_count"],
+            sum(len([
+                issue
+                for issue in row["issues"]
+                if issue["blocking"]
+            ]) for row in catalog["domains"]),
+        )
+        self.assertEqual(
+            catalog["start_ready"],
+            catalog["blocking_issue_count"] == 0,
+        )
+        self.assertTrue(catalog["presentation"]["title"].strip())
+        self.assertTrue(
+            catalog["presentation"]["start"]["label"],
+        )
+        for domain in catalog["domains"]:
+            facts = {
+                fact["fact_id"]: fact
+                for fact in domain["facts"]
+            }
+            self.assertTrue(domain["summary"])
             self.assertTrue(
-                maintained_step.tier_definition_id.approve_sequence
+                domain["primary_action"] is None
+                or isinstance(domain["primary_action"], dict),
             )
-            self.assertEqual(
-                safe_eval(
-                    maintained_step.tier_definition_id.definition_domain
+            for issue in domain["issues"]:
+                self.assertEqual(
+                    issue["blocking"],
+                    facts[issue["fact_id"]]["required_for_start"],
+                    "initialization blocking must come from the diagnosed fact",
+                )
+                self.assertEqual(
+                    issue["blocking_reason"],
+                    facts[issue["fact_id"]]["blocking_reason"],
+                )
+            for fact in facts.values():
+                if fact["required_for_start"]:
+                    self.assertTrue(
+                        fact["blocking_reason"].strip(),
+                        fact["fact_id"],
+                    )
+                else:
+                    self.assertFalse(fact["blocking_reason"])
+        catalog_facts = {
+            fact["fact_id"]: fact
+            for domain in catalog["domains"]
+            for fact in domain["facts"]
+        }
+        for optional_fact in (
+            "jobs",
+            "payment_terms",
+            "material_catalog",
+            "existing_projects",
+            "project_member_scopes",
+        ):
+            if optional_fact in catalog_facts:
+                self.assertFalse(
+                    catalog_facts[optional_fact]["required_for_start"],
+                    optional_fact,
+                )
+        business_scope = next(
+            domain
+            for domain in catalog["domains"]
+            if domain["domain_id"] == "D-12"
+        )
+        if "sc.scene.company.enablement" in self.env:
+            scope_targets = [
+                action["target"]["entry_target"]
+                for issue in business_scope["issues"]
+                for action in issue["actions"]
+                if action.get("target", {}).get("entry_target")
+                and action["target"]["entry_target"].get("type")
+                == "admin_surface"
+            ]
+            for entry_target in scope_targets:
+                self.assertTrue(
+                    entry_target["route"].startswith("/"),
+                )
+        self.assertEqual(
+            self.env.ref("base.main_company").currency_id,
+            self.env.ref("base.CNY"),
+        )
+        for xmlid in (
+            "project.project_project_stage_0",
+            "project.project_project_stage_1",
+            "project.project_project_stage_2",
+            "project.project_project_stage_3",
+        ):
+            stage = self.env.ref(xmlid, raise_if_not_found=False)
+            if stage:
+                self.assertFalse(
+                    stage.active,
+                    "%s must be archived on a clean standard installation" % xmlid,
+                )
+        for xmlid in (
+            "smart_construction_core.project_stage_planning",
+            "smart_construction_core.project_stage_running",
+            "smart_construction_core.project_stage_paused",
+            "smart_construction_core.project_stage_closed",
+            "smart_construction_core.project_stage_closing",
+            "smart_construction_core.project_stage_warranty",
+            "smart_construction_core.project_stage_archived",
+        ):
+            self.assertTrue(self.env.ref(xmlid).active)
+
+        def facts(result):
+            return {
+                row["fact_id"]: row
+                for row in result["facts"]
+            }
+
+        with patch.object(
+            type(diagnosis_model),
+            "_company_business_scope",
+            return_value={"scene_keys": (), "models": ()},
+        ):
+            cost_disabled = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-08",
+                company,
+                allowed=True,
+            )
+        self.assertEqual(cost_disabled["status"], "not_applicable")
+        self.assertEqual(cost_disabled["actions"], [])
+
+        personnel_fixture = self.env.cr.savepoint()
+        try:
+            employee_company = self.env["res.company"].sudo().create({
+                "name": "INIT-DATA-05 人员归属公司",
+                "currency_id": company.currency_id.id,
+                "country_id": (
+                    company.country_id.id
+                    or self.env.ref("base.cn").id
                 ),
-                [('amount', '>=', 1000.0)],
-            )
-
-            payment_policy.write({'approval_required': False})
-            self.assertEqual(payment_policy.mode, 'none')
-            self.assertFalse(maintained_step.tier_definition_id.active)
-
-            payment_policy.write({
-                'approval_required': True,
-                'mode': 'linear',
             })
-            self.assertEqual(
-                maintained_step.tier_definition_id.id,
-                maintained_definition_id,
+            employee_user = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "INIT-DATA-05 内部用户",
+                "login": "init.data.05c.internal.user",
+                "company_id": employee_company.id,
+                "company_ids": [(6, 0, employee_company.ids)],
+                "groups_id": [(6, 0, [
+                    self.env.ref("base.group_user").id,
+                ])],
+            })
+            employee = self.env["hr.employee"].sudo().create({
+                "name": employee_user.name,
+                "company_id": employee_company.id,
+                "user_id": employee_user.id,
+            })
+            employee.write({
+                "department_id": False,
+                "job_id": False,
+            })
+            personnel_before = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-04",
+                employee_company,
+                allowed=True,
             )
-            self.assertTrue(maintained_step.tier_definition_id.active)
-            self.assertTrue(
-                maintained_step.tier_definition_id.approve_sequence
+            before_count = facts(personnel_before)[
+                "employee_org_position"
+            ]["observed"]
+            department = self.env["hr.department"].sudo().create({
+                "name": "企业初始化结论核对部门",
+                "company_id": employee_company.id,
+            })
+            job = self.env["hr.job"].sudo().create({
+                "name": "企业初始化结论核对岗位",
+                "company_id": employee_company.id,
+                "department_id": department.id,
+            })
+            employee.write({
+                "department_id": department.id,
+                "job_id": job.id,
+            })
+            personnel_after = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-04",
+                employee_company,
+                allowed=True,
             )
             self.assertEqual(
-                safe_eval(
-                    maintained_step.tier_definition_id.definition_domain
+                facts(personnel_after)["employee_org_position"][
+                    "observed"
+                ],
+                before_count + 1,
+            )
+            blank_company = self.env["res.company"].sudo().create({
+                "name": "INIT-DATA-05 无关联员工公司",
+                "currency_id": company.currency_id.id,
+                "country_id": (
+                    company.country_id.id
+                    or self.env.ref("base.cn").id
                 ),
-                [('amount', '>=', 1000.0)],
+            })
+            blank_personnel = evaluate_enterprise_initialization_domain(
+                self.env,
+                "D-04",
+                blank_company,
+                allowed=True,
             )
             self.assertEqual(
-                maintained_step.read([
-                    'id',
-                    'name',
-                    'sequence',
-                    'approve_group_id',
-                    'amount_min',
-                    'tier_definition_id',
-                ]),
-                before_sync,
+                facts(blank_personnel)["employee_org_position"]["state"],
+                "not_applicable",
             )
+        finally:
+            personnel_fixture.rollback()
+            self.env.invalidate_all()
 
-            payment_policy.write({'approval_required': False})
-            maintained_step.with_context(skip_delete_guard=True).unlink()
-            payment_policy.sync_tier_definitions()
-            self.assertFalse(payment_policy.step_ids)
-            maintenance_fixture.rollback()
-        payment_policy.invalidate_recordset()
-        self.assertEqual(len(payment_policy.step_ids), 1)
-
-    def _assert_default_disabled_submission_flows(self):
-        flow_savepoint = self.env.cr.savepoint()
-        company = self.env[
-            'sc.tenant.company.registration'
-        ].sudo()._create_non_customer_space(
-            tenant_key='approval-default-disabled-flows',
-            purpose='test',
-            company_name='Approval default disabled flows',
-        ).company_id
-        base_group = self.env.ref('base.group_user')
-        native_project_group = self.env.ref('project.group_project_user')
-        non_customer_data_group = self.env.ref(
-            'smart_core.group_smart_core_non_customer_data_user'
-        )
-        material_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_material_user'
-        )
-        finance_user_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_finance_user'
-        )
-        funding_read_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_project_funding_read'
-        )
-        Users = self.env['res.users'].sudo().with_context(
-            no_reset_password=True
-        )
-        material_actor = Users.create({
-            'name': 'Approval default material actor',
-            'login': 'approval.default.material.actor',
-            'company_id': company.id,
-            'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, (
-                base_group
-                | native_project_group
-                | non_customer_data_group
-                | material_group
-            ).ids)],
-        })
-        payment_actor = Users.create({
-            'name': 'Approval default payment actor',
-            'login': 'approval.default.payment.actor',
-            'company_id': company.id,
-            'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, (
-                base_group
-                | non_customer_data_group
-                | finance_user_group
-                | funding_read_group
-            ).ids)],
-        })
-
-        with self.env.cr.savepoint() as submission_fixture:
-            approval_policy = self.env['sc.approval.policy'].sudo()
-            material_policy = self.env.ref(
-                'smart_construction_core.approval_policy_material_plan'
-            ).sudo()
-            payment_policy = self.env.ref(
-                'smart_construction_core.approval_policy_payment_request'
-            ).sudo()
-            original_material_company = material_policy.company_id
-            original_payment_company = payment_policy.company_id
-            material_policy.write({'company_id': company.id})
-            payment_policy.write({'company_id': company.id})
-
-            for model_name, policy, step_xmlid, scope_key in (
-                (
-                    'project.material.plan',
-                    material_policy,
-                    'smart_construction_core.approval_step_material_plan_10',
-                    'material_manager',
+        project_fixture = self.env.cr.savepoint()
+        try:
+            Project = self.env["project.project"].sudo()
+            Stage = self.env["project.project.stage"].sudo()
+            Requirement = self.env[
+                "sc.project.stage.requirement.item"
+            ].sudo()
+            MemberAssignment = self.env[
+                "sc.project.member.assignment"
+            ].sudo()
+            project_scope = {
+                "scene_keys": ("project.initiation",),
+                "models": ("project.project",),
+            }
+            with patch.object(
+                type(diagnosis_model),
+                "_company_business_scope",
+                return_value={"scene_keys": (), "models": ()},
+            ), patch.object(
+                type(Project),
+                "search",
+                side_effect=AssertionError(
+                    "D-11 must not query projects when disabled"
                 ),
-                (
-                    'payment.request',
-                    payment_policy,
-                    'smart_construction_core.approval_step_payment_request_10',
-                    'finance_manager',
+            ), patch.object(
+                type(Stage),
+                "search",
+                side_effect=AssertionError(
+                    "D-11 must not query stages when disabled"
+                ),
+            ), patch.object(
+                type(MemberAssignment),
+                "search",
+                side_effect=AssertionError(
+                    "D-11 must not query member scopes when disabled"
                 ),
             ):
-                resolved = approval_policy.get_active_policy(
-                    model_name,
+                project_disabled = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+            self.assertEqual(
+                project_disabled["status"],
+                "not_applicable",
+            )
+
+            Project.with_context(active_test=False).search([
+                ("company_id", "=", company.id),
+            ]).write({"active": False})
+            Requirement.with_context(active_test=False).search([]).write({
+                "active": False,
+            })
+            Stage.with_context(active_test=False).search([]).write({
+                "active": True,
+            })
+            if not Stage.search([]):
+                Stage.create({"name": "企业初始化核对阶段"})
+            manager_group = self.env.ref(
+                "smart_construction_core.group_sc_cap_project_manager"
+            ).sudo()
+            actor = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "INIT-DATA-05 项目经理资格用户",
+                "login": "init.data.05c.project.manager",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, (
+                    self.env.ref("base.group_user")
+                    | manager_group
+                ).ids)],
+            })
+
+            with patch.object(
+                type(diagnosis_model),
+                "_company_business_scope",
+                return_value=project_scope,
+            ):
+                empty_project = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+                self.assertEqual(
+                    facts(empty_project)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "not_applicable",
+                )
+                project = Project.create({
+                    "name": "企业初始化成员范围核对项目",
+                    "company_id": company.id,
+                    "user_id": actor.id,
+                })
+                missing_scope = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+                self.assertEqual(
+                    facts(missing_scope)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "missing",
+                )
+                self.assertEqual(
+                    missing_scope["status"],
+                    "not_configured",
+                )
+                MemberAssignment.create({
+                    "project_id": project.id,
+                    "user_id": actor.id,
+                })
+                satisfied_scope = (
+                    evaluate_enterprise_initialization_domain(
+                        self.env,
+                        "D-11",
+                        company,
+                        allowed=True,
+                    )
+                )
+                self.assertEqual(
+                    facts(satisfied_scope)[
+                        "project_member_scopes"
+                    ]["state"],
+                    "satisfied",
+                )
+                self.assertEqual(
+                    satisfied_scope["status"],
+                    "ready",
+                )
+        finally:
+            project_fixture.rollback()
+            self.env.invalidate_all()
+
+        self.assertIn(
+            "sc.scene.company.enablement",
+            self.env,
+            "the sole product fact closure must execute with Scene installed",
+        )
+
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
+            ScenarioActivationCatalogGetHandler,
+            ScenarioCenterActivationSetHandler,
+        )
+        center_fixture = self.env.cr.savepoint()
+        try:
+            self.env["ir.config_parameter"].sudo().set_param(
+                "smart_core.platform_release_db",
+                self.env.cr.dbname,
+            )
+            from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+                EditionReleaseSnapshotService,
+            )
+            EditionReleaseSnapshotService(
+                self.env
+            ).freeze_release_surface(
+                product_key="construction.standard",
+                version="synthetic-initialization-fact-closure",
+                note="Rolled-back product fact closure",
+                replace_active=True,
+            )
+            initial_center_catalog = (
+                ScenarioActivationCatalogGetHandler(
+                    self.env
+                ).handle(params={
+                    "company_id": company.id,
+                })
+            )["data"]
+            self.assertFalse(
+                initial_center_catalog[
+                    "center_activation"
+                ]["selection_confirmed"],
+            )
+            default_center_keys = [
+                center["key"]
+                for center in initial_center_catalog[
+                    "business_centers"
+                ]
+                if center["configured_enabled"]
+            ]
+            self.assertTrue(default_center_keys)
+            confirmation = ScenarioCenterActivationSetHandler(
+                self.env
+            ).handle(params={
+                "company_id": company.id,
+                "center_keys": default_center_keys,
+            })
+            self.assertTrue(confirmation["ok"], confirmation)
+            confirmed_catalog = (
+                ScenarioActivationCatalogGetHandler(
+                    self.env
+                ).handle(params={
+                    "company_id": company.id,
+                })
+            )["data"]
+            self.assertTrue(
+                confirmed_catalog[
+                    "center_activation"
+                ]["selection_confirmed"],
+            )
+            self.assertTrue(
+                confirmation["data"]["readback"][
+                    "write_committed"
+                ],
+            )
+        finally:
+            center_fixture.rollback()
+            self.env.invalidate_all()
+
+        from unittest.mock import MagicMock
+        base_delivery_scope = diagnosis_model._company_delivery_scope(
+            company
+        )
+        selected_key = ""
+        selected_menu_id = 0
+        selected_action_id = 0
+        for location in base_delivery_scope["scoped_index"].values():
+            placements = diagnosis_model._locations(location)
+            menu_id = int(location.get("menu_id") or 0)
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                menu_id
+            ).exists()
+            action = menu.action if menu else False
+            action_id = int(getattr(action, "id", 0) or 0)
+            if not placements or not menu_id or not action_id:
+                continue
+            selected_key = str(
+                placements[0].get("scenario_key") or ""
+            )
+            selected_menu_id = menu_id
+            selected_action_id = action_id
+            if selected_key:
+                break
+        self.assertTrue(
+            selected_key and selected_menu_id and selected_action_id
+        )
+        assigned_user = self.env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "INIT-DATA personnel authorization",
+            "login": "init.data.personnel.authorization",
+            "company_id": company.id,
+            "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+            ])],
+        })
+        self.env["hr.employee"].sudo().create({
+            "name": "INIT-DATA covered employee",
+            "company_id": company.id,
+            "user_id": assigned_user.id,
+        })
+        role_only_user = self.env["res.users"].sudo().with_context(
+            no_reset_password=True
+        ).create({
+            "name": "INIT-DATA role without employee",
+            "login": "init.data.role.without.employee",
+            "company_id": company.id,
+            "company_ids": [(6, 0, company.ids)],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+            ])],
+        })
+        assignment_result = MagicMock()
+        assignment_result.mapped.return_value = assigned_user
+        restricted_scope = {
+            **base_delivery_scope,
+            "enabled_keys": {selected_key},
+            "selection_confirmed": True,
+        }
+        no_action_menu = self.env["ir.ui.menu"].sudo().create({
+            "name": "INIT-DATA actionless business entry",
+            "parent_id": self.env.ref(
+                "smart_construction_core.menu_sc_root"
+            ).id,
+            "sequence": 9999,
+        })
+        scope_with_alternative = {
+            **restricted_scope,
+            "scoped_index": {
+                **restricted_scope["scoped_index"],
+                "actionless:%s" % no_action_menu.id: {
+                    "menu_id": no_action_menu.id,
+                    "scenario_locations": [{
+                        "scenario_key": selected_key,
+                        "company_center_enabled": True,
+                        "company_menu_enabled": True,
+                    }],
+                },
+            },
+        }
+        valid_authority = {
+            "primary_actions": [{
+                "menu_id": selected_menu_id,
+                "action_id": selected_action_id,
+            }],
+        }
+        wrong_action_authority = {
+            "primary_actions": [{
+                "menu_id": no_action_menu.id,
+                "action_id": 999999,
+            }],
+        }
+        container_only_authority = {
+            "menu_containers": [{
+                "menu_id": no_action_menu.id,
+            }],
+        }
+        scene_diagnosis_module = (
+            "odoo.addons.smart_construction_scene.models."
+            "enterprise_initialization_diagnosis"
+        )
+
+        viewer_results = []
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=valid_authority,
+        ):
+            for viewer in (self.env.user, assigned_user):
+                result = diagnosis_model.with_user(
+                    viewer
+                )._evaluate_scenario_domain(company)
+                viewer_results.append({
+                    row["fact_id"]: row
+                    for row in result["facts"]
+                })
+        assignment_result.mapped.return_value = role_only_user
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=valid_authority,
+        ):
+            split_identity = diagnosis_model._evaluate_scenario_domain(
+                company
+            )
+            split_facts = {
+                row["fact_id"]: row
+                for row in split_identity["facts"]
+            }
+        self.assertEqual(
+            split_facts["authorized_scenes"]["state"],
+            "missing",
+            "employee, account and role facts must all identify the same person",
+        )
+        assignment_result.mapped.return_value = assigned_user
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=wrong_action_authority,
+        ):
+            wrong_action = diagnosis_model._evaluate_scenario_domain(
+                company
+            )
+            wrong_action_facts = {
+                row["fact_id"]: row
+                for row in wrong_action["facts"]
+            }
+        self.assertEqual(
+            wrong_action_facts["authorized_scenes"]["state"],
+            "missing",
+            "menu visibility cannot substitute for the published menu/action pair",
+        )
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=container_only_authority,
+        ):
+            container_only = diagnosis_model._evaluate_scenario_domain(
+                company
+            )
+            container_facts = {
+                row["fact_id"]: row
+                for row in container_only["facts"]
+            }
+        self.assertEqual(
+            container_facts["authorized_scenes"]["state"],
+            "missing",
+            "an actionless menu container cannot authorize business execution",
+        )
+        renderable_action = self.env.ref(
+            "smart_construction_core.action_sc_my_work"
+        )
+        if renderable_action.id == selected_action_id:
+            renderable_action = self.env.ref(
+                "smart_construction_core.action_sc_enterprise_company"
+            )
+        self.assertNotEqual(
+            renderable_action.id,
+            selected_action_id,
+        )
+        renderable_menu = self.env["ir.ui.menu"].sudo().create({
+            "name": "INIT-DATA unauthorized renderable entry",
+            "parent_id": self.env.ref(
+                "smart_construction_core.menu_sc_root"
+            ).id,
+            "sequence": 10000,
+            "action": "ir.actions.act_window,%s" % renderable_action.id,
+        })
+        scope_with_renderable_alternative = {
+            **scope_with_alternative,
+            "scoped_index": {
+                **scope_with_alternative["scoped_index"],
+                "renderable:%s" % renderable_menu.id: {
+                    "menu_id": renderable_menu.id,
+                    "scenario_locations": [{
+                        "scenario_key": selected_key,
+                        "company_center_enabled": True,
+                        "company_menu_enabled": True,
+                    }],
+                },
+            },
+        }
+
+        def split_renderability(action):
+            if action.id == selected_action_id:
+                return "invalid"
+            if action.id == renderable_action.id:
+                return "renderable"
+            return "runtime_dependent"
+
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_renderable_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch.object(
+            type(diagnosis_model),
+            "_action_renderability",
+            side_effect=split_renderability,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=valid_authority,
+        ):
+            split_renderability_result = (
+                diagnosis_model._evaluate_scenario_domain(company)
+            )
+            split_renderability_facts = {
+                row["fact_id"]: row
+                for row in split_renderability_result["facts"]
+            }
+        self.assertEqual(
+            split_renderability_facts["renderable_scenes"]["state"],
+            "invalid",
+            "an unauthorized renderable entry cannot repair an authorized invalid entry",
+        )
+        both_entry_authority = {
+            "primary_actions": [
+                *valid_authority["primary_actions"],
+                {
+                    "menu_id": renderable_menu.id,
+                    "action_id": renderable_action.id,
+                },
+            ],
+        }
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=scope_with_renderable_alternative,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch.object(
+            type(diagnosis_model),
+            "_action_renderability",
+            side_effect=split_renderability,
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value=both_entry_authority,
+        ):
+            both_entries = diagnosis_model._evaluate_scenario_domain(
+                company
+            )
+            both_entry_facts = {
+                row["fact_id"]: row
+                for row in both_entries["facts"]
+            }
+        self.assertEqual(
+            both_entry_facts["renderable_scenes"]["state"],
+            "satisfied",
+            "an authorized renderable entry may satisfy the same scene",
+        )
+        self.assertEqual(
+            viewer_results[0]["authorized_scenes"]["state"],
+            "satisfied",
+        )
+        self.assertEqual(
+            viewer_results[0]["authorized_scenes"]["state"],
+            viewer_results[1]["authorized_scenes"]["state"],
+        )
+        self.assertEqual(
+            viewer_results[0]["authorized_scenes"]["observed"],
+            viewer_results[1]["authorized_scenes"]["observed"],
+        )
+        self.assertEqual(
+            viewer_results[0]["renderable_scenes"]["state"],
+            viewer_results[1]["renderable_scenes"]["state"],
+        )
+
+        default_view_action = self.env.ref(
+            "smart_construction_core.action_sc_my_work"
+        )
+        self.assertTrue(
+            any(not row[0] for row in default_view_action.views),
+            "D-12 regression requires an effective action view without an explicit view ID",
+        )
+        self.assertEqual(
+            diagnosis_model._action_renderability(default_view_action),
+            "renderable",
+        )
+
+        installed_surface = load_maintained_runtime_surface(self.env)
+        installed_index, _by_id, _by_action = runtime_menu_scope(
+            self.env,
+            installed_surface,
+        )
+        partial_locations = []
+        partial_actions = set()
+        partial_scene_keys = set()
+        for location in installed_index.values():
+            placements = diagnosis_model._locations(location)
+            if not placements:
+                continue
+            menu_id = int(location.get("menu_id") or 0)
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                menu_id
+            ).exists()
+            action = menu.action if menu else False
+            scene_key = placements[0].get("scenario_key")
+            if not (
+                scene_key
+                and action
+                and action.id not in partial_actions
+                and scene_key not in partial_scene_keys
+            ):
+                continue
+            partial_actions.add(action.id)
+            partial_scene_keys.add(scene_key)
+            partial_locations.append({
+                "scene_key": scene_key,
+                "menu_id": menu_id,
+                "action_id": action.id,
+                "location": {
+                    "menu_id": menu_id,
+                    "scenario_locations": [{
+                        "scenario_key": scene_key,
+                        "company_center_enabled": True,
+                        "company_menu_enabled": True,
+                    }],
+                },
+            })
+            if len(partial_locations) == 2:
+                break
+        self.assertEqual(len(partial_locations), 2)
+        partial_keys = {
+            row["scene_key"]
+            for row in partial_locations
+        }
+        renderable_action_id = partial_locations[0]["action_id"]
+        partial_scope = {
+            "installed_surface": {},
+            "published_surface": {},
+            "published_keys": partial_keys,
+            "installed_keys": partial_keys,
+            "index": {},
+            "scoped_index": {
+                row["scene_key"]: row["location"]
+                for row in partial_locations
+            },
+            "company_enabled": {},
+            "choices": {},
+            "enabled_keys": partial_keys,
+            "selection_confirmed": True,
+        }
+        with patch.object(
+            type(diagnosis_model),
+            "_company_delivery_scope",
+            return_value=partial_scope,
+        ), patch.object(
+            type(self.env["sc.user.role.assignment"]),
+            "search",
+            return_value=assignment_result,
+        ), patch.object(
+            type(diagnosis_model),
+            "_action_renderability",
+            side_effect=lambda action: (
+                "renderable"
+                if action.id == renderable_action_id
+                else "runtime_dependent"
+            ),
+        ), patch(
+            f"{scene_diagnosis_module}.published_route_authority",
+            return_value={
+                "primary_actions": [{
+                    "menu_id": row["menu_id"],
+                    "action_id": row["action_id"],
+                } for row in partial_locations],
+            },
+        ):
+            assignment_result.mapped.return_value = assigned_user
+            partially_deliverable = (
+                diagnosis_model._evaluate_scenario_domain(company)
+            )
+        renderable_fact = facts(partially_deliverable)[
+            "renderable_scenes"
+        ]
+        self.assertEqual(
+            renderable_fact["observed"],
+            {
+                "renderable": 1,
+                "runtime_dependent": 1,
+                "invalid": 0,
+                "authorized": 2,
+            },
+        )
+        self.assertTrue(renderable_fact["requirement"].strip())
+        self.assertNotIn(
+            "均可交付",
+            renderable_fact["requirement"],
+        )
+        return {
+            "actionless_entry_rejected": True,
+            "authorized_renderability_pairing": True,
+            "blocking_policy": True,
+            "business_scope_default_save": True,
+            "employee_account_role_route_chain": True,
+            "published_menu_action_pair": True,
+            "request_reuse": True,
+            "viewer_independence": True,
+        }
+
+    def _assert_payment_amount_permission_safety(self):
+        fixture = self.env.cr.savepoint()
+        try:
+            company = self.env[
+                "sc.tenant.company.registration"
+            ].sudo()._create_non_customer_space(
+                tenant_key="init-data-05c-payment-permission",
+                purpose="test",
+                company_name="INIT-DATA-05C 付款权限边界",
+            ).company_id
+            base_group = self.env.ref("base.group_user")
+            project_group = self.env.ref("project.group_project_user")
+            non_customer_group = self.env.ref(
+                "smart_core.group_smart_core_non_customer_data_user"
+            )
+            finance_group = self.env.ref(
+                "smart_construction_core.group_sc_cap_finance_user"
+            )
+            payment_actor = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "INIT-DATA-05C payment actor",
+                "login": "init.data.05c.payment.actor",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, (
+                    base_group
+                    | project_group
+                    | non_customer_group
+                    | finance_group
+                ).ids)],
+            })
+            policy = self.env.ref(
+                "smart_construction_core."
+                "approval_policy_payment_request"
+            ).sudo()
+            policy.write({"company_id": company.id})
+            self.assertFalse(policy.approval_required)
+            self.assertFalse(
+                self.env["sc.approval.policy"].sudo().is_approval_required(
+                    "payment.request",
                     company=company,
                 )
-                self.assertEqual(resolved, policy)
-                self.assertEqual(resolved.company_id, company)
-                self.assertFalse(resolved.approval_required)
-                self.assertEqual(resolved.mode, 'none')
-                self.assertEqual(len(resolved.step_ids), 1)
-                self.assertEqual(
-                    resolved.step_ids,
-                    self.env.ref(step_xmlid).sudo(),
-                )
-                self.assertEqual(
-                    resolved.step_ids.approval_scope_key,
-                    scope_key,
-                )
-                self.assertFalse(approval_policy.is_approval_required(
-                    model_name,
-                    company=company,
-                ))
-            material_project = self.env['project.project'].sudo().with_company(
+            )
+            project = self.env["project.project"].sudo().with_company(
                 company
             ).create({
-                'name': 'Approval default material project',
-                'company_id': company.id,
-                'user_id': material_actor.id,
+                "name": "INIT-DATA-05C 付款权限项目",
+                "company_id": company.id,
+                "funding_enabled": True,
+                "user_id": payment_actor.id,
             })
-            material_project.message_subscribe(
-                partner_ids=[material_actor.partner_id.id]
-            )
-            unit = self.env.ref('uom.product_uom_unit')
-            MaterialCatalog = self.env['sc.material.catalog'].sudo()
-            material = MaterialCatalog.with_company(company).create({
-                'code': 'APPROVAL-DEFAULT-MATERIAL',
-                'name': '默认审批关闭材料',
-                'company_id': company.id,
-                'spec_model': 'DEFAULT-SPEC',
-                'uom_id': unit.id,
+            partner = self.env["res.partner"].sudo().create({
+                "name": "INIT-DATA-05C 付款相对方",
             })
-            Plan = self.env['project.material.plan'].sudo()
-            invalid_plan = Plan.with_company(company).create({
-                'project_id': material_project.id,
+            contract = self.env["construction.contract"].sudo().with_company(
+                company
+            ).create({
+                "subject": "INIT-DATA-05C 付款依据",
+                "type": "in",
+                "project_id": project.id,
+                "partner_id": partner.id,
             })
-            with self.assertRaises(UserError), self.cr.savepoint():
-                invalid_plan.with_user(
-                    material_actor
-                ).with_company(company).with_context(
-                    allowed_company_ids=company.ids
-                ).action_submit()
-            self.assertEqual(invalid_plan.state, 'draft')
-            self.assertFalse(invalid_plan.review_ids)
-
-            valid_plan = Plan.with_company(company).create({
-                'project_id': material_project.id,
-                'line_ids': [(0, 0, {
-                    'material_catalog_id': material.id,
-                    'quantity': 1.0,
+            Payment = self.env["payment.request"].sudo()
+            payment = Payment.with_company(company).create({
+                "name": "INIT-DATA-05C-PAYMENT-VALID",
+                "type": "pay",
+                "project_id": project.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "amount": 100.0,
+                "state": "draft",
+            })
+            self.env["payment.request.line"].sudo().with_company(
+                company
+            ).create({
+                "request_id": payment.id,
+                "legacy_line_id": "INIT-DATA-05C-LINE",
+                "legacy_parent_id": "INIT-DATA-05C-PARENT",
+                "contract_id": contract.id,
+                "amount": payment.amount,
+                "current_pay_amount": payment.amount,
+            })
+            baseline = self.env["project.funding.baseline"].sudo().with_company(
+                company
+            ).create({
+                "project_id": project.id,
+                "total_amount": 1000.0,
+                "period_start": "2026-01-01",
+                "period_end": "2026-12-31",
+                "line_ids": [(0, 0, {
+                    "name": "INIT-DATA-05C 资金计划",
+                    "planned_amount": 1000.0,
                 })],
             })
-            valid_plan.with_user(
-                material_actor
-            ).with_company(company).with_context(
-                allowed_company_ids=company.ids
-            ).action_submit()
-            valid_plan.invalidate_recordset()
-            self.assertEqual(valid_plan.state, 'approved')
-            self.assertEqual(valid_plan.validation_status, 'no')
-            self.assertFalse(valid_plan.review_ids)
+            baseline.action_activate()
+            with self.assertRaises(AccessError):
+                payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                ).read(["amount"])
 
-            payment_project = self.env['project.project'].sudo().with_company(
-                company
-            ).create({
-                'name': 'Approval default payment project',
-                'company_id': company.id,
-                'funding_enabled': True,
-                'user_id': payment_actor.id,
+            zero_payment = Payment.with_company(company).create({
+                "name": "INIT-DATA-05C-PAYMENT-ZERO",
+                "type": "pay",
+                "project_id": project.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "amount": 0.0,
+                "state": "draft",
             })
-            payment_project.message_subscribe(
-                partner_ids=[payment_actor.partner_id.id]
-            )
-            partner = self.env['res.partner'].sudo().create({
-                'name': 'Approval default payment partner',
-            })
-            Payment = self.env['payment.request'].sudo()
-            invalid_payment = Payment.with_company(company).create({
-                'name': 'APPROVAL-DEFAULT-PAYMENT-INVALID',
-                'type': 'pay',
-                'project_id': payment_project.id,
-                'partner_id': partner.id,
-                'amount': 100.0,
-                'state': 'draft',
-            })
-            with self.assertRaises(UserError), self.cr.savepoint():
-                invalid_payment.with_user(
+            with self.assertRaises(UserError) as blocked:
+                zero_payment.with_user(
                     payment_actor
                 ).with_company(company).with_context(
                     allowed_company_ids=company.ids
                 ).action_submit()
-            self.assertEqual(invalid_payment.state, 'draft')
-            self.assertFalse(invalid_payment.review_ids)
+            self.assertNotIsInstance(blocked.exception, AccessError)
+            self.assertIn("申请金额必须大于 0。", str(blocked.exception))
+            self.assertEqual(zero_payment.state, "draft")
 
-            contract = self.env['construction.contract'].sudo().with_company(
-                company
-            ).create({
-                'subject': 'Approval default payment basis',
-                'type': 'in',
-                'project_id': payment_project.id,
-                'partner_id': partner.id,
+            over_cap_payment = Payment.with_company(company).create({
+                "name": "INIT-DATA-05C-PAYMENT-OVER-CAP",
+                "type": "pay",
+                "project_id": project.id,
+                "partner_id": partner.id,
+                "contract_id": contract.id,
+                "amount": 1200.0,
+                "state": "draft",
             })
-            payment = Payment.with_company(company).create({
-                'name': 'APPROVAL-DEFAULT-PAYMENT-VALID',
-                'type': 'pay',
-                'project_id': payment_project.id,
-                'partner_id': partner.id,
-                'contract_id': contract.id,
-                'amount': 100.0,
-                'state': 'draft',
-            })
-            self.env['payment.request.line'].sudo().with_company(
-                company
-            ).create({
-                'request_id': payment.id,
-                'legacy_line_id': 'APPROVAL-DEFAULT-PAYMENT-LINE',
-                'legacy_parent_id': 'APPROVAL-DEFAULT-PAYMENT-PARENT',
-                'contract_id': contract.id,
-                'amount': payment.amount,
-                'current_pay_amount': payment.amount,
-            })
-            baseline = self.env['project.funding.baseline'].sudo().with_company(
-                company
-            ).create({
-                'project_id': payment_project.id,
-                'total_amount': 1000.0,
-                'period_start': '2026-01-01',
-                'period_end': '2026-12-31',
-                'line_ids': [(0, 0, {
-                    'name': 'Approval default funding plan',
-                    'planned_amount': 1000.0,
-                })],
-            })
-            baseline.action_activate()
+            funding_advisory = next(
+                row
+                for row in over_cap_payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                )._collect_payment_advisories("submit")
+                if row["reason_code"]
+                == "P0_PAYMENT_FUNDING_CAP_EXCEEDED"
+            )
+            message = (
+                "本次申请将超过项目资金基准上限，"
+                "请核对申请金额或项目资金安排。"
+            )
+            self.assertIn(message, funding_advisory["message"])
+            self.assertEqual(funding_advisory["reasons"], [message])
+            feedback = json.dumps(
+                funding_advisory,
+                ensure_ascii=False,
+            )
+            for amount in ("1,200", "1200", "1,000", "1000"):
+                self.assertNotIn(amount, feedback)
+
             payment.with_user(
                 payment_actor
             ).with_company(company).with_context(
                 allowed_company_ids=company.ids
             ).action_submit()
             payment.invalidate_recordset()
-            self.assertEqual(payment.state, 'approved')
-            self.assertEqual(payment.validation_status, 'no')
+            self.assertEqual(payment.state, "approved")
+            self.assertEqual(payment.validation_status, "no")
             self.assertFalse(payment.review_ids)
-            self.assertFalse(self.env['sc.payment.execution'].sudo().search_count([
-                ('payment_request_id', '=', payment.id),
-            ]))
-            self.assertEqual(
-                self.env['tier.review'].sudo().search_count([]),
-                0,
-            )
-            submission_fixture.rollback()
-        flow_savepoint.rollback()
-        material_policy.invalidate_recordset()
-        payment_policy.invalidate_recordset()
-        self.assertEqual(material_policy.company_id, original_material_company)
-        self.assertEqual(payment_policy.company_id, original_payment_company)
-
-    def _assert_purchase_manager_procurement_scene_reachability(
-        self,
-        purchase_manager,
-        company,
-    ):
-        from odoo.addons.smart_core.delivery.scene_identity import (
-            native_delegate_scene_key,
-        )
-
-        with self.env.cr.savepoint() as scene_fixture:
-            self._ensure_published_scenario_fixture()
-            visible_menu_ids = self.env['ir.ui.menu'].with_user(
-                purchase_manager
-            ).with_context(
-                allowed_company_ids=company.ids,
-            )._visible_menu_ids(debug=False)
-            for (
-                menu_xmlid,
-                action_xmlid,
-                expected_model,
-            ) in (
-                (
-                    'smart_construction_core.menu_sc_material_purchase_request',
-                    'smart_construction_core.action_sc_material_purchase_request',
-                    'sc.material.purchase.request',
-                ),
-                (
-                    'smart_construction_core.menu_sc_material_rfq',
-                    'smart_construction_core.action_sc_material_rfq',
-                    'sc.material.rfq',
-                ),
-            ):
-                menu = self.env.ref(menu_xmlid)
-                action = self.env.ref(action_xmlid)
-                self.assertEqual(menu.action, action)
-                self.assertEqual(action.res_model, expected_model)
-                self.assertIn(menu.id, visible_menu_ids)
-                menu_external = menu.get_external_id().get(menu.id)
-                action_external = action.get_external_id().get(action.id)
-                scene_key = native_delegate_scene_key(
-                    menu_id=menu.id,
-                    action_id=action.id,
-                    menu_xmlid=menu_external,
-                    action_xmlid=action_external,
-                )
-                role_env = menu.with_user(purchase_manager).with_context(
-                    allowed_company_ids=company.ids,
-                ).env
-                response = UiContractV2Handler(
-                    role_env,
-                    su_env=role_env['ir.model'].sudo().env,
-                ).handle({
-                    'op': 'action_open',
-                    'model': action.res_model,
-                    'action_id': action.id,
-                    'menu_id': menu.id,
-                    'scene_key': scene_key,
-                    'view_type': 'tree',
-                    'client_type': 'web_pc',
-                    'accepted_contract_versions': ['2.7.x'],
-                    'client_contract_capabilities': list(
-                        WEB_CLIENT_CONTRACT_CAPABILITIES
-                    ),
-                    'delivery_profile': 'full',
-                    'context': {'company_id': company.id},
-                })
-                envelope = (
-                    response.to_legacy_dict()
-                    if hasattr(response, 'to_legacy_dict')
-                    else response
-                )
-                self.assertTrue(
-                    envelope.get('ok', True),
-                    envelope.get('error'),
-                )
-                contract = envelope['data']
-                scene = contract['sceneEnvelope']
-                target = scene['nativeTarget']
-                self.assertEqual(scene['identity']['key'], scene_key)
-                self.assertEqual(
-                    (
-                        target['model'],
-                        target['menuId'],
-                        target['actionId'],
-                    ),
-                    (expected_model, menu.id, action.id),
-                )
-            scene_fixture.rollback()
-
-    def _assert_role_authority_and_user_import_boundaries(self):
-        from odoo.addons.smart_core.handlers.api_data_import import (
-            ApiDataImportHandler,
-        )
-
-        company = self.env['res.company'].sudo().create({
-            'name': 'B02 registered enterprise',
-        })
-        maintenance_secret = 'd' * 64
-        with patch.dict(os.environ, {
-            'SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY': maintenance_secret,
-        }):
-            registration = self.env[
-                'sc.tenant.company.registration'
-            ].with_user(SUPERUSER_ID).with_context(
-                sc_tenant_payload_import=True,
-                sc_tenant_payload_maintenance_capability=maintenance_secret,
-            ).create({
-                'tenant_key': 'b02-role-authority-space',
-                'company_id': company.id,
-                'source_module': 'scenario_direct_entry_test',
-                'source_external_key': 'b02-role-authority-space',
-            })
-        self.assertEqual(registration.data_purpose, 'customer')
-        self.assertEqual(registration.company_id, company)
-        Users = self.env['res.users'].sudo().with_context(no_reset_password=True)
-        Roles = self.env['sc.business.role'].sudo()
-        Versions = self.env['sc.business.role.version'].sudo()
-        Assignments = self.env['sc.user.role.assignment']
-        base_group = self.env.ref('base.group_user')
-        config_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_business_config_admin'
-        )
-        full_role_group = self.env.ref(
-            'smart_construction_core.group_sc_business_full'
-        )
-        full_capability_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_business_full'
-        )
-        data_read_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_data_read'
-        )
-        contact_manager_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_contact_manager'
-        )
-        configuration_approver_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_configuration_approver'
-        )
-        hr_user_group = self.env.ref('hr.group_hr_user')
-        finance_manager_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_finance_manager'
-        )
-        from ..services.role_catalog_contract import (
-            load_database_role_contract,
-        )
-        role_catalog = load_database_role_contract(
-            self.env,
-            published=False,
-        )['payload']['role_catalog']
-        standard_enterprise_role_codes = {
-            'owner',
-            'executive',
-            'business_config_admin',
-            'operation_user',
-            'operation_manager',
-            'pm',
-            'project_member',
-            'contract_manager',
-            'cost',
-            'purchase_user',
-            'purchase_manager',
-            'material_user',
-            'material_manager',
-            'settlement_user',
-            'settlement_manager',
-            'finance_user',
-            'finance',
-            'accounting',
-            'partner_manager',
-        }
-        enterprise_role_contracts = {
-            row['role_code']: row
-            for row in role_catalog['default_roles']
-            if row.get('enterprise_role') is True
-        }
-        special_identity_contracts = {
-            row['role_code']: row
-            for row in role_catalog['default_roles']
-            if row.get('enterprise_role') is not True
-        }
-        self.assertEqual(
-            set(enterprise_role_contracts),
-            standard_enterprise_role_codes,
-        )
-        self.assertEqual(len(enterprise_role_contracts), 19)
-        self.assertEqual(
-            set(special_identity_contracts),
-            {'system_admin', 'experience', 'business_full'},
-        )
-        for role_code, definition in enterprise_role_contracts.items():
-            with self.subTest(enterprise_role=role_code):
-                self.assertTrue(definition['description'].strip())
-                self.assertTrue(definition['prohibited_responsibilities'])
-                self.assertTrue(definition['project_data_scope'].strip())
-                self.assertEqual(
-                    definition['approval_handling'],
-                    'enterprise_rules',
-                )
-                self.assertTrue(
-                    set(definition['project_amount_access'])
-                    <= {'operating', 'funding', 'cost_profit'}
-                )
-        config_role_contract = next(
-            row for row in role_catalog['default_roles']
-            if row['role_code'] == 'business_config_admin'
-        )
-        self.assertEqual(config_role_contract['label'], '业务配置管理员')
-        self.assertEqual(config_role_contract['business_capabilities'], [])
-        self.assertFalse(config_role_contract['exclusive_surface'])
-        effective_config_groups = config_group | config_group.trans_implied_ids
-        for removed_group in (
-            full_role_group,
-            full_capability_group,
-            data_read_group,
-            contact_manager_group,
-            configuration_approver_group,
-            hr_user_group,
-        ):
-            self.assertNotIn(removed_group, effective_config_groups)
-        self.assertEqual(
-            self.env['sc.approval.policy']._group_for_approval_scope(
-                'business_admin'
-            ),
-            configuration_approver_group,
-        )
-        for action_xmlid in (
-            'smart_construction_core.action_sc_workflow_instance',
-            'smart_construction_core.action_sc_payroll_management',
-            'smart_construction_core.action_sc_salary_summary',
-            'smart_construction_core.action_sc_product_office_asset_v1',
-            'smart_construction_core.action_sc_product_social_fund_v1',
-            'smart_construction_core.action_sc_partner_business_fact_line',
-        ):
-            self.assertNotIn(
-                config_group,
-                self.env.ref(action_xmlid).groups_id,
-                action_xmlid,
-            )
-        for action_xmlid in (
-            'smart_construction_core.action_sc_organization_department',
-            'smart_construction_core.action_sc_product_job_management_v1',
-            'smart_construction_core.action_sc_approval_policy',
-            'smart_construction_core.action_business_role',
-            'smart_construction_core.action_sc_product_data_permission_v1',
-            'smart_construction_core.action_sc_product_system_parameter_v1',
-        ):
-            self.assertIn(
-                config_group,
-                self.env.ref(action_xmlid).groups_id,
-                action_xmlid,
-            )
-
-        def make_user(login, groups, managed=True):
-            return Users.create({
-                'name': login,
-                'login': login,
-                'email': '%s@example.invalid' % login,
-                'password': 'B02-test-password-%s' % login,
-                'company_id': company.id,
-                'company_ids': [(6, 0, company.ids)],
-                'groups_id': [(6, 0, [group.id for group in groups])],
-                'sc_runtime_user_managed': managed,
-            })
-
-        config_admin = make_user(
-            'b02_config_admin',
-            [base_group, config_group],
-        )
-        managed_config_admin = make_user(
-            'b03_managed_config_admin',
-            [base_group, self.env.ref(
-                'smart_construction_core.group_sc_role_business_admin'
-            )],
-        )
-        managed_config_groups = (
-            managed_config_admin.groups_id
-            | managed_config_admin.groups_id.trans_implied_ids
-        )
-        self.assertIn(config_group, managed_config_groups)
-        for removed_group in (
-            full_role_group,
-            full_capability_group,
-            data_read_group,
-            contact_manager_group,
-            configuration_approver_group,
-            hr_user_group,
-        ):
-            self.assertNotIn(removed_group, managed_config_groups)
-        for model_name, operation in (
-            ('construction.contract', 'read'),
-            ('payment.request', 'read'),
-            ('sc.material.outbound', 'read'),
-            ('sc.equipment.plan', 'read'),
-            ('sc.settlement.order', 'read'),
-            ('sc.tax.filing', 'read'),
-            ('sc.labor.subcontract.report', 'read'),
-        ):
-            self.assertFalse(
-                self.env[model_name].with_user(config_admin).check_access_rights(
-                    operation,
-                    raise_exception=False,
-                ),
-                model_name,
-            )
-        self.assertTrue(
-            self.env['project.project'].with_user(config_admin).check_access_rights(
-                'read',
-                raise_exception=False,
-            )
-        )
-        self.assertFalse(
-            self.env['project.project'].with_user(config_admin).check_access_rights(
-                'create',
-                raise_exception=False,
-            )
-        )
-        self.assertTrue(
-            self.env['sc.dictionary'].with_user(config_admin).check_access_rights(
-                'create',
-                raise_exception=False,
-            )
-        )
-        self.assertTrue(
-            self.env['hr.employee'].with_user(config_admin).check_access_rights(
-                'create',
-                raise_exception=False,
-            )
-        )
-        department = self.env['hr.department'].with_user(config_admin).create({
-            'name': 'B03 企业配置部',
-            'company_id': company.id,
-        })
-        self.assertEqual(department.company_id, company)
-        dictionary = self.env['sc.dictionary'].with_user(config_admin).create({
-            'type': 'fee_type',
-            'code': 'B03_PROBE',
-            'name': 'B03 配置字典',
-        })
-        self.assertEqual(dictionary.code, 'B03_PROBE')
-        approval_probe = self.env['sc.approval.policy'].with_user(
-            config_admin
-        ).with_context(allowed_company_ids=company.ids).create({
-            'name': 'B03 configuration administrator approval probe',
-            'company_id': company.id,
-            'target_model': 'project.project',
-            'approval_required': False,
-            'mode': 'none',
-        })
-        self.assertEqual(approval_probe.company_id, company)
-        finance_target = make_user('b02_finance_target', [base_group])
-        project_target = make_user('b02_project_target', [base_group])
-        member_user = make_user('b04a_project_member', [base_group])
-        purchase_target = make_user('b04b_purchase_target', [base_group])
-        purchase_manager_target = make_user(
-            'b04b_purchase_manager_target',
-            [base_group],
-        )
-        material_target = make_user('b04b_material_target', [base_group])
-        material_manager_target = make_user(
-            'b04b_material_manager_target',
-            [base_group],
-        )
-        scope_target = make_user('b02_scope_target', [base_group])
-        shrink_target = make_user('b02_shrink_target', [base_group])
-        project = self.env['project.project'].sudo().create({
-            'name': 'B03 project scope selection',
-            'project_code': 'B03-SCOPE-001',
-            'company_id': company.id,
-            'budget_total': 1250000.0,
-            'cost_committed': 320000.0,
-            'cost_actual': 210000.0,
-        })
-        unjoined_project = self.env['project.project'].sudo().create({
-            'name': 'B04A unjoined project',
-            'project_code': 'B04A-UNJOINED-001',
-            'company_id': company.id,
-        })
-        uom = self.env.ref('uom.product_uom_unit')
-        boq_version = self.env['project.boq.version'].sudo().create({
-            'name': 'B04A joined BOQ',
-            'code': 'B04A-JOINED-V1',
-            'project_id': project.id,
-        })
-        boq_line = self.env['project.boq.line'].sudo().create({
-            'project_id': project.id,
-            'version_id': boq_version.id,
-            'code': 'B04A-QUANTITY',
-            'name': 'B04A synthetic construction quantity',
-            'quantity': 12.0,
-            'price': 125.0,
-            'uom_id': uom.id,
-        })
-        unjoined_version = self.env['project.boq.version'].sudo().create({
-            'name': 'B04A unjoined BOQ',
-            'code': 'B04A-UNJOINED-V1',
-            'project_id': unjoined_project.id,
-        })
-        unjoined_boq_line = self.env['project.boq.line'].sudo().create({
-            'project_id': unjoined_project.id,
-            'version_id': unjoined_version.id,
-            'code': 'B04A-UNAUTHORIZED',
-            'name': 'B04A hidden quantity',
-            'quantity': 3.0,
-            'price': 50.0,
-            'uom_id': uom.id,
-        })
-        config_project = project.with_user(config_admin).with_context(
-            allowed_company_ids=company.ids,
-        )
-        self.assertEqual(
-            config_project.read([
-                'name',
-                'project_code',
-                'company_id',
-                'lifecycle_state',
-            ])[0]['name'],
-            'B03 project scope selection',
-        )
-        project_financial_fields = (
-            'analytic_account_balance',
-            'budget_total',
-            'cost_committed',
-            'cost_actual',
-            'cost_variance',
-            'pay_contract_total',
-            'pay_settlement_total',
-            'pay_paid_total',
-            'pay_unpaid_total',
-            'funding_cap_amount',
-            'funding_reserved_amount',
-            'funding_remaining_amount',
-            'boq_amount_total',
-            'boq_amount_building',
-            'boq_amount_installation',
-            'boq_amount_leaf_total',
-            'budget_active_cost_target',
-            'budget_active_revenue_target',
-            'cost_ledger_amount_actual',
-            'cost_budget_gap',
-            'contract_amount',
-            'subcontract_amount',
-            'contract_income_total',
-            'contract_expense_total',
-            'dashboard_revenue_actual',
-            'dashboard_cost_actual',
-            'dashboard_profit_actual',
-            'dashboard_invoice_amount',
-            'dashboard_payment_in',
-            'dashboard_payment_out',
-        )
-        project_operation_fields = {
-            'pay_contract_total',
-            'pay_settlement_total',
-            'contract_amount',
-            'subcontract_amount',
-            'contract_income_total',
-            'contract_expense_total',
-            'dashboard_revenue_actual',
-            'dashboard_invoice_amount',
-        }
-        project_funding_fields = {
-            'pay_paid_total',
-            'pay_unpaid_total',
-            'funding_cap_amount',
-            'funding_reserved_amount',
-            'funding_remaining_amount',
-            'dashboard_payment_in',
-            'dashboard_payment_out',
-        }
-        project_cost_profit_fields = (
-            set(project_financial_fields)
-            - project_operation_fields
-            - project_funding_fields
-        )
-        project_derived_financial_fields = {
-            'cost_actual_pct',
-            'cost_commit_pct',
-            'health_state',
-            'dashboard_alert_1',
-            'dashboard_alert_2',
-            'dashboard_alert_3',
-        }
-        self.assertEqual(
-            {
-                name
-                for name, field in self.env['project.project']._fields.items()
-                if field.type == 'monetary'
-            },
-            set(project_financial_fields),
-        )
-        self.assertEqual(
-            set(project_financial_fields),
-            (
-                project_operation_fields
-                | project_funding_fields
-                | project_cost_profit_fields
-            ),
-        )
-        self.assertFalse(
-            project_operation_fields & project_funding_fields
-            or project_operation_fields & project_cost_profit_fields
-            or project_funding_fields & project_cost_profit_fields
-        )
-        self.assertFalse(
-            set(project_financial_fields)
-            & set(config_project.fields_get(project_financial_fields))
-        )
-        for field_name in project_financial_fields:
-            with self.subTest(field=field_name):
-                with self.assertRaises(AccessError):
-                    config_project.read([field_name])
-        self.assertFalse(
-            set(project_derived_financial_fields)
-            & set(config_project.fields_get(project_derived_financial_fields))
-        )
-        for field_name in project_derived_financial_fields:
-            with self.subTest(derived_field=field_name):
-                with self.assertRaises(AccessError):
-                    config_project.read([field_name])
-        member_scope = self.env['sc.project.member.assignment'].with_user(
-            config_admin
-        ).with_context(
-            allowed_company_ids=company.ids,
-        ).create({
-            'project_id': project.id,
-            'user_id': scope_target.id,
-            'source': 'manual',
-        })
-        self.assertEqual(member_scope.project_id, project)
-        self.assertEqual(member_scope.user_id, scope_target)
-        reviewer = make_user(
-            'b02_approval_reviewer',
-            [base_group, finance_manager_group],
-        )
-        Roles.import_product_default_roles(company_ids=[company.id])
-        product_roles = {
-            role.code: role
-            for role in Roles.search([
-                ('company_id', '=', company.id),
-                ('source_kind', '=', 'product_default'),
-            ])
-        }
-        self.assertEqual(
-            set(product_roles),
-            standard_enterprise_role_codes,
-        )
-        for role_code, role in product_roles.items():
-            definition = enterprise_role_contracts[role_code]
-            version = role.current_version_id
-            snapshot = version.sudo().authority_snapshot
-            with self.subTest(installed_role=role_code):
-                self.assertEqual(role.name, definition['label'])
-                self.assertEqual(
-                    role.description,
-                    definition['description'],
-                )
-                self.assertEqual(
-                    version.company_scope_mode,
-                    definition['company_scope_mode'],
-                )
-                self.assertEqual(
-                    version.operation_strategy_scope,
-                    definition['operation_strategy_scope'],
-                )
-                self.assertTrue(snapshot['enterprise_role'])
-                self.assertEqual(
-                    snapshot['description'],
-                    definition['description'],
-                )
-                self.assertEqual(
-                    snapshot['prohibited_responsibilities'],
-                    definition['prohibited_responsibilities'],
-                )
-                self.assertEqual(
-                    snapshot['project_amount_access'],
-                    definition['project_amount_access'],
-                )
-                self.assertEqual(
-                    snapshot['project_data_scope'],
-                    definition['project_data_scope'],
-                )
-                self.assertEqual(
-                    snapshot['approval_handling'],
-                    definition['approval_handling'],
-                )
-
-        purchase_manager_snapshot = (
-            product_roles['purchase_manager']
-            .current_version_id.sudo()
-            .authority_snapshot
-        )
-        purchase_manager_capability_groups = set(
-            purchase_manager_snapshot['capability_group_xmlids']
-        )
-        self.assertTrue(
-            {
-                'smart_construction_core.group_sc_cap_purchase_read',
-                'smart_construction_core.group_sc_cap_purchase_user',
-                'smart_construction_core.group_sc_cap_purchase_manager',
-            }.issubset(purchase_manager_capability_groups)
-        )
-        for forbidden_group_xmlid in (
-            'smart_construction_core.group_sc_cap_material_manager',
-            'smart_construction_core.group_sc_cap_finance_manager',
-            'smart_construction_core.group_sc_cap_accounting_manager',
-            'smart_construction_core.group_sc_cap_business_config_admin',
-        ):
-            self.assertNotIn(
-                forbidden_group_xmlid,
-                purchase_manager_capability_groups,
-            )
-        self.assertEqual(
-            set(purchase_manager_snapshot['business_capabilities']),
-            {
-                'project.view',
-                'purchase.approve',
-                'purchase.operate',
-                'purchase.view',
-            },
-        )
-        purchase_policy = self.env.ref(
-            'smart_construction_core.approval_policy_purchase_order'
-        )
-        purchase_step = self.env.ref(
-            'smart_construction_core.approval_step_purchase_order_10'
-        )
-        self.assertFalse(purchase_policy.approval_required)
-        self.assertEqual(purchase_policy.mode, 'none')
-        self.assertEqual(
-            purchase_policy.manager_group_id,
-            self.env.ref(
-                'smart_construction_core.group_sc_cap_purchase_manager'
-            ),
-        )
-        self.assertEqual(purchase_step.policy_id, purchase_policy)
-        self.assertEqual(
-            purchase_step.approve_group_id,
-            self.env.ref(
-                'smart_construction_core.group_sc_cap_purchase_manager'
-            ),
-        )
-
-        def assign_and_activate(role, user):
-            assignment = Assignments.with_user(config_admin).with_context(
-                allowed_company_ids=company.ids
-            ).create({
-                'role_id': role.id,
-                'user_id': user.id,
-            })
-            assignment.action_activate()
-            assignment.invalidate_recordset()
-            self.assertEqual(assignment.state, 'active', assignment.role_id.code)
-            return assignment
-
-        # B02-01/B02-02: a configuration administrator may assign normal
-        # business roles to other company users, including capabilities the
-        # administrator does not personally use for operational handling.
-        project_assignment = assign_and_activate(
-            product_roles['pm'],
-            project_target,
-        )
-        finance_assignment = assign_and_activate(
-            product_roles['finance'],
-            finance_target,
-        )
-        member_assignment = assign_and_activate(
-            product_roles['project_member'],
-            member_user,
-        )
-        self.assertIn(
-            project_assignment._source(),
-            project_target.sudo().sc_group_authority_state['sources'],
-        )
-        self.assertIn(
-            finance_assignment._source(),
-            finance_target.sudo().sc_group_authority_state['sources'],
-        )
-
-        # Standard purchase and material roles receive the declared company
-        # project selection range, but their professional model access must
-        # not carry contract settlement or payment information.
-        purchase_assignment = assign_and_activate(
-            product_roles['purchase_user'],
-            purchase_target,
-        )
-        purchase_manager_assignment = assign_and_activate(
-            product_roles['purchase_manager'],
-            purchase_manager_target,
-        )
-        material_assignment = assign_and_activate(
-            product_roles['material_user'],
-            material_target,
-        )
-        material_manager_assignment = assign_and_activate(
-            product_roles['material_manager'],
-            material_manager_target,
-        )
-        purchase_approval_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_purchase_manager'
-        )
-        for role_code, target_user in (
-            ('purchase_user', purchase_target),
-            ('material_manager', material_manager_target),
-        ):
-            target_user.invalidate_recordset()
-            self.assertFalse(
-                target_user.has_group(
-                    'smart_construction_core.group_sc_cap_purchase_manager'
-                ),
-                role_code,
-            )
-        purchase_manager_target.invalidate_recordset()
-        self.assertTrue(
-            purchase_manager_target.has_group(
-                'smart_construction_core.group_sc_cap_purchase_manager'
-            )
-        )
-        self.assertIn(
-            purchase_manager_assignment._source(),
-            purchase_manager_target.sudo().sc_group_authority_state['sources'],
-        )
-        self._assert_purchase_manager_procurement_scene_reachability(
-            purchase_manager_target,
-            company,
-        )
-        procurement_material_targets = (
-            ('purchase_user', purchase_target, purchase_assignment),
-            (
-                'purchase_manager',
-                purchase_manager_target,
-                purchase_manager_assignment,
-            ),
-            ('material_user', material_target, material_assignment),
-            (
-                'material_manager',
-                material_manager_target,
-                material_manager_assignment,
-            ),
-        )
-        for role_code, target_user, _assignment in procurement_material_targets:
-            target_user.invalidate_recordset()
-            self.assertTrue(
-                target_user.has_group(
-                    'smart_construction_core.group_sc_cap_project_company_read'
-                ),
-                role_code,
-            )
-            scope = self.env[
-                'sc.project.member.assignment'
-            ].with_user(config_admin).with_context(
-                allowed_company_ids=company.ids,
-            ).create({
-                'project_id': project.id,
-                'user_id': target_user.id,
-                'source': 'manual',
-            })
-            self.assertTrue(scope._sc_is_follower(), role_code)
-
-        boundary_partner = self.env['res.partner'].sudo().create({
-            'name': 'B04B material and settlement counterparty',
-            'supplier_rank': 1,
-        })
-        boundary_contract = self.env['construction.contract'].sudo().create({
-            'subject': 'B04B restricted contract reference',
-            'type': 'in',
-            'project_id': project.id,
-            'partner_id': boundary_partner.id,
-        })
-        boundary_settlement = self.env['sc.material.settlement'].sudo().create({
-            'project_id': project.id,
-            'supplier_id': boundary_partner.id,
-        })
-        boundary_payment = self.env['payment.request'].sudo().create({
-            'name': 'B04B restricted payment reference',
-            'type': 'pay',
-            'project_id': project.id,
-            'partner_id': boundary_partner.id,
-            'contract_id': boundary_contract.id,
-            'material_settlement_id': boundary_settlement.id,
-            'amount': 2500.0,
-        })
-        self.assertTrue(boundary_payment)
-        unauthorized_company = self.env['res.company'].sudo().create({
-            'name': 'B04B unauthorized project company',
-        })
-        unauthorized_project = self.env['project.project'].sudo().create({
-            'name': 'B04B unauthorized company project',
-            'company_id': unauthorized_company.id,
-        })
-
-        for role_code, target_user, _assignment in procurement_material_targets:
-            target_context = {
-                'allowed_company_ids': company.ids,
-            }
-            target_project = project.with_user(target_user).with_context(
-                **target_context
-            )
-            self.assertEqual(
-                target_project.read(['name', 'project_code'])[0]['name'],
-                'B03 project scope selection',
-                role_code,
-            )
-            target_contract = boundary_contract.with_user(
-                target_user
-            ).with_context(**target_context)
-            contract_amount_fields = (
-                'amount_total',
-                'amount_final',
-                'settlement_amount',
-                'paid_amount',
-                'unpaid_amount',
-                'cash_balance',
-            )
-            self.assertFalse(
-                set(contract_amount_fields)
-                & set(
-                    self.env['construction.contract'].with_user(
-                        target_user
-                    ).with_context(**target_context).fields_get(
-                        contract_amount_fields
-                    )
-                ),
-                role_code,
-            )
-            for field_name in contract_amount_fields:
-                with self.subTest(
-                    role=role_code,
-                    contract_field=field_name,
-                ):
-                    with self.assertRaises(AccessError):
-                        target_contract.read([field_name])
-            self.assertFalse(
-                self.env['payment.request'].with_user(
-                    target_user
-                ).with_context(**target_context).check_access_rights(
-                    'read',
-                    raise_exception=False,
-                ),
-                role_code,
-            )
-            target_settlement = boundary_settlement.with_user(
-                target_user
-            ).with_context(**target_context)
-            for field_name in (
-                'payment_request_id',
-                'payment_request_count',
-                'payment_requested_amount',
-                'payment_paid_amount',
-                'payment_remaining_amount',
-            ):
-                with self.subTest(
-                    role=role_code,
-                    settlement_field=field_name,
-                ):
-                    with self.assertRaises(AccessError):
-                        target_settlement.read([field_name])
-            visible_project_ids = self.env['project.project'].with_user(
-                target_user
-            ).with_context(**target_context).search([
-                (
-                    'id',
-                    'in',
-                    [
-                        unjoined_project.id,
-                        unauthorized_project.id,
-                    ],
-                ),
-            ]).ids
-            self.assertIn(unjoined_project.id, visible_project_ids, role_code)
-            self.assertNotIn(
-                unauthorized_project.id,
-                visible_project_ids,
-                role_code,
-            )
-
-        purchase_order = self.env['purchase.order'].with_user(
-            purchase_target
-        ).with_context(
-            allowed_company_ids=company.ids,
-        ).create({
-            'partner_id': boundary_partner.id,
-            'project_id': project.id,
-        })
-        self.assertEqual(purchase_order.project_id, project)
-        purchase_manager_order = self.env['purchase.order'].with_user(
-            purchase_manager_target
-        ).with_context(
-            allowed_company_ids=company.ids,
-        ).create({
-            'partner_id': boundary_partner.id,
-            'project_id': project.id,
-        })
-        self.assertEqual(purchase_manager_order.project_id, project)
-        material_acceptance = self.env[
-            'sc.material.acceptance'
-        ].with_user(material_target).with_context(
-            allowed_company_ids=company.ids,
-        ).create({
-            'project_id': project.id,
-            'supplier_id': boundary_partner.id,
-        })
-        self.assertEqual(material_acceptance.project_id, project)
-        self.assertEqual(
-            self.env['sc.material.acceptance'].with_user(
-                material_manager_target
-            ).with_context(
-                allowed_company_ids=company.ids,
-            ).search([
-                ('id', '=', material_acceptance.id),
-            ]).ids,
-            [material_acceptance.id],
-        )
-
-        # Payment-request entry actions may use sudo only to identify related
-        # records. Every returned record identity must be re-read through the
-        # current user's ACL and record rules.
-        payment_scope_user = make_user(
-            'b04b_payment_scope_user',
-            [
-                base_group,
-                self.env.ref(
-                    'smart_construction_core.group_sc_cap_material_manager'
-                ),
-                self.env.ref(
-                    'smart_construction_core.group_sc_cap_project_manager'
-                ),
-            ],
-        )
-        self.assertTrue(
-            self.env['payment.request'].with_user(
-                payment_scope_user
-            ).check_access_rights('read', raise_exception=False)
-        )
-        settlement_product = self.env['product.product'].sudo().create({
-            'name': 'B04B material payment summary product',
-            'uom_id': uom.id,
-            'uom_po_id': uom.id,
-        })
-
-        def settlement_line(product, amount):
-            return [(0, 0, {
-                'product_id': product.id,
-                'product_uom_id': uom.id,
-                'qty': 1.0,
-                'unit_price': amount,
-                'tax_rate': 0.0,
-            })]
-
-        boundary_settlement.sudo().write({
-            'line_ids': settlement_line(settlement_product, 5000.0),
-        })
-        project.sudo().write({'user_id': payment_scope_user.id})
-        payment_user_context = {'allowed_company_ids': company.ids}
-        boundary_for_scope = boundary_settlement.with_user(
-            payment_scope_user
-        ).with_context(**payment_user_context)
-        single_payment_action = boundary_for_scope.action_open_payment_request()
-        self.assertEqual(single_payment_action['res_id'], boundary_payment.id)
-        self.assertEqual(
-            single_payment_action['domain'],
-            [('id', '=', boundary_payment.id)],
-        )
-
-        boundary_payment_two = self.env['payment.request'].sudo().create({
-            'name': 'B04B second readable payment reference',
-            'type': 'pay',
-            'project_id': project.id,
-            'partner_id': boundary_partner.id,
-            'contract_id': boundary_contract.id,
-            'material_settlement_id': boundary_settlement.id,
-            'amount': 1000.0,
-        })
-        multi_payment_action = boundary_for_scope.action_open_payment_request()
-        self.assertEqual(multi_payment_action['res_model'], 'payment.request')
-        self.assertEqual(
-            set(multi_payment_action['domain'][0][2]),
-            {boundary_payment.id, boundary_payment_two.id},
-        )
-
-        batch_settlement = self.env['sc.material.settlement'].sudo().create({
-            'project_id': project.id,
-            'supplier_id': boundary_partner.id,
-            'line_ids': settlement_line(settlement_product, 3000.0),
-        })
-        batch_payment = self.env['payment.request'].sudo().create({
-            'name': 'B04B batch summary payment reference',
-            'type': 'pay',
-            'project_id': project.id,
-            'partner_id': boundary_partner.id,
-            'material_settlement_id': batch_settlement.id,
-            'amount': 1500.0,
-        })
-        hidden_settlement = self.env['sc.material.settlement'].sudo().create({
-            'project_id': unjoined_project.id,
-            'supplier_id': boundary_partner.id,
-            'line_ids': settlement_line(settlement_product, 1000.0),
-        })
-        hidden_payment = self.env['payment.request'].sudo().create({
-            'name': 'B04B hidden payment reference',
-            'type': 'pay',
-            'project_id': unjoined_project.id,
-            'partner_id': boundary_partner.id,
-            'material_settlement_id': hidden_settlement.id,
-            'amount': 700.0,
-        })
-        self.assertEqual(
-            boundary_for_scope._sc_user_readable_payment_requests(
-                boundary_payment | hidden_payment
-            ).ids,
-            [boundary_payment.id],
-        )
-
-        hidden_payment_action = hidden_settlement.with_user(
-            payment_scope_user
-        ).with_context(**payment_user_context).action_open_payment_request()
-        self.assertEqual(
-            hidden_payment_action.get('tag'),
-            'display_notification',
-        )
-        self.assertNotIn('res_id', hidden_payment_action)
-        self.assertNotIn('domain', hidden_payment_action)
-
-        no_acl_payment_action = boundary_settlement.with_user(
-            material_manager_target
-        ).with_context(
-            allowed_company_ids=company.ids,
-        ).action_open_payment_request()
-        self.assertEqual(
-            no_acl_payment_action.get('tag'),
-            'display_notification',
-        )
-        self.assertNotIn('res_id', no_acl_payment_action)
-        self.assertNotIn('domain', no_acl_payment_action)
-
-        creation_settlement = self.env['sc.material.settlement'].sudo().create({
-            'project_id': project.id,
-            'supplier_id': boundary_partner.id,
-            'line_ids': settlement_line(settlement_product, 600.0),
-        })
-        creation_settlement._write_cost_source_state({'state': 'confirmed'})
-        creation_action = creation_settlement.with_user(
-            material_manager_target
-        ).with_context(
-            allowed_company_ids=company.ids,
-        ).action_create_remaining_payment_request()
-        self.assertEqual(
-            creation_action.get('tag'),
-            'display_notification',
-        )
-        self.assertNotIn('res_id', creation_action)
-        self.assertNotIn('domain', creation_action)
-        generated_request = self.env['payment.request'].sudo().search([
-            ('material_settlement_id', '=', creation_settlement.id),
-        ])
-        self.assertEqual(len(generated_request), 1)
-
-        summary_settlements = (
-            boundary_settlement | batch_settlement | hidden_settlement
-        ).sudo()
-        for settlement in summary_settlements:
-            settlement._write_cost_source_state({'state': 'confirmed'})
-        ledger_amounts = {
-            boundary_payment.id: 1200.0,
-            boundary_payment_two.id: 800.0,
-            batch_payment.id: 600.0,
-            hidden_payment.id: 200.0,
-        }
-        self.env.cr.execute(
-            "UPDATE payment_request SET state='approved', validation_status='validated' WHERE id IN %s",
-            [tuple(ledger_amounts)],
-        )
-        requests_for_summary = (
-            boundary_payment
-            | boundary_payment_two
-            | batch_payment
-            | hidden_payment
-        )
-        requests_for_summary.invalidate_recordset(
-            ['state', 'validation_status']
-        )
-        for request in requests_for_summary:
-            request.sudo()._ensure_payment_ledger(
-                amount=ledger_amounts[request.id],
-            )
-
-        payment_request_model = type(self.env['payment.request'])
-        original_paid_amount_map = (
-            payment_request_model._canonical_payment_paid_amount_map
-        )
-        paid_amount_map_calls = []
-
-        def tracked_paid_amount_map(requests):
-            paid_amount_map_calls.append(tuple(requests.ids))
-            return original_paid_amount_map(requests)
-
-        with patch.object(
-            payment_request_model,
-            '_canonical_payment_paid_amount_map',
-            new=tracked_paid_amount_map,
-        ):
-            summary_settlements._compute_payment_summary()
-            summary_values = {
-                record.id: (
-                    record.payment_request_count,
-                    record.payment_requested_amount,
-                    record.payment_paid_amount,
-                    record.payment_remaining_amount,
-                )
-                for record in summary_settlements
-            }
-        self.assertEqual(len(paid_amount_map_calls), 1)
-        self.assertEqual(
-            set(paid_amount_map_calls[0]),
-            {
-                boundary_payment.id,
-                boundary_payment_two.id,
-                batch_payment.id,
-                hidden_payment.id,
-            },
-        )
-        self.assertEqual(
-            summary_values[boundary_settlement.id],
-            (2, 3500.0, 2000.0, 3000.0),
-        )
-        self.assertEqual(
-            summary_values[batch_settlement.id],
-            (1, 1500.0, 600.0, 2400.0),
-        )
-        self.assertEqual(
-            summary_values[hidden_settlement.id],
-            (1, 700.0, 200.0, 800.0),
-        )
-
-        for role_code, target_user, assignment in procurement_material_targets:
-            assignment.action_revoke()
-            assignment.invalidate_recordset()
-            target_user.invalidate_recordset()
-            self.assertEqual(assignment.state, 'revoked')
-            self.assertFalse(
-                target_user.has_group(
-                    'smart_construction_core.group_sc_cap_project_company_read'
-                )
-            )
-            self.assertFalse(
-                target_user.has_group(
-                    'smart_construction_core.group_sc_cap_purchase_manager'
-                ),
-                role_code,
-            )
-            with self.assertRaises(AccessError):
-                if role_code in {'purchase_user', 'purchase_manager'}:
-                    self.env['purchase.order'].with_user(
-                        target_user
-                    ).with_context(
-                        allowed_company_ids=company.ids,
-                    ).create({
-                        'partner_id': boundary_partner.id,
-                        'project_id': project.id,
-                    })
-                else:
-                    self.env['sc.material.acceptance'].with_user(
-                        target_user
-                    ).with_context(
-                        allowed_company_ids=company.ids,
-                    ).create({
-                        'project_id': project.id,
-                        'supplier_id': boundary_partner.id,
-                    })
-
-        # A project member receives project access through the formal member
-        # relation. The responsible project user is a different principal, so
-        # this does not exercise the project-owner record-rule shortcut.
-        project.sudo().write({'user_id': project_target.id})
-        project_member_scope = self.env[
-            'sc.project.member.assignment'
-        ].with_user(config_admin).with_context(
-            allowed_company_ids=company.ids,
-        ).create({
-            'project_id': project.id,
-            'user_id': member_user.id,
-            'source': 'manual',
-        })
-        self.assertTrue(project_member_scope._sc_is_follower())
-        self.assertNotEqual(project.user_id, project_member_scope.user_id)
-        member_project = project.with_user(member_user).with_context(
-            allowed_company_ids=company.ids,
-        )
-        self.assertEqual(
-            member_project.read([
-                'name',
-                'project_code',
-                'company_id',
-                'lifecycle_state',
-            ])[0]['name'],
-            'B03 project scope selection',
-        )
-        member_task = self.env['project.task'].with_user(
-            member_user
-        ).with_context(
-            allowed_company_ids=company.ids,
-        ).create({
-            'name': 'B04A project member task',
-            'project_id': project.id,
-        })
-        self.assertEqual(member_task.project_id, project)
-        with self.assertRaises(AccessError):
-            member_task.read(['boq_amount_total'])
-        for field_name in project_financial_fields:
-            with self.subTest(member_field=field_name):
-                with self.assertRaises(AccessError):
-                    member_project.read([field_name])
-        for field_name in project_derived_financial_fields:
-            with self.subTest(member_derived_field=field_name):
-                with self.assertRaises(AccessError):
-                    member_project.read([field_name])
-
-        member_boq_line = boq_line.with_user(member_user).with_context(
-            allowed_company_ids=company.ids,
-        )
-        self.assertEqual(
-            member_boq_line.read(['name', 'quantity'])[0]['quantity'],
-            12.0,
-        )
-        for field_name in (
-            'allocated_amount',
-            'unallocated_amount',
-            'price',
-            'imported_amount',
-            'calculated_amount',
-            'amount_variance',
-            'source_calc_base',
-            'source_rate',
-            'amount',
-            'amount_leaf',
-            'base_labor_unit',
-            'base_machine_unit',
-        ):
-            with self.subTest(boq_pricing_field=field_name):
-                with self.assertRaises(AccessError):
-                    member_boq_line.read([field_name])
-        with self.assertRaises(AccessError):
-            unjoined_boq_line.with_user(member_user).with_context(
-                allowed_company_ids=company.ids,
-            ).read(['quantity'])
-
-        work_breakdown = self.env[
-            'construction.work.breakdown'
-        ].sudo().create({
-            'name': 'B04A execution package',
-            'project_id': project.id,
-        })
-        execution_scope = self.env[
-            'construction.execution.scope'
-        ].sudo().create({
-            'project_id': project.id,
-            'wbs_id': work_breakdown.id,
-        })
-        site_variation = self.env['sc.site.variation'].sudo().create({
-            'name': 'B04A-SV-001',
-            'subject': 'B04A synthetic site variation',
-            'project_id': project.id,
-            'estimated_amount_delta': 750.0,
-        })
-        for record, field_name in (
-            (work_breakdown, 'boq_amount_total'),
-            (execution_scope, 'allocated_amount'),
-            (site_variation, 'estimated_amount_delta'),
-        ):
-            with self.subTest(
-                restricted_amount_model=record._name,
-                restricted_amount_field=field_name,
-            ):
-                with self.assertRaises(AccessError):
-                    record.with_user(member_user).with_context(
-                        allowed_company_ids=company.ids,
-                    ).read([field_name])
-
-        for model_name in (
-            'project.boq.version',
-            'project.boq.import.batch',
-            'project.boq.allocation',
-            'sc.settlement.order',
-            'sc.settlement.adjustment',
-            'sc.hr.payroll.document',
-            'sc.hr.salary.payment',
-            'sc.interfund.movement.fact',
-            'sc.finance.business.fact',
-            'sc.finance.project.counterparty.position',
-            'sc.expense.claim',
-            'sc.financing.loan',
-            'sc.team.loan.deduction.workspace',
-            'tender.bid',
-            'tender.doc.purchase',
-            'sc.operating.metrics.project',
-            'sc.tax.certificate.registration',
-            'sc.labor.subcontract.report',
-        ):
-            with self.subTest(restricted_professional_model=model_name):
-                with self.assertRaises(AccessError):
-                    self.env[model_name].with_user(member_user).with_context(
-                        allowed_company_ids=company.ids,
-                    ).search([])
-
-        project_menu = self.env.ref(
-            'smart_construction_core.menu_sc_project_project'
-        )
-        project_action = self.env.ref(
-            'smart_construction_core.action_sc_project_list'
-        )
-        member_contract_result = UiContractV2Handler(
-            self.env(user=member_user.id),
-            su_env=self.env['ir.model'].sudo().env,
-        ).handle({
-            'op': 'action_open',
-            'model': 'project.project',
-            'action_id': project_action.id,
-            'menu_id': project_menu.id,
-            'scene_key': (
-                'entry.smart_construction_core.menu_sc_project_project'
-            ),
-            'view_type': 'form',
-            'render_profile': 'readonly',
-            'client_type': 'web_pc',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(
-                WEB_CLIENT_CONTRACT_CAPABILITIES
-            ),
-            'delivery_profile': 'full',
-            'context': {
-                'company_id': company.id,
-                'active_id': project.id,
-            },
-        })
-        member_contract_result = (
-            member_contract_result.to_legacy_dict()
-            if hasattr(member_contract_result, 'to_legacy_dict')
-            else member_contract_result
-        )
-        self.assertTrue(
-            member_contract_result.get('ok', True),
-            member_contract_result.get('error'),
-        )
-        member_contract_fields = set()
-        pending_contract_nodes = list(
-            member_contract_result['data']['layoutContract']['containerTree']
-        )
-        while pending_contract_nodes:
-            node = pending_contract_nodes.pop()
-            if node.get('type') == 'field':
-                member_contract_fields.add(node.get('name'))
-            pending_contract_nodes.extend(node.get('children') or [])
-        self.assertTrue({
-            'name',
-            'project_code',
-            'company_id',
-            'lifecycle_state',
-        }.issubset(member_contract_fields))
-        self.assertFalse(
-            member_contract_fields
-            & (
-                set(project_financial_fields)
-                | project_derived_financial_fields
-            )
-        )
-
-        # A professional role adds only its own capability set. Revocation
-        # returns the user to the project-member boundary without changing the
-        # member relation or project ownership.
-        cost_member_assignment = assign_and_activate(
-            product_roles['cost'],
-            member_user,
-        )
-        member_user.invalidate_recordset()
-        member_project.invalidate_recordset()
-        member_boq_line.invalidate_recordset()
-        self.assertEqual(
-            member_project.read(['budget_total'])[0]['budget_total'],
-            1250000.0,
-        )
-        self.assertIn(
-            'cost_actual_pct',
-            member_project.read(['cost_actual_pct'])[0],
-        )
-        self.assertEqual(
-            member_boq_line.read(['price'])[0]['price'],
-            125.0,
-        )
-        self.assertEqual(
-            boq_version.with_user(member_user).with_context(
-                allowed_company_ids=company.ids,
-            ).read(['total_amount'])[0]['total_amount'],
-            1500.0,
-        )
-        self.assertIn(
-            'contract_amount',
-            member_project.read(['contract_amount'])[0],
-        )
-        with self.assertRaises(AccessError):
-            member_project.read(['funding_cap_amount'])
-        cost_member_assignment.action_revoke()
-        cost_member_assignment.invalidate_recordset()
-        member_user.invalidate_recordset()
-        member_project.invalidate_recordset()
-        member_boq_line.invalidate_recordset()
-        with self.assertRaises(AccessError):
-            member_project.read(['budget_total'])
-        with self.assertRaises(AccessError):
-            member_project.read(['cost_actual_pct'])
-        with self.assertRaises(AccessError):
-            member_boq_line.read(['price'])
-        self.assertEqual(
-            member_boq_line.read(['quantity'])[0]['quantity'],
-            12.0,
-        )
-
-        # The project manager remains the project amount-reading role.
-        project_manager_project = project.with_user(project_target).with_context(
-            allowed_company_ids=company.ids,
-        )
-        allowed_amount_values = project_manager_project.read(
-            list(project_financial_fields)
-            + sorted(project_derived_financial_fields)
-        )[0]
-        self.assertEqual(allowed_amount_values['budget_total'], 1250000.0)
-        member_assignment.action_revoke()
-        member_assignment.invalidate_recordset()
-
-        authorizing_config_admin = make_user(
-            'b03_authorizing_config_admin',
-            [base_group, config_group],
-        )
-        independent_pm_assignment = Assignments.with_user(
-            authorizing_config_admin
-        ).with_context(
-            allowed_company_ids=company.ids,
-        ).create({
-            'role_id': product_roles['pm'].id,
-            'user_id': config_admin.id,
-        })
-        independent_pm_assignment.action_activate()
-        independent_pm_assignment.invalidate_recordset()
-        self.assertEqual(independent_pm_assignment.state, 'active')
-        self.assertTrue(
-            config_admin.has_group(
-                'smart_construction_core.group_sc_cap_project_manager'
-            )
-        )
-        independent_pm_assignment.action_revoke()
-        independent_pm_assignment.invalidate_recordset()
-        config_admin.invalidate_recordset()
-        self.assertEqual(independent_pm_assignment.state, 'revoked')
-        self.assertFalse(
-            config_admin.has_group(
-                'smart_construction_core.group_sc_cap_project_manager'
-            )
-        )
-        self.assertTrue(config_admin.has_group(
-            'smart_construction_core.group_sc_cap_business_config_admin'
-        ))
-
-        # B02-03: self-granting through the ordinary enterprise flow is denied.
-        config_admin.sc_runtime_user_managed = True
-        self_assignment = Assignments.with_user(config_admin).with_context(
-            allowed_company_ids=company.ids
-        ).create({
-            'role_id': product_roles['cost'].id,
-            'user_id': config_admin.id,
-        })
-        with self.assertRaisesRegex(AccessError, '本人增加业务授权'):
-            self_assignment.action_activate()
-        self.assertEqual(self_assignment.state, 'draft')
-
-        # Platform, experience, controlled compatibility and temporary
-        # finance identities stay outside the enterprise product-role list.
-        for role_code in (
-            'system_admin',
-            'experience',
-            'business_full',
-            'temporary_finance',
-        ):
-            with self.subTest(controlled_role=role_code):
-                self.assertNotIn(role_code, product_roles)
-        for role_code in ('system_admin', 'experience', 'business_full'):
-            with self.subTest(reserved_role=role_code):
-                with self.assertRaisesRegex(ValidationError, '产品默认角色'):
-                    Roles.create({
-                        'name': 'Controlled identity probe',
-                        'code': role_code,
-                        'company_id': company.id,
-                    })
-
-        # B02-07: a role owned by another enterprise cannot be assigned.
-        other_company = self.env['res.company'].sudo().create({
-            'name': 'B02 foreign enterprise',
-        })
-        foreign_role = Roles.with_company(other_company).create({
-            'name': 'Foreign role',
-            'code': 'b02_foreign_role',
-            'company_id': other_company.id,
-        })
-        foreign_version = Versions.with_company(other_company).create({
-            'role_id': foreign_role.id,
-            'capability_group_line_ids': [(0, 0, {
-                'group_xmlid': (
-                    'smart_construction_core.group_sc_cap_project_read'
-                ),
-            })],
-        })
-        foreign_version.action_publish()
-        with self.assertRaises(AccessError):
-            Assignments.with_user(config_admin).with_context(
-                allowed_company_ids=company.ids
-            ).create({
-                'role_id': foreign_role.id,
-                'user_id': finance_target.id,
-            })
-
-        # B02-08: one invalid self target rejects the entire batch.
-        batch_role = product_roles['accounting']
-        valid_batch_assignment = Assignments.with_user(config_admin).with_context(
-            allowed_company_ids=company.ids
-        ).create({
-            'role_id': batch_role.id,
-            'user_id': project_target.id,
-        })
-        invalid_batch_assignment = Assignments.with_user(config_admin).with_context(
-            allowed_company_ids=company.ids
-        ).create({
-            'role_id': batch_role.id,
-            'user_id': config_admin.id,
-        })
-        invalid_batch = self.env['sc.business.role.change'].with_user(
-            config_admin
-        ).with_context(allowed_company_ids=company.ids).create({
-            'name': 'B02 mixed invalid batch',
-            'role_id': batch_role.id,
-            'operation': 'grant',
-            'assignment_ids': [(6, 0, (
-                valid_batch_assignment | invalid_batch_assignment
-            ).ids)],
-        })
-        with self.assertRaisesRegex(AccessError, '本人增加业务授权'):
-            invalid_batch.action_preview()
-        self.assertEqual(invalid_batch.state, 'draft')
-        self.assertEqual(valid_batch_assignment.state, 'draft')
-        self.assertEqual(invalid_batch_assignment.state, 'draft')
-
-        # R2/B02-04: company scope and operation strategy must be compared as
-        # one combination. A user may already have direct work in A and joint
-        # work in B; adding joint work in A is an expansion even when both
-        # aggregate sets are unchanged.
-        from odoo.addons.smart_core.tests.platform_company_test_support import (
-            license_multi_company,
-        )
-
-        second_company = self.env['res.company'].sudo().create({
-            'name': 'B02 secondary enterprise',
-        })
-        maintenance_secret = 'e' * 64
-        with patch.dict(os.environ, {
-            'SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY': maintenance_secret,
-        }):
-            secondary_registration = self.env[
-                'sc.tenant.company.registration'
-            ].with_user(SUPERUSER_ID).with_context(
-                sc_tenant_payload_import=True,
-                sc_tenant_payload_maintenance_capability=maintenance_secret,
-            ).create({
-                'tenant_key': 'b02-secondary-enterprise',
-                'company_id': second_company.id,
-                'source_module': 'scenario_direct_entry_test',
-                'source_external_key': 'b02-secondary-enterprise',
-            })
-        self.assertEqual(
-            secondary_registration.data_purpose,
-            'customer',
-        )
-        license_multi_company(self.env, company | second_company)
-        config_admin.sudo().write({
-            'company_ids': [(4, second_company.id)],
-        })
-
-        def scoped_role(code, name, versions):
-            role = Roles.create({
-                'name': name,
-                'code': code,
-                'company_id': (
-                    second_company.id
-                    if code.endswith('_joint')
-                    else company.id
-                ),
-            })
-            published = []
-            for description, strategy in versions:
-                version = Versions.create({
-                    'role_id': role.id,
-                    'description': description,
-                    'company_scope_mode': 'role_company',
-                    'operation_strategy_scope': strategy,
-                    'capability_group_line_ids': [(0, 0, {
-                        'group_xmlid': (
-                            'smart_construction_core.'
-                            'group_sc_cap_contact_manager'
-                        ),
-                    })],
-                })
-                version.action_publish()
-                published.append(version)
-            return role, published
-
-        def activate_scope_assignment(user, role, version):
-            assignment = Assignments.with_user(config_admin).with_context(
-                allowed_company_ids=(company | second_company).ids
-            ).create({
-                'role_id': role.id,
-                'version_id': version.id,
-                'user_id': user.id,
-            })
-            assignment._apply_activation()
-            assignment.invalidate_recordset()
-            self.assertEqual(assignment.state, 'active')
-            return assignment
-
-        direct_role, direct_versions = scoped_role(
-            'b02_scoped_direct',
-            'B02 scoped direct role',
-            [
-                ('Direct projects in A', 'direct'),
-                ('All operation strategies in A', 'all'),
-            ],
-        )
-        joint_role, joint_versions = scoped_role(
-            'b02_scoped_joint',
-            'B02 scoped joint role',
-            [
-                ('Joint projects in B', 'joint'),
-                ('Joint projects in B unchanged', 'joint'),
-            ],
-        )
-        self_scope_assignment = activate_scope_assignment(
-            config_admin,
-            direct_role,
-            direct_versions[0],
-        )
-        self_joint_assignment = activate_scope_assignment(
-            config_admin,
-            joint_role,
-            joint_versions[0],
-        )
-        before_scope = config_admin.sudo()._sc_business_role_effective_scope()
-        self.assertEqual(
-            before_scope['company_operation_strategies'][str(company.id)],
-            ['direct'],
-        )
-        self.assertEqual(
-            before_scope['company_operation_strategies'][str(second_company.id)],
-            ['joint'],
-        )
-        after_scope = config_admin.sudo()._sc_business_role_effective_scope({
-            self_scope_assignment.id: direct_versions[1],
-        })
-        self.assertEqual(
-            set(after_scope['operation_strategies']),
-            set(before_scope['operation_strategies']),
-        )
-        self.assertEqual(
-            set(after_scope['company_operation_strategies'][str(company.id)])
-            - set(before_scope['company_operation_strategies'][str(company.id)]),
-            {'joint'},
-        )
-        self.assertEqual(
-            after_scope['company_operation_strategies'][str(second_company.id)],
-            ['joint'],
-        )
-        self_scope_batch = self.env['sc.business.role.change'].with_user(
-            config_admin
-        ).with_context(
-            allowed_company_ids=(company | second_company).ids
-        ).create({
-            'name': 'B02 self company-operation scope expansion',
-            'role_id': direct_role.id,
-            'operation': 'migrate',
-            'assignment_ids': [(6, 0, self_scope_assignment.ids)],
-        })
-        with self.assertRaisesRegex(AccessError, '新增权限或数据范围'):
-            self_scope_batch.action_preview()
-        self.assertEqual(self_scope_batch.state, 'draft')
-        self.assertEqual(
-            self_scope_assignment.version_id,
-            direct_versions[0],
-        )
-
-        # The same combined change is valid when another enterprise user makes
-        # the assignment adjustment for a different user.
-        for user in (scope_target, shrink_target):
-            user.sudo().write({
-                'company_ids': [(4, second_company.id)],
-            })
-        other_direct_assignment = activate_scope_assignment(
-            scope_target,
-            direct_role,
-            direct_versions[0],
-        )
-        other_joint_assignment = activate_scope_assignment(
-            scope_target,
-            joint_role,
-            joint_versions[0],
-        )
-        other_scope_batch = self.env['sc.business.role.change'].with_user(
-            config_admin
-        ).with_context(
-            allowed_company_ids=(company | second_company).ids
-        ).create({
-            'name': 'B02 other-user company-operation adjustment',
-            'role_id': direct_role.id,
-            'operation': 'migrate',
-            'assignment_ids': [(6, 0, other_direct_assignment.ids)],
-        })
-        other_scope_batch.action_preview()
-        self.assertEqual(other_scope_batch.state, 'preview')
-        other_scope_batch.action_execute()
-        other_direct_assignment.invalidate_recordset()
-        other_joint_assignment.invalidate_recordset()
-        self.assertEqual(
-            other_direct_assignment.version_id,
-            direct_versions[1],
-        )
-        self.assertEqual(other_joint_assignment.state, 'active')
-        self.assertEqual(
-            scope_target.sudo()._sc_business_role_effective_scope()[
-                'company_operation_strategies'
-            ],
-            {
-                str(company.id): ['direct', 'joint'],
-                str(second_company.id): ['joint'],
-            },
-        )
-
-        # A version change with the same company-operation mapping is not an
-        # expansion even when it creates a new published version.
-        same_scope_batch = self.env['sc.business.role.change'].with_user(
-            config_admin
-        ).with_context(
-            allowed_company_ids=(company | second_company).ids
-        ).create({
-            'name': 'B02 self unchanged company-operation adjustment',
-            'role_id': joint_role.id,
-            'operation': 'migrate',
-            'assignment_ids': [(6, 0, self_joint_assignment.ids)],
-        })
-        same_scope_batch.action_preview()
-        self.assertEqual(same_scope_batch.state, 'preview')
-        same_scope_batch.action_cancel()
-
-        # A legitimate shrink remains available and does not disturb another
-        # active role source.
-        shrink_role, shrink_versions = scoped_role(
-            'b02_scoped_shrink',
-            'B02 shrinkable scope role',
-            [
-                ('All operation strategies', 'all'),
-                ('Direct projects only', 'direct'),
-            ],
-        )
-        shrink_assignment = activate_scope_assignment(
-            shrink_target,
-            shrink_role,
-            shrink_versions[0],
-        )
-        retained_assignment = activate_scope_assignment(
-            shrink_target,
-            joint_role,
-            joint_versions[0],
-        )
-        shrink_batch = self.env['sc.business.role.change'].with_user(
-            config_admin
-        ).with_context(
-            allowed_company_ids=(company | second_company).ids
-        ).create({
-            'name': 'B02 legitimate company-operation shrink',
-            'role_id': shrink_role.id,
-            'operation': 'migrate',
-            'assignment_ids': [(6, 0, shrink_assignment.ids)],
-        })
-        shrink_batch.action_preview()
-        self.assertEqual(shrink_batch.state, 'preview')
-        shrink_batch.action_execute()
-        shrink_assignment.invalidate_recordset()
-        retained_assignment.invalidate_recordset()
-        self.assertEqual(shrink_assignment.version_id, shrink_versions[1])
-        self.assertEqual(retained_assignment.state, 'active')
-        self.assertIn(
-            retained_assignment._source(),
-            shrink_target.sudo().sc_group_authority_state['sources'],
-        )
-
-        # B02-11: a valid custom business role can be published and assigned.
-        custom_role = Roles.create({
-            'name': 'B02 contact manager',
-            'code': 'b02_contact_manager',
-            'company_id': company.id,
-        })
-        custom_version = Versions.create({
-            'role_id': custom_role.id,
-            'capability_group_line_ids': [(0, 0, {
-                'group_xmlid': (
-                    'smart_construction_core.group_sc_cap_contact_manager'
-                ),
-            })],
-        })
-        custom_version.action_publish()
-        custom_assignment = assign_and_activate(custom_role, project_target)
-
-        # B02-10: revoking one source keeps the other role and base identity.
-        custom_assignment.action_revoke()
-        project_assignment.invalidate_recordset()
-        self.assertEqual(custom_assignment.state, 'revoked')
-        self.assertEqual(project_assignment.state, 'active')
-        self.assertTrue(
-            project_target.has_group(
-                'smart_construction_core.group_sc_cap_project_manager'
-            )
-        )
-        self.assertTrue(project_target.has_group('base.group_user'))
-        self.assertFalse(
-            project_target.has_group(
-                'smart_construction_core.group_sc_cap_contact_manager'
-            )
-        )
-
-        # The user import template reuses the governed native import path and
-        # never preloads identities, groups, roles, or passwords into product
-        # data. The rows below exist only inside this disposable test.
-        user_template_path = (
-            Path(__file__).resolve().parents[1]
-            / 'static/csv/sc_user_import_template.csv'
-        )
-        with user_template_path.open(encoding='utf-8', newline='') as handle:
-            user_template_rows = list(csv.reader(handle))
-        self.assertEqual(
-            user_template_rows,
-            [[
-                'login',
-                'name',
-                'email',
-                'phone',
-                'active',
-                'lang',
-                'tz',
-            ]],
-        )
-        self.assertEqual(Users.get_import_templates(), [{
-            'label': '建筑企业用户账号批量导入模板',
-            'template': (
-                '/smart_construction_core/static/csv/'
-                'sc_user_import_template.csv'
-            ),
-        }])
-        department = self.env['hr.department'].with_user(config_admin).create({
-            'name': 'B02 工程管理部',
-            'company_id': company.id,
-        })
-        job_template_path = (
-            Path(__file__).resolve().parents[1]
-            / 'data/import_templates/sc_job_reference_template.csv'
-        )
-        with job_template_path.open(encoding='utf-8', newline='') as handle:
-            standard_job_row = next(
-                row for row in csv.DictReader(handle)
-                if row['sc_job_code'] == 'PM-001'
-            )
-        standard_job = self.env['hr.job'].with_user(config_admin).create({
-            'company_id': company.id,
-            'sc_job_code': standard_job_row['sc_job_code'],
-            'name': standard_job_row['name'],
-            'sc_responsibility': standard_job_row['sc_responsibility'],
-            'sc_qualification': standard_job_row['sc_qualification'],
-        })
-        import_rows = [
-            [
-                'b02_import_user_one',
-                'B02 Import User One',
-                'b02_import_user_one@example.invalid',
-                'synthetic-phone-1',
-                '1',
-                'zh_CN',
-                'Asia/Shanghai',
-            ],
-            [
-                'b02_import_user_two',
-                'B02 Import User Two',
-                'b02_import_user_two@example.invalid',
-                'synthetic-phone-2',
-                '1',
-                'zh_CN',
-                'Asia/Shanghai',
-            ],
-        ]
-        buffer = io.StringIO(newline='')
-        writer = csv.writer(buffer, lineterminator='\n')
-        writer.writerows([user_template_rows[0], *import_rows])
-        import_content = buffer.getvalue().encode('utf-8')
-        import_env = self.env['res.users'].with_user(
-            config_admin
-        ).with_context(
-            allowed_company_ids=company.ids,
-            sc_runtime_user_management=True,
-            sc_default_initial_password='B02-import-initial-password',
-        ).env
-
-        def import_users(key):
-            result = ApiDataImportHandler(
-                env=import_env,
-                su_env=self.env,
-                context={'allowed_company_ids': company.ids},
-                payload={'params': {
-                    'model': 'res.users',
-                    'phase': 'execute',
-                    'file_name': user_template_path.name,
-                    'file_type': 'text/csv',
-                    'file': base64.b64encode(import_content).decode(),
-                    'fields': user_template_rows[0],
-                    'columns': user_template_rows[0],
-                    'has_headers': True,
-                    'idempotency_key': key,
-                    'request_id': key,
-                }},
-            ).handle()
-            self.assertTrue(result.get('ok'), result)
-            return result
-
-        imported_users_result = import_users(
-            'import:v2:init-data-04b-02-user-template'
-        )
-        self.assertTrue(imported_users_result['data']['valid'])
-        self.assertEqual(imported_users_result['data']['imported_count'], 2)
-        imported_users = Users.browse(imported_users_result['data']['ids'])
-        self.assertEqual(set(imported_users.mapped('company_id')), {company})
-        self.assertEqual(
-            set(imported_users.mapped('login')),
-            {'b02_import_user_one', 'b02_import_user_two'},
-        )
-        self.assertEqual(
-            set(imported_users.mapped('phone')),
-            {'synthetic-phone-1', 'synthetic-phone-2'},
-        )
-        self.assertFalse(
-            self.env['sc.user.role.assignment'].sudo().search([
-                ('user_id', 'in', imported_users.ids),
-            ])
-        )
-        import_env.flush_all()
-        self.env.flush_all()
-        self.assertFalse(self.env['hr.employee'].sudo().with_context(
-            active_test=False
-        ).search([
-            ('user_id', 'in', imported_users.ids),
-            ('company_id', '=', company.id),
-        ]))
-        employee_user = imported_users[0].with_user(config_admin)
-        employee_user.action_sc_ensure_employee_profile()
-        employee_user.write({
-            'sc_personnel_department_id': department.id,
-            'sc_personnel_job_id': standard_job.id,
-            'sc_personnel_active': True,
-        })
-        import_env.flush_all()
-        self.env.flush_all()
-        employee = self.env['hr.employee'].sudo().with_context(
-            active_test=False,
-        ).search([
-            ('user_id', '=', imported_users[0].id),
-            ('company_id', '=', company.id),
-        ], limit=1)
-        self.assertTrue(employee)
-        self.assertEqual(employee.user_id, imported_users[0])
-        self.assertEqual(employee.company_id, company)
-        self.assertEqual(employee.department_id, department)
-        self.assertEqual(employee.job_id, standard_job)
-        account_action = self.env.ref(
-            'smart_construction_core.action_sc_runtime_user_management'
-        )
-        employee_action = self.env.ref(
-            'smart_construction_core.action_sc_employee_management'
-        )
-        self.assertEqual(account_action.name, '用户账号')
-        self.assertEqual(account_action.res_model, 'res.users')
-        self.assertNotEqual(
-            account_action.view_ids.mapped('view_id'),
-            employee_action.view_ids.mapped('view_id'),
-        )
-        self.assertEqual(employee_action.name, '员工档案')
-        self.assertEqual(employee_action.res_model, 'res.users')
-        account_form = self.env.ref(
-            'smart_construction_core.view_sc_runtime_user_form'
-        ).arch_db
-        employee_form = self.env.ref(
-            'smart_construction_core.view_sc_employee_form'
-        ).arch_db
-        employee_tree = self.env.ref(
-            'smart_construction_core.view_sc_employee_tree'
-        ).arch_db
-        self.assertIn('create="0"', employee_tree)
-        self.assertIn('create="0"', employee_form)
-        for field_name in (
-            'employee_id',
-            'sc_personnel_department_id',
-            'sc_personnel_job_id',
-            'sc_personnel_active',
-            'sc_profile_document_ids',
-        ):
-            self.assertNotIn('name="%s"' % field_name, account_form)
-            self.assertIn('name="%s"' % field_name, employee_form)
-        with self.assertRaises(AccessError):
-            employee.with_user(config_admin).unlink()
-        privileged = self.env['res.groups'].sudo().browse([
-            self.env.ref('base.group_system').id,
-            self.env.ref('smart_core.group_smart_core_admin').id,
-            config_group.id,
-        ])
-        self.assertFalse(imported_users.filtered(
-            lambda user: bool(user.groups_id & privileged)
-        ))
-        replay_users_result = import_users(
-            'import:v2:init-data-04b-02-user-template'
-        )
-        self.assertTrue(replay_users_result['data']['idempotent_replay'])
-        duplicate_users_result = import_users(
-            'import:v2:init-data-04b-02-user-template-duplicate'
-        )
-        self.assertFalse(duplicate_users_result['data']['valid'])
-        self.assertEqual(duplicate_users_result['data']['imported_count'], 0)
-        self.assertEqual(
-            Users.search_count([('login', '=like', 'b02_import_user_%')]),
-            2,
-        )
-
-        # B02-09: approval completion rechecks the initiator's authority.
-        self.env['sc.approval.policy'].sudo().create({
-            'name': 'B02 role assignment review',
-            'code': 'b02_role_assignment_review',
-            'target_model': 'sc.business.role.change',
-            'company_id': company.id,
-            'approval_required': True,
-            'mode': 'single',
-            'step_ids': [(0, 0, {
-                'name': 'Independent finance reviewer',
-                'sequence': 1,
-                'approval_scope_key': 'finance_manager',
-            })],
-        })
-        review_role = product_roles['accounting']
-        review_assignment = Assignments.with_user(config_admin).with_context(
-            allowed_company_ids=company.ids
-        ).create({
-            'role_id': review_role.id,
-            'user_id': finance_target.id,
-        })
-        activation = review_assignment.action_activate()
-        review_batch = self.env['sc.business.role.change'].browse(
-            activation['res_id']
-        ).with_user(config_admin).with_context(
-            allowed_company_ids=company.ids
-        )
-        self.assertTrue(review_batch.review_ids)
-        config_admin.sudo().write({'groups_id': [(3, config_group.id)]})
-        config_admin.invalidate_recordset()
-        review_batch.with_user(reviewer).with_context(
-            allowed_company_ids=company.ids
-        ).validate_tier()
-        review_batch.sudo().invalidate_recordset()
-        review_assignment.sudo().invalidate_recordset()
-        self.assertEqual(review_batch.sudo().state, 'failed')
-        self.assertEqual(review_assignment.sudo().state, 'draft')
-
-    def _payment_execution_contract(self, env, execution, render_profile='edit'):
-        result = UiContractV2Handler(
-            env,
-            su_env=env['ir.model'].sudo().env,
-        ).handle({
-            'op': 'model',
-            'model': execution._name,
-            'record_id': execution.id,
-            'view_type': 'form',
-            'render_profile': render_profile,
-            'client_type': 'web_pc',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-            'delivery_profile': 'full',
-        })
-        result = result.to_legacy_dict() if hasattr(result, 'to_legacy_dict') else result
-        self.assertTrue(result.get('ok', True), result.get('error'))
-        return result['data']
-
-    def _payment_execution_submit_status(self, contract):
-        identities = {
-            row.get('backendIdentity')
-            for row in contract['actionContract']['actionRuleList']
-            if (row.get('button') or {}).get('name') == 'action_confirm'
-        }
-        self.assertTrue(identities)
-        statuses = [
-            row for row in contract['statusContract']['buttonStatus']
-            if row.get('backendIdentity') in identities
-        ]
-        self.assertTrue(statuses)
-        return statuses
-
-    def _assert_payment_execution_without_method_does_not_block_submit(self):
-        project = self.env['project.project'].create({
-            'name': 'Gate payment method project',
-            'company_id': self.env.company.id,
-        })
-        partner = self.env['res.partner'].create({
-            'name': 'Gate payment method partner',
-            'supplier_rank': 1,
-            'sc_account_name': 'Gate payment method payee',
-            'sc_bank_name': 'Gate payment bank',
-            'sc_bank_account': 'GATE-PAYEE-ACCOUNT',
-        })
-        contract = self.env['construction.contract'].create({
-            'subject': 'Gate payment method contract',
-            'type': 'in',
-            'project_id': project.id,
-            'partner_id': partner.id,
-        })
-
-        def execution_for(name, payer_name='', payer_account=''):
-            request = self.env['payment.request'].create({
-                'type': 'pay',
-                'project_id': project.id,
-                'partner_id': partner.id,
-                'contract_id': contract.id,
-                'amount': 100,
-                'payer_unit': payer_name,
-                'legacy_payment_account_no': payer_account,
-            })
-            self.env.cr.execute(
-                'UPDATE payment_request SET state = %s, validation_status = %s WHERE id = %s',
-                ('approved', 'validated', request.id),
-            )
-            request.invalidate_recordset()
-            execution = self.env['sc.payment.execution'].create({
-                'payment_request_id': request.id,
-                'name': name,
-            })
-            return execution
-
-        manual = execution_for('GATE-MANUAL-METHOD')
-        manual.write({
-            'payment_account_name': 'Gate manual payer',
-            'payment_bank_name': 'Gate manual bank',
-            'payment_account_no': 'GATE-MANUAL-PAYER',
-            'payment_method': False,
-            'note': 'draft save remains available',
-        })
-        manual_contract = self._payment_execution_contract(self.env, manual)
-        method_status = next(
-            row for row in manual_contract['statusContract']['widgetStatus']
-            if str(row.get('widgetId') or '').startswith('field.payment_method.occ.')
-        )
-        self.assertIs(method_status.get('required'), False)
-        manual_statuses = self._payment_execution_submit_status(manual_contract)
-        self.assertTrue(any(
-            row.get('visible') is True and row.get('disabled') is False
-            for row in manual_statuses
-        ))
-        self.assertTrue(all(
-            row.get('reasonCode') != 'PAYMENT_EXECUTION_MISSING_PAYMENT_METHOD'
-            for row in manual_statuses
-        ))
-        manual.action_confirm()
-        self.assertNotEqual(manual.state, 'draft')
-
-        snapshot = execution_for(
-            'GATE-SNAPSHOT-METHOD',
-            payer_name='Gate snapshot payer',
-            payer_account='GATE-SNAPSHOT-PAYER',
-        )
-        snapshot_contract = self._payment_execution_contract(self.env, snapshot)
-        snapshot_statuses = self._payment_execution_submit_status(snapshot_contract)
-        self.assertTrue(any(
-            row.get('visible') is True and row.get('disabled') is False
-            for row in snapshot_statuses
-        ))
-        snapshot.action_confirm()
-        return {
-            'manual_account_without_method_submits': 'matched',
-            'draft_save_preserved': 'matched',
-            'snapshot_account_submits_without_method': 'matched',
-        }
+        finally:
+            fixture.rollback()
+            self.env.invalidate_all()
 
     def _ensure_published_scenario_fixture(self):
         from hashlib import sha256
@@ -4125,1154 +1577,806 @@ class TestScenarioDirectInitialization(TransactionCase):
                               "policy": policy, "policy_sha256": sha256(serialized.encode()).hexdigest()},
         })
 
-    def _assert_installed_project_intake_scene(self):
+    def test_project_intake_native_authority_avoids_parent_page(self):
         import logging
-        from collections import Counter
-        from dataclasses import replace
-        from time import perf_counter_ns
-        from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
-        from odoo.addons.smart_core.core.native_view_projection import project_native_view
-        from odoo.addons.smart_core.core.system_init_request_context import SystemInitRequestContext
-        from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
-        from odoo.addons.smart_core.handlers.ui_contract_v2 import CONTRACT_PROJECTION_HOT_CACHE
-        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import (
-            native_relation_scene_key,
-            seal_runtime_contract,
-        )
-        from ..services import role_catalog_contract
+        from odoo.addons.smart_core.core.native_onchange_spec import build_native_onchange_spec
+        from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 
         self._ensure_published_scenario_fixture()
         menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
-        action = menu.action
         actor = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Project intake contract fact", "login": "project-intake-contract-fact",
-            "company_id": self.env.company.id, "company_ids": [(6, 0, self.env.company.ids)],
+            "name": "Project intake control",
+            "login": "project-intake-control-local-test",
+            "company_id": self.env.company.id,
+            "company_ids": [(6, 0, self.env.company.ids)],
             "groups_id": [(6, 0, [self.env.ref("base.group_user").id,
                                   self.env.ref("smart_construction_core.group_sc_role_project_manager").id])],
         })
         env = menu.with_user(actor).with_context(allowed_company_ids=actor.company_ids.ids).env
-        scene_key = native_relation_scene_key(env, action.id, menu.id)
-        payload = {
-            "params": {
-                "source_type": "scene_contract",
-                "scene_key": scene_key,
-                "client_type": "web_pc",
-                "accepted_contract_versions": ["2.7.x"],
-                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-            },
-        }
-        published = EffectiveDeliveryService(env).resolve(request_context=SystemInitRequestContext(env))
-        policy = env["sc.product.policy"]
-        foreign_product = replace(published, identity={**published.identity, "product_key": "other.product"})
-        with patch.object(type(policy), "_published_route_snapshot") as remember:
-            policy._remember_startup_route_authority(foreign_product)
-            remember.assert_not_called()
-        dialog_builds = Counter()
-        full_actor_field_reads = Counter()
-        full_actor_field_ms = 0.0
-        build_dialog = PageAssembler._build_relation_search_dialog_contract
-        project_model = type(env[action.res_model])
-        project_fields_get = project_model.fields_get
-
-        def count_dialog(assembler, relation, *, model_name):
-            dialog_builds[(id(assembler.env), relation, model_name)] += 1
-            return build_dialog(assembler, relation, model_name=model_name)
-
-        def count_project_fields(recordset, allfields=None, attributes=None):
-            nonlocal full_actor_field_ms
-            started = perf_counter_ns()
-            result = project_fields_get(recordset, allfields=allfields, attributes=attributes)
-            if not recordset.env.su and not attributes and (
-                not allfields or set(allfields) == set(recordset._fields)
-            ):
-                full_actor_field_reads[id(recordset.env)] += 1
-                full_actor_field_ms += (perf_counter_ns() - started) / 1_000_000
-            return result
-
-        with patch("odoo.addons.smart_core.delivery.runtime_route_authority._build_runtime_route_authority",
-                   side_effect=AssertionError("Scene open must reuse the startup publication verdict")) as rebuild, patch(
-            "odoo.addons.smart_core.handlers.ui_contract_v2.project_native_view", wraps=project_native_view,
-        ) as native_projection, patch.object(
-            role_catalog_contract, "load_database_role_contract", wraps=role_catalog_contract.load_database_role_contract,
-        ) as load_role_contract, patch.object(PageAssembler, "_build_relation_search_dialog_contract", count_dialog), patch.object(
-            project_model, "fields_get", count_project_fields,
-        ):
-            policy._remember_startup_route_authority(published)
-            load_role_contract.reset_mock()
-            full_actor_field_reads.clear()
-            full_actor_field_ms = 0.0
-            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle(payload)
-            rebuild.assert_not_called()
-
+        model = env["project.project"]
+        handler = UiContractV2Handler(env, su_env=self.env)
+        result = handler.handle({"source_type": "scene_contract",
+            "scene_key": "entry.smart_construction_core.menu_sc_project_initiation",
+            "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
         self.assertTrue(result.ok, result.error)
-        self.assertEqual(result.data["sceneEnvelope"]["nativeTarget"]["actionId"], action.id)
-        self.assertEqual(result.data["sceneEnvelope"]["nativeTarget"]["menuId"], menu.id)
-        self.assertEqual(result.data["pageInfo"]["viewType"], "form")
-        self.assertLessEqual(load_role_contract.call_count, 2)
-        self.assertTrue(dialog_builds)
-        self.assertEqual(sum(dialog_builds.values()), len(dialog_builds), dialog_builds)
-        self.assertLessEqual(sum(full_actor_field_reads.values()), 4, full_actor_field_reads)
-        timings = result.meta["scene_entry_timing_ms"]
-        self.assertIn("declaration_registry", timings)
-        self.assertIn("native_target_binding", timings)
-        logging.getLogger(__name__).info(
-            "project_intake_candidate profile=%s", json.dumps({
-                "entry_ms": timings,
-                "projection_stages_ms": result.meta["projection_cache"]["stages_ms"],
-                "projection_ms": result.meta["elapsed_ms"],
-                "native_view_projection_calls": native_projection.call_count,
-                "role_policy_loads": load_role_contract.call_count,
-                "relation_dialog_builds": sum(dialog_builds.values()),
-                "relation_dialog_build_scopes": len(dialog_builds),
-                "full_actor_field_reads_per_environment": sorted(full_actor_field_reads.values()),
-                "full_actor_field_ms": round(full_actor_field_ms, 3),
-            }, sort_keys=True),
-        )
-        etag = result.data["meta"]["etag"]
-        self.assertTrue(etag)
-        conditional = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env)
-        with patch.object(conditional, "_client_contract_etag", return_value=etag), patch.object(
-            CONTRACT_PROJECTION_HOT_CACHE, "get_assembled_runtime_etag", return_value=etag,
-        ) as early_etag, patch(
-            "odoo.addons.smart_core.handlers.ui_contract_v2_authority.seal_runtime_contract",
-            wraps=seal_runtime_contract,
-        ) as seal:
-            revalidated = conditional.handle(payload)
-
-        self.assertTrue(revalidated.ok, revalidated.error)
-        early_etag.assert_not_called()
-        seal.assert_called_once()
-
-    def _assert_practice_configuration_contracts(self):
-        from odoo.addons.smart_core.delivery.delivery_engine import DeliveryEngine
-        from odoo.addons.smart_core.delivery.menu_service import MenuService
-        from odoo.addons.smart_core.delivery.native_config_menu_projection import _action_payload
-        from odoo.addons.smart_core.delivery.scene_shell_compiler import SceneShellCompiler
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-        from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
-        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
-
-        from ..handlers.product_system_parameter_catalog import ProductSystemParameterCatalogHandler
-        from ..handlers.product_system_parameter_change import (
-            ProductSystemParameterPublishHandler,
-            ProductSystemParameterRollbackHandler,
-        )
-        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
-
-        def contract(action, view_type, **params):
-            result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
-                "params": {
-                    "source_type": "scene_contract",
-                    "scene_key": native_relation_scene_key(self.env, action.id, 0),
-                    "view_type": view_type,
-                    "client_type": "web_pc",
-                    "accepted_contract_versions": ["2.7.x"],
-                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-                    "delivery_profile": "full",
-                    **params,
-                },
-            })
-            self.assertTrue(result.ok, result.error)
-            return result.data
-
-        approval_action = self.env.ref("smart_construction_core.action_sc_approval_policy")
-        approval = contract(approval_action, "form", record_id="new", render_profile="edit")
-        view_id = approval["dataContract"]["dataMeta"]["sourceContext"]["formViewId"]
-        native_events = self.env[approval_action.res_model]._onchange_methods
-        expected_fields = {"approval_required", "mode"}
-        self.assertTrue(all(native_events.get(field) for field in expected_fields))
+        contract = result.data
+        view_id = contract["dataContract"]["dataMeta"]["sourceContext"]["formViewId"]
+        form_context = contract["dataContract"]["dataMeta"]["sourceContext"].get("context", {})
+        scope = {**form_context, "active_action_id": menu.action.id, "active_menu_id": menu.id}
+        spec = build_native_onchange_spec(model.with_context(**scope), view_id)
+        defaults = model.with_context(**scope).default_get(list(spec))
+        onchange_rules = contract["actionContract"]["actionRuleList"]
         onchange_fields = {
-            row["sourceWidgetId"] for row in approval["actionContract"]["actionRuleList"]
-            if row.get("intent") == "api.onchange"
+            str(rule.get("sourceWidgetId") or rule.get("source_widget_id") or "").removeprefix("field.")
+            for rule in onchange_rules
+            if str(rule.get("dispatchMode") or rule.get("dispatch_mode") or "").startswith("server")
         }
-        self.assertTrue({f"field.{field}" for field in expected_fields} <= onchange_fields, onchange_fields)
-        changed = ApiOnchangeHandler(self.env).run(payload={"params": {
-            "model": approval_action.res_model, "view_id": view_id, "include_v2_patch": True,
-            "changed_fields": ["approval_required"], "values": {"approval_required": False},
-            "context": {"active_action_id": approval_action.id},
-        }})
-        self.assertTrue(changed.get("ok"), changed)
-        self.assertEqual(changed["data"]["applied_fields"], ["approval_required"])
-        self.assertEqual(changed["data"]["patch"]["mode"], "none")
-
-        scenario_action = self.env.ref(
-            "smart_construction_scene.action_sc_enterprise_scenario_activation", raise_if_not_found=False,
+        values = {key: value for key, value in defaults.items() if key in spec}
+        changed = sorted(set(values) & onchange_fields)
+        logging.getLogger(__name__).info(
+            "NR09_PROJECT_CONTROL fields=%s defaults=%s rules=%s selected=%s",
+            sorted(spec), sorted(values), sorted(onchange_fields), changed,
         )
-        if scenario_action:
-            scenario = contract(scenario_action, "tree")
-            [center_group] = [
-                row for row in scenario["searchContract"]["group_by"]
-                if row.get("field") == "sc_enablement_center"
-            ]
-            self.assertTrue(center_group["default"], center_group)
-            self.assertEqual(center_group["label"], "业务中心")
-            rules = {
-                row["button"]["name"]: row for row in scenario["actionContract"]["actionRuleList"]
-                if row.get("sourceChannel") == "native_tree_row_action"
-            }
-            self.assertEqual(set(rules), {
-                node.get("name") for node in scenario_action.view_id._get_combined_arch().iter("button")
-            })
-            statuses = {row.get("backendIdentity"): row for row in scenario["statusContract"]["buttonStatus"]}
-            for rule in rules.values():
-                self.assertEqual(rule["executionScope"], "record")
-                self.assertTrue(rule["allowed"], rule)
-                self.assertTrue(rule["entitlementEvaluated"], rule)
-                self.assertTrue(statuses[rule["backendIdentity"]]["visible"], rule)
-                self.assertFalse(statuses[rule["backendIdentity"]]["disabled"], rule)
 
-            self._ensure_published_scenario_fixture()
-            candidates = self.env[scenario_action.res_model].search([("active", "=", True)])
-            row = candidates.filtered("sc_product_released")[:1]
-            self.assertTrue(row, "the installed release has no scenario available to enable")
-            from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
-            from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
+        import json
+        from collections import Counter
+        from contextlib import ExitStack
+        from time import perf_counter_ns
+        from odoo.addons.smart_core.core import (
+            draft_feedback, unified_page_contract_v2_assembler, unified_page_contract_v2_modifier_dependencies,
+            unified_page_contract_v2_status, workflow_contract_injection,
+        )
+        from odoo.addons.smart_core.handlers import api_onchange, ui_contract_v2_authority, ui_contract_v2_projection
+        from odoo.addons.smart_core.delivery import runtime_route_authority
+        from odoo.addons.smart_core.security import intent_permission
+        from odoo.addons.smart_core.handlers import ui_contract_v2
+        from odoo.addons.smart_core.utils import extension_hooks
 
-            write_tenant_enablement(self.env, self.env.company.id, business_key(row.code), False)
-            row.invalidate_recordset(["sc_company_enabled"])
-            self.assertFalse(row.sc_company_enabled)
+        stages = (
+            (api_onchange, "build_native_onchange_spec"),
+            (ApiOnchangeHandler, "_read_onchange_authorization"),
+            (ui_contract_v2_authority, "resolve_form_operation_entry"),
+            (ui_contract_v2_authority, "resolve_native_create_onchange_facts"),
+            (ui_contract_v2, "authoritative_form_role_key"),
+            (extension_hooks, "call_extension_hook_first"),
+            (ui_contract_v2_authority, "form_has_input_policy"),
+            (ui_contract_v2_authority, "resolve_form_write_fields"),
+            (ui_contract_v2_projection, "resolve_form_draft_facts"),
+            (ui_contract_v2_projection, "evaluate_form_draft_status"),
+            (runtime_route_authority, "published_route_authority"),
+            (intent_permission, "check_intent_target_permission"),
+            (type(env["ui.business.config.contract"]), "_effective_view_orchestration_contracts"),
+            (type(model), "get_view"),
+            (type(model), "default_get"),
+            (draft_feedback, "_native_layout"),
+            (unified_page_contract_v2_assembler, "_normalize_native_layout_nodes"),
+            (unified_page_contract_v2_assembler, "_append_standard_form_save_action"),
+            (workflow_contract_injection, "inject_workflow_contract"),
+            (unified_page_contract_v2_assembler, "project_workflow_action_semantics"),
+            (unified_page_contract_v2_status, "build_status_contract_v2"),
+            (unified_page_contract_v2_modifier_dependencies, "hydrate_final_modifier_dependencies"),
+            (unified_page_contract_v2_assembler, "hydrate_final_layout_modifier_status"),
+        )
 
-            for method, enabled in (("action_enable_for_company", True), ("action_disable_for_company", False)):
-                rule = rules[method]
-                result = ExecuteButtonHandler(self.env).run(payload={
-                    "meta": {"action_id": scenario_action.id,
-                             "scene_key": native_relation_scene_key(self.env, scenario_action.id, 0)},
-                    "params": {"model": row._name, "res_id": row.id, "button": {
-                        "name": method, "type": "object", "execution_scope": "record",
-                        "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
-                        "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
-                    }},
-                })
-                self.assertTrue(result.get("ok"), result)
-                self.assertEqual(row.sc_company_enabled, enabled)
+        def stage_wrapper(owner, name, counts, timings):
+            original = getattr(owner, name)
+            depth = 0
 
+            def measured(*args, **kwargs):
+                nonlocal depth
+                started = perf_counter_ns()
+                depth += 1
+                try:
+                    return original(*args, **kwargs)
+                finally:
+                    depth -= 1
+                    counts[name] += 1
+                    if depth == 0:
+                        timings[name] += (perf_counter_ns() - started) / 1e6
 
-        parameter_menu = self.env.ref("smart_construction_core.menu_sc_product_system_parameter_v1")
-        target = _action_payload(self.env, parameter_menu)
-        self.assertEqual((target["type"], target["surface"], target["route"], target["delivery_scope"]), (
-            "admin_surface", "system_parameters", "/admin/system-parameters", "configuration",
-        ))
-        parameter_action = parameter_menu.action
-        scene_key = "entry.smart_construction_core.menu_sc_product_system_parameter_v1"
-        scene_target = {"type": "scene", "scene_key": scene_key}
-        pair = {"menu_id": parameter_menu.id, "action_id": parameter_action.id}
-        nav = [{
-            **pair,
-            "key": "system_parameters",
-            "label": parameter_menu.name,
-            "entry_target": scene_target,
-            "scene_key": scene_key,
-            "children": [],
-            "meta": {**pair, "entry_target": scene_target,
-                     "menu_xmlid": "smart_construction_core.menu_sc_product_system_parameter_v1"},
-        }]
-        engine = DeliveryEngine(self.env)
-        normalized = engine._normalize_delivery_nav_refs(nav)
-        compiled = SceneShellCompiler().compile(normalized, designed_scene_keys=[]).nav
-        published = dict(normalized[0]["entry_target"])
-        final_nav, final_authority = MenuService.project_final_navigation_routes(compiled, {
-            "primary_actions": [{**pair, "entry_target": published, "route": published.get("route", "")}],
-        })
-        self.assertEqual(final_nav[0]["entry_target"]["type"], "admin_surface")
-        self.assertEqual(final_nav[0]["route"], "/admin/system-parameters")
-        self.assertEqual(final_authority["primary_actions"][0]["route"], "/admin/system-parameters")
+            return measured
 
-        approval_policy = self.env["sc.approval.policy"]
-        with self.assertRaisesRegex(ValidationError, "业务单据"):
-            approval_policy.create({"name": "Incomplete approval policy"})
-        company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
-            tenant_key="approval-rule-entry-closure", purpose="test", company_name="Approval entry test",
-        ).company_id
-        admin_group = self.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
-        data_group = self.env.ref("smart_core.group_smart_core_non_customer_data_user")
-        admin = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Approval entry tester", "login": "approval_entry_closure",
-            "groups_id": [(6, 0, (admin_group | data_group).ids)],
-            "company_id": company.id, "company_ids": [(6, 0, company.ids)],
-        })
-        actor = approval_policy.with_user(admin).with_context(allowed_company_ids=company.ids)
-        self.assertFalse(actor.env.su)
-        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
-            actor.create({"name": "Payment approval without a review step", "target_model": "payment.request"})
-        created = ApiDataHandler(actor.env).run(payload={"params": {
-            "op": "create", "model": actor._name,
-            "vals": {"name": "Payment approval policy", "target_model": "payment.request",
-                     "approval_required": True, "mode": "single",
-                     "step_ids": [[0, 0, {"name": "财务中心审核", "approval_scope_key": "finance_manager"}]]},
-        }})
-        self.assertIsInstance(created, tuple, created)
-        created_data, create_meta = created
-        self.assertEqual(create_meta["op"], "create")
-        payment = actor.get_active_policy("payment.request", company=company)
-        self.assertEqual(payment.id, created_data["id"])
-        self.assertTrue(payment.code)
-        self.assertEqual(payment.company_id, company)
-        self.assertEqual(payment.mode, "single")
-        self.assertEqual(payment.step_ids.approval_scope_key, "finance_manager")
-        self.assertTrue(payment.step_ids.tier_definition_id.sudo().active)
-        with self.assertRaisesRegex(UserError, "更改所属公司"):
-            payment.write({"company_id": self.env.company.id})
-        definition = payment.step_ids.tier_definition_id.sudo()
-        definition_fields = ["model", "server_action_id", "rejected_server_action_id"]
-        original_execution = definition.read(definition_fields)
-        with self.assertRaisesRegex(UserError, "更改适用的业务单据"):
-            payment.write({"target_model": "sc.expense.claim"})
-        self.assertEqual(definition.read(definition_fields), original_execution)
-        with self.assertRaisesRegex(UserError, "有权限的公司"):
-            actor.create({
-                "name": "Out-of-scope payment approval",
-                "target_model": "payment.request",
-                "company_id": self.env.company.id,
-            })
-        self.assertEqual(payment.company_id, company)
-        self.assertEqual(payment.step_ids.tier_definition_id.sudo().company_id, company)
-        shared = approval_policy.create({
-            "name": "Shared payment approval template",
-            "target_model": "payment.request",
-            "company_id": False,
-            "active": False,
-            "step_ids": [(0, 0, {"name": "Shared review", "approval_scope_key": "finance_manager"})],
-        })
-        step_model = actor.env["sc.approval.step"]
-        shared_step = step_model.browse(shared.step_ids.id)
-        with self.assertRaisesRegex(UserError, "有权限的公司"):
-            step_model.create({
-                "name": "Extra step on shared payment policy", "policy_id": shared.id,
-                "approval_scope_key": "finance_manager",
-            })
-        with self.assertRaisesRegex(UserError, "有权限的公司"):
-            shared_step.write({"name": "Replacement shared review"})
-        with self.assertRaisesRegex(UserError, "有权限的公司"):
-            shared_step.unlink()
-        with self.assertRaisesRegex(UserError, "有权限的公司"):
-            actor.browse(shared.id).sync_tier_definitions()
-        foreign_rule = approval_policy.search([
-            ("company_id", "=", self.env.company.id), ("target_model", "!=", "payment.request"),
-        ], limit=1)
-        self.assertTrue(foreign_rule)
-        for other_rule in (shared, foreign_rule):
-            with self.assertRaisesRegex(UserError, "更改所属规则"):
-                payment.step_ids.write({"policy_id": other_rule.id})
-        with self.assertRaisesRegex(UserError, "同步生成"):
-            payment.step_ids.write({"tier_definition_id": False})
-        self.assertEqual(shared.step_ids.name, "Shared review")
-        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
-            payment.step_ids.with_context(skip_tier_sync=True).write({"active": False})
-        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
-            payment.step_ids.with_context(skip_delete_guard=True).unlink()
-        self.assertTrue(definition.active)
-        payment.write({"step_ids": [
-            (1, payment.step_ids.id, {"active": False}),
-            (0, 0, {"name": "替换审核步骤", "approval_scope_key": "finance_manager"}),
-        ]})
-        replacement_definition = payment.step_ids.filtered("active").tier_definition_id.sudo()
-        self.assertTrue(replacement_definition.active)
-        self.assertFalse(definition.active)
-        payment.write({"mode": "linear"})
-        self.assertTrue(replacement_definition.approve_sequence)
-        payment.write({"approval_required": False})
-        self.assertEqual(payment.mode, "none")
-        self.assertFalse(replacement_definition.active)
-
-        catalog = ProductSystemParameterCatalogHandler(actor.env).handle()
-        self.assertTrue(catalog["ok"], catalog)
-        keys = {row["key"] for row in catalog["data"]["parameters"]}
-        self.assertIn("cost_ledger_source", keys)
-        self.assertNotIn("approval_mode", keys)
-        rejected = ProductSystemParameterPublishHandler(actor.env).run({
-            "parameter_key": "approval_mode", "proposed_value": "single",
-        })
-        self.assertFalse(rejected["ok"], rejected)
-        self.assertEqual(rejected["data"]["reason_code"], "UNKNOWN_PARAMETER")
-        stale_change = actor.env["sc.product.system.parameter.change"].sudo().create({
-            "parameter_key": "approval_mode", "state": "published",
-            "proposed_value": "single", "previous_value": "multi",
-        })
-        rollback = ProductSystemParameterRollbackHandler(actor.env).run({"change_id": stale_change.id})
-        self.assertFalse(rollback["ok"], rollback)
-        self.assertEqual(rollback["data"]["reason_code"], "CHANGE_NOT_ROLLBACKABLE")
-        self.assertEqual(payment.mode, "none")
-
-    def _assert_installed_wbs_command_facts(self):
-        from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
-        from odoo.tools.safe_eval import safe_eval
-
-        action = self.env.ref('smart_construction_core.action_work_breakdown')
-        menu = self.env.ref('smart_construction_core.menu_sc_project_work_breakdown')
-        view = self.env.ref('smart_construction_core.view_work_breakdown_tree')
-        self.assertEqual(menu.action, action)
-        self.assertEqual(action.view_id, view)
-        expected_methods = {
-            'action_wbs_add_sibling', 'action_wbs_add_child', 'action_wbs_indent',
-            'action_wbs_outdent', 'action_wbs_move_up', 'action_wbs_move_down',
+        operation = {
+            "model": model._name, "view_id": view_id, "context": scope,
+            "values": values, "changed_fields": changed, "include_v2_patch": True,
         }
-        installed_commands = safe_eval(action.context)['hierarchy_commands']
-        self.assertEqual(len(installed_commands), len(expected_methods))
-        self.assertEqual({command['method'] for command in installed_commands}, expected_methods)
-        native_buttons = view.sudo()._get_combined_arch().xpath('./header/button')
-        self.assertEqual(len(native_buttons), len(expected_methods))
-        native_by_method = {button.get('name'): button for button in native_buttons}
-        self.assertEqual(set(native_by_method), expected_methods)
-
-        scene_key = native_delegate_scene_key(
-            menu_id=menu.id, action_id=action.id,
-            menu_xmlid=menu.get_external_id()[menu.id], action_xmlid=action.get_external_id()[action.id],
-        )
-        response = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
-            'op': 'action_open',
-            'model': action.res_model,
-            'action_id': action.id,
-            'menu_id': menu.id,
-            'scene_key': scene_key,
-            'view_type': 'tree',
-            'render_profile': 'readonly',
-            'client_type': 'web_pc',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-            'delivery_profile': 'full',
-            'context': {'company_id': self.env.company.id},
-        })
-        envelope = response.to_legacy_dict() if hasattr(response, 'to_legacy_dict') else response
-        self.assertTrue(envelope.get('ok', True), envelope.get('error'))
-        contract = envelope['data']
-        self.assertEqual(contract['pageInfo']['model'], action.res_model)
-        scene = contract['sceneEnvelope']
-        self.assertEqual(scene['identity']['key'], scene_key)
-        self.assertEqual(scene['nativeTarget']['actionId'], action.id)
-        self.assertEqual(scene['nativeTarget']['menuId'], menu.id)
-        profile = contract['layoutContract']['listProfile']['collection_presentation']
-        self.assertEqual(profile['semantic'], 'hierarchy_planner')
-        config = profile['config']
-        keys = ('key', 'label', 'kind', 'method', 'placement', 'availability_field')
-        self.assertEqual(
-            [tuple(command[key] for key in keys) for command in config['commands']],
-            [tuple(command[key] for key in keys) for command in installed_commands],
-        )
-        rules = contract['actionContract']['actionRuleList']
-        statuses = contract['statusContract']['buttonStatus']
-        for command in installed_commands:
-            method = command['method']
-            with self.subTest(wbs_command=method):
-                native = native_by_method[method]
-                self.assertEqual(native.get('type'), command['kind'])
-                self.assertEqual(native.get('string'), command['label'])
-                self.assertIn(command['availability_field'], config['list']['fields'])
-                matches = [rule for rule in rules if (rule.get('button') or {}).get('name') == method]
-                self.assertEqual(len(matches), 1, matches)
-                rule = matches[0]
-                self.assertEqual(rule['sourceChannel'], 'native_tree_toolbar_action', rule)
-                self.assertEqual(rule['sourceWidgetId'], 'page.header', rule)
-                self.assertEqual(rule['button']['type'], native.get('type'), rule)
-                self.assertEqual(rule['selection'], safe_eval(native.get('context'))['selection'], rule)
-                self.assertEqual(rule['executionScope'], 'record', rule)
-                self.assertEqual(rule['refreshMode'], 'partial', rule)
-                self.assertTrue(rule['actionId'] and rule['backendIdentity'], rule)
-                self.assertEqual(
-                    (rule.get('allowed'), rule.get('enabled'), rule.get('disabled'), rule.get('entitlementEvaluated')),
-                    (True, True, False, True),
-                    rule,
+        for drafts in (values, {**values, "name": "Synthetic intake", "location": "Probe"}):
+            for wants_patch in (False, True):
+                request = {"params": {**operation, "values": drafts, "include_v2_patch": wants_patch}}
+                start = perf_counter_ns()
+                with patch.object(ui_contract_v2_authority, "resolve_native_create_onchange_facts", return_value=None):
+                    legacy = ApiOnchangeHandler(env).handle(request)
+                legacy_ms = (perf_counter_ns() - start) / 1e6
+                self.assertTrue(legacy["ok"], legacy.get("error"))
+                start = perf_counter_ns()
+                counts, timings = Counter(), Counter()
+                with ExitStack() as trace:
+                    for owner, name in stages:
+                        trace.enter_context(patch.object(owner, name, stage_wrapper(owner, name, counts, timings)))
+                    full_authority = trace.enter_context(patch.object(
+                        UiContractV2Handler, "project_onchange_authorization", side_effect=AssertionError(
+                            "native Scene onchange unexpectedly rebuilt the full parent form",
+                        ),
+                    ))
+                    scoped = ApiOnchangeHandler(env).handle(request)
+                scoped_ms = (perf_counter_ns() - start) / 1e6
+                logging.getLogger(__name__).info(
+                    "NR13_PROJECT_ONCHANGE_STAGES=%s",
+                    json.dumps({"calls": dict(counts), "inclusive_ms": dict(timings), "patch": wants_patch}, sort_keys=True),
                 )
-                matches = [
-                    status for status in statuses
-                    if status.get('backendIdentity') == rule['backendIdentity']
-                    or status.get('btnId') in {f"btn.{rule['actionId']}", f"btn.{rule['actionKey']}"}
-                ]
-                self.assertEqual(len(matches), 1, matches)
-                status = matches[0]
-                self.assertEqual((status['visible'], status['disabled']), (True, False), status)
-        return len(installed_commands)
+                self.assertEqual(counts["_native_layout"], 1)
+                self.assertEqual(counts["authoritative_form_role_key"], 0)
+                self.assertEqual(counts["get_view"], 2)
+                logging.getLogger(__name__).info("NR09_PROJECT_ONCHANGE_SWITCH patch=%s full=%s legacy_ms=%s scoped_ms=%s",
+                                                wants_patch, full_authority.call_count, legacy_ms, scoped_ms)
+                full_authority.assert_not_called()
+                self.assertTrue(scoped["ok"], scoped.get("error"))
+                self.assertEqual(type(scoped["data"]["patch"]), type(legacy["data"]["patch"]))
+                self.assertEqual(json.dumps(scoped["data"], sort_keys=True), json.dumps(legacy["data"], sort_keys=True))
+                self.assertEqual(scoped.get("unified_page_patch_v2"), legacy.get("unified_page_patch_v2"))
 
-    def _assert_installed_collection_favorite_contract(self):
-        menu = self.env.ref('smart_construction_core.menu_sc_project_project')
-        action = menu.action
-        view_id = next(view_id for view_id, mode in action.views if mode == 'tree')
-        native_view = self.env['ir.ui.view'].browse(view_id)
-        favorite = native_view._get_combined_arch().xpath(
-            './field[@widget="boolean_favorite"]'
-        )
-        self.assertEqual(len(favorite), 1)
-        field = favorite[0].get('name')
-        native_field = self.env[action.res_model].fields_get([field])[field]
-        self.assertFalse(native_field['readonly'])
-        result = UiContractV2Handler(
-            self.env, su_env=self.env['ir.model'].sudo().env,
-        ).handle({
-            'op': 'action_open',
-            'model': action.res_model,
-            'action_id': action.id,
-            'menu_id': menu.id,
-            'scene_key': 'entry.smart_construction_core.menu_sc_project_project',
-            'view_type': 'tree',
-            'client_type': 'web_pc',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-            'delivery_profile': 'full',
-            'context': {'company_id': self.env.company.id},
-        })
-        if hasattr(result, 'to_legacy_dict'):
-            result = result.to_legacy_dict()
-        self.assertTrue(result.get('ok', True), result.get('error'))
-        contract = result['data']
-        from odoo.addons.smart_core.core.unified_page_contract_v2_client import trim_unified_page_contract_v2
-        native_open = str(native_view._get_combined_arch().get('open_form_view', '1')).lower() not in ('0', 'false')
-        self.assertTrue(native_open)
-        record_actions = [
-            row for row in contract['actionContract']['actionRuleList']
-            if row.get('sourceWidgetId') == 'page.row' and row.get('target', {}).get('record_entry')
-        ]
-        self.assertEqual(len(record_actions), 1)
-        record_action, = record_actions
-        self.assertEqual(record_action['target']['record_entry'], {
-            'model': action.res_model, 'record_id': '${id}', 'entry_intent': 'open',
-            'model_write_authority': self.env[action.res_model].check_access_rights('write', raise_exception=False),
-            'action_id': action.id, 'menu_id': menu.id,
-        })
-        compact = trim_unified_page_contract_v2(contract, client_type='harmony_h5', max_actions=1)
-        self.assertEqual(compact['actionContract']['actionRuleList'], [record_action])
-        self.assertIn(record_action['actionId'], compact['actionContract']['dependencyGraph']['page.row'])
-        policies = contract['actionContract']['surfacePolicies']
-        import_policy = policies['import_idempotency']
-        self.assertEqual(import_policy['phase'], 'execute')
-        self.assertEqual(import_policy['key_param'], 'idempotency_key')
-        self.assertEqual(import_policy['key_prefix'], 'import:v2:')
-        self.assertEqual(import_policy['claim'], 'database_unique_commit_with_import')
+        from odoo.exceptions import AccessError
+
+        action = menu.action.sudo()
+        original_context = action.context
+        request = {"view_id": view_id, "context": scope, "action_id": action.id,
+                   "menu_id": menu.id, "scene_key": "entry.smart_construction_core.menu_sc_project_initiation"}
+        action.context = original_context.rstrip().removesuffix("}") + ", 'no_create': True}"
+        try:
+            with patch.object(ui_contract_v2_authority, "resolve_form_write_fields", wraps=ui_contract_v2_authority.resolve_form_write_fields) as save:
+                denied = ui_contract_v2_authority.resolve_native_create_onchange_facts(model, request)
+                save.assert_called_once()
+                self.assertFalse(save.call_args.args[2]["actionContract"]["actionRuleList"])
+            self.assertIsNone(denied, "disabled native Save must fall back to authoritative admission")
+        finally:
+            action.context = original_context
+
+        with patch(
+            "odoo.addons.smart_core.delivery.runtime_route_authority.published_route_authority",
+            return_value={"principal_scope": {"company_id": env.company.id}},
+        ), self.assertRaisesRegex(AccessError, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE"):
+            ui_contract_v2_authority.resolve_native_create_onchange_facts(model, request)
+
+
+
+    def test_existing_identity_declarations_sync_from_xml_facts(self):
+        from ..services.product_default_roles import load_product_default_roles
+        from ..services.product_menu_source import load_raw_source
+
+        source = load_raw_source()
+        contract = source["product_policy_profiles"]
+        Policy = self.env["sc.product.policy"].sudo().with_context(active_test=False)
+        records = Policy.search([
+            ("product_key", "in", ("construction.standard", "construction.preview")),
+        ])
+        self.assertEqual(len(records), 2)
+        stale_catalog = deepcopy(contract["role_catalog"])
+        for role in stale_catalog["default_roles"]:
+            role["business_capabilities"] = []
+        records.write({"role_catalog": stale_catalog})
+        records.flush_recordset(["role_catalog"])
+        with self.assertRaisesRegex(
+            ValueError,
+            "PRODUCT_DEFAULT_ROLE_CAPABILITY_CLOSURE_MISMATCH",
+        ):
+            load_product_default_roles(self.env)
+
+        self.assertTrue(Policy.sync_construction_menu_product_policies())
+        records.invalidate_recordset(["role_catalog", "role_surface"])
+
+        for record in records:
+            self.assertEqual(record.role_catalog, contract["role_catalog"])
+        loaded = load_product_default_roles(self.env)
         self.assertEqual(
-            self.env['sc.idempotency.record']._fields['private_result_json'].groups,
-            'base.group_system',
+            sorted(role["role_code"] for role in loaded["roles"]),
+            sorted(role["role_code"] for role in contract["role_catalog"]["default_roles"]),
         )
-        action_results = policies['batch_failure_results']
-        self.assertEqual(action_results['execution_intent'], 'api.data.batch')
-        self.assertEqual(action_results['query']['intent'], 'batch.result.query')
-        self.assertEqual(action_results['query']['ordering'], 'snapshot_request_order')
-        from odoo.addons.smart_core.core.extension_loader import handlers_for_env
-        handler = handlers_for_env(self.env)[action_results['query']['intent']]
-        self.assertEqual(handler.EXECUTION_POLICIES, ('read',))
-        self.assertEqual(action_results['retention_seconds'], 86400)
-        self.assertIn('sc.api.data.batch.result', self.env)
-        actions = policies['collection_field_actions']
-        self.assertEqual(set(actions), {field})
-        declared = actions[field]
-        self.assertEqual(declared['value_type'], native_field['type'])
-        self.assertEqual(declared['read']['fields'], ['id', field, '_sc_record_version'])
-        self.assertEqual(declared['return_fields'], [field])
-        self.assertEqual(declared['version_policy']['request_param'], 'if_match')
-        self.assertEqual(declared['version_policy']['receipt']['version_field'], 'record_version')
-        self.assertEqual(declared['version_policy']['receipt']['field_results'], {
-            'response_field': 'field_results',
-            'mapping': 'return_fields_order',
-            'included_when_record_status': 'available',
-            'status_field': 'status',
-            'available_status': 'available',
-            'omitted_status': 'omitted',
-            'reason_field': 'reason',
-            'reasons': {
-                'unavailable': 'field_identity_or_read_access_unavailable',
-                'not_projected': 'readable_field_missing_from_projection',
+
+    def test_declared_admin_surface_owns_the_entry_route(self):
+        leaf = {
+            "menu_id": 431,
+            "action_id": 808,
+            "route": "/admin/business-config",
+            "entry_target": {
+                "type": "admin_surface",
+                "surface": "business_config",
+                "route": "/admin/business-config",
             },
+        }
+        _apply_scene_target_projection(
+            leaf,
+            {(431, 808): "entry.smart_construction_core.menu_sc_business_config_workbench"},
+        )
+        self.assertEqual(leaf["route"], "/admin/business-config")
+        self.assertEqual(leaf["entry_target"]["type"], "admin_surface")
+        self.assertEqual(leaf["entry_target"]["surface"], "business_config")
+
+    def test_fresh_install_declares_configuration_entries(self):
+        # A fresh Odoo admin has no industry configuration roles. Native menu
+        # search applies menu groups even in sudo mode; declare the principal
+        # prerequisite without changing any menu, exemption or publication fact.
+        menus = self.env['ir.ui.menu'].browse([
+            self.env.ref(xmlid).id for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS
+        ])
+        self.env.user.write({'groups_id': [(4, group.id) for group in menus.mapped('groups_id')]})
+        index, by_id, _ = runtime_menu_scope(
+            self.env,
+            load_maintained_runtime_surface(self.env),
+        )
+        from ..services.scenario_product_declarations import _load_surface
+        expected_scenarios = {
+            binding['menu_key']: row['key']
+            for row in _load_surface()['scenarios']
+            for binding in row.get('bindings', [])
+            if binding['menu_key'] in DIRECT_CONFIGURATION_MENU_XMLIDS
+        }
+        self.assertTrue(expected_scenarios)
+        self.assertEqual(set(DIRECT_CONFIGURATION_MENU_XMLIDS), set(expected_scenarios))
+        for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
+            with self.subTest(xmlid=xmlid):
+                menu = self.env.ref(xmlid)
+                self.assertTrue(menu.sc_scenario_exempt)
+                self.assertIn(menu.id, by_id, (xmlid, menu.active, menu.get_external_id()))
+                self.assertEqual(index[by_id[menu.id]]['location'], 'scenario')
+                self.assertTrue(index[by_id[menu.id]]['direct_platform_exempt'])
+                entry = self.env['sc.product.scenario.entry'].sudo().search([
+                    ('menu_id', '=', menu.id),
+                ], limit=1)
+                self.assertTrue(entry)
+                self.assertEqual(entry.scenario_id.code, expected_scenarios[xmlid])
+
+    def test_upgrade_preserves_direct_declarations_and_revoked_generic_entries(self):
+        Scenario = self.env['sc.product.scenario']
+        Entry = self.env['sc.product.scenario.entry']
+        params = self.env['ir.config_parameter'].sudo()
+        module = self.env['ir.module.module'].search([('name', '=', 'smart_construction_core')])
+        module.state = 'to upgrade'
+        custom = Scenario.create({'code': 'test.custom.direct', 'name': 'Custom'})
+        for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
+            menu = self.env.ref(xmlid)
+            Entry.create({'scenario_id': custom.id, 'menu_id': menu.id}).unlink()
+            self.assertTrue(menu.sc_scenario_exempt)
+        unknown = self.env['ir.ui.menu'].create({'name': 'Unknown leaf'})
+        params.set_param('smart_construction_core.scenario_entry_scope.v1', False)
+        Scenario.initialize_direct_entry_exemptions()
+        for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
+            self.assertTrue(self.env.ref(xmlid).sc_scenario_exempt)
+        self.assertFalse(unknown.sc_scenario_exempt)
+        Scenario.initialize_direct_entry_exemptions()
+        self.assertTrue(self.env.ref(DIRECT_CONFIGURATION_MENU_XMLIDS[0]).sc_scenario_exempt)
+
+    def test_fresh_install_declares_shell_and_platform_direct_entries(self):
+        index, by_id, _ = runtime_menu_scope(
+            self.env,
+            load_maintained_runtime_surface(self.env),
+        )
+        Entry = self.env["sc.product.scenario.entry"].sudo()
+        for xmlid in DIRECT_WORKSPACE_MENU_XMLIDS + DIRECT_PLATFORM_MENU_XMLIDS:
+            with self.subTest(xmlid=xmlid):
+                menu = self.env.ref(xmlid)
+                if xmlid != "smart_construction_core.menu_sc_workspace_home":
+                    self.assertTrue(menu.action)
+                self.assertTrue(menu.sc_scenario_exempt)
+                location = index[by_id[menu.id]]
+                self.assertTrue(location.get("direct_platform_exempt"))
+                self.assertTrue(location_business_enabled(location, {}))
+                bound = bool(Entry.search_count([("menu_id", "=", menu.id)]))
+                self.assertEqual(
+                    location["location"],
+                    "scenario" if bound else "exempt",
+                )
+
+    def test_navigation_exemption_is_one_time_and_direct_binding_survives(self):
+        Scenario = self.env["sc.product.scenario"]
+        Param = self.env["ir.config_parameter"].sudo()
+        menu = self.env.ref(DIRECT_WORKSPACE_MENU_XMLIDS[0])
+        Param.set_param(NAVIGATION_ENTRY_SCOPE_MARKER, False)
+        Scenario.initialize_navigation_entry_exemptions()
+        self.assertTrue(menu.sc_scenario_exempt)
+        menu.sc_scenario_exempt = False
+        Scenario.initialize_navigation_entry_exemptions()
+        self.assertFalse(menu.sc_scenario_exempt)
+        self.assertTrue(Param.get_param(NAVIGATION_ENTRY_SCOPE_MARKER))
+
+    def test_direct_platform_exemption_survives_disabled_scenario_filter(self):
+        Scenario = self.env["sc.product.scenario"]
+        Param = self.env["ir.config_parameter"].sudo()
+        menu = self.env.ref("smart_construction_core.menu_sc_runtime_user_management")
+        entry = self.env["sc.product.scenario.entry"].sudo().search([
+            ("menu_id", "=", menu.id),
+        ], limit=1)
+        self.assertTrue(entry)
+        self.assertTrue(menu.sc_scenario_exempt)
+        Scenario.initialize_navigation_entry_exemptions()
+        self.assertTrue(menu.sc_scenario_exempt)
+        index, menu_ids, _ = runtime_menu_scope(
+            self.env,
+            load_maintained_runtime_surface(self.env),
+        )
+        location = index[menu_ids[menu.id]]
+        self.assertEqual(location["location"], "scenario")
+        self.assertEqual(entry.scenario_id.code, "admin.organization")
+        authority = {
+            "primary_actions": [{
+                "menu_id": menu.id,
+                "action_id": menu.action.id,
+                "menu_xmlid": menu.get_external_id()[menu.id],
+            }],
+        }
+        filtered = filter_business_authority(
+            authority,
+            surface_index=index,
+            enabled=business_states({business_key(entry.scenario_id.code): False}),
+            entries=[],
+            menu_xmlids_by_id=menu_ids,
+            menu_xmlids_by_action={menu.action.id: [menu.get_external_id()[menu.id]]},
+            company_id=self.env.company.id,
+        )
+        self.assertEqual(filtered["primary_actions"], authority["primary_actions"])
+        self.assertTrue(
+            filtered["scenario_composition"]["selected_by_menu"][str(menu.id)][
+                "direct_exempt"
+            ]
+        )
+
+    def test_unbound_configuration_entry_survives_disabled_center_projection(self):
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_enterprise_initialization"
+        )
+        menu_xmlid = menu.get_external_id()[menu.id]
+        self.assertTrue(menu.sc_scenario_exempt)
+        self.env["sc.product.scenario.entry"].sudo().search([
+            ("menu_id", "=", menu.id),
+        ]).unlink()
+        index, menu_ids, _ = runtime_menu_scope(
+            self.env,
+            load_maintained_runtime_surface(self.env),
+        )
+        location = index[menu_ids[menu.id]]
+        self.assertEqual(location["location"], "exempt")
+        self.assertTrue(location["direct_platform_exempt"])
+        self.assertEqual(location["direct_platform_kind"], "configuration")
+
+        authority = {
+            "admin_actions": [{
+                "menu_id": menu.id,
+                "action_id": menu.action.id,
+                "menu_xmlid": menu_xmlid,
+                "label": menu.name,
+                "route": f"/a/{menu.action.id}?menu_id={menu.id}",
+                "delivery_bucket": "delivery_business_config",
+                "entry_target": {
+                    "type": "compatibility",
+                    "delivery_scope": "configuration",
+                },
+            }],
+        }
+        filtered = filter_business_authority(
+            authority,
+            surface_index=index,
+            enabled={},
+            entries=[],
+            menu_xmlids_by_id=menu_ids,
+            menu_xmlids_by_action={menu.action.id: [menu_xmlid]},
+            company_id=self.env.company.id,
+        )
+        self.assertEqual(filtered["admin_actions"], authority["admin_actions"])
+        composition = filtered["scenario_composition"]
+        self.assertFalse(
+            composition["center_enablement"][
+                "construction.center.product_configuration"
+            ]
+        )
+        selected = composition["selected_by_menu"][str(menu.id)]
+        self.assertEqual(selected["location"], "exempt")
+        self.assertTrue(selected["direct_exempt"])
+        self.assertEqual(selected["direct_platform_kind"], "configuration")
+
+        nav = [{
+            "key": f"menu:{menu.id}",
+            "label": menu.name,
+            "menu_id": menu.id,
+            "action_id": menu.action.id,
+            "menu_xmlid": menu_xmlid,
+            "route": f"/a/{menu.action.id}?menu_id={menu.id}",
+            "children": [],
+            "delivery_bucket": "delivery_business_config",
+            "entry_target": {
+                "type": "compatibility",
+                "delivery_scope": "configuration",
+            },
+            "policy_center_key": "construction.center.product_configuration",
+            "policy_center_label": "产品配置",
+            "policy_center_sequence": 110,
+        }]
+        projected = project_authorized_nav_with_env(
+            self.env,
+            nav,
+            filtered,
+        )
+
+        def menu_ids_in_tree(nodes):
+            found = set()
+            for node in nodes or []:
+                if not isinstance(node, dict):
+                    continue
+                canonical = (
+                    node.get("canonical_navigation")
+                    if isinstance(node.get("canonical_navigation"), dict)
+                    else {}
+                )
+                found.add(int(node.get("menu_id") or canonical.get("menu_id") or 0))
+                found.update(menu_ids_in_tree(node.get("children") or []))
+            return found
+
+        self.assertIn(menu.id, menu_ids_in_tree(projected["nav"]))
+
+    def test_disabled_business_direct_pages_do_not_materialize_centers(self):
+        Entry = self.env["sc.product.scenario.entry"].sudo()
+        menu_xmlids = (
+            "smart_construction_core.menu_sc_my_work",
+            "smart_construction_core.menu_sc_runtime_user_management",
+            "smart_construction_core.menu_sc_business_config_workbench",
+        )
+        menus = {
+            xmlid: self.env.ref(xmlid)
+            for xmlid in menu_xmlids
+        }
+        enabled = {
+            entry.scenario_id.code: False
+            for entry in Entry.search([("menu_id", "in", [menu.id for menu in menus.values()])])
+        }
+        authority = {"primary_actions": [
+            {
+                "menu_id": menu.id,
+                "action_id": menu.action.id,
+                "menu_xmlid": xmlid,
+            }
+            for xmlid, menu in menus.items()
+        ]}
+        index, menu_ids, _ = runtime_menu_scope(
+            self.env,
+            load_maintained_runtime_surface(self.env),
+        )
+        filtered = filter_business_authority(
+            authority,
+            surface_index=index,
+            enabled=enabled,
+            entries=[],
+            menu_xmlids_by_id=menu_ids,
+            menu_xmlids_by_action={
+                menu.action.id: [xmlid]
+                for xmlid, menu in menus.items()
+            },
+            company_id=self.env.company.id,
+        )
+        self.assertEqual(filtered["primary_actions"], authority["primary_actions"])
+
+        workspace_home = self.env.ref(
+            "smart_construction_core.menu_sc_workspace_home"
+        )
+        role_home_nav = [{
+            "label": "业务场景",
+            "children": [{
+                "label": "工作台",
+                "policy_center_key": "workspace.home.workbench",
+                "policy_center_label": "工作台",
+                "policy_center_sequence": 10,
+                "children": [{
+                    "label": "角色首页",
+                    "menu_id": workspace_home.id,
+                    "action_id": 0,
+                    "menu_xmlid": "smart_construction_core.menu_sc_workspace_home",
+                    "scene_key": "workspace.home",
+                    "route": "/s/workspace.home",
+                    "entry_target": {
+                        "type": "scene",
+                        "scene_key": "workspace.home",
+                        "compatibility_refs": {"menu_id": workspace_home.id},
+                    },
+                    "policy_center_key": "workspace.home.workbench",
+                    "policy_center_label": "工作台",
+                    "policy_center_sequence": 10,
+                }],
+            }],
+        }]
+        projected = project_authorized_nav_with_env(
+            self.env,
+            role_home_nav,
+            filtered,
+        )
+        center_keys = {
+            center["key"]
+            for center in projected["tree"]["centers"]
+        }
+        self.assertNotIn("workspace.home.workbench", center_keys)
+        self.assertNotIn("construction.center.administration", center_keys)
+        self.assertIn("construction.center.product_configuration", center_keys)
+        self.assertEqual([node["label"] for node in projected["nav"]], ["业务场景", "产品配置"])
+
+        workbench_entry = Entry.search([
+            ("menu_id", "=", menus[
+                "smart_construction_core.menu_sc_my_work"
+            ].id),
+        ], limit=1)
+        admin_entry = Entry.search([
+            ("menu_id", "=", menus[
+                "smart_construction_core.menu_sc_runtime_user_management"
+            ].id),
+        ], limit=1)
+        filtered = filter_business_authority(
+            authority,
+            surface_index=index,
+            enabled={
+                **enabled,
+                workbench_entry.scenario_id.code: True,
+                admin_entry.scenario_id.code: True,
+            },
+            entries=[],
+            menu_xmlids_by_id=menu_ids,
+            menu_xmlids_by_action={
+                menu.action.id: [xmlid]
+                for xmlid, menu in menus.items()
+            },
+            company_id=self.env.company.id,
+        )
+        projected = project_authorized_nav_with_env(
+            self.env,
+            [],
+            filtered,
+        )
+        center_keys = {
+            center["key"]
+            for center in projected["tree"]["centers"]
+        }
+        self.assertIn("workspace.home.workbench", center_keys)
+        self.assertIn("construction.center.administration", center_keys)
+        self.assertEqual([node["label"] for node in projected["nav"]], ["业务场景", "产品配置"])
+        self.assertIn("construction.center.product_configuration", center_keys)
+        self.assertNotIn("产品配置", [node["label"] for node in projected["nav"][0]["children"]])
+
+    def test_bound_business_page_still_cannot_claim_direct_exemption(self):
+        menu = self.env.ref("smart_construction_core.menu_sc_user_payment_apply")
+        self.assertTrue(self.env["sc.product.scenario.entry"].sudo().search_count([
+            ("menu_id", "=", menu.id),
+        ]))
+        menu.sc_scenario_exempt = False
+        with self.assertRaises(ValidationError):
+            menu.sc_scenario_exempt = True
+
+    def test_direct_exemption_does_not_expand_native_menu_visibility(self):
+        config_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+        menu = self.env.ref("smart_construction_core.menu_sc_runtime_user_management")
+        self.assertTrue(menu.sc_scenario_exempt)
+        self.assertIn(config_group, menu.groups_id)
+        principal = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Direct exemption ACL principal",
+            "login": "direct.exemption.acl.principal",
+            "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
         })
+        self.assertNotIn(
+            menu.id,
+            self.env["ir.ui.menu"].with_user(principal)._visible_menu_ids(),
+        )
 
-    def _assert_account_chart_acceptance_identity(self):
-        menu_key = 'smart_construction_core.menu_sc_account_chart_foundation'
-        action_key = 'smart_construction_core.action_sc_account_chart_foundation'
-        menu = self.env.ref(menu_key)
-        action = self.env.ref(action_key)
-        self.assertEqual(menu.action, action)
-        self.assertEqual(action.res_model, 'account.account')
+    def test_completed_install_does_not_restore_revoked_declaration(self):
+        menu = self.env.ref(DIRECT_CONFIGURATION_MENU_XMLIDS[0])
+        menu.sc_scenario_exempt = False
+        self.env['sc.product.scenario'].initialize_direct_entry_exemptions()
+        self.assertFalse(menu.sc_scenario_exempt)
+        unknown = self.env['ir.ui.menu'].create({'name': 'Unknown action', 'action': '%s,%s' % (menu.action._name, menu.action.id)})
+        self.assertFalse(unknown.sc_scenario_exempt)
 
-        center = self.env.ref('smart_construction_core.menu_sc_accounting_center')
-        root = self.env.ref('smart_construction_core.menu_sc_root')
-        capability = self.env.ref('smart_construction_core.group_sc_cap_accounting_read')
-        self.assertEqual(menu.parent_id, center)
-        self.assertEqual(center.parent_id, root)
-        self.assertEqual(menu.groups_id, capability)
-        self.assertEqual(center.groups_id, capability)
-        self.assertEqual(action.groups_id, capability)
+    def test_scope_indexes_group_gated_menus_for_unprivileged_principal(self):
+        """The scene-fact index must not inherit native menu visibility."""
+        from odoo.addons.smart_construction_core.services.scenario_surface_projection import runtime_menu_scope
 
-        scene_key = 'entry.' + menu_key
-        result = UiContractV2Handler(self.env).handle({
-            'op': 'action_open', 'model': action.res_model, 'action_id': action.id,
-            'menu_id': menu.id, 'scene_key': scene_key,
-            'view_type': 'tree', 'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        config_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_business_config_admin'
+        )
+        principal = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Scope index principal',
+            'login': 'scope.index.principal',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])],
         })
-        self.assertTrue(result.ok, result.error)
-        scene = result.data['sceneEnvelope']
-        target = scene['nativeTarget']
-        self.assertEqual(scene['identity']['key'], scene_key)
-        self.assertEqual((target['model'], target['menuId'], target['actionId']), (action.res_model, menu.id, action.id))
-
-        supplier_view = self.env.ref('smart_construction_core.view_sc_supplier_partner_form')
-        field = next(node for node in supplier_view._get_combined_arch().iter('field')
-                     if node.get('name') == 'property_account_payable_id')
-        declared = ast.literal_eval(field.get('options'))['relation_entry']
-        supplier_menu = self.env.ref('smart_construction_core.menu_sc_supplier_partner')
-        role = self.env.ref('smart_construction_core.group_sc_role_partner_manager')
-        company = self.env.company
-        user = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Supplier partner manager', 'login': 'supplier-partner-manager',
-            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, [
-                self.env.ref('base.group_user').id,
-                role.id,
-                self.env.ref(
-                    'smart_construction_core.group_sc_cap_accounting_manager'
-                ).id,
-            ])],
+        menu = self.env['ir.ui.menu'].create({
+            'name': 'Group-gated config leaf',
+            'parent_id': self.env.ref('smart_construction_core.menu_sc_root').id,
+            'sc_scenario_exempt': True,
+            'groups_id': [(4, config_group.id)],
         })
-        scene_publisher = self.env.ref(
-            'smart_construction_scene.action_sc_enterprise_scenario_activation',
+        # Native visible search still hides it from the unprivileged principal.
+        principal_env = self.env(user=principal.id)
+        self.assertFalse(principal_env['ir.ui.menu'].sudo().search([('id', '=', menu.id)]))
+        # The fact index must still resolve the menu and its explicit exemption.
+        index, by_id, _ = runtime_menu_scope(principal_env)
+        self.assertIn(menu.id, by_id)
+        self.assertEqual(index[by_id[menu.id]]['location'], 'exempt')
+
+    def test_maintained_surface_falls_back_to_native_center_when_policy_is_incomplete(self):
+        scenario = self.env["sc.product.scenario"].sudo().create({
+            "code": "test.native.center.fallback",
+            "name": "Native center fallback",
+        })
+        menu = self.env.ref("smart_construction_core.menu_sc_construction_contract")
+        self.env["sc.product.scenario.entry"].sudo().create({
+            "scenario_id": scenario.id,
+            "menu_id": menu.id,
+            "intent": "view",
+        })
+        surface = load_maintained_runtime_surface(self.env)
+        row = next(
+            row
+            for row in surface["scenarios"]
+            if row["key"] == scenario.code
+        )
+        self.assertEqual(len(row["bindings"]), 1)
+        self.assertEqual(
+            row["bindings"][0]["center_key"],
+            "construction.center.contract",
+        )
+        self.assertTrue(row["bindings"][0]["center_name"])
+
+    def test_xmlid_batches_match_native_choice_and_keep_group_authority_live(self):
+        from unittest.mock import patch
+        from odoo.addons.smart_core.delivery.menu_service import MenuService
+        from ..services import scenario_surface_projection as projection
+
+        groups = self.env['res.groups'].create([
+            {'name': 'Batch metadata with aliases'}, {'name': 'Batch metadata without XMLID'},
+        ])
+        metadata = self.env['ir.model.data']
+        for name in ['first_group_alias', 'second_group_alias']:
+            metadata.create({'module': 'test_r7_metadata', 'name': name,
+                             'model': 'res.groups', 'res_id': groups[0].id})
+        expected = {group.id: group.get_external_id().get(group.id, '') for group in groups}
+        principal = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Metadata batch principal', 'login': 'test.r7.metadata.principal',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])],
+        })
+        service = MenuService(self.env(user=principal.id))
+        original = type(groups).get_external_id
+        calls = []
+        def observe(records):
+            calls.append(records.ids)
+            return original(records)
+        with patch.object(type(groups), 'get_external_id', observe):
+            self.assertFalse(service._groups_authorize_current_user(groups))
+            principal.write({'groups_id': [(4, groups[0].id)]})
+            self.assertTrue(service._groups_authorize_current_user(groups))
+            principal.write({'groups_id': [(3, groups[0].id)]})
+            self.assertFalse(service._groups_authorize_current_user(groups))
+        self.assertEqual(calls, [groups.ids])
+        self.assertEqual(service._group_xmlid_cache, expected)
+
+        menu = self.env['ir.ui.menu'].create({
+            'name': 'Archived metadata binding', 'active': False,
+            'groups_id': [(4, groups[0].id)],
+        })
+        for name in ['first_menu_alias', 'second_menu_alias']:
+            metadata.create({'module': 'test_r7_metadata', 'name': name,
+                             'model': 'ir.ui.menu', 'res_id': menu.id})
+        scenario = self.env['sc.product.scenario'].create({
+            'code': 'test.r7.metadata', 'name': 'Archived metadata scenario', 'active': False,
+        })
+        self.env['sc.product.scenario.entry'].create({'scenario_id': scenario.id, 'menu_id': menu.id})
+        actor_env = self.env(user=principal.id)
+        with patch.object(projection, '_menu_external_ids', return_value={}):
+            before = projection.load_maintained_runtime_surface(actor_env)
+            before_scope = projection.runtime_menu_scope(actor_env, before)
+        after = projection.load_maintained_runtime_surface(actor_env)
+        self.assertEqual(after, before)
+        self.assertEqual(projection.runtime_menu_scope(actor_env, after), before_scope)
+        archived = next(row for row in after['scenarios'] if row['key'] == scenario.code)
+        self.assertFalse(archived['active'])
+        self.assertEqual(archived['bindings'][0]['menu_key'], menu.get_external_id()[menu.id])
+
+    def _migration(self, version_dir):
+        path = Path(__file__).resolve().parents[1] / (
+            "migrations/%s/pre-migrate.py" % version_dir
+        )
+        return runpy.run_path(str(path))["migrate"]
+
+    @staticmethod
+    def _cursor(table_exists, xmlid_row=None):
+        class Cursor:
+            def __init__(self):
+                self.queries = []
+                self.row = None
+
+            def execute(self, query, params=None):
+                normalized = " ".join(str(query).split())
+                self.queries.append((normalized, params))
+                if normalized.startswith("SELECT to_regclass"):
+                    self.row = (
+                        ("public.sc_product_scenario_entry",)
+                        if table_exists else (None,)
+                    )
+                elif normalized.startswith("SELECT res_id"):
+                    self.row = xmlid_row
+                else:
+                    self.row = None
+
+            def fetchone(self):
+                return self.row
+
+        return Cursor()
+
+    def test_old_version_without_scenario_table_is_a_compatible_noop(self):
+        for version_dir in ("17.0.0.180", "17.0.0.181"):
+            for installed_version in ("17.0.0.172", "17.0.0.173"):
+                with self.subTest(version_dir=version_dir, version=installed_version):
+                    cursor = self._cursor(False)
+                    self._migration(version_dir)(cursor, installed_version)
+                    self.assertEqual(1, len(cursor.queries))
+                    self.assertIn("to_regclass", cursor.queries[0][0])
+
+    def test_modern_version_without_scenario_table_must_fail(self):
+        for version_dir in ("17.0.0.180", "17.0.0.181"):
+            for installed_version in (
+                "17.0.0.174",
+                "17.0.0.179",
+                "17.0.0.180",
+                "17.0.0.182",
+            ):
+                with self.subTest(version_dir=version_dir, version=installed_version):
+                    cursor = self._cursor(False)
+                    with self.assertRaisesRegex(
+                        RuntimeError, "SCENARIO_ENTRY_TABLE_MISSING_INVALID_STATE"
+                    ):
+                        self._migration(version_dir)(cursor, installed_version)
+                    self.assertEqual(1, len(cursor.queries))
+
+    def test_unknown_version_without_scenario_table_must_fail(self):
+        for version_dir in ("17.0.0.180", "17.0.0.181"):
+            for installed_version in ("", None, "garbage", "17.0"):
+                with self.subTest(version_dir=version_dir, version=installed_version):
+                    cursor = self._cursor(False)
+                    with self.assertRaisesRegex(
+                        RuntimeError, "SCENARIO_ENTRY_TABLE_MISSING_UNKNOWN_VERSION"
+                    ):
+                        self._migration(version_dir)(cursor, installed_version)
+                    self.assertEqual(1, len(cursor.queries))
+
+    def test_existing_table_runs_original_migration_operations(self):
+        cursor = self._cursor(True)
+        self._migration("17.0.0.180")(cursor, "17.0.0.174")
+        self.assertEqual(2, len(cursor.queries))
+        self.assertIn("ALTER TABLE sc_product_scenario_entry", cursor.queries[-1][0])
+        self.assertIn(
+            "DROP CONSTRAINT IF EXISTS sc_product_scenario_entry_menu_uniq",
+            cursor.queries[-1][0],
+        )
+
+        cursor = self._cursor(True, xmlid_row=(321,))
+        self._migration("17.0.0.181")(cursor, "17.0.0.174")
+        self.assertEqual(3, len(cursor.queries))
+        self.assertIn("SELECT res_id", cursor.queries[1][0])
+        self.assertIn("DELETE FROM sc_product_scenario_entry", cursor.queries[2][0])
+        self.assertEqual((321,), cursor.queries[2][1])
+
+    def test_existing_table_without_runtime_user_xmlid_keeps_entries(self):
+        cursor = self._cursor(True, xmlid_row=None)
+        self._migration("17.0.0.181")(cursor, "17.0.0.174")
+        self.assertEqual(2, len(cursor.queries))
+        self.assertFalse(any("DELETE FROM" in query for query, _params in cursor.queries))
+
+    def test_runtime_user_management_keeps_scenario_identity_and_direct_access(self):
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_runtime_user_management",
             raise_if_not_found=False,
         )
-        env = supplier_view.with_user(user).env
-        form = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
-            'op': 'model', 'model': supplier_view.model,
-            'action_id': supplier_menu.action.id, 'menu_id': supplier_menu.id,
-            'scene_key': 'entry.smart_construction_core.menu_sc_supplier_partner',
-            'view_type': 'form', 'render_profile': 'create',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        self.assertTrue(form.ok, form.error)
-        nodes = list(form.data['layoutContract']['containerTree'])
-        while nodes:
-            node = nodes.pop()
-            if node.get('name') == field.get('name') and node.get('type') == 'field':
-                break
-            nodes.extend(node.get('children') or [])
-        else:
-            self.fail('Installed supplier form did not project its payable-account field')
-        info = node['fieldInfo']
-        entry = info.get('relation_entry') or info['relationEntry']
-        self.assertIs(ast.literal_eval(field.get('required')), False)
-        self.assertIs(info['required'], False, info)
-        self.assertTrue(form.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
-        if not scene_publisher:
-            # A leaf installation has native views and ACLs, but no business Scene publisher.
-            self.assertIs(entry['can_create'], False, entry)
-            self.assertEqual(entry['create_mode'], 'disabled', entry)
-            self.assertEqual(entry['reason_code'], 'RELATION_CREATE_SCENE_NOT_PUBLISHED')
-            return 'unpublished_scene_create_disabled'
-        self.assertEqual(entry['create_mode'], declared['create_mode'], entry.get('reason_code'))
-        self.assertTrue(entry['can_create'], entry.get('reason_code'))
-        self.assertEqual(entry['action_id'], self.env.ref(declared['action_xmlid']).id)
-        self.assertEqual(entry['menu_id'], self.env.ref(declared['menu_xmlid']).id)
-        self.assertEqual(entry['scene_key'], 'entry.' + declared['menu_xmlid'])
-        self.assertEqual({key: entry['default_vals'].get(key) for key in declared['default_vals']},
-                         declared['default_vals'])
-        cascade = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
-            'source_type': 'scene_contract', 'scene_key': entry['scene_key'],
-            'view_type': 'form', 'render_profile': 'create',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        self.assertTrue(cascade.ok, cascade.error)
-        self.assertEqual(cascade.data['pageInfo']['model'], action.res_model)
-        self.assertTrue(cascade.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
-        return 'published_scene_create_available'
-
-    def _assert_project_manager_payment_form_authority(self, company):
-        menu_key = 'smart_construction_core.menu_sc_user_payment_apply'
-        menu = self.env.ref(menu_key)
-        action = menu.action
-        role = self.env.ref('smart_construction_core.group_sc_role_project_manager')
-        data_group = self.env.ref('smart_core.group_smart_core_non_customer_data_user')
-        user = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Payment application project lead', 'login': 'payment-application-project-lead',
-            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, (self.env.ref('base.group_user') | role | data_group).ids)],
-        })
-        project = self.env['project.project'].with_company(company).create({
-            'name': 'Payment application project', 'company_id': company.id, 'user_id': user.id,
-        })
-        partner = self.env['res.partner'].create({'name': 'Payment application counterparty'})
-        draft = self.env[action.res_model].with_company(company).create({
-            'type': 'pay', 'project_id': project.id, 'partner_id': partner.id, 'amount': 100,
-        })
-        env = draft.with_user(user).with_context(allowed_company_ids=company.ids).env
-        request = {
-            'op': 'model', 'model': action.res_model, 'action_id': action.id,
-            'menu_id': menu.id, 'scene_key': 'entry.' + menu_key, 'view_type': 'form',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        }
-        for profile, expected_capability, record in (('create', 'create', 0), ('edit', 'write', draft.id)):
-            with self.subTest(profile=profile):
-                form = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
-                    **request, 'record_id': record, 'render_profile': profile,
-                })
-                self.assertTrue(form.ok, form.error)
-                status = form.data['statusContract']['globalStatus']
-                self.assertEqual(status['effectiveRenderProfile'], profile, status)
-                self.assertTrue(status['effectiveRecordCapabilities'][expected_capability], status)
-
-    def _assert_supplier_uses_native_payable_default(self, company):
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-
-        menu_key = 'smart_construction_core.menu_sc_supplier_partner'
-        menu = self.env.ref(menu_key)
-        role = self.env.ref('smart_construction_core.group_sc_role_partner_manager')
-        data_group = self.env.ref('smart_core.group_smart_core_non_customer_data_user')
-        user = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Supplier profile maintainer', 'login': 'supplier-profile-maintainer',
-            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, (self.env.ref('base.group_user') | role | data_group).ids)],
-        })
-        supplier = self.env['res.partner'].with_user(user).with_context(allowed_company_ids=company.ids)
-        env = supplier.env
-        field_name = 'property_account_payable_id'
-        form = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
-            'op': 'model', 'model': supplier._name, 'action_id': menu.action.id, 'menu_id': menu.id,
-            'scene_key': 'entry.' + menu_key, 'view_type': 'form', 'render_profile': 'create',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        self.assertTrue(form.ok, form.error)
-        nodes = list(form.data['layoutContract']['containerTree'])
-        while nodes:
-            node = nodes.pop()
-            self.assertNotEqual(node.get('name'), field_name, 'supplier maintainer received accounting input')
-            nodes.extend(node.get('children') or [])
-        self.assertTrue(form.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
-
-        def save_supplier(name):
-            result = ApiDataHandler(env).run(payload={'params': {
-                'op': 'create', 'model': supplier._name, 'vals': {'name': name},
-                'context': {'default_supplier_rank': 1, 'default_is_company': True},
-            }})
-            self.assertIsInstance(result, tuple, result)
-            record = self.env[supplier._name].with_company(company).browse(result[0]['id'])
-            self.assertGreater(record.supplier_rank, 0)
-            return record
-
-        saved_without_account = save_supplier('Supplier with no company payable configured')
-        self.assertFalse(saved_without_account[field_name])
-        payable = self.env['account.account'].with_company(company).create({
-            'name': 'Company default payable', 'code': '299001', 'company_id': company.id,
-            'account_type': 'liability_payable', 'reconcile': True,
-        })
-        self.env['ir.property']._set_default(field_name, supplier._name, payable, company=company)
-        saved_with_default = save_supplier('Supplier using company default payable')
-        self.assertEqual(saved_with_default[field_name], payable)
-
-    def _assert_form_onchange_authorization(self):
-        from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
-
-        view = self.env.ref('smart_construction_core.view_business_role_version_form')
-        model = self.env[view.model]
-        native = view._get_combined_arch().xpath('.//field[@name="description"]')
-        self.assertEqual([node.get('readonly') for node in native], ["state != 'draft'"])
-        stable = model.search([('state', '=', 'published'), ('company_id', '=', self.env.company.id)], limit=1)
-        self.assertTrue(stable)
-        working = model.create({'role_id': stable.role_id.id, 'description': 'Onchange projection fact'})
-
-        for record, draft, expected in (
-            (stable, 'draft', (True, 'read')),
-            (working, 'published', (False, 'edit')),
-        ):
-            with self.subTest(state=record.state):
-                response = ApiOnchangeHandler(self.env).run(payload={'params': {
-                    'model': model._name, 'res_id': record.id, 'view_id': view.id,
-                    'values': {'description': 'Presentation change', 'state': draft},
-                    'changed_fields': ['description', 'state'], 'include_v2_patch': True,
-                }})
-                self.assertTrue(response.get('ok'), response)
-                [row] = [
-                    row for row in response['unified_page_patch_v2']['statusPatch']['widgetStatus']
-                    if row['widgetId'].startswith('field.description.occ.')
-                ]
-                self.assertEqual((row['readonly'], row['auth']), expected)
-                self.assertEqual(response['data']['applied_fields'], [] if expected[0] else ['description'])
-                self.assertNotIn('state', response['data']['patch'])
-
-    def _assert_payment_funding_advisory_projection(self):
-        from ..services.baseline_readiness import build_readiness
-        from ..services.payment_request_action_projection import PaymentActionProjection
-
-        project = self.env['project.project'].create({
-            'name': 'Payment funding advisory fact', 'company_id': self.env.company.id,
-            'funding_enabled': False,
-        })
-        partner = self.env['res.partner'].create({'name': 'Payment advisory counterparty'})
-        contract = self.env['construction.contract'].create({
-            'subject': 'Payment advisory basis', 'type': 'in',
-            'project_id': project.id, 'partner_id': partner.id,
-        })
-        payment = self.env['payment.request'].create({
-            'name': 'Payment funding advisory fact', 'type': 'pay', 'project_id': project.id,
-            'partner_id': partner.id, 'amount': 100,
-        })
-        self.env['payment.request.line'].create({
-            'request_id': payment.id, 'legacy_line_id': 'funding-advisory-line',
-            'legacy_parent_id': 'funding-advisory-parent', 'contract_id': contract.id,
-            'amount': 100, 'current_pay_amount': 100,
-        })
-        payment.write({'contract_id': contract.id})
-        self.assertFalse(project.is_funding_ready())
-        reason_code = 'P0_PAYMENT_FUNDING_NOT_READY'
-        reason = '项目未满足资金承载条件'
-        hint = '请先完成项目资金承载设置后再提交付款申请'
-        config = self.env['ir.config_parameter'].sudo()
-        config.set_param('sc.payment.force_block_all', 'False')
-        policy_key = 'sc.payment.force_block.' + reason_code.lower()
-        spec = {'key': 'submit', 'method': 'action_submit', 'allowed_states': ['draft']}
-
-        for force_block in (False, True):
-            with self.subTest(force_block=force_block):
-                config.set_param(policy_key, str(force_block))
-                readiness = build_readiness(self.env, payment._name, payment.id)
-                [check] = [row for row in readiness['checks'] if row['reason_code'] == reason_code]
-                rule = PaymentActionProjection(self.env)._action_entry(payment, spec)
-                [advisory] = [row for row in rule['advisory_warnings'] if row['reason_code'] == reason_code]
-                self.assertEqual(check['status'], 'blocked' if force_block else 'warning')
-                self.assertEqual(check['next_step'], hint)
-                payment.invalidate_recordset(['submission_readiness_display'])
-                display = payment.submission_readiness_display
-                self.assertEqual(display.count(reason), 1, display)
-                self.assertEqual(display.count(hint), 1, display)
-                self.assertEqual(advisory['reasons'], [reason])
-                self.assertEqual(advisory['hints'], [hint])
-                self.assertEqual(advisory['force_block_enabled'], force_block)
-                self.assertEqual(rule['allowed'], not force_block)
-                if force_block:
-                    with self.assertRaisesRegex(UserError, reason_code):
-                        payment.action_submit()
-                    self.assertEqual(payment.state, 'draft')
-                else:
-                    self.assertIn(advisory['message'], rule['warning_message'])
-                    self.assertNotIn('被拒绝', advisory['message'])
-                    self.assertEqual(advisory['message'], check['message'])
-
-    def _assert_authorized_related_field_projections(self):
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-        from odoo.addons.smart_core.handlers.chatter_attachment_delete import ChatterAttachmentDeleteHandler
-
-        project = self.env['project.project'].create({'name': 'Related field projection project'})
-        bid = self.env['tender.bid'].with_context(tracking_disable=True).create({
-            'tender_name': 'Related field projection bid', 'project_id': project.id,
-        })
-        names = {'tech_attachment_ids': 'Technical bid file', 'biz_attachment_ids': 'Business bid file'}
-        attachments = self.env['ir.attachment'].create([
-            {'name': name, 'res_model': bid._name, 'res_id': bid.id} for name in names.values()
-        ])
-        bid.write({field: [(4, file.id)] for field, file in zip(names, attachments)})
-        expected = {field: [{'id': file.id, 'label': file.name}] for field, file in zip(names, attachments)}
-
-        def rows(**params):
-            response = ApiDataHandler(self.env).run(payload={'params': params})
-            self.assertIsInstance(response, tuple, response)
-            return response[0]['records']
-
-        for selector in (
-            {'op': 'read', 'ids': [bid.id]},
-            {'op': 'list', 'domain': [('id', '=', bid.id)]},
-        ):
-            [row] = rows(model=bid._name, fields=list(names), **selector)
-            self.assertEqual(row['__display_values'], expected)
-            [tech] = rows(model=bid._name, fields=['tech_attachment_ids'], **selector)
-            self.assertEqual(tech['__display_values'], {'tech_attachment_ids': expected['tech_attachment_ids']})
-
-        technical, business = attachments
-        bid.write({'award_source_attachment_id': business.id})
-        [before] = rows(model=bid._name, fields=['_sc_record_version'], op='read', ids=[bid.id])
-        params = {
-            'model': bid._name, 'res_id': bid.id, 'return_fields': list(names),
-            'if_match': before['_sc_record_version'],
-        }
-        rejected = ChatterAttachmentDeleteHandler(self.env).run(payload={'params': {
-            **params, 'attachment_id': business.id,
-        }})
-        self.assertEqual(rejected['error']['reason_code'], 'ATTACHMENT_IN_USE')
-        self.assertEqual(bid.award_source_attachment_id, business)
-        native_field = bid._fields['tech_attachment_ids']
-        with patch.object(native_field, 'domain', [('id', '=', False)]):
-            bid.invalidate_recordset(['tech_attachment_ids'])
-            self.assertFalse(bid.tech_attachment_ids)
-            hidden = ChatterAttachmentDeleteHandler(self.env).run(payload={'params': {
-                **params, 'attachment_id': technical.id,
-            }})
-            self.assertEqual(hidden['error']['code'], 403)
-        bid.invalidate_recordset(['tech_attachment_ids'])
-        self.assertEqual(bid.tech_attachment_ids, technical)
-
-        # A second request has a separate transaction clock in Odoo.
-        # This isolated selector retains one TransactionCase transaction.
-        next_request_time = self.env.cr.now() + timedelta(seconds=1)
-        with patch.object(self.env.cr, 'now', return_value=next_request_time):
-            deleted = ChatterAttachmentDeleteHandler(self.env).run(payload={'params': {
-                **params, 'attachment_id': technical.id,
-            }})
-        self.assertIsInstance(deleted, tuple, deleted)
-        receipt = deleted[0]['parent_record']
-        self.assertEqual(receipt['effect'], 'versioned_parent_link')
-        self.assertEqual(receipt['record']['tech_attachment_ids'], [])
-        self.assertEqual(receipt['record']['biz_attachment_ids'], [business.id])
-        self.assertNotEqual(receipt['record_version'], params['if_match'])
-        self.assertFalse(technical.exists())
-
-        message = self.env['mail.message'].create({
-            'model': bid._name, 'res_id': bid.id, 'message_type': 'notification', 'body': 'Reference projection fact',
-        })
-        notification = self.env['mail.notification'].create({
-            'mail_message_id': message.id, 'res_partner_id': self.env.user.partner_id.id,
-            'notification_type': 'inbox', 'notification_status': 'sent',
-        })
-        reference = 'sc_source_res_id'
-        model_field = notification._fields[reference].model_field
-        self.assertEqual(model_field, 'sc_source_model')
-        for selector in (
-            {'op': 'read', 'ids': [notification.id]},
-            {'op': 'list', 'domain': [('id', '=', notification.id)]},
-        ):
-            [row] = rows(model=notification._name, fields=[reference], **selector)
-            self.assertEqual((row[reference], row[model_field]), (bid.id, bid._name))
-
-    def _assert_attachment_upload_parent_receipt(self):
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-        from odoo.addons.smart_core.handlers.chatter_attachment_delete import ChatterAttachmentDeleteHandler
-        from odoo.addons.smart_core.handlers.file_upload import FileUploadHandler
-
-        menu = self.env.ref('smart_construction_core.menu_sc_user_payment_apply')
-        action = menu.action
-        self.assertEqual(action.res_model, 'payment.request')
-        project = self.env['project.project'].create({'name': 'Attachment receipt project'})
-        partner = self.env['res.partner'].create({'name': 'Attachment receipt partner'})
-        currency = self.env['res.currency'].create({
-            'name': 'ZQX', 'symbol': 'ZQX', 'rounding': 1.0,
-        })
-        payment = self.env[action.res_model].create({
-            'name': 'Attachment receipt fact', 'type': 'pay', 'project_id': project.id,
-            'partner_id': partner.id, 'amount': 100, 'state': 'draft', 'currency_id': currency.id,
-        })
-        self.assertEqual(payment.currency_id.decimal_places, 0)
-        self.assertEqual(payment._fields['attachment_ids'].comodel_name, 'ir.attachment')
-        contract = UiContractV2Handler(self.env).handle({
-            'op': 'model', 'model': payment._name, 'action_id': action.id, 'menu_id': menu.id,
-            'scene_key': 'entry.smart_construction_core.menu_sc_user_payment_apply',
-            'view_type': 'form', 'record_id': payment.id, 'render_profile': 'edit',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        if hasattr(contract, 'to_legacy_dict'):
-            contract = contract.to_legacy_dict()
-        self.assertTrue(contract.get('ok', True), contract.get('error'))
-        pending = list(contract['data']['layoutContract']['containerTree'])
-        monetary_descriptors = []
-        while pending:
-            node = pending.pop()
-            pending.extend(node.get('children') or [])
-            monetary_descriptors.extend(
-                widget['fieldDescriptor']
-                for widget in node.get('widgetList') or []
-                if widget.get('fieldCode') == 'amount' and widget.get('fieldDescriptor')
-            )
-        self.assertTrue(monetary_descriptors, 'installed payment form must publish amount')
-        for descriptor in monetary_descriptors:
-            self.assertEqual(descriptor['currencyField'], payment._fields['amount'].currency_field)
-            self.assertEqual(descriptor['digits'], [16, payment.currency_id.decimal_places])
-        policy = contract['data']['actionContract']['surfacePolicies']['attachment_upload_parent_write']
-        self.assertEqual(policy, {
-            'intent': 'file.upload', 'effect': 'versioned_parent_link', 'field': 'attachment_ids',
-            'receipt_field': 'parent_record', 'version_policy': 'recordVersionPolicy',
-        })
-        version_policy = contract['data']['runtimeContract'][policy['version_policy']]
-        request = {
-            'model': payment._name, 'res_id': payment.id, 'name': 'receipt.txt',
-            'mimetype': 'text/plain', 'data': 'SGVsbG8=',
-            version_policy['receipt']['fields_param']: [policy['field']],
-        }
-
-        def read_version():
-            response = ApiDataHandler(self.env).run(payload={'params': {
-                'op': 'read', 'model': payment._name, 'ids': [payment.id],
-                'fields': [policy['field'], version_policy['token_field']],
-            }})
-            self.assertIsInstance(response, tuple, response)
-            return response[0]['records'][0][version_policy['token_field']]
-
-        # TransactionCase uses the same xmin and transaction timestamp for
-        # fixture creation and upload. Establish an older parent revision so
-        # a link-table-only change cannot satisfy the version assertion.
-        payment.flush_recordset(['write_date'])
-        self.env.cr.execute(
-            "UPDATE payment_request SET write_date = write_date - interval '1 second' WHERE id = %s",
-            (payment.id,),
-        )
-        payment.invalidate_recordset(['write_date'], flush=False)
-        before = read_version()
-        request[version_policy['request_param']] = before
-        result = FileUploadHandler(self.env).run(payload={'params': request})
-        self.assertTrue(result.get('ok'), result)
-        receipt = result['data'][policy['receipt_field']]
-        self.assertEqual(receipt['effect'], policy['effect'])
-        self.assertEqual(receipt['record']['attachment_ids'], [result['data']['id']])
-        self.assertEqual(receipt['field_results'], [{'status': 'available'}])
-        self.assertNotEqual(receipt['record_version'], before)
-        self.assertEqual(receipt['record_version'], read_version())
-        rejection = FileUploadHandler(self.env).run(payload={'params': request})
-        self.assertEqual(rejection['error']['reason_code'], 'RECORD_VERSION_CONFLICT')
-        self.assertEqual(payment.attachment_ids.ids, [result['data']['id']])
-        self.assertEqual(self.env['ir.attachment'].search([
-            ('res_model', '=', payment._name), ('res_id', '=', payment.id),
-        ]).ids, [result['data']['id']])
-        self._assert_attachment_timeline_paging(payment, result['data']['id'], contract['data'])
-
-        delete_policy = contract['data']['actionContract']['surfacePolicies']['attachment_delete_parent_write']
-        self.assertEqual(delete_policy, {
-            'intent': ChatterAttachmentDeleteHandler.INTENT_TYPE, 'effect': 'versioned_parent_link',
-            'relation_scope': 'native_parent_attachment_relations', 'receipt_field': 'parent_record',
-            'reference_conflict_reason_code': 'ATTACHMENT_IN_USE',
-            'version_check': {key: version_policy[key] for key in (
-                'token_field', 'request_param', 'scope', 'conflict_reason_code', 'receipt',
-            )},
-        })
-        readonly = UiContractV2Handler(self.env).handle({
-            'op': 'model', 'model': payment._name, 'action_id': action.id, 'menu_id': menu.id,
-            'scene_key': 'entry.smart_construction_core.menu_sc_user_payment_apply',
-            'view_type': 'form', 'record_id': payment.id, 'render_profile': 'readonly',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        if hasattr(readonly, 'to_legacy_dict'):
-            readonly = readonly.to_legacy_dict()
-        self.assertTrue(readonly.get('ok', True), readonly.get('error'))
-        self.assertNotIn('recordVersionPolicy', readonly['data']['runtimeContract'])
-        self.assertEqual(
-            readonly['data']['actionContract']['surfacePolicies']['attachment_delete_parent_write'], delete_policy,
-        )
-        attachment_id = result['data']['id']
-        attachment_model = self.env['ir.attachment']
-        delete_version = delete_policy['version_check']
-        token_param = delete_version['request_param']
-        # Distinct requests commit in separate transactions. This selector uses
-        # one TransactionCase, so give the delete a genuinely older baseline.
-        payment.flush_recordset(['write_date'])
-        self.env.cr.execute(
-            "UPDATE payment_request SET write_date = write_date - interval '2 seconds' WHERE id = %s",
-            (payment.id,),
-        )
-        payment.invalidate_recordset(['write_date'], flush=False)
-        delete_baseline = read_version()
-        params = {
-            'model': payment._name, 'res_id': payment.id, 'attachment_id': attachment_id,
-            delete_version['receipt']['fields_param']: [policy['field']],
-            token_param: receipt['record_version'],
-        }
-
-        def delete(**kwargs):
-            return ChatterAttachmentDeleteHandler(self.env).run(payload={'params': {**params, **kwargs}})
-
-        stale_delete = delete()
-        self.assertEqual(stale_delete['error']['reason_code'], 'RECORD_VERSION_CONFLICT')
-        self.assertTrue(attachment_model.browse(attachment_id).exists())
-        self.assertEqual(payment.attachment_ids.ids, [attachment_id])
-        result = delete(**{token_param: delete_baseline})
-        self.assertIsInstance(result, tuple, result)
-        self.assertEqual(result[0]['result'], {'attachment_id': attachment_id, 'deleted': True})
-        parent = result[0][delete_policy['receipt_field']]
-        self.assertEqual(parent['effect'], delete_policy['effect'])
-        self.assertEqual(parent['record'], {'id': payment.id, 'attachment_ids': []})
-        self.assertEqual(parent['field_results'], [{'status': 'available'}])
-        self.assertNotEqual(parent['record_version'], delete_baseline)
-        self.assertEqual(parent['record_version'], read_version())
-        self.assertFalse(attachment_model.browse(attachment_id).exists())
-        self.assertFalse(payment.attachment_ids)
-
-        standalone = attachment_model.create({
-            'name': 'Direct attachment only', 'res_model': payment._name, 'res_id': payment.id,
-        })
-        standalone_receipt = delete(attachment_id=standalone.id, **{token_param: parent['record_version']})
-        self.assertIsInstance(standalone_receipt, tuple, standalone_receipt)
-        self.assertEqual(standalone_receipt[0]['parent_record'], {'effect': 'attachment_only'})
-        self.assertEqual(read_version(), parent['record_version'])
-        self.assertFalse(standalone.exists())
-
-        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
-
-        locked = attachment_model.create({
-            'name': 'Submitted payment attachment', 'res_model': payment._name, 'res_id': payment.id,
-        })
-        payment.write({'attachment_ids': [(4, locked.id)]})
-        # This isolated fixture establishes the already-submitted record fact
-        # without exercising the unrelated payment approval workflow.
-        payment.flush_recordset(['state'])
-        self.env.cr.execute("UPDATE payment_request SET state = 'submit' WHERE id = %s", (payment.id,))
-        payment.invalidate_recordset(['state'], flush=False)
-        timeline = ChatterTimelineHandler(self.env).run(payload={'params': {
-            'model': payment._name, 'res_id': payment.id, 'scope': 'attachments', 'limit': 40,
-        }})
-        self.assertIsInstance(timeline, tuple, timeline)
-        [item] = [row for row in timeline[0]['items'] if row['id'] == locked.id]
-        self.assertFalse(item['attachment']['can_delete'])
-        denial = delete(attachment_id=locked.id, context={'allow_payment_business_fact_write': True},
-                        **{token_param: read_version()})
-        self.assertEqual(denial['error']['code'], 403)
-        self.assertEqual(payment.attachment_ids, locked)
-
-
-    def _assert_attachment_timeline_paging(self, payment, uploaded_id, contract):
-        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
-
-        policy = contract['actionContract']['surfacePolicies']['attachment_timeline_paging']
-        self.assertEqual(policy, {
-            'intent': 'chatter.timeline', 'scope': 'attachments',
-            'order': 'effective_creation_time_desc_id_desc',
-            'anchor_param': 'attachment_page_anchor', 'next_anchor_field': 'next_attachment_page_anchor',
-            'changed_reason_code': 'ATTACHMENT_PAGE_CHANGED', 'changed_action': 'reload_first_page',
-        })
-        attachment_model = self.env['ir.attachment']
-        more = attachment_model.create([
-            {'name': f'Page fixture {number}', 'res_model': payment._name, 'res_id': payment.id}
-            for number in range(3)
-        ])
-        first_id, tie_low, tie_high, last_id = uploaded_id, more[0].id, more[1].id, more[2].id
-        # The lowest ID is most recent. A legacy row ties a dated row.
-        for attachment_id, created, written in (
-            (first_id, '2026-01-04 12:00:00', '2026-01-04 12:00:00'),
-            (tie_low, None, '2026-01-03 12:00:00'),
-            (tie_high, '2026-01-03 12:00:00', '2026-01-03 12:00:00'),
-            (last_id, '2026-01-02 12:00:00', '2026-01-02 12:00:00'),
-        ):
-            self.env.cr.execute(
-                'UPDATE ir_attachment SET create_date = %s, write_date = %s WHERE id = %s',
-                (created, written, attachment_id),
-            )
-        attachment_model.browse([uploaded_id, *more.ids]).invalidate_recordset(['create_date', 'write_date'], flush=False)
-        params = {'model': payment._name, 'res_id': payment.id, 'scope': policy['scope'], 'limit': 2}
-
-        def read_page(**paging):
-            return ChatterTimelineHandler(self.env).run(payload={'params': {**params, **paging}})
-
-        first = read_page()
-        self.assertIsInstance(first, tuple, first)
-        first = first[0]
-        self.assertEqual([row['id'] for row in first['items']], [first_id, tie_high])
-        continuation = {
-            'offset': first['paging']['next_offset'],
-            policy['anchor_param']: first['paging'][policy['next_anchor_field']],
-        }
-        second = read_page(**continuation)
-        self.assertIsInstance(second, tuple, second)
-        self.assertEqual([row['id'] for row in second[0]['items']], [tie_low, last_id])
-        self.assertEqual(second[0]['counts']['attachments'], 4)
-        self.assertFalse(second[0]['paging']['has_more'])
-
-        # Keeping the count constant does not make a moved prefix safe to reuse.
-        self.env.cr.execute(
-            'UPDATE ir_attachment SET create_date = %s WHERE id = %s',
-            ('2026-01-05 12:00:00', last_id),
-        )
-        attachment_model.browse(last_id).invalidate_recordset(['create_date'], flush=False)
-        stale = read_page(**continuation)
-        self.assertEqual(stale['error']['reason_code'], policy['changed_reason_code'])
-        self.assertEqual(stale['code'], 409)
-        self.assertNotIn('items', stale)
+        self.assertTrue(menu)
+        entry = self.env["sc.product.scenario.entry"].sudo().search([
+            ("menu_id", "=", menu.id),
+        ], limit=1)
+        self.assertTrue(entry)
+        self.assertEqual(entry.scenario_id.code, "admin.organization")
+        self.assertTrue(menu.sc_scenario_exempt)
 
     def _assert_boolean_analysis(self):
         from base64 import b64decode
@@ -5963,1039 +3067,3 @@ class TestScenarioDirectInitialization(TransactionCase):
         hierarchy_rule.unlink()
         checks["search_panel_hierarchy"] = {"views": sorted(pinned_search_queries), "amount": 30, "records": 2}
         return checks
-
-    def _assert_installed_tax_quick_create_contract(self):
-        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-
-        menu = self.env.ref('smart_construction_core.menu_sc_p1_daily_contract')
-        action = menu.action
-        parent = self.env[action.res_model]
-        tax_field = parent._fields['tax_id']
-        company = self.env.company
-        role = self.env.ref('smart_construction_core.group_sc_role_contract_admin')
-        actor = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Contract tax quick create fact', 'login': 'contract-tax-quick-create-fact',
-            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, [self.env.ref('base.group_user').id, role.id])],
-        })
-        parent = parent.with_user(actor)
-        env = parent.env
-        view_id = self.env.ref('smart_construction_core.view_sc_general_contract_form').id
-        native_fields = dict(relation_fields(load_relation_view(parent, view_id)))
-        tax_locators = {path for path, field in native_fields.items() if field.get('name') == 'tax_id'}
-        self.assertTrue(tax_locators, 'installed contract form must contain tax_id')
-        contract = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
-            'op': 'model', 'model': parent._name, 'action_id': action.id, 'menu_id': menu.id,
-            'scene_key': 'entry.smart_construction_core.menu_sc_p1_daily_contract',
-            'view_type': 'form', 'render_profile': 'create',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        if hasattr(contract, 'to_legacy_dict'):
-            contract = contract.to_legacy_dict()
-        self.assertTrue(contract.get('ok', True), contract.get('error'))
-        contract = contract['data']
-        pending = list(contract['layoutContract']['containerTree'])
-        tax_nodes = []
-        while pending:
-            node = pending.pop()
-            pending.extend(node.get('children') or [])
-            if node.get('type') == 'field' and node.get('name') == 'tax_id':
-                tax_nodes.append(node)
-        self.assertEqual(len(tax_nodes), 1, {'page': contract['pageInfo'], 'tax_nodes': tax_nodes})
-        node = tax_nodes[0]
-        identity = node['nativeIdentity']
-        self.assertTrue(identity['authoritative'], identity)
-        self.assertEqual(identity['viewId'], view_id, identity)
-        self.assertIn(identity['nativeLocator'], tax_locators)
-        info = node['fieldInfo']
-        quick = info.get('relationQuickCreate')
-        self.assertTrue(quick, {'identity': identity, 'fieldInfo': info,
-                                'permissions': contract['statusContract']['globalStatus']})
-        self.assertEqual((quick['model'], quick['match'], quick['match_field'], quick['normalization']),
-                         (tax_field.comodel_name, 'exact_value', 'amount', 'contract_tax_percentage'))
-        self.assertEqual(quick['source'], {
-            'model': parent._name, 'record_id': 0, 'field': tax_field.name,
-            'occurrence_key': identity['occurrenceKey'], 'kind': 'menu',
-            'action_id': action.id, 'menu_id': menu.id,
-        })
-        relation_entry = info.get('relation_entry') or info['relationEntry']
-        self.assertEqual(relation_entry['default_vals']['company_id'], company.id)
-
-        request = {'op': quick['operation'], 'model': quick['model'], 'source': quick['source']}
-        def execute(keyword):
-            result = ApiDataHandler(env).run(payload={'params': {**request, 'keyword': keyword}})
-            self.assertIsInstance(result, tuple, result)
-            return result[0]
-
-        created = execute('17.4321%')
-        self.assertEqual(created['outcome'], 'created', created)
-        matched = execute(' 17.432100 ')
-        self.assertEqual((matched['id'], matched['outcome']), (created['id'], 'matched'))
-        tax = env[tax_field.comodel_name].browse(created['id'])
-        self.assertEqual(tax.company_id, company)
-        self.assertAlmostEqual(tax.amount, 17.4321, places=4)
-
-    def _assert_installed_relation_origin_contract(self):
-        if self.env.ref("smart_construction_scene.action_sc_enterprise_scenario_activation", raise_if_not_found=False):
-            self._ensure_published_scenario_fixture()
-        menu = self.env.ref('smart_construction_core.menu_sc_project_project')
-        action = menu.action
-        role = self.env.ref('smart_construction_core.group_sc_role_operation_user')
-        actor = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Relation origin fact', 'login': 'relation-origin-fact',
-            'company_id': self.env.company.id, 'company_ids': [(6, 0, self.env.company.ids)],
-            'groups_id': [(6, 0, [self.env.ref('base.group_user').id, role.id])],
-        })
-        partner = self.env['res.partner'].create({'name': 'Relation origin fact', 'customer_rank': 1})
-        project = self.env[action.res_model].with_context(tracking_disable=True).create({
-            'name': 'Relation origin fact', 'partner_id': partner.id, 'user_id': actor.id,
-            'company_id': actor.company_id.id, 'operation_strategy': 'direct',
-            'privacy_visibility': 'employees',
-        })
-        self.assertEqual(project._fields['partner_id'].comodel_name, partner._name)
-        scene_key = 'entry.smart_construction_core.menu_sc_project_project'
-        actor_env = project.with_user(actor).env
-        result = UiContractV2Handler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle({
-            'op': 'action_open', 'model': action.res_model, 'action_id': action.id, 'menu_id': menu.id,
-            'scene_key': scene_key, 'view_type': 'form', 'render_profile': 'readonly',
-            'record_id': project.id, 'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        if hasattr(result, 'to_legacy_dict'):
-            result = result.to_legacy_dict()
-        self.assertTrue(result.get('ok', True), result.get('error'))
-        contract = result['data']
-        nodes = list(contract['layoutContract']['containerTree'])
-        occurrences = []
-        candidates = []
-        while nodes:
-            node = nodes.pop()
-            if node.get('type') == 'field':
-                if node.get('name') == 'partner_id':
-                    info = node.get('fieldInfo') or {}
-                    entry = info.get('relation_entry') or info.get('relationEntry') or {}
-                    candidates.append({
-                        'identity': (node.get('nativeIdentity') or {}).get('occurrenceKey'),
-                        'can_open': entry.get('can_open'), 'action': entry.get('action_id'),
-                        'invisible': node.get('invisible'), 'modifiers': node.get('modifiers'),
-                    })
-                    if info.get('relation_origin'):
-                        occurrences.append(node)
-            else:
-                nodes.extend(node.get('children') or [])
-        self.assertTrue(occurrences, {
-            'field': 'partner_id', 'occurrences': candidates, 'view': contract['pageInfo'].get('viewType'),
-            'read': contract['statusContract']['globalStatus'].get('effectiveRecordCapabilities'),
-            'scene_target': (contract.get('sceneEnvelope') or {}).get('nativeTarget'),
-        })
-        from odoo.addons.smart_core.core.unified_page_contract_v2_client import trim_unified_page_contract_v2
-        compact = trim_unified_page_contract_v2(
-            contract, client_type='harmony_h5', delivery_profile='mobile_compact',
-        )
-        nodes = list(compact['layoutContract']['containerTree'])
-        delivered_ids = set()
-        widget_owners = set()
-        while nodes:
-            delivered = nodes.pop()
-            delivered_ids.add(delivered['containerId'])
-            widget_owners.update(widget['ownerContainerId'] for widget in delivered.get('widgetList', []))
-            nodes.extend(delivered.get('children') or [])
-        self.assertGreater(compact['meta']['deliveryTrim']['omitted']['containers'], 0)
-        self.assertLessEqual(widget_owners, delivered_ids)
-        for node in occurrences:
-            origin = node['fieldInfo']['relation_origin']
-            self.assertEqual(origin['source'], {
-                'kind': 'menu', 'action_id': action.id, 'menu_id': menu.id,
-            })
-            self.assertEqual((origin['model'], origin['record_id'], origin['field']),
-                             (project._name, project.id, 'partner_id'))
-            self.assertEqual(origin['occurrence_key'], node['nativeIdentity']['occurrenceKey'])
-            target = origin['target']
-            target_action = self.env['ir.actions.act_window'].browse(target['action_id']).exists()
-            self.assertEqual((target['model'], target_action.res_model), (partner._name, partner._name))
-            if target['menu_id']:
-                self.assertEqual(self.env['ir.ui.menu'].browse(target['menu_id']).action, target_action)
-
-        from odoo.addons.smart_core.handlers.route_authority_validate import RouteAuthorityValidateHandler
-        result = RouteAuthorityValidateHandler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle({
-            'model': partner._name, 'record_id': partner.id, 'action_id': target['action_id'],
-            'menu_id': target['menu_id'], 'route_path': f'/r/{partner._name}/{partner.id}',
-            'access_mode': 'read', 'render_profile': 'readonly', 'relation_origin': origin,
-        })
-        self.assertTrue(result.ok, result.error)
-        source = node['fieldInfo']['relationContext']
-        self.assertEqual((source['model'], source['record_id'], source['field']),
-                         (project._name, project.id, 'partner_id'))
-        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, occurrence_context
-        root = load_relation_view(project.with_user(actor), source['view_id'])
-        raw = occurrence_context(root, source['field'], source['locator'])
-        self.assertEqual(ast.literal_eval(raw), node['fieldInfo']['context'])
-        self.assertEqual(node['fieldInfo']['context'], {'res_partner_search_mode': 'customer'})
-
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-        other = self.env['res.partner'].create({'name': 'Relation origin A', 'customer_rank': 0, 'is_company': True})
-        query = {
-            'op': 'list', 'model': 'res.partner', 'fields': ['id', 'name'],
-            'domain': [('id', 'in', [partner.id, other.id])],
-            'order': 'name asc', 'relation_context': source,
-        }
-        response = ApiDataHandler(actor_env).run(payload={'params': query})
-        self.assertIsInstance(response, tuple, response)
-        customer_rows, _ = response
-        self.assertEqual([row['id'] for row in customer_rows['records']], [partner.id, other.id])
-        outside = ApiDataHandler(actor_env).run(payload={
-            'params': {**query, 'current_project_id': project.id + 1},
-        })
-        self.assertEqual(outside['error']['message'], 'RELATION_CONTEXT_DENIED')
-
-        info = node['fieldInfo']
-        entry = info.get('relation_entry') or info['relationEntry']
-        execution = entry['search_dialog']['execution']
-        self.assertTrue(execution['available'], execution)
-        self.assertEqual(execution['source']['locator'], source['locator'])
-        native_search = partner.with_user(actor).get_view(
-            view_id=target_action.search_view_id.id or None, view_type='search',
-        )
-        self.assertEqual(execution['view_id'], native_search.get('id'))
-        search_root = ElementTree.fromstring(native_search['arch'])
-
-        def native_options(container, prefix='/search'):
-            for index, current in enumerate(container):
-                occurrence = f'{prefix}/{index}'
-                if current.tag == 'filter':
-                    yield occurrence, current
-                elif current.tag == 'group':
-                    yield from native_options(current, occurrence)
-
-        options = list(native_options(search_root))
-        people = [key for key, row in options if row.get('domain') == "[('is_company', '=', False)]"]
-        companies = [key for key, row in options if row.get('domain') == "[('is_company', '=', True)]"]
-        groupings = [
-            (key + '/0', row.get('context')) for key, row in options
-            if row.get('context') and 'group_by' in row.get('context')
-        ]
-        self.assertTrue(people and companies and groupings, (target_action.display_name, native_search['arch']))
-        person, company = people[0], companies[0]
-        group_id, group_context = groupings[0]
-        group_field = ast.literal_eval(group_context)['group_by']
-        self.assertFalse(execution['facets'], execution)
-        search = {'source': execution['source'], 'view_token': execution['view_token'],
-                  'filters': [{'id': person}], 'group_by': group_id}
-        relation_query = {key: val for key, val in query.items() if key != 'relation_context'}
-        handler = ApiDataHandler(actor_env)
-        filtered = handler.run(payload={'params': {**relation_query, 'relation_search': search}})
-        self.assertIsInstance(filtered, tuple, filtered)
-        data, meta = filtered
-        self.assertEqual([row['id'] for row in data['records']], [partner.id])
-        self.assertEqual(meta['group_by_field'], group_field)
-        self.assertEqual(sum(row['count'] for row in data['group_summary']), 1)
-        self.assertEqual([value['id'] for group in data['grouped_rows'] for value in group['sample_rows']], [partner.id])
-        self.assertTrue(all('domain' not in group for group in data['group_summary'] + data['grouped_rows']))
-        self.assertEqual(data['relation_facets'], [])
-        both = handler.run(payload={'params': {**relation_query, 'relation_search': {
-            **search, 'filters': [{'id': person}, {'id': company}],
-        }}})
-        self.assertIsInstance(both, tuple, both)
-        self.assertEqual({row['id'] for row in both[0]['records']}, {partner.id, other.id})
-        people_rows = partner | self.env['res.partner'].create([
-            {'name': f'Relation origin tail {index}', 'customer_rank': 1}
-            for index in range(4)
-        ])
-        grouped_query = {
-            **relation_query, 'domain': [('id', 'in', people_rows.ids)],
-            'relation_search': search, 'group_page_size': 3,
-        }
-        first = handler.run(payload={'params': grouped_query})
-        self.assertIsInstance(first, tuple, first)
-        first_group, = first[0]['grouped_rows']
-        self.assertEqual(first_group['total_count'], 5)
-        self.assertTrue(first_group['page_has_next'])
-        tail = handler.run(payload={'params': {
-            **grouped_query, 'group_page_offsets': {first_group['group_key']: 3},
-        }})
-        self.assertIsInstance(tail, tuple, tail)
-        tail_group, = tail[0]['grouped_rows']
-        self.assertEqual((tail_group['page_applied_offset'], tail_group['sample_count']), (3, 2))
-        self.assertFalse(tail_group['page_has_next'])
-        self.assertEqual(
-            {row['id'] for row in (*first_group['sample_rows'], *tail_group['sample_rows'])},
-            set(people_rows.ids),
-        )
-        stale = handler.run(payload={'params': {**relation_query, 'relation_search': {
-            **search, 'view_token': 'discarded',
-        }}})
-        self.assertEqual(stale['error']['reason_code'], 'RELATION_SEARCH_CHANGED')
-        denied = handler.run(payload={'params': {
-            **relation_query, 'current_project_id': project.id + 1, 'relation_search': search,
-        }})
-        self.assertEqual(denied['error']['reason_code'], 'RELATION_SEARCH_SOURCE_DENIED')
-
-        contract_view = self.env.ref('smart_construction_core.view_construction_contract_income_form')
-        income_model = self.env[contract_view.model]
-        result = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
-            'op': 'model', 'model': income_model._name, 'view_id': contract_view.id,
-            'view_type': 'form', 'render_profile': 'create',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        self.assertTrue(result.ok, result.error)
-        nodes = list(result.data['layoutContract']['containerTree'])
-        while nodes:
-            line_node = nodes.pop()
-            if line_node.get('type') == 'field' and line_node.get('name') == 'line_ids':
-                break
-            nodes.extend(line_node.get('children') or [])
-        else:
-            self.fail('installed income contract line field is absent from the generated contract')
-        line_info = line_node['fieldInfo']
-        line_source = line_info['relationContext']
-        root = load_relation_view(income_model, line_source['view_id'])
-        self.assertEqual(occurrence_context(root, 'line_ids', line_source['locator']),
-                         "{'default_contract_id': contract_id}")
-        self.assertEqual(line_info['context'], {'default_contract_id': False})
-        self.assertEqual(line_info['relationDraftPolicy']['candidate_query'], {
-            'parent_field_authority': 'saved_record', 'accepts_draft_values': False,
-            'dependency_status': 'requires_saved_parent',
-            'dependency_required_code': 'RELATION_DRAFT_CONTEXT_REQUIRED',
-        })
-        line_result = ApiDataHandler(self.env).run(payload={'params': {
-            'op': 'list', 'model': income_model._fields['line_ids'].comodel_name,
-            'relation_context': line_source, 'fields': ['id'],
-        }})
-        self.assertEqual(line_result['error']['code'], 422)
-        self.assertEqual(line_result['error']['reason_code'], 'RELATION_DRAFT_CONTEXT_REQUIRED')
-
-        payment_view = self.env.ref('smart_construction_core.view_payment_request_form')
-        payment = self.env[payment_view.model]
-        result = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
-            'op': 'model', 'model': payment._name, 'view_id': payment_view.id,
-            'view_type': 'form', 'render_profile': 'create',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        self.assertTrue(result.ok, result.error)
-        nodes = list(result.data['layoutContract']['containerTree'])
-        while nodes:
-            relation = nodes.pop()
-            if relation.get('type') == 'field' and relation.get('name') == 'contract_id':
-                break
-            nodes.extend(relation.get('children') or [])
-        else:
-            self.fail('installed payment contract relation is absent from the generated contract')
-        relation_info = relation['fieldInfo']
-        source = relation_info['relationContext']
-        from odoo.addons.smart_core.core.native_relation_context import relation_fields
-        root = load_relation_view(payment, source['view_id'])
-        self.assertEqual(occurrence_context(root, 'contract_id', source['locator']), '{}')
-        native = next(occurrence for locator, occurrence in relation_fields(root) if locator == source['locator'])
-        self.assertEqual(native.get('domain'), "[('project_id', '=', project_id)]")
-        declared = ast.literal_eval(native.get('options'))['relation_entry']
-        entry = relation_info.get('relation_entry') or relation_info['relationEntry']
-        self.assertEqual(entry['display_field'], declared['display_field'])
-        self.assertEqual(relation_info['relationDraftPolicy']['candidate_query']['dependency_status'],
-                         'requires_draft_values')
-        denied = ApiDataHandler(self.env).run(payload={'params': {
-            'op': 'list', 'model': payment._fields['contract_id'].comodel_name, 'fields': ['id'],
-            'relation_context': source,
-        }})
-        self.assertEqual(denied['error']['code'], 422)
-        self.assertEqual(denied['error']['reason_code'], 'RELATION_DRAFT_CONTEXT_REQUIRED')
-        self._assert_installed_progress_draft_candidates(project)
-
-    def _assert_installed_progress_draft_candidates(self, project):
-        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
-
-        view = self.env.ref('smart_construction_core.view_project_progress_entry_form')
-        model = self.env[view.model]
-        self.assertTrue(model._fields['wbs_id'].required)
-        result = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
-            'op': 'model', 'model': model._name, 'view_id': view.id,
-            'view_type': 'form', 'render_profile': 'create',
-            'client_type': 'web_pc', 'delivery_profile': 'full',
-            'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-        })
-        self.assertTrue(result.ok, result.error)
-        nodes = list(result.data['layoutContract']['containerTree'])
-        while nodes:
-            node = nodes.pop()
-            if node.get('type') == 'field' and node.get('name') == 'wbs_id':
-                break
-            nodes.extend(node.get('children') or [])
-        else:
-            self.fail('installed progress measurement WBS field is absent from the generated contract')
-        info = node['fieldInfo']
-        source = info['relationContext']
-        root = load_relation_view(model, source['view_id'])
-        native = next(occurrence for locator, occurrence in relation_fields(root) if locator == source['locator'])
-        self.assertEqual(native.get('domain'), "[('project_id','=',project_id)]")
-        self.assertEqual(info['relationDraftPolicy']['candidate_query'], {
-            'parent_field_authority': 'saved_record', 'accepts_draft_values': True,
-            'dependency_status': 'requires_draft_values', 'dependency_required_code': 'RELATION_DRAFT_CONTEXT_REQUIRED',
-            'draft_input': {'carrier': 'domain', 'parent_field': 'project_id', 'target_field': 'project_id', 'operator': '='},
-        })
-        other_project = self.env[project._name].with_context(tracking_disable=True).create({
-            'name': 'Outside draft project', 'company_id': project.company_id.id,
-            'operation_strategy': 'direct', 'privacy_visibility': 'employees',
-        })
-        Wbs = self.env[model._fields['wbs_id'].comodel_name].with_context(tracking_disable=True)
-        selected, outside = Wbs.create([
-            {'name': 'Draft relation WBS', 'project_id': project.id},
-            {'name': 'Outside draft relation WBS', 'project_id': other_project.id},
-        ])
-        query = {'op': 'list', 'model': Wbs._name, 'fields': ['id'], 'relation_context': source}
-        handler = ApiDataHandler(self.env)
-        found = handler.run(payload={'params': {
-            **query, 'domain': ['|', ('project_id', '=', project.id), ('id', '=', outside.id)],
-        }})
-        self.assertIsInstance(found, tuple, found)
-        self.assertEqual([row['id'] for row in found[0]['records']], [selected.id])
-        denied = handler.run(payload={'params': {
-            **query, 'current_project_id': project.id, 'domain': [('project_id', '=', other_project.id)],
-        }})
-        self.assertEqual(denied['error']['code'], 403)
-        self.assertEqual(denied['error']['message'], 'RELATION_CONTEXT_DENIED')
-
-    def test_existing_identity_declarations_sync_from_xml_facts(self):
-        from ..services.product_default_roles import load_product_default_roles
-        from ..services.product_menu_source import load_raw_source
-
-        source = load_raw_source()
-        contract = source["product_policy_profiles"]
-        Policy = self.env["sc.product.policy"].sudo().with_context(active_test=False)
-        records = Policy.search([
-            ("product_key", "in", ("construction.standard", "construction.preview")),
-        ])
-        self.assertEqual(len(records), 2)
-        stale_catalog = deepcopy(contract["role_catalog"])
-        for role in stale_catalog["default_roles"]:
-            role["business_capabilities"] = []
-        records.write({"role_catalog": stale_catalog})
-        records.flush_recordset(["role_catalog"])
-        with self.assertRaisesRegex(
-            ValueError,
-            "PRODUCT_DEFAULT_ROLE_CAPABILITY_CLOSURE_MISMATCH",
-        ):
-            load_product_default_roles(self.env)
-
-        self.assertTrue(Policy.sync_construction_menu_product_policies())
-        records.invalidate_recordset(["role_catalog", "role_surface"])
-
-        for record in records:
-            self.assertEqual(record.role_catalog, contract["role_catalog"])
-        loaded = load_product_default_roles(self.env)
-        self.assertEqual(
-            sorted(role["role_code"] for role in loaded["roles"]),
-            sorted(role["role_code"] for role in contract["role_catalog"]["default_roles"]),
-        )
-
-    def test_declared_admin_surface_owns_the_entry_route(self):
-        leaf = {
-            "menu_id": 431,
-            "action_id": 808,
-            "route": "/admin/business-config",
-            "entry_target": {
-                "type": "admin_surface",
-                "surface": "business_config",
-                "route": "/admin/business-config",
-            },
-        }
-        _apply_scene_target_projection(
-            leaf,
-            {(431, 808): "entry.smart_construction_core.menu_sc_business_config_workbench"},
-        )
-        self.assertEqual(leaf["route"], "/admin/business-config")
-        self.assertEqual(leaf["entry_target"]["type"], "admin_surface")
-        self.assertEqual(leaf["entry_target"]["surface"], "business_config")
-
-    def test_fresh_install_declares_configuration_entries(self):
-        # A fresh Odoo admin has no industry configuration roles. Native menu
-        # search applies menu groups even in sudo mode; declare the principal
-        # prerequisite without changing any menu, exemption or publication fact.
-        menus = self.env['ir.ui.menu'].browse([
-            self.env.ref(xmlid).id for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS
-        ])
-        self.env.user.write({'groups_id': [(4, group.id) for group in menus.mapped('groups_id')]})
-        index, by_id, _ = runtime_menu_scope(
-            self.env,
-            load_maintained_runtime_surface(self.env),
-        )
-        from ..services.scenario_product_declarations import _load_surface
-        expected_scenarios = {
-            binding['menu_key']: row['key']
-            for row in _load_surface()['scenarios']
-            for binding in row.get('bindings', [])
-            if binding['menu_key'] in DIRECT_CONFIGURATION_MENU_XMLIDS
-        }
-        self.assertTrue(expected_scenarios)
-        self.assertEqual(set(DIRECT_CONFIGURATION_MENU_XMLIDS), set(expected_scenarios))
-        for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
-            with self.subTest(xmlid=xmlid):
-                menu = self.env.ref(xmlid)
-                self.assertTrue(menu.sc_scenario_exempt)
-                self.assertIn(menu.id, by_id, (xmlid, menu.active, menu.get_external_id()))
-                self.assertEqual(index[by_id[menu.id]]['location'], 'scenario')
-                self.assertTrue(index[by_id[menu.id]]['direct_platform_exempt'])
-                entry = self.env['sc.product.scenario.entry'].sudo().search([
-                    ('menu_id', '=', menu.id),
-                ], limit=1)
-                self.assertTrue(entry)
-                self.assertEqual(entry.scenario_id.code, expected_scenarios[xmlid])
-
-    def test_upgrade_preserves_direct_declarations_and_revoked_generic_entries(self):
-        Scenario = self.env['sc.product.scenario']
-        Entry = self.env['sc.product.scenario.entry']
-        params = self.env['ir.config_parameter'].sudo()
-        module = self.env['ir.module.module'].search([('name', '=', 'smart_construction_core')])
-        module.state = 'to upgrade'
-        custom = Scenario.create({'code': 'test.custom.direct', 'name': 'Custom'})
-        for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
-            menu = self.env.ref(xmlid)
-            Entry.create({'scenario_id': custom.id, 'menu_id': menu.id}).unlink()
-            self.assertTrue(menu.sc_scenario_exempt)
-        unknown = self.env['ir.ui.menu'].create({'name': 'Unknown leaf'})
-        params.set_param('smart_construction_core.scenario_entry_scope.v1', False)
-        Scenario.initialize_direct_entry_exemptions()
-        for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
-            self.assertTrue(self.env.ref(xmlid).sc_scenario_exempt)
-        self.assertFalse(unknown.sc_scenario_exempt)
-        Scenario.initialize_direct_entry_exemptions()
-        self.assertTrue(self.env.ref(DIRECT_CONFIGURATION_MENU_XMLIDS[0]).sc_scenario_exempt)
-
-    def test_fresh_install_declares_shell_and_platform_direct_entries(self):
-        index, by_id, _ = runtime_menu_scope(
-            self.env,
-            load_maintained_runtime_surface(self.env),
-        )
-        Entry = self.env["sc.product.scenario.entry"].sudo()
-        for xmlid in DIRECT_WORKSPACE_MENU_XMLIDS + DIRECT_PLATFORM_MENU_XMLIDS:
-            with self.subTest(xmlid=xmlid):
-                menu = self.env.ref(xmlid)
-                if xmlid != "smart_construction_core.menu_sc_workspace_home":
-                    self.assertTrue(menu.action)
-                self.assertTrue(menu.sc_scenario_exempt)
-                location = index[by_id[menu.id]]
-                self.assertTrue(location.get("direct_platform_exempt"))
-                self.assertTrue(location_business_enabled(location, {}))
-                bound = bool(Entry.search_count([("menu_id", "=", menu.id)]))
-                self.assertEqual(
-                    location["location"],
-                    "scenario" if bound else "exempt",
-                )
-
-    def test_navigation_exemption_is_one_time_and_direct_binding_survives(self):
-        Scenario = self.env["sc.product.scenario"]
-        Param = self.env["ir.config_parameter"].sudo()
-        menu = self.env.ref(DIRECT_WORKSPACE_MENU_XMLIDS[0])
-        Param.set_param(NAVIGATION_ENTRY_SCOPE_MARKER, False)
-        Scenario.initialize_navigation_entry_exemptions()
-        self.assertTrue(menu.sc_scenario_exempt)
-        menu.sc_scenario_exempt = False
-        Scenario.initialize_navigation_entry_exemptions()
-        self.assertFalse(menu.sc_scenario_exempt)
-        self.assertTrue(Param.get_param(NAVIGATION_ENTRY_SCOPE_MARKER))
-
-    def test_direct_platform_exemption_survives_disabled_scenario_filter(self):
-        Scenario = self.env["sc.product.scenario"]
-        Param = self.env["ir.config_parameter"].sudo()
-        menu = self.env.ref("smart_construction_core.menu_sc_runtime_user_management")
-        entry = self.env["sc.product.scenario.entry"].sudo().search([
-            ("menu_id", "=", menu.id),
-        ], limit=1)
-        self.assertTrue(entry)
-        self.assertTrue(menu.sc_scenario_exempt)
-        Scenario.initialize_navigation_entry_exemptions()
-        self.assertTrue(menu.sc_scenario_exempt)
-        index, menu_ids, _ = runtime_menu_scope(
-            self.env,
-            load_maintained_runtime_surface(self.env),
-        )
-        location = index[menu_ids[menu.id]]
-        self.assertEqual(location["location"], "scenario")
-        self.assertEqual(entry.scenario_id.code, "admin.organization")
-        authority = {
-            "primary_actions": [{
-                "menu_id": menu.id,
-                "action_id": menu.action.id,
-                "menu_xmlid": menu.get_external_id()[menu.id],
-            }],
-        }
-        filtered = filter_business_authority(
-            authority,
-            surface_index=index,
-            enabled=business_states({business_key(entry.scenario_id.code): False}),
-            entries=[],
-            menu_xmlids_by_id=menu_ids,
-            menu_xmlids_by_action={menu.action.id: [menu.get_external_id()[menu.id]]},
-            company_id=self.env.company.id,
-        )
-        self.assertEqual(filtered["primary_actions"], authority["primary_actions"])
-        self.assertTrue(
-            filtered["scenario_composition"]["selected_by_menu"][str(menu.id)][
-                "direct_exempt"
-            ]
-        )
-
-    def test_unbound_configuration_entry_survives_disabled_center_projection(self):
-        menu = self.env.ref(
-            "smart_construction_core.menu_sc_enterprise_initialization"
-        )
-        menu_xmlid = menu.get_external_id()[menu.id]
-        self.assertTrue(menu.sc_scenario_exempt)
-        self.env["sc.product.scenario.entry"].sudo().search([
-            ("menu_id", "=", menu.id),
-        ]).unlink()
-        index, menu_ids, _ = runtime_menu_scope(
-            self.env,
-            load_maintained_runtime_surface(self.env),
-        )
-        location = index[menu_ids[menu.id]]
-        self.assertEqual(location["location"], "exempt")
-        self.assertTrue(location["direct_platform_exempt"])
-        self.assertEqual(location["direct_platform_kind"], "configuration")
-
-        authority = {
-            "admin_actions": [{
-                "menu_id": menu.id,
-                "action_id": menu.action.id,
-                "menu_xmlid": menu_xmlid,
-                "label": menu.name,
-                "route": f"/a/{menu.action.id}?menu_id={menu.id}",
-                "delivery_bucket": "delivery_business_config",
-                "entry_target": {
-                    "type": "compatibility",
-                    "delivery_scope": "configuration",
-                },
-            }],
-        }
-        filtered = filter_business_authority(
-            authority,
-            surface_index=index,
-            enabled={},
-            entries=[],
-            menu_xmlids_by_id=menu_ids,
-            menu_xmlids_by_action={menu.action.id: [menu_xmlid]},
-            company_id=self.env.company.id,
-        )
-        self.assertEqual(filtered["admin_actions"], authority["admin_actions"])
-        composition = filtered["scenario_composition"]
-        self.assertFalse(
-            composition["center_enablement"][
-                "construction.center.product_configuration"
-            ]
-        )
-        selected = composition["selected_by_menu"][str(menu.id)]
-        self.assertEqual(selected["location"], "exempt")
-        self.assertTrue(selected["direct_exempt"])
-        self.assertEqual(selected["direct_platform_kind"], "configuration")
-
-        nav = [{
-            "key": f"menu:{menu.id}",
-            "label": menu.name,
-            "menu_id": menu.id,
-            "action_id": menu.action.id,
-            "menu_xmlid": menu_xmlid,
-            "route": f"/a/{menu.action.id}?menu_id={menu.id}",
-            "children": [],
-            "delivery_bucket": "delivery_business_config",
-            "entry_target": {
-                "type": "compatibility",
-                "delivery_scope": "configuration",
-            },
-            "policy_center_key": "construction.center.product_configuration",
-            "policy_center_label": "产品配置",
-            "policy_center_sequence": 110,
-        }]
-        projected = project_authorized_nav_with_env(
-            self.env,
-            nav,
-            filtered,
-        )
-
-        def menu_ids_in_tree(nodes):
-            found = set()
-            for node in nodes or []:
-                if not isinstance(node, dict):
-                    continue
-                canonical = (
-                    node.get("canonical_navigation")
-                    if isinstance(node.get("canonical_navigation"), dict)
-                    else {}
-                )
-                found.add(int(node.get("menu_id") or canonical.get("menu_id") or 0))
-                found.update(menu_ids_in_tree(node.get("children") or []))
-            return found
-
-        self.assertIn(menu.id, menu_ids_in_tree(projected["nav"]))
-
-    def test_disabled_business_direct_pages_do_not_materialize_centers(self):
-        Entry = self.env["sc.product.scenario.entry"].sudo()
-        menu_xmlids = (
-            "smart_construction_core.menu_sc_my_work",
-            "smart_construction_core.menu_sc_runtime_user_management",
-            "smart_construction_core.menu_sc_business_config_workbench",
-        )
-        menus = {
-            xmlid: self.env.ref(xmlid)
-            for xmlid in menu_xmlids
-        }
-        enabled = {
-            entry.scenario_id.code: False
-            for entry in Entry.search([("menu_id", "in", [menu.id for menu in menus.values()])])
-        }
-        authority = {"primary_actions": [
-            {
-                "menu_id": menu.id,
-                "action_id": menu.action.id,
-                "menu_xmlid": xmlid,
-            }
-            for xmlid, menu in menus.items()
-        ]}
-        index, menu_ids, _ = runtime_menu_scope(
-            self.env,
-            load_maintained_runtime_surface(self.env),
-        )
-        filtered = filter_business_authority(
-            authority,
-            surface_index=index,
-            enabled=enabled,
-            entries=[],
-            menu_xmlids_by_id=menu_ids,
-            menu_xmlids_by_action={
-                menu.action.id: [xmlid]
-                for xmlid, menu in menus.items()
-            },
-            company_id=self.env.company.id,
-        )
-        self.assertEqual(filtered["primary_actions"], authority["primary_actions"])
-
-        workspace_home = self.env.ref(
-            "smart_construction_core.menu_sc_workspace_home"
-        )
-        role_home_nav = [{
-            "label": "业务场景",
-            "children": [{
-                "label": "工作台",
-                "policy_center_key": "workspace.home.workbench",
-                "policy_center_label": "工作台",
-                "policy_center_sequence": 10,
-                "children": [{
-                    "label": "角色首页",
-                    "menu_id": workspace_home.id,
-                    "action_id": 0,
-                    "menu_xmlid": "smart_construction_core.menu_sc_workspace_home",
-                    "scene_key": "workspace.home",
-                    "route": "/s/workspace.home",
-                    "entry_target": {
-                        "type": "scene",
-                        "scene_key": "workspace.home",
-                        "compatibility_refs": {"menu_id": workspace_home.id},
-                    },
-                    "policy_center_key": "workspace.home.workbench",
-                    "policy_center_label": "工作台",
-                    "policy_center_sequence": 10,
-                }],
-            }],
-        }]
-        projected = project_authorized_nav_with_env(
-            self.env,
-            role_home_nav,
-            filtered,
-        )
-        center_keys = {
-            center["key"]
-            for center in projected["tree"]["centers"]
-        }
-        self.assertNotIn("workspace.home.workbench", center_keys)
-        self.assertNotIn("construction.center.administration", center_keys)
-        self.assertIn("construction.center.product_configuration", center_keys)
-        self.assertEqual([node["label"] for node in projected["nav"]], ["业务场景", "产品配置"])
-
-        workbench_entry = Entry.search([
-            ("menu_id", "=", menus[
-                "smart_construction_core.menu_sc_my_work"
-            ].id),
-        ], limit=1)
-        admin_entry = Entry.search([
-            ("menu_id", "=", menus[
-                "smart_construction_core.menu_sc_runtime_user_management"
-            ].id),
-        ], limit=1)
-        filtered = filter_business_authority(
-            authority,
-            surface_index=index,
-            enabled={
-                **enabled,
-                workbench_entry.scenario_id.code: True,
-                admin_entry.scenario_id.code: True,
-            },
-            entries=[],
-            menu_xmlids_by_id=menu_ids,
-            menu_xmlids_by_action={
-                menu.action.id: [xmlid]
-                for xmlid, menu in menus.items()
-            },
-            company_id=self.env.company.id,
-        )
-        projected = project_authorized_nav_with_env(
-            self.env,
-            [],
-            filtered,
-        )
-        center_keys = {
-            center["key"]
-            for center in projected["tree"]["centers"]
-        }
-        self.assertIn("workspace.home.workbench", center_keys)
-        self.assertIn("construction.center.administration", center_keys)
-        self.assertEqual([node["label"] for node in projected["nav"]], ["业务场景", "产品配置"])
-        self.assertIn("construction.center.product_configuration", center_keys)
-        self.assertNotIn("产品配置", [node["label"] for node in projected["nav"][0]["children"]])
-
-    def test_bound_business_page_still_cannot_claim_direct_exemption(self):
-        menu = self.env.ref("smart_construction_core.menu_sc_user_payment_apply")
-        self.assertTrue(self.env["sc.product.scenario.entry"].sudo().search_count([
-            ("menu_id", "=", menu.id),
-        ]))
-        menu.sc_scenario_exempt = False
-        with self.assertRaises(ValidationError):
-            menu.sc_scenario_exempt = True
-
-    def test_direct_exemption_does_not_expand_native_menu_visibility(self):
-        config_group = self.env.ref(
-            "smart_construction_core.group_sc_cap_business_config_admin"
-        )
-        menu = self.env.ref("smart_construction_core.menu_sc_runtime_user_management")
-        self.assertTrue(menu.sc_scenario_exempt)
-        self.assertIn(config_group, menu.groups_id)
-        principal = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Direct exemption ACL principal",
-            "login": "direct.exemption.acl.principal",
-            "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
-        })
-        self.assertNotIn(
-            menu.id,
-            self.env["ir.ui.menu"].with_user(principal)._visible_menu_ids(),
-        )
-
-    def test_completed_install_does_not_restore_revoked_declaration(self):
-        menu = self.env.ref(DIRECT_CONFIGURATION_MENU_XMLIDS[0])
-        menu.sc_scenario_exempt = False
-        self.env['sc.product.scenario'].initialize_direct_entry_exemptions()
-        self.assertFalse(menu.sc_scenario_exempt)
-        unknown = self.env['ir.ui.menu'].create({'name': 'Unknown action', 'action': '%s,%s' % (menu.action._name, menu.action.id)})
-        self.assertFalse(unknown.sc_scenario_exempt)
-
-    def test_scope_indexes_group_gated_menus_for_unprivileged_principal(self):
-        """The scene-fact index must not inherit native menu visibility."""
-        from odoo.addons.smart_construction_core.services.scenario_surface_projection import runtime_menu_scope
-
-        config_group = self.env.ref(
-            'smart_construction_core.group_sc_cap_business_config_admin'
-        )
-        principal = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Scope index principal',
-            'login': 'scope.index.principal',
-            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])],
-        })
-        menu = self.env['ir.ui.menu'].create({
-            'name': 'Group-gated config leaf',
-            'parent_id': self.env.ref('smart_construction_core.menu_sc_root').id,
-            'sc_scenario_exempt': True,
-            'groups_id': [(4, config_group.id)],
-        })
-        # Native visible search still hides it from the unprivileged principal.
-        principal_env = self.env(user=principal.id)
-        self.assertFalse(principal_env['ir.ui.menu'].sudo().search([('id', '=', menu.id)]))
-        # The fact index must still resolve the menu and its explicit exemption.
-        index, by_id, _ = runtime_menu_scope(principal_env)
-        self.assertIn(menu.id, by_id)
-        self.assertEqual(index[by_id[menu.id]]['location'], 'exempt')
-
-    def test_maintained_surface_falls_back_to_native_center_when_policy_is_incomplete(self):
-        scenario = self.env["sc.product.scenario"].sudo().create({
-            "code": "test.native.center.fallback",
-            "name": "Native center fallback",
-        })
-        menu = self.env.ref("smart_construction_core.menu_sc_construction_contract")
-        self.env["sc.product.scenario.entry"].sudo().create({
-            "scenario_id": scenario.id,
-            "menu_id": menu.id,
-            "intent": "view",
-        })
-        surface = load_maintained_runtime_surface(self.env)
-        row = next(
-            row
-            for row in surface["scenarios"]
-            if row["key"] == scenario.code
-        )
-        self.assertEqual(len(row["bindings"]), 1)
-        self.assertEqual(
-            row["bindings"][0]["center_key"],
-            "construction.center.contract",
-        )
-        self.assertTrue(row["bindings"][0]["center_name"])
-
-    def test_xmlid_batches_match_native_choice_and_keep_group_authority_live(self):
-        from unittest.mock import patch
-        from odoo.addons.smart_core.delivery.menu_service import MenuService
-        from ..services import scenario_surface_projection as projection
-
-        groups = self.env['res.groups'].create([
-            {'name': 'Batch metadata with aliases'}, {'name': 'Batch metadata without XMLID'},
-        ])
-        metadata = self.env['ir.model.data']
-        for name in ['first_group_alias', 'second_group_alias']:
-            metadata.create({'module': 'test_r7_metadata', 'name': name,
-                             'model': 'res.groups', 'res_id': groups[0].id})
-        expected = {group.id: group.get_external_id().get(group.id, '') for group in groups}
-        principal = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Metadata batch principal', 'login': 'test.r7.metadata.principal',
-            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])],
-        })
-        service = MenuService(self.env(user=principal.id))
-        original = type(groups).get_external_id
-        calls = []
-        def observe(records):
-            calls.append(records.ids)
-            return original(records)
-        with patch.object(type(groups), 'get_external_id', observe):
-            self.assertFalse(service._groups_authorize_current_user(groups))
-            principal.write({'groups_id': [(4, groups[0].id)]})
-            self.assertTrue(service._groups_authorize_current_user(groups))
-            principal.write({'groups_id': [(3, groups[0].id)]})
-            self.assertFalse(service._groups_authorize_current_user(groups))
-        self.assertEqual(calls, [groups.ids])
-        self.assertEqual(service._group_xmlid_cache, expected)
-
-        menu = self.env['ir.ui.menu'].create({
-            'name': 'Archived metadata binding', 'active': False,
-            'groups_id': [(4, groups[0].id)],
-        })
-        for name in ['first_menu_alias', 'second_menu_alias']:
-            metadata.create({'module': 'test_r7_metadata', 'name': name,
-                             'model': 'ir.ui.menu', 'res_id': menu.id})
-        scenario = self.env['sc.product.scenario'].create({
-            'code': 'test.r7.metadata', 'name': 'Archived metadata scenario', 'active': False,
-        })
-        self.env['sc.product.scenario.entry'].create({'scenario_id': scenario.id, 'menu_id': menu.id})
-        actor_env = self.env(user=principal.id)
-        with patch.object(projection, '_menu_external_ids', return_value={}):
-            before = projection.load_maintained_runtime_surface(actor_env)
-            before_scope = projection.runtime_menu_scope(actor_env, before)
-        after = projection.load_maintained_runtime_surface(actor_env)
-        self.assertEqual(after, before)
-        self.assertEqual(projection.runtime_menu_scope(actor_env, after), before_scope)
-        archived = next(row for row in after['scenarios'] if row['key'] == scenario.code)
-        self.assertFalse(archived['active'])
-        self.assertEqual(archived['bindings'][0]['menu_key'], menu.get_external_id()[menu.id])
-
-    def _migration(self, version_dir):
-        path = Path(__file__).resolve().parents[1] / (
-            "migrations/%s/pre-migrate.py" % version_dir
-        )
-        return runpy.run_path(str(path))["migrate"]
-
-    @staticmethod
-    def _cursor(table_exists, xmlid_row=None):
-        class Cursor:
-            def __init__(self):
-                self.queries = []
-                self.row = None
-
-            def execute(self, query, params=None):
-                normalized = " ".join(str(query).split())
-                self.queries.append((normalized, params))
-                if normalized.startswith("SELECT to_regclass"):
-                    self.row = (
-                        ("public.sc_product_scenario_entry",)
-                        if table_exists else (None,)
-                    )
-                elif normalized.startswith("SELECT res_id"):
-                    self.row = xmlid_row
-                else:
-                    self.row = None
-
-            def fetchone(self):
-                return self.row
-
-        return Cursor()
-
-    def test_old_version_without_scenario_table_is_a_compatible_noop(self):
-        for version_dir in ("17.0.0.180", "17.0.0.181"):
-            for installed_version in ("17.0.0.172", "17.0.0.173"):
-                with self.subTest(version_dir=version_dir, version=installed_version):
-                    cursor = self._cursor(False)
-                    self._migration(version_dir)(cursor, installed_version)
-                    self.assertEqual(1, len(cursor.queries))
-                    self.assertIn("to_regclass", cursor.queries[0][0])
-
-    def test_modern_version_without_scenario_table_must_fail(self):
-        for version_dir in ("17.0.0.180", "17.0.0.181"):
-            for installed_version in (
-                "17.0.0.174",
-                "17.0.0.179",
-                "17.0.0.180",
-                "17.0.0.182",
-            ):
-                with self.subTest(version_dir=version_dir, version=installed_version):
-                    cursor = self._cursor(False)
-                    with self.assertRaisesRegex(
-                        RuntimeError, "SCENARIO_ENTRY_TABLE_MISSING_INVALID_STATE"
-                    ):
-                        self._migration(version_dir)(cursor, installed_version)
-                    self.assertEqual(1, len(cursor.queries))
-
-    def test_unknown_version_without_scenario_table_must_fail(self):
-        for version_dir in ("17.0.0.180", "17.0.0.181"):
-            for installed_version in ("", None, "garbage", "17.0"):
-                with self.subTest(version_dir=version_dir, version=installed_version):
-                    cursor = self._cursor(False)
-                    with self.assertRaisesRegex(
-                        RuntimeError, "SCENARIO_ENTRY_TABLE_MISSING_UNKNOWN_VERSION"
-                    ):
-                        self._migration(version_dir)(cursor, installed_version)
-                    self.assertEqual(1, len(cursor.queries))
-
-    def test_existing_table_runs_original_migration_operations(self):
-        cursor = self._cursor(True)
-        self._migration("17.0.0.180")(cursor, "17.0.0.174")
-        self.assertEqual(2, len(cursor.queries))
-        self.assertIn("ALTER TABLE sc_product_scenario_entry", cursor.queries[-1][0])
-        self.assertIn(
-            "DROP CONSTRAINT IF EXISTS sc_product_scenario_entry_menu_uniq",
-            cursor.queries[-1][0],
-        )
-
-        cursor = self._cursor(True, xmlid_row=(321,))
-        self._migration("17.0.0.181")(cursor, "17.0.0.174")
-        self.assertEqual(3, len(cursor.queries))
-        self.assertIn("SELECT res_id", cursor.queries[1][0])
-        self.assertIn("DELETE FROM sc_product_scenario_entry", cursor.queries[2][0])
-        self.assertEqual((321,), cursor.queries[2][1])
-
-    def test_existing_table_without_runtime_user_xmlid_keeps_entries(self):
-        cursor = self._cursor(True, xmlid_row=None)
-        self._migration("17.0.0.181")(cursor, "17.0.0.174")
-        self.assertEqual(2, len(cursor.queries))
-        self.assertFalse(any("DELETE FROM" in query for query, _params in cursor.queries))
-
-    def test_runtime_user_management_keeps_scenario_identity_and_direct_access(self):
-        menu = self.env.ref(
-            "smart_construction_core.menu_sc_runtime_user_management",
-            raise_if_not_found=False,
-        )
-        self.assertTrue(menu)
-        entry = self.env["sc.product.scenario.entry"].sudo().search([
-            ("menu_id", "=", menu.id),
-        ], limit=1)
-        self.assertTrue(entry)
-        self.assertEqual(entry.scenario_id.code, "admin.organization")
-        self.assertTrue(menu.sc_scenario_exempt)

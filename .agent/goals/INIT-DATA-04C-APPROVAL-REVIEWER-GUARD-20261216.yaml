@@ -1,0 +1,60 @@
+schema_version: 1
+goal:
+  id: INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216
+  title: Close approval configuration re-review gaps and implement initialization facts for the first six domains
+  status: active
+  formal_product_layer: P1
+  layer_target: Standard approval configuration diagnosis and enterprise initialization read-only facts with paired low-code frontend consumption
+  module:
+    - smart_construction_core
+    - frontend businessConfigSurface
+    - frontend enterprise initialization
+    - smart_core navigation entry target
+    - init_data_04c_audit
+    - init_data_04d_design
+  standard_vs_user_specific: enterprise_standard_product_fact
+  objective: Preserve the closed 03R safeguards, correct 04B dynamic reviewer diagnosis without false blocking, close the 11 configuration gaps with one diagnostic and atomic writes, implement the four-step-to-on-demand 04D common capability, and deliver real contract plus frontend consumption for D-01 through D-06 without a status model or second configuration center.
+  why_here: The guard applies to every smart_construction_core business model that uses the shared tier.validation submission path. The approval audit belongs to the existing P4 init-data audit because it records and reconciles installed behavior rather than defining product policy.
+  why_not_elsewhere:
+    - Odoo and OCA external module source is read-only; the industry module extends the existing tier.validation hook.
+    - Default approval enablement, standard role membership and ACLs remain outside this objective; current eligibility filtering and project-owner binding belong in the P1 approval policy because they decide whether an assigned approval step remains executable.
+    - The frontend must not infer approval readiness or manufacture a second denial path.
+    - Historical databases, persistent development data, deployment and user acceptance are outside this batch.
+  acceptance:
+    - A submission matching an enabled approval step whose reviewer group has no active user raises a user-facing error before creating any tier.review.
+    - Assigning an active reviewer allows the same submission path to create the review without changing OCA rule matching, ordering or decision behavior.
+    - The sole product fact selector proves the negative and positive cases on a freshly installed database and rolls all synthetic records back.
+    - The isolated approval runtime audit records empty-group rejection, no persisted review, active-reviewer acceptance and cleanup, and closes G-004 only when all facts are verified.
+    - When an approval definition has waiting or pending reviews, a configuration change creates a new active definition revision and links the step to it while leaving the in-flight definition's name, reviewer group, domain and callback semantics unchanged.
+    - Existing reviews continue to use the old reviewer group and the newly submitted document uses the new revision; disposable fixtures are rolled back before audit generation.
+    - Approval reviewer computation and the pre-creation guard use the same enabled-user, company-membership rule; cross-company group members do not enter reviewer_ids.
+    - The requester is excluded from stored reviewers and cannot approve or reject a review they requested, even if they remain a member of the approval group.
+    - A `project_manager` approval step assigns only the current project's owner when that user is an enabled member of the qualification group and company; other managers are excluded and an unowned project fails before review creation.
+    - Consecutive active steps with the same approval group and amount domain share one Tier Definition and create one approval level; changing either group or domain splits them again.
+    - Every adjacent approval review removes reviewers already assigned to the immediately preceding step; exhaustion fails before review creation.
+    - Contract changes and site variations support unified policies, submit into tier reviews and complete through approval callbacks; the existing direct path remains when no policy is configured.
+    - Without in-flight reviews, changing a step's approval group or amount condition splits a formerly shared definition, while disabling, reordering or deleting a step preserves every remaining valid definition and repeated sync is stable.
+    - With live reviews, review definitions keep their original reviewer group, domain, ordering and callback semantics while future submissions use current definitions.
+    - Before every approve or reject, the original reviewer assignment is re-adjudicated against current active state, role membership, company eligibility, project owner and adjacent-step exclusion; no substitute is added and no effective reviewer raises an explicit configuration error without changing review or business facts.
+    - Approval report, business inventory, role matrix, configuration surface, execution closure, runtime behavior, gap register and machine matrix derive counts and statuses from the same current model, gap and verified runtime evidence set.
+    - INIT-DATA-04C-04A produces a ten-domain configuration capability matrix and unified open gap register covering effective headcount, role qualification, project-owner dynamics, steps, amount conditions, applicant avoidance, consecutive approvals, enable precheck, in-flight impact and structured feedback.
+    - INIT-DATA-04D-01 maps twelve enterprise initialization domains to existing authoritative models, computation mechanisms, management entries and contract expression; it adds no completion flag, status model or second configuration center.
+    - Saving draft approval steps never changes approval_required; explicit enable or disable and steps commit in one governed request, invalid enabled changes leave policy, steps and definitions unchanged, and every one of the 52 declared business models uses the same pre-enable diagnostic.
+    - Configuration diagnosis reports company-filtered scope headcount, role provenance, project-owner dynamics, applicant-avoidance risk, adjacent reviewer exhaustion, amount overlap and gaps, in-flight impact and structured issues without enabling any default policy.
+    - The paired frontend renders backend diagnostics and scope facts, permits draft step editing while approval is disabled, and sends one atomic explicit rule/step request without recalculating approval eligibility.
+    - The generated configuration capability matrix closes ACFG-001 through ACFG-011 only from complete same-run isolated-install evidence, and standard installation retains 19 roles, 15 rules, 15 suggested steps, 0 enabled rules and 0 initial instances.
+    - INIT-DATA-04D-02 defines all twelve read-only domains, six mutually exclusive states, env.company authority, on-demand reads, reuse of the 04B approval diagnostic and no status model, completion flag or second configuration center.
+    - A dynamic project-owner pool is not treated as a fixed assigned reviewer set: mixed executable and exhausted project/applicant contexts remain a warning, while a chain with no valid context remains blocking; real ORM proves project owner A can continue to the distinct finance reviewer and project owner B is rejected without creating reviews.
+    - Configuration capability behavior, installed facts, runtime enforcement and feedback are mutually consistent, and no generated approval report states that current diagnostics are absent.
+    - INIT-DATA-04D-03 provides a light domain catalog, one-domain-at-a-time reads, env.company authority, no company switching through arbitrary params, six states, retryable read errors, existing authorized native actions and no bulk diagnosis on page open or system.init.
+    - INIT-DATA-04D-04 exposes installed facts for enterprise identity, departments, jobs, employees/users, enterprise roles and 04B approval configuration; approval output contains no reviewer ID list or in-flight business rows, and no domain becomes a mandatory company-wide gate.
+    - The enterprise initialization action projects to its declared admin surface and the paired frontend mounts one catalog/detail consumer, resolves actions from live route authority and preserves company-switch and stale-response isolation.
+  exclusions:
+    - Default approval enablement, standard role or ACL changes
+    - Any enterprise initialization status model, completion flag or second configuration center
+    - D-07 through D-12 domain implementation before stage review
+    - OCA or native Odoo source changes
+    - Persistent migration, Practice, deployment, main synchronization and automatic merge
+    - General Odoo ORM suites, full module ORM and browser matrices
+  rollback: Revert the single topic commit; no schema, ACL or persistent data migration is introduced.
+  run: .agent/runs/INIT-DATA-04C-APPROVAL-REVIEWER-GUARD-20261216/run.json

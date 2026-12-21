@@ -755,46 +755,10 @@ export function mergeOne2manyHydratedRecords(params: {
   });
 }
 
-export function initOne2manyRowsFromRelationSource(params: {
-  source: unknown;
-  relationOptions: Array<{ id: number; label: string }>;
-  primary: string;
-  columns?: One2ManyColumn[];
-}): One2ManyInlineRow[] {
-  const fail = (): never => { throw contractGapError({ kind: 'contract_defect',
-    missing: 'native_modifier.one2many_initial_snapshot', requiredDeclarationLayer: 'P0:smart_core:relation_defaults' },
-  '明细初始化需要完整身份快照，不能静默丢弃新增行或重放缺少基线的增量命令'); };
-  const source = params.source == null || params.source === false ? [] : params.source;
-  if (!Array.isArray(source)) return fail();
-  const validId = (id: unknown): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
-  const optionMap = new Map(params.relationOptions.map(item => [item.id, authoritativeOne2manyRelationLabel(item.label)]));
-  const rows: One2ManyInlineRow[] = [];
-  const ids = new Set<number>();
-  const link = (id: unknown) => {
-    if (!validId(id) || ids.has(id)) return fail();
-    ids.add(id);
-    rows.push({ key: `o2m_id_${id}`, id, isNew: false, removed: false, dirty: false, dirtyFields: [],
-      values: { id, [params.primary]: optionMap.get(id) || '', name: optionMap.get(id) || '' } });
-  };
-  if (source.every(validId)) {
-    source.forEach(link);
-    return rows;
-  }
-  source.forEach((command, index) => {
-    if (!Array.isArray(command)) return fail();
-    const [op, id, payload] = command;
-    if (op === 0 && id === 0 && command.length === 3 && payload && typeof payload === 'object'
-      && !Array.isArray(payload) && params.columns?.length) {
-      if (Object.keys(payload).some(name => name === 'id' || !params.columns!.some(column => column.name === name))) return fail();
-      rows.push(createOne2manyDraftRow({ key: `o2m_default_${index}`, primary: params.primary,
-        columns: params.columns, defaults: payload }));
-    } else if (op === 6 && id === 0 && index === 0 && command.length === 3 && Array.isArray(payload)) {
-      payload.forEach(link);
-    } else if (op === 4 && (command.length === 2 || command.length === 3 && payload === 0)) {
-      link(id);
-    } else return fail();
-  });
-  return rows;
+export function createOne2manyLinkedRow(id: number, primary: string, label?: string): One2ManyInlineRow {
+  const display = authoritativeOne2manyRelationLabel(label);
+  return { key: `o2m_id_${id}`, id, isNew: false, removed: false, dirty: false, dirtyFields: [],
+    values: { id, [primary]: display, name: display } };
 }
 
 // Odoo's ordinary evalContext contains persisted IDs only, never virtual draft keys.
@@ -924,6 +888,16 @@ export function buildOne2manyCommandValue(
   columns?: One2ManyColumn[],
   parentValues: Record<string, unknown> = {},
 ) {
+  const currencyFields = new Set(columns?.map(column => column.currencyField).filter(Boolean));
+  const changedFields = (row: One2ManyInlineRow) => {
+    const fields = new Set(row.dirtyFields || []);
+    if (mode === 'onchange' && row.isNew) {
+      for (const field of currencyFields) {
+        if (field && Object.hasOwn(row.values, field)) fields.add(field);
+      }
+    }
+    return [...fields];
+  };
   return buildOne2ManyInlineCommands({
     original,
     draftRows: rows.map((row) => ({
@@ -936,7 +910,7 @@ export function buildOne2manyCommandValue(
       // New rows contain display placeholders for absent defaults. Only the
       // default/edit/onchange presence set is input to native computation;
       // sending placeholders would turn an omitted computed value into a clear.
-      values: Object.fromEntries((row.dirtyFields || []).filter(key => {
+      values: Object.fromEntries(changedFields(row).filter(key => {
           if (mode === 'onchange' || !columns) return true;
           return columns.some(column => column.name === key
             && (column.forceSave === true

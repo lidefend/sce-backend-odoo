@@ -23,3 +23,7 @@ export function resolveSceneRouteKey(options: {
   }
   return '';
 }
+
+export function roleHomeScenePathSegment(route: string | null): string | undefined {
+  return route?.match(/^\/s\/([^/?#]+)(?:[?#]|$)/)?.[1];
+}

@@ -104,10 +104,12 @@
       <field name="arch" type="xml">
         <form string="人事薪酬办理">
           <header>
-            <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_manager"/>
-            <button name="action_done" type="object" string="完成核算" class="btn-primary" invisible="state != 'in_progress'" groups="smart_construction_core.group_sc_cap_project_manager"/>
-            <button name="action_cancel" type="object" string="取消" invisible="state not in ['draft', 'in_progress']" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_manager"/>
-            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state != 'cancel'" groups="smart_construction_core.group_sc_cap_project_manager"/>
+            <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft' or not sc_show_payroll_submit" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
+            <button name="action_done" type="object" string="完成核算" class="btn-primary" invisible="state != 'in_progress' or not sc_show_payroll_manage" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
+            <button name="action_cancel" type="object" string="取消" invisible="state not in ['draft', 'in_progress'] or not sc_show_payroll_submit" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
+            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state != 'cancel' or not sc_show_payroll_manage" groups="smart_construction_core.group_sc_cap_project_manager,smart_construction_core.group_sc_cap_config_admin"/>
+            <field name="sc_show_payroll_submit" invisible="1"/>
+            <field name="sc_show_payroll_manage" invisible="1"/>
             <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel"/>
           </header>
           <sheet>

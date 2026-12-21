@@ -819,6 +819,7 @@
       "sequence": 16,
       "intents": {
         "handle": [
+          "smart_construction_core.menu_sc_material_catalog",
           "smart_construction_core.menu_project_material_plan",
           "smart_construction_core.menu_sc_material_purchase_request",
           "smart_construction_core.menu_sc_material_rfq",
@@ -827,7 +828,7 @@
       },
       "bindings": [
         {
-          "menu_key": "smart_construction_core.menu_project_material_plan",
+          "menu_key": "smart_construction_core.menu_sc_material_catalog",
           "intent": "handle",
           "sequence": 1,
           "center_key": "construction.center.supply_chain",
@@ -835,7 +836,7 @@
           "center_sequence": 50
         },
         {
-          "menu_key": "smart_construction_core.menu_sc_material_purchase_request",
+          "menu_key": "smart_construction_core.menu_project_material_plan",
           "intent": "handle",
           "sequence": 2,
           "center_key": "construction.center.supply_chain",
@@ -843,7 +844,7 @@
           "center_sequence": 50
         },
         {
-          "menu_key": "smart_construction_core.menu_sc_material_rfq",
+          "menu_key": "smart_construction_core.menu_sc_material_purchase_request",
           "intent": "handle",
           "sequence": 3,
           "center_key": "construction.center.supply_chain",
@@ -851,9 +852,17 @@
           "center_sequence": 50
         },
         {
-          "menu_key": "smart_construction_core.menu_sc_material_acceptance",
+          "menu_key": "smart_construction_core.menu_sc_material_rfq",
           "intent": "handle",
           "sequence": 4,
+          "center_key": "construction.center.supply_chain",
+          "center_name": "供应链与资源中心",
+          "center_sequence": 50
+        },
+        {
+          "menu_key": "smart_construction_core.menu_sc_material_acceptance",
+          "intent": "handle",
+          "sequence": 5,
           "center_key": "construction.center.supply_chain",
           "center_name": "供应链与资源中心",
           "center_sequence": 50
@@ -2171,8 +2180,8 @@
   ],
   "validation": {
     "scenario_count": 49,
-    "binding_count": 143,
-    "unique_menu_count": 143,
+    "binding_count": 144,
+    "unique_menu_count": 144,
     "direct_platform_count": 25
   }
 }

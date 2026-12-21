@@ -6,7 +6,10 @@ from odoo.exceptions import UserError
 
 from ..registry import SeedStep, register
 from ..tier_flow import approve_tier_chain
-from ...tools.scenario_loader import _demo_action_record, _demo_project_members
+from ...tools.scenario_loader import (
+    _demo_action_record,
+    _prepare_demo_project_scope,
+)
 
 
 PROJECT_EXEC_CODE = "DEMO-PJ-EXEC"
@@ -156,7 +159,7 @@ def run(env):
     ]
 
     for project in projects:
-        _demo_project_members(env, project, ("smart_construction_demo.user_sc_project_user",))
+        _prepare_demo_project_scope(env, project)
         for doc in documents:
             project_label = project.name or project.project_code
             name = f"{doc['name']} · {project_label}"

@@ -43,6 +43,22 @@
       "local_targeted": true
     },
     {
+      "id": "repository_history_exception_registries",
+      "patterns": [
+        "config/security/repository_clean_history_policy.v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.repository.clean_history"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "init_data_role_authority_audit",
       "patterns": [
         "scripts/audit/build_role_authority_matrix.py",
@@ -299,6 +315,8 @@
       "patterns": [
         "scripts/ci/contract_mechanism_impact.py",
         "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
         "config/ci/contract_mechanism_impact_v1.json",
         "config/ci/contract_generation_mechanisms_v1.json"
       ],
@@ -308,7 +326,8 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.contract.mechanism_impact.unit"
+        "verify.contract.mechanism_impact.unit",
+        "verify.ci.workflow.contract"
       ],
       "local_targeted": true
     },
@@ -598,6 +617,38 @@
       "local_targeted": true
     },
     {
+      "id": "native_view_workflow_action_coverage",
+      "patterns": [
+        "config/contract/native_view_undeclared_actions.v1.json",
+        "scripts/verify/native_view_workflow_action_coverage_guard.py",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.native_view.workflow_action_coverage"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "semantic_registry_declaration",
+      "patterns": [
+        "contracts/registry/semantic.yaml"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.semantic.registry.lint"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "contract_intent_guard",
       "patterns": [
         "scripts/verify/unified_page_contract_v2_intent_guard.py"
@@ -757,7 +808,6 @@
       "control_plane": true,
       "backend_tooling": false,
       "tool_checks": [
-        "verify.backend_iteration_lanes.unit",
         "verify.ci.workflow.contract"
       ],
       "local_targeted": true
@@ -811,6 +861,22 @@
         "scripts/verify/*browser*.js",
         "scripts/verify/*playwright*.mjs",
         "scripts/verify/*playwright*.py"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "frontend_acceptance_policy_config",
+      "patterns": [
+        "config/frontend/acceptance_tool_matrix_v1.json"
+      ],
+      "risk": "standard",
+      "frontend": true,
+      "frontend_runtime": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.frontend.acceptance.environment.guard"
       ],
       "local_targeted": true
     },
@@ -994,12 +1060,14 @@
       "id": "platform_namespace_enrollment",
       "patterns": [
         "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/controllers/platform_ops_controller.py",
         "addons/smart_core/models/platform_database_registry.py",
         "addons/smart_core/models/platform_tenant_management.py",
         "addons/smart_core/security/ir.model.access.csv",
         "addons/smart_core/data/sc_platform_namespace_seed.xml",
         "scripts/ops/platform_namespace_register.py",
         "scripts/ops/test_platform_namespace_register.py",
+        "scripts/ops/platform_database_rehearsal.py",
         "scripts/ops/platform_database_rehearsal_runtime.py",
         "config/platform_database_rehearsal.json",
         "docker-compose.platform-database-rehearsal.yml"
@@ -1020,7 +1088,8 @@
     {
       "id": "production_frontend_static_delivery",
       "patterns": [
-        "config/nginx/conf.d/production-candidate.conf"
+        "config/nginx/conf.d/production-candidate.conf",
+        "scripts/render_nginx_conf.sh"
       ],
       "risk": "standard",
       "frontend": true,
@@ -1260,6 +1329,7 @@
       "patterns": [
         ".agent/**",
         "AGENTS.md",
+        "ARCHITECTURE_GUARD.md",
         "scripts/git-hooks/**",
         "scripts/ops/git_safe_push.sh",
         "scripts/ops/agent_execution_pitfalls.py",
@@ -1331,6 +1401,7 @@
     {
       "id": "nginx_namespace_verification",
       "patterns": [
+        "config/nginx/local.routes.map.conf",
         "scripts/verify/nginx_proxy_db_authority_guard.py",
         "scripts/verify/test_nginx_proxy_db_authority_guard.py"
       ],
@@ -1363,6 +1434,21 @@
       "tool_checks": [
         "verify.daily.runtime.database.duty",
         "verify.daily.runtime.namespace.route_entry.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "daily_runtime_entry_readback",
+      "patterns": [
+        "scripts/ops/daily_runtime_entry_verify.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.daily.runtime.entry"
       ],
       "local_targeted": true
     },
@@ -1455,7 +1541,6 @@
       "id": "backend_ci_harness",
       "patterns": [
         ".github/workflows/backend_test_suite.yml",
-        ".github/workflows/auxiliary_backend_suite.yml",
         "scripts/ci/backend_*",
         "scripts/ci/test_backend_*",
         "scripts/ci/self_hosted_runner_cleanup.sh",
@@ -1469,7 +1554,6 @@
       "control_plane": true,
       "backend_tooling": true,
       "tool_checks": [
-        "verify.backend_iteration_lanes.unit",
         "verify.ci.workflow.contract",
         "verify.ci.scheduled_gates",
         "verify.github_actions.security"

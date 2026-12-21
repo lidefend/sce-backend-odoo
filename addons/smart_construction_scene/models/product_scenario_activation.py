@@ -8,7 +8,11 @@ from odoo.addons.smart_construction_core.services.product_menu_source import (
     stable_center_key,
 )
 from odoo.addons.smart_construction_core.services.scenario_surface_projection import build_menu_index, load_runtime_surface
-from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key, company_delivery_selection
+from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+    BUSINESS_SCOPE,
+    business_key,
+    company_delivery_selection,
+)
 from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
     published_business_scene_keys,
     read_tenant_enablement,
@@ -66,7 +70,7 @@ class ScProductScenario(models.Model):
             if scenario.active and business_key(scenario.code) in published
         }
         surface = load_runtime_surface(self.env)
-        enabled_by_key, _choices, _index = company_delivery_selection(
+        enabled_by_key, choices, _index = company_delivery_selection(
             self.env, self.env.company.id, surface, build_menu_index(surface),
         )
         for scenario in self:
@@ -76,7 +80,18 @@ class ScProductScenario(models.Model):
             scenario.sc_product_released = released
             scenario.sc_product_release_label = _("已发布") if released else _("未发布")
             scenario.sc_company_enabled = enabled
-            scenario.sc_company_status_label = _("已启用") if enabled else _("未启用")
+            choice = choices.get(key)
+            if not released:
+                status = _("待发布")
+            elif choice is False:
+                status = _("企业已停用")
+            elif not enabled:
+                status = _("当前未生效")
+            elif choice is True:
+                status = _("企业已启用")
+            else:
+                status = _("默认启用")
+            scenario.sc_company_status_label = status
 
     def _ensure_company_enablement_administrator(self):
         if not self.env.user.has_group(
@@ -89,6 +104,8 @@ class ScProductScenario(models.Model):
         self._ensure_company_enablement_administrator()
         self.check_access_rights("read")
         self.check_access_rule("read")
+        if (self.enablement_scope or BUSINESS_SCOPE) != BUSINESS_SCOPE:
+            raise UserError(_("请通过该配置场景对应的配置入口办理。"))
         company = self.env.company
         if company.id not in self.env.user._sc_authorized_company_ids():
             raise AccessError(_("当前企业不在用户允许的公司范围内。"))

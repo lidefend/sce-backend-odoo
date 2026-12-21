@@ -16,6 +16,7 @@ import {
   negativePlanByCandidate,
   observedContractIdentity,
   recordedEntryStatus,
+  releasedEntryMatchesUrl,
   runtimeRoleSceneTarget,
   sceneBehaviour,
   sceneNavigationMatchesUrl,
@@ -201,6 +202,26 @@ check(
   ),
   false,
   'a scene route without the selected project is not accepted',
+);
+
+const releasedScene = { entry_target_type: 'scene', scene_key: 'my_work.workspace' };
+const releasedUrl = new URL('http://fixture.invalid/t/demo/s/my_work.workspace?company_id=8&menu_id=11');
+for (const [path, expected, label] of [
+  ['/t/demo/s/my_work.workspace?company_id=8&menu_id=11', true, 'designed scene'],
+  ['/t/demo/p/my_work.workspace?company_id=8&menu_id=11', true, 'canonical page for the same scene'],
+  ['/t/demo/p/my_work.workspace?company_id=9&menu_id=11', false, 'different company'],
+  ['/t/demo/p/my_work.workspace?company_id=8', false, 'missing menu identity'],
+  ['/t/demo/p/my_work.workspace?company_id=8&company_id=9&menu_id=11', false, 'conflicting company identity'],
+  ['/other/s/my_work.workspace?company_id=8&menu_id=11', false, 'different tenant path'],
+  ['https://elsewhere.invalid/t/demo/s/my_work.workspace?company_id=8&menu_id=11', false, 'different origin'],
+]) {
+  check(releasedEntryMatchesUrl(releasedScene, releasedUrl, new URL(path, releasedUrl)), expected, label);
+}
+check(
+  releasedEntryMatchesUrl({ ...releasedScene, entry_target_type: 'action' }, releasedUrl,
+    new URL('/t/demo/p/my_work.workspace?company_id=8&menu_id=11', releasedUrl)),
+  false,
+  'native action entries do not accept the scene page alias',
 );
 
 const targets = { entry: {} };

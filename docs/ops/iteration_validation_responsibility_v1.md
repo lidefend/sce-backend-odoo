@@ -93,21 +93,25 @@ for release.
 | Local targeted | A developer change; `make ci.local.iteration` | Current HEAD plus explicit dirty scope | Owned-logic backend, tooling and frontend channels, with non-zero targeted tests | `local_diff_confidence` | PR integration, release eligibility or Odoo mechanism proof |
 | Remote integration | Ordinary PR open/sync; the four required PR workflows | Exact PR HEAD against the current target base | Owned-logic backend/tooling in `professional_quality_gate` and frontend in `frontend_release_gate` | The merge gate when every current required check passes | Scheduled mainline release eligibility |
 | Explicit candidate | PR `ci:candidate` label | Exact candidate HEAD/base | The same owned-logic backend/tooling/frontend plans | Exact candidate-build eligibility | A different test universe, operator mainline audit or scheduled result |
-| Operator full release | `make release.main_full EXPECTED_MAIN=<sha>` | Exact main head/tree, five newly dispatched `workflow_dispatch` runs | Same public/professional/frontend/merge/release-condition set and same owned-logic plans as the scheduled lane | `operator_full_audit` candidate-build eligibility | A `scheduled_mainline` observation, PR merge acceptance or deployment authorization |
-| Scheduled release | Cron `0 18 * * *` on `main` | One scheduled slot, exact current main head and tree | `public_guard`, `professional_quality_gate`, `frontend_release_gate`, `merge_policy_gate` and `release_candidate_gate`; professional and frontend execute the shared owned-logic baseline channels | `candidate_build_eligible` for that exact current main head/tree | PR merge acceptance, deployment authorization, Odoo mechanism proof or a substitute for a PR's exact-head checks |
+| Operator full release | `make release.main_full EXPECTED_MAIN=<sha>` | Exact main head/tree, four newly dispatched `workflow_dispatch` runs | Same public/professional/frontend/release-condition set and same owned-logic plans as the scheduled lane | `operator_full_audit` candidate-build eligibility | A `scheduled_mainline` observation, PR merge acceptance or deployment authorization |
+| Scheduled release | Cron `0 18 * * *` on `main` | One scheduled slot, exact current main head and tree | `public_guard`, `professional_quality_gate` with owned-logic plus product fact closure ORM, `frontend_release_gate` with owned-logic plus build, and `release_candidate_gate` | `candidate_build_eligible` for that exact current main head/tree | PR merge acceptance, deployment authorization, Odoo mechanism proof or a substitute for a PR's exact-head checks |
 
-The scheduled five-workflow set is intentional. `release_candidate_gate` is
-not a substitute for the four producer workflows: it waits for the exact-head,
-same-scheduled-slot runs of `public_guard`, `professional_quality_gate`,
-`frontend_release_gate` and `merge_policy_gate`, then materializes the
+The scheduled four-workflow set is intentional. `release_candidate_gate` is
+not a substitute for the three producer workflows: it waits for the exact-head,
+same-scheduled-slot runs of `public_guard`, `professional_quality_gate` and
+`frontend_release_gate`, then materializes the
 `sce.release_condition.v1` artifact. Release evidence separately verifies the
 exact backend, tooling and frontend plan identities produced by those same
-workflows.
+workflows, plus the authenticated product-fact closure and frontend build
+steps. `merge_policy_gate` remains the PR merge aggregator and is not a
+mainline release producer.
 
-The `auxiliary_backend_suite` remains a manual diagnostic entry only. Its demo
-and acceptance module suites are not scheduled release evidence and do not
-establish Odoo installation, ORM, ACL or native-view correctness for an
-ordinary product candidate.
+Demo and acceptance diagnostics use the same `backend_test_suite` carrier only
+through an explicit owner dispatch selecting `demo` or `acceptance`. They are
+neither ordinary product iteration paths nor scheduled release evidence, and do
+not establish Odoo installation, ORM, ACL or native-view correctness for a
+product candidate. Product ORM evidence remains exclusively
+`verify.product.fact_closure.orm`.
 
 The scheduled condition is only `candidate_build_eligible`. It remains
 `deployment_ready=false`; deployment approval and runtime readback are later,

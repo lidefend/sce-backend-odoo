@@ -65,6 +65,22 @@ class ContractV2EntryEquivalenceGuardTest(unittest.TestCase):
         errors = self.probe(client_ts=mutated)
         self.assert_reports(errors, "must not own a private intentRequestRaw path")
 
+    def test_action_must_keep_its_etag_revalidation_relay(self):
+        mutated = self.mutate(
+            self.client,
+            "return loadEtagContractV2(params, (snapshot) =>",
+            "return privateLoader(params, (snapshot) =>",
+        )
+        self.assert_reports(self.probe(client_ts=mutated), "loadActionContractV2 must reach")
+
+    def test_etag_relay_must_keep_the_shared_loader(self):
+        mutated = self.mutate(
+            self.client,
+            "return loadContractV2(params, conditionalEtag).then(",
+            "return privateLoader(params, conditionalEtag).then(",
+        )
+        self.assert_reports(self.probe(client_ts=mutated), "loadEtagContractV2 must reach")
+
     # --- backend: one entry branch, one dispatcher, both entry kinds mapped ---
     def test_dropping_the_model_entry_mapping_is_rejected(self):
         mutated = self.mutate(
@@ -77,8 +93,8 @@ class ContractV2EntryEquivalenceGuardTest(unittest.TestCase):
     def test_a_second_dispatcher_is_rejected(self):
         mutated = self.mutate(
             self.handler,
-            "        result = ActionDispatcher(env, su_env).dispatch(direct_params)",
-            "        result = ActionDispatcher(env, su_env).dispatch(direct_params)\n"
+            "        result = dispatcher.dispatch(direct_params)",
+            "        result = dispatcher.dispatch(direct_params)\n"
             "        second = ActionDispatcher(env, su_env).dispatch(direct_params)",
         )
         errors = self.probe(handler_py=mutated)

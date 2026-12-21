@@ -31,7 +31,7 @@ import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { routeFailureRedirect } from '../app/routeFailure';
 import {
   buildPageRouteTarget,
-  normalizeScenePageViewType,
+  resolveSceneRendererWarmHint,
   pageContractQueryHasLegacyIdentity,
   sanitizePageContractQuery,
 } from '../app/contracts/v2/pageEntry';
@@ -255,6 +255,8 @@ const router = createRouter({
     { path: '/admin/capability-explorer', name: 'capability-explorer', component: () => import('../views/PlatformCapabilityExplorerView.vue'), meta: { layout: 'shell', managementAdminOnly: true, pageHeadingOwner: 'content' } },
     { path: '/platform', name: 'platform-duty', component: () => import('../views/PlatformDutyView.vue'), meta: { layout: 'shell', adminOnly: true, platformAdminOnly: true } },
     { path: '/admin/business-config', name: 'business-config', component: () => import('../views/BusinessConfigSurfaceView.vue'), meta: { layout: 'shell' } },
+    { path: '/admin/enterprise-initialization', name: 'enterprise-initialization', component: () => import('../views/EnterpriseInitializationView.vue'), meta: { layout: 'shell' } },
+    { path: '/admin/enterprise-initialization/business-scope', name: 'enterprise-initialization-business-scope', component: () => import('../views/EnterpriseInitializationView.vue'), meta: { layout: 'shell' } },
     { path: '/admin/system-parameters', name: 'system-parameters', component: () => import('../views/systemParameter/SystemParameterCatalogView.vue'), meta: { layout: 'shell' } },
     { path: '/admin/menu-config', name: 'menu-config', component: () => import('../views/MenuConfigView.vue'), meta: { layout: 'shell' } },
     { path: '/admin/form-field-config', name: 'form-field-config', component: () => import('../views/ActionViewShell.vue'), meta: { layout: 'shell' } },
@@ -311,7 +313,7 @@ router.beforeEach(async (to) => {
     if (!scenePageRouteLoaded && !routeContextNavigationPending.value) startSceneNavigationRead(to);
     // Warm the renderer while the route component downloads. The admitted
     // Page Contract still selects the renderer after the navigation commits.
-    const viewType = normalizeScenePageViewType(to.query.view_mode)
+    const viewType = resolveSceneRendererWarmHint(to.query)
       || resolvePageRouteActionMeta(to, session)?.view_modes?.[0];
     warmPageRenderer(viewType);
     return true;

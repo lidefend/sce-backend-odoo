@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c340c7540ccc687849346b7c46a1c4aa51f2f125",
+  "scope": [
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/test_baseline_iteration_execution_policy_guard.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "addons/smart_construction_core/services/payment_request_work_item_service.py",
+    "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
+    ".agent/goals/NR-09D-RELEASE-BLOCKERS-20261217.yaml",
+    ".agent/runs/NR-09D-RELEASE-BLOCKERS-20261217/run.json",
+    "docs/ops/iterations/nr09d_release_blockers_20261217.md",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected route guard and payment work-item declaration only."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact-head required checks and J10 browser evidence before protected integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "architecture": {
+      "target": "verify.contract.architecture.suite",
+      "inputs": [
+        "scripts/verify/frontend_page_contract_boundary_guard.py",
+        "scripts/verify/test_baseline_iteration_execution_policy_guard.py",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "addons/smart_construction_core/services/payment_request_work_item_service.py",
+        "addons/smart_construction_core/tests/test_payment_request_work_item_service.py"
+      ],
+      "kind": "offline"
+    },
+    "negative_route_error": {
+      "target": "verify.baseline.iteration.execution.policy",
+      "inputs": [
+        "scripts/verify/frontend_page_contract_boundary_guard.py",
+        "scripts/verify/test_baseline_iteration_execution_policy_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Implement route recovery boundary verification and the payment work-item native target declaration; then run targeted checks and verify J10 on the governed browser.",
+  "id": "NR-09D-RELEASE-BLOCKERS-20261217",
+  "branch": "fix/nr09-release-blockers-20261217",
+  "status": "active",
+  "goal": ".agent/goals/NR-09D-RELEASE-BLOCKERS-20261217.yaml",
+  "record": "docs/ops/iterations/nr09d_release_blockers_20261217.md"
+}

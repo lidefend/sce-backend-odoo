@@ -133,6 +133,7 @@ def ensure_core_taxes(env_or_cr, registry=None):
 def post_init_hook(env):
     """Install-time hook to ensure core taxes are present."""
     ensure_core_taxes(env)
+    _archive_default_project_stages(env)
     _ensure_signup_defaults(env)
     _ensure_chinese_translations(env)
 
@@ -194,7 +195,19 @@ def _ensure_cny_company_currency(env):
 
 def _archive_default_project_stages(env):
     """Archive Odoo default project stages to keep lifecycle stages canonical."""
-    Stage = env["project.project.stage"].sudo()
+    Stage = env["project.project.stage"].sudo().with_context(
+        active_test=False
+    )
+    stages = Stage.browse()
+    for xmlid in (
+        "project.project_project_stage_0",
+        "project.project_project_stage_1",
+        "project.project_project_stage_2",
+        "project.project_project_stage_3",
+    ):
+        record = env.ref(xmlid, raise_if_not_found=False)
+        if record:
+            stages |= record
     builtin_names = [
         "To Do",
         "In Progress",
@@ -203,10 +216,10 @@ def _archive_default_project_stages(env):
         "Cancelled",
         "New",
     ]
-    for name in builtin_names:
-        stages = Stage.search([("name", "ilike", name), ("active", "=", True)])
-        if stages:
-            stages.write({"active": False})
+    stages |= Stage.search([("name", "in", builtin_names)])
+    stages = stages.filtered("active")
+    if stages:
+        stages.write({"active": False})
 
 
 def _ensure_signup_defaults(env):
@@ -242,4 +255,6 @@ def _ensure_signup_defaults(env):
 def uninstall_hook(env):
     from odoo.addons.smart_core.core.extension_loader import unregister_extension_module
 
+    # account_move_line lives beyond this module and must lose its report trigger.
+    env.cr.execute("DROP FUNCTION IF EXISTS sc_report_id_profit_compare_account_move_line() CASCADE")
     unregister_extension_module(env, "smart_construction_core")

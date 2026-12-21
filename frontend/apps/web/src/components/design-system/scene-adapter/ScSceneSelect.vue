@@ -76,8 +76,11 @@ function onSearch(value: string, event: Event) {
     nativeEvent: event instanceof InputEvent ? event : undefined,
   });
 }
-function onPopup(state: { visible: boolean; trigger: string }, event: Event) {
-  emit('popupVisibleChange', state, { source: source(event), nativeEvent: event });
+function onPopup(state: { visible: boolean; trigger: string }, event?: Event) {
+  emit('popupVisibleChange', state, {
+    source: event ? source(event) : lastSource,
+    nativeEvent: event,
+  });
 }
 function onFocus(value: string, event: FocusEvent) {
   lastSource = focusSourceTracker.consume();

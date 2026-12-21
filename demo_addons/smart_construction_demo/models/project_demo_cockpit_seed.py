@@ -55,7 +55,7 @@ class ProjectDemoCockpitSeed(models.Model):
 
         assert_demo_seed_principal(self.env)
         guard_demo_scope(self.env)
-        from ..tools.scenario_loader import _demo_project_members, _DEMO_PAYMENT_SCOPED_SEATS
+        from ..tools.scenario_loader import _prepare_demo_project_scope
         contract_actor = self.env.ref("smart_construction_demo.user_sc_contract_manager_cap")
         cost_actor = self.env.ref("smart_construction_demo.user_sc_cost_01")
         finance_actor = self.env.ref("smart_construction_demo.user_sc_fin_mgr_01")
@@ -76,11 +76,7 @@ class ProjectDemoCockpitSeed(models.Model):
         todo_type = self.env.ref("mail.mail_activity_data_todo", raise_if_not_found=False)
 
         for project in projects:
-            _demo_project_members(self.env, project, _DEMO_PAYMENT_SCOPED_SEATS + (
-                "smart_construction_demo.user_sc_contract_manager_cap",
-                "smart_construction_demo.user_sc_cost_01",
-                "smart_construction_demo.user_sc_project_manager_cap",
-            ))
+            _prepare_demo_project_scope(self.env, project)
             profile = self._sc_demo_profile(project)
             partner = project.partner_id or partner_fallback
             if not partner:
@@ -150,7 +146,8 @@ class ProjectDemoCockpitSeed(models.Model):
 
     @api.model
     def _sc_demo_profile(self, project):
-        if str(getattr(project, "project_code", "") or "").strip() == "DEMO-PJ-EXEC":
+        project_code = str(getattr(project, "project_code", "") or "").strip()
+        if project_code == "DEMO-PJ-EXEC":
             return {
                 "profile": "demo01_execution_chain",
                 "showcase_ready": True,
@@ -184,6 +181,9 @@ class ProjectDemoCockpitSeed(models.Model):
         profile.setdefault("seed_costs", True)
         profile.setdefault("seed_payments", True)
         profile.setdefault("health_state", "warn")
+        if project_code == "DEMO-PJ-073":
+            # The risk scenario owns cost and schedule inputs for this projection.
+            profile["health_state"] = None
         profile.setdefault("execution_state", "done")
         profile.setdefault(
             "target_lifecycle_state",
@@ -390,9 +390,14 @@ class ProjectDemoCockpitSeed(models.Model):
     @api.model
     def _sc_demo_seed_risk_signals(self, project, activity_model, todo_type, model_id, profile=None):
         profile = dict(profile or {})
-        target_health = str(profile.get("health_state") or "warn").strip().lower() or "warn"
-        if "health_state" in project._fields and (project.health_state or "") != target_health:
-            project.write({"health_state": target_health})
+        if "health_state" in project._fields:
+            target_health = profile.get("health_state", "warn")
+            if target_health is None:
+                project._compute_dashboard_metrics()
+            else:
+                target_health = str(target_health).strip().lower() or "warn"
+                if project.health_state != target_health:
+                    project.write({"health_state": target_health})
 
         if not todo_type or not model_id:
             return
@@ -425,7 +430,7 @@ class ProjectDemoCockpitSeed(models.Model):
             "sc_project_showcase": True,
             "sc_project_showcase_ready": bool(profile.get("showcase_ready")),
         }
-        if "health_state" in project._fields:
+        if "health_state" in project._fields and profile.get("health_state", "warn") is not None:
             vals["health_state"] = str(profile.get("health_state") or "warn")
         if "sc_execution_state" in project._fields:
             vals["sc_execution_state"] = str(profile.get("execution_state") or "done")

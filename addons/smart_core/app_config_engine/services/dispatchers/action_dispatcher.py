@@ -34,13 +34,20 @@ class ActionDispatcher:
             "runtime_carrier": "app_config_engine.action_dispatcher",
         }
 
-    def __init__(self, env, su_env, *, include_relation_search_dialogs=True):
+    def __init__(self, env, su_env, *, include_relation_search_dialogs=True, requested_form_only=False):
         self.include_relation_search_dialogs = include_relation_search_dialogs
+        self.requested_form_only = requested_form_only
         self.env = env
         self.su_env = su_env
         self.resolver = ActionResolver(env)
 
     def _page_assembler(self):
+        if self.requested_form_only:
+            return PageAssembler(
+                self.env, self.su_env,
+                include_relation_search_dialogs=self.include_relation_search_dialogs,
+                requested_form_only=True,
+            )
         if not self.include_relation_search_dialogs:
             return PageAssembler(self.env, self.su_env, include_relation_search_dialogs=False)
         return PageAssembler(self.env, self.su_env)
@@ -100,7 +107,18 @@ class ActionDispatcher:
         if atype == 'ir.actions.act_window':
             if not info.get('res_model'):
                 return ClientUrlReportAssembler(self.env).assemble_diagnostic_contract(p, info, issue="窗口动作必须配置 res_model")
-            p['model'] = info.get('res_model')
+            target_model = info.get('res_model')
+            if (
+                target_model in self.env
+                and not self.env[target_model].check_access_rights(
+                    'read',
+                    raise_exception=False,
+                )
+            ):
+                from odoo.exceptions import AccessError
+
+                raise AccessError("当前用户无权读取该业务对象。")
+            p['model'] = target_model
             p['view_types'] = PageAssembler.normalize_view_types(p.get('view_type') or info.get('view_mode') or 'tree,form')
             if amid:
                 # 把 active_menu_id 放入上下文，利于 domain/context 计算

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-RELEASE-QUALIFICATION-GATES-20261220",
+    "title": "Restore exact-main release qualification gate compatibility",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "07c6cfa588a0133f09a8adf1bca2c6cc2e9ea4ff",
+    "formal_product_layer": "P4",
+    "layer_target": "Mainline release qualification workflow contract tests and isolated runner cleanup",
+    "module": "repository CI and release verification",
+    "standard_vs_user_specific": "standard first-release qualification",
+    "why_here": "The observed failures are in P4 release-test isolation and runner cleanup mode validation.",
+    "why_not_elsewhere": "Product modules, frontend runtime and Odoo mechanisms are not involved and must not absorb release-tool defects.",
+    "blast_radius": [
+      "exact-main professional quality workflow contract test",
+      "exact-main frontend release cleanup after the mainline build",
+      "exact-main public guard personal-data fixture scan"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/MAIN-RELEASE-QUALIFICATION-GATES-20261220.yaml",
+      ".agent/runs/MAIN-RELEASE-QUALIFICATION-GATES-20261220/run.json",
+      "docs/ops/iterations/main_release_qualification_gates_20261220.md",
+      "scripts/ci/self_hosted_runner_cleanup.sh",
+      "scripts/ci/personal_data_false_positives.json",
+      "scripts/ci/test_personal_data_scan.py",
+      "scripts/ci/test_self_hosted_runner_cleanup.py",
+      "scripts/ci/test_ci_risk_workflow_contract.py"
+    ],
+    "exclusions": [
+      "P0-P3 product behavior and business semantics",
+      "workflow gate relaxation or new required checks",
+      "deployment, production data and persistent environments"
+    ],
+    "verification": [
+      "affected P4 workflow contract and runner cleanup tests",
+      "exact-head required PR checks after publication",
+      "one exact-main release qualification after protected merge"
+    ],
+    "rollback": "Revert the P4 release-qualification compatibility commit; no database or deployed-service change is involved."
+  }
+}

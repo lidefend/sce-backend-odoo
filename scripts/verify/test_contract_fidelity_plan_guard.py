@@ -754,6 +754,23 @@ class P0ContractProducerDesignTest(unittest.TestCase):
     def test_descriptor_schema_is_strict_and_cases_match(self) -> None:
         Draft202012Validator.check_schema(self.descriptor_schema)
         validator = Draft202012Validator(self.descriptor_schema)
+        dynamic_selection = {
+            "schemaVersion": "1.0.0",
+            "fieldCode": "dynamic_selection",
+            "label": "动态选择",
+            "fieldType": "selection",
+            "widgetType": "selection",
+            "semanticType": "choice",
+            "selection": [],
+            "selectionDynamic": True,
+        }
+        self.assertEqual(list(validator.iter_errors(dynamic_selection)), [])
+        self.assertTrue(
+            list(validator.iter_errors({
+                **dynamic_selection,
+                "selectionDynamic": False,
+            }))
+        )
         self.assertFalse(self.descriptor_schema["additionalProperties"])
         field_semantics = self.descriptor_field_semantics()
         action_only_semantics = set(self.semantic_registry["semantics"]) - set(field_semantics)

@@ -15,6 +15,7 @@ CONTRACT_HELPERS = ROOT / "frontend/apps/web/src/app/contracts/unifiedPageContra
 STRICT_SCHEMA = ROOT / "frontend/apps/web/src/app/contracts/v2/schema.ts"
 STRICT_TYPES = ROOT / "frontend/apps/web/src/app/contracts/v2/types.ts"
 STRICT_STORE = ROOT / "frontend/apps/web/src/app/contracts/v2/store.ts"
+STRICT_SNAPSHOT_SELECTORS = STRICT_STORE.with_name("snapshotSelectors.ts")
 ACTION_SEMANTICS_INVALID_MARKER = "actionSemanticsInvalid"
 ACTION_SEMANTICS_INVALID_CONSUMERS = (
     ROOT / "frontend/apps/web/src/pages/contractForm/canonicalFormActionExecutor.ts",
@@ -702,6 +703,16 @@ def _snake_case_tokens(source: str) -> set[str]:
     return set(re.findall(r"\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\b", source))
 
 
+def _strict_decoder_snake_case_tokens(source: str) -> tuple[set[str], set[str]]:
+    # The nested initialization embeds the existing v1 onchange response.
+    # Its wire keys may only be read by the dedicated envelope decoder.
+    initialization_body = _function_body(source, "decodeCreateInitialization")
+    if not initialization_body:
+        return _snake_case_tokens(source), set()
+    return (_snake_case_tokens(source.replace(initialization_body, "", 1)),
+            _snake_case_tokens(initialization_body))
+
+
 def _registry_path(value: dict[str, object], path: tuple[str, ...]) -> object:
     node: object = value
     for item in path:
@@ -732,7 +743,16 @@ def main() -> int:
         if f"export function {helper}(" not in helper_source:
             violations.append(f"{_relative(CONTRACT_HELPERS)}: missing exported helper {helper}")
     strict_schema_source = STRICT_SCHEMA.read_text(encoding="utf-8")
-    strict_schema_snake_tokens = _snake_case_tokens(strict_schema_source)
+    strict_schema_snake_tokens, initialization_tokens = _strict_decoder_snake_case_tokens(strict_schema_source)
+    expected_initialization_tokens = {
+        "applied_fields", "line_patches", "modifiers_patch", "schema_version", "unified_page_patch_v2",
+    }
+    if initialization_tokens != expected_initialization_tokens:
+        violations.append(
+            f"{_relative(STRICT_SCHEMA)}: initialization must consume only its nested onchange wire keys; "
+            f"extra={sorted(initialization_tokens - expected_initialization_tokens)} "
+            f"missing={sorted(expected_initialization_tokens - initialization_tokens)}"
+        )
     if strict_schema_snake_tokens != ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS:
         violations.append(
             f"{_relative(STRICT_SCHEMA)}: strict V2 decoder snake_case tokens must match whitelist; "
@@ -855,7 +875,9 @@ def main() -> int:
             violations.append(
                 f"{_relative(STRICT_SCHEMA)}: strict V2 status decoder must not accept compatibility alias {token}"
             )
-    strict_store_source = STRICT_STORE.read_text(encoding="utf-8")
+    strict_store_source = "\n".join(
+        file.read_text(encoding="utf-8") for file in (STRICT_STORE, STRICT_SNAPSHOT_SELECTORS)
+    )
     for token in FORBIDDEN_STRICT_STORE_META_EXTENSION_TOKENS:
         if token in strict_store_source:
             violations.append(

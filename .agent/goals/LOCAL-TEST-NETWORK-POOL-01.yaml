@@ -1,0 +1,33 @@
+schema_version: 1
+
+goal:
+  id: LOCAL-TEST-NETWORK-POOL-01
+  title: Isolate local test network allocation from Docker defaults
+  status: completed
+  formal_product_layer: P4
+  layer_target: Worktree-scoped local.test network lifecycle.
+  module:
+    - scripts/dev/local_test_runner.py
+    - scripts/verify/test_local_test_runner.py
+  standard_vs_user_specific: platform_delivery_standard
+  objective: Provide an independent small network for each local test project and release it when the owning test stops.
+  product_result: New local.test projects can run even when Docker's default address pools are exhausted.
+  why_here: The local.test runner already owns Compose identity, locking and test resource lifecycle.
+  why_not_elsewhere:
+    - Docker daemon restarts would affect unrelated local environments.
+  blast_radius:
+    behavior:
+      - Allocate a free local bridge subnet per test project.
+      - Release temporary project containers and network while preserving named volumes.
+    exclusions:
+      - Persistent dev, Demo, Practice and production environments.
+      - Product code and ORM selection.
+  acceptance:
+    - New project allocation skips local routes and occupied Docker subnets.
+    - Concurrent subnet allocation retries only a reported overlap.
+    - Explicit shutdown and standalone test exit release test containers and their bridge.
+  rollback: Restore the previous runner. Existing project bridges and volumes remain compatible.
+  completion:
+    mainline: PR #1316 squash-merged as 440b86b4ddaf47bd387a3adfd5b09e658a82b919 from exact head f67be1411d2f626c9d73ddb5dbba41e05672cfff against base 3c8b473239d3674add1ca668354c16f53423ec2e; all required checks passed.
+    deployment: not_run
+    user_acceptance: not_run; deployment and real-user acceptance require separate authorization.

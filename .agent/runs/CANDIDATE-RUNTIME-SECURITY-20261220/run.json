@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "id": "CANDIDATE-RUNTIME-SECURITY-20261220",
+  "goal": ".agent/goals/CANDIDATE-RUNTIME-SECURITY-20261220.yaml",
+  "record": "docs/ops/iterations/candidate_runtime_security_20261220.md",
+  "branch": "fix/candidate-runtime-security-20261220",
+  "baseline_sha": "e28cac7338b56f43d2bad31db1cd64abe159d804",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CANDIDATE-RUNTIME-SECURITY-20261220.yaml",
+    ".agent/runs/CANDIDATE-RUNTIME-SECURITY-20261220/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/ops/environment_tiers_unified_runbook_v1.md",
+    "docs/ops/iterations/candidate_runtime_security_20261220.md",
+    "Dockerfile.production-candidate",
+    "Dockerfile.production-frontend",
+    "requirements-odoo.txt",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/render_nginx_conf.sh",
+    "scripts/release/immutable_candidate_scan.sh",
+    "scripts/release/test_production_colocated_release.py",
+    "scripts/release/test_production_release_contract.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing production release contract tests plus local-only Docker build and pinned Trivy diagnostics; no database, registry push or deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.production.release_contract",
+      "reason": "The change is limited to P4 production image inputs and their release contract assertions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<final-main-sha>",
+      "reason": "After merge, exact main must pass release qualification and the immutable candidate must pass its unrelaxed vulnerability policy."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Only P4 release packaging changes; product contracts and frontend source are unaffected."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "release_contract": {
+      "target": "verify.production.release_contract",
+      "inputs": [
+        "Dockerfile.production-candidate",
+        "Dockerfile.production-frontend",
+        "requirements-odoo.txt",
+        "scripts/render_nginx_conf.sh",
+        "scripts/release/immutable_candidate_scan.sh",
+        "scripts/release/test_candidate_scan_contract.py",
+        "scripts/release/test_production_colocated_release.py",
+        "scripts/release/test_production_release_contract.py"
+      ],
+      "kind": "offline"
+    },
+    "environment_topology": {
+      "target": "verify.environment.topology.guard",
+      "inputs": [
+        "config/nginx/conf.d/production-candidate.conf",
+        "config/nginx/local.routes.map.conf",
+        "config/nginx/templates/default.conf.template",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "config/ops/daily_runtime_duty_stack.env",
+        "config/ops/daily_runtime_duty_stack.yml",
+        "config/ops/daily_runtime_entry.v1.json",
+        "docs/ops/environment_tiers_unified_runbook_v1.md",
+        "docker-compose.yml",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/render_nginx_conf.sh",
+        "scripts/verify/nginx_proxy_db_authority_guard.py",
+        "scripts/verify/test_nginx_proxy_db_authority_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "ci_path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish this exact P4 runtime-security fix through one protected PR, wait for four exact-head checks, then merge and rerun exact-main release qualification and the immutable candidate."
+}

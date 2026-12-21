@@ -315,11 +315,10 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
             if not (isinstance(ly, list) and ly):
                 _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form failed - layout is not list or empty")
                 return False
-            has_sheet = any(isinstance(n, dict) and n.get('type') == 'sheet' for n in ly)
-            _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form sheet check - has_sheet=%s, layout=%s", has_sheet, ly)
-            if not has_sheet:
-                _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form failed - no sheet found")
-                return False
+            # Odoo permits a native form without <sheet> (wizards commonly use
+            # this shape).  Accepting it is required to keep the primary
+            # parser's field occurrence identities; falling back would erase
+            # those identities and fail the native form contract.
             has_extras = any(k in data for k in ('header_buttons', 'button_box', 'statusbar', 'subviews', 'chatter'))
             _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok form extras check - has_extras=%s, data keys=%s", has_extras, list(data.keys()))
             result = bool(has_extras)
@@ -554,7 +553,7 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
 
     # ====================== 标准化输出（契约直用） ======================
 
-    def get_contract_api(self, filter_runtime=True, check_model_acl=False):
+    def get_contract_api(self, filter_runtime=True, check_model_acl=False, *, relation_dialog=False):
         """
         返回“视图契约”标准结构（契约 2.0 的 views.*）
         结构：依据 view_type 携带特定块；其余通用键始终存在。
@@ -565,10 +564,20 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
         action_id = ctx.get('contract_action_id')
         menu_id = ctx.get('contract_menu_id')
 
+        projection = ("columns_schema", "order", "search", "governance", "source_trace")
         vp = self.build_final_contract(
             subject=subject, action_id=action_id, menu_id=menu_id,
             ctx=ctx, check_model_acl=check_model_acl,
+            **({"delivery_fields": projection} if relation_dialog else {}),
         )
+        if relation_dialog:
+            return {
+                "columns_schema": vp.get("columns_schema", []),
+                "order": vp.get("order"),
+                "search": vp.get("search", {"filters": [], "group_by": [], "facets": {"enabled": True}}),
+                "governance": vp.get("governance", {}),
+                "source_trace": vp.get("source_trace", {}),
+            }
         orchestration_version = self._view_orchestration_version_token(vp)
 
         block = {
@@ -1547,7 +1556,9 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
         )
 
     # === 聚合：基础 + 碎片 + 变体 → 最终契约（给服务层使用） ===
-    def build_final_contract(self, subject=None, action_id=None, menu_id=None, ctx=None, check_model_acl=False):
+    def build_final_contract(
+        self, subject=None, action_id=None, menu_id=None, ctx=None, check_model_acl=False, *, delivery_fields=None,
+    ):
         """
         生成最终视图契约：
         1) 基础 contract = self.arch_parsed（白名单结构）
@@ -1611,6 +1622,11 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
             view_id=int(self.source_view_id.id or 0) or None,
             ctx=ctx or {},
         )
+
+        # Keep policy, fragment and variant composition intact. Clip the
+        # consumer's delivery before runtime filtering serializes a copy.
+        if delivery_fields is not None:
+            base = {key: base[key] for key in delivery_fields if key in base}
 
         # 5) 运行态裁剪
         final = self._runtime_filter(base, self.model, check_model_acl=check_model_acl)

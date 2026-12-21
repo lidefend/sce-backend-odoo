@@ -21,6 +21,7 @@ from frontend_release_evidence import (  # noqa: E402
     generate_bundle,
     scan_sensitive_paths,
     sha256_file,
+    validate_frontend_reports,
     verify_bundle,
 )
 
@@ -470,6 +471,31 @@ class FrontendReleaseEvidenceBundleTests(unittest.TestCase):
         for reason, path, transform in cases:
             with self.subTest(reason=reason):
                 self.assert_blocked(reason, self.mutate_json(path, transform))
+
+    def test_bundle_preserves_digest_bound_performance_observation(self):
+        reason = "SAME_ENVIRONMENT_MEDIAN_REGRESSION"
+        with tempfile.TemporaryDirectory() as directory:
+            copy_root = Path(directory) / "bundle"
+            shutil.copytree(self.bundle, copy_root)
+            files = {p.relative_to(copy_root).as_posix(): p for p in (copy_root / "frontend").glob("*.json")}
+            raw = files["frontend/performance.json"]
+            performance = json.loads(raw.read_text())
+            performance.update(result="FAIL", decision={"reason": reason})
+            write_json(raw, performance)
+            release_path = files["frontend/frontend-release-report.json"]
+            release = json.loads(release_path.read_text())
+            release["sections"]["performance"] = {"result": "FAIL", "release_disposition": "known_issue", "reason": reason}
+            release["evidence"]["performance"]["sha256"] = sha256_file(raw)
+            write_json(release_path, release)
+            gate_path = files["frontend/frontend-release-gate-result.json"]
+            gate = json.loads(gate_path.read_text())
+            gate["known_issues"] = [{"section": "performance", "reason": reason}]
+            write_json(gate_path, gate)
+            result = validate_frontend_reports(files, self.sha, self.tree)
+            self.assertEqual(result["known_issues"], gate["known_issues"])
+            raw.write_text(raw.read_text() + "\n")
+            with self.assertRaisesRegex(EvidenceBundleError, "PERFORMANCE_NOT_PASS"):
+                validate_frontend_reports(files, self.sha, self.tree)
 
     def test_build_lockfile_output_sensitive_database_and_qualification_fail(self):
         cases = [

@@ -140,10 +140,10 @@ def validate(registry: dict) -> list[str]:
             required_tokens = isolation.get("required_domain_tokens") or []
             if not definitions:
                 errors.append(f"{key} source-isolation action is missing: {action_id}")
-            for definition in definitions:
-                domain = _field_text(definition, "domain")
-                if domain and any(token not in domain for token in required_tokens):
-                    errors.append(f"{key} source-isolation action definition drifted: {action_id}")
+                continue
+            domains = [_field_expression(node, "domain") for node in definitions if _field(node, "domain") is not None]
+            if not domains or any(any(token not in domain for token in required_tokens) for domain in domains):
+                errors.append(f"{key} source-isolation action definition drifted: {action_id}")
 
         fact_sources = set(spec.get("fact_source_model") or [])
         for binding in bindings:

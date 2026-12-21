@@ -5,12 +5,12 @@ MODEL_SEATS = {
     'hr.job': 'user_sc_business_config_demo',
     'account.analytic.account': 'user_sc_accounting_manager_demo',
     'account.analytic.distribution.model': 'user_sc_accounting_manager_demo',
-    'sc.office.asset': 'user_sc_business_config_demo',
+    'sc.office.asset': 'user_sc_config_admin',
     'sc.site.variation': 'user_sc_project_manager_cap',
     'sc.contract.change': 'user_sc_contract_manager_cap',
-    'sc.labor.worker': 'user_sc_project_manager_cap',
-    'sc.labor.deduction': 'user_sc_project_manager_cap',
-    'sc.quality.acceptance': 'user_sc_project_manager_cap',
+    'sc.labor.worker': 'user_sc_labor_user',
+    'sc.labor.deduction': 'user_sc_labor_user',
+    'sc.quality.acceptance': 'user_sc_quality_user',
     'sc.material.supplier.return': 'user_sc_material_mgr_01',
     'sc.hr.salary.payment': 'user_sc_project_manager_cap',
     'tender.opportunity': 'user_sc_project_manager_cap',
@@ -54,18 +54,11 @@ def project_actor(project):
 
 def prepare_project(env, project):
     """Prepare declared organization facts before any business operation."""
-    from ..tools.scenario_loader import _demo_project_members, _DEMO_PAYMENT_SCOPED_SEATS, _DEMO_APPROVAL_ACTORS
+    from ..tools.scenario_loader import _prepare_demo_project_scope
 
     if project.company_id != env.ref("base.main_company"):
         raise ValueError("Demo project must belong to its explicitly declared company")
-    seats = tuple(sorted(
-        {"smart_construction_demo." + name for name in MODEL_SEATS.values()}
-        | set(_DEMO_APPROVAL_ACTORS.values())
-    ))
-    _demo_project_members(env, project, seats + _DEMO_PAYMENT_SCOPED_SEATS + (
-        "smart_construction_demo.user_sc_cost_01",
-        "smart_construction_demo.user_sc_purchase_manager_cap",
-    ))
+    _prepare_demo_project_scope(env, project)
 
 
 def ensure_manual_boq_analysis(env, line, unit_price):

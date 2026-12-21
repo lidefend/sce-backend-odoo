@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-VERSION-LINE-TRANSITION-20261220",
+  "goal": ".agent/goals/DAILY-VERSION-LINE-TRANSITION-20261220.yaml",
+  "record": "docs/ops/iterations/daily_version_line_transition_20261220.md",
+  "branch": "fix/daily-version-line-transition-20261220",
+  "baseline_sha": "563ddfe0c0ef223de2c72d52eb505de7e4d87b7c",
+  "status": "active",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-VERSION-LINE-TRANSITION-20261220.yaml",
+    ".agent/runs/DAILY-VERSION-LINE-TRANSITION-20261220/run.json",
+    "docs/ops/iterations/daily_version_line_transition_20261220.md",
+    "scripts/ops/daily_runtime_product_version.py",
+    "scripts/ops/test_daily_runtime_product_version.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing daily product-version unit tests plus the governed daily candidate release path."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.product_version.unit",
+      "reason": "The change is limited to daily runtime product-version allocation and its regression tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline release qualification",
+      "reason": "This is a daily deployment tooling fix and does not alter the formal product release identity or contract."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Only P4 daily deployment version allocation changes; product contracts and frontend source are unaffected."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "daily_product_version": {
+      "target": "verify.daily.runtime.product_version.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_product_version.py",
+        "scripts/ops/test_daily_runtime_product_version.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish this P4 fix, merge it after exact-head checks, then rerun the governed daily main release from current 563ddfe to the new main."
+}

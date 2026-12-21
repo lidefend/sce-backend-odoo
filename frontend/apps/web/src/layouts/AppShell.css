@@ -338,6 +338,7 @@
 .menu {
   min-width: 0;
   overflow: hidden;
+  grid-row: 2;
   padding-right: 2px;
   padding-top: 2px;
   min-height: 0;
@@ -543,7 +544,7 @@
 .headline-subtitle {
   font: var(--sc-font-body-small);
   margin: 2px 0 0;
-  color: var(--sc-semantic-text-muted);
+  color: var(--sc-semantic-text-secondary);
 }
 
 .router-host {

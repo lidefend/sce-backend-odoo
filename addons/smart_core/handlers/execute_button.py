@@ -18,7 +18,12 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.navigation_entry_target import normalize_odoo_action_result
-from ..core.native_action_permission import button_access_mode
+from ..core.native_action_permission import (
+    action_rule_allows_execution,
+    action_status_allows_execution,
+    button_access_mode,
+    resolve_action_status,
+)
 from ..core.page_block_action_contract import build_action_feedback_from_result
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.request_params import parse_bool
@@ -279,34 +284,15 @@ class ExecuteButtonHandler(BaseIntentHandler):
         if not record_id and rule_execution_scope != "context":
             raise AccessError("ACTION_RECORD_CONTEXT_REQUIRED")
 
-        if not (
-            rule.get("allowed") is True
-            and rule.get("enabled") is True
-            and rule.get("disabled") is False
-            and rule.get("entitlementEvaluated") is True
-        ):
+        if not action_rule_allows_execution(rule):
             raise AccessError(str(rule.get("reasonCode") or "ACTION_CONTRACT_NOT_AUTHORIZED"))
 
         status_contract = contract.get("statusContract") if isinstance(contract.get("statusContract"), dict) else {}
         statuses = status_contract.get("buttonStatus") if isinstance(status_contract.get("buttonStatus"), list) else []
-        action_key = str(rule.get("actionKey") or "").strip()
-        status_ids = {
-            authority_action_id,
-            f"btn.{authority_action_id}",
-            action_key,
-            f"btn.{action_key}",
-        }
-        status_matches = [
-            row for row in statuses
-            if isinstance(row, dict) and (
-                str(row.get("backendIdentity") or "").strip() == backend_identity
-                or str(row.get("btnId") or "").strip() in status_ids
-            )
-        ]
-        if len(status_matches) != 1:
+        status = resolve_action_status(rule, statuses, action_rules=rules)
+        if status is None:
             raise AccessError("ACTION_STATUS_AUTHORITY_AMBIGUOUS")
-        status = status_matches[0]
-        if status.get("visible") is not True or status.get("disabled") is not False:
+        if not action_status_allows_execution(status):
             raise AccessError(str(status.get("reasonCode") or "ACTION_STATUS_NOT_AUTHORIZED"))
         return {
             **rule,
@@ -618,12 +604,24 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     source_record_id=res_ids[0] if res_ids else None,
                     scene_key=_native_action_scene_key(result),
                 ) or result
-                _enrich_payload_with_action_navigation(payload, normalized_action)
-                payload["raw_action"] = normalized_action
-                entry_target = normalized_action.get("entry_target") if isinstance(normalized_action.get("entry_target"), dict) else {}
-                if entry_target:
-                    payload["entry_target"] = entry_target
-                effect = _effect_from_normalized_action(normalized_action, fallback_effect=effect)
+                source_record_id = res_ids[0] if res_ids else None
+                target_record_id = _positive_int(normalized_action.get("res_id"))
+                same_record_refresh = bool(
+                    source_record_id
+                    and target_record_id == source_record_id
+                    and str(normalized_action.get("res_model") or "").strip() == model
+                )
+                if not same_record_refresh:
+                    _enrich_payload_with_action_navigation(payload, normalized_action)
+                    payload["raw_action"] = normalized_action
+                    entry_target = (
+                        normalized_action.get("entry_target")
+                        if isinstance(normalized_action.get("entry_target"), dict)
+                        else {}
+                    )
+                    if entry_target:
+                        payload["entry_target"] = entry_target
+                    effect = _effect_from_normalized_action(normalized_action, fallback_effect=effect)
 
             return {
                 "ok": True,

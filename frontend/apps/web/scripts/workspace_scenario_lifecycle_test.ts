@@ -1,6 +1,6 @@
 /* eslint-disable vue/one-component-per-file -- lifecycle probes intentionally compose multiple inline test components */
 import assert from 'node:assert/strict';
-import type { requireReadiness } from '../src/composables/useEnterpriseReadiness.ts';
+import type { EnterpriseInitializationCatalog } from '../src/composables/useEnterpriseReadiness.ts';
 import './browser_globals_shim.ts';
 import './scenario_surface_parser_test.ts';
 import { resolveActivityCacheKey } from '../src/app/activityPageCacheIdentity';
@@ -770,6 +770,7 @@ const catalogResponse = (company = 1, actions = true) => ({
     apply_label: '保存业务中心设置',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
+    selection_confirmed: false,
     recommended_center_keys: ['construction.center.project'],
   },
 });
@@ -790,6 +791,10 @@ const centerStateCatalog = (enabled: boolean) => ({
     status: enabled ? 'enabled' : 'not_enabled',
     status_label: enabled ? '已启用' : '未启用',
   })),
+  center_activation: {
+    ...catalogResponse().center_activation,
+    selection_confirmed: true,
+  },
 });
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 pending.at(-1)!.settle(catalogResponse());
@@ -1241,6 +1246,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     apply_label: '保存业务中心设置',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
+    selection_confirmed: false,
     recommended_center_keys: ['construction.center.project'],
   },
 });
@@ -1379,63 +1385,129 @@ for (const entryKey of [
   assert.equal(query.return_label, undefined);
 }
 
+// Initialization reads one evaluated catalog and remains company-isolated.
 const {
-  groupEnterpriseReadinessRules,
-} = await import('../src/app/enterpriseReadinessPresentation.ts');
-const enterpriseRules = [
-  ['enterprise.identity', 'enterprise_foundation', '企业与组织', 10],
-  ['enterprise.organization', 'enterprise_foundation', '企业与组织', 10],
-  ['enterprise.positions', 'enterprise_foundation', '企业与组织', 10],
-  ['enterprise.users', 'people_access', '人员、账号与权限', 20],
-  ['enterprise.employees', 'people_access', '人员、账号与权限', 20],
-  ['enterprise.user_employee_link', 'people_access', '人员、账号与权限', 20],
-  ['enterprise.user_org_position', 'people_access', '人员、账号与权限', 20],
-  ['enterprise.roles', 'people_access', '人员、账号与权限', 20],
-  ['enterprise.project_responsibility', 'people_access', '人员、账号与权限', 20],
-  ['enterprise.scenario_enablement', 'scenario_enablement', '业务场景与启用验证', 30],
-  ['enterprise.scenario_dependencies', 'scenario_enablement', '业务场景与启用验证', 30],
-  ['enterprise.role_delivery', 'scenario_enablement', '业务场景与启用验证', 30],
-].map(([rule_key, section_key, section_label, section_sequence]) => ({
-  rule_key: String(rule_key),
-  label: String(rule_key),
-  section_key: String(section_key),
-  section_label: String(section_label),
-  section_sequence: Number(section_sequence),
-  applicability: true,
-  status: 'CONFIGURED',
-  status_label: '已配置',
-  failure_reason: '',
-  suggested_responsible_party: '企业管理员',
-  remediation: null,
-})) as Parameters<typeof groupEnterpriseReadinessRules>[0];
-const enterpriseRuleGroups = groupEnterpriseReadinessRules(enterpriseRules);
-assert.deepEqual(
-  enterpriseRuleGroups.map(group => [group.key, group.label, group.rules.length]),
-  [
-    ['enterprise_foundation', '企业与组织', 3],
-    ['people_access', '人员、账号与权限', 6],
-    ['scenario_enablement', '业务场景与启用验证', 3],
-  ],
+  useEnterpriseReadiness,
+  requireEnterpriseInitializationCatalog,
+} = await import('../src/composables/useEnterpriseReadiness.ts');
+session.initStatus = 'ready';
+session.recordContext = {
+  ...session.recordContext,
+  company_id: 2,
+} as NonNullable<typeof session.recordContext>;
+let diagnosis!: ReturnType<typeof useEnterpriseReadiness>;
+const DiagnosisProbe = defineComponent({
+  setup() {
+    diagnosis = useEnterpriseReadiness();
+    return () => h('div');
+  },
+});
+const catalogueResponse = (
+  company: number,
+  startReady = false,
+): EnterpriseInitializationCatalog => ({
+  contract_version: 'enterprise_initialization.v1',
+  company: { id: company, name: `Company ${company}` },
+  domains: [{
+      domain_id: 'D-12',
+      key: 'scenario.entry',
+      label: '业务范围与入口',
+      group_key: 'business_scope',
+      group_label: '业务范围',
+      sequence: 20,
+      read_intent: 'enterprise.initialization.domain.get',
+      status: 'not_configured',
+      status_label: startReady ? '已就绪' : '待配置',
+      summary: '核对当前企业选择使用的业务。',
+      facts: [{
+        fact_id: 'company_enabled_scenes',
+        label: '当前公司已启用业务',
+        state: startReady ? 'satisfied' : 'missing',
+        state_label: startReady ? '已满足' : '尚未配置',
+        observed: startReady ? 1 : 0,
+        observed_label: startReady ? '已启用 1 项业务' : '尚未选择业务',
+        requirement: '请选择企业准备使用的业务中心。',
+        source_ref: 'sc.scene.company.enablement',
+        action_key: 'scenario.enablement',
+        required_for_start: true,
+      }],
+      facts_toggle_label: '查看当前配置（1 项）',
+      issues: startReady ? [] : [{
+        code: 'INITIALIZATION_FACT_MISSING',
+        title: '尚未选择企业业务范围',
+        severity: 'warning',
+        severity_label: '提醒',
+        blocking: true,
+        blocking_label: '必须处理',
+        blocking_reason: '企业需要明确选择准备使用的业务范围。',
+        message: '请选择企业准备使用的业务中心。',
+        fact_id: 'company_enabled_scenes',
+        action_key: 'scenario.enablement',
+        actions: [],
+      }],
+      actions: [],
+      primary_action: null,
+  }],
+  blocking_issue_count: startReady ? 0 : 1,
+  start_ready: startReady,
+  presentation: {
+    title: '企业初始化',
+    description: '按顺序确认配置。',
+    company_context: `当前公司：Company ${company}。`,
+    refresh_label: '重新检查',
+    rechecking_label: '正在重新检查…',
+    loading_label: '正在检查企业配置…',
+    error_label: '企业配置检查失败',
+    retry_label: '重试',
+    forbidden_label: '当前账号无权查看企业初始化配置。',
+    issues_label: '需要处理的问题',
+    blocking_notice: startReady ? '' : '开始使用前，还有 1 项必须处理。',
+    start: {
+      label: '开始使用系统',
+      title: startReady ? '已具备开始使用条件' : '暂时还不能开始使用',
+      description: startReady
+        ? '企业基础配置已可支持首次使用。'
+        : '请先处理必须事项。',
+    },
+  },
+  evaluated_at: '2026-12-17 00:00:00',
+});
+const catalogBase = pending.length;
+const diagnosisApp = renderer.createApp(DiagnosisProbe);
+diagnosisApp.mount(hostNode('root'));
+await flush();
+const initialCatalog = pending.at(-1)!;
+assert.equal(initialCatalog.intent, 'enterprise.initialization.catalog.get');
+assert.equal('company_id' in initialCatalog.params, false);
+initialCatalog.settle(catalogueResponse(2));
+await flush();
+requireEnterpriseInitializationCatalog(diagnosis.catalog.value);
+assert.equal(diagnosis.catalog.value?.company.id, 2);
+assert.equal(diagnosis.catalog.value?.start_ready, false);
+assert.equal(
+  pending.length,
+  catalogBase + 1,
+  'catalog load must evaluate everything in one request',
 );
-assert.deepEqual(
-  enterpriseRuleGroups.map(group => group.rules.map(rule => rule.rule_key)),
-  [
-    ['enterprise.identity', 'enterprise.organization', 'enterprise.positions'],
-    [
-      'enterprise.users',
-      'enterprise.employees',
-      'enterprise.user_employee_link',
-      'enterprise.user_org_position',
-      'enterprise.roles',
-      'enterprise.project_responsibility',
-    ],
-    [
-      'enterprise.scenario_enablement',
-      'enterprise.scenario_dependencies',
-      'enterprise.role_delivery',
-    ],
-  ],
-);
+
+session.recordContext = {
+  ...session.recordContext,
+  company_id: 1,
+} as NonNullable<typeof session.recordContext>;
+await flush();
+const switchedCatalog = pending.at(-1)!;
+assert.equal(switchedCatalog.intent, 'enterprise.initialization.catalog.get');
+assert.equal('company_id' in switchedCatalog.params, false);
+initialCatalog.settle(catalogueResponse(2));
+switchedCatalog.settle(catalogueResponse(1));
+await flush();
+assert.equal(diagnosis.catalog.value?.company.id, 1);
+
+const afterUnmount = await nextRequest(() => diagnosis.loadCatalog());
+diagnosisApp.unmount();
+afterUnmount.request.settle(catalogueResponse(1, true));
+await afterUnmount.result;
+assert.equal(diagnosis.catalog.value, null);
 assert.equal(
   'return_url' in withEnterpriseSetupReturnTarget({}, {
     sourceSceneKey: 'enterprise.setup',
@@ -1444,106 +1516,4 @@ assert.equal(
   }),
   false,
 );
-
-// Readiness consumes native remediation and never displays another company's late response.
-const { useEnterpriseReadiness } = await import('../src/composables/useEnterpriseReadiness.ts');
-session.initStatus = 'ready';
-let diagnosis!: ReturnType<typeof useEnterpriseReadiness>;
-const DiagnosisProbe = defineComponent({
-  setup() {
-    diagnosis = useEnterpriseReadiness();
-    return () => h('div');
-  },
-});
-const diagnosisApp = renderer.createApp(DiagnosisProbe);
-diagnosisApp.mount(hostNode('root'));
-await flush();
-const diagnosisResponse = (company: number, label = 'Native label') => {
-  const response = {
-    contract_version: 'enterprise_readiness.v2',
-    company_id: company,
-    company_name: `Company ${company}`,
-    maintenance_scope: {
-      kind: 'enterprise_configuration',
-      company_id: company,
-      company_name: `Company ${company}`,
-      enterprise_managed: ['企业信息', '人员与账号'],
-      platform_managed: ['企业创建', '产品版本发布'],
-      business_validation_required: ['角色工作空间交付'],
-    },
-    summary: {
-      rule_count: 1,
-      applicable_count: 1,
-      verified_count: 0,
-      configured_count: 1,
-      needs_attention_count: 0,
-      pending_business_validation_count: 0,
-      not_applicable_count: 0,
-    },
-    rules: [{
-      rule_key: 'test',
-      label,
-      section_key: 'enterprise_foundation',
-      section_label: '企业与组织',
-      section_sequence: 10,
-      applicability: true,
-      status: 'CONFIGURED',
-      status_label: '已配置',
-      failure_reason: '',
-      suggested_responsible_party: '企业管理员',
-      remediation: { kind: 'handling_entry', key: 'native.action', label: 'Native entry' },
-    }],
-  };
-  return response as Parameters<typeof requireReadiness>[0];
-};
-const oldDiagnosis = pending.at(-1)!;
-assert.equal(oldDiagnosis.intent, 'enterprise.readiness.diagnosis.get');
-assert.equal(oldDiagnosis.params.company_id, 2);
-session.recordContext = { ...session.recordContext, company_id: 1 } as NonNullable<typeof session.recordContext>;
-await flush();
-const currentDiagnosis = pending.at(-1)!;
-assert.equal(currentDiagnosis.params.company_id, 1);
-currentDiagnosis.settle(diagnosisResponse(1));
-await flush();
-assert.equal(diagnosis.state.value, 'ready');
-assert.equal(diagnosis.rules.value[0].remediation?.key, 'native.action');
-assert.equal(diagnosis.companyName.value, 'Company 1');
-assert.equal(diagnosis.maintenanceScope.value?.platform_managed[0], '企业创建');
-assert.equal(diagnosis.summary.value?.configured_count, 1);
-oldDiagnosis.settle(diagnosisResponse(2, 'Stale'));
-await flush();
-assert.equal(diagnosis.rules.value[0].label, 'Native label');
-const malformedDiagnosis = await nextRequest(diagnosis.load);
-malformedDiagnosis.request.settle({ company_id: 1, rules: [] });
-await malformedDiagnosis.result;
-assert.equal(diagnosis.state.value, 'error');
-assert.deepEqual(diagnosis.rules.value, []);
-const wrongCompany = await nextRequest(diagnosis.load);
-wrongCompany.request.settle(diagnosisResponse(2));
-await wrongCompany.result;
-assert.equal(diagnosis.state.value, 'error');
-const inconsistentSummary = await nextRequest(diagnosis.load);
-inconsistentSummary.request.settle({
-  ...diagnosisResponse(1),
-  summary: { ...diagnosisResponse(1).summary, rule_count: 2 },
-});
-await inconsistentSummary.result;
-assert.equal(diagnosis.state.value, 'error');
-const beforeActivation = await nextRequest(diagnosis.load);
-session.initStatus = 'loading';
-await flush();
-beforeActivation.request.settle(diagnosisResponse(1));
-await beforeActivation.result;
-assert.deepEqual(diagnosis.rules.value, []);
-session.initStatus = 'ready';
-await flush();
-assert.equal(pending.at(-1)!.intent, 'enterprise.readiness.diagnosis.get');
-pending.at(-1)!.settle(diagnosisResponse(1, 'After activation'));
-await flush();
-assert.equal(diagnosis.rules.value[0].label, 'After activation');
-const afterUnmount = await nextRequest(diagnosis.load);
-diagnosisApp.unmount();
-afterUnmount.request.settle(diagnosisResponse(1));
-await afterUnmount.result;
-assert.deepEqual(diagnosis.rules.value, []);
-console.log('[enterprise_readiness_lifecycle_test] PASS cases=20 consumer=actual transport=controlled');
+console.log('[enterprise_readiness_lifecycle_test] PASS catalog-context, stale-response and unmount cases=5');

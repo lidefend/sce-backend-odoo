@@ -343,26 +343,43 @@ class PaymentActionProjection:
             return "approved" if record.review_ids and record.validation_status == "validated" else ""
         return self._NEXT_STATE_HINT.get(action_key, "")
 
-    def _action_entry(self, record, spec: dict, *, include_handoff: bool = True) -> dict:
+    def _action_entry(
+        self, record, spec: dict, *, include_handoff: bool = True, executable_only: bool = False,
+    ) -> dict | None:
         state = str(record.state or "")
         action_key = str(spec.get("key") or "")
         method_name = str(spec.get("method") or "")
         fn = getattr(record, method_name, None)
         method_ok = callable(fn)
         state_ok = state in set(spec.get("allowed_states") or [])
+        authorization_allowed = self._authorization_for_action(record, action_key)
+        if executable_only and not (method_ok and state_ok and authorization_allowed):
+            return None
+
         advisories = []
         precheck_ok = False
         precheck_reason = REASON_BUSINESS_RULE_FAILED
-        if method_ok and state_ok:
-            advisories = self._advisories_for_action(record, action_key)
-            precheck_ok, precheck_reason = self._evaluate_prerequisites(
-                record,
-                action_key,
-                advisories=advisories,
-            )
-        business_available = bool(method_ok and state_ok and precheck_ok)
-        authorization_allowed = self._authorization_for_action(record, action_key)
+        if method_ok and state_ok and authorization_allowed:
+            try:
+                advisories = self._advisories_for_action(record, action_key)
+                precheck_ok, precheck_reason = self._evaluate_prerequisites(
+                    record,
+                    action_key,
+                    advisories=advisories,
+                )
+            except AccessError:
+                # Protected business fields must not turn an unavailable action
+                # into a 500 or leak prerequisite details to an unauthorized actor.
+                authorization_allowed = False
+                advisories = []
+                precheck_ok = False
+                precheck_reason = REASON_PERMISSION_DENIED
+        business_available = bool(
+            method_ok and state_ok and (precheck_ok or not authorization_allowed)
+        )
         allowed = bool(business_available and authorization_allowed)
+        if executable_only and not allowed:
+            return None
         if allowed:
             reason_code = REASON_OK
         elif business_available and not authorization_allowed:

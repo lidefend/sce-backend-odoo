@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from odoo.exceptions import AccessError
 from odoo.addons.smart_core.delivery.runtime_route_authority import build_runtime_route_authority
+from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
 
 from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
     PaymentActionProjection,
@@ -93,10 +94,14 @@ class PaymentRequestWorkItemService:
         for spec in self._action_specs:
             if str(record.state or "") not in set(spec.get("allowed_states") or []):
                 continue
-            # Cards consume only actions available to this actor and have no
-            # handoff surface. Reuse the full action's authorization and checks.
-            action = self._action_handler._action_entry(record, spec, include_handoff=False)
-            if action.get("allowed") and action.get("actor_matches_required_role"):
+            try:
+                action = self._action_handler._action_entry(
+                    record, spec, include_handoff=False, executable_only=True,
+                )
+            except AccessError:
+                # A protected prerequisite makes this action unavailable to the actor.
+                continue
+            if action and action.get("allowed") and action.get("actor_matches_required_role"):
                 params = dict(action.get("execute_params") or {})
                 button = dict(params.get("button") or {})
                 button["source_action_key"] = "payment_%s" % action["key"]
@@ -149,6 +154,10 @@ class PaymentRequestWorkItemService:
         return {
             "kind": "record",
             "model": self.MODEL,
+            "scene_key": (
+                native_delegate_scene_key(menu_xmlid=self.MENU_XMLID)
+                if action_id and menu_id else ""
+            ),
             "record_id": int(record.id),
             "action_ref": self.ACTION_XMLID,
             "action_xmlid": self.ACTION_XMLID,

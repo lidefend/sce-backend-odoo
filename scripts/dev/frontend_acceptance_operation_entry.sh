@@ -187,6 +187,10 @@ case "$operation" in
     ;;
   delivery-hardening-runtime-ids)
     validate_frozen_frontend_release_ci_resources "$ROOT_DIR" required
+    if [[ "${SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE:-0}" == "1" ]]; then
+      [[ "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" && "${GITHUB_REF:-}" != "refs/heads/main" ]]
+      export SC_ACCEPTANCE_NATIVE_PAYMENT_FIXTURE_AUTHORIZED=1
+    fi
     ODOO_SHELL_RUN_ISOLATED=1 bash "$ROOT_DIR/scripts/ops/odoo_shell_exec.sh" \
       < "$ROOT_DIR/scripts/verify/frontend_delivery_hardening_runtime_ids.py"
     ;;

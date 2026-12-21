@@ -22,7 +22,7 @@
         <field name="code"/>
         <field name="sc_enablement_center" column_invisible="True"/>
         <field name="sc_product_release_label"/>
-        <field name="sc_company_status_label"/>
+        <field name="sc_company_status_label" string="企业开关（侧栏按角色授权）"/>
         <field name="active" column_invisible="True"/>
         <field name="sc_product_released" column_invisible="True"/>
         <field name="sc_company_enabled" column_invisible="True"/>
@@ -45,7 +45,7 @@
     <field name="view_mode">tree</field>
     <field name="view_id" ref="view_sc_product_scenario_company_activation_tree"/>
     <field name="search_view_id" ref="view_sc_product_scenario_company_activation_search"/>
-    <field name="domain">[('active', '=', True)]</field>
+    <field name="domain">[('active', '=', True), ('enablement_scope', 'in', [False, '', 'business.v1'])]</field>
     <field name="context">{'sc_delivery_scope': 'configuration', 'create': False, 'delete': False, 'search_default_group_by_center': 1}</field>
     <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
   </record>
@@ -59,7 +59,8 @@
         <group name="enterprise_scenario_configuration" string="场景配置">
           <button name="%(action_sc_enterprise_scenario_activation)d"
                   type="action"
-                  string="业务场景配置"/>
+                  string="选择业务中心"
+                  data-sc-remediation="scenario.enablement"/>
         </group>
       </xpath>
     </field>

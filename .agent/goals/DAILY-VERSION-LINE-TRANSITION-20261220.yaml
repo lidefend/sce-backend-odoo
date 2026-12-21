@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "DAILY-VERSION-LINE-TRANSITION-20261220",
+    "title": "Support forward daily runtime product-version line transitions",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "563ddfe0c0ef223de2c72d52eb505de7e4d87b7c",
+    "formal_product_layer": "P4",
+    "layer_target": "Daily runtime deployment product-version allocation",
+    "module": "ops deployment tooling",
+    "standard_vs_user_specific": "platform generic daily operations",
+    "why_here": "The daily runtime version allocator owns the transition between persisted duty product versions and the tracked release line.",
+    "why_not_elsewhere": "Product source, runtime environment files and business data must not be edited to compensate for release-tool version planning.",
+    "blast_radius": [
+      "daily build and duty environment SC_PRODUCT_VERSION allocation",
+      "daily deployment retry and partial-write repair",
+      "read-only release planning and daily acceptance version identity"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/DAILY-VERSION-LINE-TRANSITION-20261220.yaml",
+      ".agent/runs/DAILY-VERSION-LINE-TRANSITION-20261220/run.json",
+      "docs/ops/iterations/daily_version_line_transition_20261220.md",
+      "scripts/ops/daily_runtime_product_version.py",
+      "scripts/ops/test_daily_runtime_product_version.py"
+    ],
+    "exclusions": [
+      "Odoo product code, contracts, frontend source or business data",
+      "downgrade to an older product-version line",
+      "production deployment or release publication"
+    ],
+    "verification": [
+      "daily product-version allocator unit tests",
+      "governed daily main release and served identity readback",
+      "exact-head required PR checks"
+    ],
+    "rollback": "Revert the P4 daily version allocator change; environment files already transitioned by a controlled deployment are restored only through the governed daily release path."
+  }
+}

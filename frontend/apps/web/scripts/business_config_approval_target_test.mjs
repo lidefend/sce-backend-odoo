@@ -17,8 +17,18 @@ function setup(overrides = {}) {
   const messages = [];
   const requestIdentity = () => ({ companyId: 1, actorRoleCode: 'config_admin', targetRoleKey: '', model: parent.value, actionId: 11, viewId: 22 });
   const editorIntentOwner = context.createContextRequestOwner(requestIdentity);
-  const payload = model => ({ model, amount_condition: { supported: false, field: '', label: '', reason_code: 'amount_field_not_declared', message: '该单据不支持金额条件。' }, policy: { target_model: model, target_model_label: '子单据', approval_required: false, mode: 'none', manager_scope_key: '', steps: [] }, scope_options: [{ value: 'executive', label: '管理层' }], runtime_approval_required: false });
-  const api = Object.fromEntries(['loadApprovalPolicyConfig', 'saveApprovalPolicyConfig', 'saveApprovalPolicySteps'].map(name => [name, async params => { calls.push({ name, params }); return payload(params.model); }]));
+  const diagnostics = {
+    overall_status: 'pass',
+    approval_required: false,
+    mode: 'none',
+    counts: { errors: 0, warnings: 0, notices: 0, blocking: 0 },
+    issues: [],
+    scope_facts: [],
+    coverage: [],
+    in_flight: { review_count: 0, preserved_count: 0, records: [] },
+  };
+  const payload = model => ({ model, amount_condition: { supported: false, field: '', label: '', reason_code: 'amount_field_not_declared', message: '该单据不支持金额条件。' }, policy: { target_model: model, target_model_label: '子单据', approval_required: false, mode: 'none', manager_scope_key: '', steps: [] }, scope_options: [{ value: 'executive', label: '管理层' }], diagnostics: { ...diagnostics }, runtime_approval_required: false });
+  const api = Object.fromEntries(['loadApprovalPolicyConfig', 'diagnoseApprovalPolicyConfig', 'saveApprovalPolicyConfig', 'saveApprovalPolicySteps'].map(name => [name, async params => { calls.push({ name, params }); return payload(params.model); }]));
   Object.assign(api, overrides);
   const exports = {};
   vm.runInNewContext(code, { exports, require: name => name === 'vue' ? { ...vue, onScopeDispose: () => {} } : (name === '../../app/contextEpoch' ? context : api) });
@@ -43,7 +53,7 @@ test('undeclared and absent targets do not cause backend reads', async () => {
   s.targets.value = []; await s.editor.loadApprovalConfig();
   assert.equal(s.calls.length, 0); assert.match(s.error.value, /没有此审批配置对象/);
 });
-test('dirty target cannot switch and both writes stay on selected child', async () => {
+test('dirty target cannot switch and atomic save stays on selected child', async () => {
   const s = setup(); await s.editor.loadApprovalConfig();
   s.editor.enableApprovalWithDefaultStep();
   s.targets.value.push({ value: 'other', label: '其他' });
@@ -51,6 +61,11 @@ test('dirty target cannot switch and both writes stay on selected child', async 
   assert.equal(s.calls.length, 1);
   assert.equal(await s.editor.saveApprovalConfig(), true);
   assert.deepEqual(s.calls.map(c => c.params.model), ['child', 'child', 'child']);
+  assert.deepEqual(
+    s.calls.filter(c => c.name.startsWith('saveApprovalPolicy')).map(c => c.name),
+    ['saveApprovalPolicySteps'],
+  );
+  assert.equal(s.calls.at(-2).name, 'diagnoseApprovalPolicyConfig');
 });
 test('removed contract target blocks save', async () => {
   const s = setup(); await s.editor.loadApprovalConfig(); s.editor.enableApprovalWithDefaultStep();
@@ -64,24 +79,39 @@ test('late read from a previous parent does not open its editor', async () => {
   await pending;
   assert.equal(s.editor.approvalPanelOpen.value, false); assert.equal(s.editor.approvalTargetModel.value, '');
 });
-test('parent switch during save prevents a subsequent step write', async () => {
+test('parent switch during atomic save prevents response application', async () => {
   let release;
-  const s = setup({ saveApprovalPolicyConfig: () => new Promise(resolve => { release = resolve; }) });
-  await s.editor.loadApprovalConfig(); s.editor.enableApprovalWithDefaultStep();
-  const pending = s.editor.saveApprovalConfig(); s.parent.value = 'other'; release(s.payload('child'));
-  assert.equal(await pending, false);
-  assert.equal(s.calls.filter(c => c.name === 'saveApprovalPolicySteps').length, 0);
-  assert.equal(s.error.value, '');
-});
-test('context epoch switch during the first approval write stops the second write', async () => {
-  let release;
-  const s = setup({ saveApprovalPolicyConfig: () => new Promise(resolve => { release = resolve; }) });
+  const s = setup({
+    saveApprovalPolicySteps: (params) => {
+      s.calls.push({ name: 'saveApprovalPolicySteps', params });
+      return new Promise(resolve => { release = resolve; });
+    },
+  });
   await s.editor.loadApprovalConfig(); s.editor.enableApprovalWithDefaultStep();
   const pending = s.editor.saveApprovalConfig();
+  for (let index = 0; index < 8 && typeof release !== 'function'; index += 1) await Promise.resolve();
+  assert.equal(typeof release, 'function');
+  s.parent.value = 'other'; release(s.payload('child'));
+  assert.equal(await pending, false);
+  assert.equal(s.calls.filter(c => c.name === 'saveApprovalPolicySteps').length, 1);
+  assert.equal(s.error.value, '');
+});
+test('context epoch switch during atomic save prevents response application', async () => {
+  let release;
+  const s = setup({
+    saveApprovalPolicySteps: (params) => {
+      s.calls.push({ name: 'saveApprovalPolicySteps', params });
+      return new Promise(resolve => { release = resolve; });
+    },
+  });
+  await s.editor.loadApprovalConfig(); s.editor.enableApprovalWithDefaultStep();
+  const pending = s.editor.saveApprovalConfig();
+  for (let index = 0; index < 8 && typeof release !== 'function'; index += 1) await Promise.resolve();
+  assert.equal(typeof release, 'function');
   s.context.beginContextTransition();
   release(s.payload('child'));
   assert.equal(await pending, false);
-  assert.equal(s.calls.filter(c => c.name === 'saveApprovalPolicySteps').length, 0);
+  assert.equal(s.calls.filter(c => c.name === 'saveApprovalPolicySteps').length, 1);
   assert.equal(s.editor.approvalLoading.value, false);
 });
 test('a successful approval read cannot seed a save after its context epoch changes', async () => {
@@ -124,37 +154,134 @@ test('stable save intent still executes the normal approval writes', async () =>
   assert.equal(await s.editor.saveApprovalConfig(intent), true);
   assert.deepEqual(
     s.calls.filter(c => c.name.startsWith('saveApprovalPolicy')).map(c => c.name),
-    ['saveApprovalPolicyConfig', 'saveApprovalPolicySteps'],
+    ['saveApprovalPolicySteps'],
   );
+  const saved = s.calls.find(c => c.name === 'saveApprovalPolicySteps');
+  assert.equal(saved.params.approval_required, true);
+  assert.equal(saved.params.mode, 'single');
+  assert.equal(saved.params.steps.length, 1);
 });
 for (const viewType of ['list-search', 'analysis']) {
-  test(`opening ${viewType} during the first approval write still completes the original save`, async () => {
-    let releaseConfig;
+  test(`opening ${viewType} during atomic approval save still completes the original save`, async () => {
+    let releaseSave;
     const s = setup({
-      saveApprovalPolicyConfig: (params) => {
-        s.calls.push({ name: 'saveApprovalPolicyConfig', params });
+      saveApprovalPolicySteps: (params) => {
+        s.calls.push({ name: 'saveApprovalPolicySteps', params });
         return new Promise((resolve) => {
-          releaseConfig = () => resolve(s.payload(params.model));
+          releaseSave = () => resolve(s.payload(params.model));
         });
       },
     });
     await s.editor.loadApprovalConfig();
     s.editor.enableApprovalWithDefaultStep();
     const pending = s.editor.saveApprovalConfig();
-    for (let index = 0; index < 6 && !releaseConfig; index += 1) await Promise.resolve();
-    assert.ok(releaseConfig);
+    for (let index = 0; index < 6 && !releaseSave; index += 1) await Promise.resolve();
+    assert.ok(releaseSave);
     s.editorIntentOwner.begin('editor-open', { viewType });
     s.editor.approvalPanelOpen.value = false;
-    releaseConfig();
+    releaseSave();
     assert.equal(await pending, true);
     assert.deepEqual(
       s.calls.filter(c => c.name.startsWith('saveApprovalPolicy')).map(c => c.name),
-      ['saveApprovalPolicyConfig', 'saveApprovalPolicySteps'],
+      ['saveApprovalPolicySteps'],
     );
     assert.equal(s.editor.approvalPanelOpen.value, false);
     assert.equal(s.messages.length, 0);
   });
 }
+
+function approvalPayloadWithStep(model, { approvalRequired = false, mode = 'none', name = '草稿步骤' } = {}) {
+  return {
+    model,
+    amount_condition: {
+      supported: false, field: '', label: '', reason_code: 'amount_field_not_declared',
+      message: '该单据不支持金额条件。',
+    },
+    policy: {
+      id: 31, target_model: model, target_model_label: '子单据',
+      approval_required: approvalRequired, mode,
+      manager_scope_key: '', steps: [{
+        id: 41, name, approval_scope_key: 'executive', approval_scope_label: '管理层',
+        sequence: 10, active: true, amount_min: false, amount_max: false,
+        condition_note: '', note: '',
+      }],
+    },
+    scope_options: [{ value: 'executive', label: '管理层' }],
+    runtime_approval_required: approvalRequired,
+  };
+}
+
+test('disabled draft keeps its steps in the same explicit save', async () => {
+  const s = setup({
+    loadApprovalPolicyConfig: async ({ model }) => approvalPayloadWithStep(model),
+  });
+  await s.editor.loadApprovalConfig();
+  s.editor.approvalSteps.value[0].name = '更新后的草稿步骤';
+  assert.equal(await s.editor.saveApprovalConfig(), true);
+  const saved = s.calls.find(c => c.name === 'saveApprovalPolicySteps');
+  assert.equal(saved.params.approval_required, false);
+  assert.equal(saved.params.mode, 'none');
+  assert.equal(saved.params.steps.length, 1);
+  assert.equal(saved.params.steps[0].name, '更新后的草稿步骤');
+});
+
+test('explicit disable sends rule and retained steps in one request', async () => {
+  const s = setup({
+    loadApprovalPolicyConfig: async ({ model }) => approvalPayloadWithStep(model, {
+      approvalRequired: true,
+      mode: 'linear',
+      name: '启用步骤',
+    }),
+  });
+  await s.editor.loadApprovalConfig();
+  s.editor.updateApprovalFormField('approval_required', false);
+  assert.equal(await s.editor.saveApprovalConfig(), true);
+  const savedCalls = s.calls.filter(c => c.name.startsWith('saveApprovalPolicy'));
+  assert.deepEqual(savedCalls.map(c => c.name), ['saveApprovalPolicySteps']);
+  assert.equal(savedCalls[0].params.approval_required, false);
+  assert.equal(savedCalls[0].params.mode, 'none');
+  assert.equal(savedCalls[0].params.steps.length, 1);
+  assert.equal(savedCalls[0].params.steps[0].name, '启用步骤');
+});
+
+test('blocking server diagnostic prevents the atomic write', async () => {
+  const s = setup({
+    diagnoseApprovalPolicyConfig: async (params) => {
+      s.calls.push({ name: 'diagnoseApprovalPolicyConfig', params });
+      return {
+        ...s.payload(params.model),
+        diagnostics: {
+          overall_status: 'blocked',
+          approval_required: true,
+          mode: 'single',
+          counts: { errors: 1, warnings: 0, notices: 0, blocking: 1 },
+          issues: [{
+            code: 'APPROVAL_SCOPE_NO_EFFECTIVE_REVIEWERS',
+            severity: 'error',
+            message: '审批岗位「管理层」在当前公司没有有效审批人员。',
+            step_id: 0,
+            step_index: 1,
+            step_name: '审批步骤1',
+            scope_key: 'executive',
+            blocking: true,
+            remediation: { kind: 'open_approval_scope', scope_key: 'executive' },
+          }],
+          scope_facts: [],
+          coverage: [],
+          in_flight: { review_count: 0, preserved_count: 0, records: [] },
+        },
+      };
+    },
+  });
+  await s.editor.loadApprovalConfig();
+  s.editor.enableApprovalWithDefaultStep();
+  assert.equal(await s.editor.saveApprovalConfig(), false);
+  assert.equal(s.calls.filter(c => c.name === 'saveApprovalPolicySteps').length, 0);
+  assert.match(s.error.value, /没有有效审批人员/);
+  assert.equal(s.editor.approvalDiagnosticIssues.value.length, 1);
+  assert.equal(s.editor.approvalDiagnosticIssues.value[0].blocking, true);
+  assert.match(s.editor.approvalDiagnosticSummaryText.value, /必须处理后才能启用/);
+});
 
 test('unsupported and missing amount capabilities hide inputs without deleting stored values', async () => {
   const s = setup();

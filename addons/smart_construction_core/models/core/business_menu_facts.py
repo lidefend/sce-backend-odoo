@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.smart_core.core.published_record_navigation import published_form_record_target
 
 
 class ScBusinessFactMixin(models.AbstractModel):
     _name = "sc.business.fact.mixin"
     _description = "业务事实通用字段"
     _order = "business_date desc, id desc"
+    _sc_scope_fact_type_changes = False
 
     name = fields.Char(string="名称", required=True, default="新建", tracking=True)
     document_no = fields.Char(string="业务编号", copy=False, readonly=True, index=True)
@@ -100,6 +102,18 @@ class ScBusinessFactMixin(models.AbstractModel):
             vals.setdefault("document_no", self._next_document_no(fact_type))
         return super().create(vals_list)
 
+    def write(self, vals):
+        if self._sc_scope_fact_type_changes and not self.env.su and "fact_type" in vals:
+            reclassified = self.filtered(lambda record: record.fact_type != vals["fact_type"])
+            if reclassified:
+                # Native write checks the source fact. The destination must
+                # also remain within the caller's native record rules.
+                with self.env.cr.savepoint():
+                    result = super().write(vals)
+                    reclassified.check_access_rule("write")
+                return result
+        return super().write(vals)
+
     def _next_document_no(self, fact_type):
         token = (fact_type or self._name).upper().replace(".", "_").replace("-", "_")
         return "%s-%s" % (token[:24], self.env["ir.sequence"].sudo().next_by_code("sc.business.fact") or "NEW")
@@ -164,6 +178,7 @@ class ScWorkbenchItem(models.Model):
     _name = "sc.workbench.item"
     _description = "工作台事项"
     _inherit = ["sc.business.fact.mixin", "mail.thread", "mail.activity.mixin"]
+    _sc_readonly_navigation_button_methods = {"action_open_source"}
 
     def _selection_fact_type(self):
         return [("my_todo", "我的待办"), ("my_approval", "我的审批"), ("recent_visit", "最近访问")]
@@ -187,3 +202,59 @@ class ScWorkbenchItem(models.Model):
 
     def _business_specific_fields(self):
         return ["source_model", "source_res_id", "priority", "todo_deadline"]
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("done", "cancel")
+
+    def _completed_items(self):
+        return self.filtered(lambda item: item.state == "done")
+
+    def check_access_rule(self, operation):
+        super().check_access_rule(operation)
+        if operation == "write" and self._completed_items():
+            raise AccessError(_("已完成的工作台事项不能修改。"))
+
+    def _filter_access_rules(self, operation):
+        records = super()._filter_access_rules(operation)
+        return records - records._completed_items() if operation == "write" else records
+
+    def write(self, vals):
+        if vals:
+            self.check_access_rights("write")
+            self.check_access_rule("write")
+        if "state" in vals:
+            target = vals["state"]
+            for current in set(self.mapped("state")):
+                if (
+                    (current == "draft" and target in ("in_progress", "done", "cancel"))
+                    or (current == "in_progress" and target in ("draft", "done", "cancel"))
+                    or (current == "cancel" and target == "draft")
+                ):
+                    continue
+                raise UserError(_("工作台事项当前状态不允许此操作。"))
+        if vals.keys() - {"state"} and any(not item._sc_can_save_form() for item in self):
+            raise UserError(_("已取消的工作台事项须重置为草稿后才能修改内容。"))
+        return super().write(vals)
+
+    def action_open_source(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        if not self.source_model or self.source_res_id <= 0 or self.source_model not in self.env:
+            raise UserError(_("待办事项没有可打开的来源单据。"))
+        source = self.env[self.source_model].search([("id", "=", self.source_res_id)], limit=1)
+        if not source:
+            raise UserError(_("来源单据不可读取。"))
+        target = published_form_record_target(source)
+        if not target:
+            raise AccessError(_("当前角色没有可以打开来源单据的发布入口。"))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("来源单据"),
+            "res_model": source._name,
+            "res_id": source.id,
+            "view_mode": "form",
+            "target": "current",
+            "entry_target": target,
+        }

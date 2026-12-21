@@ -51,7 +51,7 @@ def load_methods():
     helper = types.ModuleType('payment_approval_probe.state_guard')
     helper.raise_guard = guard
     sys.modules[helper.__name__] = helper
-    namespace = {'_': lambda x: x, 'UserError': ValueError, 'AccessError': PermissionError,
+    namespace = {'_': lambda x: x, 'UserError': ValueError, 'AccessError': PermissionError, 'ValidationError': ValueError,
                  'raise_guard': guard, '_AUTOMATIC_APPROVAL_TOKEN': object(),
                  '__package__': package.__name__}
     state_class = next(n for n in ast.parse(STATE.read_text()).body if isinstance(n, ast.ClassDef))
@@ -59,7 +59,7 @@ def load_methods():
     names = {'_route_submitted_approval', '_complete_payment_approval',
              '_check_approval_state_transition', 'action_approval_decision',
              'action_approve', 'action_set_approved', 'action_on_tier_approved',
-             'action_approval_reject', 'action_on_tier_rejected'}
+             'action_approval_reject', 'action_on_tier_rejected', 'action_cancel'}
     tree = ast.parse(MODEL.read_text())
     methods = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in names]
     assert len(methods) == len(names)
@@ -117,6 +117,11 @@ class Record:
         if key in self.__dict__.get("data", {}):
             return self.__dict__["data"][key]
         raise AttributeError(key)
+
+    def _assert_current_review_configuration(self):
+        # Reviewer eligibility has its own focused checks. State-machine
+        # probes only need to satisfy the shared decision method's call contract.
+        return self.review_ids
 
     def __iter__(self):
         yield self
@@ -831,7 +836,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         path = ROOT / 'addons/smart_core/core/workflow_contract_injection.py'
         method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'inject_workflow_contract')
         ns = {
-            '_logger': types.SimpleNamespace(exception=lambda *args, **kwargs: None),
+            'FormConfigurationError': ValueError,
             '_text': lambda value: str(value or '').strip(),
         }
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
@@ -1480,14 +1485,24 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertEqual(checks, ['draft', 'draft'])
 
     def test_unmapped_approval_amount_constraints_are_not_ignored(self):
-        method = next(n for n in ast.walk(ast.parse(POLICY.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_tier_definition_domain')
-        namespace = {'ValidationError': ValueError, '_': lambda text: text}
+        methods = [
+            n for n in ast.walk(ast.parse(POLICY.read_text()))
+            if isinstance(n, ast.FunctionDef)
+            and n.name in {'_tier_definition_domain', '_tier_definition_domain_values'}
+        ]
+        namespace = {
+            'ValidationError': ValueError,
+            '_': lambda text: text,
+            'api': types.SimpleNamespace(model=lambda method: method),
+        }
         authority = next(n for n in ast.walk(ast.parse(POLICY.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_amount_condition_authority')
         authority.decorator_list = []
         namespace.update({'ValidationError': ValueError, '_': lambda text: text})
-        exec(compile(ast.Module(body=[authority, method], type_ignores=[]), str(POLICY), 'exec'), namespace)
+        exec(compile(ast.Module(body=[authority, *methods], type_ignores=[]), str(POLICY), 'exec'), namespace)
         policy = types.SimpleNamespace(target_model='project.project', env={})
         policy._amount_condition_authority = lambda model: namespace['_amount_condition_authority'](policy, model)
+        policy._tier_definition_domain_values = lambda model, amount_min, amount_max: namespace['_tier_definition_domain_values'](
+            policy, model, amount_min, amount_max)
         for lower, upper in [(100, 0), (0, 100)]:
             with self.assertRaisesRegex(ValueError, '金额字段'):
                 namespace['_tier_definition_domain'](policy, types.SimpleNamespace(amount_min=lower, amount_max=upper))
@@ -2712,6 +2727,8 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             def _canonical_payment_paid_amount_map(self): return paid_map
             def _ambiguous_posted_payment_request_ids(self): return ambiguous
         class Settlements(list):
+            env = types.SimpleNamespace(su=True)
+
             def sudo(self): return self
             def with_context(self, **values): return self
             def mapped(self, name): return Requests(row for record in self for row in record.payment_request_ids)
@@ -2821,6 +2838,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             rec = self._purchase_request_record(state='confirmed')
             rec.payment_request_id = request
             rec.payment_request_ids = []
+            rec.env = types.SimpleNamespace(su=True, context={})
             rec.sudo = lambda: rec
             rec._lock_payment_basis = lambda: None
             rec._check_business_anchor = lambda: None
@@ -3778,14 +3796,20 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             self.assertEqual((record.deduction_amount, record.deduction_tax_amount), (50, 6))
 
     def test_tax_threshold_domain_uses_prepared_deduction_amount(self):
-        method = next(n for n in ast.walk(ast.parse(POLICY.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_tier_definition_domain')
-        namespace = {}
+        methods = [
+            n for n in ast.walk(ast.parse(POLICY.read_text()))
+            if isinstance(n, ast.FunctionDef)
+            and n.name in {'_tier_definition_domain', '_tier_definition_domain_values'}
+        ]
+        namespace = {'api': types.SimpleNamespace(model=lambda method: method)}
         authority = next(n for n in ast.walk(ast.parse(POLICY.read_text())) if isinstance(n, ast.FunctionDef) and n.name == '_amount_condition_authority')
         authority.decorator_list = []
         namespace.update({'ValidationError': ValueError, '_': lambda text: text})
-        exec(compile(ast.Module(body=[authority, method], type_ignores=[]), str(POLICY), 'exec'), namespace)
+        exec(compile(ast.Module(body=[authority, *methods], type_ignores=[]), str(POLICY), 'exec'), namespace)
         policy = types.SimpleNamespace(target_model='sc.tax.deduction.registration', env={'sc.tax.deduction.registration': types.SimpleNamespace(fields_get=lambda names: {'deduction_amount': {'string': '抵扣金额'}})})
         policy._amount_condition_authority = lambda model: namespace['_amount_condition_authority'](policy, model)
+        policy._tier_definition_domain_values = lambda model, amount_min, amount_max: namespace['_tier_definition_domain_values'](
+            policy, model, amount_min, amount_max)
         domain = namespace['_tier_definition_domain'](
             policy,
             types.SimpleNamespace(amount_min=50, amount_max=150))
@@ -3819,25 +3843,67 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         namespace = {}
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(POLICY), 'exec'), namespace)
         updates = []
-        definition = types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(write=lambda values: updates.append(values)))
-        disabled = types.SimpleNamespace(active=False, approve_group_id=True, tier_definition_id=definition)
-        class Synced:
+
+        class Records(list):
+            @property
+            def ids(self):
+                return [record.id for record in self]
+            def filtered(self, predicate):
+                return Records(record for record in self if predicate(record))
+            def __sub__(self, other):
+                other_ids = set(getattr(other, 'ids', other))
+                return Records(record for record in self if record.id not in other_ids)
             def __ior__(self, other):
+                additions = other if isinstance(other, list) else [other]
+                self.extend(item for item in additions if item not in self)
                 return self
+
+        class Definition:
+            id = 1
+            active = True
+            def write(self, values):
+                self.active = values.get('active', self.active)
+                updates.append(values)
+                return True
+
+        class Disabled:
+            id = 2
+            active = False
+            approve_group_id = True
+            tier_definition_id = Definition()
+            def with_context(self, **values):
+                return self
+            def write(self, values):
+                self.tier_definition_id = values.get('tier_definition_id', self.tier_definition_id)
+                return True
+
+        disabled = Disabled()
+        class StepModel:
+            def sudo(self): return self
+            def with_context(self, **values): return self
+            def search(self, domain, order=None): return Records([disabled])
+        class TierDefinitionModel:
+            def sudo(self): return self
+            def browse(self, ids=None): return Records()
+        class Env(dict):
+            su = True
+            context = {}
         class Policy:
+            id = 7
             runtime_state = 'tier_validation'
             def __init__(self):
                 self.context = {}
-                self.env = {'tier.definition': types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(browse=lambda: Synced()))}
+                self.env = Env({
+                    'tier.definition': TierDefinitionModel(),
+                    'sc.approval.step': StepModel(),
+                })
             def sudo(self): return self
             def with_context(self, **values):
                 self.context.update(values)
                 return self
             def __iter__(self): return iter([self])
-            @property
-            def step_ids(self): return [disabled] if self.context.get('active_test') is False else []
             def _tier_sync_supported(self): return True
-            def _tier_definition_vals(self, step): return {'active': step.active}
+            def _coalesced_tier_step_runs(self, steps): return []
             def mapped(self, name): return ['test.document']
             def _sync_tier_server_action_groups(self, models): pass
         namespace['sync_tier_definitions'](Policy())
@@ -3948,6 +4014,28 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         spec = next(row for row in ast.literal_eval(value) if row['key'] == 'approve')
         self.assertEqual(spec['method'], 'action_approval_decision')
         self.assertEqual(spec['allowed_states'], {'submit', 'approve'})
+
+    def test_native_cancellation_remains_a_form_action(self):
+        view = ROOT / 'addons/smart_construction_core/views/core/payment_request_views.xml'
+        button = ET.parse(view).find(".//record[@id='view_payment_request_form']//header/button[@name='action_cancel']")
+        self.assertEqual(button.get('type'), 'object')
+        rec = self.record(state='draft')
+        rec.id = 9
+        ledger = types.SimpleNamespace(search_count=lambda _: 0)
+
+        class CancellationEnv(Env):
+            def __getitem__(self, name):
+                if name in {'payment.ledger', 'sc.treasury.ledger'}:
+                    return types.SimpleNamespace(sudo=lambda: ledger)
+                return super().__getitem__(name)
+
+        rec.env = CancellationEnv(
+            context={}, company=rec.company_id, policy=rec.policy,
+            user=types.SimpleNamespace(has_group=lambda group: group == button.get('groups')),
+        )
+        rec.action_cancel()
+        self.assertEqual(rec.state, 'cancel')
+        self.assertEqual(rec.audits[-1][0], 'payment_cancelled')
 
     def test_completion_preserves_business_amount_guards(self):
         rec = self.record(reviews=['tier'], status='validated')
@@ -4072,6 +4160,7 @@ class PlanReportStateMachineTests(unittest.TestCase):
         token, calls = object(), []
         ns = {'UserError': ValueError, 'ValidationError': ValueError, '_': lambda text: text,
               '_DOCUMENT_STATE_TOKEN': token, 'fields': types.SimpleNamespace(Date=types.SimpleNamespace(context_today=lambda rec: '2026-10-01')),
+              'raise_guard': guard,
               'super': lambda: types.SimpleNamespace(create=lambda vals: calls.append(vals) or True, write=lambda vals: calls.append(vals) or True)}
         exec(compile(ast.Module(body=methods, type_ignores=[]), str(path), 'exec'), ns)
         return ns, token, calls
@@ -4109,6 +4198,7 @@ class PlanReportStateMachineTests(unittest.TestCase):
         ns, _, _ = self.methods()
         class Rows(list): pass
         class Report:
+            display_name = 'plan report'
             state = 'draft'
             def _check_plan_anchor(self): pass
             def _write_document_state(self, vals): self.__dict__.update(vals)

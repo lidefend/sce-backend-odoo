@@ -4,6 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from typing import Callable
 
 
 def _install_module(name):
@@ -1414,7 +1415,7 @@ class TestRoleScopedFormBoundary(unittest.TestCase):
         nodes = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in names]
         for node in nodes:
             node.decorator_list = []
-        namespace = {"Any": object, "STALE_TRANSITION_FIELD_PREFIXES": (), "ValidationError": ValueError,
+        namespace = {"Any": object, "Callable": Callable, "STALE_TRANSITION_FIELD_PREFIXES": (), "ValidationError": ValueError,
                      "role_form_structure_violations": self.authority.role_form_structure_violations,
                      "assert_role_form_permissions_only": self.authority.assert_role_form_permissions_only,
                      "assert_configuration_field_usage": __import__("odoo.addons.smart_core.core.field_presentation_usage", fromlist=["assert_configuration_field_usage"]).assert_configuration_field_usage,
