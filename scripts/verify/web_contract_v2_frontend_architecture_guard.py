@@ -334,13 +334,9 @@ FORBIDDEN_FORM_LOCAL_SELECTOR_TOKENS: tuple[str, ...] = (
     "function v2SourceContextFromStore",
 )
 
-# The workflow contract must still be resolved from the Contract V2 store and
-# consumed by the record form. The 2026-10-13 batch retired the frontend
-# warning/evidence body surface: executable availability is joined into Contract
-# V2 action authority, so the presentation layer must not recompute it.
+# Workflow presentation follows the native action and status authority.
+# The frontend must not reintroduce record-level workflow adjudication.
 REQUIRED_WORKFLOW_CONTRACT_PROJECTION_TOKENS: tuple[tuple[str, str], ...] = (
-    ("app/contracts/v2/store.ts", "resolveContractV2WorkflowContract"),
-    ("pages/ContractFormPage.vue", "resolveWorkflowContractFromStore(v2ContractStore.value)"),
     ("app/presentation/contractFormPresenter.ts", "const explicitAuthority = identityUnique"),
     ("pages/contractForm/contractActionPresentation.ts", "row.entitlementEvaluated !== true"),
     ("pages/contractForm/contractActionPresentation.ts", "resolveContractActionForNativeOccurrence"),
@@ -349,6 +345,9 @@ REQUIRED_WORKFLOW_CONTRACT_PROJECTION_TOKENS: tuple[tuple[str, str], ...] = (
 )
 
 FORBIDDEN_WORKFLOW_EVIDENCE_RECOMPUTE_TOKENS: tuple[tuple[str, str], ...] = (
+    ("app/contracts/v2/store.ts", "resolveContractV2WorkflowContract"),
+    ("pages/ContractFormPage.vue", "resolveWorkflowContractFromStore"),
+    ("app/presentation/contractFormPresenter.ts", "resolveWorkflowActionAvailability"),
     ("pages/contractForm/useRecordActionPresentation.ts", "workflowEvidenceGateRows"),
     ("pages/contractForm/useRecordActionPresentation.ts", "normalizeWorkflowEvidenceGateRows("),
     ("pages/ContractFormPage.vue", "workflowEvidenceGateRows"),

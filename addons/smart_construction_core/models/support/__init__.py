@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from . import approval_reviewer_guard
 from . import base_dictionary
 from . import delete_guard_mixin
 from . import project_dictionary
@@ -11,7 +12,6 @@ from . import ir_module
 from . import quota_spec
 from . import contract_center
 from . import contract_professional
-from . import approval_reviewer_guard
 from . import document_center
 from . import audit_log
 from . import system_default_mixin

@@ -2677,7 +2677,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         for field in ('project_id', 'supplier_id'):
             self.assertFalse(eval(native_form_field(
                 path, 'view_sc_material_rental_settlement_form', field
-            ).attrib.get('readonly', 'False'), {'__builtins__': {}}, {'sc_approval_form_editable': True}))
+            ).attrib.get('readonly', 'False'), {'__builtins__': {}}, {'sc_approval_form_editable': True, 'parent': types.SimpleNamespace(sc_approval_form_editable=True)}))
         self.assertEqual(native_form_field(
             path, 'view_sc_material_rental_settlement_form', 'state'
         ).attrib.get('widget'), 'statusbar')
@@ -2695,7 +2695,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                      'deposit_deduction', 'attachment_ids', 'note', 'owner_id'):
             self.assertFalse(eval(native_form_field(
                 path, 'view_sc_material_rental_order_form', name
-            ).attrib.get('readonly', 'False'), {'__builtins__': {}}, {'sc_approval_form_editable': True}))
+            ).attrib.get('readonly', 'False'), {'__builtins__': {}}, {'sc_approval_form_editable': True, 'parent': types.SimpleNamespace(sc_approval_form_editable=True)}))
         self.assertEqual(native_form_field(
             path, 'view_sc_material_rental_order_form', 'state'
         ).attrib.get('widget'), 'statusbar')

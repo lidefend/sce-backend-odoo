@@ -297,12 +297,11 @@
                 <field name="reject_reason" invisible="not reject_reason" readonly="1"/>
                 <button name="validate_tier" type="object" string="审批通过" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                 <button name="reject_tier" type="object" string="审批驳回" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
-                <button name="action_sc_start" options="{'action_guidance': {'field': 'start_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="启动项目" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" invisible="lifecycle_state != 'draft' or sc_approval_state != 'approved'"/>
-            <field name="can_submit_initiation" invisible="1"/>
-                    <button name="action_sc_submit" type="object" string="提交立项" class="btn-primary"
+                <button name="action_sc_start" type="object" string="启动项目" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" invisible="lifecycle_state != 'draft' or sc_approval_state != 'approved'"/>
+            <button name="action_sc_submit" type="object" string="提交立项" class="btn-primary"
                     groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager"
-                    invisible="not can_submit_initiation or lifecycle_state != 'draft' or sc_approval_state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
-            <button name="action_sc_pause" options="{'action_guidance': {'field': 'pause_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="暂停项目"
+                    invisible="lifecycle_state != 'draft' or sc_approval_state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
+            <button name="action_sc_pause" type="object" string="暂停项目"
                     groups="smart_construction_core.group_sc_cap_project_manager"
                     invisible="lifecycle_state not in ('draft', 'in_progress') or (lifecycle_state == 'draft' and sc_approval_state != 'approved')"/>
             <button name="action_sc_resume" type="object" string="恢复项目" class="btn-primary"
@@ -314,10 +313,10 @@
             <button name="action_sc_begin_closing" type="object" string="进入结算"
                     groups="smart_construction_core.group_sc_cap_project_manager"
                     invisible="lifecycle_state not in ['in_progress', 'done']"/>
-            <button name="action_sc_start_warranty" options="{'action_guidance': {'field': 'warranty_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="进入保修期"
+            <button name="action_sc_start_warranty" type="object" string="进入保修期"
                     groups="smart_construction_core.group_sc_cap_project_manager"
                     invisible="lifecycle_state not in ['done', 'closing']"/>
-            <button name="action_sc_close" options="{'action_guidance': {'field': 'close_action_guidance', 'profiles': ['edit', 'readonly'], 'trigger': 'invoke'}}" type="object" string="关闭项目" confirm="关闭后不可恢复，确定继续吗？"
+            <button name="action_sc_close" type="object" string="关闭项目" confirm="关闭后不可恢复，确定继续吗？"
                     groups="smart_construction_core.group_sc_cap_project_manager"
                     invisible="lifecycle_state == 'closed'"/>
             <field name="lifecycle_state" widget="statusbar" readonly="1"

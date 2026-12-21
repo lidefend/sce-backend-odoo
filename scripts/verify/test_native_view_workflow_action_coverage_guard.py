@@ -668,7 +668,7 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         tree = ET.parse(INDUSTRY / "views/support/task_sc_state_views.xml")
         header = tree.find(".//xpath[@expr='//header']")
         buttons = header.findall("button")
-        statusbar, = [node for node in header.findall("field") if node.get("widget") == "statusbar"]
+        statusbar, = tree.findall(".//field[@name='sc_state'][@widget='statusbar']")
         self.assertEqual(statusbar.get("name"), "sc_state")
         for state, expected in (("draft", "action_prepare_task"), ("ready", "action_start_task"),
                                 ("in_progress", "action_mark_done"), ("done", None), ("cancelled", None)):
