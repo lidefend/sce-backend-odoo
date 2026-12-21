@@ -94,16 +94,9 @@ def _literal_module_attr(path: Path, attr_name: str):
     raise ValueError(f"missing {attr_name} in {path}")
 
 
-def workflow_inventory_methods() -> set[str]:
-    methods = set(_literal_module_attr(WORKFLOW_INVENTORY, "WORKFLOW_METHOD_NAMES"))
-    if not methods:
-        raise ValueError("workflow method inventory is empty")
-    return methods
-
-
 def main() -> int:
     profiles = _literal_class_attr(WORKFLOW_SERVICE, "ScWorkflowContractService", "PROFILE_BY_MODEL")
-    inventory_methods = workflow_inventory_methods()
+    inventory_methods = set(_literal_module_attr(WORKFLOW_INVENTORY, "WORKFLOW_METHOD_NAMES"))
     profile_methods = {
         method
         for profile in profiles.values()

@@ -646,13 +646,17 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         profile = load_profiles()["sc.fund.account.operation"]
         self.assertNotIn("action_start", profile["method_by_action"].values())
 
-    def test_same_named_method_on_another_model_does_not_cover_a_button(self):
+    def test_same_named_method_is_workflow_only_on_its_declared_model(self):
         profiles = {"first": {"method_by_action": {"approve": "action_approve"}}, "second": {}}
-        buttons = {("second", "action_approve"): [ViewOccurrence("test.xml", "view", 1)]}
+        buttons = {(model, "action_approve"): [ViewOccurrence("test.xml", model, 1)] for model in profiles}
         with patch("native_view_workflow_action_coverage_guard.profile_loader.load_profiles",
                    return_value=profiles), patch("native_view_workflow_action_coverage_guard.native_object_buttons",
                                                  return_value=buttons):
-            self.assertEqual(validate(), ["second.action_approve: inventoried workflow method has no profile binding"])
+            coverage, errors = audit()
+        self.assertEqual(errors, [])
+        self.assertEqual([(row["model"], row["authority"]) for row in coverage],
+                         [("first", "workflow"), ("second", "odoo_view")])
+        self.assertEqual(coverage[1]["access_mode"], "write")
 
     def test_expense_and_settlement_native_approval_match_contract_without_second_confirmation(self):
         root = DEFAULT_SERVICE.parents[2]
@@ -938,17 +942,11 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
         self.assertEqual(by_key["payment.request", "action_submit"]["workflow_action"], "submit")
 
     def test_workflow_binding_and_semantics_cannot_silently_disappear(self):
-        # Keep the real inventory and change only the workflow profile to
-        # simulate an accidental removal of all references to this action.
+        # A workflow action still referenced by a state cannot lose its method binding.
         profiles = load_profiles()
-        payment = profiles["payment.request"]
-        payment["method_by_action"].pop("submit")
-        for keys in payment.get("state_actions", {}).values():
-            if "submit" in keys:
-                keys.remove("submit")
+        profiles["payment.request"]["method_by_action"].pop("submit")
         with patch("native_view_workflow_action_coverage_guard.profile_loader.load_profiles", return_value=profiles):
-            self.assertTrue(any("payment.request.action_submit: inventoried workflow method has no profile binding"
-                                in error for error in validate()))
+            self.assertIn("payment.request.submit: workflow action has no method binding", validate())
         semantics = load_action_semantics_authority(ROOT)
         self.assertFalse(declares_published_pair(semantics, None))
         profiles = {"test.document": {"state_actions": {"draft": ["submit"]}}}

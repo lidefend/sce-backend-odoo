@@ -31,10 +31,8 @@
     "config/contract/native_view_undeclared_actions.v1.json",
     "docs/ops/iterations/native_action_authority_01.md",
     "scripts/verify/native_view_workflow_action_coverage_guard.py",
-    "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-    "scripts/verify/workflow_inventory_profile_method_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -92,11 +90,9 @@
         "addons/smart_construction_core/services/native_business_action_contract.py",
         "addons/smart_core/core/native_action_permission.py",
         "addons/smart_core/models/workflow_contract.py",
-        "scripts/audit/workflow_state_inventory.py",
         "scripts/verify/native_view_workflow_action_coverage_guard.py",
         "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
-        "scripts/verify/workflow_action_semantics_completeness_guard.py",
-        "scripts/verify/workflow_inventory_profile_method_guard.py"
+        "scripts/verify/workflow_action_semantics_completeness_guard.py"
       ]
     },
     "product": {
@@ -126,14 +122,6 @@
       "inputs": [
         "addons/smart_core/core/native_action_permission.py",
         "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
-      ]
-    },
-    "incremental_selection": {
-      "target": "verify.frontend.dev.incremental.unit",
-      "kind": "offline",
-      "inputs": [
-        "scripts/verify/test_frontend_dev_incremental.py",
-        "config/ci/path_ownership_v1.json"
       ]
     }
   },

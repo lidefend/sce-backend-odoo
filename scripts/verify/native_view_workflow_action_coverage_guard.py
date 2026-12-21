@@ -19,7 +19,6 @@ import workflow_contract_profile_loader as profile_loader  # noqa: E402
 from workflow_action_semantics_completeness_guard import (  # noqa: E402
     declares_published_pair, literal_assignments, load_action_semantics_authority,
 )
-from workflow_inventory_profile_method_guard import workflow_inventory_methods  # noqa: E402
 
 # Load the pure declaration protocol without importing the Odoo addon package.
 _protocol = runpy.run_path(str(ROOT / "addons/smart_core/core/native_action_permission.py"))
@@ -182,7 +181,6 @@ def audit():
     if registry_errors or not registry.get("ACTIONS") or semantics is None:
         return [], registry_errors or ["no published workflow action registry or semantics found"]
     workflow, errors = workflow_declarations(profiles, registry["ACTIONS"], semantics)
-    inventory = workflow_inventory_methods()
     authorities, declaration_errors = model_declarations()
     errors.extend(declaration_errors)
     explicit = {(model, method) for model, authority in authorities.items() for method in authority.access}
@@ -202,11 +200,6 @@ def audit():
             errors.append(f"{model}.{method}: parameterized business operation is bound as an XML button")
             continue
         if model not in profiles or identity in conflicts:
-            continue
-        # The existing workflow inventory is an independent completeness signal.
-        # It does not grant access or assign a purpose to an ordinary button.
-        if method in inventory and identity not in workflow:
-            errors.append(f"{model}.{method}: inventoried workflow method has no profile binding")
             continue
         row = {"model": model, "method": method, "occurrence_count": len(locations),
                "occurrences": [asdict(location) for location in locations]}

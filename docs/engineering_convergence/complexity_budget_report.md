@@ -186,7 +186,7 @@ Generated from repository source files. This report is informational during the 
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
-| 1130 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
+| 1128 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
 | 1127 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1121 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |

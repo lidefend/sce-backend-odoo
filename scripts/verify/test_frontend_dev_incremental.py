@@ -3045,7 +3045,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         self.assertEqual(
             select_targets(["scripts/audit/workflow_state_inventory.py"]),
-            ["verify.native_view.workflow_action_coverage", "verify.workflow_action_semantics.guard"],
+            ["verify.workflow_action_semantics.guard"],
         )
 
     def test_fidelity_target_selects_actual_inputs_without_historical_handler_hashes(self):
