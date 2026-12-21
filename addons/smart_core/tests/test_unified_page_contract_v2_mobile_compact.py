@@ -1794,7 +1794,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                    "required_params": ["reason"], "presentation": {"reason_input": reason_input}}
         for rows in ((native, runtime), (runtime, native), (runtime, runtime)):
             with self.subTest(rows=rows):
-                contract = {"actionContract": {"actionRuleList": deepcopy(list(rows))}}
+                contract = {"actionContract": {"actionRuleList": deepcopy(list(rows))}, "statusContract": {}}
                 assembler._merge_action_rules_by_backend_identity(contract)
                 merged, = contract["actionContract"]["actionRuleList"]
                 self.assertEqual(merged["required_params"], ["reason"])
