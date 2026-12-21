@@ -115,9 +115,9 @@ class PlatformOpsController(http.Controller):
                     registration = Registration.sudo().search(
                         [("db_name", "=", namespace.database_name)], limit=1
                     )
-                tenant_key = registration.tenant_key if registration else None
+                tenant_key = namespace.tenant_key or None
                 company = None
-                if CompanyRegistration is not None and tenant_key:
+                if CompanyRegistration is not None and registration and registration.tenant_key == tenant_key:
                     company_registration = CompanyRegistration.sudo().search(
                         [("tenant_key", "=", tenant_key), ("active", "=", True)], limit=1
                     )
@@ -155,6 +155,7 @@ class PlatformOpsController(http.Controller):
                     "alias": alias,
                     "path_prefix": ("/t/%s" % alias) if alias else None,
                     "tenant_key": tenant_key,
+                    "data_purpose": namespace.tenant_data_purpose or None,
                     "company_id": company.id if company is not None else None,
                     "company_name": company.name if company is not None else None,
                     "billing_bound": bool(company is not None),

@@ -64,10 +64,30 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the synced candidate, refresh generated evidence, push the exact HEAD and verify required PR checks.",
+  "integration": {
+    "pull_request": 1316,
+    "candidate_head": "f67be1411d2f626c9d73ddb5dbba41e05672cfff",
+    "base_sha": "3c8b473239d3674add1ca668354c16f53423ec2e",
+    "merge_commit": "440b86b4ddaf47bd387a3adfd5b09e658a82b919",
+    "merged_at": "2026-12-21T07:32:39Z",
+    "tree_sha": "8f1e3ee465a8b98fa353c18ec90ecc9239eb8e35",
+    "required_checks": {
+      "public_guard": "success",
+      "frontend_release_gate": "success",
+      "professional_quality_gate": "success",
+      "merge_policy_gate": "success"
+    }
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1316 as 440b86b4ddaf47bd387a3adfd5b09e658a82b919; main and accepted candidate trees both equal 8f1e3ee465a8b98fa353c18ec90ecc9239eb8e35",
+    "deployment": "not_run",
+    "user_acceptance": "not_run; deployment and real-user acceptance require separate authorization."
+  },
+  "next_exact_step": "Completed on main 440b86b4ddaf47bd387a3adfd5b09e658a82b919. Do not resume this topic; deployment and real-user acceptance remain separate work.",
   "id": "LOCAL-TEST-NETWORK-POOL-01",
   "branch": "fix/local-test-network-pool",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/LOCAL-TEST-NETWORK-POOL-01.yaml",
   "record": "docs/ops/iterations/local_test_network_pool_01.md"
 }

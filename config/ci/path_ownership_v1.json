@@ -1060,12 +1060,14 @@
       "id": "platform_namespace_enrollment",
       "patterns": [
         "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/controllers/platform_ops_controller.py",
         "addons/smart_core/models/platform_database_registry.py",
         "addons/smart_core/models/platform_tenant_management.py",
         "addons/smart_core/security/ir.model.access.csv",
         "addons/smart_core/data/sc_platform_namespace_seed.xml",
         "scripts/ops/platform_namespace_register.py",
         "scripts/ops/test_platform_namespace_register.py",
+        "scripts/ops/platform_database_rehearsal.py",
         "scripts/ops/platform_database_rehearsal_runtime.py",
         "config/platform_database_rehearsal.json",
         "docker-compose.platform-database-rehearsal.yml"
@@ -1432,6 +1434,21 @@
       "tool_checks": [
         "verify.daily.runtime.database.duty",
         "verify.daily.runtime.namespace.route_entry.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "daily_runtime_entry_readback",
+      "patterns": [
+        "scripts/ops/daily_runtime_entry_verify.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.daily.runtime.entry"
       ],
       "local_targeted": true
     },

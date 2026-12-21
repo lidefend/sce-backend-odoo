@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "id": "TENANT-OPENING-CLOSEOUT-20261221",
+  "branch": "fix/tenant-opening-closeout-20261221",
+  "status": "verification_pending",
+  "baseline_sha": "440b86b4ddaf47bd387a3adfd5b09e658a82b919",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-TEST-NETWORK-POOL-01.yaml",
+    ".agent/runs/LOCAL-TEST-NETWORK-POOL-01/run.json",
+    ".agent/runs/TENANT-OPENING-CLOSEOUT-20261221/run.json",
+    ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
+    "docs/ops/iterations/tenant_opening_closeout_20261221.md",
+    "docs/ops/iterations/local_test_network_pool_01.md",
+    "addons/smart_core/models/platform_tenant_management.py",
+    "addons/smart_core/views/platform_company_access_views.xml",
+    "make/codex.mk",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/daily_runtime_namespace_route_entry.py",
+    "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+    "addons/smart_core/models/platform_namespace.py",
+    "scripts/ops/platform_namespace_register.py",
+    "scripts/ops/test_platform_namespace_register.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    "addons/smart_core/tests/test_platform_database_governance_orm.py",
+    "make/dev.mk",
+    "scripts/ops/platform_database_rehearsal.py",
+    "scripts/ops/platform_database_rehearsal_runtime.py",
+    "config/ci/path_ownership_v1.json",
+    "addons/smart_core/controllers/platform_ops_controller.py",
+    "addons/smart_core/models/platform_database_registry.py",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "config/nginx/templates/default.conf.template",
+    "scripts/ops/daily_runtime_entry_verify.py",
+    "scripts/release/production_route_manifest.py",
+    "scripts/release/test_production_route_manifest.py",
+    "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+    "scripts/ops/test_daily_runtime_duty_identity.py",
+    "scripts/verify/test_extension_runtime_context.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "addons/smart_construction_core/models/support/business_role.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "local checked-in verification targets"
+  },
+  "checks": {
+    "database_duty": {
+      "target": "verify.daily.runtime.database.duty",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "make/codex.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_duty_identity.py"
+      ]
+    },
+    "namespace_route": {
+      "target": "verify.daily.runtime.namespace.route_entry.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "make/codex.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "config/nginx/templates/default.conf.template",
+        "scripts/ops/daily_runtime_entry_verify.py",
+        "scripts/release/production_route_manifest.py",
+        "scripts/release/test_production_route_manifest.py"
+      ]
+    },
+    "namespace_identity": {
+      "target": "verify.daily.runtime.namespace.projection.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "make/codex.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+      ]
+    },
+    "customer_bootstrap": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "make/codex.mk",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py"
+      ]
+    },
+    "namespace_registration": {
+      "target": "verify.platform.namespace.register.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/models/platform_namespace.py",
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/ops/test_platform_namespace_register.py"
+      ]
+    },
+    "platform_rehearsal": {
+      "target": "verify.platform.database.rehearsal.unit",
+      "kind": "offline",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/ops/platform_database_rehearsal.py",
+        "scripts/ops/platform_database_rehearsal_runtime.py",
+        "scripts/verify/test_platform_database_rehearsal.py",
+        "config/ci/path_ownership_v1.json",
+        "addons/smart_core/controllers/platform_ops_controller.py",
+        "addons/smart_core/models/platform_database_registry.py",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+      ]
+    },
+    "extension_runtime_contract": {
+      "target": "verify.intent.execution_boundary.guard",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_extension_runtime_context.py"
+      ]
+    },
+    "main_full_release_evidence": {
+      "target": "verify.ci.main_full_release.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/product_fact_closure_evidence.py"
+      ]
+    }
+  },
+  "results": [
+    {
+      "check": "registered_offline_targets",
+      "status": "passed",
+      "test_count": 346,
+      "evidence": "make verify.daily.runtime.database.duty verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.projection.unit verify.daily.runtime.tenant.customer_bootstrap.unit verify.platform.namespace.register.unit"
+    },
+    {
+      "check": "product_fact_closure",
+      "status": "passed",
+      "test_count": 1,
+      "template_module": "smart_construction_scene",
+      "evidence": ".runtime/test-baseline/1797840403844469384/receipt.json"
+    },
+    {
+      "check": "generated_evidence",
+      "status": "passed",
+      "evidence": "make ci.delivery.freeze.prepare"
+    },
+    {
+      "check": "main_full_release_evidence",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": "make verify.ci.main_full_release.unit"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "target_count": 30,
+      "layers": [
+        "backend",
+        "governance"
+      ],
+      "evidence": ".runtime/frontend-dev-validation/executions/20261221T080424Z-3907170-414439327/receipt.json"
+    }
+  ],
+  "goal": ".agent/goals/TENANT-OPENING-CLOSEOUT-20261221.yaml",
+  "record": "docs/ops/iterations/tenant_opening_closeout_20261221.md",
+  "next_exact_step": "Commit and push the synced Draft candidate, verify its exact-head remote checks, and wait for independent review without merging."
+}
