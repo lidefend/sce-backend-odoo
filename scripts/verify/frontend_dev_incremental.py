@@ -3768,7 +3768,7 @@ RULES = (
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
     ), (
-        "verify.workflow_contract.backend",
+        "verify.native_view.workflow_action_coverage",
         "verify.payment.approval_state_machine.unit",
     )),
     Rule(("scripts/verify/test_payment_approval_state_machine.py",), (

@@ -246,6 +246,8 @@ class PathOwnershipRegistryTest(unittest.TestCase):
                 "daily_acceptance_contract_instance_config",
             "config/contract/page_contract_v1_retirement_manifest.json":
                 "contract_retirement_manifest_config",
+            "config/contract/workflow_state_phase_dead_entries.v1.json":
+                "native_view_workflow_action_coverage",
         }
         result = ownership.classify_paths(expected)
         self.assertEqual(result.assignments, expected)

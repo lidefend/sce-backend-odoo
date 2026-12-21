@@ -436,6 +436,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 '    name = fields.Char("New Name")\n'
                 '    children = fields.One2many("demo.child", "owner_id")\n'
                 '    state = fields.Selection([("draft", "Draft"), ("done", "Done")])\n'
+                '    guidance = fields.Json(compute="_compute_guidance", sc_ui_usage="interaction")\n'
             )
             scope = impact.native_model_field_scope(
                 [path], root=root, base=base, head='WORKTREE'
@@ -447,6 +448,10 @@ class ContractMechanismImpactTests(unittest.TestCase):
             }
             self.assertEqual({'string': 'New Name'}, fields['name'])
             self.assertEqual({'inverse_name': 'owner_id'}, fields['children'])
+            self.assertEqual(
+                {'compute': '_compute_guidance', 'sc_ui_usage': 'interaction'},
+                fields['guidance'],
+            )
             self.assertEqual(
                 {'selection': [('draft', 'Draft'), ('done', 'Done')]},
                 fields['state'],

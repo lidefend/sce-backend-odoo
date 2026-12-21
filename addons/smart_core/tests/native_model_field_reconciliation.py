@@ -1,5 +1,6 @@
 """Scoped native-field assertions reused by the sole product closure test."""
 
+from odoo.addons.smart_core.core.field_presentation_usage import field_presentation_usage
 from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
     _field_widget,
     _strict_field_descriptor,
@@ -53,6 +54,7 @@ class NativeModelFieldReconciliationMixin:
             self.assertIn(field_name, model._fields)
             field = model._fields[field_name]
             self.assertEqual(field.type, expected_type)
+            metadata = model.fields_get([field_name])[field_name]
             for key, expected in properties.items():
                 if key == "relation":
                     actual = field.comodel_name
@@ -70,6 +72,9 @@ class NativeModelFieldReconciliationMixin:
                     "column2",
                 }:
                     actual = getattr(field, key) or ""
+                elif key == "sc_ui_usage":
+                    actual = metadata["sc_ui_usage"]
+                    expected = field_presentation_usage(expected)
                 elif key == "help":
                     actual = field.help or ""
                     expected = expected or ""
@@ -81,8 +86,9 @@ class NativeModelFieldReconciliationMixin:
                     (model_name, field_name, key),
                 )
 
-            metadata = model.fields_get([field_name])[field_name]
             native = project_native_field_descriptor(field_name, metadata)
+            if native["sc_ui_usage"] == "interaction":
+                native["invisible"] = True
             descriptor = _strict_field_descriptor(
                 _field_widget(native, layout_type="form"),
                 model_name=model_name,
@@ -90,6 +96,8 @@ class NativeModelFieldReconciliationMixin:
             self.assertIsInstance(descriptor, dict)
             self.assertEqual(descriptor["fieldCode"], field_name)
             self.assertEqual(descriptor["fieldType"], expected_type)
+            if "sc_ui_usage" in properties:
+                self.assertEqual(descriptor["uiUsage"], field_presentation_usage(properties["sc_ui_usage"]))
             if "string" in properties:
                 self.assertEqual(descriptor["label"], properties["string"])
             if "relation" in properties:

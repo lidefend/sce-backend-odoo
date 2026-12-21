@@ -690,6 +690,8 @@ verify.native_selection.reflection.guard: guard.prod.forbid
 
 .PHONY: verify.workflow_contract.backend
 verify.workflow_contract.backend: verify.native_view.workflow_action_coverage verify.workflow_action_semantics.guard verify.workflow_instance.ownership_boundary
+	@DOCS_MOUNT_HOST=./docs DOCS_MOUNT_CONT=/mnt/docs ADDONS_EXTERNAL_MOUNT=/mnt/addons_external/oca_server_ux DB_NAME="$${DB_NAME:-$(WORKFLOW_CONTRACT_DB_NAME)}" MODULE=smart_construction_core TEST_TAGS='/smart_construction_core:TestWorkflowContractBackend' bash scripts/test/test_safe.sh
+	@DOCS_MOUNT_HOST=./docs DOCS_MOUNT_CONT=/mnt/docs ADDONS_EXTERNAL_MOUNT=/mnt/addons_external/oca_server_ux DB_NAME="$${DB_NAME:-$(WORKFLOW_CONTRACT_DB_NAME)}" MODULE=smart_construction_core TEST_TAGS='/smart_construction_core:TestUserFeedbackBusinessViews.test_deduction_registration_action_creates_deduction_bill_lines' bash scripts/test/test_safe.sh
 
 .PHONY: verify.workflow_contract.browser.syntax
 verify.workflow_contract.browser.syntax: guard.prod.forbid

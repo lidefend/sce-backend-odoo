@@ -1202,7 +1202,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_construction_core/models/core/project_core.py",
             "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
         ]))
-        self.assertIn("verify.workflow_contract.backend", targets)
+        self.assertIn("verify.native_view.workflow_action_coverage", targets)
         self.assertIn("verify.payment.approval_state_machine.unit", targets)
 
     def test_baseline_debt_routes_are_owning_module_checks(self):
@@ -3423,8 +3423,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         self.assertEqual(
             select_targets(["addons/smart_construction_core/models/core/payment_request.py"]),
-            ["verify.payment.approval_state_machine.unit", "verify.payment.authorization_boundary.orm",
-             "verify.payment.work_projection.orm", "verify.workflow_contract.backend"],
+            ["verify.native_view.workflow_action_coverage", "verify.payment.approval_state_machine.unit",
+             "verify.payment.authorization_boundary.orm", "verify.payment.work_projection.orm"],
         )
 
     def test_capability_identity_paths_select_their_owning_check(self) -> None:

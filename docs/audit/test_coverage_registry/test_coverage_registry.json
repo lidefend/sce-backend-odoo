@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 251,
     "gated": 5,
-    "on_demand": 121,
-    "unwired": 125,
+    "on_demand": 122,
+    "unwired": 124,
     "odoo_tag_declarations": 503,
     "gated_declarations": 111,
     "uncovered_declarations": 392,
@@ -313,14 +313,16 @@
     },
     {
       "group": "user_feedback",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 7,
       "files": [
         "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.workflow_contract.backend :: /TestUserFeedbackBusinessViews (class selection)"
+      ],
       "disposition": "class-selected"
     },
     {
@@ -3482,7 +3484,8 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.contract.content_extensions.orm :: /TestWorkflowContractBackend (class selection)"
+        "make:verify.contract.content_extensions.orm :: /TestWorkflowContractBackend (class selection)",
+        "make:verify.workflow_contract.backend :: /TestWorkflowContractBackend (class selection)"
       ],
       "disposition": "class-selected"
     },
