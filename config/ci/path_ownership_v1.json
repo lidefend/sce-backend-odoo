@@ -1064,6 +1064,7 @@
         "addons/smart_core/data/sc_platform_namespace_seed.xml",
         "scripts/ops/platform_namespace_register.py",
         "scripts/ops/test_platform_namespace_register.py",
+        "scripts/ops/platform_database_rehearsal.py",
         "scripts/ops/platform_database_rehearsal_runtime.py",
         "config/platform_database_rehearsal.json",
         "docker-compose.platform-database-rehearsal.yml"

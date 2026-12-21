@@ -25,7 +25,8 @@
     "addons/smart_core/tests/test_platform_database_governance_orm.py",
     "make/dev.mk",
     "scripts/ops/platform_database_rehearsal.py",
-    "scripts/ops/platform_database_rehearsal_runtime.py"
+    "scripts/ops/platform_database_rehearsal_runtime.py",
+    "config/ci/path_ownership_v1.json"
   ],
   "environment": {
     "kind": "offline",
@@ -113,7 +114,8 @@
         "make/dev.mk",
         "scripts/ops/platform_database_rehearsal.py",
         "scripts/ops/platform_database_rehearsal_runtime.py",
-        "scripts/verify/test_platform_database_rehearsal.py"
+        "scripts/verify/test_platform_database_rehearsal.py",
+        "config/ci/path_ownership_v1.json"
       ]
     }
   },
