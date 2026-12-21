@@ -9,6 +9,8 @@ from odoo.addons.smart_construction_core.services.scenario_surface_projection im
 )
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
     BUSINESS_SCOPE,
+    BUSINESS_PREFIX,
+    CENTER_SCOPE,
     company_delivery_selection,
     effective_business_scene_keys,
 )
@@ -142,6 +144,11 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
         published_surface = scope["published_surface"]
         scoped_index = scope["scoped_index"]
         enabled_keys = scope["enabled_keys"]
+        selection_recorded = any(
+            key.startswith(BUSINESS_PREFIX)
+            or key.startswith(CENTER_SCOPE + ":")
+            for key in scope["choices"]
+        )
         published_keys = scope["published_keys"]
         visible_menu_ids = set(
             self.env["ir.ui.menu"].with_user(self.env.user)._visible_menu_ids()
@@ -208,7 +215,6 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     "missing": "当前没有已发布场景，无法启用业务入口。",
                 },
                 "published runtime surface",
-                action_key="scenario.enablement",
             ),
             self._initialization_fact(
                 "installed_scenes",
@@ -220,26 +226,37 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     "missing": "当前安装未提供可交付的业务场景声明。",
                 },
                 "maintained installed runtime surface",
-                action_key="scenario.enablement",
             ),
             self._initialization_fact(
                 "company_enabled_scenes",
-                "当前公司已启用场景",
+                "企业业务范围",
                 (
                     "not_applicable"
                     if not published_keys
-                    else "satisfied" if enabled_keys else "missing"
+                    else (
+                        "satisfied"
+                        if selection_recorded and enabled_keys
+                        else "missing"
+                    )
                 ),
                 len(enabled_keys),
                 {
-                    "satisfied": "当前公司已启用可办理业务场景。",
-                    "missing": "当前公司尚未启用可办理业务场景。",
+                    "satisfied": "企业已选择准备使用的业务。",
+                    "missing": (
+                        "请先选择企业准备使用的业务中心。"
+                    ),
                     "not_applicable": (
                         "当前没有可发布的业务场景，无需启用。"
                     ),
                 },
                 "sc.scene.company.enablement",
                 action_key="scenario.enablement",
+                observed_label=(
+                    "已选择 %s 项业务" % len(enabled_keys)
+                    if selection_recorded
+                    else "尚未选择企业业务范围"
+                ),
+                issue_title="尚未选择企业业务范围",
             ),
             self._initialization_fact(
                 "authorized_scenes",
@@ -253,14 +270,15 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 {
                     "satisfied": "当前用户已获得已启用场景的入口授权。",
                     "missing": (
-                        "公司启用场景后，当前用户仍需获得对应入口授权。"
+                        "企业已选择业务，但还没有给员工分配对应角色。"
+                        "请先分配角色，再检查业务入口。"
                     ),
                     "not_applicable": (
                         "当前公司尚未启用场景，暂不需要核对用户授权。"
                     ),
                 },
                 "ir.ui.menu visible + company enablement",
-                action_key="scenario.enablement",
+                action_key="user.role.assignment",
             ),
             self._initialization_fact(
                 "renderable_scenes",
@@ -293,12 +311,11 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                     ),
                 },
                 "ir.actions.act_window.views + client capabilities",
-                action_key="scenario.enablement",
             ),
         ]
         return self._initialization_domain_result(
             company,
             "D-12",
             facts,
-            "发布、安装、公司启用、用户授权和可渲染性分别核对，不生成全量页面契约。",
+            "确认企业选择了哪些业务，以及员工是否已有对应业务入口。",
         )

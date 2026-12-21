@@ -329,7 +329,6 @@ def main() -> int:
     per_view_required = {
         "EnterpriseInitializationView.vue": [
             "import EnterpriseReadinessPanel from '../components/scene/EnterpriseReadinessPanel.vue';",
-            "<EnterpriseReadinessPanel @open-action=\"openAction\" />",
             "findAuthorizedActionByXmlid(",
             "openAuthorizedAction(",
         ],
@@ -465,6 +464,22 @@ def main() -> int:
             "pageSectionEnabled('tables_role_user', true)",
         ],
     }
+    enterprise_panel = re.search(
+        r"<EnterpriseReadinessPanel\b[^>]*>",
+        _read(VIEWS_DIR / "EnterpriseInitializationView.vue"),
+        re.DOTALL,
+    )
+    if not enterprise_panel or not all(
+        event in enterprise_panel.group(0)
+        for event in (
+            '@open-action="openAction"',
+            '@start="startUsingSystem"',
+        )
+    ):
+        errors.append(
+            "EnterpriseInitializationView.vue: missing declared "
+            "EnterpriseReadinessPanel event contract"
+        )
     per_view_forbidden = {
         "HomeView.vue": [
             "return '审核付款申请';",

@@ -4,7 +4,10 @@
       <p v-if="actionError" class="enterprise-initialization-view__error" role="alert">
         {{ actionError }}
       </p>
-      <EnterpriseReadinessPanel @open-action="openAction" />
+      <EnterpriseReadinessPanel
+        @open-action="openAction"
+        @start="startUsingSystem"
+      />
     </ScCard>
   </main>
 </template>
@@ -56,6 +59,11 @@ function openAction(action: EnterpriseInitializationAction) {
     return;
   }
   actionError.value = '当前角色无权打开该配置入口，或导航契约已变化，请刷新后重试。';
+}
+
+function startUsingSystem() {
+  actionError.value = '';
+  void router.push('/');
 }
 </script>
 

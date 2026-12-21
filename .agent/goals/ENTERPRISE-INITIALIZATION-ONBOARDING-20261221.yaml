@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ENTERPRISE-INITIALIZATION-ONBOARDING-20261221",
+    "title": "Make enterprise initialization explain what needs attention",
+    "status": "active",
+    "formal_product_layer": "P1 construction-industry enterprise initialization",
+    "layer_target": "Enterprise initialization catalog, issue blocking, native action labels and frontend presentation",
+    "module": [
+      "smart_construction_core",
+      "smart_construction_scene"
+    ],
+    "standard_vs_user_specific": "The product owns onboarding order, readiness semantics and plain-language remediation. Each enterprise owns its selected business scope and actual configuration facts.",
+    "objective": "Make enterprise initialization a simple customer entry that directly shows readiness and blocking work, while pointing to the correct existing native entry.",
+    "why_here": "Enterprise onboarding order, business-scope applicability and blocking semantics are construction-industry product facts. Existing native models, actions and permissions remain the maintenance authority.",
+    "why_not_elsewhere": [
+      "The frontend does not regroup domains, infer status, choose remediation or calculate readiness.",
+      "Daily product configuration retains its existing professional navigation and pages.",
+      "No parallel configuration store or manual completion flag is introduced.",
+      "No native model, ACL, record rule or workflow implementation is redesigned.",
+      "No persistent database migration is introduced."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+        "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+        "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+        "scripts/verify/frontend_page_contract_boundary_guard.py"
+      ],
+      "product_behavior": "A first-login enterprise administrator sees business scope near the front, sees every domain already evaluated, can distinguish blocking from optional work, opens the correct native remediation, and only receives an enabled Start using system action when blocking work is closed."
+    },
+    "acceptance": [
+      "The initialization catalog returns the existing domains in onboarding order with evaluated status, summary, issues and no duplicate daily-maintenance action list.",
+      "Business scope appears immediately after enterprise identity and later domains continue to use the existing company business-scope facts.",
+      "Initialization issues carry semantic blocking truth instead of a fixed false value.",
+      "A missing scene authorization points to enterprise role assignment rather than business-scene configuration.",
+      "The page directly shows domain status and expands existing facts, unresolved issues and the next action without loading a separate domain first.",
+      "Daily maintenance actions are not enumerated as the initialization workflow.",
+      "The Start using system action is explicitly gated by backend readiness.",
+      "The sole product fact closure installs maintained XML facts and reconciles installed facts with generated contracts."
+    ],
+    "exclusions": [
+      "Platform tenant provisioning and automated opening",
+      "New native configuration pages or duplicate maintenance workflows",
+      "Persistent customer data or database migration",
+      "Changes to approval, role authority or business-scene activation mechanisms",
+      "Deployment or user acceptance sign-off"
+    ],
+    "rollback": "Revert the enterprise-initialization contract and its consumers. No persisted onboarding state is written, so rollback does not require data repair.",
+    "run": ".agent/runs/ENTERPRISE-INITIALIZATION-ONBOARDING-20261221/run.json"
+  }
+}

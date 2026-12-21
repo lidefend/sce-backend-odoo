@@ -59,7 +59,7 @@
         <group name="enterprise_scenario_configuration" string="场景配置">
           <button name="%(action_sc_enterprise_scenario_activation)d"
                   type="action"
-                  string="业务场景配置"
+                  string="选择业务中心"
                   data-sc-remediation="scenario.enablement"/>
         </group>
       </xpath>

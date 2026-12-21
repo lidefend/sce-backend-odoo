@@ -228,7 +228,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'personnel.record',
         )
         role_actions = {
-            row['target']['action_xmlid']
+            row['target']['action_xmlid']: row
             for row in domain('D-05')['actions']
         }
         self.assertIn(
@@ -238,6 +238,17 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertIn(
             'smart_construction_core.action_user_role_assignment',
             role_actions,
+        )
+        self.assertTrue(
+            role_actions[
+                'smart_construction_core.action_user_role_assignment'
+            ]['label'].strip(),
+            'the effective assignment entry must carry a user-facing label',
+        )
+        self.assertEqual(
+            facts('D-12')['authorized_scenes']['action_key'],
+            'user.role.assignment',
+            'missing scene authorization must lead to employee role assignment',
         )
         self.env['sc.scene.company.enablement'].create({'company_id': company.id, 'scene_key': 'enterprise.setup', 'enabled': True})
         self.assertEqual(
@@ -267,6 +278,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             facts('D-12')['company_enabled_scenes']['observed'],
             1,
         )
+        self.assertEqual(
+            facts('D-12')['company_enabled_scenes']['state'],
+            'satisfied',
+        )
         project_member_scopes = facts('D-11')['project_member_scopes']
         self.assertEqual(project_member_scopes['state'], 'missing')
         self.assertEqual(
@@ -294,6 +309,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
             0,
+        )
+        self.assertEqual(
+            facts('D-12')['company_enabled_scenes']['state'],
+            'missing',
         )
 
         center_activation = ScenarioCenterActivationSetHandler(actor)

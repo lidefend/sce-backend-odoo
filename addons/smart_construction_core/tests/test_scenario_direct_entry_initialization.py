@@ -300,6 +300,7 @@ class TestScenarioDirectInitialization(
 
     def _assert_enterprise_initialization_convergence(self):
         from ..services.enterprise_initialization_diagnosis import (
+            enterprise_initialization_catalog,
             evaluate_enterprise_initialization_domain,
         )
 
@@ -307,6 +308,48 @@ class TestScenarioDirectInitialization(
         diagnosis_model = self.env[
             "sc.enterprise.initialization.diagnosis"
         ]
+        catalog = enterprise_initialization_catalog(self.env, company)
+        self.assertEqual(
+            catalog["contract_version"],
+            "enterprise_initialization.v1",
+        )
+        self.assertEqual(
+            [row["domain_id"] for row in catalog["domains"][:2]],
+            ["D-01", "D-12"],
+            "business scope must be the second onboarding domain",
+        )
+        self.assertEqual(
+            catalog["blocking_issue_count"],
+            sum(len([
+                issue
+                for issue in row["issues"]
+                if issue["blocking"]
+            ]) for row in catalog["domains"]),
+        )
+        self.assertEqual(
+            catalog["start_ready"],
+            catalog["blocking_issue_count"] == 0,
+        )
+        self.assertTrue(catalog["presentation"]["title"].strip())
+        self.assertTrue(
+            catalog["presentation"]["start"]["label"],
+        )
+        for domain in catalog["domains"]:
+            facts = {
+                fact["fact_id"]: fact
+                for fact in domain["facts"]
+            }
+            self.assertTrue(domain["summary"])
+            self.assertTrue(
+                domain["primary_action"] is None
+                or isinstance(domain["primary_action"], dict),
+            )
+            for issue in domain["issues"]:
+                self.assertEqual(
+                    issue["blocking"],
+                    facts[issue["fact_id"]]["required_for_start"],
+                    "initialization blocking must come from the diagnosed fact",
+                )
         self.assertEqual(
             self.env.ref("base.main_company").currency_id,
             self.env.ref("base.CNY"),

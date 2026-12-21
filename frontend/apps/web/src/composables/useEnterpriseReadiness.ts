@@ -42,6 +42,7 @@ export type EnterpriseInitializationFact = {
   requirement: string;
   source_ref: string;
   action_key: string;
+  required_for_start: boolean;
 };
 
 export type EnterpriseInitializationIssue = {
@@ -49,7 +50,8 @@ export type EnterpriseInitializationIssue = {
   title: string;
   severity: 'error' | 'notice' | 'warning';
   severity_label: string;
-  blocking: false;
+  blocking: boolean;
+  blocking_label: string;
   message: string;
   fact_id: string;
   action_key: string;
@@ -71,10 +73,39 @@ export type EnterpriseInitializationDomainRef = {
   read_intent: string;
 };
 
+export type EnterpriseInitializationCatalogDomain = EnterpriseInitializationDomainRef & {
+  status: EnterpriseInitializationStatus;
+  status_label: string;
+  summary: string;
+  facts: EnterpriseInitializationFact[];
+  facts_toggle_label: string;
+  issues: EnterpriseInitializationIssue[];
+  primary_action: EnterpriseInitializationAction | null;
+};
+
 export type EnterpriseInitializationCatalog = {
   contract_version: typeof ENTERPRISE_INITIALIZATION_CONTRACT;
   company: EnterpriseInitializationCompany;
-  domains: EnterpriseInitializationDomainRef[];
+  domains: EnterpriseInitializationCatalogDomain[];
+  blocking_issue_count: number;
+  start_ready: boolean;
+  presentation: {
+    title: string;
+    description: string;
+    company_context: string;
+    refresh_label: string;
+    loading_label: string;
+    error_label: string;
+    retry_label: string;
+    forbidden_label: string;
+    issues_label: string;
+    blocking_notice: string;
+    start: {
+      label: string;
+      title: string;
+      description: string;
+    };
+  };
   evaluated_at: string;
 };
 
@@ -116,6 +147,11 @@ function integer(value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
     throw new Error('企业初始化契约标识无效');
   }
+  return value;
+}
+
+function boolean(value: unknown, missing: string): boolean {
+  if (typeof value !== 'boolean') gap(missing);
   return value;
 }
 
@@ -173,6 +209,116 @@ function enterpriseAction(value: unknown): EnterpriseInitializationAction {
   };
 }
 
+function enterpriseFact(value: unknown): EnterpriseInitializationFact {
+  const row = record(value);
+  const state = text(row.state) as EnterpriseInitializationFact['state'];
+  if (!FACT_STATES.includes(state)) gap('enterprise_initialization.facts.state');
+  return {
+    fact_id: text(row.fact_id),
+    label: text(row.label),
+    state,
+    state_label: text(row.state_label),
+    observed: row.observed,
+    observed_label: text(row.observed_label),
+    requirement: text(row.requirement),
+    source_ref: text(row.source_ref),
+    action_key: typeof row.action_key === 'string' ? row.action_key : '',
+    required_for_start: boolean(
+      row.required_for_start,
+      'enterprise_initialization.facts.required_for_start',
+    ),
+  };
+}
+
+function enterpriseIssue(value: unknown): EnterpriseInitializationIssue {
+  const row = record(value);
+  return {
+    code: text(row.code),
+    title: text(row.title),
+    severity: text(row.severity) as EnterpriseInitializationIssue['severity'],
+    severity_label: text(row.severity_label),
+    blocking: boolean(
+      row.blocking,
+      'enterprise_initialization.issues.blocking',
+    ),
+    blocking_label: text(row.blocking_label),
+    message: text(row.message),
+    fact_id: text(row.fact_id),
+    action_key: typeof row.action_key === 'string' ? row.action_key : '',
+    actions: (Array.isArray(row.actions)
+      ? row.actions
+      : gap('enterprise_initialization.issues.actions')).map(enterpriseAction),
+  };
+}
+
+function enterpriseDomainReference(
+  value: unknown,
+): EnterpriseInitializationDomainRef {
+  const row = record(value);
+  return {
+    domain_id: text(row.domain_id),
+    key: text(row.key),
+    label: text(row.label),
+    group_key: text(row.group_key),
+    group_label: text(row.group_label),
+    sequence: integer(row.sequence),
+    read_intent: text(row.read_intent),
+  };
+}
+
+function enterpriseCatalogDomain(
+  value: unknown,
+): EnterpriseInitializationCatalogDomain {
+  const row = record(value);
+  const reference = enterpriseDomainReference(row);
+  const status = text(row.status) as EnterpriseInitializationStatus;
+  if (!STATUSES.includes(status)) gap('enterprise_initialization.domains.status');
+  const facts = (Array.isArray(row.facts)
+    ? row.facts
+    : gap('enterprise_initialization.domains.facts')).map(enterpriseFact);
+  if (!facts.length) gap('enterprise_initialization.domains.facts');
+  return {
+    ...reference,
+    status,
+    status_label: text(row.status_label),
+    summary: text(row.summary),
+    facts,
+    facts_toggle_label: text(row.facts_toggle_label),
+    issues: (Array.isArray(row.issues)
+      ? row.issues
+      : gap('enterprise_initialization.domains.issues')).map(enterpriseIssue),
+    primary_action: row.primary_action == null
+      ? null
+      : enterpriseAction(row.primary_action),
+  };
+}
+
+function enterpriseCatalogPresentation(
+  value: unknown,
+): EnterpriseInitializationCatalog['presentation'] {
+  const row = record(value);
+  const start = record(row.start);
+  return {
+    title: text(row.title),
+    description: text(row.description),
+    company_context: text(row.company_context),
+    refresh_label: text(row.refresh_label),
+    loading_label: text(row.loading_label),
+    error_label: text(row.error_label),
+    retry_label: text(row.retry_label),
+    forbidden_label: text(row.forbidden_label),
+    issues_label: text(row.issues_label),
+    blocking_notice: typeof row.blocking_notice === 'string'
+      ? row.blocking_notice
+      : gap('enterprise_initialization.presentation.blocking_notice'),
+    start: {
+      label: text(start.label),
+      title: text(start.title),
+      description: text(start.description),
+    },
+  };
+}
+
 export function requireEnterpriseInitializationCatalog(
   value: unknown,
 ): EnterpriseInitializationCatalog {
@@ -181,25 +327,27 @@ export function requireEnterpriseInitializationCatalog(
     gap('enterprise_initialization.catalog.contract_version');
   }
   const rows = Array.isArray(root.domains) ? root.domains : gap('enterprise_initialization.catalog.domains');
-  const domains = rows.map((raw) => {
-    const row = record(raw);
-    return {
-      domain_id: text(row.domain_id),
-      key: text(row.key),
-      label: text(row.label),
-      group_key: text(row.group_key),
-      group_label: text(row.group_label),
-      sequence: integer(row.sequence),
-      read_intent: text(row.read_intent),
-    };
-  });
+  const domains = rows.map(enterpriseCatalogDomain);
   if (!domains.length || new Set(domains.map(row => row.domain_id)).size !== domains.length) {
     gap('enterprise_initialization.catalog.domains');
+  }
+  if (
+    typeof root.blocking_issue_count !== 'number'
+    || !Number.isInteger(root.blocking_issue_count)
+    || root.blocking_issue_count < 0
+  ) {
+    gap('enterprise_initialization.catalog.blocking_issue_count');
   }
   return {
     contract_version: ENTERPRISE_INITIALIZATION_CONTRACT,
     company: company(root.company),
     domains,
+    blocking_issue_count: root.blocking_issue_count,
+    start_ready: boolean(
+      root.start_ready,
+      'enterprise_initialization.catalog.start_ready',
+    ),
+    presentation: enterpriseCatalogPresentation(root.presentation),
     evaluated_at: text(root.evaluated_at),
   };
 }
@@ -216,39 +364,9 @@ export function requireEnterpriseInitializationDomain(
   if (!STATUSES.includes(status)) gap('enterprise_initialization.domain.status');
   const domain = record(root.domain);
   const facts = (Array.isArray(root.facts) ? root.facts : gap('enterprise_initialization.domain.facts'))
-    .map((raw) => {
-      const row = record(raw);
-      const state = text(row.state) as EnterpriseInitializationFact['state'];
-      if (!FACT_STATES.includes(state)) gap('enterprise_initialization.domain.facts.state');
-      return {
-        fact_id: text(row.fact_id),
-        label: text(row.label),
-        state,
-        state_label: text(row.state_label),
-        observed: row.observed,
-        observed_label: text(row.observed_label),
-        requirement: text(row.requirement),
-        source_ref: text(row.source_ref),
-        action_key: typeof row.action_key === 'string' ? row.action_key : '',
-      };
-    });
+    .map(enterpriseFact);
   const issues = (Array.isArray(root.issues) ? root.issues : gap('enterprise_initialization.domain.issues'))
-    .map((raw) => {
-      const row = record(raw);
-      return {
-        code: text(row.code),
-        title: text(row.title),
-        severity: text(row.severity) as EnterpriseInitializationIssue['severity'],
-        severity_label: text(row.severity_label),
-        blocking: false as const,
-        message: text(row.message),
-        fact_id: text(row.fact_id),
-        action_key: typeof row.action_key === 'string' ? row.action_key : '',
-        actions: (Array.isArray(row.actions)
-          ? row.actions
-          : gap('enterprise_initialization.domain.issues.actions')).map(enterpriseAction),
-      };
-    });
+    .map(enterpriseIssue);
   const actions = (Array.isArray(root.actions) ? root.actions : gap('enterprise_initialization.domain.actions'))
     .map(enterpriseAction);
   const domainId = text(domain.domain_id);
@@ -286,16 +404,10 @@ export function requireEnterpriseInitializationDomain(
 export function useEnterpriseReadiness() {
   const session = useSessionStore();
   const catalog = ref<EnterpriseInitializationCatalog | null>(null);
-  const selectedDomainId = ref('');
-  const detail = ref<EnterpriseInitializationDomain | null>(null);
   const catalogState = ref<'loading' | 'ready' | 'error' | 'forbidden'>('loading');
-  const detailState = ref<'idle' | 'loading' | 'ready' | 'error' | 'forbidden'>('idle');
   const catalogError = ref('');
-  const detailError = ref('');
   const busy = ref(false);
-  const domainBusy = ref(false);
   let catalogSequence = 0;
-  let detailSequence = 0;
   let disposed = false;
   let deactivated = false;
   const contextKey = () => JSON.stringify([
@@ -304,11 +416,11 @@ export function useEnterpriseReadiness() {
     session.recordContext?.selected?.company_id,
   ]);
 
-  function current(key: string, epoch: number, request: number, domain = false) {
+  function current(key: string, epoch: number, request: number) {
     return !disposed && !deactivated
       && key === contextKey() && isCurrentContextEpoch(epoch)
       && session.initStatus === 'ready'
-      && (domain ? request === detailSequence : request === catalogSequence);
+      && request === catalogSequence;
   }
 
   async function loadCatalog() {
@@ -350,82 +462,28 @@ export function useEnterpriseReadiness() {
     }
   }
 
-  async function loadDomain(domainId = selectedDomainId.value) {
-    if (!domainId) return;
-    const request = ++detailSequence;
-    const key = contextKey();
-    const epoch = currentContextEpoch();
-    selectedDomainId.value = domainId;
-    detail.value = null;
-    detailError.value = '';
-    detailState.value = 'loading';
-    if (!session.token || deactivated || session.initStatus !== 'ready') return;
-    domainBusy.value = true;
-    try {
-      const result = await intentRequest<unknown>({
-        intent: 'enterprise.initialization.domain.get',
-        params: { domain_id: domainId },
-      });
-      if (!current(key, epoch, request, true)) return;
-      const data = requireEnterpriseInitializationDomain(result, domainId);
-      if (catalog.value && data.company.id !== catalog.value.company.id) {
-        throw new Error('企业初始化领域公司与当前目录不一致');
-      }
-      detail.value = data;
-      detailState.value = 'ready';
-    } catch (error) {
-      if (!current(key, epoch, request, true)) return;
-      const status = Number((error as { status?: unknown })?.status || 0);
-      detailState.value = status === 403 ? 'forbidden' : 'error';
-      detailError.value = error instanceof Error ? error.message : '企业初始化领域读取失败，请重试';
-    } finally {
-      if (request === detailSequence) domainBusy.value = false;
-    }
-  }
-
-  function closeDomain() {
-    detailSequence += 1;
-    selectedDomainId.value = '';
-    detail.value = null;
-    detailState.value = 'idle';
-    detailError.value = '';
-    domainBusy.value = false;
-  }
-
   watch(() => [contextKey(), session.initStatus], () => {
-    closeDomain();
     void loadCatalog();
   }, { immediate: true });
   onDeactivated(() => {
     deactivated = true;
     catalogSequence += 1;
-    detailSequence += 1;
     catalog.value = null;
-    detail.value = null;
   });
   onActivated(() => {
     if (!deactivated) return;
     deactivated = false;
     void loadCatalog();
-    if (selectedDomainId.value) void loadDomain(selectedDomainId.value);
   });
   onScopeDispose(() => {
     disposed = true;
     catalogSequence += 1;
-    detailSequence += 1;
   });
   return {
     catalog,
-    selectedDomainId,
-    detail,
     catalogState,
-    detailState,
     catalogError,
-    detailError,
     busy,
-    domainBusy,
     loadCatalog,
-    loadDomain,
-    closeDomain,
   };
 }

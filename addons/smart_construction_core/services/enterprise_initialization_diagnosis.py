@@ -14,11 +14,11 @@ CONTRACT_VERSION = "enterprise_initialization.v1"
 READ_INTENT = "enterprise.initialization.domain.get"
 
 STATUS_LABELS = {
-    "ready": "已具备办理条件",
-    "not_configured": "尚未配置",
-    "misconfigured": "配置存在问题",
-    "runtime_dependent": "办理时动态判断",
-    "not_applicable": "当前企业不适用",
+    "ready": "已就绪",
+    "not_configured": "待配置",
+    "misconfigured": "需处理",
+    "runtime_dependent": "待检查",
+    "not_applicable": "不适用",
     "forbidden": "当前用户无权查看",
 }
 FACT_STATE_LABELS = {
@@ -32,6 +32,34 @@ SEVERITY_LABELS = {
     "error": "配置问题",
     "warning": "提醒",
     "notice": "说明",
+}
+ISSUE_BLOCKING_LABELS = {
+    True: "必须处理",
+    False: "建议完善",
+}
+CATALOG_PRESENTATION = {
+    "title": "企业初始化",
+    "description": (
+        "这里只检查开始使用企业系统的条件；"
+        "需要持续修改配置时，请从左侧“产品配置”进入。"
+    ),
+    "company_context_prefix": "当前公司：",
+    "refresh_label": "重新检查",
+    "loading_label": "正在检查企业配置…",
+    "error_label": "企业配置检查失败",
+    "retry_label": "重试",
+    "forbidden_label": "当前账号无权查看企业初始化配置。",
+    "issues_label": "需要处理的问题",
+    "facts_toggle_template": "查看当前配置（%s 项）",
+    "start": {
+        "label": "开始使用系统",
+        "ready_title": "已具备开始使用条件",
+        "ready_description": "企业基础配置已可支持首次使用。",
+        "blocked_title": "暂时还不能开始使用",
+        "blocked_description": (
+            "请先处理上方标记为“必须处理”的事项，再重新检查。"
+        ),
+    },
 }
 
 DOMAIN_CATALOG = (
@@ -49,7 +77,7 @@ DOMAIN_CATALOG = (
         "label": "组织部门",
         "group_key": "foundation",
         "group_label": "企业与组织",
-        "sequence": 20,
+        "sequence": 30,
     },
     {
         "domain_id": "D-03",
@@ -57,7 +85,7 @@ DOMAIN_CATALOG = (
         "label": "岗位管理",
         "group_key": "foundation",
         "group_label": "企业与组织",
-        "sequence": 30,
+        "sequence": 40,
     },
     {
         "domain_id": "D-04",
@@ -65,7 +93,7 @@ DOMAIN_CATALOG = (
         "label": "人员管理",
         "group_key": "people_access",
         "group_label": "人员与权限",
-        "sequence": 40,
+        "sequence": 50,
     },
     {
         "domain_id": "D-05",
@@ -73,7 +101,7 @@ DOMAIN_CATALOG = (
         "label": "企业角色",
         "group_key": "people_access",
         "group_label": "人员与权限",
-        "sequence": 50,
+        "sequence": 60,
     },
     {
         "domain_id": "D-06",
@@ -81,7 +109,7 @@ DOMAIN_CATALOG = (
         "label": "审批配置",
         "group_key": "business_controls",
         "group_label": "业务管控",
-        "sequence": 60,
+        "sequence": 100,
     },
     {
         "domain_id": "D-07",
@@ -113,7 +141,7 @@ DOMAIN_CATALOG = (
         "label": "财务设置",
         "group_key": "professional_operations",
         "group_label": "专业业务配置",
-        "sequence": 100,
+        "sequence": 110,
     },
     {
         "domain_id": "D-11",
@@ -121,15 +149,15 @@ DOMAIN_CATALOG = (
         "label": "项目管理",
         "group_key": "professional_operations",
         "group_label": "专业业务配置",
-        "sequence": 110,
+        "sequence": 120,
     },
     {
         "domain_id": "D-12",
         "key": "scenario.entry",
-        "label": "场景入口",
-        "group_key": "scenario_delivery",
-        "group_label": "场景与入口",
-        "sequence": 120,
+        "label": "业务范围与入口",
+        "group_key": "business_scope",
+        "group_label": "业务范围",
+        "sequence": 20,
     },
 )
 
@@ -250,6 +278,7 @@ def _fact(
     action_key: str = "",
     observed_label: str = "",
     issue_title: str = "",
+    required_for_start: bool = True,
 ) -> dict[str, Any]:
     if isinstance(requirement, dict):
         requirement_text = str(requirement.get(state) or "").strip()
@@ -275,6 +304,7 @@ def _fact(
         "source_ref": source_ref,
         "action_key": action_key,
         "issue_title": issue_title,
+        "required_for_start": bool(required_for_start),
     }
 
 
@@ -298,12 +328,14 @@ def _issue_from_fact(
         if state == "missing"
         else "配置存在问题：%s" % fact["label"]
     )
+    blocking = bool(fact.get("required_for_start", True))
     return {
         "code": code,
         "title": title,
         "severity": severity,
         "severity_label": SEVERITY_LABELS[severity],
-        "blocking": False,
+        "blocking": blocking,
+        "blocking_label": ISSUE_BLOCKING_LABELS[blocking],
         "message": fact["requirement"],
         "fact_id": fact["fact_id"],
         "action_key": fact.get("action_key") or "",
@@ -468,6 +500,7 @@ def _identity_domain(env, company) -> dict[str, Any]:
                 getattr(company, "sc_default_payment_terms", False),
             ),
             issue_title="尚未配置默认付款条件",
+            required_for_start=False,
         ),
         _fact(
             "cost_fact_source",
@@ -691,7 +724,7 @@ def _personnel_domain(env, company) -> dict[str, Any]:
         company,
         "D-04",
         facts,
-        "员工、启用账号、身份关联及部门岗位归属分别来自现有事实。",
+        "确认员工档案、登录账号和组织岗位关系是否完整。",
     )
 
 
@@ -746,8 +779,8 @@ def _role_domain(env, company) -> dict[str, Any]:
             {
                 "satisfied": "当前公司已有有效的企业角色人员分配。",
                 "missing": (
-                    "标准角色存在不等于人员已获得授权；"
-                    "当前尚无有效的企业角色分配。"
+                    "请给实际员工分配对应业务的角色，"
+                    "员工处理后才能真正打开相应业务。"
                 ),
             },
             "sc.user.role.assignment + published role version",
@@ -759,7 +792,7 @@ def _role_domain(env, company) -> dict[str, Any]:
         company,
         "D-05",
         facts,
-        "企业角色定义与真实人员授权分开核对。",
+        "确认企业有哪些业务角色，并检查员工是否已经获得对应角色。",
     )
 
 
@@ -931,7 +964,7 @@ def _approval_domain(env, company) -> dict[str, Any]:
         company,
         "D-06",
         facts,
-        "审批规则复用 04B 统一诊断；仅输出聚合数量和当前用户可见的处理入口。",
+        "确认需要审批的业务是否启用了规则，并检查审批人员是否可用。",
     )
 
 
@@ -1138,7 +1171,7 @@ def _dictionary_domain(env, company) -> dict[str, Any]:
         company,
         "D-07",
         facts,
-        "全局、公司和角色范围的业务字典分别读取，不使用人工完成标记。",
+        "确认当前业务需要的基础字典是否已准备好。",
     )
 
 
@@ -1237,7 +1270,7 @@ def _cost_domain(env, company) -> dict[str, Any]:
         company,
         "D-08",
         facts,
-        "仅在成本业务启用时核对成本科目、公司成本事实来源和预算类型；阶段要求不在此领域重复判定。",
+        "确认成本归集来源和预算类型是否适合当前业务。",
     )
 
 
@@ -1420,7 +1453,7 @@ def _material_domain(env, company) -> dict[str, Any]:
         company,
         "D-09",
         facts,
-        "分类、单位、仓库、库位和材料档案分别读取，不预设企业必须有材料记录。",
+        "确认材料分类、单位、仓库和材料档案是否已准备好。",
     )
 
 
@@ -1602,6 +1635,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
                 getattr(company, "sc_default_payment_terms", False),
             ),
             issue_title="尚未配置默认付款条件",
+            required_for_start=False,
         ),
     ]
     return _domain_result(
@@ -1609,7 +1643,7 @@ def _finance_domain(env, company) -> dict[str, Any]:
         company,
         "D-10",
         facts,
-        "仅在财务相关业务启用时核对公司级币种、科目、日记账、可选税和付款条件；具体付款账户不进入初始化结论。",
+        "确认财务、税务和会计业务所需的基础资料是否已准备好。",
     )
 
 
@@ -1781,6 +1815,7 @@ def _project_domain(env, company) -> dict[str, Any]:
             },
             "project.project.company_id",
             action_key="project.creation",
+            required_for_start=False,
         ),
         _fact(
             "project_manager_coverage",
@@ -1838,7 +1873,7 @@ def _project_domain(env, company) -> dict[str, Any]:
         company,
         "D-11",
         facts,
-        "项目业务启用但尚无项目时记为尚未配置；区分项目数据、负责人和成员数据范围，不把空项目判为配置错误。",
+        "确认项目阶段，以及已有项目的负责人和成员权限是否已准备好。",
     )
 
 
@@ -1904,6 +1939,12 @@ def _domain_result(
         )
         if issue
     ]
+    issues.sort(
+        key=lambda issue: (
+            not issue.get("blocking"),
+            issue.get("severity") != "error",
+        )
+    )
     return {
         "domain": dict(definition),
         "status": status,
@@ -1916,16 +1957,74 @@ def _domain_result(
 
 
 def enterprise_initialization_catalog(env, company) -> dict[str, Any]:
+    domains = []
+    blocking_issue_count = 0
+    for definition in sorted(
+        DOMAIN_CATALOG,
+        key=lambda row: row["sequence"],
+    ):
+        result = DOMAIN_EVALUATORS[definition["domain_id"]](env, company)
+        blocking_issue_count += sum(
+            1
+            for issue in result["issues"]
+            if issue.get("blocking")
+        )
+        domains.append({
+            **dict(definition),
+            "read_intent": READ_INTENT,
+            "status": result["status"],
+            "status_label": result["status_label"],
+            "summary": result["summary"],
+            "facts": result["facts"],
+            "facts_toggle_label": (
+                CATALOG_PRESENTATION["facts_toggle_template"]
+                % len(result["facts"])
+            ),
+            "issues": result["issues"],
+            "primary_action": next(
+                (
+                    issue["actions"][0]
+                    for issue in result["issues"]
+                    if issue.get("actions")
+                ),
+                None,
+            ),
+        })
+    company = _company_payload(company)
+    start_ready = blocking_issue_count == 0
+    presentation = {
+        **CATALOG_PRESENTATION,
+        "company_context": (
+            CATALOG_PRESENTATION["company_context_prefix"]
+            + company["name"]
+            + "。"
+        ),
+        "blocking_notice": (
+            "开始使用前，还有 %s 项必须处理。" % blocking_issue_count
+            if blocking_issue_count
+            else ""
+        ),
+        "start": {
+            **CATALOG_PRESENTATION["start"],
+            "title": (
+                CATALOG_PRESENTATION["start"]["ready_title"]
+                if start_ready
+                else CATALOG_PRESENTATION["start"]["blocked_title"]
+            ),
+            "description": (
+                CATALOG_PRESENTATION["start"]["ready_description"]
+                if start_ready
+                else CATALOG_PRESENTATION["start"]["blocked_description"]
+            ),
+        },
+    }
     return {
         "contract_version": CONTRACT_VERSION,
-        "company": _company_payload(company),
-        "domains": [
-            {
-                **dict(row),
-                "read_intent": READ_INTENT,
-            }
-            for row in DOMAIN_CATALOG
-        ],
+        "company": company,
+        "domains": domains,
+        "blocking_issue_count": blocking_issue_count,
+        "start_ready": start_ready,
+        "presentation": presentation,
         "evaluated_at": str(env.cr.now()),
     }
 
