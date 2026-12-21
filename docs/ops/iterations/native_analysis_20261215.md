@@ -258,3 +258,21 @@ R1 的远端专业门禁还发现严格 Schema 解码器中的诊断字符串被
   均通过。本地静态构建因工作树没有 `.env.dev` 未执行，已登记为环境缺口，由精确
   HEAD 的远端前端发布门禁覆盖。本轮只改前端消费与路由机制，产品事实与唯一 ORM
   输入未变化。
+
+## Completion
+
+- Batch: passed.
+- Mainline: PR #1271 merged exact candidate
+  `c82a60fe69f0ecc5e864d64f7af6854ef976fee4` against base
+  `f5f091ecb2502765243681cd7bfafd5e255a24bd` as
+  `5559323f7399406ab5e02e3185e5ba2df30f7a9b` at
+  `2026-12-21T13:32:21Z`.
+- Required checks on the accepted candidate: `public_guard`,
+  `frontend_release_gate`, `professional_quality_gate` and
+  `merge_policy_gate` all passed.
+- Tree equality: the accepted candidate tree and merge-commit tree are both
+  `43171d538d90a3f794d113cb170c9f76f93e273c`. The merge commit is an ancestor
+  of `main` at `4a8f26162f6bc6f112ab3c493942685d339b7220`.
+- Deployment: not run.
+- User acceptance: not run; deployment and real-user acceptance require
+  separate authorization.
