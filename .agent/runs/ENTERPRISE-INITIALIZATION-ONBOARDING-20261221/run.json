@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "0a656f9fcc6f94ffbd61f18bbb36473cc3ebfdb4",
+  "baseline_sha": "c9725348db04375e9a2c18dabf64b556b3ae31e4",
   "scope": [
     "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
     "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
@@ -106,7 +106,7 @@
       "status": "passed",
       "test_count": 1,
       "template_module": "smart_construction_scene",
-      "evidence": ".runtime/test-baseline/1797833508448977663/receipt.json",
+      "evidence": ".runtime/test-baseline/1797834860330652129/receipt.json",
       "critical_assertions": [
         "actionless_entry_rejected",
         "authorized_renderability_pairing",
