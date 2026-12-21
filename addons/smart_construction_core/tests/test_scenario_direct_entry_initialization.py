@@ -493,6 +493,79 @@ class TestScenarioDirectInitialization(
         self.assertEqual(managed.state, "done")
         self.assertEqual((managed.paid_amount, managed.unpaid_amount, managed.payment_state), (600, 400, "partial"))
 
+    def _assert_native_issue_and_fund_operations(self):
+        from lxml import etree
+        from types import SimpleNamespace
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        native_views = set()
+
+        def buttons(record, xmlid):
+            view = self.env.ref(f"smart_construction_core.{xmlid}")
+            effective = record.get_view(view_id=view.id, view_type="form")
+            root = etree.fromstring(effective["arch"].encode())
+            self.assertEqual(int(effective.get("id") or effective.get("view_id") or 0), view.id)
+            native_views.add(view.id)
+            native = SimpleNamespace(_get_combined_arch=lambda: root)
+            statusbar, = root.xpath("//field[@name='state'][@widget='statusbar']")
+            self.assertEqual(statusbar.get("readonly"), "1")
+            return {
+                row["name"] for row in ProductCapabilityContractFacts._native_buttons(native, record=record)
+            }
+
+        with self.env.cr.savepoint() as fixture:
+            project = self.env["project.project"].create({
+                "name": "现场整改与资金验证", "company_id": self.env.company.id, "operation_strategy": "direct",
+            })
+            for kind in ("quality", "safety"):
+                model = self.env[f"sc.{kind}.issue"]
+                self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model._name))
+                issue = model.create({"name": "发现问题", "project_id": project.id, "location": "现场"})
+                view = f"view_sc_{kind}_issue_form"
+                self.assertEqual(buttons(issue, view), {"action_submit", "action_cancel"})
+                with self.assertRaisesRegex(UserError, "正式办理动作"):
+                    issue.write({"state": "closed"})
+                issue.action_submit()
+                self.assertEqual(buttons(issue, view), {"action_cancel"})
+                self.env[f"sc.{kind}.rectification"].create({"issue_id": issue.id, "result": "整改已登记"})
+                self.assertEqual(issue.state, "rectifying")
+                self.assertEqual(buttons(issue, view), {"action_cancel", "action_request_recheck"})
+                issue.action_request_recheck()
+                self.assertEqual(buttons(issue, view), {"action_cancel"})
+                self.assertFalse(issue._sc_can_save_form())
+                self.env[f"sc.{kind}.recheck"].create({"issue_id": issue.id, "result": "failed"})
+                self.assertEqual(issue.state, "rectifying")
+                issue.action_request_recheck()
+                self.env[f"sc.{kind}.recheck"].create({"issue_id": issue.id, "result": "passed"})
+                self.assertEqual(issue.state, "closed")
+                self.assertTrue(issue.closed_date)
+                self.assertEqual(buttons(issue, view), set())
+
+            account = self.env["sc.fund.account"].create({"name": "资金账户验证"})
+            model = self.env["sc.fund.account.operation"]
+            self.assertFalse(self.env["smart_core.workflow.contract"].is_model_supported(model._name))
+            operation = model.create({
+                "operation_type": "balance_adjustment", "fund_account_id": account.id,
+                "before_balance": 0, "after_balance": 250, "operation_reason": "余额对账",
+            })
+            view = "view_sc_fund_account_operation_form"
+            self.assertEqual(buttons(operation, view), {"action_confirm", "action_cancel"})
+            operation.action_cancel()
+            self.assertEqual(buttons(operation, view), {"action_reset_draft"})
+            operation.action_reset_draft()
+            with self.assertRaisesRegex(UserError, "正式办理动作"):
+                operation.write({"state": "done"})
+            operation.action_confirm()
+            self.assertEqual(buttons(operation, view), {"action_done", "action_cancel"})
+            operation.action_done()
+            self.assertEqual(operation.state, "done")
+            self.assertFalse(operation._sc_can_save_form())
+            self.assertEqual(account.current_account_balance, 250)
+            self.assertEqual(account.balance_source_operation_id, operation)
+            self.assertEqual(buttons(operation, view), set())
+            fixture.rollback()
+        return native_views
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -511,6 +584,7 @@ class TestScenarioDirectInitialization(
         self._assert_document_admin_native_lifecycle()
         verified_native_views = self._assert_unpublished_native_fact_forms()
         self._assert_payroll_native_lifecycle()
+        verified_native_views.update(self._assert_native_issue_and_fund_operations())
 
         configuration_scope = json.loads(
             os.environ.get("SC_CONFIGURATION_FACT_SCOPE") or "null"

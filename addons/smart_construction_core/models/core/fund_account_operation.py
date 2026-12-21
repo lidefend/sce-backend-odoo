@@ -12,6 +12,9 @@ _READONLY_ARCHIVE_SOURCE_TABLES = frozenset(
 )
 
 
+_FUND_OPERATION_TRANSITION = object()
+
+
 class ScFundAccountOperation(models.Model):
     _name = "sc.fund.account.operation"
     _description = "资金账户操作单"
@@ -454,8 +457,21 @@ class ScFundAccountOperation(models.Model):
                 vals["name"] = seq.next_by_code("sc.fund.account.operation") or _("资金账户操作单")
         return super().create(vals_list)
 
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return not self._is_readonly_legacy_archive() and self.state == "draft"
+
+    def _write_operation_state(self, state):
+        return self.with_context(sc_fund_operation_transition=_FUND_OPERATION_TRANSITION).write({"state": state})
+
     def write(self, vals):
         self._assert_readonly_legacy_archive_not_mutated()
+        if (
+            "state" in vals
+            and self.env.context.get("sc_fund_operation_transition") is not _FUND_OPERATION_TRANSITION
+            and any(record.state != vals["state"] for record in self)
+        ):
+            raise UserError(_("资金账户操作状态必须通过正式办理动作变更。"))
         for record in self:
             company_id = vals.get("company_id", record.company_id.id)
             project_id = (
@@ -506,7 +522,7 @@ class ScFundAccountOperation(models.Model):
                 raise UserError(_("只有草稿状态的资金账户操作单可以确认。"))
             before = rec._snapshot_audit_payload()
             rec._check_active_accounts()
-            rec.write({"state": "confirmed"})
+            rec._write_operation_state("confirmed")
             rec._audit_transition(
                 "fund_account_operation_confirmed",
                 before,
@@ -521,7 +537,7 @@ class ScFundAccountOperation(models.Model):
                 raise UserError(_("只有已确认的资金账户操作单可以完成。"))
             before = rec._snapshot_audit_payload()
             rec._check_active_accounts()
-            rec.write({"state": "done"})
+            rec._write_operation_state("done")
             rec._ensure_interfund_cash_ledger()
             rec._ensure_fund_daily_cash_ledger()
             rec._apply_account_balance_state()
@@ -661,7 +677,7 @@ class ScFundAccountOperation(models.Model):
             if rec.state not in ("draft", "confirmed"):
                 raise UserError(_("只有草稿或已确认状态的资金账户操作单可以取消。"))
             before = rec._snapshot_audit_payload()
-            rec.write({"state": "cancelled"})
+            rec._write_operation_state("cancelled")
             rec._audit_transition(
                 "fund_account_operation_cancelled",
                 before,
@@ -675,7 +691,7 @@ class ScFundAccountOperation(models.Model):
             if rec.state != "cancelled":
                 raise UserError(_("只有已取消的资金账户操作单可以重置为草稿。"))
             before = rec._snapshot_audit_payload()
-            rec.write({"state": "draft"})
+            rec._write_operation_state("draft")
             rec._audit_transition(
                 "fund_account_operation_reset_draft",
                 before,

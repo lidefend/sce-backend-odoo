@@ -98,7 +98,7 @@
                     <button name="action_done" string="完成" type="object" class="oe_highlight" invisible="state != 'confirmed'"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state in ('done', 'cancelled')"/>
                     <button name="action_reset_draft" string="重置草稿" type="object" invisible="state != 'cancelled'"/>
-                    <field name="state" widget="statusbar" statusbar_visible="draft,confirmed,done"/>
+                    <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,confirmed,done"/>
                 </header>
                 <sheet>
                     <notebook>
@@ -107,21 +107,21 @@
                                 <group>
                                     <field name="name" readonly="1"/>
                                     <field name="fund_flow_label" readonly="1"/>
-                                    <field name="operation_type"/>
+                                    <field name="operation_type" readonly="state != 'draft'"/>
                                 </group>
                                 <group>
                                     <field name="state" readonly="1"/>
-                                    <field name="operation_date" required="1"/>
-                                    <field name="company_id"/>
-                                    <field name="active"/>
-                                    <field name="currency_id" invisible="1"/>
+                                    <field name="operation_date" required="1" readonly="state != 'draft'"/>
+                                    <field name="company_id" readonly="state != 'draft'"/>
+                                    <field name="active" readonly="state != 'draft'"/>
+                                    <field name="currency_id" invisible="1" readonly="state != 'draft'"/>
                                 </group>
                             </group>
                         </page>
                         <page string="项目与账户">
                             <group>
                                 <group>
-                                    <field name="project_id"/>
+                                    <field name="project_id" readonly="state != 'draft'"/>
                                     <field name="operation_strategy" readonly="1"/>
                                     <field name="fund_account_id"
                                            invisible="operation_type not in ('balance_adjustment', 'fund_daily_report')"/>
@@ -142,28 +142,28 @@
                         </page>
                         <page string="调拨金额" invisible="operation_type in ('balance_adjustment', 'fund_daily_report')">
                             <group>
-                                <field name="amount" string="办理金额"/>
+                                <field name="amount" string="办理金额" readonly="state != 'draft'"/>
                             </group>
                         </page>
                         <page string="资金日报" invisible="operation_type != 'fund_daily_report'">
                             <group>
-                                <field name="daily_income"/>
-                                <field name="daily_expense"/>
-                                <field name="account_balance"/>
-                                <field name="bank_balance"/>
+                                <field name="daily_income" readonly="state != 'draft'"/>
+                                <field name="daily_expense" readonly="state != 'draft'"/>
+                                <field name="account_balance" readonly="state != 'draft'"/>
+                                <field name="bank_balance" readonly="state != 'draft'"/>
                             </group>
                         </page>
                         <page string="余额调整" invisible="operation_type != 'balance_adjustment'">
                             <group>
-                                <field name="before_balance"/>
-                                <field name="after_balance"/>
+                                <field name="before_balance" readonly="state != 'draft'"/>
+                                <field name="after_balance" readonly="state != 'draft'"/>
                             </group>
                         </page>
                         <page string="办理说明">
                             <group>
-                                <field name="operation_reason"/>
-                                <field name="note"/>
-                                <field name="attachment_ids" widget="many2many_binary"/>
+                                <field name="operation_reason" readonly="state != 'draft'"/>
+                                <field name="note" readonly="state != 'draft'"/>
+                                <field name="attachment_ids" widget="many2many_binary" readonly="state != 'draft'"/>
                             </group>
                         </page>
                     </notebook>

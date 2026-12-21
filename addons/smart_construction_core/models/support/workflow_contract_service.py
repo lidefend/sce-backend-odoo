@@ -48,32 +48,6 @@ def _simple_approval_profiles(model_names):
     return {name: dict(profile) for name in model_names}
 
 
-def _simple_close_issue_profiles(model_names):
-    profile = {
-        "state_field": "state",
-        "state_phase": {
-            "draft": "draft",
-            "submitted": "submitted",
-            "rectifying": "open",
-            "rechecking": "under_review",
-            "closed": "closed",
-            "cancel": "cancelled",
-        },
-        "state_actions": {
-            "draft": ["submit", "cancel"],
-            "submitted": ["complete", "cancel"],
-            "rectifying": ["complete", "cancel"],
-            "rechecking": ["complete", "cancel"],
-        },
-        "method_by_action": {
-            "submit": "action_submit",
-            "complete": "action_close",
-            "cancel": "action_cancel",
-        },
-    }
-    return {name: dict(profile) for name in model_names}
-
-
 def _submit_confirm_profiles(model_names):
     profile = {
         "state_field": "state",
@@ -97,38 +71,6 @@ def _submit_confirm_profiles(model_names):
         "label_by_action": {
             "complete": "确认",
             "reopen": "退回草稿",
-        },
-    }
-    return {name: dict(profile) for name in model_names}
-
-
-def _confirm_done_profiles(model_names):
-    profile = {
-        "state_field": "state",
-        "state_phase": {
-            "draft": "draft",
-            "confirmed": "approved",
-            "in_progress": "open",
-            "done": "done",
-            "cancel": "cancelled",
-            "cancelled": "cancelled",
-            "legacy_confirmed": "legacy_confirmed",
-        },
-        "state_actions": {
-            "draft": ["submit", "complete", "cancel"],
-            "confirmed": ["complete", "reopen", "cancel"],
-            "in_progress": ["complete", "reopen", "cancel"],
-            "cancel": ["reopen"],
-            "cancelled": ["reopen"],
-        },
-        "method_by_action": {
-            "submit": "action_confirm",
-            "complete": "action_done",
-            "reopen": "action_reset_draft",
-            "cancel": "action_cancel",
-        },
-        "label_by_action": {
-            "submit": "确认",
         },
     }
     return {name: dict(profile) for name in model_names}
@@ -626,10 +568,6 @@ class ScWorkflowContractService(models.AbstractModel):
                 "cancel": "action_cancel",
             },
         },
-        **_simple_close_issue_profiles((
-            "sc.quality.issue",
-            "sc.safety.issue",
-        )),
         "sc.subcontract.settlement": {
             "state_field": "state",
             "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "confirmed": "done", "cancel": "cancelled"},
@@ -638,9 +576,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "approval_actions": ["approve", "reject"],
             "method_by_action": {"confirm_settlement": "action_confirm", "submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "cancel": "action_cancel", "reopen": "action_reset_draft"},
         },
-        **_confirm_done_profiles((
-            "sc.fund.account.operation",
-        )),
         "sc.plan.version": {
             "state_field": "state",
             "state_phase": {"draft": "draft", "approved": "approved"},

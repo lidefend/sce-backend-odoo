@@ -1,18 +1,24 @@
 {
   "schema_version": 2,
-  "baseline_sha": "586ee65c51c66879323bebfcb10d4a6475f2895c",
+  "baseline_sha": "3c8b473239d3674add1ca668354c16f53423ec2e",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/WORKFLOW-NATIVE-03.yaml",
     ".agent/runs/WORKFLOW-NATIVE-03/run.json",
-    "docs/ops/iterations/workflow_native_03.md",
     "addons/smart_construction_core/models/core/business_menu_facts.py",
     "addons/smart_construction_core/models/core/document_admin_document.py",
+    "addons/smart_construction_core/models/core/fund_account_operation.py",
+    "addons/smart_construction_core/models/core/quality_management.py",
+    "addons/smart_construction_core/models/core/safety_management.py",
     "addons/smart_construction_core/models/support/workflow_contract_service.py",
     "addons/smart_construction_core/services/workflow_surface_classification.py",
-    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_core/tests/test_policy_document_capability.py",
-    "addons/smart_construction_core/views/core/document_admin_document_views.xml"
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+    "addons/smart_construction_core/views/core/fund_account_operation_views.xml",
+    "addons/smart_construction_core/views/core/quality_management_views.xml",
+    "addons/smart_construction_core/views/core/safety_management_views.xml",
+    "docs/ops/iterations/workflow_native_03.md"
   ],
   "environment": {
     "kind": "offline",
@@ -44,7 +50,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Verify state-only and combined write rollback and the synced enterprise initialization on the smart_construction_scene template, then submit the exact Draft for final review.",
+  "next_exact_step": "Migrate the remaining native workflow constraints on this branch and qualify the final candidate in #1319.",
   "id": "WORKFLOW-NATIVE-03",
   "branch": "refactor/workflow-native-03",
   "status": "active",

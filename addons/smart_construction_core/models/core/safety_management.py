@@ -290,6 +290,9 @@ class ScHazardSource(models.Model):
                 raise UserError(_("危险源有效期开始日期不能晚于结束日期。"))
 
 
+_SAFETY_ISSUE_STATE_TRANSITION = object()
+
+
 class ScSafetyIssue(models.Model):
     _name = "sc.safety.issue"
     _description = "安全问题"
@@ -331,6 +334,7 @@ class ScSafetyIssue(models.Model):
         tracking=True,
     )
     rectification_ids = fields.One2many("sc.safety.rectification", "issue_id", string="整改记录")
+    has_rectification = fields.Boolean(compute="_compute_has_rectification")
     recheck_ids = fields.One2many("sc.safety.recheck", "issue_id", string="复验记录")
     photo_batch_ids = fields.One2many("sc.site.photo.batch", "safety_issue_id", string="照片批次")
     legacy_fact_model = fields.Char(string="来源通用模型", index=True)
@@ -349,13 +353,34 @@ class ScSafetyIssue(models.Model):
                 issue.overdue_days = 0
                 issue.is_overdue = False
 
+    @api.depends("rectification_ids")
+    def _compute_has_rectification(self):
+        for issue in self:
+            issue.has_rectification = bool(issue.rectification_ids)
+
+    def _sc_can_save_form(self):
+        self.ensure_one()
+        return self.state not in ("rechecking", "closed", "cancel")
+
+    def write(self, vals):
+        if (
+            "state" in vals
+            and self.env.context.get("sc_issue_state_transition") is not _SAFETY_ISSUE_STATE_TRANSITION
+            and any(issue.state != vals["state"] for issue in self)
+        ):
+            raise UserError(_("安全问题状态必须通过正式办理动作变更。"))
+        return super().write(vals)
+
+    def _write_issue_state(self, vals):
+        return self.with_context(sc_issue_state_transition=_SAFETY_ISSUE_STATE_TRANSITION).write(vals)
+
     def action_submit(self):
         for issue in self:
             if issue.state != "draft":
                 raise UserError(_("只有草稿状态的安全问题可以提交。"))
             issue._check_business_anchor()
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "submitted"})
+        self._write_issue_state({"state": "submitted"})
         for issue in self:
             issue._audit_transition("safety_issue_submitted", snapshots[issue.id], issue._snapshot_audit_payload(), "action_submit")
         return True
@@ -365,7 +390,7 @@ class ScSafetyIssue(models.Model):
             if issue.state != "submitted":
                 raise UserError(_("只有已提交状态的安全问题可以开始整改。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "rectifying"})
+        self._write_issue_state({"state": "rectifying"})
         for issue in self:
             issue._audit_transition("safety_rectification_started", snapshots[issue.id], issue._snapshot_audit_payload(), "action_start_rectification")
         return True
@@ -374,10 +399,10 @@ class ScSafetyIssue(models.Model):
         for issue in self:
             if issue.state != "rectifying":
                 raise UserError(_("只有整改中的安全问题可以申请复验。"))
-            if not issue.rectification_ids:
+            if not issue.has_rectification:
                 raise UserError(_("申请复验前必须登记整改记录。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "rechecking"})
+        self._write_issue_state({"state": "rechecking"})
         for issue in self:
             issue._audit_transition("safety_recheck_requested", snapshots[issue.id], issue._snapshot_audit_payload(), "action_request_recheck")
         return True
@@ -389,7 +414,7 @@ class ScSafetyIssue(models.Model):
             if not issue.recheck_ids.filtered(lambda recheck: recheck.result == "passed"):
                 raise UserError(_("安全问题闭环前必须有通过的复验记录。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "closed", "closed_date": fields.Date.context_today(self)})
+        self._write_issue_state({"state": "closed", "closed_date": fields.Date.context_today(self)})
         for issue in self:
             issue._audit_transition("safety_issue_closed", snapshots[issue.id], issue._snapshot_audit_payload(), "action_close")
         return True
@@ -399,7 +424,7 @@ class ScSafetyIssue(models.Model):
             if issue.state not in ("draft", "submitted", "rectifying", "rechecking"):
                 raise UserError(_("只有未闭环的安全问题可以取消。"))
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in self}
-        self.write({"state": "cancel"})
+        self._write_issue_state({"state": "cancel"})
         for issue in self:
             issue._audit_transition("safety_issue_cancelled", snapshots[issue.id], issue._snapshot_audit_payload(), "action_cancel")
         return True
@@ -467,7 +492,7 @@ class ScSafetyRectification(models.Model):
             raise UserError(_("只有已提交或整改中的安全问题可以登记整改。"))
         submitted_issues = records.mapped("issue_id").filtered(lambda issue: issue.state == "submitted")
         snapshots = {issue.id: issue._snapshot_audit_payload() for issue in submitted_issues}
-        submitted_issues.write({"state": "rectifying"})
+        submitted_issues._write_issue_state({"state": "rectifying"})
         for issue in submitted_issues:
             issue._audit_transition(
                 "safety_rectification_started",
@@ -520,10 +545,10 @@ class ScSafetyRecheck(models.Model):
                 raise UserError(_("只有待复验的安全问题可以登记复验。"))
             before = record.issue_id._snapshot_audit_payload()
             if record.result == "passed":
-                record.issue_id.write({"state": "closed", "closed_date": fields.Date.context_today(record)})
+                record.issue_id._write_issue_state({"state": "closed", "closed_date": fields.Date.context_today(record)})
                 event_code = "safety_issue_closed"
             elif record.result == "failed":
-                record.issue_id.write({"state": "rectifying"})
+                record.issue_id._write_issue_state({"state": "rectifying"})
                 event_code = "safety_recheck_failed"
             else:
                 event_code = "safety_recheck_registered"
