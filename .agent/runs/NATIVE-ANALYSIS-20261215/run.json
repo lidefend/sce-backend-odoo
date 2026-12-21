@@ -26,6 +26,7 @@
     "addons/smart_core/delivery/runtime_route_authority.py",
     "addons/smart_core/handlers/api_data_aggregate.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
     "addons/smart_core/tests/test_entry_publication_authority.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
@@ -1214,6 +1215,9 @@
       "product_fact_test_count": 1,
       "product_fact_template_module": "smart_construction_scene",
       "product_fact_receipt": ".runtime/test-baseline/1797844821565882004/receipt.json",
+      "configuration_scope_repair_receipt": ".runtime/test-baseline/1797847051642609653/receipt.json",
+      "configuration_scope_repair_status": "passed",
+      "configuration_scope_repair_test_count": 1,
       "generated_evidence": "remote_integration_pending"
     }
   }

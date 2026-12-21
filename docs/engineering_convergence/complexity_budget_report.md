@@ -235,6 +235,7 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
+| 936 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 934 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 930 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 930 | Python source | `scripts/verify/frontend_decision_authority.py` |
@@ -250,7 +251,6 @@ Generated from repository source files. This report is informational during the 
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 888 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
-| 882 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
