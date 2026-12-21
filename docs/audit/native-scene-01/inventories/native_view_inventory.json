@@ -20,24 +20,24 @@
       "sce_customer_sample",
       "smart_construction_demo"
     ],
-    "source_revision": "74e740a467d65b75e9ad3a69f6f7301c8e2da17b",
-    "source_tree": "e160017ace084788926dd9da4096b3ceba83459a"
+    "source_revision": "2b3ce275e2819cef77e942529ce4c573a6755ff0",
+    "source_tree": "8d15cc303a2b9f69a62c629a4bef34448742bbb5"
   },
   "summary": {
     "by_resolved_type": {
       "external_parent_unresolved": 21,
-      "form": 240,
+      "form": 242,
       "graph": 10,
       "kanban": 3,
       "pivot": 29,
       "qweb": 14,
-      "search": 158,
-      "tree": 339
+      "search": 159,
+      "tree": 340
     },
-    "declarations": 817,
+    "declarations": 821,
     "external_parent_unresolved": 21,
     "inherited": 122,
-    "unique_view_xmlids": 814,
+    "unique_view_xmlids": 818,
     "unique_widgets": [
       "badge",
       "boolean_favorite",
@@ -59,7 +59,7 @@
       "statusbar",
       "tier_validation"
     ],
-    "widget_declarations": 353,
+    "widget_declarations": 354,
     "with_js_class": 11
   },
   "views": [
@@ -5038,7 +5038,7 @@
       ],
       "source_declarations": [
         {
-          "line": 165,
+          "line": 164,
           "path": "addons/smart_construction_core/views/core/boq_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_boq_line_form"
@@ -5046,7 +5046,7 @@
       ],
       "widgets": [
         {
-          "line": 244,
+          "line": 243,
           "name": "sequence",
           "path": "addons/smart_construction_core/views/core/boq_views.xml",
           "widget": "handle"
@@ -5071,7 +5071,7 @@
       ],
       "source_declarations": [
         {
-          "line": 282,
+          "line": 281,
           "path": "addons/smart_construction_core/views/core/boq_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_boq_line_pivot"
@@ -5097,7 +5097,7 @@
       ],
       "source_declarations": [
         {
-          "line": 300,
+          "line": 299,
           "path": "addons/smart_construction_core/views/core/boq_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_boq_line_search"
@@ -5123,7 +5123,7 @@
       ],
       "source_declarations": [
         {
-          "line": 138,
+          "line": 137,
           "path": "addons/smart_construction_core/views/core/boq_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_boq_line_tree"
@@ -5164,7 +5164,7 @@
           "widget": "statusbar"
         },
         {
-          "line": 92,
+          "line": 91,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/boq_views.xml",
           "widget": "badge"
@@ -5197,7 +5197,7 @@
       ],
       "widgets": [
         {
-          "line": 160,
+          "line": 174,
           "name": "component_type",
           "path": "addons/smart_construction_core/views/core/boq_analysis_views.xml",
           "widget": "badge"
@@ -5222,7 +5222,7 @@
       ],
       "source_declarations": [
         {
-          "line": 109,
+          "line": 108,
           "path": "addons/smart_construction_core/views/core/boq_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_boq_version_search"
@@ -5281,7 +5281,7 @@
       ],
       "source_declarations": [
         {
-          "line": 443,
+          "line": 446,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_budget_cost_alloc_form"
@@ -5307,7 +5307,7 @@
       ],
       "source_declarations": [
         {
-          "line": 429,
+          "line": 432,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_budget_cost_alloc_tree"
@@ -5509,7 +5509,7 @@
       ],
       "source_declarations": [
         {
-          "line": 163,
+          "line": 165,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_compare_pivot"
@@ -5561,7 +5561,7 @@
       ],
       "source_declarations": [
         {
-          "line": 298,
+          "line": 301,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_ledger_form"
@@ -5587,7 +5587,7 @@
       ],
       "source_declarations": [
         {
-          "line": 417,
+          "line": 420,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_ledger_graph"
@@ -5613,7 +5613,7 @@
       ],
       "source_declarations": [
         {
-          "line": 402,
+          "line": 405,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_ledger_pivot"
@@ -5639,7 +5639,7 @@
       ],
       "source_declarations": [
         {
-          "line": 350,
+          "line": 353,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_ledger_search"
@@ -5665,7 +5665,7 @@
       ],
       "source_declarations": [
         {
-          "line": 272,
+          "line": 275,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_ledger_tree"
@@ -5691,7 +5691,7 @@
       ],
       "source_declarations": [
         {
-          "line": 21,
+          "line": 24,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_form"
@@ -5699,7 +5699,7 @@
       ],
       "widgets": [
         {
-          "line": 32,
+          "line": 35,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "statusbar"
@@ -5724,7 +5724,7 @@
       ],
       "source_declarations": [
         {
-          "line": 92,
+          "line": 94,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_line_form"
@@ -5732,13 +5732,13 @@
       ],
       "widgets": [
         {
-          "line": 102,
+          "line": 104,
           "name": "plan_state",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
         },
         {
-          "line": 106,
+          "line": 108,
           "name": "line_role",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
@@ -5763,7 +5763,7 @@
       ],
       "source_declarations": [
         {
-          "line": 138,
+          "line": 140,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_line_search"
@@ -5789,7 +5789,7 @@
       ],
       "source_declarations": [
         {
-          "line": 62,
+          "line": 64,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_line_tree"
@@ -5797,13 +5797,13 @@
       ],
       "widgets": [
         {
-          "line": 71,
+          "line": 73,
           "name": "line_role",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
         },
         {
-          "line": 87,
+          "line": 89,
           "name": "plan_state",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
@@ -5828,7 +5828,7 @@
       ],
       "source_declarations": [
         {
-          "line": 191,
+          "line": 193,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_node_form"
@@ -5836,25 +5836,25 @@
       ],
       "widgets": [
         {
-          "line": 199,
+          "line": 201,
           "name": "plan_state",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 208,
+          "line": 210,
           "name": "node_type",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
         },
         {
-          "line": 209,
+          "line": 211,
           "name": "cost_type",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
         },
         {
-          "line": 210,
+          "line": 212,
           "name": "line_role",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
@@ -5879,7 +5879,7 @@
       ],
       "source_declarations": [
         {
-          "line": 242,
+          "line": 244,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_node_search"
@@ -5905,7 +5905,7 @@
       ],
       "source_declarations": [
         {
-          "line": 168,
+          "line": 170,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_node_tree"
@@ -5913,19 +5913,19 @@
       ],
       "widgets": [
         {
-          "line": 177,
+          "line": 179,
           "name": "node_type",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
         },
         {
-          "line": 178,
+          "line": 180,
           "name": "cost_type",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
         },
         {
-          "line": 179,
+          "line": 181,
           "name": "line_role",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
@@ -5950,7 +5950,7 @@
       ],
       "source_declarations": [
         {
-          "line": 266,
+          "line": 268,
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_cost_plan_search"
@@ -5984,7 +5984,7 @@
       ],
       "widgets": [
         {
-          "line": 12,
+          "line": 15,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/cost_plan_views.xml",
           "widget": "badge"
@@ -6009,7 +6009,7 @@
       ],
       "source_declarations": [
         {
-          "line": 29,
+          "line": 31,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_create_form"
@@ -6035,7 +6035,7 @@
       ],
       "source_declarations": [
         {
-          "line": 63,
+          "line": 65,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_create_form_quick"
@@ -6059,7 +6059,7 @@
       "root_tags": [],
       "source_declarations": [
         {
-          "line": 448,
+          "line": 450,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_dashboard_readonly_form"
@@ -6238,7 +6238,7 @@
       ],
       "source_declarations": [
         {
-          "line": 505,
+          "line": 508,
           "path": "addons/smart_construction_core/views/support/tender_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_form_inherit_tender"
@@ -6246,7 +6246,7 @@
       ],
       "widgets": [
         {
-          "line": 512,
+          "line": 515,
           "name": "tender_count",
           "path": "addons/smart_construction_core/views/support/tender_views.xml",
           "widget": "statinfo"
@@ -6272,7 +6272,7 @@
       ],
       "source_declarations": [
         {
-          "line": 82,
+          "line": 84,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_form_sc_core"
@@ -6280,19 +6280,25 @@
       ],
       "widgets": [
         {
-          "line": 91,
+          "line": 93,
           "name": "lifecycle_state",
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 106,
+          "line": 108,
           "name": "open_task_count",
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "widget": "statinfo"
         },
         {
-          "line": 278,
+          "line": 148,
+          "name": "budget_active_ids",
+          "path": "addons/smart_construction_core/views/core/project_views.xml",
+          "widget": "many2many_tags"
+        },
+        {
+          "line": 280,
           "name": "sequence",
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "widget": "handle"
@@ -6541,7 +6547,7 @@
       "root_tags": [],
       "source_declarations": [
         {
-          "line": 366,
+          "line": 368,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_hide_task_buttons_sc_core"
@@ -6565,7 +6571,7 @@
       "root_tags": [],
       "source_declarations": [
         {
-          "line": 400,
+          "line": 402,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_hide_task_kanban_actions_sc_core"
@@ -6589,7 +6595,7 @@
       "root_tags": [],
       "source_declarations": [
         {
-          "line": 436,
+          "line": 438,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_hide_task_kanban_inherit_actions_sc_core"
@@ -6613,7 +6619,7 @@
       "root_tags": [],
       "source_declarations": [
         {
-          "line": 390,
+          "line": 392,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_hide_task_simplified_actions_sc_core"
@@ -6637,7 +6643,7 @@
       "root_tags": [],
       "source_declarations": [
         {
-          "line": 380,
+          "line": 382,
           "path": "addons/smart_construction_core/views/core/project_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_hide_task_tree_actions_sc_core"
@@ -6696,19 +6702,19 @@
           "widget": "statinfo"
         },
         {
-          "line": 117,
+          "line": 116,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/material_plan_views.xml",
           "widget": "many2many_binary"
         },
         {
-          "line": 133,
+          "line": 131,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/material_plan_views.xml",
           "widget": "many2many_binary"
         },
         {
-          "line": 142,
+          "line": 140,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/material_plan_views.xml",
           "widget": "many2many_binary"
@@ -6733,7 +6739,7 @@
       ],
       "source_declarations": [
         {
-          "line": 151,
+          "line": 149,
           "path": "addons/smart_construction_core/views/core/material_plan_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_material_plan_search"
@@ -6897,7 +6903,7 @@
       ],
       "source_declarations": [
         {
-          "line": 225,
+          "line": 228,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_profit_compare_form"
@@ -6923,7 +6929,7 @@
       ],
       "source_declarations": [
         {
-          "line": 207,
+          "line": 210,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_profit_compare_pivot"
@@ -6949,7 +6955,7 @@
       ],
       "source_declarations": [
         {
-          "line": 186,
+          "line": 188,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_profit_compare_tree"
@@ -6975,7 +6981,7 @@
       ],
       "source_declarations": [
         {
-          "line": 569,
+          "line": 572,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_progress_entry_form"
@@ -6983,19 +6989,19 @@
       ],
       "widgets": [
         {
-          "line": 576,
+          "line": 579,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 600,
+          "line": 603,
           "name": "progress_rate",
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "widget": "percentage"
         },
         {
-          "line": 604,
+          "line": 607,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "widget": "many2many_binary"
@@ -7020,7 +7026,7 @@
       ],
       "source_declarations": [
         {
-          "line": 554,
+          "line": 557,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_progress_entry_tree"
@@ -7279,7 +7285,7 @@
       ],
       "source_declarations": [
         {
-          "line": 485,
+          "line": 488,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_wbs_form"
@@ -7305,7 +7311,7 @@
       ],
       "source_declarations": [
         {
-          "line": 531,
+          "line": 534,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_wbs_search"
@@ -7331,7 +7337,7 @@
       ],
       "source_declarations": [
         {
-          "line": 468,
+          "line": 471,
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_project_wbs_tree"
@@ -7339,7 +7345,7 @@
       ],
       "widgets": [
         {
-          "line": 473,
+          "line": 476,
           "name": "sequence",
           "path": "addons/smart_construction_core/views/core/cost_domain_views.xml",
           "widget": "handle"
@@ -8334,7 +8340,7 @@
       ],
       "source_declarations": [
         {
-          "line": 178,
+          "line": 179,
           "path": "addons/smart_construction_core/views/core/document_admin_document_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_certificate_registration_tree"
@@ -8875,7 +8881,7 @@
       ],
       "source_declarations": [
         {
-          "line": 53,
+          "line": 32,
           "path": "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_comprehensive_cost_summary_form"
@@ -8901,7 +8907,7 @@
       ],
       "source_declarations": [
         {
-          "line": 135,
+          "line": 70,
           "path": "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_comprehensive_cost_summary_graph"
@@ -8927,7 +8933,7 @@
       ],
       "source_declarations": [
         {
-          "line": 118,
+          "line": 54,
           "path": "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_comprehensive_cost_summary_pivot"
@@ -8979,7 +8985,7 @@
       ],
       "source_declarations": [
         {
-          "line": 20,
+          "line": 14,
           "path": "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_comprehensive_cost_summary_tree"
@@ -9651,7 +9657,7 @@
       ],
       "source_declarations": [
         {
-          "line": 107,
+          "line": 152,
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_data_permission_user_form"
@@ -9659,13 +9665,13 @@
       ],
       "widgets": [
         {
-          "line": 109,
+          "line": 154,
           "name": "company_ids",
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "widget": "many2many_tags"
         },
         {
-          "line": 109,
+          "line": 154,
           "name": "sc_business_role_ids",
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "widget": "many2many_tags"
@@ -9690,7 +9696,7 @@
       ],
       "source_declarations": [
         {
-          "line": 111,
+          "line": 156,
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_data_permission_user_search"
@@ -9716,7 +9722,7 @@
       ],
       "source_declarations": [
         {
-          "line": 103,
+          "line": 148,
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_data_permission_user_tree"
@@ -9724,13 +9730,13 @@
       ],
       "widgets": [
         {
-          "line": 105,
+          "line": 150,
           "name": "company_ids",
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "widget": "many2many_tags"
         },
         {
-          "line": 105,
+          "line": 150,
           "name": "sc_business_role_ids",
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "widget": "many2many_tags"
@@ -9828,7 +9834,7 @@
           "widget": "statusbar"
         },
         {
-          "line": 152,
+          "line": 153,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/document_admin_document_views.xml",
           "widget": "many2many_binary"
@@ -9887,6 +9893,85 @@
       ],
       "widgets": [],
       "xmlid": "smart_construction_core.view_sc_document_admin_document_tree"
+    },
+    {
+      "declared_type": "form",
+      "external_parent_unresolved": false,
+      "groups": [],
+      "inherit_id": "",
+      "inherited": false,
+      "js_class": "",
+      "model": "res.users",
+      "module": "smart_construction_core",
+      "module_scope": "p1",
+      "priority": null,
+      "resolved_type": "form",
+      "root_tags": [
+        "form",
+        "tree"
+      ],
+      "source_declarations": [
+        {
+          "line": 85,
+          "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+          "tag": "record",
+          "xmlid": "smart_construction_core.view_sc_employee_form"
+        }
+      ],
+      "widgets": [],
+      "xmlid": "smart_construction_core.view_sc_employee_form"
+    },
+    {
+      "declared_type": "search",
+      "external_parent_unresolved": false,
+      "groups": [],
+      "inherit_id": "",
+      "inherited": false,
+      "js_class": "",
+      "model": "res.users",
+      "module": "smart_construction_core",
+      "module_scope": "p1",
+      "priority": null,
+      "resolved_type": "search",
+      "root_tags": [
+        "search"
+      ],
+      "source_declarations": [
+        {
+          "line": 124,
+          "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+          "tag": "record",
+          "xmlid": "smart_construction_core.view_sc_employee_search"
+        }
+      ],
+      "widgets": [],
+      "xmlid": "smart_construction_core.view_sc_employee_search"
+    },
+    {
+      "declared_type": "tree",
+      "external_parent_unresolved": false,
+      "groups": [],
+      "inherit_id": "",
+      "inherited": false,
+      "js_class": "",
+      "model": "res.users",
+      "module": "smart_construction_core",
+      "module_scope": "p1",
+      "priority": null,
+      "resolved_type": "tree",
+      "root_tags": [
+        "tree"
+      ],
+      "source_declarations": [
+        {
+          "line": 70,
+          "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+          "tag": "record",
+          "xmlid": "smart_construction_core.view_sc_employee_tree"
+        }
+      ],
+      "widgets": [],
+      "xmlid": "smart_construction_core.view_sc_employee_tree"
     },
     {
       "declared_type": "form",
@@ -12020,7 +12105,7 @@
       ],
       "source_declarations": [
         {
-          "line": 31,
+          "line": 30,
           "path": "addons/smart_construction_core/views/projection/fund_daily_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_fund_daily_summary_form"
@@ -12046,7 +12131,7 @@
       ],
       "source_declarations": [
         {
-          "line": 73,
+          "line": 63,
           "path": "addons/smart_construction_core/views/projection/fund_daily_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_fund_daily_summary_graph"
@@ -12072,7 +12157,7 @@
       ],
       "source_declarations": [
         {
-          "line": 59,
+          "line": 48,
           "path": "addons/smart_construction_core/views/projection/fund_daily_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_fund_daily_summary_pivot"
@@ -12124,7 +12209,7 @@
       ],
       "source_declarations": [
         {
-          "line": 17,
+          "line": 14,
           "path": "addons/smart_construction_core/views/projection/fund_daily_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_fund_daily_summary_tree"
@@ -12413,13 +12498,13 @@
       ],
       "widgets": [
         {
-          "line": 111,
+          "line": 113,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 212,
+          "line": 214,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "widget": "many2many_binary"
@@ -12562,7 +12647,7 @@
       ],
       "source_declarations": [
         {
-          "line": 327,
+          "line": 329,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_hr_salary_payment_form"
@@ -12570,13 +12655,13 @@
       ],
       "widgets": [
         {
-          "line": 337,
+          "line": 339,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 367,
+          "line": 369,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "widget": "many2many_binary"
@@ -12601,7 +12686,7 @@
       ],
       "source_declarations": [
         {
-          "line": 283,
+          "line": 285,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_hr_salary_payment_search"
@@ -12627,7 +12712,7 @@
       ],
       "source_declarations": [
         {
-          "line": 305,
+          "line": 307,
           "path": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_hr_salary_payment_tree"
@@ -13690,7 +13775,7 @@
       ],
       "source_declarations": [
         {
-          "line": 8,
+          "line": 33,
           "path": "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_labor_subcontract_report_form"
@@ -13716,7 +13801,7 @@
       ],
       "source_declarations": [
         {
-          "line": 10,
+          "line": 35,
           "path": "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_labor_subcontract_report_graph"
@@ -13742,7 +13827,7 @@
       ],
       "source_declarations": [
         {
-          "line": 9,
+          "line": 34,
           "path": "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_labor_subcontract_report_pivot"
@@ -13768,7 +13853,7 @@
       ],
       "source_declarations": [
         {
-          "line": 6,
+          "line": 31,
           "path": "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_labor_subcontract_report_search"
@@ -13794,7 +13879,7 @@
       ],
       "source_declarations": [
         {
-          "line": 7,
+          "line": 32,
           "path": "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_labor_subcontract_report_tree"
@@ -14214,7 +14299,7 @@
       ],
       "source_declarations": [
         {
-          "line": 161,
+          "line": 160,
           "path": "addons/smart_construction_core/views/support/product_extend_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_material_catalog_form"
@@ -14528,7 +14613,7 @@
       ],
       "source_declarations": [
         {
-          "line": 92,
+          "line": 91,
           "path": "addons/smart_construction_core/views/support/product_extend_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_material_price_form"
@@ -14554,7 +14639,7 @@
       ],
       "source_declarations": [
         {
-          "line": 138,
+          "line": 137,
           "path": "addons/smart_construction_core/views/support/product_extend_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_material_price_search"
@@ -14580,7 +14665,7 @@
       ],
       "source_declarations": [
         {
-          "line": 69,
+          "line": 68,
           "path": "addons/smart_construction_core/views/support/product_extend_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_material_price_tree"
@@ -15762,7 +15847,7 @@
       ],
       "source_declarations": [
         {
-          "line": 140,
+          "line": 84,
           "path": "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_operating_metrics_project_pivot"
@@ -15788,7 +15873,7 @@
       ],
       "source_declarations": [
         {
-          "line": 100,
+          "line": 63,
           "path": "addons/smart_construction_core/views/projection/operating_metrics_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_operating_metrics_project_tree"
@@ -16785,7 +16870,7 @@
       ],
       "source_declarations": [
         {
-          "line": 160,
+          "line": 161,
           "path": "addons/smart_construction_core/views/core/document_admin_document_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_policy_document_tree"
@@ -17343,6 +17428,32 @@
       ],
       "widgets": [],
       "xmlid": "smart_construction_core.view_sc_product_system_settings_form_v1"
+    },
+    {
+      "declared_type": "form",
+      "external_parent_unresolved": false,
+      "groups": [],
+      "inherit_id": "",
+      "inherited": false,
+      "js_class": "",
+      "model": "sc.tax.filing",
+      "module": "smart_construction_core",
+      "module_scope": "p1",
+      "priority": null,
+      "resolved_type": "form",
+      "root_tags": [
+        "form"
+      ],
+      "source_declarations": [
+        {
+          "line": 6,
+          "path": "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
+          "tag": "record",
+          "xmlid": "smart_construction_core.view_sc_product_tax_report_form"
+        }
+      ],
+      "widgets": [],
+      "xmlid": "smart_construction_core.view_sc_product_tax_report_form"
     },
     {
       "declared_type": "graph",
@@ -18289,12 +18400,11 @@
       "priority": null,
       "resolved_type": "form",
       "root_tags": [
-        "form",
-        "tree"
+        "form"
       ],
       "source_declarations": [
         {
-          "line": 19,
+          "line": 16,
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_runtime_user_form"
@@ -18302,7 +18412,7 @@
       ],
       "widgets": [
         {
-          "line": 42,
+          "line": 24,
           "name": "image_1920",
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "widget": "image"
@@ -18327,7 +18437,7 @@
       ],
       "source_declarations": [
         {
-          "line": 76,
+          "line": 45,
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_runtime_user_search"
@@ -19237,7 +19347,7 @@
       ],
       "source_declarations": [
         {
-          "line": 337,
+          "line": 340,
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_settlement_adjustment_form"
@@ -19245,7 +19355,7 @@
       ],
       "widgets": [
         {
-          "line": 357,
+          "line": 360,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "widget": "statusbar"
@@ -19270,7 +19380,7 @@
       ],
       "source_declarations": [
         {
-          "line": 424,
+          "line": 427,
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_settlement_adjustment_search"
@@ -19296,7 +19406,7 @@
       ],
       "source_declarations": [
         {
-          "line": 318,
+          "line": 321,
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_settlement_adjustment_tree"
@@ -19331,19 +19441,19 @@
       ],
       "widgets": [
         {
-          "line": 104,
+          "line": 107,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 216,
+          "line": 219,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "widget": "many2many_binary"
         },
         {
-          "line": 288,
+          "line": 291,
           "name": "purchase_order_ids",
           "path": "addons/smart_construction_core/views/core/settlement_views.xml",
           "widget": "many2many_tags"
@@ -20725,7 +20835,7 @@
       ],
       "source_declarations": [
         {
-          "line": 132,
+          "line": 177,
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_user_business_role_assignment_form"
@@ -20733,7 +20843,7 @@
       ],
       "widgets": [
         {
-          "line": 140,
+          "line": 185,
           "name": "state",
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "widget": "statusbar"
@@ -20758,7 +20868,7 @@
       ],
       "source_declarations": [
         {
-          "line": 115,
+          "line": 160,
           "path": "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_user_business_role_assignment_tree"
@@ -20784,7 +20894,7 @@
       ],
       "source_declarations": [
         {
-          "line": 165,
+          "line": 167,
           "path": "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
           "tag": "record",
           "xmlid": "smart_construction_core.view_sc_workbench_item_form"
@@ -20792,7 +20902,7 @@
       ],
       "widgets": [
         {
-          "line": 175,
+          "line": 178,
           "name": "state",
           "path": "addons/smart_construction_core/views/core/business_menu_fact_views.xml",
           "widget": "statusbar"
@@ -21482,13 +21592,13 @@
       ],
       "widgets": [
         {
-          "line": 446,
+          "line": 449,
           "name": "state",
           "path": "addons/smart_construction_core/views/support/tender_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 470,
+          "line": 473,
           "name": "attachment_ids",
           "path": "addons/smart_construction_core/views/support/tender_views.xml",
           "widget": "many2many_binary"
@@ -22403,7 +22513,7 @@
       ],
       "source_declarations": [
         {
-          "line": 654,
+          "line": 701,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_edition_release_snapshot_form"
@@ -22411,19 +22521,19 @@
       ],
       "widgets": [
         {
-          "line": 663,
+          "line": 710,
           "name": "state",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 688,
+          "line": 735,
           "name": "snapshot_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 691,
+          "line": 738,
           "name": "meta_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
@@ -22448,7 +22558,7 @@
       ],
       "source_declarations": [
         {
-          "line": 636,
+          "line": 683,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_edition_release_snapshot_tree"
@@ -22591,7 +22701,7 @@
       ],
       "source_declarations": [
         {
-          "line": 484,
+          "line": 513,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_ops_job_form"
@@ -22599,13 +22709,13 @@
       ],
       "widgets": [
         {
-          "line": 499,
+          "line": 546,
           "name": "payload_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 500,
+          "line": 547,
           "name": "result_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
@@ -22630,7 +22740,7 @@
       ],
       "source_declarations": [
         {
-          "line": 470,
+          "line": 497,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_ops_job_tree"
@@ -22656,7 +22766,7 @@
       ],
       "source_declarations": [
         {
-          "line": 437,
+          "line": 462,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_platform_database_create_wizard_form"
@@ -22682,7 +22792,7 @@
       ],
       "source_declarations": [
         {
-          "line": 325,
+          "line": 349,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_platform_maintenance_access_form"
@@ -22690,7 +22800,7 @@
       ],
       "widgets": [
         {
-          "line": 357,
+          "line": 381,
           "name": "authorized_operations",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
@@ -22715,7 +22825,7 @@
       ],
       "source_declarations": [
         {
-          "line": 308,
+          "line": 332,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_platform_maintenance_access_tree"
@@ -22741,7 +22851,7 @@
       ],
       "source_declarations": [
         {
-          "line": 404,
+          "line": 429,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_platform_maintenance_request_wizard_form"
@@ -22749,7 +22859,7 @@
       ],
       "widgets": [
         {
-          "line": 417,
+          "line": 442,
           "name": "authorized_operations",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
@@ -22775,7 +22885,7 @@
       ],
       "source_declarations": [
         {
-          "line": 247,
+          "line": 250,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_platform_namespace_form"
@@ -22827,7 +22937,7 @@
       ],
       "source_declarations": [
         {
-          "line": 372,
+          "line": 396,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_platform_tenant_onboard_wizard_form"
@@ -22853,7 +22963,7 @@
       ],
       "source_declarations": [
         {
-          "line": 532,
+          "line": 579,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_product_policy_form"
@@ -22861,37 +22971,37 @@
       ],
       "widgets": [
         {
-          "line": 539,
+          "line": 586,
           "name": "state",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "statusbar"
         },
         {
-          "line": 554,
+          "line": 601,
           "name": "allowed_role_codes",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 555,
+          "line": 602,
           "name": "scene_version_bindings",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 560,
+          "line": 607,
           "name": "menu_groups",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 561,
+          "line": 608,
           "name": "scenes",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 562,
+          "line": 609,
           "name": "capabilities",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
@@ -22916,7 +23026,7 @@
       ],
       "source_declarations": [
         {
-          "line": 515,
+          "line": 562,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_product_policy_tree"
@@ -22942,7 +23052,7 @@
       ],
       "source_declarations": [
         {
-          "line": 730,
+          "line": 777,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_release_action_form"
@@ -22950,43 +23060,43 @@
       ],
       "widgets": [
         {
-          "line": 762,
+          "line": 809,
           "name": "request_payload_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 765,
+          "line": 812,
           "name": "result_payload_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 768,
+          "line": 815,
           "name": "policy_snapshot_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 769,
+          "line": 816,
           "name": "allowed_executor_role_codes_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 770,
+          "line": 817,
           "name": "required_approver_role_codes_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 773,
+          "line": 820,
           "name": "diagnostics_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 774,
+          "line": 821,
           "name": "execution_trace_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
@@ -23011,7 +23121,7 @@
       ],
       "source_declarations": [
         {
-          "line": 713,
+          "line": 760,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_release_action_tree"
@@ -23037,7 +23147,7 @@
       ],
       "source_declarations": [
         {
-          "line": 597,
+          "line": 644,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_scene_snapshot_form"
@@ -23045,13 +23155,13 @@
       ],
       "widgets": [
         {
-          "line": 615,
+          "line": 662,
           "name": "contract_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
         },
         {
-          "line": 618,
+          "line": 665,
           "name": "meta_json",
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "widget": "json"
@@ -23076,7 +23186,7 @@
       ],
       "source_declarations": [
         {
-          "line": 581,
+          "line": 628,
           "path": "addons/smart_core/views/platform_company_access_views.xml",
           "tag": "record",
           "xmlid": "smart_core.view_sc_scene_snapshot_tree"

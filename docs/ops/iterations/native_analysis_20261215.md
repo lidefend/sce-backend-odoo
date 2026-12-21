@@ -213,3 +213,21 @@ R1 的远端专业门禁还发现严格 Schema 解码器中的诊断字符串被
 ### 同步采购经理角色后的主线
 
 同步主线 `2828c2409`。保留新增采购经理角色的入口投影，并保留税务报表分析下钻需要的表单视图。两个正式菜单策略文件逐字节一致，校验和根据组合后的内容重新生成，工程报告同步从源码刷新。
+
+## 2026-12-21 主线同步与复评准备
+
+- 保留全部 48 个已发布专题提交，将 `main@f5f091ecb2502765243681cd7bfafd5e255a24bd`
+  合入为双父提交 `2b3ce275e2819cef77e942529ce4c573a6755ff0`，没有重写专题历史。
+- 解决 21 个合并冲突，继续保留服务端原生聚合、查询版本、搜索面板、下钻和导出实现；
+  主线新增的可打开记录资格等独立修复继续保留。分析空值统一复用
+  `FIELD_VALUE_EMPTY_TEXT`，不再保留分析页私有文案。
+- 重新绑定契约生命周期 Schema 哈希 `2073b100796a…`，组装缓存提升到
+  `ui-contract-v2-demand-driven-snapshot-v302`，并按合并后的真实输入重新生成缓存摘要。
+- 重算正式菜单策略校验和、重建四份统一页面契约样例与原生场景库存，并刷新工程生成报告。
+- `verify.unified_page_contract.v2.schema`、`verify.backend.contract_lifecycle.authority`、
+  `verify.unified_page_contract.v2.assembler`、`verify.native_scene.inventory.unit` 与
+  `verify.frontend.action_surface_renderer_registry.unit` 通过。
+- 唯一产品事实 ORM 为 `1/1 VERIFIED`，安装模板为 `smart_construction_scene`，回执为
+  `.runtime/test-baseline/1797843987946847350/receipt.json`。
+- #1313 的 goal/run 完成记录与 active-runs 解绑已并入本 PR，不单开收口 PR。
+- 本候选保持等待独立复评，不执行合并或部署。
