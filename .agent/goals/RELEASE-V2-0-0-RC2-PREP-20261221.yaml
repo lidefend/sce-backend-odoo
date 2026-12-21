@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "RELEASE-V2-0-0-RC2-PREP-20261221",
+    "title": "Stage the v2.0.0-rc.2 release identity",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "0e3a4f5c16f87dfee3b41788ed4725262aec0c0b",
+    "formal_product_layer": "P4",
+    "layer_target": "Formal release product version identity",
+    "module": "release candidate and publication tooling",
+    "standard_vs_user_specific": "standard formal release",
+    "why_here": "VERSION is the single declared source consumed by release candidate, image labeling and production release contracts.",
+    "why_not_elsewhere": "Runtime modules, frontend code and deployment configuration must not hard-code or infer a new product version.",
+    "blast_radius": [
+      "release candidate image and frontend tags",
+      "current system.init product-version observation",
+      "release publication and production release-set identity checks"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/RELEASE-V2-0-0-RC2-PREP-20261221.yaml",
+      ".agent/runs/RELEASE-V2-0-0-RC2-PREP-20261221/run.json",
+      "VERSION",
+      "docs/contract/snapshots/system_init_intent_admin.json",
+      "docs/ops/iterations/release_v2_0_0_rc1_version_20261220.md",
+      "docs/ops/iterations/release_v2_0_0_rc2_version_20261221.md",
+      "scripts/release/test_product_release.py"
+    ],
+    "exclusions": [
+      "P0-P3 product behavior",
+      "registry publication, tag creation, GitHub Release creation",
+      "production deployment"
+    ],
+    "verification": [
+      "release candidate, publication and product release contract tests",
+      "exact-head required PR checks",
+      "one exact-main release qualification after protected merge"
+    ],
+    "rollback": "Revert the VERSION declaration commit; no database, registry or deployment state is changed."
+  }
+}
