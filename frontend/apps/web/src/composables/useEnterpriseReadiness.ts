@@ -100,6 +100,7 @@ export type EnterpriseInitializationCatalog = {
     description: string;
     company_context: string;
     refresh_label: string;
+    rechecking_label: string;
     loading_label: string;
     error_label: string;
     retry_label: string;
@@ -332,6 +333,7 @@ function enterpriseCatalogPresentation(
     description: text(row.description),
     company_context: text(row.company_context),
     refresh_label: text(row.refresh_label),
+    rechecking_label: text(row.rechecking_label),
     loading_label: text(row.loading_label),
     error_label: text(row.error_label),
     retry_label: text(row.retry_label),

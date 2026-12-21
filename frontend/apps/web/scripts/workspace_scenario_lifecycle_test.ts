@@ -1455,6 +1455,7 @@ const catalogueResponse = (
     description: '按顺序确认配置。',
     company_context: `当前公司：Company ${company}。`,
     refresh_label: '重新检查',
+    rechecking_label: '正在重新检查…',
     loading_label: '正在检查企业配置…',
     error_label: '企业配置检查失败',
     retry_label: '重试',

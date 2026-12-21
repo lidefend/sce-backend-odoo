@@ -68,3 +68,23 @@ the same architecture and completes the shared fact chain:
 
 The same sole product fact closure verifies these behaviors; no additional ORM
 selector or full-module regression is introduced.
+
+## Second independent review remediation
+
+- `R2-01`: employee, internal account and active published role assignments are
+  correlated to the same user before the user can contribute to enterprise
+  business readiness.
+- `R2-02`: a qualified employee's published route authority is checked with the
+  same menu/action pair decision used by the runtime route authority.
+- `R2-03`: browser consumers require explicit confirmation even when every
+  recommended center is already enabled, use the actual `li[data-center-key]`
+  selector, and never infer confirmation from enabled status alone.
+- `R2-04`: after saving, consumers reread the business-scope catalog and D-12
+  diagnosis; pass is recorded only after both readbacks agree.
+- `R2-05`: the sole product fact closure now installs through
+  `smart_construction_scene`, records all critical initialization assertions in
+  its alignment evidence, performs a real savepoint-backed default-selection
+  write/readback, and counts actual business-scope production rather than cache
+  wrapper hits.
+- `R2-06`: while rechecking, the page displays the contract rechecking label and
+  disables Start using system until the new readiness result returns.

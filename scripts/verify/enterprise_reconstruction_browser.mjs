@@ -6,6 +6,8 @@ import { launchChromium } from './playwright_runtime.mjs';
 import {
   ENTERPRISE_INITIALIZATION_ACTIONS,
   assertInitializationActionAbsent,
+  assertBusinessScopeReadback,
+  businessScopeNeedsConfirmation,
   requireInitializationAction,
 } from './enterprise_initialization_consumer_contract.mjs';
 
@@ -421,10 +423,15 @@ try {
     assert.equal(centers.length, 10, 'demo reference has ten enabled business centers');
     const sceneKeys = [...new Set(centers.flatMap(center => center.scene_keys))].sort();
     assert.equal(sceneKeys.length, 42, 'demo reference has 42 center-bound scenes');
-    if (centers.some(center => center.status !== 'enabled')) {
+    const selectionNeedsConfirmation = businessScopeNeedsConfirmation(
+      catalog,
+    );
+    if (selectionNeedsConfirmation) {
       for (const center of centers) {
         assert.equal(center.enable_allowed, true);
-        await checkVisible(page.locator(`article[data-center-key="${center.key}"]`));
+        if (center.status !== 'enabled') {
+          await checkVisible(page.locator(`li[data-center-key="${center.key}"]`));
+        }
       }
       const response = page.waitForResponse(res => bodyOf(res.request()).intent === catalog.center_activation.intent);
       await page.getByRole('button', { name: catalog.center_activation.apply_label, exact: true }).click();
@@ -437,7 +444,16 @@ try {
     }
     const refreshed = await scenarioCatalog();
     assert.ok(refreshed.business_centers.every(center => center.status === 'enabled'));
+    const scopeDiagnosis = await initializationDomain('D-12');
+    const scopeFact = assertBusinessScopeReadback(
+      refreshed,
+      {
+        domains: [scopeDiagnosis.detail],
+      },
+    );
     report.stages.scenarios = { status: 'passed', centers: 10, scene_keys: sceneKeys,
+      selection_confirmed: refreshed.center_activation.selection_confirmed,
+      d12_business_scope_state: scopeFact.state,
       reference: 'enterprise-initialization-final/report.json: ten enabled centers, 42 scenes',
       actor: refreshed.actor,
       project_member_scope: 'deferred_until_project_exists' };

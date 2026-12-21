@@ -47,6 +47,7 @@ CATALOG_PRESENTATION = {
     ),
     "company_context_prefix": "当前公司：",
     "refresh_label": "重新检查",
+    "rechecking_label": "正在重新检查…",
     "loading_label": "正在检查企业配置…",
     "error_label": "企业配置检查失败",
     "retry_label": "重试",
@@ -808,6 +809,15 @@ def _personnel_domain(env, company) -> dict[str, Any]:
 def _role_domain(env, company) -> dict[str, Any]:
     Role = env["sc.business.role"].sudo()
     Assignment = env["sc.user.role.assignment"].sudo()
+    employee_users = env["hr.employee"].sudo().search([
+        ("company_id", "=", company.id),
+        ("active", "=", True),
+        ("user_id", "!=", False),
+        ("user_id.active", "=", True),
+        ("user_id.company_ids", "in", [company.id]),
+    ]).mapped("user_id").filtered(
+        lambda user: user.has_group("base.group_user")
+    )
     configured_roles = Role.search([
         ("company_id", "=", company.id),
         ("state", "=", "enabled"),
@@ -819,6 +829,7 @@ def _role_domain(env, company) -> dict[str, Any]:
     assignments = Assignment.search([
         ("company_id", "=", company.id),
         ("state", "=", "active"),
+        ("user_id", "in", employee_users.ids),
         ("user_id.active", "=", True),
         ("user_id.company_ids", "in", [company.id]),
         ("role_id.state", "=", "enabled"),

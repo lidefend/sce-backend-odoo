@@ -6,6 +6,9 @@ import { launchChromium } from '../verify/playwright_runtime.mjs';
 import { matrixLoginUrl } from '../verify/business_entry_matrix_model.mjs';
 import { fillLoginCredentials } from '../verify/frontend_authenticated_intent.mjs';
 import { captureReleasedNavigation } from '../verify/released_navigation_target.mjs';
+import {
+  assertBusinessScopeReadback,
+} from '../verify/enterprise_initialization_consumer_contract.mjs';
 
 const BASE = String(
   process.env.SC_ACCEPTANCE_FRONTEND_URL || 'http://127.0.0.1:18083/t/clean',
@@ -313,6 +316,9 @@ async function activateEnterpriseScenarios(page, scopeDomain) {
   const saveResponsePromise = page.waitForResponse((response) => (
     requestOf(response).intent === 'scenario.activation.centers.set'
   ), { timeout: 45000 });
+  const refreshedCatalogPromise = page.waitForResponse((response) => (
+    requestOf(response).intent === 'scenario.activation.catalog.get'
+  ), { timeout: 45000 });
   await panel.getByRole('button', {
     name: applyLabel,
     exact: true,
@@ -327,14 +333,41 @@ async function activateEnterpriseScenarios(page, scopeDomain) {
       body: saveBody,
     },
   );
+  const refreshedCatalog = envelopeData(
+    await (await refreshedCatalogPromise).json().catch(() => ({})),
+  );
+  check(
+    refreshedCatalog?.center_activation?.selection_confirmed === true,
+    'business scope confirmation is read back from the refreshed catalog',
+    { center_activation: refreshedCatalog?.center_activation || null },
+  );
+  await shot(page, '01a-enterprise-scenarios');
+  const refreshedInitializationPromise = page.waitForResponse((response) => (
+    requestOf(response).intent === 'enterprise.initialization.catalog.get'
+  ), { timeout: 45000 });
+  await page.goto(enterpriseUrl, { waitUntil: 'domcontentloaded' });
+  const refreshedInitialization = envelopeData(
+    await (await refreshedInitializationPromise).json().catch(() => ({})),
+  );
+  let scopeFact = null;
+  try {
+    scopeFact = assertBusinessScopeReadback(
+      refreshedCatalog,
+      refreshedInitialization,
+    );
+  } catch (error) {
+    check(false, 'saved business scope is re-read by the initialization D-12 diagnosis', {
+      error: error instanceof Error ? error.message : String(error),
+      scope_fact: scopeFact,
+    });
+  }
   report.scenario_activation = {
     mode: 'confirm_current_center_selection',
     center_keys: saveBody?.data?.center_keys || [],
     enabled_scene_count: saveBody?.data?.enabled_scene_count || 0,
-    selection_confirmed: true,
+    selection_confirmed: refreshedCatalog.center_activation.selection_confirmed,
+    d12_business_scope_state: scopeFact.state,
   };
-  await shot(page, '01a-enterprise-scenarios');
-  await page.goto(enterpriseUrl, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: /^企业初始化/ }).first()
     .waitFor({ state: 'visible', timeout: 45000 });
 }

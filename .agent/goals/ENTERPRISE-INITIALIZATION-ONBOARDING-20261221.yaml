@@ -53,6 +53,10 @@
       "Loading, retry, service and forbidden feedback remain available when the initialization catalog cannot be read.",
       "Initialization browser consumers use embedded catalog facts and issue actions rather than retired domain and maintenance selectors.",
       "One catalog request reuses its native entry projection and company business scope.",
+      "Enterprise business authorization requires the same effective employee to have an internal account and a published enterprise role.",
+      "Business entry authorization reuses the published menu/action route authority and rejects menu-only or wrong-action matches.",
+      "Browser acceptance explicitly confirms recommended defaults, rereads the saved scope and verifies D-12 before passing.",
+      "The sole product fact closure installs Scene and records that all enterprise initialization counterexamples actually ran.",
       "The sole product fact closure installs maintained XML facts and reconciles installed facts with generated contracts."
     ],
     "exclusions": [

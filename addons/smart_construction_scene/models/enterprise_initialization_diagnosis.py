@@ -21,6 +21,10 @@ from odoo.addons.smart_core.core.native_action_view_set import (
     ACTION_VIEW_RENDERER_CAPABILITIES,
     build_action_view_set,
 )
+from odoo.addons.smart_core.delivery.runtime_route_authority import (
+    menu_publication_decision,
+    published_route_authority,
+)
 
 
 class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
@@ -166,23 +170,48 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
         enabled_keys = scope["enabled_keys"]
         selection_recorded = scope["selection_confirmed"]
         published_keys = scope["published_keys"]
+        employee_users = self.env["hr.employee"].sudo().search([
+            ("company_id", "=", company.id),
+            ("active", "=", True),
+            ("user_id", "!=", False),
+            ("user_id.active", "=", True),
+            ("user_id.company_ids", "in", [company.id]),
+        ]).mapped("user_id").filtered(
+            lambda user: user.has_group("base.group_user")
+        )
         assignments = self.env["sc.user.role.assignment"].sudo().search([
             ("company_id", "=", company.id),
             ("state", "=", "active"),
+            ("user_id", "in", employee_users.ids),
             ("user_id.active", "=", True),
             ("user_id.company_ids", "in", [company.id]),
             ("role_id.state", "=", "enabled"),
             ("role_id.current_version_id.state", "=", "published"),
             ("version_id.state", "=", "published"),
         ])
-        assigned_users = assignments.mapped("user_id")
-        visible_menu_ids = set()
-        for user in assigned_users:
-            visible_menu_ids.update(
-                self.env["ir.ui.menu"].with_user(user).with_context(
-                    allowed_company_ids=company.ids,
-                )._visible_menu_ids()
-            )
+        assigned_user_ids = set(assignments.mapped("user_id").ids)
+        qualified_users = employee_users.filtered(
+            lambda user: user.id in assigned_user_ids
+        )
+        published_authorities = []
+        for user in qualified_users:
+            try:
+                published_authorities.append(
+                    published_route_authority(
+                        self.env(
+                            user=user.id,
+                            context={
+                                **self.env.context,
+                                "allowed_company_ids": company.ids,
+                                "company_id": company.id,
+                            },
+                        )
+                    )
+                )
+            except Exception:
+                # Route authority is fail-closed: one unreadable user cannot
+                # manufacture an enterprise-ready result.
+                continue
         authorized_keys = set()
         renderability_by_key = {}
         for location in scoped_index.values():
@@ -190,7 +219,19 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             if not placements:
                 continue
             menu_id = int(location.get("menu_id") or 0)
-            if menu_id not in visible_menu_ids:
+            menu = self.env["ir.ui.menu"].sudo().browse(
+                menu_id
+            ).exists()
+            action = menu.action if menu else False
+            action_id = int(getattr(action, "id", 0) or 0)
+            if not any(
+                menu_publication_decision(
+                    authority,
+                    menu_id,
+                    action_id,
+                ) is True
+                for authority in published_authorities
+            ):
                 continue
             active_keys = {
                 placement.get("scenario_key")
@@ -202,10 +243,6 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             if not active_keys:
                 continue
             authorized_keys.update(active_keys)
-            menu = self.env["ir.ui.menu"].sudo().browse(
-                menu_id
-            ).exists()
-            action = menu.action if menu else False
             status = self._action_renderability(action)
             for key in active_keys:
                 current = renderability_by_key.get(key)

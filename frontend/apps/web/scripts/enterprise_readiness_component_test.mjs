@@ -312,6 +312,7 @@ const catalogue = {
     description: '按顺序确认配置。',
     company_context: '当前公司：示例企业。',
     refresh_label: '重新检查',
+    rechecking_label: '正在重新检查…',
     loading_label: '正在检查企业配置…',
     error_label: '企业配置检查失败',
     retry_label: '重试',
@@ -504,7 +505,8 @@ assert.equal(pending.length, 1, 'the next action must not fetch a second diagnos
 buttonByText('重新检查').props.onClick();
 await waitFor(() => pending.length === 2, 'the readiness refresh request');
 assert.match(textOf(rootNode), /当前公司：示例企业/);
-assert.match(textOf(rootNode), /重新检查/);
+assert.match(textOf(rootNode), /正在重新检查/);
+assert.equal(buttonByText('开始使用系统').props.disabled, true);
 pending[1].resolveHttp(500, {
   ok: false,
   error: { code: 500, reason_code: 'TEMPORARY_FAILURE', message: 'temporary failure' },

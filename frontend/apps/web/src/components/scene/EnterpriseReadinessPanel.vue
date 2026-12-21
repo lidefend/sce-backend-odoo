@@ -19,7 +19,11 @@
         :disabled="busy"
         @click="loadCatalog"
       >
-        {{ catalog?.presentation.refresh_label || '' }}
+        {{
+          busy && catalog
+            ? catalog.presentation.rechecking_label
+            : (catalog?.presentation.refresh_label || '')
+        }}
       </ScButton>
     </header>
 
@@ -146,7 +150,7 @@
         <ScButton
           type="button"
           variant="primary"
-          :disabled="!catalog.start_ready"
+          :disabled="!catalog.start_ready || busy"
           @click="$emit('start')"
         >
           {{ catalog.presentation.start.label }}

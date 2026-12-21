@@ -5,6 +5,8 @@ import {
   ENTERPRISE_INITIALIZATION_ACTIONS,
   assertInitializationActionAbsent,
   assertInitializationActionProjection,
+  assertBusinessScopeReadback,
+  businessScopeNeedsConfirmation,
   requireInitializationAction,
 } from './enterprise_initialization_consumer_contract.mjs';
 
@@ -191,10 +193,14 @@ test('enterprise reconstruction enters account and role actions by identity', ()
     'detail.issues',
     'expectedIssueActions',
     'assertInitializationActionAbsent',
+    'li[data-center-key=',
+    'center_activation.selection_confirmed',
+    'd12_business_scope_state',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
   assert.doesNotMatch(script, /data-maintenance-action/);
+  assert.doesNotMatch(script, /article\[data-center-key/);
 });
 
 test('local clean probe uses domains and defers project member scope', () => {
@@ -207,9 +213,55 @@ test('local clean probe uses domains and defers project member scope', () => {
     'expectedActions',
     'scenario.activation.centers.set',
     'confirm_current_center_selection',
+    'assertBusinessScopeReadback',
+    'd12_business_scope_state',
     'daily product configuration remains outside enterprise initialization',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
   assert.doesNotMatch(script, /data-maintenance-action/);
+});
+
+test('all enabled centers still require explicit business scope confirmation', () => {
+  const catalog = {
+    center_activation: { selection_confirmed: false },
+    business_centers: [{ key: 'project', status: 'enabled' }],
+  };
+  assert.equal(businessScopeNeedsConfirmation(catalog), true);
+  assert.equal(
+    businessScopeNeedsConfirmation({
+      ...catalog,
+      center_activation: { selection_confirmed: true },
+    }),
+    false,
+  );
+  assert.throws(
+    () => assertBusinessScopeReadback(catalog, {
+      domains: [{
+        domain_id: 'D-12',
+        facts: [{
+          fact_id: 'company_enabled_scenes',
+          state: 'satisfied',
+        }],
+        issues: [],
+      }],
+    }),
+    /explicitly confirmed/,
+  );
+  assert.equal(
+    assertBusinessScopeReadback({
+      ...catalog,
+      center_activation: { selection_confirmed: true },
+    }, {
+      domains: [{
+        domain_id: 'D-12',
+        facts: [{
+          fact_id: 'company_enabled_scenes',
+          state: 'satisfied',
+        }],
+        issues: [],
+      }],
+    }).state,
+    'satisfied',
+  );
 });
