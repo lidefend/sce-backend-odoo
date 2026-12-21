@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: NATIVE-ANALYSIS-20261215
   title: Odoo 原生透视表与图表平台接入
-  status: active
+  status: completed
   formal_product_layer: P0 统计执行、契约及通用前端消费，P1 指标语义，P4 验收
   layer_target: 发布场景上的原生 Pivot 和 Graph
   baseline:
@@ -26,4 +26,16 @@ goal:
     - 税务及劳务分包验证非空、跨公司、跨项目、跨页、月度分组和失效场景。
     - 非加总指标、多币种与不同时点的余额按行业事实口径验证。
   rollback: 逐批回退专题提交，已有发布门禁及分析范围保护继续生效。
+  completion:
+    mainline: >-
+      PR #1271 merged exact candidate
+      c82a60fe69f0ecc5e864d64f7af6854ef976fee4 against base
+      f5f091ecb2502765243681cd7bfafd5e255a24bd as
+      5559323f7399406ab5e02e3185e5ba2df30f7a9b; all required checks passed.
+      Candidate and merge-commit trees are both
+      43171d538d90a3f794d113cb170c9f76f93e273c, and the merge commit is an
+      ancestor of main at 4a8f26162f6bc6f112ab3c493942685d339b7220.
+    deployment: not_run
+    user_acceptance: >-
+      not_run; deployment and real-user acceptance require separate authorization.
   run: .agent/runs/NATIVE-ANALYSIS-20261215/run.json
