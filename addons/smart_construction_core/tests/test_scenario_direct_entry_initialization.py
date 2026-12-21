@@ -368,6 +368,9 @@ class TestScenarioDirectInitialization(
                 item.action_unarchive()
                 self.assertTrue(item.active)
                 self.assertEqual(item.state, "done")
+                if item.fact_type == "seal_use":
+                    self.assertEqual(item.use_date, item.seal_use_date)
+                    self.assertEqual(item.use_purpose, item.seal_text)
 
             invalid = self.env["sc.office.admin.document"].create({
                 "name": "请假日期反例", "fact_type": "leave_request", "department_id": department.id,
@@ -377,6 +380,17 @@ class TestScenarioDirectInitialization(
             with self.assertRaisesRegex(ValidationError, "请假开始时间"):
                 invalid.write({"state": "done"})
             self.assertEqual(invalid.state, "draft")
+            seal = self.env["sc.office.admin.document"].create({
+                "name": "用印日期反例", "fact_type": "seal_use", "department_id": department.id,
+                "seal_type": "company", "seal_text": "用印字段同步", "seal_use_date": "2026-01-02",
+            })
+            with self.assertRaisesRegex(ValidationError, "印章归还日期"):
+                seal.write({"seal_return_date": "2026-01-01", "state": "done"})
+            self.assertFalse(seal.return_date)
+            self.assertEqual(seal.state, "draft")
+            seal.write({"return_date": "2026-01-02", "state": "done"})
+            self.assertEqual(seal.return_date, seal.seal_return_date)
+            self.assertEqual(seal.state, "done")
             fixture.rollback()
         return observed_views
 
@@ -395,16 +409,19 @@ class TestScenarioDirectInitialization(
         with self.env.cr.savepoint() as fixture:
             company = self.env["res.company"].create({"name": "薪酬原生办理测试企业"})
             BusinessTransactionCase.register_business_company(company, tenant_key="native-payroll-workflow")
-            actor = self.env["res.users"].with_context(no_reset_password=True).create({
-                "name": "社保公积业务经办",
-                "login": "native-payroll-lifecycle-configuration-operator",
-                "company_id": company.id,
-                "company_ids": [(6, 0, company.ids)],
-                "groups_id": [(6, 0, [
-                    self.env.ref("base.group_user").id,
-                    self.env.ref("smart_construction_core.group_sc_cap_config_admin").id,
-                ])],
-            })
+            def company_user(login, *capabilities):
+                return self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": login,
+                    "login": login,
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, company.ids)],
+                    "groups_id": [(6, 0, [
+                        self.env.ref("base.group_user").id,
+                        *(self.env.ref(f"smart_construction_core.{key}").id for key in capabilities),
+                    ])],
+                })
+
+            actor = company_user("native-payroll-contributions", "group_sc_cap_config_admin")
             item = model.with_user(actor).with_context(allowed_company_ids=company.ids).create({
                 "name": "公积金原生办理验证", "fact_type": "provident_fund_registration",
                 "provident_fund_base": 2000, "company_amount": 100, "individual_amount": 100,
@@ -428,8 +445,53 @@ class TestScenarioDirectInitialization(
                 self._assert_native_fact_lifecycle_form(
                     item, menu, state, editable_field="name", expected_actions=expected, user=actor,
                 )
+            self._assert_project_salary_payment(company, company_user)
             fixture.rollback()
         self.assertFalse(item.exists())
+
+    def _assert_project_salary_payment(self, company, company_user):
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        manager = company_user("native-payroll-manager", "group_sc_cap_project_manager")
+        member = company_user("native-payroll-member", "group_sc_cap_project_user", "group_sc_cap_business_initiator")
+        project = self.env["project.project"].with_context(allowed_company_ids=company.ids).create({
+            "name": "薪资核算与发放", "company_id": company.id, "user_id": manager.id,
+            "operation_strategy": "direct",
+        })
+        doc = self.env["sc.hr.payroll.document"].with_user(member).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            "fact_type": "salary_registration", "project_id": project.id, "employee_name": "示例人员",
+            "period_year": 2026, "period_month": 12, "gross_amount": 1200,
+            "deduction_amount": 200, "net_salary": 1000,
+        })
+        menu = self.env.ref("smart_construction_core.menu_sc_product_project_payroll_v1")
+        matrix = ProductCapabilityContractFacts
+
+        def native_buttons(record):
+            view = matrix._native_view(record.env, menu.action, "form", record_id=record.id)
+            return {
+                row["name"] for row in matrix._native_buttons(view, actor=record.env, record=record)
+            } & {"action_submit", "action_done", "action_cancel", "action_reset_draft"}
+
+        self.assertEqual(native_buttons(doc), {"action_submit", "action_cancel"})
+        doc.action_submit()
+        self.assertEqual(native_buttons(doc), set())
+        with self.assertRaises(UserError):
+            doc.action_cancel()
+        managed = doc.with_user(manager)
+        self.assertEqual(native_buttons(managed), {"action_done", "action_cancel"})
+        managed.action_done()
+        self.assertFalse(managed._sc_can_save_form())
+        self.assertEqual(native_buttons(managed), set())
+
+        payment = managed.env["sc.hr.salary.payment"].create({
+            "payroll_document_id": managed.id, "payment_amount": 600,
+        })
+        payment.action_submit()
+        payment.action_confirm()
+        self.assertEqual(managed.state, "done")
+        self.assertEqual((managed.paid_amount, managed.unpaid_amount, managed.payment_state), (600, 400, "partial"))
 
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""

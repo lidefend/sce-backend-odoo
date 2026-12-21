@@ -24,9 +24,10 @@ class ScHrPayrollDocument(models.Model):
     @api.depends("fact_type", "project_id")
     @api.depends_context("uid")
     def _compute_payroll_workflow_visibility(self):
+        can_write = self.check_access_rights("write", raise_exception=False)
         for record in self:
-            record.sc_show_payroll_submit = record._is_payroll_operator()
-            record.sc_show_payroll_manage = record._is_payroll_manager()
+            record.sc_show_payroll_submit = can_write and record._is_payroll_operator()
+            record.sc_show_payroll_manage = can_write and record._is_payroll_manager()
 
     def _selection_fact_type(self):
         return [
