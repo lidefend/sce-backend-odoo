@@ -1324,3 +1324,19 @@
 - 必须：角色优先级守卫必须从正式角色目录的 precedence 排序投影期望顺序，并排除 catalog 声明的 capability roles；策略映射、正式目录及其 XML/JSON 生成链变化必须选择该守卫。测试必须保留角色缺失、顺序错误和目录驱动反例，选测断言应验证必需目标包含关系并保留已有目标。
 - 验证：运行 make verify.construction.policy_maps.unit，要求目录驱动正例及缺失、乱序负例全部通过；运行 scripts/verify/test_frontend_dev_incremental.py，要求六类角色目录输入均选中 verify.construction.policy_maps.unit 且 386 项测试通过。
 - 来源：PR #1327 cc26ab378 独立终审；旧 job 157361185233 失败 test_mainline_role_precedence_is_locked；R2 复现与修复
+
+### PIT-164 — GitHub 跨任务输出会丢弃配置事实范围
+
+- 现象：PR #1329 专业质量门禁在 Materialize owned-logic plan identities 失败，配置事实范围在执行任务中缺失
+- 根因：GitHub Actions 对包含视图 XML 的大块配置范围应用敏感输出过滤，跨任务输出被省略
+- 必须：跨任务仅传计划摘要和是否需要闭环的布尔量。执行任务用同一 base/head 重建并核对计划摘要，从校验后的计划提取范围供唯一 ORM 入口使用
+- 验证：运行 make verify.ci.precise_selection.unit，并用含敏感字段名的配置计划验证本地执行输入和证据一致
+- 来源：PR #1329, Actions run 51037256640, jobs 157576126486 and 157576332356
+
+### PIT-165 — 原生字段选测须核对审计字段的不可复制属性
+
+- 现象：PR #1329 R1 在精确产品事实闭环中报告 native field scope is not executable
+- 根因：选测器无法识别 Odoo 字段中的显式 copy 声明，整份原生字段范围被阻断
+- 必须：显式 copy 值进入安装态字段对账，删除显式声明时仍须解析字段类型决定的默认值
+- 验证：运行 verify.ci.precise_selection.unit 和唯一 verify.product.fact_closure.orm，用安装后的字段回读 copy=False
+- 来源：PR #1329 R1 local ORM attempt 1797939229572918506

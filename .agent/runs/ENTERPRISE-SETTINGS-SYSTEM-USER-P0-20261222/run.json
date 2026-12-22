@@ -56,7 +56,16 @@
     "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
     "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
     "scripts/verify/product_administration_center_wave1_guard.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".github/workflows/professional_quality_gate.yml",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_core/core/navigation_entry_target.py",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "frontend/apps/web/src/services/actionRoutePolicy.ts",
+    "scripts/ci/test_backend_impact_plan.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -66,7 +75,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make verify.product.fact_closure.orm && affected frontend/static checks",
-      "reason": "The isolated product fact closure and all 36 local iteration targets passed with the test correction from PR #1328."
+      "reason": "R1 checks the formal import handler, approval order and retry, publication scope, configuration navigation and CI plan transport through the sole product fact closure and targeted offline checks."
     },
     "remote_integration": {
       "status": "required",
@@ -168,7 +177,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify the synchronized enterprise candidate on its current head, then prepare ordinary PR integration.",
+  "next_exact_step": "Verify R1 on the current branch and publish the same open PR #1329 for exact-head CI and renewed review.",
   "id": "ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222",
   "branch": "fix/enterprise-settings-p0-baseline-20261222",
   "status": "verification_pending",

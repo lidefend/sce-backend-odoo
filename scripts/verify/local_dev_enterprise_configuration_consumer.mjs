@@ -367,10 +367,16 @@ try {
       response.url().includes('/api/v1/intent')
       && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
     ), { timeout: 45000 });
-    await page.goto(`${BASE_URL}${ENTERPRISE_INITIALIZATION_PATH}/business-scope`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 45000,
-    });
+    const navigation = page.getByRole('navigation', { name: '业务导航', exact: true });
+    const scopeEntry = navigation.locator('[data-navigation-label="业务中心维护"]');
+    await navigation.waitFor({ state: 'visible' });
+    if (!await scopeEntry.isVisible()) {
+      await navigation.locator(
+        '[data-navigation-label="产品配置"] [data-navigation-toggle="submenu"]',
+      ).first().click();
+    }
+    await scopeEntry.click();
+    await page.waitForURL(url => url.pathname === `${ENTERPRISE_INITIALIZATION_PATH}/business-scope`);
     let catalog = await catalogBodyFrom(await catalogResponsePromise);
     await page.locator(
       '#enterprise-scenario-activation[data-state="ready"]',

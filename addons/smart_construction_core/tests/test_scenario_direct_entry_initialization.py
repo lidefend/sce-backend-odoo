@@ -1,3 +1,5 @@
+import csv
+from io import StringIO
 import json
 import runpy
 import os
@@ -1876,6 +1878,17 @@ class TestScenarioDirectInitialization(
             )
             self.assertTrue(default_business_scope["models"])
             disabled_scene = sorted(initial_scope["enabled_keys"])[0]
+            maintained_draft = deepcopy(initial_scope["installed_surface"])
+            for declaration in maintained_draft["scenarios"]:
+                if declaration["key"] == disabled_scene:
+                    declaration["active"] = False
+            with patch(
+                "odoo.addons.smart_construction_scene.models.enterprise_initialization_diagnosis."
+                "load_maintained_runtime_surface", return_value=maintained_draft,
+            ):
+                draft_changed = diagnosis_model._company_delivery_scope(company)
+            self.assertEqual(draft_changed["enabled_keys"], initial_scope["enabled_keys"])
+
             Enabler = self.env[
                 "sc.scene.company.enablement"
             ].sudo()
@@ -2025,6 +2038,8 @@ class TestScenarioDirectInitialization(
         from odoo.addons.smart_core.delivery.native_config_menu_projection import (
             native_config_delivery_groups,
         )
+        from odoo.addons.smart_core.core.import_idempotency_protocol import IMPORT_KEY_PREFIX
+        from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
         from .business_case import BusinessTransactionCase
         from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
@@ -2071,6 +2086,25 @@ class TestScenarioDirectInitialization(
                     "company_id": company.id,
                 },
             )
+            template = Path(__file__).parents[1] / "static/csv/sc_user_import_template.csv"
+            template_columns = next(csv.reader(template.read_text(encoding="utf-8").splitlines()))
+
+            def import_users(phase, rows, key, columns=template_columns, *, env=actor_env):
+                content = StringIO()
+                writer = csv.writer(content)
+                writer.writerow(columns)
+                writer.writerows(rows)
+                return ApiDataImportHandler(env=env).handle({"params": {
+                    "model": "res.users",
+                    "file_name": "sc_user_import_template.csv",
+                    "file": content.getvalue().encode(),
+                    "columns": columns,
+                    "fields": columns,
+                    "phase": phase,
+                    "idempotency_key": IMPORT_KEY_PREFIX + key,
+                    "options": {"has_headers": True, "separator": ","},
+                }})
+
             self.assertEqual(actor_env.user._sc_data_company_ids(), company.ids)
             actor_company = company.with_user(admin).with_context(
                 allowed_company_ids=company.ids,
@@ -2108,6 +2142,17 @@ class TestScenarioDirectInitialization(
                 for row in group["menus"]
                 if row["menu_xmlid"] == menu_xmlid
             ]
+            scope_rows = [
+                row
+                for group in delivery_groups
+                for row in group["menus"]
+                if row["menu_xmlid"] == "smart_construction_scene.menu_sc_enterprise_business_scope"
+            ]
+            self.assertEqual(len(scope_rows), 1)
+            self.assertEqual(
+                scope_rows[0]["entry_target"]["route"],
+                "/admin/enterprise-initialization/business-scope",
+            )
             self.assertEqual(len(settings_rows), 1)
             settings_target = settings_rows[0]["entry_target"]
             self.assertEqual(settings_target["type"], "scene")
@@ -2308,28 +2353,31 @@ class TestScenarioDirectInitialization(
                 ("login", "=", "p0.invalid.role.user"),
             ]))
 
-            import_result = Users.load(
-                [
-                    "login",
-                    "name",
-                    "sc_business_role_codes",
-                ],
-                [
-                    [
-                        "p0.import.no.role",
-                        "P0 imported user without role",
-                        "",
-                    ],
-                    [
-                        "p0.import.multiple.roles",
-                        "P0 imported user with multiple roles",
-                        "%s,%s" % (
-                            project_manager_role.code,
-                            project_member_role.code,
-                        ),
-                    ],
-                ],
-            )
+            rows = [
+                ["p0.import.no.role", "P0 imported user without role", "p0-no-role@example.test",
+                 "", "True", "", "", ""],
+                ["p0.import.multiple.roles", "P0 imported user with multiple roles",
+                 "p0-multiple-roles@example.test", "", "True", "", "",
+                 f"{project_manager_role.code},{project_member_role.code}"],
+            ]
+            mail = self.env["mail.mail"].sudo()
+            import_email_domain = ["|", ("email_to", "ilike", rows[0][2]), ("email_to", "ilike", rows[1][2])]
+            validation = import_users("validate", rows, "r1-new-users")
+            self.assertTrue(validation.get("ok"), str(validation))
+            self.assertTrue(validation["data"]["valid"], str(validation["data"]["messages"]))
+            self.assertTrue(validation["data"]["dry_run"])
+            self.assertNotIn("账号已保存", str(validation["data"]["messages"]))
+            self.assertFalse(mail.search_count(import_email_domain))
+            self.assertFalse(Users.search([("login", "in", [row[0] for row in rows])]))
+            execution = import_users("execute", rows, "r1-new-users")
+            self.assertTrue(execution.get("ok"), str(execution))
+            import_result = execution["data"]
+            self.assertTrue(import_result["valid"], str(import_result["messages"]))
+            self.assertFalse(import_result["dry_run"])
+            self.assertEqual(mail.search_count(import_email_domain + [("state", "=", "outgoing")]), 2)
+            replay = import_users("execute", rows, "r1-new-users")
+            self.assertTrue(replay["data"]["idempotent_replay"])
+            self.assertEqual(mail.search_count(import_email_domain), 2)
             imported = self.env["res.users"].sudo().browse(
                 import_result["ids"]
             ).exists()
@@ -2359,6 +2407,11 @@ class TestScenarioDirectInitialization(
                     project_member_role.id,
                 },
             )
+            for user in imported:
+                self.assertTrue(user.partner_id.signup_token)
+                self.assertTrue(user.partner_id.signup_expiration)
+            self.assertEqual(len(set(imported.partner_id.mapped("signup_token"))), 2)
+
             import_messages = " ".join(
                 str(message.get("message") or "")
                 for message in import_result.get("messages") or []
@@ -2366,6 +2419,52 @@ class TestScenarioDirectInitialization(
             )
             for user in imported:
                 self.assertIn(user.login, import_messages)
+
+            Roles = self.env["sc.business.role"].sudo()
+            custom = Roles.create({
+                "name": "R1 custom import role",
+                "code": "r1_custom_import_role",
+                "company_id": company.id,
+            })
+            self.env["sc.business.role.version"].sudo().create({
+                "role_id": custom.id,
+                "capability_group_line_ids": [(0, 0, {
+                    "group_xmlid": "smart_construction_core.group_sc_cap_project_read",
+                })],
+            }).action_publish()
+            Roles.import_product_default_roles(company_ids=company.ids, role_codes=["experience"])
+            other_company = self.env["res.company"].create({"name": "R1 secondary import tenant"})
+            BusinessTransactionCase.register_business_company(other_company, tenant_key="r1-secondary")
+            Roles.import_product_default_roles(company_ids=other_company.ids, role_codes=["pm"])
+            plan = self.env["sc.subscription.plan"].sudo().create({
+                "name": "R1 multi-company import fixture",
+                "code": "r1-company-import",
+                "multi_company_enabled": True,
+            })
+            self.env["sc.subscription"].sudo().create({
+                "company_id": company.id,
+                "plan_id": plan.id,
+                "state": "active",
+            })
+            admin.sudo().write({"company_ids": [(4, other_company.id)]})
+            self.assertIn(other_company.id, admin._sc_authorized_company_ids())
+            multi_company_env = actor_env(context={
+                **actor_env.context,
+                "allowed_company_ids": company.ids + other_company.ids,
+            })
+            for index, role_code in enumerate((custom.code, "experience")):
+                login = f"r1.import.rejected.{index}"
+                rejected = import_users("execute", [
+                    [login, "R1 rejected user", f"{login}@example.test", "", "True", "", "", role_code],
+                ], f"r1-rejected-role-{index}")
+                self.assertFalse(rejected.get("data", {}).get("valid"), str(rejected))
+                self.assertFalse(Users.search([("login", "=", login)]))
+            rejected = import_users("execute", [
+                ["r1.import.other.company", "R1 other company user", "r1-other-company@example.test",
+                 "", "True", "", "", project_manager_role.code, other_company.id],
+            ], "r1-rejected-company", template_columns + ["company_id/.id"], env=multi_company_env)
+            self.assertFalse(rejected.get("data", {}).get("valid"), str(rejected))
+            self.assertFalse(Users.search([("login", "=", "r1.import.other.company")]))
 
             batch_users = Users.create([
                 {
@@ -2489,6 +2588,75 @@ class TestScenarioDirectInitialization(
                 pending_user.sc_business_role_authorization_state,
                 "failed",
             )
+
+            cases = (
+                ("manager_first", (project_manager_role, project_member_role), True),
+                ("member_first", (project_member_role, project_manager_role), True),
+                ("mixed", (project_manager_role, project_member_role), False),
+            )
+            candidates = Users.create([
+                {
+                    "name": f"R1 approvals {key}",
+                    "login": f"r1.approvals.{key}",
+                    "sc_business_role_codes": f"{project_manager_role.code},{project_member_role.code}",
+                }
+                for key, _, _ in cases
+            ])
+            candidates = self.env["res.users"].sudo().browse(candidates.ids)
+            Assignment = self.env["sc.user.role.assignment"].sudo()
+            assignments = Assignment.search([
+                ("user_id", "in", candidates.ids),
+                ("role_id", "in", (project_manager_role | project_member_role).ids),
+            ])
+            grants_domain = [("assignment_ids", "in", assignments.ids), ("operation", "=", "grant")]
+            grants = Change.search(grants_domain)
+            self.assertEqual(len(grants), 2)
+            self.assertTrue(all(grant.review_ids for grant in grants))
+            original_reviews = grants.review_ids
+            retry = import_users("execute", [
+                [candidates[0].id, project_manager_role.code],
+                [candidates[2].id, project_member_role.code],
+            ], "r1-pending-role-retry", [".id", "sc_business_role_codes"])
+            self.assertTrue(retry.get("ok"), str(retry))
+            self.assertTrue(retry["data"]["valid"], str(retry["data"]["messages"]))
+            self.assertEqual(Change.search(grants_domain).review_ids, original_reviews)
+
+            # Use separate submissions for distinct approval orders.
+            for key, ordered_roles, approve_second in cases:
+                candidate = Users.create({
+                    "name": f"R1 approval order {key}",
+                    "login": f"r1.approval.order.{key}",
+                    "sc_business_role_codes": f"{project_manager_role.code},{project_member_role.code}",
+                })
+                candidate = self.env["res.users"].sudo().browse(candidate.id)
+                ordered_grants = [
+                    Change.search([
+                        ("assignment_ids", "in", Assignment.search([
+                            ("user_id", "=", candidate.id),
+                            ("role_id", "=", role.id),
+                        ]).ids),
+                        ("operation", "=", "grant"),
+                    ], limit=1)
+                    for role in ordered_roles
+                ]
+                first, second = [
+                    grant.with_user(reviewer).with_context(allowed_company_ids=company.ids)
+                    for grant in ordered_grants
+                ]
+                first.validate_tier()
+                if approve_second:
+                    second.validate_tier()
+                else:
+                    second.reject_tier()
+                candidate.invalidate_recordset()
+                self.assertEqual(first.state, "done")
+                if approve_second:
+                    self.assertEqual(second.state, "done", second.result_text)
+                    self.assertEqual(candidate.sc_business_role_authorization_state, "active")
+                else:
+                    self.assertEqual(second.validation_status, "rejected")
+                    self.assertEqual(candidate.sc_business_role_ids, ordered_roles[0])
+                    self.assertEqual(candidate.sc_business_role_authorization_state, "mixed")
 
             self.assertEqual(
                 self.env["hr.employee"].sudo().search_count([

@@ -1,7 +1,14 @@
 # -*- coding: utf-8 -*-
+from datetime import timedelta
+from uuid import uuid4
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools import email_normalize
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
+
+
+_USER_IMPORT = object()
 
 
 class ResGroups(models.Model):
@@ -474,9 +481,9 @@ class ResUsers(models.Model):
             states = {row["state"] for row in rows}
             if states == {"active"}:
                 overall = "active"
-            elif states == {"pending"}:
+            elif "pending" in states and "active" not in states:
                 overall = "pending"
-            elif states == {"failed"} or "failed" in states:
+            elif states == {"failed"}:
                 overall = "failed"
             else:
                 overall = "mixed"
@@ -500,14 +507,19 @@ class ResUsers(models.Model):
         ))
 
     def _sc_resolve_business_roles(self, role_ids=None, codes=None):
+        from .business_role import PRODUCT_DEFAULT_SOURCE
+
         self.ensure_one()
         Role = self.env["sc.business.role"]
         company = self.company_id
         if codes is not None:
+            if company != self.env.company:
+                raise ValidationError(_("只能为当前企业导入标准业务角色。"))
             normalized = self._sc_parse_business_role_codes(codes)
             roles = Role.search([
                 ("company_id", "=", company.id),
                 ("code", "in", normalized),
+                ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
             ])
             found = {str(role.code or "").strip() for role in roles}
             missing = [code for code in normalized if code not in found]
@@ -536,6 +548,9 @@ class ResUsers(models.Model):
             raise ValidationError(
                 _("只能分配当前企业已启用且已发布的标准业务角色。")
             )
+        if codes is not None:
+            for role in roles:
+                role.current_version_id._sc_enterprise_assignment_groups()
         return roles
 
     def _sc_extract_business_role_vals(self, vals, *, existing_user=False):
@@ -581,6 +596,7 @@ class ResUsers(models.Model):
 
         if len(self) != len(specs_list) or not any(specs_list):
             return
+        self._sc_lock_group_authority()
         Assignment = self.env["sc.user.role.assignment"]
         pending_by_role = {}
         for user, specs in zip(self, specs_list):
@@ -597,6 +613,8 @@ class ResUsers(models.Model):
                 ], limit=1)
                 if existing.state == "active":
                     continue
+                if existing and self._sc_pending_business_role_grant(existing):
+                    continue
                 if (
                     existing.state == "revoked"
                     and existing.version_id != role.current_version_id
@@ -611,11 +629,12 @@ class ResUsers(models.Model):
                 pending_by_role.setdefault(role, Assignment.browse())
                 pending_by_role[role] |= assignment
 
+        submission_key = uuid4().hex if len(pending_by_role) > 1 else None
         for role, assignments in pending_by_role.items():
             ordered = assignments.sorted("id")
             for offset in range(0, len(ordered), AUTHORITY_BATCH_LIMIT):
                 chunk = ordered[offset:offset + AUTHORITY_BATCH_LIMIT]
-                chunk._route_authority_change("grant")
+                chunk._route_authority_change("grant", submission_key=submission_key)
                 for assignment in chunk:
                     assignment.invalidate_recordset()
                     assignment.user_id._sc_assert_business_role_grant_outcome(
@@ -629,6 +648,18 @@ class ResUsers(models.Model):
             "sc_business_role_authorization_state",
             "sc_business_role_authorization_summary",
         ])
+
+    def _sc_pending_business_role_grant(self, assignment):
+        grants = self.env["sc.business.role.change"].sudo().search([
+            ("assignment_ids", "in", [assignment.id]),
+            ("operation", "=", "grant"),
+            ("state", "=", "preview"),
+        ])
+        return any(
+            change.queue_state == "queued"
+            or (change.review_ids and change.validation_status in ("waiting", "pending", "validated"))
+            for change in grants
+        )
 
     def _sc_apply_business_role_specs(self, specs):
         self.ensure_one()
@@ -853,7 +884,10 @@ class ResUsers(models.Model):
             if internal_group:
                 safe_vals["groups_id"] = [(4, internal_group.id)]
 
-        if not existing_user and not safe_vals.get("password"):
+        if not existing_user and self._sc_is_user_import():
+            if safe_vals.get("active", True) and not email_normalize(safe_vals.get("email") or ""):
+                raise ValidationError(_("启用的导入账号必须填写有效邮箱，以接收首次登录邀请。"))
+        elif not existing_user and not safe_vals.get("password"):
             initial_password = self.env.context.get("sc_default_initial_password")
             if not initial_password:
                 raise ValidationError(_("创建用户必须通过受控运行时提供初始密码。"))
@@ -955,6 +989,38 @@ class ResUsers(models.Model):
         context.update(sc_runtime_user_management_sudo=True, no_reset_password=True)
         return context
 
+    def _sc_is_user_import(self):
+        return self.env.context.get("sc_runtime_user_import") is _USER_IMPORT
+
+    def _sc_queue_import_invitations(self):
+        users = self.sudo().filtered("active")
+        if not users:
+            return
+        users.partner_id.signup_prepare(
+            signup_type="reset",
+            expiration=fields.Datetime.now() + timedelta(days=1),
+        )
+        template = self.env.ref("auth_signup.set_password_email").sudo()
+        for user in users:
+            template.send_mail(user.id, force_send=False, raise_exception=True)
+
+    @api.model
+    def _sc_check_user_import_company(self, vals, user=False):
+        company = self.env.company
+        company_id = int(vals.get("company_id") or (user.company_id.id if user else company.id))
+        company_ids = self._sc_relational_ids_after_commands(
+            vals.get("company_ids"), initial_ids=user.company_ids.ids if user else [company.id],
+        )
+        allowed_scope = set(user.company_ids.ids) if user else {company.id}
+        if (
+            company_id != company.id
+            or (user and user.company_id != company)
+            or company_ids != allowed_scope
+        ):
+            raise ValidationError(_("只能导入当前企业的系统用户，且不能通过导入修改公司范围。"))
+        if vals.get("password"):
+            raise ValidationError(_("导入账号通过登录邀请设置密码。"))
+
     @api.model_create_multi
     def create(self, vals_list):
         cleaned_vals_list = []
@@ -967,13 +1033,14 @@ class ResUsers(models.Model):
                     existing_user=False,
                 )
             )
+            if self._sc_is_user_import():
+                self._sc_check_user_import_company(vals)
+                vals.setdefault("company_id", self.env.company.id)
             cleaned_vals_list.append(vals)
         has_roles = any(role_specs)
+        delegated = self.env.su and self.env.context.get("sc_runtime_user_management_sudo")
         with self.env.cr.savepoint():
-            if self._sc_runtime_user_management_allowed() and not (
-                self.env.su
-                and self.env.context.get("sc_runtime_user_management_sudo")
-            ):
+            if self._sc_runtime_user_management_allowed() and not delegated:
                 if any(vals.get("sc_project_member_assignment_ids") for vals in cleaned_vals_list):
                     raise ValidationError(_("请先保存人员，再维护项目成员授权。"))
                 self.check_access_rights("create")
@@ -999,7 +1066,11 @@ class ResUsers(models.Model):
                         commands.append((4, internal_group.id))
                     if commands:
                         vals["groups_id"] = commands
-                    if self.env.context.get("sc_runtime_user_management") and not vals.get("password"):
+                    if (
+                        self.env.context.get("sc_runtime_user_management")
+                        and not self._sc_is_user_import()
+                        and not vals.get("password")
+                    ):
                         initial_password = self.env.context.get("sc_default_initial_password")
                         if not initial_password:
                             raise ValidationError(_("创建用户必须通过受控运行时提供初始密码。"))
@@ -1007,6 +1078,8 @@ class ResUsers(models.Model):
                 users = super().create(cleaned_vals_list).with_env(self.env)
             if has_roles:
                 users._sc_apply_business_role_specs_for_users(role_specs)
+            if self._sc_is_user_import() and not delegated:
+                users._sc_queue_import_invitations()
             return users
 
     def write(self, vals):
@@ -1031,6 +1104,8 @@ class ResUsers(models.Model):
                 if assignment_commands is not None and len(self) != 1:
                     raise ValidationError(_("项目成员授权必须逐个人员维护。"))
                 for user in self:
+                    if self._sc_is_user_import():
+                        self._sc_check_user_import_company(cleaned_vals, user)
                     safe_vals = self._sc_runtime_user_safe_vals(
                         dict(cleaned_vals),
                         existing_user=user,
@@ -1054,7 +1129,11 @@ class ResUsers(models.Model):
 
     @api.model
     def load(self, fields, data):
-        result = super().load(fields, data)
+        if not self.env.context.get("import_file"):
+            return super().load(fields, data)
+        if not self._sc_runtime_user_management_allowed():
+            return super().load(fields, data)
+        result = super(ResUsers, self.with_context(sc_runtime_user_import=_USER_IMPORT)).load(fields, data)
         ids = result.get("ids") or []
         if not ids:
             return result
@@ -1063,7 +1142,7 @@ class ResUsers(models.Model):
         for user in users:
             messages.append({
                 "type": "info",
-                "message": _("%(login)s：账号已保存；%(state)s") % {
+                "message": _("%(login)s：%(state)s") % {
                     "login": user.login or "",
                     "state": (
                         user.sc_business_role_authorization_summary

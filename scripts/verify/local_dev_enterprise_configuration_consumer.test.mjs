@@ -206,7 +206,7 @@ test('enterprise reconstruction enters account and role actions by identity', ()
   assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
 });
 
-test('local dev consumer opens business scope through its dedicated route', () => {
+test('local dev consumer opens business scope from the product configuration navigation', () => {
   const script = repositoryFile(
     'scripts/verify/local_dev_enterprise_configuration_consumer.mjs',
   );
@@ -214,10 +214,12 @@ test('local dev consumer opens business scope through its dedicated route', () =
     '/admin/enterprise-initialization',
     '${ENTERPRISE_INITIALIZATION_PATH}/business-scope',
     'scenario.activation.catalog.get',
+    '[data-navigation-label="业务中心维护"]',
+    'await scopeEntry.click()',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
-  assert.doesNotMatch(script, /scopeDomain|EnterpriseInitializationPanel|\/s\/enterprise\.setup/);
+  assert.doesNotMatch(script, /page\.goto[^\n]+business-scope|scopeDomain|EnterpriseInitializationPanel|\/s\/enterprise\.setup/);
 });
 
 test('local clean probe uses domains and defers project member scope', () => {

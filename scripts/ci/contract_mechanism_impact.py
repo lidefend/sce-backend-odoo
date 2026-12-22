@@ -79,6 +79,7 @@ FIELD_STATIC_KWARGS = {
     "comodel_name",
     "company_dependent",
     "compute",
+    "copy",
     "currency_field",
     "domain",
     "groups",
@@ -723,7 +724,8 @@ def _field_change_properties(old_call, new_call, *, field_name):
         after = ast.dump(new_keywords[name]) if name in new_keywords else ""
         if before == after:
             continue
-        if name in FIELD_UNRESOLVED_KWARGS:
+        # Odoo derives the copy default from the field declaration.
+        if name in FIELD_UNRESOLVED_KWARGS or (name == "copy" and name not in new_keywords):
             reasons.append(f"field semantic mapping required: {name}")
             continue
         if name not in FIELD_STATIC_KWARGS:

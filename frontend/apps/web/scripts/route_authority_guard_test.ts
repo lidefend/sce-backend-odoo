@@ -378,7 +378,8 @@ assertGap(() => resolveActionWebRoute({ ...configAuthority, entry_target: { type
 assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'menu_config', route: '/admin/menu-config' } }), '/admin/menu-config');
 assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'system_parameters', route: '/admin/system-parameters' } }), '/admin/system-parameters');
 assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'enterprise_initialization', route: '/admin/enterprise-initialization' } }), '/admin/enterprise-initialization');
-console.log('[configuration_entry_routing] PASS cases=10');
+assert.equal(resolveActionWebRoute({ ...configAuthority, entry_target: { type: 'admin_surface', surface: 'enterprise_business_scope', route: '/admin/enterprise-initialization/business-scope' } }), '/admin/enterprise-initialization/business-scope');
+console.log('[configuration_entry_routing] PASS cases=11');
 
 import { buildLowCodeReturnQuery } from '../src/pages/contractForm/formConfigHelpers';
 const configReturn = buildLowCodeReturnQuery({ routeQuery: { menu_id: '356', config_host_menu_id: '431', view_id: '1703' }, modelName: 'test.document', actionId: 666, openPagesFlag: 'open_pages' });

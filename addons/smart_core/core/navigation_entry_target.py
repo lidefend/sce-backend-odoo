@@ -13,6 +13,7 @@ ADMIN_SURFACE_ROUTES = {
     "business_config": "/admin/business-config",
     "menu_config": "/admin/menu-config",
     "enterprise_initialization": "/admin/enterprise-initialization",
+    "enterprise_business_scope": "/admin/enterprise-initialization/business-scope",
     "system_parameters": "/admin/system-parameters",
 }
 

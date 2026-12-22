@@ -30,7 +30,7 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             return cache["company_delivery_scope"]
         env = self.env
         installed_surface = load_maintained_runtime_surface(env)
-        published_surface = load_published_runtime_surface(env)
+        published_surface = load_published_runtime_surface(env) or {}
         published_keys = {
             str(row.get("key") or "").strip()
             for row in (published_surface or {}).get("scenarios") or []
@@ -45,28 +45,17 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             and str(row.get("enablement_scope") or BUSINESS_SCOPE)
             == BUSINESS_SCOPE
         }
-        index, _by_id, _by_action = runtime_menu_scope(
-            env,
-            installed_surface,
-        )
+        index, _by_id, _by_action = runtime_menu_scope(env, published_surface)
         company_enabled, choices, scoped_index = company_delivery_selection(
             env,
             company.id,
-            installed_surface,
+            published_surface,
             index,
         )
-        # Company selection and native menu resolution are evaluated only on
-        # installed declarations. A scene becomes applicable only when the
-        # same scene identity is also present in the published product and has
-        # at least one placement in the resolved/scoped index.
-        enabled_keys = (
-            effective_business_scene_keys(
-                installed_surface,
-                scoped_index,
-                company_enabled,
-            )
-            & published_keys
-            & installed_keys
+        enabled_keys = effective_business_scene_keys(
+            published_surface,
+            scoped_index,
+            company_enabled,
         )
         scope = {
             "installed_surface": installed_surface,
