@@ -49,12 +49,47 @@ product administration menu policy. The correction restored those four records
 to their baseline groups and retained `office_admin` only on the released
 certificate, policy-document and payroll entries.
 
+## Independent review remediation
+
+- `R1-01`: `office_admin` can now submit ordinary salary, subsidy and bonus
+  drafts. Project salary remains limited to project operator or project manager
+  authority. The role still cannot complete, reset or release payroll facts.
+- `R1-02`: the shared document model now has a dedicated `office_admin` rule
+  limited to certificate and policy-document facts. Archive and borrowing are
+  removed from the administrator rule and from the original business-initiator
+  and configuration rules; the role description no longer claims archive
+  responsibility.
+- `R1-03`: Release L3 business-completion validation is not a product-iteration
+  gate under the owner's validation ruling. Its failure on the expanded
+  candidate run is not attributed to this product change and is not used as
+  product evidence.
+- `R1-04`: the `ci:candidate` label was added at
+  `2026-12-22T04:29:31Z` by the workspace account through
+  `make candidate.required_checks.dispatch`. A fail-closed publication
+  boundary now restricts that Make entry and every candidate workflow to
+  formal `release/*` branches; ordinary product iterations cannot enter
+  Release L3 or the full candidate matrix.
+- The existing PR run and `ci:candidate` label are preserved. The corrected
+  local head is not pushed while that run remains under review.
+
 ## Verification
 
-- `make ci.local.iteration`: passed, 23 selected targets and 481 tests; the plan
-  selected exactly one ORM target.
-- `make verify.product.fact_closure.orm`: passed, one isolated ORM test on
-  `sc_test_a666b7461ac0_8e81e72f6464`.
+- The previous candidate `57aee9cf6` passed one local iteration with 23 targets
+  and 481 tests; that evidence is superseded by the R1 remediation.
+- R1 `make verify.product.fact_closure.orm`: passed, one isolated ORM test on
+  `sc_test_a666b7461ac0_f12ac3a9b0e8`.
+- R1 `make ci.local.iteration`: passed with 26 executed targets, 4 reused
+  targets and 528 tests; the selected ORM set contained only
+  `verify.product.fact_closure.orm`.
+- The R1 unique closure verifies ordinary payroll submission, project-salary
+  exclusion, manager/approval exclusion, certificate/policy document scope and
+  exclusion of archive/borrowing authority.
+- `verify.ci.workflow.contract`, risk-classifier and candidate-boundary negative
+  tests passed, including non-release `feature/*` and `fix/*` rejection.
+- The affected local plan contains exactly one ORM selector:
+  `verify.product.fact_closure.orm`; Release L3 is absent.
+- `make ci.delivery.freeze.prepare` and generated-evidence preflight passed after
+  refreshing the complexity/split-plan reports.
 - The successful readback records both `database_installation` and
   `installed_facts_to_generated_contract`.
 - The A09 approval role journey is excluded from this product iteration. This

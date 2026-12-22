@@ -21,6 +21,45 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
     def text(self, name: str) -> str:
         return (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
 
+    def test_candidate_publication_boundary_precedes_label_dispatch(self):
+        makefile = (ROOT / "make/codex.mk").read_text(encoding="utf-8")
+        dispatch = makefile.split("candidate.required_checks.dispatch:", 1)[1].split(
+            "candidate.mirror.gitee:", 1
+        )[0]
+        boundary = dispatch.index(
+            "scripts/ci/candidate_publication_boundary.py"
+        )
+        create_label = dispatch.index("gh label create ci:candidate")
+        remove_label = dispatch.index("--remove-label ci:candidate")
+        add_label = dispatch.index("--add-label ci:candidate")
+        self.assertLess(boundary, create_label)
+        self.assertLess(create_label, remove_label)
+        self.assertLess(remove_label, add_label)
+        self.assertIn('--head-ref "$$head_ref"', dispatch)
+        self.assertIn("--candidate-requested true", dispatch)
+
+    def test_every_candidate_workflow_enforces_the_publication_boundary(self):
+        for workflow in (
+            "public_guard.yml",
+            "professional_quality_gate.yml",
+            "frontend_release_gate.yml",
+            "merge_policy_gate.yml",
+        ):
+            with self.subTest(workflow=workflow):
+                text = self.text(workflow)
+                self.assertIn(
+                    '--candidate-requested "${CANDIDATE_REQUESTED}"',
+                    text,
+                )
+                self.assertIn(
+                    "steps.risk.outputs.candidate_publication_blocked",
+                    text,
+                )
+                self.assertIn(
+                    "CANDIDATE_PUBLICATION_RELEASE_BRANCH_REQUIRED",
+                    text,
+                )
+
     def test_standard_checks_precede_expensive_contract_diagnostic(self):
         workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
         steps = workflow["jobs"]["frontend_release_gate"]["steps"]

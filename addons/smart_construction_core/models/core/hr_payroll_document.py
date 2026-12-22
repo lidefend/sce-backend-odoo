@@ -377,8 +377,10 @@ class ScHrPayrollDocument(models.Model):
             return self.env.user.has_group("smart_construction_core.group_sc_cap_project_user") or self.env.user.has_group(
                 "smart_construction_core.group_sc_cap_project_manager"
             )
-        return self.env.user.has_group("smart_construction_core.group_sc_cap_business_initiator") or self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_business_config_admin"
+        return (
+            self.env.user.has_group("smart_construction_core.group_sc_cap_business_initiator")
+            or self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin")
+            or self.env.user.has_group("smart_construction_core.group_sc_cap_office_admin")
         )
 
     def _is_payroll_manager(self):

@@ -701,7 +701,7 @@
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
-        "description": "办理企业证照、制度文件、公司资料存档和工资薪酬等行政业务单据。",
+        "description": "办理企业证照、制度文件、工资薪酬等行政业务单据。",
         "prohibited_responsibilities": [
           "不管理企业业务角色、人员权限、审批规则或系统参数",
           "不办理项目履约、合同、采购、物资、成本、结算、财务、会计或税务业务"

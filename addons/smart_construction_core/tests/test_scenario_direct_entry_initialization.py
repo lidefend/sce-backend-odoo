@@ -264,6 +264,60 @@ class TestScenarioDirectInitialization(
                     definition[field_name],
                     f"{role.code}:{field_name}",
                 )
+        office = definitions["office_admin"]
+        self.assertEqual(
+            set(office["business_capabilities"]),
+            {"office.manage", "project.view"},
+        )
+        self.assertNotIn("公司资料存档", office["description"])
+        return definitions, {role.code: role for role in materialized}
+
+    def _assert_office_admin_document_scope(self):
+        from odoo.tools.safe_eval import safe_eval
+
+        office_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_office_admin"
+        )
+        initiator_rule = self.env.ref(
+            "smart_construction_core.rule_sc_business_initiator_document_admin"
+        )
+        policy_rule = self.env.ref(
+            "smart_construction_core.rule_sc_industry_config_policy_document"
+        )
+        office_rule = self.env.ref(
+            "smart_construction_core.rule_sc_office_admin_document_admin"
+        )
+        self.assertNotIn(office_group, initiator_rule.groups)
+        self.assertNotIn(office_group, policy_rule.groups)
+        self.assertEqual(office_rule.groups, office_group)
+        self.assertFalse(office_rule.perm_unlink)
+        self.assertEqual(
+            safe_eval(office_rule.domain_force),
+            [
+                (
+                    "fact_type",
+                    "in",
+                    ["certificate_registration", "policy_document"],
+                )
+            ],
+        )
+        access = self.env["ir.model.access"].search([
+            ("model_id.model", "=", "sc.document.admin.document"),
+            ("group_id", "=", office_group.id),
+        ])
+        self.assertEqual(len(access), 1)
+        self.assertEqual(
+            tuple(
+                access[field_name]
+                for field_name in (
+                    "perm_read",
+                    "perm_write",
+                    "perm_create",
+                    "perm_unlink",
+                )
+            ),
+            (True, True, True, False),
+        )
 
     def _assert_workbench_native_lifecycle(self):
         menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
@@ -523,8 +577,11 @@ class TestScenarioDirectInitialization(
             fixture.rollback()
         return observed_views
 
-    def _assert_payroll_native_lifecycle(self):
+    def _assert_payroll_native_lifecycle(self, office_role):
         from .business_case import BusinessTransactionCase
+        from .test_product_capability_contract_matrix import (
+            ProductCapabilityContractFacts,
+        )
 
         model = self.env["sc.hr.payroll.document"]
         menu = self.env.ref("smart_construction_core.menu_sc_product_social_fund_v1")
@@ -585,6 +642,122 @@ class TestScenarioDirectInitialization(
                     self.assertFalse(item.active)
                     item.write({"active": True})
                     self.assertTrue(item.active)
+            office_snapshot = office_role.current_version_id.authority_snapshot
+            self.assertEqual(
+                set(office_snapshot["business_capabilities"]),
+                {"office.manage", "project.view"},
+            )
+            self.assertFalse(
+                {
+                    "smart_construction_core.group_sc_cap_business_initiator",
+                    "smart_construction_core.group_sc_cap_business_config_admin",
+                }
+                & set(office_snapshot["capability_group_xmlids"])
+            )
+            office_groups = self.env.ref("base.group_user")
+            for xmlid in office_snapshot["capability_group_xmlids"]:
+                office_groups |= self.env.ref(xmlid)
+            office_actor = self.env["res.users"].with_context(
+                no_reset_password=True,
+            ).create({
+                "name": "native-office-payroll",
+                "login": "native-office-payroll",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, office_groups.ids)],
+            })
+            department = self.env["hr.department"].sudo().create({
+                "name": "行政薪酬办理部门",
+                "company_id": company.id,
+            })
+            office_model = model.with_user(office_actor).with_context(
+                allowed_company_ids=company.ids,
+            )
+            matrix = ProductCapabilityContractFacts
+            payroll_menu = self.env.ref(
+                "smart_construction_core.menu_sc_payroll_management"
+            )
+
+            def native_buttons(record):
+                view = matrix._native_view(
+                    record.env,
+                    payroll_menu.action,
+                    "form",
+                    record_id=record.id,
+                )
+                return {
+                    row["name"]
+                    for row in matrix._native_buttons(
+                        view,
+                        actor=record.env,
+                        record=record,
+                    )
+                } & {
+                    "action_submit",
+                    "action_done",
+                    "action_cancel",
+                    "action_reset_draft",
+                }
+
+            ordinary_values = (
+                {
+                    "fact_type": "salary_registration",
+                    "employee_name": "普通工资人员",
+                    "period_year": 2026,
+                    "period_month": 12,
+                    "gross_amount": 1200,
+                    "deduction_amount": 200,
+                    "net_salary": 1000,
+                },
+                {
+                    "fact_type": "subsidy",
+                    "employee_name": "补助人员",
+                    "department_id": department.id,
+                    "item_type": "岗位补助",
+                    "amount": 300,
+                    "occurrence_date": "2026-12-01",
+                },
+                {
+                    "fact_type": "bonus",
+                    "employee_name": "奖金人员",
+                    "department_id": department.id,
+                    "item_type": "节点奖",
+                    "amount": 500,
+                    "occurrence_date": "2026-12-02",
+                },
+            )
+            for values in ordinary_values:
+                record = office_model.create(values)
+                self.assertTrue(record._is_payroll_operator())
+                self.assertFalse(record._is_payroll_manager())
+                self.assertEqual(
+                    native_buttons(record),
+                    {"action_submit", "action_cancel"},
+                )
+                record.action_submit()
+                self.assertEqual(record.state, "in_progress")
+                with self.assertRaisesRegex(
+                    UserError,
+                    "只有对应审批人员",
+                ):
+                    record.action_done()
+
+            project = self.env["project.project"].sudo().create({
+                "name": "项目薪资行政边界",
+                "company_id": company.id,
+                "operation_strategy": "direct",
+            })
+            project_salary = office_model.new({
+                "fact_type": "salary_registration",
+                "project_id": project.id,
+                "employee_name": "项目工资人员",
+                "period_year": 2026,
+                "period_month": 12,
+                "gross_amount": 1600,
+                "net_salary": 1400,
+            })
+            self.assertFalse(project_salary._is_payroll_operator())
+            self.assertFalse(project_salary.sc_show_payroll_submit)
             self._assert_project_salary_payment(company, company_user)
             fixture.rollback()
         self.assertFalse(item.exists())
@@ -981,11 +1154,17 @@ class TestScenarioDirectInitialization(
         )
 
         self._assert_employee_role_shortcut_action_identity()
-        self._assert_product_default_role_materialization()
+        role_definitions, materialized_roles = (
+            self._assert_product_default_role_materialization()
+        )
+        self.assertIn("office_admin", role_definitions)
+        self._assert_office_admin_document_scope()
         self._assert_workbench_native_lifecycle()
         self._assert_document_admin_native_lifecycle()
         verified_native_views = self._assert_unpublished_native_fact_forms()
-        self._assert_payroll_native_lifecycle()
+        self._assert_payroll_native_lifecycle(
+            materialized_roles["office_admin"]
+        )
         self._assert_approval_uses_actual_tier_review()
         self._assert_payment_reject_action_inputs()
         verified_native_views.update(self._assert_native_issue_and_fund_operations())

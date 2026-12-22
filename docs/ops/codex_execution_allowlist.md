@@ -401,11 +401,12 @@ Codex 被授权在 **合规分支内** 更新 PR 内容（包括代码与文本�
 
 * `make candidate.required_checks.dispatch CANDIDATE_EXPECTED_SHA=<full-40-char-sha>`
 
-  * 用于开放 PR 在后续修复提交完成后，显式冻结并验证唯一 exact-head 候选；
+  * 只用于 `release/*` 正式候选 PR 在后续修复提交完成后，显式冻结并验证唯一 exact-head 候选；
+  * `feature/*`、`fix/*`、`refactor/*`、`audit/*`、`codex/*` 普通产品迭代不得主动申请整版候选验证，入口在修改任何标签前 fail-closed；
   * 普通 `make pr.push` 只更新远端分支，不再因每个提交自动启动完整候选 CI；
   * 入口必须校验本地、远端和开放 PR head 完全一致，并从 PR 读取完整 base SHA；
-  * 入口只允许通过重新应用受管 `ci:candidate` 标签触发 PR exact-head 候选发布校验；
-  * 标签事件必须沿用 PR diff 风险分类，并生成属于当前 PR head 的 `release_candidate_gate`；
+  * 入口只允许在 PR head 分支通过 `candidate_publication_heads` 策略后，通过重新应用受管 `ci:candidate` 标签触发 PR exact-head 候选发布校验；
+  * 标签事件和 release 分支 owner dispatch 必须沿用 PR diff 风险分类；非正式 release 节点的候选请求由工作流 fail-closed，不能进入 Release L3 或完整前端候选矩阵；
   * 该入口服务“可发布”判定，不替代 `merge_policy_gate` 的“可合并”判定；
   * 新 head 在该入口成功完成前没有候选发布资格，因此不能被当作可发布头。
 

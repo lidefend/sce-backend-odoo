@@ -3024,9 +3024,9 @@
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_initiator'))]"/>
         </record>
         <record id="rule_sc_office_admin_hr_payroll_document" model="ir.rule">
-            <field name="name">SC Administration - payroll facts</field>
+            <field name="name">SC Administration - ordinary payroll facts</field>
             <field name="model_id" ref="model_sc_hr_payroll_document"/>
-            <field name="domain_force">[('fact_type', 'in', ['salary_registration', 'subsidy', 'bonus'])]</field>
+            <field name="domain_force">[('fact_type', 'in', ['salary_registration', 'subsidy', 'bonus']), '|', ('fact_type', '!=', 'salary_registration'), ('project_id', '=', False)]</field>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_office_admin'))]"/>
         </record>
         <record id="rule_sc_project_user_hr_payroll_document" model="ir.rule">
@@ -3045,20 +3045,21 @@
             <field name="name">SC Business Initiator - archives, certificates and borrowing</field>
             <field name="model_id" ref="model_sc_document_admin_document"/>
             <field name="domain_force">[('fact_type', 'in', ['company_document_archive', 'certificate_registration', 'document_borrow'])]</field>
-            <field name="groups" eval="[
-                (4, ref('smart_construction_core.group_sc_cap_business_initiator')),
-                (4, ref('smart_construction_core.group_sc_cap_office_admin')),
-            ]"/>
+            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_initiator'))]"/>
         </record>
         <record id="rule_sc_industry_config_policy_document" model="ir.rule">
             <field name="name">SC Industry Configuration - company policy documents</field>
             <field name="model_id" ref="model_sc_document_admin_document"/>
             <field name="domain_force">[('fact_type', '=', 'policy_document')]</field>
             <field name="perm_unlink" eval="False"/>
-            <field name="groups" eval="[
-                (4, ref('smart_construction_core.group_sc_cap_config_admin')),
-                (4, ref('smart_construction_core.group_sc_cap_office_admin')),
-            ]"/>
+            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_config_admin'))]"/>
+        </record>
+        <record id="rule_sc_office_admin_document_admin" model="ir.rule">
+            <field name="name">SC Administration - certificates and policy documents</field>
+            <field name="model_id" ref="model_sc_document_admin_document"/>
+            <field name="domain_force">[('fact_type', 'in', ['certificate_registration', 'policy_document'])]</field>
+            <field name="perm_unlink" eval="False"/>
+            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_office_admin'))]"/>
         </record>
         <record id="rule_sc_industry_config_social_fund" model="ir.rule">
             <field name="name">SC Industry Configuration - social insurance and provident fund</field>

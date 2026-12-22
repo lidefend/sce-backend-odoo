@@ -19,12 +19,14 @@ try:
     from scripts.ci import contract_only_scope
     from scripts.ci import native_view_label_scope
     from scripts.ci import contract_mechanism_impact, backend_test_scope
+    from scripts.ci import candidate_publication_boundary
 except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import ci_path_ownership
     import contract_only_scope
     import native_view_label_scope
     import contract_mechanism_impact
     import backend_test_scope
+    import candidate_publication_boundary
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,6 +68,7 @@ class Classification:
     native_field_scope: dict | None = None
     product_fact_only: bool = False
     generation_baseline_scope: dict | None = None
+    candidate_publication_blocked: bool = False
 
     @property
     def frontend_mode(self) -> str:
@@ -159,7 +162,11 @@ class Classification:
                 "invalid_path",
                 "unknown_path_fail_closed",
                 "native_model_field_projection_mapping_required",
+                candidate_publication_boundary.RELEASE_BRANCH_REQUIRED,
             } for reason in self.reasons)).lower(),
+            "candidate_publication_blocked": str(
+                self.candidate_publication_blocked
+            ).lower(),
             "backend_test_changed": str(bool(self.backend_test_paths)).lower(),
             "backend_test_paths_json": json.dumps(self.backend_test_paths, separators=(",", ":")),
             "backend_tooling_changed": str(self.backend_tooling_changed).lower(),
@@ -527,6 +534,7 @@ def git_verification_recipe_only(base: str, head: str) -> bool:
 
 def classify(paths: Iterable[str], **kwargs) -> Classification:
     paths = tuple(paths)
+    candidate_requested = kwargs.pop("candidate_requested", False) is True
     result = _classify_paths(paths, **kwargs)
     impact = contract_mechanism_impact.assess(
         paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""),
@@ -629,10 +637,33 @@ def classify(paths: Iterable[str], **kwargs) -> Classification:
                 )
     baseline = contract_mechanism_impact.reviewed_generation_baseline(
         root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", "")) if kwargs.get("event_name") == "pull_request" else None
-    return replace(result, mechanism_impact=impact, backend_test_paths=test_paths,
-                   configuration_fact_scope=configuration, native_field_scope=field_scope,
-                   product_fact_only=product_fact_only,
-                   generation_baseline_scope=baseline)
+    candidate_publication_blocked = False
+    try:
+        candidate_publication_boundary.assess_candidate_publication(
+            event_name=kwargs.get("event_name", ""),
+            ref=kwargs.get("ref", ""),
+            head_ref=kwargs.get("head_ref", ""),
+            candidate_requested=candidate_requested,
+        )
+    except candidate_publication_boundary.CandidatePublicationBoundaryError:
+        candidate_publication_blocked = True
+        result = replace(
+            result,
+            reasons=(
+                *result.reasons,
+                candidate_publication_boundary.RELEASE_BRANCH_REQUIRED,
+            ),
+        )
+    return replace(
+        result,
+        mechanism_impact=impact,
+        backend_test_paths=test_paths,
+        configuration_fact_scope=configuration,
+        native_field_scope=field_scope,
+        product_fact_only=product_fact_only,
+        generation_baseline_scope=baseline,
+        candidate_publication_blocked=candidate_publication_blocked,
+    )
 
 
 def _classify_paths(
@@ -900,6 +931,11 @@ def main() -> int:
     parser.add_argument("--event", required=True)
     parser.add_argument("--ref", default="")
     parser.add_argument("--head-ref", default="")
+    parser.add_argument(
+        "--candidate-requested",
+        choices=("true", "false"),
+        default="false",
+    )
     parser.add_argument("--path", action="append", dest="paths")
     parser.add_argument("--github-output", type=Path)
     args = parser.parse_args()
@@ -908,6 +944,7 @@ def main() -> int:
         paths = changed_paths(args.base or "", args.head or "")
     result = classify(paths, event_name=args.event, ref=args.ref,
                       head_ref=args.head_ref,
+                      candidate_requested=args.candidate_requested == "true",
                       base=args.base or '',
                       head=args.head or '')
     outputs = result.outputs()

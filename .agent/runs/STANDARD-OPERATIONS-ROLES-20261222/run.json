@@ -5,17 +5,22 @@
   "record": "docs/ops/iterations/standard_operations_roles_20261222.md",
   "branch": "feature/standard-operations-roles-20261222",
   "baseline_sha": "0c8b7f625f3dec56a89ac60b376282054858c7b2",
-  "status": "verification_pending",
+  "status": "blocked",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/STANDARD-OPERATIONS-ROLES-20261222.yaml",
     ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    ".github/workflows/merge_policy_gate.yml",
+    ".github/workflows/professional_quality_gate.yml",
+    ".github/workflows/public_guard.yml",
     "addons/smart_construction_core/core_extension_policy_maps.py",
     "addons/smart_construction_core/data/business_capability_group_metadata.xml",
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
     "addons/smart_construction_core/data/product_menu_source.json",
     "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/models/core/hr_payroll_document.py",
     "addons/smart_construction_core/security/ir.model.access.csv",
     "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
     "addons/smart_construction_core/security/sc_capability_groups.xml",
@@ -27,8 +32,16 @@
     "addons/smart_construction_core/views/core/document_admin_document_views.xml",
     "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
     "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "config/ci/risk_tiering_v1.json",
     "config/frontend/role_surface_exposure_declarations_v1.json",
+    "docs/ops/codex_execution_allowlist.md",
     "docs/ops/iterations/standard_operations_roles_20261222.md",
+    "docs/ops/validation_delivery_protocol.md",
+    "make/codex.mk",
+    "scripts/ci/candidate_publication_boundary.py",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/test_ci_risk_classifier.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/ci/contract_mechanism_impact.py",
@@ -64,7 +77,7 @@
       "target": "verify.product.fact_closure.orm",
       "kind": "runtime",
       "readback": {
-        "artifact": ".runtime/test-baseline/1797912800122422409/receipt.json"
+        "artifact": ".runtime/test-baseline/1797916249038624790/receipt.json"
       },
       "inputs": [
         "addons/smart_construction_core/core_extension_policy_maps.py",
@@ -72,6 +85,7 @@
         "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
         "addons/smart_construction_core/data/product_menu_source.json",
         "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/models/core/hr_payroll_document.py",
         "addons/smart_construction_core/security/ir.model.access.csv",
         "addons/smart_construction_core/security/sc_capability_groups.xml",
         "addons/smart_construction_core/security/sc_record_rules.xml",
@@ -88,6 +102,22 @@
         "scripts/verify/role_surface_exposure_declaration_guard.py",
         "scripts/verify/test_role_surface_exposure_declaration_guard.py",
         "scripts/verify/product_administration_center_wave1_guard.py"
+      ]
+    },
+    "candidate_publication_boundary": {
+      "target": "verify.ci.workflow.contract",
+      "kind": "offline",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/merge_policy_gate.yml",
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/public_guard.yml",
+        "config/ci/risk_tiering_v1.json",
+        "make/codex.mk",
+        "scripts/ci/candidate_publication_boundary.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py"
       ]
     }
   },
@@ -110,6 +140,38 @@
       "test_count": 481,
       "evidence": ".runtime/frontend-dev-validation/executions/20261222T042251Z-180834-985131183/receipt.json",
       "reason": "All 23 selected targets exited zero; exactly one ORM target was selected."
+    },
+    {
+      "check": "standard_operations_role_authority",
+      "stage": "R1 remediation",
+      "status": "passed",
+      "test_count": 1,
+      "attempt_database": "sc_test_a666b7461ac0_f12ac3a9b0e8",
+      "template_module": "smart_construction_scene",
+      "evidence": ".runtime/test-baseline/1797916249038624790/receipt.json",
+      "critical_assertions": [
+        "database_installation",
+        "installed_facts_to_generated_contract",
+        "office_admin_ordinary_payroll_action_authority",
+        "office_admin_project_salary_exclusion",
+        "office_admin_shared_document_fact_scope"
+      ]
+    },
+    {
+      "check": "ci_local_iteration",
+      "stage": "R1 remediation",
+      "status": "passed",
+      "test_count": 528,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261222T050850Z-506255-68007626/receipt.json",
+      "reason": "26 targets executed and 4 were reused; exactly one ORM target was selected."
+    },
+    {
+      "check": "candidate_publication_boundary",
+      "stage": "R1 remediation",
+      "status": "passed",
+      "test_count": 35,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261222T050850Z-506255-68007626/verify.ci.workflow.contract.log",
+      "reason": "Non-release candidate publication requests fail closed before candidate workflow execution."
     }
   ],
   "recovery_history": [
@@ -120,11 +182,28 @@
       "root_cause": "The first candidate granted office_admin access to inactive archive and borrowing actions/menus which had no declared product consumer.",
       "recovery": "Restored the two inactive actions and menus to their baseline groups while retaining office_admin on the released certificate, policy and payroll entries.",
       "passed_evidence": ".runtime/test-baseline/1797912800122422409/receipt.json"
+    },
+    {
+      "failed_evidence": ".runtime/test-baseline/1797915633762404728/receipt.json",
+      "failure_owner": "validation_tool_defect",
+      "root_cause": "The new R1 assertion used groups_id for Odoo 17 ir.rule instead of its installed groups field.",
+      "recovery": "Corrected the assertion to consume the installed groups field and reran the same unique ORM selector.",
+      "passed_evidence": ".runtime/test-baseline/1797915884088570629/receipt.json"
+    },
+    {
+      "failed_evidence": ".runtime/frontend-dev-validation/executions/20261222T050737Z-497285-248408252/receipt.json",
+      "failure_owner": "baseline_evidence_defect",
+      "root_cause": "The R1 source changes made the complexity report state stale before the local iteration.",
+      "recovery": "Refreshed generated evidence with make ci.delivery.freeze.prepare and reran the affected local set.",
+      "passed_evidence": ".runtime/frontend-dev-validation/executions/20261222T050850Z-506255-68007626/receipt.json"
     }
   ],
   "verification_limits": [
-    "The controlled A09 role journey is excluded from this product iteration: the candidate changes no approval reviewer behavior and the owner ruling permits only the installed-fact to generated-contract closure as the product validation conclusion."
+    "The controlled A09 role journey is excluded from this product iteration: the candidate changes no approval reviewer behavior and the owner ruling permits only the installed-fact to generated-contract closure as the product validation conclusion.",
+    "Release L3 business completion is not a product-iteration validation object; non-release branches cannot request explicit candidate publication."
   ],
-  "blockers": [],
-  "next_exact_step": "Prepare generated evidence, commit the corrected candidate, publish the exact clean head and close the current PR through the protected integration flow."
+  "blockers": [
+    "Merge of PR #1327 is paused while the existing remote candidate run is preserved; do not rerun the candidate, remove its ci:candidate label or push a replacement head until the owner clears the hold."
+  ],
+  "next_exact_step": "Keep the committed R1 remediation unpublished while PR #1327's existing run and ci:candidate label are preserved; after the hold clears, push the corrected exact head and obtain ordinary required PR checks without requesting explicit candidate publication."
 }
