@@ -284,23 +284,27 @@ class TestScenarioDirectInitialization(
         policy_rule = self.env.ref(
             "smart_construction_core.rule_sc_industry_config_policy_document"
         )
-        office_rule = self.env.ref(
-            "smart_construction_core.rule_sc_office_admin_document_admin"
-        )
         self.assertNotIn(office_group, initiator_rule.groups)
         self.assertNotIn(office_group, policy_rule.groups)
-        self.assertEqual(office_rule.groups, office_group)
-        self.assertFalse(office_rule.perm_unlink)
-        self.assertEqual(
-            safe_eval(office_rule.domain_force),
-            [
-                (
-                    "fact_type",
-                    "in",
-                    ["certificate_registration", "policy_document"],
-                )
-            ],
-        )
+        for rule_xmlid, fact_type in (
+            (
+                "smart_construction_core."
+                "rule_sc_office_admin_certificate_registration",
+                "certificate_registration",
+            ),
+            (
+                "smart_construction_core."
+                "rule_sc_office_admin_policy_document",
+                "policy_document",
+            ),
+        ):
+            office_rule = self.env.ref(rule_xmlid)
+            self.assertEqual(office_rule.groups, office_group)
+            self.assertFalse(office_rule.perm_unlink)
+            self.assertEqual(
+                safe_eval(office_rule.domain_force),
+                [("fact_type", "=", fact_type)],
+            )
         access = self.env["ir.model.access"].search([
             ("model_id.model", "=", "sc.document.admin.document"),
             ("group_id", "=", office_group.id),

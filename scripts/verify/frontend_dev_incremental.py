@@ -3064,6 +3064,11 @@ RULES = (
     )),
     Rule((
         "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+        "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/__manifest__.py",
         "scripts/verify/product_administration_center_wave1_guard.py",
         "scripts/verify/test_product_administration_center_wave1_guard.py",
     ), (

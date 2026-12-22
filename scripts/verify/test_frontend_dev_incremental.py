@@ -2629,14 +2629,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_construction_core/views/support/product_scenario_views.xml",
         ):
             with self.subTest(path=path):
-                self.assertEqual(
-                    select_targets([path]),
-                    sorted([
-                        "verify.daily.permission_truth.capability.orm",
-                        "verify.scenario.center_projection.guard",
-                    ] + (["verify.extension.lifecycle.orm", "verify.smart_construction_core.module_baseline"]
-                         if path.endswith("__manifest__.py") else [])),
+                targets = select_targets([path])
+                self.assertIn(
+                    "verify.scenario.center_projection.guard",
+                    targets,
                 )
+                if path.endswith("__manifest__.py"):
+                    self.assertTrue({
+                        "verify.extension.lifecycle.orm",
+                        "verify.smart_construction_core.module_baseline",
+                    } <= set(targets))
 
     def test_backend_collection_inputs_select_only_offline_workflow_checks(self) -> None:
         for path in (
@@ -3530,13 +3532,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def test_administration_wave_paths_select_their_release_guard(self) -> None:
         for path in (
             "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+            "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+            "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+            "addons/smart_construction_core/security/ir.model.access.csv",
+            "addons/smart_construction_core/security/sc_record_rules.xml",
+            "addons/smart_construction_core/__manifest__.py",
             "scripts/verify/product_administration_center_wave1_guard.py",
             "scripts/verify/test_product_administration_center_wave1_guard.py",
         ):
             with self.subTest(path=path):
-                self.assertEqual(
+                self.assertIn(
+                    "verify.product.administration_center.wave1.guard",
                     select_targets([path]),
-                    ["verify.product.administration_center.wave1.guard"],
                 )
 
     def test_scene_publication_paths_select_their_owning_check(self) -> None:

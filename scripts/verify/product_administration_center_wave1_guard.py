@@ -59,30 +59,48 @@ def validate_office_asset_access() -> list[str]:
     return []
 
 
-def validate_scoped_admin_fact(action_id: str, rule_id: str, model: str, label: str) -> list[str]:
+def validate_scoped_admin_fact(
+    action_id: str,
+    rule_ids: tuple[str, ...],
+    model: str,
+    label: str,
+) -> list[str]:
     action = ET.parse(COMPLETION).find(f".//record[@id='{action_id}']")
-    rule = ET.parse(RECORD_RULES).find(f".//record[@id='{rule_id}']")
-    if action is None or rule is None:
-        return [f"{label} requires one native action and fact scope"]
+    rules_root = ET.parse(RECORD_RULES)
+    rules = [rules_root.find(f".//record[@id='{rule_id}']") for rule_id in rule_ids]
+    if action is None or not rules or any(rule is None for rule in rules):
+        return [f"{label} requires one native action and declared fact rules"]
     action_groups = _action_groups(action)
     if not action_groups:
         return [f"{label} action must declare authorized groups"]
     action_fields = _fields(action)
-    rule_fields = _fields(rule)
     model_id = f"model_{model.replace('.', '_')}"
-    rule_model = rule.find("field[@name='model_id']")
-    rule_groups = rule.find("field[@name='groups']")
-    rule_unlink = rule.find("field[@name='perm_unlink']")
-    declared_rule_groups = set(
-        re.findall(r"ref\('([^']+)'\)", rule_groups.get("eval", ""))
-        if rule_groups is not None else ""
-    )
-    if (action_fields.get("res_model") != model
-            or rule_model is None or rule_model.get("ref") != model_id
-            or rule_groups is None or declared_rule_groups != action_groups
-            or ast.literal_eval(action_fields["domain"]) != ast.literal_eval(rule_fields["domain_force"])
-            or rule_unlink is None or rule_unlink.get("eval") != "False"):
-        return [f"{label} record rule must preserve the action's fact scope"]
+    action_domain = ast.literal_eval(action_fields["domain"])
+    covered_groups: set[str] = set()
+    for rule in rules:
+        rule_fields = _fields(rule)
+        rule_model = rule.find("field[@name='model_id']")
+        rule_groups = rule.find("field[@name='groups']")
+        rule_unlink = rule.find("field[@name='perm_unlink']")
+        declared_rule_groups = set(
+            re.findall(r"ref\('([^']+)'\)", rule_groups.get("eval", ""))
+            if rule_groups is not None else ""
+        )
+        if (
+            action_fields.get("res_model") != model
+            or rule_model is None
+            or rule_model.get("ref") != model_id
+            or not declared_rule_groups
+            or not declared_rule_groups <= action_groups
+            or declared_rule_groups & covered_groups
+            or ast.literal_eval(rule_fields["domain_force"]) != action_domain
+            or rule_unlink is None
+            or rule_unlink.get("eval") != "False"
+        ):
+            return [f"{label} record rules must preserve the action's fact scope"]
+        covered_groups.update(declared_rule_groups)
+    if covered_groups != action_groups:
+        return [f"{label} record rules must cover every action group exactly once"]
     with MODEL_ACCESS.open(encoding="utf-8", newline="") as access_file:
         access = [
             row for row in csv.DictReader(access_file)
@@ -114,11 +132,15 @@ def validate_payroll_action_groups(node: ET.Element | None) -> list[str]:
 def validate() -> list[str]:
     errors = validate_office_asset_access()
     errors.extend(validate_scoped_admin_fact(
-        "action_sc_product_social_fund_v1", "rule_sc_industry_config_social_fund",
+        "action_sc_product_social_fund_v1", ("rule_sc_industry_config_social_fund",),
         "sc.hr.payroll.document", "社保公积",
     ))
     errors.extend(validate_scoped_admin_fact(
-        "action_sc_product_policy_document_v1", "rule_sc_industry_config_policy_document",
+        "action_sc_product_policy_document_v1",
+        (
+            "rule_sc_industry_config_policy_document",
+            "rule_sc_office_admin_policy_document",
+        ),
         "sc.document.admin.document", "制度文件",
     ))
     if "'views/menu_product_administration_wave1.xml'" not in MANIFEST.read_text(encoding="utf-8"):

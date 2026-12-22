@@ -54,11 +54,11 @@ certificate, policy-document and payroll entries.
 - `R1-01`: `office_admin` can now submit ordinary salary, subsidy and bonus
   drafts. Project salary remains limited to project operator or project manager
   authority. The role still cannot complete, reset or release payroll facts.
-- `R1-02`: the shared document model now has a dedicated `office_admin` rule
-  limited to certificate and policy-document facts. Archive and borrowing are
-  removed from the administrator rule and from the original business-initiator
-  and configuration rules; the role description no longer claims archive
-  responsibility.
+- `R1-02`: the shared document model now has two exact `office_admin` rules,
+  one for certificate registration and one for policy documents. Archive and
+  borrowing are removed from the administrator rules and from the original
+  business-initiator and configuration rules; the role description no longer
+  claims archive responsibility.
 - `R1-03`: Release L3 business-completion validation is not a product-iteration
   gate under the owner's validation ruling. Its failure on the expanded
   candidate run is not attributed to this product change and is not used as
@@ -94,6 +94,19 @@ certificate, policy-document and payroll entries.
   refreshing the complexity/split-plan reports.
 - The successful readback records both `database_installation` and
   `installed_facts_to_generated_contract`.
+- The final R1 rule split keeps certificate registration and policy documents
+  in two exact, non-overlapping `office_admin` record rules. The administration
+  wave guard now proves group coverage across those rules instead of assuming
+  one action-to-one-rule identity; its path-regression coverage is registered
+  as `PIT-162`.
+- Final `make ci.local.iteration` passed all 33 required targets with zero reuse
+  and 1056 tests. The plan contained exactly one ORM target,
+  `verify.product.fact_closure.orm`, and `candidateEvidence=false`.
+- Final unique product closure passed 1/1 on disposable database
+  `sc_test_a666b7461ac0_2c5b43bfa938` with scope
+  `8cd164dfde6b268d5402c741dc0f22670db5a28a9a04af5364b35f787c6ef887`;
+  both `database_installation` and
+  `installed_facts_to_generated_contract` are present.
 - The A09 approval role journey is excluded from this product iteration. This
   candidate does not change approval reviewer behavior, and the owner's
   product-validation ruling limits the product conclusion to maintained XML

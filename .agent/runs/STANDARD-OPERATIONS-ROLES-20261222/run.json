@@ -46,8 +46,10 @@
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/ci/contract_mechanism_impact.py",
+    "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/product_administration_center_wave1_guard.py",
     "scripts/verify/role_surface_exposure_declaration_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_role_surface_exposure_declaration_guard.py",
     "scripts/ops/promote_product_ten_center_policy.py"
   ],
@@ -173,6 +175,40 @@
       "test_count": 35,
       "evidence": ".runtime/frontend-dev-validation/executions/20261222T050850Z-506255-68007626/verify.ci.workflow.contract.log",
       "reason": "Non-release candidate publication requests fail closed before candidate workflow execution."
+    },
+    {
+      "check": "standard_operations_role_authority",
+      "stage": "final R1 rule split",
+      "status": "passed",
+      "test_count": 1,
+      "attempt_database": "sc_test_a666b7461ac0_2c5b43bfa938",
+      "template_module": "smart_construction_scene",
+      "scope_sha256": "8cd164dfde6b268d5402c741dc0f22670db5a28a9a04af5364b35f787c6ef887",
+      "evidence": ".runtime/test-baseline/1797917497396835287/receipt.json",
+      "critical_assertions": [
+        "database_installation",
+        "installed_facts_to_generated_contract",
+        "office_admin_ordinary_payroll_action_authority",
+        "office_admin_project_salary_exclusion",
+        "office_admin_shared_document_fact_scope",
+        "office_admin_certificate_and_policy_rules_split"
+      ]
+    },
+    {
+      "check": "ci_local_iteration",
+      "stage": "final R1 rule split",
+      "status": "passed",
+      "test_count": 1056,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261222T052803Z-723514-11867513/receipt.json",
+      "reason": "All 33 required targets exited zero with no reused target; exactly one ORM target was selected and candidateEvidence=false."
+    },
+    {
+      "check": "candidate_publication_boundary",
+      "stage": "final R1 rule split",
+      "status": "passed",
+      "test_count": 35,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261222T052803Z-723514-11867513/verify.ci.workflow.contract.log",
+      "reason": "Non-release candidate publication requests fail closed before candidate workflow execution."
     }
   ],
   "recovery_history": [
@@ -197,16 +233,25 @@
       "root_cause": "The R1 source changes made the complexity report state stale before the local iteration.",
       "recovery": "Refreshed generated evidence with make ci.delivery.freeze.prepare and reran the affected local set.",
       "passed_evidence": ".runtime/frontend-dev-validation/executions/20261222T050850Z-506255-68007626/receipt.json"
+    },
+    {
+      "failed_evidence": "scripts/verify/test_frontend_dev_incremental.py test run: 385 tests, 5 failures",
+      "failure_owner": "validation_tool_defect",
+      "pitfall_id": "PIT-162",
+      "root_cause": "The selector regression tests froze the prior complete target arrays, so adding real administration-guard inputs caused five valid additional targets to fail the assertions.",
+      "recovery": "Changed the assertions to require every affected owner target while allowing additional independently selected checks, then passed all 390 selector tests and the complete final local iteration.",
+      "passed_evidence": ".runtime/frontend-dev-validation/executions/20261222T052803Z-723514-11867513/verify.frontend.dev.incremental.unit.log"
     }
   ],
   "related_pitfalls": [
     "PIT-005",
-    "PIT-161"
+    "PIT-161",
+    "PIT-162"
   ],
   "verification_limits": [
     "The controlled A09 role journey is excluded from this product iteration: the candidate changes no approval reviewer behavior and the owner ruling permits only the installed-fact to generated-contract closure as the product validation conclusion.",
     "Release L3 business completion is not a product-iteration validation object; non-release branches cannot request explicit candidate publication."
   ],
   "blockers": [],
-  "next_exact_step": "Push the verified R1 remediation through make pr.push, obtain ordinary exact-head PR checks without invoking candidate publication, and submit the new head for independent final review before merge."
+  "next_exact_step": "Commit the final R1 rule split and evidence, push through make pr.push, obtain ordinary exact-head PR checks without invoking candidate publication, and submit the new head for independent final review before merge."
 }

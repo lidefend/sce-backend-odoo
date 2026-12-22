@@ -58,8 +58,10 @@
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
       "scripts/ci/contract_mechanism_impact.py",
+    "scripts/verify/frontend_dev_incremental.py",
       "scripts/verify/product_administration_center_wave1_guard.py",
       "scripts/verify/role_surface_exposure_declaration_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
       "scripts/verify/test_role_surface_exposure_declaration_guard.py",
       "scripts/ops/promote_product_ten_center_policy.py"
     ],
