@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222",
+    "title": "Keep the employee role shortcut on the published assignment action",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "b7958108590face44b739a02839c4a920c9837c6",
+    "formal_product_layer": "P1",
+    "layer_target": "Enterprise employee role-assignment native navigation",
+    "module": "smart_construction_core",
+    "standard_vs_user_specific": "standard construction product",
+    "why_here": "The employee form shortcut is a construction product action that must reuse the published enterprise role-assignment Action and Menu identities.",
+    "why_not_elsewhere": "P0 must not encode an employee-specific route; the frontend must not synthesize action or menu authority from missing identities.",
+    "blast_radius": [
+      "employee and data-permission user form role-assignment shortcut",
+      "published enterprise role-assignment Action and Menu target",
+      "installed product-fact reconciliation"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222.yaml",
+      ".agent/runs/EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222/run.json",
+      "addons/smart_construction_core/models/support/runtime_user_management.py",
+      "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "docs/engineering_convergence/complexity_budget_report.md",
+      "docs/engineering_convergence/split_plan_queue.md",
+      "docs/ops/iterations/employee_role_shortcut_route_20261222.md"
+    ],
+    "exclusions": [
+      "new Actions, menus, groups, ACLs, role mappings or frontend fallbacks",
+      "role-assignment business rules and approval behavior",
+      "tenant opening, deployment or unrelated historical PRs"
+    ],
+    "verification": [
+      "installed action and menu identities returned by the employee shortcut",
+      "the existing custom assignment views, user domain and runtime-management context are preserved",
+      "unique product fact closure ORM and exact-head required PR checks"
+    ],
+    "rollback": "Revert the shortcut action-construction change and its installed-fact assertion; no stored business data is changed."
+  }
+}

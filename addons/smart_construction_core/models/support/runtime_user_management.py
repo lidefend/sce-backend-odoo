@@ -352,26 +352,35 @@ class ResUsers(models.Model):
     def action_sc_manage_business_roles(self):
         self.ensure_one()
         self._sc_check_runtime_user_management_targets()
+        action = self.env["ir.actions.act_window"]._for_xml_id(
+            "smart_construction_core.action_user_role_assignment"
+        )
+        menu = self.env.ref(
+            "smart_construction_core.menu_user_role_assignment"
+        )
         tree = self.env.ref(
             "smart_construction_core.view_sc_user_business_role_assignment_tree"
         )
         form = self.env.ref(
             "smart_construction_core.view_sc_user_business_role_assignment_form"
         )
-        return {
-            "type": "ir.actions.act_window",
+        action.update({
             "name": _("配置企业业务角色"),
             "res_model": "sc.user.role.assignment",
             "view_mode": "tree,form",
             "views": [(tree.id, "tree"), (form.id, "form")],
             "domain": [("user_id", "=", self.id)],
             "context": {
+                **self.env.context,
                 "default_user_id": self.id,
                 "active_test": False,
                 "sc_runtime_user_management": True,
             },
+            "menu_xmlid": "smart_construction_core.menu_user_role_assignment",
+            "menu_id": menu.id,
             "target": "current",
-        }
+        })
+        return action
 
     @api.model
     def _sc_runtime_user_management_allowed(self):

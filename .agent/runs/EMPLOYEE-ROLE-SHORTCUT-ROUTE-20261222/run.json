@@ -1,0 +1,54 @@
+{
+  "schema_version": 2,
+  "id": "EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222",
+  "goal": ".agent/goals/EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222.yaml",
+  "record": "docs/ops/iterations/employee_role_shortcut_route_20261222.md",
+  "branch": "fix/employee-role-shortcut-route-20261222",
+  "baseline_sha": "b7958108590face44b739a02839c4a920c9837c6",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222.yaml",
+    ".agent/runs/EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222/run.json",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/employee_role_shortcut_route_20261222.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "One disposable clean installation for installed product-fact reconciliation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Installed role-assignment Action and Menu identities must reach the employee shortcut response."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline release",
+      "reason": "This product defect correction does not merge to main in this batch."
+    }
+  },
+  "checks": {
+    "employee_role_shortcut_action_identity": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "make/ci.mk",
+        "scripts/ci/product_fact_closure_evidence.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the validated fix, push the governed PR, verify exact-head required checks, and complete independent review before merge."
+}

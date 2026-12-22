@@ -141,6 +141,82 @@ class TestScenarioDirectInitialization(
         self.assertTrue(field_states, f"{editable_field} must have a form field status")
         self.assertEqual(set(field_states), {not editable})
 
+    def _assert_employee_role_shortcut_action_identity(self):
+        from odoo.addons.smart_core.delivery.scene_identity import (
+            native_delegate_scene_key,
+            native_scene_key_from_target,
+        )
+
+        internal_group = self.env.ref("base.group_user")
+        config_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+        expected_action = self.env.ref(
+            "smart_construction_core.action_user_role_assignment"
+        )
+        expected_menu = self.env.ref(
+            "smart_construction_core.menu_user_role_assignment"
+        )
+        expected_tree = self.env.ref(
+            "smart_construction_core.view_sc_user_business_role_assignment_tree"
+        )
+        expected_form = self.env.ref(
+            "smart_construction_core.view_sc_user_business_role_assignment_form"
+        )
+        expected_menu_xmlid = expected_menu.get_external_id()[expected_menu.id]
+        expected_action_xmlid = expected_action.get_external_id()[
+            expected_action.id
+        ]
+        with self.env.cr.savepoint() as shortcut_fixture:
+            def create_user(login, groups):
+                return self.env["res.users"].with_context(
+                    no_reset_password=True
+                ).create({
+                    "name": login,
+                    "login": login,
+                    "company_id": self.env.company.id,
+                    "company_ids": [(6, 0, [self.env.company.id])],
+                    "groups_id": [(6, 0, groups.ids)],
+                })
+
+            actor = create_user(
+                "employee-role-shortcut-config-admin",
+                internal_group | config_group,
+            )
+            target = create_user(
+                "employee-role-shortcut-target",
+                internal_group,
+            )
+            action = target.with_user(actor).action_sc_manage_business_roles()
+            self.assertEqual(action["type"], "ir.actions.act_window")
+            self.assertEqual(action["id"], expected_action.id)
+            self.assertEqual(action["menu_id"], expected_menu.id)
+            self.assertEqual(action["menu_xmlid"], expected_menu_xmlid)
+            self.assertEqual(expected_menu.action.id, expected_action.id)
+            self.assertEqual(
+                native_scene_key_from_target(action),
+                native_delegate_scene_key(
+                    menu_id=expected_menu.id,
+                    action_id=expected_action.id,
+                    menu_xmlid=expected_menu_xmlid,
+                    action_xmlid=expected_action_xmlid,
+                ),
+            )
+            self.assertEqual(action["res_model"], "sc.user.role.assignment")
+            self.assertEqual(action["view_mode"], "tree,form")
+            self.assertEqual(
+                action["views"],
+                [(expected_tree.id, "tree"), (expected_form.id, "form")],
+            )
+            self.assertEqual(action["domain"], [("user_id", "=", target.id)])
+            self.assertEqual(
+                action["context"]["default_user_id"],
+                target.id,
+            )
+            self.assertIs(action["context"]["active_test"], False)
+            self.assertIs(action["context"]["sc_runtime_user_management"], True)
+            shortcut_fixture.rollback()
+
     def _assert_workbench_native_lifecycle(self):
         menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
         model = self.env["sc.workbench.item"]
@@ -856,6 +932,7 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
+        self._assert_employee_role_shortcut_action_identity()
         self._assert_workbench_native_lifecycle()
         self._assert_document_admin_native_lifecycle()
         verified_native_views = self._assert_unpublished_native_fact_forms()
