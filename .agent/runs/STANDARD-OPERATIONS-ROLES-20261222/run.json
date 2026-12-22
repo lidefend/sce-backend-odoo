@@ -5,7 +5,7 @@
   "record": "docs/ops/iterations/standard_operations_roles_20261222.md",
   "branch": "feature/standard-operations-roles-20261222",
   "baseline_sha": "0c8b7f625f3dec56a89ac60b376282054858c7b2",
-  "status": "blocked",
+  "status": "verification_pending",
   "scope": [
     ".agent/active-runs.json",
     ".agent/EXECUTION_PITFALLS.md",
@@ -207,8 +207,6 @@
     "The controlled A09 role journey is excluded from this product iteration: the candidate changes no approval reviewer behavior and the owner ruling permits only the installed-fact to generated-contract closure as the product validation conclusion.",
     "Release L3 business completion is not a product-iteration validation object; non-release branches cannot request explicit candidate publication."
   ],
-  "blockers": [
-    "Merge of PR #1327 is paused while the existing remote candidate run is preserved; do not rerun the candidate, remove its ci:candidate label or push a replacement head until the owner clears the hold."
-  ],
-  "next_exact_step": "Keep the committed R1 remediation unpublished while PR #1327's existing run and ci:candidate label are preserved; after the hold clears, push the corrected exact head and obtain ordinary required PR checks without requesting explicit candidate publication."
+  "blockers": [],
+  "next_exact_step": "Push the verified R1 remediation through make pr.push, obtain ordinary exact-head PR checks without invoking candidate publication, and submit the new head for independent final review before merge."
 }

@@ -70,8 +70,9 @@ certificate, policy-document and payroll entries.
   formal `release/*` branches; ordinary product iterations cannot enter
   Release L3 or the full candidate matrix. The recurring failure mode is
   registered as `PIT-161`.
-- The existing PR run and `ci:candidate` label are preserved. The corrected
-  local head is not pushed while that run remains under review.
+- The existing PR run completed without cancellation or label removal, and its
+  `ci:candidate` label is preserved. The corrected local head may now be pushed
+  for ordinary PR checks and independent final review.
 
 ## Verification
 
