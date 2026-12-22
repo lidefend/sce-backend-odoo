@@ -2443,6 +2443,9 @@ class TestScenarioDirectInitialization(
                     }
 
                 before = authorization_facts()
+                with self.assertRaisesRegex(ValidationError, "sc_business_role_codes"):
+                    Users.load(["login", "sc_user_role_group_ids"], [["r2.native.mapping", ""]])
+                self.assertEqual(authorization_facts(), before)
                 for field_path in (
                     "sc_business_role_selection_ids/.id",
                     "sc_business_role_ids/id",

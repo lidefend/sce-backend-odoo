@@ -1137,8 +1137,6 @@ class ResUsers(models.Model):
 
     @api.model
     def load(self, fields, data):
-        if not self.env.context.get("import_file"):
-            return super().load(fields, data)
         if not self._sc_runtime_user_management_allowed():
             return super().load(fields, data)
         for field_path in fields:
@@ -1152,6 +1150,8 @@ class ResUsers(models.Model):
                 raise ValidationError(
                     _("系统用户导入只能使用企业角色编码（sc_business_role_codes）分配角色。")
                 )
+        if not self.env.context.get("import_file"):
+            return super().load(fields, data)
         result = super(ResUsers, self.with_context(sc_runtime_user_import=_USER_IMPORT)).load(fields, data)
         ids = result.get("ids") or []
         if not ids:
