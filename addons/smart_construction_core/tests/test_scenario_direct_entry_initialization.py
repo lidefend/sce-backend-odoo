@@ -217,6 +217,54 @@ class TestScenarioDirectInitialization(
             self.assertIs(action["context"]["sc_runtime_user_management"], True)
             shortcut_fixture.rollback()
 
+    def _assert_product_default_role_materialization(self):
+        from ..services.product_default_roles import load_product_default_roles
+
+        catalog = load_product_default_roles(self.env)
+        definitions = {
+            role["role_code"]: role
+            for role in catalog["roles"]
+            if role.get("enterprise_role") is True
+        }
+        materialized = self.env["sc.business.role"].sudo().search([
+            ("company_id", "=", self.env.company.id),
+            ("source_kind", "=", "product_default"),
+            ("code", "in", sorted(definitions)),
+        ])
+        self.assertEqual(
+            set(materialized.mapped("code")),
+            set(definitions),
+        )
+        for role in materialized:
+            definition = definitions[role.code]
+            self.assertTrue(role.current_version_id)
+            self.assertEqual(
+                role.current_version_id.state,
+                "published",
+            )
+            snapshot = role.current_version_id.authority_snapshot
+            self.assertEqual(
+                set(snapshot["capability_group_xmlids"]),
+                set(definition["capability_group_xmlids"]),
+            )
+            self.assertEqual(
+                snapshot["business_capabilities"],
+                definition["business_capabilities"],
+            )
+            for field_name in (
+                "company_scope_mode",
+                "operation_strategy_scope",
+                "project_amount_access",
+                "project_data_scope",
+                "approval_handling",
+                "prohibited_responsibilities",
+            ):
+                self.assertEqual(
+                    snapshot[field_name],
+                    definition[field_name],
+                    f"{role.code}:{field_name}",
+                )
+
     def _assert_workbench_native_lifecycle(self):
         menu = self.env.ref("smart_construction_core.menu_sc_workbench_my_todo_fact")
         model = self.env["sc.workbench.item"]
@@ -933,6 +981,7 @@ class TestScenarioDirectInitialization(
         )
 
         self._assert_employee_role_shortcut_action_identity()
+        self._assert_product_default_role_materialization()
         self._assert_workbench_native_lifecycle()
         self._assert_document_admin_native_lifecycle()
         verified_native_views = self._assert_unpublished_native_fact_forms()

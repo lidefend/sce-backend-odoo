@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "STANDARD-OPERATIONS-ROLES-20261222",
+    "title": "Add standard administrative and safety-quality business roles",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "0c8b7f625f3dec56a89ac60b376282054858c7b2",
+    "formal_product_layer": "P1",
+    "layer_target": "standard enterprise business role catalog and native capabilities",
+    "module": "smart_construction_core",
+    "standard_vs_user_specific": "standard construction product",
+    "why_here": "Administrative documents, payroll, safety and quality are standard construction operations that must be assignable through the product's existing business-role catalog.",
+    "why_not_elsewhere": "The P0 platform must not encode construction responsibilities; customers must not have to invent equivalent roles to activate released standard pages, and the frontend must not infer access from menu labels.",
+    "blast_radius": [
+      "standard enterprise business role catalog",
+      "administrative document and payroll capability closure",
+      "safety and quality capability closure",
+      "role surface declarations and installed-fact reconciliation"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/STANDARD-OPERATIONS-ROLES-20261222.yaml",
+      ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json",
+      "addons/smart_construction_core/core_extension_policy_maps.py",
+      "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+      "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+      "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+      "addons/smart_construction_core/data/product_menu_source.json",
+      "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+      "addons/smart_construction_core/security/ir.model.access.csv",
+      "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+      "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "addons/smart_construction_core/security/sc_record_rules.xml",
+      "addons/smart_construction_core/security/sc_role_groups.xml",
+      "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+      "addons/smart_construction_core/tests/test_policy_document_capability.py",
+      "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+      "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+      "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+      "config/frontend/role_surface_exposure_declarations_v1.json",
+      "docs/ops/iterations/standard_operations_roles_20261222.md",
+      "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+      "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+      "scripts/ci/contract_mechanism_impact.py",
+      "scripts/verify/product_administration_center_wave1_guard.py",
+      "scripts/verify/role_surface_exposure_declaration_guard.py",
+      "scripts/verify/test_role_surface_exposure_declaration_guard.py",
+      "scripts/ops/promote_product_ten_center_policy.py"
+    ],
+    "exclusions": [
+      "platform administrator roles and platform permissions",
+      "changes to existing standard role capabilities",
+      "new workflow profiles, menus, actions or frontend route logic",
+      "production deployment or frozen RC.2 candidate changes"
+    ],
+    "verification": [
+      "installed product role catalog contains both standard roles",
+      "administrative role resolves document, policy and payroll entry authority",
+      "safety-quality role resolves project visibility plus safety and quality authority",
+      "existing roles retain their declared capability closure",
+      "unique installed product-fact ORM and exact-head release gates"
+    ],
+    "rollback": "Revert the role catalog, capability metadata and native ACL/menu bindings; existing enterprise records and assignments are otherwise unchanged."
+  }
+}

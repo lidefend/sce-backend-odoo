@@ -1,0 +1,130 @@
+{
+  "schema_version": 2,
+  "id": "STANDARD-OPERATIONS-ROLES-20261222",
+  "goal": ".agent/goals/STANDARD-OPERATIONS-ROLES-20261222.yaml",
+  "record": "docs/ops/iterations/standard_operations_roles_20261222.md",
+  "branch": "feature/standard-operations-roles-20261222",
+  "baseline_sha": "0c8b7f625f3dec56a89ac60b376282054858c7b2",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/STANDARD-OPERATIONS-ROLES-20261222.yaml",
+    ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+    "addons/smart_construction_core/security/sc_capability_groups.xml",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/security/sc_role_groups.xml",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_policy_document_capability.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+    "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "docs/ops/iterations/standard_operations_roles_20261222.md",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/verify/product_administration_center_wave1_guard.py",
+    "scripts/verify/role_surface_exposure_declaration_guard.py",
+    "scripts/verify/test_role_surface_exposure_declaration_guard.py",
+    "scripts/ops/promote_product_ten_center_policy.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "One disposable installed product-fact reconciliation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.product.fact_closure.orm",
+      "reason": "The installed role catalog and native ACL/menu facts must reconcile after module installation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline release",
+      "reason": "Mainline release qualification is evaluated after protected integration."
+    }
+  },
+  "channel_handoff": null,
+  "checks": {
+    "standard_operations_role_authority": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1797912800122422409/receipt.json"
+      },
+      "inputs": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+        "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "make/ci.mk",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ops/promote_product_ten_center_policy.py",
+        "scripts/verify/role_surface_exposure_declaration_guard.py",
+        "scripts/verify/test_role_surface_exposure_declaration_guard.py",
+        "scripts/verify/product_administration_center_wave1_guard.py"
+      ]
+    }
+  },
+  "results": [
+    {
+      "check": "standard_operations_role_authority",
+      "status": "passed",
+      "test_count": 1,
+      "attempt_database": "sc_test_a666b7461ac0_8e81e72f6464",
+      "template_module": "smart_construction_scene",
+      "evidence": ".runtime/test-baseline/1797913435398635265/receipt.json",
+      "critical_assertions": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "test_count": 481,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261222T042251Z-180834-985131183/receipt.json",
+      "reason": "All 23 selected targets exited zero; exactly one ORM target was selected."
+    }
+  ],
+  "recovery_history": [
+    {
+      "failed_evidence": ".runtime/test-baseline/1797912664240339090/receipt.json",
+      "failure_owner": "product_defect",
+      "pitfall_id": "PIT-005",
+      "root_cause": "The first candidate granted office_admin access to inactive archive and borrowing actions/menus which had no declared product consumer.",
+      "recovery": "Restored the two inactive actions and menus to their baseline groups while retaining office_admin on the released certificate, policy and payroll entries.",
+      "passed_evidence": ".runtime/test-baseline/1797912800122422409/receipt.json"
+    }
+  ],
+  "verification_limits": [
+    "The controlled A09 role journey is excluded from this product iteration: the candidate changes no approval reviewer behavior and the owner ruling permits only the installed-fact to generated-contract closure as the product validation conclusion."
+  ],
+  "blockers": [],
+  "next_exact_step": "Prepare generated evidence, commit the corrected candidate, publish the exact clean head and close the current PR through the protected integration flow."
+}

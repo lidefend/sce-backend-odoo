@@ -50,6 +50,7 @@
             <field name="parent_id" ref="smart_construction_core.menu_sc_hr_admin_center"/>
             <field name="sequence">40</field>
             <field name="active">True</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_office_admin')])]"/>
         </record>
 
         <record id="action_sc_payroll_management" model="ir.actions.act_window">
@@ -61,13 +62,13 @@
             <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
             <field name="domain">[('fact_type', 'in', ['salary_registration', 'subsidy', 'bonus'])]</field>
             <field name="context">{}</field>
-            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_business_full')])]"/>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_office_admin'), ref('smart_construction_core.group_sc_business_full')])]"/>
         </record>
         <menuitem id="menu_sc_payroll_management"
                   name="工资薪酬"
                   parent="smart_construction_core.menu_sc_hr_admin_center"
                   action="smart_construction_core.action_sc_payroll_management"
                   sequence="60"
-                  groups="smart_construction_core.group_sc_cap_business_initiator"/>
+                  groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_office_admin"/>
     </data>
 </odoo>

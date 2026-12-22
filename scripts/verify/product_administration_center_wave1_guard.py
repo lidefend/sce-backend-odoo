@@ -62,26 +62,39 @@ def validate_office_asset_access() -> list[str]:
 def validate_scoped_admin_fact(action_id: str, rule_id: str, model: str, label: str) -> list[str]:
     action = ET.parse(COMPLETION).find(f".//record[@id='{action_id}']")
     rule = ET.parse(RECORD_RULES).find(f".//record[@id='{rule_id}']")
-    group = "smart_construction_core.group_sc_cap_config_admin"
-    if action is None or rule is None or _action_groups(action) != {group}:
-        return [f"{label} requires the industry configuration action and fact scope"]
+    if action is None or rule is None:
+        return [f"{label} requires one native action and fact scope"]
+    action_groups = _action_groups(action)
+    if not action_groups:
+        return [f"{label} action must declare authorized groups"]
     action_fields = _fields(action)
     rule_fields = _fields(rule)
     model_id = f"model_{model.replace('.', '_')}"
     rule_model = rule.find("field[@name='model_id']")
     rule_groups = rule.find("field[@name='groups']")
     rule_unlink = rule.find("field[@name='perm_unlink']")
+    declared_rule_groups = set(
+        re.findall(r"ref\('([^']+)'\)", rule_groups.get("eval", ""))
+        if rule_groups is not None else ""
+    )
     if (action_fields.get("res_model") != model
             or rule_model is None or rule_model.get("ref") != model_id
-            or rule_groups is None or set(re.findall(r"ref\('([^']+)'\)", rule_groups.get("eval", ""))) != {group}
+            or rule_groups is None or declared_rule_groups != action_groups
             or ast.literal_eval(action_fields["domain"]) != ast.literal_eval(rule_fields["domain_force"])
             or rule_unlink is None or rule_unlink.get("eval") != "False"):
         return [f"{label} record rule must preserve the action's fact scope"]
     with MODEL_ACCESS.open(encoding="utf-8", newline="") as access_file:
-        access = [row for row in csv.DictReader(access_file)
-                  if row["model_id:id"] == model_id and row["group_id:id"] == group]
+        access = [
+            row for row in csv.DictReader(access_file)
+            if row["model_id:id"] == model_id
+            and row["group_id:id"] in action_groups
+        ]
     operations = ("perm_read", "perm_write", "perm_create", "perm_unlink")
-    if len(access) != 1 or tuple(access[0][key] for key in operations) != ("1", "1", "1", "0"):
+    access_groups = {row["group_id:id"] for row in access}
+    if access_groups != action_groups or any(
+        tuple(row[key] for key in operations) != ("1", "1", "1", "0")
+        for row in access
+    ):
         return [f"{label} requires scoped read, write and create access"]
     return []
 

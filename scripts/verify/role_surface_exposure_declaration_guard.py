@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Lock the declared divergence between menu-layer capability reachability and the
-published navigation surface.
+"""Generate and verify the divergence between menu-layer capability reachability
+and the published navigation surface.
 
 ``ROLE_SURFACE_OVERRIDES`` (and the frontend navigation manifest) decide what a role
 actually gets on the published navigation surface.  The menu XML ``groups``
@@ -8,16 +8,15 @@ declaration decides what the same role can reach at the menu/ACL layer.  For sev
 roles those two authorities deliberately disagree: the capability is reachable but the
 entry is intentionally not registered on the release surface.
 
-That divergence is a product decision, not a defect.  It must therefore be declared
-explicitly in ``config/frontend/role_surface_exposure_declarations_v1.json`` and locked
-by this guard: any drift in either direction (a newly reachable but undocumented entry,
-a declared entry that quietly became reachable, a delivery-mode change, an identity
-group change, a new entry in the acceptance universe) fails closed until the owner
-re-declares it.
+``config/frontend/role_surface_exposure_declarations_v1.json`` is a generated
+projection of those facts, not a second editable declaration.  This guard recomputes
+the projection and fails closed when source facts, generated content or consumers
+drift apart.
 
 The guard is static: it reads the acceptance entry universe, the role policy map, the
-role/capability group XML and the declaration file.  It never relaxes ACLs, field
-permissions, acceptance assertions or the release navigation surface.
+role/capability group XML, the authoritative navigation source and the generated
+artifact.  It never relaxes ACLs, field permissions, acceptance assertions or the
+release navigation surface.
 """
 
 from __future__ import annotations
@@ -33,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = ROOT / "addons/smart_construction_core/core_extension_policy_maps.py"
 UNIVERSE_PATH = ROOT / "docs/product/frontend_business_entry_acceptance_v1.csv"
 DECLARATIONS_PATH = ROOT / "config/frontend/role_surface_exposure_declarations_v1.json"
+NAVIGATION_PATH = ROOT / "config/frontend/authoritative_navigation.json"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.verify.role_capability_group_authority_guard import group_graph, manifest_group_xml_paths
@@ -70,16 +70,24 @@ def group_closure(group: str, graph: dict[str, list[str]]) -> set[str]:
 
 
 def load_role_policy(path=POLICY_PATH) -> dict:
+    return _load_policy_map(path, "ROLE_SURFACE_OVERRIDES")
+
+
+def load_role_identity_groups(path=POLICY_PATH) -> dict:
+    return _load_policy_map(path, "ROLE_GROUPS_EXPLICIT")
+
+
+def _load_policy_map(path, name: str) -> dict:
     tree = ast.parse(Path(path).read_text(encoding="utf-8"), filename=str(path))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "ROLE_SURFACE_OVERRIDES"
+            isinstance(target, ast.Name) and target.id == name
             for target in node.targets
         ):
             value = ast.literal_eval(node.value)
             if isinstance(value, dict):
                 return value
-    raise ValueError("ROLE_SURFACE_OVERRIDES is missing")
+    raise ValueError(f"{name} is missing")
 
 
 def load_entry_universe(path=UNIVERSE_PATH) -> tuple[list[dict], dict[str, str]]:
@@ -140,6 +148,160 @@ def delivered_surface(role_policy: dict, universe: set[str]) -> set[str]:
     }
     denied = {str(item).strip() for item in (role_policy.get("denied_menu_xmlids") or [])}
     return (declared - denied) & universe
+
+
+def delivery_mode(role_policy: dict) -> str:
+    if role_policy.get("deny_all_navigation"):
+        return "denied"
+    if role_policy.get("discover_installed_capabilities"):
+        return "capability_discover"
+    return "declared_whitelist"
+
+
+def _qualified_groups(groups) -> list[str]:
+    return sorted({
+        _qualify(group)
+        for group in (groups or ())
+        if str(group).strip()
+    })
+
+
+def _delivery_rationale(mode: str) -> str:
+    if mode == "capability_discover":
+        return "能力发现模式：发布入口由角色能力闭包和发布策略共同裁决。"
+    if mode == "denied":
+        return "角色策略禁止全部导航：组可达的验收入口登记为未交付。"
+    return "显式白名单模式：发布入口与角色能力可达面的差异由事实生成。"
+
+
+def build_declarations(
+    policy: dict,
+    role_groups: dict,
+    entries,
+    pending,
+    closures,
+    scene_targets,
+) -> dict:
+    """Project role visibility from the current source facts."""
+    universe = {entry["menu"] for entry in entries}
+    roles: dict[str, dict] = {}
+    excluded_roles: dict[str, str] = {}
+    role_reach: dict[str, set[str]] = {}
+    reachability_roles: list[str] = []
+
+    for role, role_policy in policy.items():
+        groups = _qualified_groups(role_groups.get(role))
+        if not groups:
+            raise ValueError(f"{role}: ROLE_GROUPS_EXPLICIT entry is required")
+        unknown = [group for group in groups if group not in closures]
+        if len(unknown) == len(groups):
+            excluded_roles[role] = (
+                "角色身份组不在仓库可静态解析的组图中，不参与能力-交付分歧计算："
+                + ", ".join(unknown)
+            )
+            continue
+
+        mode = delivery_mode(role_policy)
+        reachable = reachable_entries(groups, closures, entries)
+        delivered = delivered_surface(role_policy, universe)
+        if mode == "capability_discover":
+            narrowed = set()
+        elif mode == "denied":
+            narrowed = reachable
+        else:
+            narrowed = reachable - delivered
+        beyond = delivered - reachable
+
+        roles[role] = {
+            "label": str(role_policy.get("label") or role),
+            "delivery_mode": mode,
+            "identity_groups": groups,
+            "identity_evidence": (
+                "由 ROLE_GROUPS_EXPLICIT 与角色组 XML 的 implied_ids 关系生成："
+                + ", ".join(groups)
+            ),
+            "rationale": _delivery_rationale(mode),
+            "capability_reachable_not_delivered": sorted(narrowed),
+            "delivered_without_declared_capability": sorted(beyond),
+            "delivered_without_declared_capability_reason": (
+                "发布策略声明了角色能力闭包之外的入口，需回到角色授权事实处理。"
+                if beyond else ""
+            ),
+        }
+        role_reach[role] = reachable
+        reachability_roles.append(role)
+
+    reachable_by_any_role: set[str] = set()
+    for role in reachability_roles:
+        reachable_by_any_role |= role_reach[role]
+    reachable_by_no_role = sorted(universe - reachable_by_any_role)
+
+    action_menus = set(universe)
+    non_action_entries = {}
+    for menu in sorted(scene_targets):
+        if menu in action_menus:
+            continue
+        target = scene_targets.get(menu) or {}
+        scene_key = str(target.get("scene_key") or "").strip()
+        route = str(target.get("route") or "").strip()
+        if not scene_key or not route:
+            raise ValueError(f"{menu}: scene target requires scene_key and route")
+        non_action_entries[menu] = {
+            "scene_key": scene_key,
+            "route": route,
+            "entry_target_type": "scene",
+            "delivery_bucket": "released_product_policy",
+            "reason": (
+                "发布导航将该菜单声明为 scene 交付；该菜单没有动作验收行，"
+                "因此作为正式场景入口交付。"
+            ),
+            "evidence": (
+                "config/frontend/authoritative_navigation.json#scene_targets; "
+                f"action_rows={len(entries)}; "
+                f"scene_rows={len(non_action_entries)}"
+            ),
+        }
+
+    role_group_sources = [
+        str(Path(path).relative_to(ROOT))
+        for path in GROUP_SOURCE_PATHS
+    ]
+    declarations = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_by": "make contract.product_menu.generate",
+        "authority": {
+            "entry_universe": str(UNIVERSE_PATH.relative_to(ROOT)),
+            "role_policy": str(POLICY_PATH.relative_to(ROOT)),
+            "role_identity_groups": str(POLICY_PATH.relative_to(ROOT)) + "#ROLE_GROUPS_EXPLICIT",
+            "role_group_sources": role_group_sources,
+            "surface_manifest": str(NAVIGATION_PATH.relative_to(ROOT)),
+        },
+        "policy": (
+            "角色可见面由角色策略、原生组闭包、动作验收清单和发布导航事实生成。"
+            "禁止手工维护角色名单、身份组、交付模式或窄化入口。"
+        ),
+        "excluded_roles": excluded_roles,
+        "roles": roles,
+        "capability_reachable_by_no_role": reachable_by_no_role,
+        "capability_reachable_by_no_role_reason": (
+            "当前全部动作验收入口均至少可由一个仓库内角色身份组到达。"
+            if not reachable_by_no_role
+            else "以下动作验收入口无法由任何仓库内角色身份组到达："
+            + ", ".join(reachable_by_no_role)
+        ),
+        "authority_pending_entries": dict(sorted(pending.items())),
+        "authority_pending_reason": (
+            "当前动作验收入口的角色授权均已解析。"
+            if not pending
+            else f"{len(pending)} 个动作验收入口缺少可解析的角色授权。"
+        ),
+        "non_action_delivery_entries": non_action_entries,
+        "non_action_delivery_reason": (
+            "非动作交付入口由 authoritative_navigation.scene_targets "
+            "与动作验收入口清单的差集生成。"
+        ),
+    }
+    return declarations
 
 
 def validate(declarations: dict, policy: dict, entries, pending, closures) -> list[str]:
@@ -270,6 +432,27 @@ def validate(declarations: dict, policy: dict, entries, pending, closures) -> li
     return errors
 
 
+def generated_declarations() -> dict:
+    policy = load_role_policy()
+    role_groups = load_role_identity_groups()
+    entries, pending = load_entry_universe()
+    graph = load_group_graph()
+    closures = {group: group_closure(group, graph) for group in graph}
+    navigation = json.loads(NAVIGATION_PATH.read_text(encoding="utf-8"))
+    declarations = build_declarations(
+        policy,
+        role_groups,
+        entries,
+        pending,
+        closures,
+        navigation.get("scene_targets") or {},
+    )
+    errors = validate(declarations, policy, entries, pending, closures)
+    if errors:
+        raise ValueError("role surface facts do not produce a valid projection: " + "; ".join(errors))
+    return declarations
+
+
 def main() -> int:
     declarations = json.loads(DECLARATIONS_PATH.read_text(encoding="utf-8"))
     policy = load_role_policy()
@@ -277,6 +460,12 @@ def main() -> int:
     graph = load_group_graph()
     closures = {group: group_closure(group, graph) for group in graph}
     errors = validate(declarations, policy, entries, pending, closures)
+    expected = generated_declarations()
+    if declarations != expected:
+        errors.append(
+            "generated role surface projection drift; "
+            "run make contract.product_menu.generate"
+        )
     if errors:
         print("[role_surface_exposure_declaration_guard] FAIL")
         for error in errors:

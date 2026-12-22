@@ -406,6 +406,7 @@
     "fix/enterprise-scene-status-20261220": ".agent/runs/ENTERPRISE-SCENE-STATUS-20261220/run.json",
     "fix/enterprise-scenes-in-business-sidebar-20261220": ".agent/runs/ENTERPRISE-SCENES-IN-SIDEBAR-20261220/run.json",
     "fix/employee-role-shortcut-route-20261222": ".agent/runs/EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222/run.json",
-    "fix/product-acceptance-probes-20261222": ".agent/runs/PRODUCT-ACCEPTANCE-PROBES-20261222/run.json"
+    "fix/product-acceptance-probes-20261222": ".agent/runs/PRODUCT-ACCEPTANCE-PROBES-20261222/run.json",
+    "feature/standard-operations-roles-20261222": ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json"
   }
 }

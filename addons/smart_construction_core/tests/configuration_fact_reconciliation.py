@@ -21,6 +21,7 @@ NATIVE_CONFIGURATION_MODELS = {
     "ui.business.config.contract",
     "ir.model.access",
     "ir.rule",
+    "res.groups",
 }
 SCENARIO_INITIALIZATION_PATH = (
     f"{CONFIGURATION_PREFIX}data/product_scenario_seed.xml"
@@ -321,6 +322,12 @@ class ConfigurationFactReconciliationMixin:
                 if record.model_id:
                     models.add(record.model_id.model)
                     target_model = record.model_id.model
+            elif model == "res.groups":
+                # Role and capability groups are security facts consumed by
+                # the generated role catalog and native ACL/menu bindings.
+                # The closure test verifies that consumption separately; they
+                # do not own a page-matrix target by themselves.
+                continue
             elif model == "ir.actions.act_window":
                 actions.add(xmlid)
                 target_model = record.res_model or ""

@@ -8,6 +8,8 @@ from pathlib import Path
 from scripts.verify.role_surface_exposure_declaration_guard import (
     DECLARATIONS_PATH,
     SCHEMA_VERSION,
+    build_declarations,
+    generated_declarations,
     group_closure,
     load_entry_universe,
     load_group_graph,
@@ -156,6 +158,68 @@ class RoleSurfaceExposureDeclarationGuardTest(unittest.TestCase):
         graph = load_group_graph()
         closures = {group: group_closure(group, graph) for group in graph}
         self.assertEqual(validate(declarations, policy, entries, pending, closures), [])
+
+    def test_generated_projection_adds_policy_roles_without_a_second_role_list(self):
+        _, policy, entries, closures = _fixture()
+        policy["role_new"] = {
+            "label": "新角色",
+            "discover_installed_capabilities": True,
+            "role_home_menu_xmlids": [],
+            "denied_menu_xmlids": [],
+        }
+        closures["t.role_new"] = set()
+        generated = build_declarations(
+            policy,
+            {
+                "role_a": ["t.role_a"],
+                "role_b": ["t.role_b"],
+                "role_new": ["t.role_new"],
+            },
+            entries,
+            {},
+            closures,
+            {},
+        )
+        self.assertIn("role_new", generated["roles"])
+        self.assertEqual(
+            generated["roles"]["role_new"]["delivery_mode"],
+            "capability_discover",
+        )
+        self.assertEqual(
+            generated["roles"]["role_new"]["capability_reachable_not_delivered"],
+            [],
+        )
+
+    def test_generated_projection_derives_narrowing_and_scene_carriers(self):
+        _, policy, entries, closures = _fixture()
+        generated = build_declarations(
+            policy,
+            {
+                "role_a": ["t.role_a"],
+                "role_b": ["t.role_b"],
+            },
+            entries,
+            {},
+            closures,
+            {
+                "t.menu_scene": {
+                    "scene_key": "workspace.home",
+                    "route": "/s/workspace.home",
+                },
+            },
+        )
+        self.assertEqual(
+            generated["roles"]["role_a"]["capability_reachable_not_delivered"],
+            ["t.menu_narrowed"],
+        )
+        self.assertEqual(
+            generated["non_action_delivery_entries"]["t.menu_scene"]["scene_key"],
+            "workspace.home",
+        )
+
+    def test_repository_projection_is_exactly_generated_from_source_facts(self):
+        declarations = json.loads(Path(DECLARATIONS_PATH).read_text(encoding="utf-8"))
+        self.assertEqual(declarations, generated_declarations())
 
 
 if __name__ == "__main__":
