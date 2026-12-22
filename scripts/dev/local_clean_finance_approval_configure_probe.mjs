@@ -1,5 +1,5 @@
-// P4 user-journey probe: define the payment-request approval chain through the
-// business configuration surface, using only declared approval scopes.
+// P4 user-journey probe: configure the payment approval policy through the
+// published approval-policy Menu, Action and native form.
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from '../verify/playwright_runtime.mjs';
@@ -21,12 +21,17 @@ const OUTPUT_DIR = path.resolve(
     || '.runtime/agent-runs/FE-CONSUMPTION-CLOSEOUT-20261126/local-clean-finance-approval-configuration',
 );
 let configUrl = '';
-const STEPS = [
-  ['财务经办复核', '财务经办人'],
-  ['项目负责人复核', '项目负责人'],
-  ['财务复核', '财务审核人'],
-  ['总经理终审', '管理层/总经理终审'],
-];
+const RULE_NAME = '付款及收款申请';
+const APPROVAL_MODE = '单级审核';
+const DEFAULT_APPROVER = '财务审核人';
+
+function releasedRoute(target) {
+  const sceneKey = String(
+    target?.entry_target?.scene_key || target?.scene_key || '',
+  ).trim();
+  if (sceneKey) return `/p/${sceneKey}`;
+  return String(target?.entry_target?.route || target?.route || '').trim();
+}
 
 if (!PASSWORD) throw new Error('ACCEPTANCE_PASSWORD is required');
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
@@ -44,9 +49,8 @@ const report = {
   },
   selected: {
     approval_required: true,
-    mode: '多级顺序审核',
-    default_scope: '财务审核人',
-    steps: STEPS,
+    mode: APPROVAL_MODE,
+    default_scope: DEFAULT_APPROVER,
   },
   requests: [],
   responses: [],
@@ -74,13 +78,13 @@ async function shot(page, name) {
   report.screenshots.push({ name, file, url: page.url() });
 }
 
-async function selectOption(page, label, optionLabel) {
-  let control = page.locator(`[aria-label="${label}"]`).first();
-  if (!await control.count()) {
-    const container = page.locator('.approval-config-grid label').filter({ hasText: label }).last();
-    control = container.locator('input.t-input__inner').first();
-  }
+async function selectContractOption(page, form, fieldName, label, optionLabel) {
+  const field = form.locator(
+    `[data-field-name="${fieldName}"]:visible`,
+  ).first();
+  const control = field.locator('input:visible').first();
   await control.waitFor({ state: 'visible', timeout: 20000 });
+  if (String(await control.inputValue()).trim() === optionLabel) return;
   await control.click();
   const popupId = String(
     await control.getAttribute('aria-controls')
@@ -124,7 +128,10 @@ page.on('console', (message) => {
 });
 page.on('request', (request) => {
   const envelope = request.postDataJSON?.();
-  if (!envelope || !String(envelope.intent || '').startsWith('sc.approval_policy.')) return;
+  if (
+    envelope?.intent !== 'api.data'
+    || envelope?.params?.model !== 'sc.approval.policy'
+  ) return;
   report.requests.push({
     intent: envelope.intent,
     params: envelope.params || {},
@@ -132,10 +139,14 @@ page.on('request', (request) => {
 });
 page.on('response', async (response) => {
   const request = requestOf(response);
-  if (!String(request.intent || '').startsWith('sc.approval_policy.')) return;
+  if (
+    request.intent !== 'api.data'
+    || request.params?.model !== 'sc.approval.policy'
+  ) return;
   const body = await response.json().catch(() => ({}));
   report.responses.push({
     intent: request.intent,
+    op: request.params?.op || '',
     status: response.status(),
     ok: body?.ok,
     error: body?.error || null,
@@ -155,119 +166,189 @@ try {
   });
   await navigation.ready();
 
-  const businessConfigTarget = await navigation.targetByMenuXmlid(
-    'smart_construction_core.menu_sc_business_config_workbench',
+  const approvalTarget = await navigation.targetByMenuXmlid(
+    'smart_construction_core.menu_sc_approval_policy',
     '',
     60000,
   );
-  configUrl = `${BASE}/admin/business-config?model=payment.request`
-    + `&action_id=${businessConfigTarget.action_id}`
-    + `&menu_id=${businessConfigTarget.menu_id}`;
-  report.runtime.configuration_target = businessConfigTarget;
+  const approvalRoute = releasedRoute(approvalTarget);
+  check(
+    approvalRoute.startsWith('/'),
+    'approval policy exposes a released route',
+    {
+      route: approvalRoute,
+      entry_target_type: approvalTarget.entry_target_type,
+    },
+  );
+  configUrl = `${BASE}${approvalRoute}`;
+  report.runtime.configuration_target = approvalTarget;
   report.runtime.configuration_url = configUrl;
   await page.goto(configUrl, { waitUntil: 'networkidle' });
-  await page.locator('#main-content').waitFor({ state: 'visible', timeout: 45000 });
+  const list = page.locator('[data-product-page-mode="list"]').first();
+  await list.waitFor({ state: 'visible', timeout: 45000 });
+  const search = page.locator('input[placeholder*="搜索"]:visible').first();
+  await search.waitFor({ state: 'visible', timeout: 15000 });
+  await search.fill(RULE_NAME);
+  await page.getByRole('button', { name: /^搜索$/ }).first().click();
+  await page.waitForTimeout(600);
+  await shot(page, '01-approval-policy-list');
+
+  const rule = page.getByRole('button', { name: RULE_NAME, exact: true }).first();
+  await rule.waitFor({ state: 'visible', timeout: 20000 });
+  await rule.click();
   await page.waitForFunction(
-    () => !/正在加载|读取中/.test(document.querySelector('#main-content')?.textContent || ''),
+    () => location.search.includes('record_id='),
     null,
     { timeout: 45000 },
   );
-  report.available_buttons = await page.getByRole('button').evaluateAll((nodes) => nodes.map((node) => ({
-    text: String(node.textContent || '').replace(/\s+/g, ' ').trim(),
-    visible: node instanceof HTMLElement && node.offsetParent !== null,
-  })).filter((row) => row.text));
-  await shot(page, '01-business-configuration');
+  let form = page.locator(
+    '[data-product-page-mode="form"][data-form-model="sc.approval.policy"]',
+  ).first();
+  await form.waitFor({ state: 'visible', timeout: 45000 });
+  await shot(page, '02-approval-policy-form');
 
-  const approvalCard = page.getByRole('button', { name: /^审批配置/ }).last();
-  await approvalCard.waitFor({ state: 'visible', timeout: 20000 });
-  await approvalCard.click();
-  const panelHeading = page.getByRole('heading', { name: '审批规则', exact: true }).last();
-  if (!await panelHeading.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) {
-    const configure = page.getByRole('button', { name: /^配置审批规则$/ }).first();
-    await configure.waitFor({ state: 'visible', timeout: 20000 });
-    await configure.click();
-  }
-  await panelHeading.waitFor({ state: 'visible', timeout: 30000 });
-  await page.waitForFunction(
-    () => !document.body.innerText.includes('金额条件能力尚未读取'),
-    null,
-    { timeout: 30000 },
-  );
-  report.approval_controls = await page.locator('.approval-panel').evaluate((panel) => (
-    [...panel.querySelectorAll('input, button, [role], .t-select')].map((node) => ({
-      tag: node.tagName,
-      role: node.getAttribute('role'),
-      aria_label: node.getAttribute('aria-label'),
-      name: node.getAttribute('name'),
-      type: node.getAttribute('type'),
-      text: String(node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120),
-      class_name: String(node.className || ''),
-      visible: node instanceof HTMLElement && node.offsetParent !== null,
-    }))
-  ));
-  await shot(page, '02-approval-rule-loaded');
-
-  const enabled = page.getByRole('checkbox', { name: '启用审批', exact: true }).first();
+  let configurationChanged = false;
+  const enabled = form.locator(
+    '[data-field-name="approval_required"] input[type="checkbox"]:visible',
+  ).first();
   await enabled.waitFor({ state: 'visible', timeout: 15000 });
-  if (!await enabled.isChecked()) await enabled.click();
-  await selectOption(page, '审批方式', '多级顺序审核');
-  await selectOption(page, '默认审批岗位', '财务审核人');
-
-  const stepTable = page.getByRole('table', { name: '审批步骤', exact: true });
-  await stepTable.waitFor({ state: 'visible', timeout: 15000 });
-  let rows = stepTable.getByRole('row');
-  while (await rows.count() < STEPS.length + 1) {
-    await page.getByRole('button', { name: '添加步骤', exact: true }).click();
-    rows = stepTable.getByRole('row');
+  if (!await enabled.isChecked()) {
+    await form.locator(
+      '[data-field-name="approval_required"] label.t-checkbox:visible',
+    ).first().click();
+    configurationChanged = true;
+    await page.waitForTimeout(300);
   }
-
-  for (let index = 0; index < STEPS.length; index += 1) {
-    const [name, scope] = STEPS[index];
-    const nameInput = page.getByRole('textbox', {
-      name: `第${index + 1}步名称`,
-      exact: true,
-    });
-    await nameInput.fill(name);
-    await selectOption(page, `第${index + 1}步审批岗位`, scope);
-  }
-  await shot(page, '03-approval-steps-defined');
-
-  const save = page.getByRole('button', { name: '保存审批设置', exact: true });
-  check(await save.isEnabled(), 'approval configuration save is enabled');
-  await save.click();
-  const impactDialog = page.getByRole('dialog').filter({ hasText: '确认配置影响' }).last();
-  await impactDialog.waitFor({ state: 'visible', timeout: 15000 });
-  await impactDialog.getByRole('button', { name: '确认继续', exact: true }).click();
-  await page.waitForFunction(
-    () => /审批设置已保存/.test(document.body.innerText),
-    null,
-    { timeout: 45000 },
-  );
-  await shot(page, '04-approval-configuration-saved');
-
-  const configSet = report.responses.filter((row) => row.intent === 'sc.approval_policy.config.set');
-  const stepsSet = report.responses.filter((row) => row.intent === 'sc.approval_policy.steps.set');
-  check(configSet.length === 1 && configSet[0].status === 200 && configSet[0].ok === true,
-    'approval policy configuration persisted through the product API', { configSet });
-  check(stepsSet.length === 1 && stepsSet[0].status === 200 && stepsSet[0].ok === true,
-    'approval steps persisted through the product API', { stepsSet });
-
-  const stepPayload = report.requests.find((row) => row.intent === 'sc.approval_policy.steps.set')?.params?.steps || [];
-  check(Array.isArray(stepPayload) && stepPayload.length >= 4, 'saved payload contains the four business steps', {
-    stepPayload,
-  });
-  for (const [index, [name, scope]] of STEPS.entries()) {
-    check(
-      String(stepPayload[index]?.name || '') === name
-        && String(stepPayload[index]?.approval_scope_key || '') === ({
-          财务经办人: 'finance_user',
-          项目负责人: 'project_manager',
-          财务审核人: 'finance_manager',
-          '管理层/总经理终审': 'executive',
-        })[scope],
-      `saved step ${index + 1} matches the user-defined business role`,
-      { expected: { name, scope }, actual: stepPayload[index] },
+  const modeBefore = String(
+    await form.locator('[data-field-name="mode"] input:visible').first().inputValue(),
+  ).trim();
+  if (modeBefore !== APPROVAL_MODE) {
+    await selectContractOption(
+      page,
+      form,
+      'mode',
+      '审批方式',
+      APPROVAL_MODE,
     );
+    configurationChanged = true;
+  }
+  const scopeBefore = String(
+    await form.locator('[data-field-name="manager_scope_key"] input:visible').first().inputValue(),
+  ).trim();
+  if (scopeBefore !== DEFAULT_APPROVER) {
+    await selectContractOption(
+      page,
+      form,
+      'manager_scope_key',
+      '默认审批岗位',
+      DEFAULT_APPROVER,
+    );
+    configurationChanged = true;
+  }
+  const active = form.locator(
+    '[data-field-name="active"] input[type="checkbox"]:visible',
+  ).first();
+  await active.waitFor({ state: 'visible', timeout: 15000 });
+  if (!await active.isChecked()) {
+    await form.locator(
+      '[data-field-name="active"] label.t-checkbox:visible',
+    ).first().click();
+    configurationChanged = true;
+  }
+
+  const stepApprovers = await form.locator(
+    '[data-field-name="step_ids"] input[aria-label="审批岗位"]:visible',
+  ).evaluateAll(nodes => nodes
+    .map(node => String(node.value || '').trim())
+    .filter(Boolean));
+  check(
+    stepApprovers.includes(DEFAULT_APPROVER),
+    'the configured approval step uses the default approver',
+    { step_approvers: stepApprovers },
+  );
+  await shot(page, '03-approval-policy-configured');
+
+  if (configurationChanged) {
+    const save = form.getByRole('button', { name: '保存', exact: true }).first();
+    await save.waitFor({ state: 'visible', timeout: 15000 });
+    check(await save.isEnabled(), 'approval policy save is enabled after a change');
+    const saveResponsePromise = page.waitForResponse((response) => {
+      const request = requestOf(response);
+      return request.intent === 'api.data'
+        && request.params?.op === 'write'
+        && request.params?.model === 'sc.approval.policy';
+    }, { timeout: 45000 });
+    await save.click();
+    const dialog = page.getByRole('dialog').last();
+    if (await dialog.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false)) {
+      const confirm = dialog.getByRole('button', { name: /^确认/ }).last();
+      await confirm.waitFor({ state: 'visible', timeout: 10000 });
+      await confirm.click();
+    }
+    const saveResponse = await saveResponsePromise;
+    const saveBody = await saveResponse.json().catch(() => ({}));
+    check(
+      saveResponse.status() === 200 && saveBody?.ok === true,
+      'approval policy saves through the native form',
+      {
+        status: saveResponse.status(),
+        body: saveBody,
+      },
+    );
+    await page.waitForTimeout(500);
+  }
+  report.configuration_changed = configurationChanged;
+
+  await page.reload({ waitUntil: 'networkidle' });
+  form = page.locator(
+    '[data-product-page-mode="form"][data-form-model="sc.approval.policy"]',
+  ).first();
+  await form.waitFor({ state: 'visible', timeout: 45000 });
+  const readbackEnabled = form.locator(
+    '[data-field-name="approval_required"] input[type="checkbox"]:visible',
+  ).first();
+  const readbackMode = form.locator(
+    '[data-field-name="mode"] input:visible',
+  ).first();
+  const readbackScope = form.locator(
+    '[data-field-name="manager_scope_key"] input:visible',
+  ).first();
+  const readbackActive = form.locator(
+    '[data-field-name="active"] input[type="checkbox"]:visible',
+  ).first();
+  const readbackApprovers = await form.locator(
+    '[data-field-name="step_ids"] input[aria-label="审批岗位"]:visible',
+  ).evaluateAll(nodes => nodes
+    .map(node => String(node.value || '').trim())
+    .filter(Boolean));
+  report.readback = {
+    approval_required: await readbackEnabled.isChecked(),
+    mode: String(await readbackMode.inputValue()).trim(),
+    default_scope: String(await readbackScope.inputValue()).trim(),
+    active: await readbackActive.isChecked(),
+    step_approvers: readbackApprovers,
+  };
+  check(report.readback.approval_required === true, 'approval is enabled after readback', report.readback);
+  check(report.readback.mode === APPROVAL_MODE, 'approval mode persists after readback', report.readback);
+  check(
+    report.readback.default_scope === DEFAULT_APPROVER,
+    'default approval scope persists after readback',
+    report.readback,
+  );
+  check(report.readback.active === true, 'approval policy remains active after readback', report.readback);
+  check(
+    readbackApprovers.includes(DEFAULT_APPROVER),
+    'the persisted approval step has an effective approver',
+    { step_approvers: readbackApprovers },
+  );
+  await shot(page, '04-approval-policy-readback');
+  if (configurationChanged) {
+    const writes = report.responses.filter(
+      row => row.op === 'write' && row.status === 200 && row.ok === true,
+    );
+    check(writes.length === 1, 'approval configuration persisted through the native write contract', {
+      writes,
+    });
   }
   check(report.console_errors.length === 0, 'approval configuration page has no browser errors', {
     errors: report.console_errors,
