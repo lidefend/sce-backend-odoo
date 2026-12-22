@@ -37,6 +37,7 @@
     "config/frontend/role_surface_exposure_declarations_v1.json",
     "docs/ops/codex_execution_allowlist.md",
     "docs/ops/iterations/standard_operations_roles_20261222.md",
+    "docs/ops/release_checklist_v2.0.0.md",
     "docs/ops/validation_delivery_protocol.md",
     "make/codex.mk",
     "scripts/ci/candidate_publication_boundary.py",
@@ -46,9 +47,11 @@
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/ci/contract_mechanism_impact.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/product_administration_center_wave1_guard.py",
     "scripts/verify/role_surface_exposure_declaration_guard.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_role_surface_exposure_declaration_guard.py",
     "scripts/ops/promote_product_ten_center_policy.py"
@@ -209,6 +212,39 @@
       "test_count": 35,
       "evidence": ".runtime/frontend-dev-validation/executions/20261222T052803Z-723514-11867513/verify.ci.workflow.contract.log",
       "reason": "Non-release candidate publication requests fail closed before candidate workflow execution."
+    },
+    {
+      "check": "construction_policy_maps_guard",
+      "stage": "R2 remediation",
+      "status": "passed",
+      "test_count": 12,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261222T060709Z-1111064-742045652/verify.construction.policy_maps.unit.log",
+      "reason": "The guard projects role precedence from the formal catalog and retains missing-role and reordered-role negative cases."
+    },
+    {
+      "check": "standard_operations_role_authority",
+      "stage": "R2 regression confirmation",
+      "status": "passed",
+      "test_count": 1,
+      "attempt_database": "sc_test_a666b7461ac0_08b5de0aa3d7",
+      "template_module": "smart_construction_scene",
+      "scope_sha256": "8cd164dfde6b268d5402c741dc0f22670db5a28a9a04af5364b35f787c6ef887",
+      "evidence": ".runtime/test-baseline/1797919846391148426/receipt.json",
+      "critical_assertions": [
+        "database_installation",
+        "installed_facts_to_generated_contract",
+        "office_admin_ordinary_payroll_action_authority",
+        "office_admin_project_salary_exclusion",
+        "office_admin_shared_document_fact_scope"
+      ]
+    },
+    {
+      "check": "ci_local_iteration",
+      "stage": "R2 remediation",
+      "status": "passed",
+      "test_count": 1069,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261222T060709Z-1111064-742045652/receipt.json",
+      "reason": "All 34 required targets exited zero with no reused target; the construction policy guard and selector tests ran and candidateEvidence=false."
     }
   ],
   "recovery_history": [
@@ -241,17 +277,27 @@
       "root_cause": "The selector regression tests froze the prior complete target arrays, so adding real administration-guard inputs caused five valid additional targets to fail the assertions.",
       "recovery": "Changed the assertions to require every affected owner target while allowing additional independently selected checks, then passed all 390 selector tests and the complete final local iteration.",
       "passed_evidence": ".runtime/frontend-dev-validation/executions/20261222T052803Z-723514-11867513/verify.frontend.dev.incremental.unit.log"
+    },
+    {
+      "failed_evidence": "PR #1327 cc26ab378 independent review; old job 157361185233 failed test_mainline_role_precedence_is_locked; local verify.construction.policy_maps.unit reproduced one failure",
+      "failure_owner": "validation_tool_defect",
+      "pitfall_id": "PIT-163",
+      "root_cause": "The policy-map guard still compared against a handwritten 22-role sequence, and the ordinary incremental selector omitted the guard for policy-map and formal role-catalog inputs.",
+      "recovery": "Projected expected precedence from the formal catalog, retained missing and reordered negatives, mapped the complete policy-map and role-catalog generation chain to the guard, and updated additive selector assertions.",
+      "passed_evidence": ".runtime/frontend-dev-validation/executions/20261222T060709Z-1111064-742045652/verify.construction.policy_maps.unit.log"
     }
   ],
   "related_pitfalls": [
     "PIT-005",
     "PIT-161",
-    "PIT-162"
+    "PIT-162",
+    "PIT-163"
   ],
   "verification_limits": [
     "The controlled A09 role journey is excluded from this product iteration: the candidate changes no approval reviewer behavior and the owner ruling permits only the installed-fact to generated-contract closure as the product validation conclusion.",
-    "Release L3 business completion is not a product-iteration validation object; non-release branches cannot request explicit candidate publication."
+    "Release L3 business completion is not a product-iteration validation object; non-release branches cannot request explicit candidate publication.",
+    "The historical Release L3 and expanded frontend failures are registered in the formal release checklist without role attribution; no full candidate matrix was restarted by this batch."
   ],
   "blockers": [],
-  "next_exact_step": "Commit the final R1 rule split and evidence, push through make pr.push, obtain ordinary exact-head PR checks without invoking candidate publication, and submit the new head for independent final review before merge."
+  "next_exact_step": "Commit the R2 role-precedence guard, selector coverage and release-follow-up registration, push through make pr.push, obtain ordinary exact-head PR checks without invoking candidate publication, and submit the new head for final merge review."
 }

@@ -177,3 +177,15 @@ Production release is a separate supervised operation.
 - Public intent rename or semantic drift is detected.
 - Prod and prod-sim evidence are mixed.
 - The release commit is not clean or not on `main`.
+
+### Historical Release Verification Follow-ups
+
+These failures are registered for formal release qualification only. They are
+not product-iteration evidence and are not attributed to the standard
+operations role change.
+
+| Verification item | Observed history | Current disposition | Required formal-release action |
+|---|---|---|---|
+| Release L3 business completion | Candidate `57aee9cf6`, run `50972441874` job `157361185209`, failed `verify.release.business_completion.orm`; the retained log shows an ORM process failure without the failing business assertion. | Unresolved historical Release L3 failure; no role attribution established. | Extract the exact selector and assertion on a formal release candidate, repair the owning layer, and retain a fresh exact-head result. |
+| Full frontend release — AppShell navigation assertion | Candidate `57aee9cf6`, run `50972441956` job `157361021398`, failed the expanded frontend release gate; review identified an AppShell navigation assertion failure. | Unresolved historical frontend release failure; no role attribution established. | Recover the exact assertion and owner on the formal release lane, repair it, and retain exact-head frontend release evidence. |
+| Full frontend release — shared-layer semantic guard | The same run `50972441956` job `157361021398` reported a shared-layer semantic guard failure. | Unresolved historical frontend release failure; no role attribution established. | Locate the exact shared-layer owner and assertion on the formal release lane, repair it, and retain exact-head frontend release evidence. |

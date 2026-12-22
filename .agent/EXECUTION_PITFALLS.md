@@ -1316,3 +1316,11 @@
 - 必须：验证输入到目标的覆盖义务时，必须断言所有必需目标都被选中，并只针对明确的禁止目标做负例；不得把完整目标数组冻结为唯一合法结果，也不得因此删除规划器依赖。
 - 验证：运行 PYTHONPATH=. python3 scripts/verify/test_frontend_dev_incremental.py，要求 385 项测试全部通过，并确认安全、记录规则、ACL、manifest、视图及其守卫路径均包含 verify.product.administration_center.wave1.guard。
 - 来源：PR #1327 R1 整改：scripts/verify/test_frontend_dev_incremental.py 选测测试失败详情与修复后 385 tests OK
+
+### PIT-163 — 角色目录增长必须驱动优先级守卫和普通选测失效
+
+- 现象：正式角色目录与 ROLE_PRECEDENCE 已增加到 24 个角色，但策略映射守卫仍用旧 22 角色硬编码名单，并且普通增量选测没有在角色目录或策略映射变化时选择该守卫，导致普通 PR 全绿而完整专业质量检查失败。
+- 根因：期望角色顺序被复制成独立手写常量；exact override 只保留原目标列表而遗漏策略守卫，生成来源也没有完整映射到该守卫。
+- 必须：角色优先级守卫必须从正式角色目录的 precedence 排序投影期望顺序，并排除 catalog 声明的 capability roles；策略映射、正式目录及其 XML/JSON 生成链变化必须选择该守卫。测试必须保留角色缺失、顺序错误和目录驱动反例，选测断言应验证必需目标包含关系并保留已有目标。
+- 验证：运行 make verify.construction.policy_maps.unit，要求目录驱动正例及缺失、乱序负例全部通过；运行 scripts/verify/test_frontend_dev_incremental.py，要求六类角色目录输入均选中 verify.construction.policy_maps.unit 且 386 项测试通过。
+- 来源：PR #1327 cc26ab378 独立终审；旧 job 157361185233 失败 test_mainline_role_precedence_is_locked；R2 复现与修复

@@ -74,6 +74,24 @@ certificate, policy-document and payroll entries.
   `ci:candidate` label is preserved. The corrected local head may now be pushed
   for ordinary PR checks and independent final review.
 
+## Second final review remediation
+
+- `R2-01`: the construction policy-map guard now derives expected role order
+  from the formal role catalog's `precedence`, using the same deterministic
+  ordering and capability-role exclusion as the product resolver. Missing and
+  reordered role cases remain negative tests; no 24-role list is maintained in
+  the guard.
+- `R2-02`: ordinary incremental selection now maps policy-map changes, the
+  formal role catalog and checksum, the canonical XML product facts, the
+  generated menu source and its producer to
+  `verify.construction.policy_maps.unit`. Existing targets remain selected;
+  additive assertions follow `PIT-162`.
+- `R2-03`: the historical Release L3 and expanded frontend failures are
+  registered separately in the formal v2.0.0 release checklist. Their exact
+  failing assertions remain unresolved where the retained logs do not provide
+  them, and none are attributed to the standard-operations role change. No
+  candidate matrix was restarted.
+
 ## Verification
 
 - The previous candidate `57aee9cf6` passed one local iteration with 23 targets
@@ -107,6 +125,18 @@ certificate, policy-document and payroll entries.
   `8cd164dfde6b268d5402c741dc0f22670db5a28a9a04af5364b35f787c6ef887`;
   both `database_installation` and
   `installed_facts_to_generated_contract` are present.
+- R2 `make verify.construction.policy_maps.unit` passed 12 tests and both split
+  guards. The precedence projection was also verified against a mutated catalog
+  so the test cannot pass from a copied role list. The failure mode is
+  registered as `PIT-163`.
+- R2 `make verify.release.v2_0_0.checklist.guard` passed after registering the
+  historical release-verification follow-ups.
+- Final R2 `make ci.local.iteration` passed all 34 required targets with zero
+  reuse and 1069 tests. It included 12 construction-policy tests, 391
+  incremental-selection tests and the unique product-fact ORM.
+- The R2 unique product closure passed 1/1 on disposable database
+  `sc_test_a666b7461ac0_08b5de0aa3d7` with the same 24-role scope and matched
+  installed facts; `candidateEvidence=false` throughout.
 - The A09 approval role journey is excluded from this product iteration. This
   candidate does not change approval reviewer behavior, and the owner's
   product-validation ruling limits the product conclusion to maintained XML

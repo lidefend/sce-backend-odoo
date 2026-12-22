@@ -49,6 +49,7 @@
       "config/frontend/role_surface_exposure_declarations_v1.json",
       "docs/ops/codex_execution_allowlist.md",
       "docs/ops/iterations/standard_operations_roles_20261222.md",
+      "docs/ops/release_checklist_v2.0.0.md",
       "docs/ops/validation_delivery_protocol.md",
       "make/codex.mk",
       "scripts/ci/candidate_publication_boundary.py",
@@ -58,10 +59,12 @@
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
       "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
       "scripts/ci/contract_mechanism_impact.py",
-    "scripts/verify/frontend_dev_incremental.py",
+      "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+      "scripts/verify/frontend_dev_incremental.py",
       "scripts/verify/product_administration_center_wave1_guard.py",
       "scripts/verify/role_surface_exposure_declaration_guard.py",
-    "scripts/verify/test_frontend_dev_incremental.py",
+      "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+      "scripts/verify/test_frontend_dev_incremental.py",
       "scripts/verify/test_role_surface_exposure_declaration_guard.py",
       "scripts/ops/promote_product_ten_center_policy.py"
     ],
@@ -79,8 +82,9 @@
       "safety-quality role resolves project visibility plus safety and quality authority",
       "existing roles retain their declared capability closure",
       "ordinary product iterations cannot enter explicit candidate publication or Release L3, while formal release branches retain the release gate",
+      "role precedence guard derives its expected order from the formal role catalog and is selected for policy-map and role-catalog generation inputs",
       "unique installed product-fact ORM and exact-head required PR gates"
     ],
-    "rollback": "Revert the role catalog, capability metadata, native bindings and candidate publication boundary guard; existing enterprise records and assignments are otherwise unchanged."
+    "rollback": "Revert the role catalog, capability metadata, native bindings, precedence guard projection, incremental selector inputs and candidate publication boundary guard; existing enterprise records and assignments are otherwise unchanged."
   }
 }

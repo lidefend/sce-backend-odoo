@@ -3267,6 +3267,12 @@ RULES = (
         "verify.quick.input_scope.unit",
     )),
     Rule((
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/services/product_menu_source.py",
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/construction_core_extension_policy_accessors_split_guard.py",
@@ -4790,6 +4796,7 @@ RULES = (
         "addons/smart_construction_core/core_extension_policy_maps.py",
         "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
     ), (
+        "verify.construction.policy_maps.unit",
         "verify.frontend.navigation_policy.unit",
         "verify.product.menu.contract_v1.guard",
         "verify.product_center.policy.unit",
