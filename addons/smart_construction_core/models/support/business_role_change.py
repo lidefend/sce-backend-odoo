@@ -40,6 +40,8 @@ class BusinessRoleChange(models.Model):
     impact_text = fields.Text('有效权限变化预览', readonly=True, copy=False)
     result_text = fields.Text('执行及回读结果', readonly=True, copy=False)
     preview_snapshot = fields.Json('受控预览依据', readonly=True, copy=False, groups='base.group_system')
+    submission_key = fields.Char(readonly=True, copy=False, index=True, groups='base.group_system')
+    execution_snapshot = fields.Json(readonly=True, copy=False, groups='base.group_system')
     completed_review_snapshot = fields.Json('生效时审批依据', readonly=True, copy=False, groups='base.group_system')
     completed_review_text = fields.Text('生效时审批事实', readonly=True, copy=False)
     cancelled_by = fields.Many2one('res.users', string='取消人', readonly=True, copy=False)
@@ -123,7 +125,7 @@ class BusinessRoleChange(models.Model):
                     ops.add(name)
         return {key: sorted(ops) for key, ops in sorted(result.items()) if ops}
 
-    def _plan(self):
+    def _plan(self, *, historical_users=None):
         self.ensure_one()
         self._validate_selection()
         assignments = self.assignment_ids.sorted('user_id')
@@ -161,12 +163,24 @@ class BusinessRoleChange(models.Model):
                     raise GroupAuthorityGap('GROUP_AUTHORITY_ASSIGNMENT_SOURCE_MISMATCH')
             except GroupAuthorityGap as error:
                 raise UserError(_('授权来源未确认，不能预览或执行：%s') % error) from error
+            before_snapshot = user._sc_authority_review_snapshot()
+            prior_versions = {}
+            if historical_users and user.id in historical_users:
+                before_snapshot, prior_versions = historical_users[user.id]
+                sources = verified_sources(before_snapshot['state'])
+                roots = source_union(sources)
+                before_groups = self.env['res.groups'].sudo().browse(sorted(self._closure(roots)))
+                if (
+                    sorted(before_groups.ids) != before_snapshot['groups']
+                    or [[group.id, sorted(group.implied_ids.ids)] for group in before_groups] != before_snapshot['graph']
+                ):
+                    raise UserError(_('预览后权限组关系发生变化，请新建预览。'))
             new_sources = replace_source(sources, assignment._source(), [])
             if target:
                 new_key = 'business_role_assignment:%s:version:%s' % (assignment.id, target.id)
                 new_sources = replace_source(new_sources, new_key, target_roots)
-            scope_overrides = {assignment.id: target}
-            before_scope = user._sc_business_role_effective_scope()
+            scope_overrides = {**prior_versions, assignment.id: target}
+            before_scope = user._sc_business_role_effective_scope(prior_versions)
             after_scope = user._sc_business_role_effective_scope(scope_overrides)
             before_company_strategies = before_scope['company_operation_strategies']
             after_company_strategies = after_scope['company_operation_strategies']
@@ -230,7 +244,7 @@ class BusinessRoleChange(models.Model):
             result.append({
                 'assignment_id': assignment.id, 'user_id': user.id,
                 'from_version': assignment.version_id.id, 'to_version': target.id or False,
-                'before': user._sc_authority_review_snapshot(),
+                'before': before_snapshot,
                 'after_sources': {key: sorted(values) for key, values in new_sources.items()},
                 'target_mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
                 'before_model_permissions': before, 'after_model_permissions': after,
@@ -513,6 +527,58 @@ class BusinessRoleChange(models.Model):
                 })
         return result
 
+    def _bind_grant_submission(self, submission_key):
+        self.ensure_one()
+        self._check_management()
+        if self.state != 'draft' or self.operation != 'grant' or self.sudo().submission_key:
+            raise UserError(_('只能关联尚未预览的新建授权批次。'))
+        super(BusinessRoleChange, self.sudo()).write({'submission_key': submission_key})
+
+    def _grant_submission_history(self, expected, current):
+        """Rebuild the original baseline through exact, completed sibling grants."""
+        key = self.sudo().submission_key
+        if self.operation != 'grant' or not key:
+            return {}
+        peers = self.sudo().search([
+            ('submission_key', '=', key), ('id', '!=', self.id),
+            ('company_id', '=', self.company_id.id), ('operation', '=', 'grant'),
+            ('state', '=', 'done'), ('preview_by', '=', self.preview_by.id),
+        ])
+        history_by_user = {}
+        for peer in peers:
+            after_by_user = {row['user_id']: row for row in peer.readback_snapshot or []}
+            for row in (peer.execution_snapshot or {}).get('users', []):
+                after = after_by_user.get(row['user_id'])
+                if after:
+                    history_by_user.setdefault(row['user_id'], []).append((row, after))
+
+        historical_users = {}
+        for original, live in zip(expected['users'], current['users']):
+            baseline = original['before']
+            cursor = baseline
+            prior_versions = {}
+            history = history_by_user.get(original['user_id'], [])
+            for row, after in sorted(history, key=lambda entry: entry[1]['state']['revision']):
+                if after['state']['revision'] <= baseline['state']['revision']:
+                    continue
+                assignment = self.env['sc.user.role.assignment'].sudo().browse(row['assignment_id']).exists()
+                if (
+                    row['before'] != cursor
+                    or not assignment
+                    or assignment.user_id.id != original['user_id']
+                    or assignment.state != 'active'
+                    or assignment.version_id.id != row['to_version']
+                ):
+                    return {}
+                assignment.version_id._sc_enterprise_assignment_groups()
+                prior_versions[assignment.id] = False
+                cursor = after
+            if cursor != live['before']:
+                return {}
+            if prior_versions:
+                historical_users[original['user_id']] = (baseline, prior_versions)
+        return historical_users
+
     def _execute_confirmed(self):
         self.ensure_one()
         self._check_management()
@@ -525,10 +591,13 @@ class BusinessRoleChange(models.Model):
             self.target_version_id._sc_enterprise_assignment_groups()
         try:
             with self.env.cr.savepoint():
-                if self._plan() != expected:
-                    raise UserError(_('预览后授权来源、角色方案或用户范围发生变化，请新建预览，未覆盖新的授权事实。'))
+                current = self._plan()
+                if current != expected:
+                    historical_users = self._grant_submission_history(expected, current)
+                    if not historical_users or self._plan(historical_users=historical_users) != expected:
+                        raise UserError(_('预览后授权来源、角色方案或用户范围发生变化，请新建预览，未覆盖新的授权事实。'))
                 readback = []
-                for row in expected['users']:
+                for row in current['users']:
                     assignment = self.env['sc.user.role.assignment'].browse(row['assignment_id'])
                     if self.operation == 'revoke':
                         assignment._apply_revocation()
@@ -550,7 +619,7 @@ class BusinessRoleChange(models.Model):
                     readback.append(user._sc_authority_review_snapshot())
                 review_facts, review_text = self._review_facts()
                 super(BusinessRoleChange, self.sudo()).write({'state': 'done', 'confirmed_by': self.env.uid, 'completed_at': fields.Datetime.now(),
-                               'executed_count': len(readback), 'failed_count': 0, 'readback_snapshot': readback,
+                               'executed_count': len(readback), 'failed_count': 0, 'readback_snapshot': readback, 'execution_snapshot': current,
                                'completed_review_snapshot': review_facts,
                                'completed_review_text': review_text or _('按企业审批默认机制生效。'),
                                'result_text': _('本批已全部执行并回读，其他来源和公司、项目范围保持不变。')})

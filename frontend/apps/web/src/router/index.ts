@@ -9,7 +9,7 @@ import LoginView from '../views/LoginView.vue';
 import { PUBLIC_AUTH_PATHS } from '../app/publicAuthPaths';
 import { isEmbeddedRelationDialog, resolveStandardShellComposition } from '../app/presentation/standardShellComposition';
 import { loadAppShell } from '../layouts/loadAppShell';
-import { normalizeEmbeddedSceneQuery, normalizeLegacyWorkbenchPath } from '../app/routeQuery';
+import { buildEntryTargetRouteTarget, normalizeEmbeddedSceneQuery, normalizeLegacyWorkbenchPath } from '../app/routeQuery';
 import { getSceneByKey } from '../app/resolvers/sceneRegistry';
 import { resolveCreateFormActivityRedirect } from '../app/recordFormActivityRoute';
 import { findActionNodeByModel } from '../app/menu';
@@ -128,7 +128,7 @@ function resolveRouteAuthorityEntry(
 function resolvePageRouteActionMeta(
   to: RouteLocationNormalized,
   session: ReturnType<typeof useSessionStore>,
-): NavMeta | null {
+): (NavMeta & { entry_target?: Record<string, unknown> }) | null {
   if (to.name !== 'page') return null;
   const sceneKey = routeQueryText(to.params.sceneKey);
   const entry = routeAuthorityEntries(session.routeAuthority).find((row) => (
@@ -148,7 +148,7 @@ function resolvePageRouteActionMeta(
     context: entry.context,
     scene_key: sceneKey,
     entry_target: entry.entry_target,
-  } as NavMeta;
+  };
 }
 
 function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<typeof useSessionStore>): string {
@@ -255,7 +255,13 @@ const router = createRouter({
     { path: '/admin/capability-explorer', name: 'capability-explorer', component: () => import('../views/PlatformCapabilityExplorerView.vue'), meta: { layout: 'shell', managementAdminOnly: true, pageHeadingOwner: 'content' } },
     { path: '/platform', name: 'platform-duty', component: () => import('../views/PlatformDutyView.vue'), meta: { layout: 'shell', adminOnly: true, platformAdminOnly: true } },
     { path: '/admin/business-config', name: 'business-config', component: () => import('../views/BusinessConfigSurfaceView.vue'), meta: { layout: 'shell' } },
-    { path: '/admin/enterprise-initialization', name: 'enterprise-initialization', component: () => import('../views/EnterpriseInitializationView.vue'), meta: { layout: 'shell' } },
+    {
+      path: '/admin/enterprise-initialization',
+      redirect: {
+        name: 'page',
+        params: { sceneKey: 'entry.smart_construction_core.menu_sc_enterprise_initialization' },
+      },
+    },
     { path: '/admin/enterprise-initialization/business-scope', name: 'enterprise-initialization-business-scope', component: () => import('../views/EnterpriseInitializationView.vue'), meta: { layout: 'shell' } },
     { path: '/admin/system-parameters', name: 'system-parameters', component: () => import('../views/systemParameter/SystemParameterCatalogView.vue'), meta: { layout: 'shell' } },
     { path: '/admin/menu-config', name: 'menu-config', component: () => import('../views/MenuConfigView.vue'), meta: { layout: 'shell' } },
@@ -292,6 +298,15 @@ router.beforeEach(async (to) => {
       return routeFailureRedirect(err, to.fullPath);
     }
     if (!session.isReady || !session.routeAuthority) return false;
+  }
+  if (to.name === 'page' && !to.query.record_id && !to.query.render_profile) {
+    const entryTarget = resolvePageRouteActionMeta(to, session)?.entry_target;
+    if (entryTarget?.record_entry) {
+      return buildEntryTargetRouteTarget(entryTarget, { query: to.query });
+    }
+    if (to.redirectedFrom?.path === '/admin/enterprise-initialization') {
+      return { name: 'access-denied', query: { from: to.fullPath, reason: 'NAVIGATION_AUTHORITY_DENIED' } };
+    }
   }
   if (!isLoginRoute && to.name !== 'access-denied') {
     const normalizedEmbeddedQuery = normalizeEmbeddedSceneQuery(to.query);

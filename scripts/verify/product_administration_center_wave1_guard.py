@@ -26,7 +26,7 @@ PAYROLL_ACTION_GROUPS = frozenset(
 EXPECTED_RECORD_MENUS = {
     "menu_sc_organization_department": ("部门管理", "10"),
     "menu_sc_employee_management": ("员工档案", "20"),
-    "menu_sc_runtime_user_management": ("用户账号", "30"),
+    "menu_sc_runtime_user_management": ("系统用户", "30"),
     "menu_sc_certificate_registration": ("证书管理", "40"),
 }
 UNPUBLISHED = {

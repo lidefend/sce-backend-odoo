@@ -823,7 +823,7 @@
           "release_state": "released"
         },
         {
-          "name": "用户账号",
+          "name": "系统用户",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"
         },
@@ -918,7 +918,7 @@
           "release_state": "released"
         },
         {
-          "name": "企业初始化",
+          "name": "企业设置",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"
         },

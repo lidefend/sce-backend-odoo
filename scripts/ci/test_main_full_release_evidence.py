@@ -109,15 +109,19 @@ class Fixture:
                 'scenario_entries': 1,
                 'scenarios': 1,
                 'scope_sha256': fact_scope_sha256,
-                'enterprise_initialization_checks': {
-                    'actionless_entry_rejected': True,
-                    'authorized_renderability_pairing': True,
+                'enterprise_settings_checks': {
                     'blocking_policy': True,
-                    'business_scope_default_save': True,
-                    'employee_account_role_route_chain': True,
-                    'published_menu_action_pair': True,
+                    'default_business_scope': True,
+                    'default_scene_renderability': True,
+                    'enterprise_profile_maintenance': True,
+                    'enterprise_settings_entries': True,
+                    'no_employee_auto_create': True,
+                    'project_initiation_after_role_assignment': True,
                     'request_reuse': True,
-                    'viewer_independence': True,
+                    'system_user_role_approval': True,
+                    'system_user_role_batch_limit': True,
+                    'system_user_role_creation': True,
+                    'system_user_role_import': True,
                 },
             }, sort_keys=True)
             + '\n'

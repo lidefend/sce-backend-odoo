@@ -434,16 +434,10 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             "OWNED_LOGIC_TOOLING_TARGETS_JSON",
             owned["env"],
         )
-        self.assertEqual(
-            "${{ steps.owned_logic_backend.outputs.configuration_fact_scope_json }}",
-            authorization["outputs"]["configuration_fact_scope_json"],
-        )
-        self.assertIn("CONFIGURATION_FACT_SCOPE_JSON", owned["env"])
-        self.assertEqual(
-            "${{ steps.owned_logic_backend.outputs.native_field_scope_json }}",
-            authorization["outputs"]["native_field_scope_json"],
-        )
-        self.assertIn("NATIVE_FIELD_SCOPE_JSON", owned["env"])
+        self.assertNotIn("configuration_fact_scope_json", authorization["outputs"])
+        self.assertNotIn("native_field_scope_json", authorization["outputs"])
+        self.assertNotIn("CONFIGURATION_FACT_SCOPE_JSON", owned["env"])
+        self.assertNotIn("NATIVE_FIELD_SCOPE_JSON", owned["env"])
         execute = next(
             step
             for step in owned["steps"]
@@ -468,14 +462,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertIn("owned-logic-tooling-plan.json", materialize["run"])
         self.assertIn("${OWNED_LOGIC_BACKEND_PLAN_SHA256}", materialize["run"])
         self.assertIn("${OWNED_LOGIC_TOOLING_PLAN_SHA256}", materialize["run"])
-        self.assertIn(
-            "configuration_fact_scope",
-            materialize["run"],
-        )
-        self.assertIn(
-            "native_field_scope",
-            materialize["run"],
-        )
+        self.assertIn('${PRODUCT_FACT_CLOSURE_REQUIRED}', materialize["run"])
         self.assertLess(
             owned["steps"].index(materialize),
             owned["steps"].index(upload),
@@ -487,12 +474,14 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             for step in owned["steps"]
             if step.get("name") == "Execute product fact closure"
         )
-        self.assertIn(
-            "make --no-print-directory verify.product.fact_closure.orm",
-            closure["run"],
+        self.assertIn("verify.product.fact_closure.orm", closure["run"])
+        self.assertIn("owned-logic-backend-plan.json", closure["run"])
+        self.assertIn("SC_CONFIGURATION_FACT_SCOPE", closure["run"])
+        self.assertIn("SC_NATIVE_FIELD_SCOPE", closure["run"])
+        self.assertLess(
+            owned["steps"].index(materialize),
+            owned["steps"].index(closure),
         )
-        self.assertIn("SC_CONFIGURATION_FACT_SCOPE", closure["env"])
-        self.assertIn("SC_NATIVE_FIELD_SCOPE", closure["env"])
         self.assertNotIn("--configuration-test", closure["run"])
         self.assertNotIn("--field-test", closure["run"])
         self.assertEqual(
@@ -564,13 +553,8 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             item for item in steps
             if item.get("name") == "Upload product-fact closure evidence"
         )
-        self.assertEqual(
-            execute["env"],
-            {
-                "SC_CONFIGURATION_FACT_SCOPE": "${{ env.CONFIGURATION_FACT_SCOPE_JSON }}",
-                "SC_NATIVE_FIELD_SCOPE": "${{ env.NATIVE_FIELD_SCOPE_JSON }}",
-            },
-        )
+        self.assertIn("configuration-scope.json", execute["run"])
+        self.assertIn("native-field-scope.json", execute["run"])
         self.assertIn("receipt.json", execute["run"])
         self.assertIn("execution.log", execute["run"])
         self.assertIn("product-fact-closure-", upload["with"]["name"])
@@ -625,15 +609,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             closure_step.get("if"),
         )
         self.assertIn(
-            "env.CONFIGURATION_FACT_SCOPE_JSON",
-            closure_step.get("if"),
-        )
-        self.assertIn(
-            "env.NATIVE_FIELD_SCOPE_JSON",
-            closure_step.get("if"),
-        )
-        self.assertIn(
-            "make --no-print-directory verify.product.fact_closure.orm",
+            '["make", "--no-print-directory", "verify.product.fact_closure.orm"]',
             closure_step["run"],
         )
         self.assertIn("receipt.json", closure_step["run"])
@@ -769,7 +745,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             text,
         )
         self.assertIn(
-            "make --no-print-directory verify.product.fact_closure.orm",
+            '["make", "--no-print-directory", "verify.product.fact_closure.orm"]',
             text,
         )
         professional_mode = next(
@@ -1096,7 +1072,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             if step.get("name") == "Execute product fact closure"
         )
         self.assertIn(
-            "make --no-print-directory verify.product.fact_closure.orm",
+            '["make", "--no-print-directory", "verify.product.fact_closure.orm"]',
             closure["run"],
         )
         self.assertEqual(

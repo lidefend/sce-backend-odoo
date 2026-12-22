@@ -4,9 +4,9 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5508`
+- Scanned files: `5509`
 - Files requiring split plan: `103`
-- Files above warning threshold: `188`
+- Files above warning threshold: `189`
 
 ## Split Plan Required
 
@@ -24,10 +24,10 @@ Generated from repository source files. This report is informational during the 
 | 5013 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4892 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4637 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
+| 4449 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 4378 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4272 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4078 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
-| 4073 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 3972 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
@@ -54,7 +54,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2159 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
+| 2158 | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2156 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2146 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
@@ -77,10 +77,10 @@ Generated from repository source files. This report is informational during the 
 | 1838 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1834 | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
 | 1830 | Python source | `scripts/audit/verification_lane_coverage.py` |
+| 1817 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1816 | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1815 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1806 | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
-| 1786 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
@@ -88,29 +88,29 @@ Generated from repository source files. This report is informational during the 
 | 1731 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1690 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
-| 1687 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1679 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1668 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
+| 1663 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1650 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
+| 1595 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
-| 1586 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
+| 1559 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
-| 1557 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1512 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1102 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
-| 1009 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 983 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 927 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
 | 801 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
@@ -121,9 +121,9 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
+| 1481 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1476 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
-| 1463 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1429 | Python source | `addons/smart_core/utils/contract_governance.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
@@ -135,10 +135,10 @@ Generated from repository source files. This report is informational during the 
 | 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
+| 1354 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
-| 1338 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1332 | Python source | `addons/smart_core/handlers/ui_contract_v2_projection.py` |
 | 1329 | Python source | `scripts/ops/test_safe_branch_sync_main.py` |
 | 1323 | Python source | `addons/smart_core/tests/test_backend_semantic_copy_supply.py` |
@@ -173,12 +173,13 @@ Generated from repository source files. This report is informational during the 
 | 1188 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
 | 1184 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
 | 1181 | JavaScript source | `scripts/verify/local_dev_workspace_feedback.mjs` |
+| 1173 | Python source | `addons/smart_construction_core/models/support/runtime_user_management.py` |
 | 1171 | Python source | `scripts/verify/lowcode_config_boundary_guard.py` |
 | 1167 | Vue source | `frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue` |
 | 1163 | Python source | `addons/smart_core/tests/test_release_operator_surface_copy_backend.py` |
 | 1163 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
-| 1151 | Python source | `addons/smart_core/handlers/execute_button.py` |
+| 1155 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1143 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
@@ -225,8 +226,8 @@ Generated from repository source files. This report is informational during the 
 | 969 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 967 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 964 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
+| 961 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
-| 955 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 943 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
@@ -325,10 +326,10 @@ Generated from repository source files. This report is informational during the 
 | 5013 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4892 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4637 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
+| 4449 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 4378 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4272 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4078 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
-| 4073 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 3972 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
@@ -355,7 +356,7 @@ Generated from repository source files. This report is informational during the 
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
-| 2159 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
+| 2158 | split_plan_required | Python source | `addons/smart_construction_core/services/enterprise_initialization_diagnosis.py` |
 | 2156 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2146 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
 | 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
@@ -378,10 +379,10 @@ Generated from repository source files. This report is informational during the 
 | 1838 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1834 | split_plan_required | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
 | 1830 | split_plan_required | Python source | `scripts/audit/verification_lane_coverage.py` |
+| 1817 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1816 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1815 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1806 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
-| 1786 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1770 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | split_plan_required | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
@@ -389,10 +390,10 @@ Generated from repository source files. This report is informational during the 
 | 1731 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | split_plan_required | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1690 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
-| 1687 | split_plan_required | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1684 | split_plan_required | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | split_plan_required | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1679 | split_plan_required | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
+| 1668 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 
 ## Interpretation
 

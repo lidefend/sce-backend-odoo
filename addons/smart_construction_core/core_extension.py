@@ -1642,6 +1642,37 @@ def smart_core_business_config_approval_targets(env, model):
     return approval_configuration_targets(env, model)
 
 
+def smart_core_native_config_action_entry_target(env, action, menu_id):
+    """Deliver Enterprise Settings through its native action-backed scene."""
+    if not action:
+        return {}
+    xmlid = action.get_external_id().get(action.id)
+    if xmlid != "smart_construction_core.action_sc_enterprise_initialization":
+        return {}
+    from odoo.addons.smart_core.core.navigation_entry_target import (
+        build_scene_entry_target,
+    )
+
+    view_modes = [
+        item.strip()
+        for item in str(action.view_mode or "").split(",")
+        if item.strip()
+    ]
+    return build_scene_entry_target(
+        env=env,
+        scene_key=(
+            "entry.smart_construction_core."
+            "menu_sc_enterprise_initialization"
+        ),
+        menu_id=menu_id,
+        action_id=action.id,
+        model=action.res_model or "",
+        view_modes=view_modes,
+        record_id=env.company.id,
+        entry_intent="explicit_readonly",
+    )
+
+
 def smart_core_native_config_root_menu_xmlid(env):
     del env
     return _hook_facts.native_config_root_menu_xmlid()

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222",
+    "title": "Deliver open-by-default enterprise settings and one-step user role assignment",
+    "status": "active",
+    "formal_product_layer": "P1 construction-industry product",
+    "layer_target": "Default business scope projection, enterprise settings scene and system-user role assignment",
+    "module": [
+      "smart_construction_core",
+      "smart_construction_scene",
+      "frontend"
+    ],
+    "standard_vs_user_specific": "The standard product owns default business scope, standard roles, enterprise settings entries and the system-user authorization flow. Each enterprise owns company information and its people.",
+    "objective": "Make a provisioned tenant immediately usable through an enterprise settings page containing only Enterprise Information and System Users, with standard defaults already effective and role assignment completed through the existing authorization mechanism.",
+    "why_here": "Enterprise settings, native configuration entries, default business scope and system-user role selection are construction-industry product responsibilities.",
+    "why_not_elsewhere": [
+      "P0 already provides scene, Contract V2, native actions, import and authorization primitives.",
+      "The frontend renders declared entries and does not calculate readiness, roles, scope defaults or authorization state.",
+      "No second role assignment fact, ALC matrix, employee auto-generation service or persistent initialization flag is introduced.",
+      "Professional business configuration remains in daily product configuration, not in enterprise onboarding."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/models/support/res_company.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+        "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_core/tests/test_runtime_user_management.py",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts"
+      ],
+      "product_behavior": "The tenant is usable immediately after provisioning. Enterprise settings opens directly through the native scene contract and only offers Enterprise Information and System Users. User creation/import selects business roles through the existing assignment and approval workflow, while business configuration stays outside startup."
+    },
+    "acceptance": [
+      "Default business scope is effective with zero explicit company enablement records and explicit overrides remain authoritative.",
+      "Enterprise settings never calls the 12-domain initialization catalog or computes start_ready.",
+      "Enterprise settings exposes only Enterprise Information and System Users and opens the current company native form directly.",
+      "Creating a user with a valid role completes through sc.user.role.assignment and sc.business.role.change; approval-off becomes active and approval-on remains pending.",
+      "Invalid or unauthorized roles roll back the single-user creation; later approval rejection preserves the account without granting the role.",
+      "Import accepts stable role codes, supports zero or multiple roles, shares the assignment mechanism, enforces the existing 50-person batch limit and reports actual per-row authorization state.",
+      "No user creation or project-manager role assignment automatically creates hr.employee records.",
+      "The sole product fact closure remains verify.product.fact_closure.orm and contains database installation plus installed-facts-to-generated-contract evidence.",
+      "Practice acceptance creates a project manager and completes project initiation to sc_approval_state=approved without departments, jobs, employees, approval policies or business-scope confirmation."
+    ],
+    "exclusions": [
+      "New initialization completion/progress state",
+      "Business-scope first-use confirmation",
+      "Automatic employee creation",
+      "New role assignment or approval engine",
+      "Native ACL, company isolation or business state-machine redesign",
+      "Second ORM selector or full native mechanism regression",
+      "Project start beyond approved project initiation"
+    ],
+    "rollback": "Revert the product code and data declarations. Code rollback does not remove users, role assignments, batches or project records created during Practice acceptance; those require governed cleanup or tenant rebuild.",
+    "run": ".agent/runs/ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222/run.json"
+  }
+}

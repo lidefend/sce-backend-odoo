@@ -3527,7 +3527,7 @@
           "alternative_group": "",
           "page_output": "产生或更新 res.users 业务记录（员工档案）",
           "preceding_or_related": "同组前序：部门管理",
-          "following": "同组后续：用户账号；人员进入：config.enterprise_access 配置角色和公司范围",
+          "following": "同组后续：系统用户；人员进入：config.enterprise_access 配置角色和公司范围",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：部门管理；可选择或新建：可新建或选择员工档案对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（员工档案）后到行政中心/员工档案回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 39,
@@ -3537,16 +3537,16 @@
           "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
           "purpose": "维护登录账号、联系方式、启用状态和归属公司。",
           "mode": "办理",
-          "source_menu_name": "用户账号",
-          "menu_name": "用户账号",
+          "source_menu_name": "系统用户",
+          "menu_name": "系统用户",
           "center_key": "construction.center.administration",
           "center_name": "行政中心",
           "native_group_name": "",
           "alternative_group": "",
-          "page_output": "产生或更新 res.users 业务记录（用户账号）",
+          "page_output": "产生或更新 res.users 业务记录（系统用户）",
           "preceding_or_related": "同组前序：员工档案",
           "following": "人员进入：config.enterprise_access 配置角色和公司范围",
-          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：员工档案；可选择或新建：可新建或选择用户账号对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（用户账号）后到行政中心/用户账号回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：员工档案；可选择或新建：可新建或选择系统用户对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（系统用户）后到行政中心/系统用户回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 39,
           "page_sequence": 3
@@ -3774,9 +3774,9 @@
     },
     {
       "key": "config.enterprise_initialization",
-      "name": "企业初始化",
+      "name": "企业设置",
       "owner_center": "construction.center.product_configuration",
-      "objective": "企业初始化",
+      "objective": "维护企业信息和系统用户",
       "roles": [
         "business_config_admin"
       ],
@@ -3785,26 +3785,28 @@
         "配置管理员权限"
       ],
       "result_objects": [
-        "res.company"
+        "res.company",
+        "res.users",
+        "sc.user.role.assignment"
       ],
-      "result": "配置已保存并可回读。",
+      "result": "企业信息已保存；系统用户账号和企业角色授权已按结果回读。",
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_enterprise_initialization",
-          "purpose": "按企业、组织、岗位和人员顺序完成准备，再引用后续配置事项。",
+          "purpose": "维护当前企业信息，创建或导入系统用户并选择企业角色。",
           "mode": "办理",
           "declared_intent": "master_data",
           "direct_kind": "configuration",
-          "source_menu_name": "企业初始化",
-          "menu_name": "企业初始化",
+          "source_menu_name": "企业设置",
+          "menu_name": "企业设置",
           "center_key": "construction.center.product_configuration",
           "center_name": "产品配置",
           "native_group_name": "",
           "alternative_group": "",
-          "page_output": "产生或更新 res.company 业务记录（企业初始化）",
+          "page_output": "产生或更新 res.company 业务记录（企业设置）",
           "preceding_or_related": "启动依据：当前企业；配置管理员权限",
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
-          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择企业初始化对应的业务记录；续办时携带 res.company ID；结果展示：产生或更新 res.company 业务记录（企业初始化）后到产品配置/企业初始化回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择企业设置对应的业务记录；续办时携带 res.company ID；结果展示：产生或更新 res.company 业务记录（企业设置）后到产品配置/企业设置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 43,
           "page_sequence": 0

@@ -159,10 +159,14 @@ def _check_configuration_fact_boundaries(errors: list[str]) -> None:
                 and field.get("ref") == "smart_construction_core.view_sc_enterprise_initialization_form"
                 for field in record.findall("field")
             )
+            and any(
+                field.get("name") == "active" and field.get("eval") == "False"
+                for field in record.findall("field")
+            )
             for record in activation.iter("record")
         ):
             errors.append(
-                "enterprise scenario activation must reference the native initialization view"
+                "the retired scenario activation view must stay inactive on existing installations"
             )
 
 
@@ -285,8 +289,7 @@ def main() -> int:
         "MyCapabilitiesView.vue",
         "PlatformDutyView.vue",
         "RouteErrorView.vue",
-        # Admin surface backed by dedicated read-only Intent contracts and
-        # route authority, not a product Page Contract V2 instance.
+        # Standalone business-scope route backed by the scenario activation contract.
         "EnterpriseInitializationView.vue",
     }
 
@@ -328,9 +331,8 @@ def main() -> int:
 
     per_view_required = {
         "EnterpriseInitializationView.vue": [
-            "import EnterpriseReadinessPanel from '../components/scene/EnterpriseReadinessPanel.vue';",
-            "findAuthorizedActionByXmlid(",
-            "openAuthorizedAction(",
+            "import ScenarioActivationPanel from '../components/scene/ScenarioActivationPanel.vue';",
+            "<ScenarioActivationPanel />",
         ],
         "MyCapabilitiesView.vue": [
             "import { useMyCapabilities } from '../composables/myCapabilities/useMyCapabilities';",
@@ -464,23 +466,21 @@ def main() -> int:
             "pageSectionEnabled('tables_role_user', true)",
         ],
     }
-    enterprise_panel = re.search(
-        r"<EnterpriseReadinessPanel\b[^>]*>",
-        _read(VIEWS_DIR / "EnterpriseInitializationView.vue"),
-        re.DOTALL,
-    )
-    if not enterprise_panel or not all(
-        event in enterprise_panel.group(0)
-        for event in (
-            '@open-action="openAction"',
-            '@start="startUsingSystem"',
-        )
+    if not re.search(
+        r"path:\s*'/admin/enterprise-initialization',\s*redirect:\s*\{\s*"
+        r"name:\s*'page',\s*params:\s*\{\s*sceneKey:\s*"
+        r"'entry\.smart_construction_core\.menu_sc_enterprise_initialization'\s*\}",
+        _read(ROUTER),
     ):
         errors.append(
-            "EnterpriseInitializationView.vue: missing declared "
-            "EnterpriseReadinessPanel event contract"
+            "Enterprise settings must use the native scene through the product page route"
         )
     per_view_forbidden = {
+        "EnterpriseInitializationView.vue": [
+            "EnterpriseReadinessPanel",
+            "EnterpriseInitializationPanel",
+            "enterprise.initialization.catalog.get",
+        ],
         "HomeView.vue": [
             "return '审核付款申请';",
             "return '查看合同异常';",

@@ -403,7 +403,7 @@ def test_input(payload=(ROOT / "docs" / "default.json").read_text()):
         self.assertNotIn('Enforce affected backend execution', text)
         self.assertNotIn('backend_iteration_lanes.py plan', text)
         self.assertIn(
-            'make --no-print-directory verify.product.fact_closure.orm',
+            '["make", "--no-print-directory", "verify.product.fact_closure.orm"]',
             text,
         )
         self.assertIn(

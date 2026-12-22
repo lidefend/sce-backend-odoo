@@ -937,7 +937,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             professional,
         )
         self.assertIn(
-            "make --no-print-directory verify.product.fact_closure.orm",
+            '["make", "--no-print-directory", "verify.product.fact_closure.orm"]',
             professional,
         )
         self.assertNotIn("backend_impact_suite", professional)

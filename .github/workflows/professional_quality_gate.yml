@@ -34,10 +34,7 @@ jobs:
       professional_mode: ${{ steps.risk.outputs.professional_mode }}
       python310_tools: ${{ steps.risk.outputs.python310_tools }}
       generation_baseline_required: ${{ steps.risk.outputs.generation_baseline_required }}
-      configuration_fact_only: ${{ steps.owned_logic_backend.outputs.configuration_fact_scope_json != 'null' }}
       product_fact_only: ${{ steps.risk.outputs.product_fact_only == 'true' && !((github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) }}
-      configuration_fact_scope_json: ${{ steps.owned_logic_backend.outputs.configuration_fact_scope_json }}
-      native_field_scope_json: ${{ steps.owned_logic_backend.outputs.native_field_scope_json }}
       frontend_changed: ${{ steps.risk.outputs.frontend_changed }}
       frontend_runtime_changed: ${{ steps.risk.outputs.frontend_runtime_changed }}
       backend_changed: ${{ steps.risk.outputs.backend_changed }}
@@ -238,8 +235,6 @@ jobs:
       OWNED_LOGIC_BACKEND_PLAN_SHA256: ${{ needs.professional_authorization.outputs.owned_logic_backend_plan_sha256 }}
       OWNED_LOGIC_TOOLING_TARGETS_JSON: ${{ needs.professional_authorization.outputs.owned_logic_tooling_targets_json }}
       OWNED_LOGIC_TOOLING_PLAN_SHA256: ${{ needs.professional_authorization.outputs.owned_logic_tooling_plan_sha256 }}
-      CONFIGURATION_FACT_SCOPE_JSON: ${{ needs.professional_authorization.outputs.configuration_fact_scope_json }}
-      NATIVE_FIELD_SCOPE_JSON: ${{ needs.professional_authorization.outputs.native_field_scope_json }}
       CANDIDATE_REQUESTED: ${{ needs.professional_authorization.outputs.candidate_requested }}
       MAINLINE_RELEASE: ${{ needs.professional_authorization.outputs.mainline_release }}
       PRODUCT_FACT_CLOSURE_REQUIRED: ${{ needs.professional_authorization.outputs.product_fact_closure_required }}
@@ -382,9 +377,6 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Materialize owned-logic plan identities
-        env:
-          CONFIGURATION_FACT_SCOPE_JSON: ${{ env.CONFIGURATION_FACT_SCOPE_JSON }}
-          NATIVE_FIELD_SCOPE_JSON: ${{ env.NATIVE_FIELD_SCOPE_JSON }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${HEAD_SHA}"
@@ -398,27 +390,8 @@ jobs:
           tooling_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plan_sha256"])' "${RUNNER_TEMP}/owned-logic-tooling-plan.json")"
           test "${backend_sha}" = "${OWNED_LOGIC_BACKEND_PLAN_SHA256}"
           test "${tooling_sha}" = "${OWNED_LOGIC_TOOLING_PLAN_SHA256}"
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          plan = json.loads(
-              Path(os.environ["RUNNER_TEMP"], "owned-logic-backend-plan.json")
-              .read_text(encoding="utf-8")
-          )
-          from scripts.test.product_fact_scope_transport import decode_scope
-
-          closure = plan.get("product_fact_closure") or {}
-          for key, env_name in (
-              ("configuration_fact_scope", "CONFIGURATION_FACT_SCOPE_JSON"),
-              ("native_field_scope", "NATIVE_FIELD_SCOPE_JSON"),
-          ):
-              planned = closure.get(key)
-              raw = os.environ.get(env_name) or "null"
-              emitted = json.loads(decode_scope(raw))
-              assert planned == emitted, f"{key} differs between plan and execution input"
-          PY
+          closure_required="$(python3 -c 'import json,sys; print(str(bool(json.load(open(sys.argv[1])).get("product_fact_closure"))).lower())' "${RUNNER_TEMP}/owned-logic-backend-plan.json")"
+          test "${closure_required}" = "${PRODUCT_FACT_CLOSURE_REQUIRED}"
 
       - name: Upload owned-logic backend and tooling plan identities
         if: success()
@@ -433,38 +406,39 @@ jobs:
 
       - name: Execute product fact closure
         id: product_fact_closure
-        if: >-
-          env.MAINLINE_RELEASE == 'true' ||
-          env.PRODUCT_FACT_CLOSURE_REQUIRED == 'true' ||
-          (env.CONFIGURATION_FACT_SCOPE_JSON != '' &&
-          env.CONFIGURATION_FACT_SCOPE_JSON != 'null') ||
-          (env.NATIVE_FIELD_SCOPE_JSON != '' &&
-          env.NATIVE_FIELD_SCOPE_JSON != 'null')
-        env:
-          SC_CONFIGURATION_FACT_SCOPE: ${{ env.CONFIGURATION_FACT_SCOPE_JSON }}
-          SC_NATIVE_FIELD_SCOPE: ${{ env.NATIVE_FIELD_SCOPE_JSON }}
+        if: env.MAINLINE_RELEASE == 'true' || env.PRODUCT_FACT_CLOSURE_REQUIRED == 'true'
         run: |
           set -euo pipefail
           evidence="${RUNNER_TEMP}/product-fact-closure"
           mkdir -p "${evidence}"
-          python3 - "${evidence}" <<'PY'
+          command_log="${evidence}/make.log"
+          python3 - "${RUNNER_TEMP}/owned-logic-backend-plan.json" "${evidence}" <<'PY' | tee "${command_log}"
+          import json
           import os
+          import subprocess
           import sys
           from pathlib import Path
-          from scripts.test.product_fact_scope_transport import decode_scope
+          from scripts.test.product_fact_scope_transport import encode_scope
 
-          evidence = Path(sys.argv[1])
-          for name, filename in (
-              ("SC_CONFIGURATION_FACT_SCOPE", "configuration-scope.json"),
-              ("SC_NATIVE_FIELD_SCOPE", "native-field-scope.json"),
+          plan = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          closure = plan.get("product_fact_closure") or {}
+          evidence = Path(sys.argv[2])
+          execution_env = os.environ.copy()
+          for key, name, filename in (
+              ("configuration_fact_scope", "SC_CONFIGURATION_FACT_SCOPE", "configuration-scope.json"),
+              ("native_field_scope", "SC_NATIVE_FIELD_SCOPE", "native-field-scope.json"),
           ):
-              scope = decode_scope(os.environ.get(name) or "null")
-              if scope != "null":
-                  (evidence / filename).write_text(scope + "\n", encoding="utf-8")
+              scope = closure.get(key)
+              raw = json.dumps(scope, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+              execution_env[name] = encode_scope(raw)
+              if scope is not None:
+                  (evidence / filename).write_text(raw + "\n", encoding="utf-8")
+          subprocess.run(
+              ["make", "--no-print-directory", "verify.product.fact_closure.orm"],
+              env=execution_env,
+              check=True,
+          )
           PY
-          command_log="${evidence}/make.log"
-          make --no-print-directory verify.product.fact_closure.orm \
-            | tee "${command_log}"
           receipt="$(sed -n 's/^\[local.test\] receipt=//p' "${command_log}" | tail -n 1)"
           test -n "${receipt}"
           test -f "${receipt}"

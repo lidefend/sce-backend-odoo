@@ -30,7 +30,7 @@
             <field name="active">True</field>
         </record>
         <record id="menu_sc_runtime_user_management" model="ir.ui.menu">
-            <field name="name">用户账号</field>
+            <field name="name">系统用户</field>
             <field name="parent_id" ref="smart_construction_core.menu_sc_hr_admin_center"/>
             <field name="action" ref="smart_construction_core.action_sc_runtime_user_management"/>
             <field name="sequence">30</field>

@@ -1390,7 +1390,7 @@ class UserRoleAssignment(models.Model):
             single=len(batches) == 1,
         )
 
-    def _route_authority_change(self, operation):
+    def _route_authority_change(self, operation, *, submission_key=None):
         self._check_management()
         if len(self.role_id) != 1:
             raise UserError(_('请选择同一角色下需要调整的用户。'))
@@ -1410,6 +1410,8 @@ class UserRoleAssignment(models.Model):
             'role_id': self.role_id.id, 'operation': operation,
             'assignment_ids': [(6, 0, pending.ids)],
         })
+        if submission_key:
+            batch._bind_grant_submission(submission_key)
         batch.action_preview()
         batch.action_execute()
         return self._role_change_action(batch, single=True)

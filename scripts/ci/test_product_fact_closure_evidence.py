@@ -35,15 +35,19 @@ def fixture(
         "centers": 1,
         "database": DATABASE,
         "direct_menus": 1,
-        "enterprise_initialization_checks": {
-            "actionless_entry_rejected": True,
-            "authorized_renderability_pairing": True,
+        "enterprise_settings_checks": {
             "blocking_policy": True,
-            "business_scope_default_save": True,
-            "employee_account_role_route_chain": True,
-            "published_menu_action_pair": True,
+            "default_business_scope": True,
+            "default_scene_renderability": True,
+            "enterprise_profile_maintenance": True,
+            "enterprise_settings_entries": True,
+            "no_employee_auto_create": True,
+            "project_initiation_after_role_assignment": True,
             "request_reuse": True,
-            "viewer_independence": True,
+            "system_user_role_approval": True,
+            "system_user_role_batch_limit": True,
+            "system_user_role_creation": True,
+            "system_user_role_import": True,
         },
         "installed_module": "smart_construction_core",
         "obligations": [
@@ -387,7 +391,7 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
         )
         self.assertNotIn("local.test.test", recipe)
 
-    def test_scene_environment_and_initialization_assertions_are_required(self):
+    def test_scene_environment_and_enterprise_settings_assertions_are_required(self):
         receipt, log = fixture()
         wrong_environment = copy.deepcopy(receipt)
         wrong_environment["template_module"] = "smart_construction_core"
@@ -404,8 +408,8 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
         alignment = json.loads(
             log.split(b"CONFIG_FACT_ALIGNMENT=", 1)[1].splitlines()[0]
         )
-        alignment["enterprise_initialization_checks"].pop(
-            "employee_account_role_route_chain"
+        alignment["enterprise_settings_checks"].pop(
+            "system_user_role_import"
         )
         changed_log = (
             log.split(b"CONFIG_FACT_ALIGNMENT=", 1)[0]
@@ -417,7 +421,7 @@ class ProductFactClosureEvidenceTests(unittest.TestCase):
         current["log_sha256"] = hashlib.sha256(changed_log).hexdigest()
         with self.assertRaisesRegex(
             ValueError,
-            "initialization assertion evidence",
+            "enterprise settings assertion evidence",
         ):
             evidence.validate_evidence(
                 json.dumps(current).encode(),

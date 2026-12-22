@@ -19,6 +19,7 @@
       "addons/smart_construction_core/data/supplier_type_data.xml",
       "addons/smart_construction_core/data/project_dictionary_data.xml",
       "addons/smart_construction_core/data/contract_dictionary_data.xml",
+      "addons/smart_construction_core/data/document_dictionary_data.xml",
       "addons/smart_construction_core/data/expense_contract_category_data.xml",
       "addons/smart_construction_core/data/cost_code_data.xml",
       "addons/smart_construction_core/data/material_category_data.xml",

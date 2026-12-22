@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seed_dict_doc_type_drawing" model="sc.dictionary">
+        <field name="name">图纸资料</field>
+        <field name="code">BASE_DOC_DRAWING</field>
+        <field name="type">doc_type</field>
+        <field name="sequence">10</field>
+        <field name="active">1</field>
+    </record>
+    <record id="seed_dict_doc_type_technical" model="sc.dictionary">
+        <field name="name">技术资料</field>
+        <field name="code">BASE_DOC_TECH</field>
+        <field name="type">doc_type</field>
+        <field name="sequence">20</field>
+        <field name="active">1</field>
+    </record>
+    <record id="seed_dict_doc_type_quality" model="sc.dictionary">
+        <field name="name">质量资料</field>
+        <field name="code">BASE_DOC_QUALITY</field>
+        <field name="type">doc_type</field>
+        <field name="sequence">30</field>
+        <field name="active">1</field>
+    </record>
+    <record id="seed_dict_doc_type_safety" model="sc.dictionary">
+        <field name="name">安全资料</field>
+        <field name="code">BASE_DOC_SAFETY</field>
+        <field name="type">doc_type</field>
+        <field name="sequence">40</field>
+        <field name="active">1</field>
+    </record>
+    <record id="seed_dict_doc_subtype_scheme" model="sc.dictionary">
+        <field name="name">施工方案</field>
+        <field name="code">BASE_DOC_SUBTYPE_SCHEME</field>
+        <field name="type">doc_subtype</field>
+        <field name="sequence">10</field>
+        <field name="active">1</field>
+    </record>
+    <record id="seed_dict_doc_subtype_disclosure" model="sc.dictionary">
+        <field name="name">技术交底</field>
+        <field name="code">BASE_DOC_SUBTYPE_DISCLOSURE</field>
+        <field name="type">doc_subtype</field>
+        <field name="sequence">20</field>
+        <field name="active">1</field>
+    </record>
+    <record id="seed_dict_doc_subtype_inspection" model="sc.dictionary">
+        <field name="name">检验记录</field>
+        <field name="code">BASE_DOC_SUBTYPE_INSPECTION</field>
+        <field name="type">doc_subtype</field>
+        <field name="sequence">30</field>
+        <field name="active">1</field>
+    </record>
+    <record id="seed_dict_doc_subtype_acceptance" model="sc.dictionary">
+        <field name="name">验收资料</field>
+        <field name="code">BASE_DOC_SUBTYPE_ACCEPTANCE</field>
+        <field name="type">doc_subtype</field>
+        <field name="sequence">40</field>
+        <field name="active">1</field>
+    </record>
+</odoo>

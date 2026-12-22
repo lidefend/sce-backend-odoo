@@ -408,20 +408,6 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
-      "decisionKey": "R3_router_literal_destination|/|frontend/apps/web/src/views/EnterpriseInitializationView.vue",
-      "rule": "R3_router_literal_destination",
-      "literal": "/",
-      "path": "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
-      "lines": [
-        72
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "shell_navigation_destination",
-      "declaredClass": "navigation_shell",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
       "decisionKey": "R3_router_literal_destination|/|frontend/apps/web/src/views/MenuView.vue",
       "rule": "R3_router_literal_destination",
       "literal": "/",
@@ -2003,21 +1989,21 @@
     }
   ],
   "summary": {
-    "totalFindings": 174,
-    "distinctDecisions": 138,
+    "totalFindings": 173,
+    "distinctDecisions": 137,
     "byRule": {
       "R2_intent_literal": 27,
-      "R3_router_literal_destination": 12,
+      "R3_router_literal_destination": 11,
       "R4_business_state_literal": 135
     },
     "byClassification": {
       "contract-derived": 91,
-      "excluded-render-interaction": 83
+      "excluded-render-interaction": 82
     },
     "unclassified": 0,
     "contractDerived": 91,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 83
+    "excludedRenderInteraction": 82
   }
 }

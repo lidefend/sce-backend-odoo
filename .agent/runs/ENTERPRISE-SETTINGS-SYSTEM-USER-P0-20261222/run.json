@@ -1,0 +1,193 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7b92bb64282547bd9d61e24fb0e80f47ec9ec310",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222.yaml",
+    ".agent/runs/ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222/run.json",
+    "addons/smart_construction_core/__init__.py",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/data/document_dictionary_data.xml",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/res_company.py",
+    "addons/smart_construction_core/models/support/res_config_settings.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/tests/test_runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/ops/iterations/enterprise_settings_system_user_p0_20261222.md",
+    "docs/product/product_scenario_organization_v1.md",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+    "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+    "frontend/apps/web/src/router/index.ts",
+    "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
+    "scripts/release/test_locked_menu_policy_contract.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+    "scripts/verify/product_administration_center_wave1_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".github/workflows/professional_quality_gate.yml",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_core/core/navigation_entry_target.py",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "frontend/apps/web/src/services/actionRoutePolicy.ts",
+    "scripts/ci/test_backend_impact_plan.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Offline and affected frontend checks plus the existing governed local.test template for the sole product fact closure; no persistent database or service write."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm && affected frontend/static checks",
+      "reason": "R1 checks the formal import handler, approval order and retry, publication scope, configuration navigation and CI plan transport through the sole product fact closure and targeted offline checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must pass the current target-base public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This iteration qualifies an incremental product candidate and does not select or deploy a release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend enterprise settings route consumes the native scene/action contract produced by P1."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/__init__.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/data/document_dictionary_data.xml",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/models/support/res_company.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/services/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+        "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "config/product_menu_contract_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "docker-compose.test-isolation.yml",
+        "docker-compose.yml",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "make/ci.mk",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/product_fact_closure_evidence.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/test_product_fact_closure_evidence.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
+      ],
+      "kind": "runtime"
+    },
+    "frontend_contract_consumer": {
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+        "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        "frontend/apps/web/src/composables/useEnterpriseReadiness.ts",
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "governed_runtime_consumer": {
+      "target": "verify.local.dev.enterprise_configuration.consumer.unit",
+      "inputs": [
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/views/EnterpriseInitializationView.vue",
+        "make/dev.mk",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.sh",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify R1 on the current branch and publish the same open PR #1329 for exact-head CI and renewed review.",
+  "id": "ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222",
+  "branch": "fix/enterprise-settings-p0-baseline-20261222",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222.yaml",
+  "record": "docs/ops/iterations/enterprise_settings_system_user_p0_20261222.md",
+  "local_product_fact_result": {
+    "status": "passed",
+    "selector": "*/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+    "test_count": 1,
+    "receipt": ".runtime/test-baseline/1797935369982954820/receipt.json",
+    "scope_sha256": "a3bd85e6656517c30f9cd6d78dee650b7ce39270f8a96efb08c9601b3111ebc2"
+  }
+}

@@ -46,14 +46,22 @@
     <field name="view_id" ref="view_sc_product_scenario_company_activation_tree"/>
     <field name="search_view_id" ref="view_sc_product_scenario_company_activation_search"/>
     <field name="domain">[('active', '=', True), ('enablement_scope', 'in', [False, '', 'business.v1'])]</field>
-    <field name="context">{'sc_delivery_scope': 'configuration', 'create': False, 'delete': False, 'search_default_group_by_center': 1}</field>
+    <field name="context">{'sc_delivery_scope': 'configuration', 'sc_web_surface': 'enterprise_business_scope', 'create': False, 'delete': False, 'search_default_group_by_center': 1}</field>
     <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
   </record>
+
+  <menuitem id="menu_sc_enterprise_business_scope"
+            name="业务中心维护"
+            parent="smart_construction_core.menu_sc_business_config_center"
+            action="action_sc_enterprise_scenario_activation"
+            sequence="35"
+            groups="smart_construction_core.group_sc_cap_business_config_admin"/>
 
   <record id="view_sc_enterprise_initialization_form_scenario_enablement" model="ir.ui.view">
     <field name="name">res.company.sc.enterprise.initialization.scenario.enablement</field>
     <field name="model">res.company</field>
     <field name="inherit_id" ref="smart_construction_core.view_sc_enterprise_initialization_form"/>
+    <field name="active" eval="False"/>
     <field name="arch" type="xml">
       <xpath expr="//sheet" position="inside">
         <group name="enterprise_scenario_configuration" string="场景配置">

@@ -46,19 +46,15 @@ for (const body of [
   });
 }
 
-test('the retired readiness diagnosis intent is blocked by the read-only consumer', () => {
-  assert.equal(
-    isRetiredInitializationIntent(request({
-      intent: 'enterprise.readiness.diagnosis.get',
-    })),
-    true,
-  );
-  assert.equal(
-    isRetiredInitializationIntent(request({
-      intent: 'enterprise.initialization.catalog.get',
-    })),
-    false,
-  );
+test('the enterprise settings consumer blocks initialization diagnosis requests', () => {
+  for (const intent of [
+    'enterprise.readiness.diagnosis.get',
+    'enterprise.initialization.catalog.get',
+    'enterprise.initialization.domain.get',
+  ]) {
+    assert.equal(isRetiredInitializationIntent(request({ intent })), true, intent);
+  }
+  assert.equal(isRetiredInitializationIntent(request({ intent: 'scenario.activation.catalog.get' })), false);
 });
 
 const diagnosisAction = actionXmlid => ({
@@ -210,19 +206,20 @@ test('enterprise reconstruction enters account and role actions by identity', ()
   assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
 });
 
-test('local dev consumer enters business scope through D-12 action', () => {
+test('local dev consumer opens business scope from the product configuration navigation', () => {
   const script = repositoryFile(
     'scripts/verify/local_dev_enterprise_configuration_consumer.mjs',
   );
   for (const expected of [
     '/admin/enterprise-initialization',
-    '/admin/enterprise-initialization/business-scope',
-    'scopeDomain?.primary_action',
-    'data-domain-id="D-12"',
+    '${ENTERPRISE_INITIALIZATION_PATH}/business-scope',
+    'scenario.activation.catalog.get',
+    '[data-navigation-label="业务中心维护"]',
+    'await scopeEntry.click()',
   ]) {
     assert.ok(script.includes(expected), expected);
   }
-  assert.doesNotMatch(script, /\/s\/enterprise\.setup/);
+  assert.doesNotMatch(script, /page\.goto[^\n]+business-scope|scopeDomain|EnterpriseInitializationPanel|\/s\/enterprise\.setup/);
 });
 
 test('local clean probe uses domains and defers project member scope', () => {
@@ -289,17 +286,13 @@ test('all enabled centers still require explicit business scope confirmation', (
   );
 });
 
-test('current business-scope route mounts the reused center selector', () => {
+test('enterprise settings opens the native scene and business scope opens the center selector', () => {
   const router = repositoryFile('frontend/apps/web/src/router/index.ts');
   const view = repositoryFile(
     'frontend/apps/web/src/views/EnterpriseInitializationView.vue',
   );
-  for (const path of [
-    '/admin/enterprise-initialization',
-    '/admin/enterprise-initialization/business-scope',
-  ]) {
-    assert.ok(router.includes(`path: '${path}'`), path);
-  }
-  assert.match(view, /route\.name === 'enterprise-initialization-business-scope'/);
-  assert.match(view, /<ScenarioActivationPanel v-if="showBusinessScope"/);
+  assert.match(router, /path: '\/admin\/enterprise-initialization',\s*redirect: \{\s*name: 'page',\s*params: \{ sceneKey: 'entry\.smart_construction_core\.menu_sc_enterprise_initialization' \}/);
+  assert.match(router, /path: '\/admin\/enterprise-initialization\/business-scope'.*import\('\.\.\/views\/EnterpriseInitializationView\.vue'\)/);
+  assert.match(view, /<ScenarioActivationPanel\s*\/>/);
+  assert.doesNotMatch(view, /EnterpriseInitializationPanel|EnterpriseReadinessPanel/);
 });
