@@ -61,3 +61,7 @@ The administrator opens Business Center Maintenance from Product Configuration. 
 The professional workflow rebuilds both owned-logic plans from the authorized base and head and verifies both plan digests and the closure requirement before passing scopes to the existing ORM entry. Product acceptance continues to use the existing single selector. Practice requires the separately authorized deployed verification.
 
 The R1 worktree passed the single installed-database case with cleanup marked absent. The receipt is `.runtime/test-baseline/1797938791195199423/receipt.json`. The check exercised the shipped CSV through the actual import handler, preview rollback, invitation queueing, replay, invalid role sources, current-company enforcement, mixed outcomes and both approval orders. Targeted navigation lifecycle, configuration consumer and CI precise-selection checks passed. The browser consumer enters from the navigation and reads the switch state after changing and restoring it. That journey still requires the governed browser environment.
+
+## PR #1329 R2-01
+
+Managed system-user imports accept `sc_business_role_codes` as the role input. The model rejects mapped role-selection and permission-group fields before the native loader runs, including relational field paths. The existing single-user form continues to use its role selector. The review and deployment stages remain pending. During governed deployment, verify that the industry module upgrade installs `submission_key` and `execution_snapshot` before Practice acceptance.

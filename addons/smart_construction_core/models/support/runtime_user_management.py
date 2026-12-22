@@ -4,11 +4,19 @@ from uuid import uuid4
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from odoo.models import fix_import_export_id_paths
 from odoo.tools import email_normalize
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 
 
 _USER_IMPORT = object()
+_NONSTANDARD_USER_IMPORT_ROLE_FIELDS = {
+    "groups_id",
+    "sc_business_role_ids",
+    "sc_business_role_selection_ids",
+    "sc_user_permission_group_ids",
+    "sc_user_role_group_ids",
+}
 
 
 class ResGroups(models.Model):
@@ -1133,6 +1141,17 @@ class ResUsers(models.Model):
             return super().load(fields, data)
         if not self._sc_runtime_user_management_allowed():
             return super().load(fields, data)
+        for field_path in fields:
+            if not field_path:
+                continue
+            field_name = fix_import_export_id_paths(field_path)[0]
+            if (
+                field_name in _NONSTANDARD_USER_IMPORT_ROLE_FIELDS
+                or field_name.startswith(("in_group_", "sel_groups_"))
+            ):
+                raise ValidationError(
+                    _("系统用户导入只能使用企业角色编码（sc_business_role_codes）分配角色。")
+                )
         result = super(ResUsers, self.with_context(sc_runtime_user_import=_USER_IMPORT)).load(fields, data)
         ids = result.get("ids") or []
         if not ids:

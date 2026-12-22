@@ -2420,6 +2420,61 @@ class TestScenarioDirectInitialization(
             for user in imported:
                 self.assertIn(user.login, import_messages)
 
+            with self.subTest("managed import accepts only the role-code mapping"):
+                effects = {
+                    name: self.env[name].sudo().with_context(active_test=False)
+                    for name in (
+                        "res.users",
+                        "sc.user.role.assignment",
+                        "sc.business.role.change",
+                        "tier.review",
+                        "mail.mail",
+                    )
+                }
+
+                def authorization_facts():
+                    user = no_role_user
+                    user.invalidate_recordset()
+                    return {
+                        "groups": user.groups_id.ids,
+                        "sources": deepcopy(user.sc_group_authority_state),
+                        "roles": user.sc_business_role_ids.ids,
+                        "records": {name: model.search_count([]) for name, model in effects.items()},
+                    }
+
+                before = authorization_facts()
+                for field_path in (
+                    "sc_business_role_selection_ids/.id",
+                    "sc_business_role_ids/id",
+                    "sc_user_role_group_ids:id",
+                    "sc_user_permission_group_ids.id",
+                    "groups_id",
+                    f"in_group_{internal_group.id}",
+                    f"sel_groups_{internal_group.id}_{config_group.id}",
+                ):
+                    with self.subTest(field=field_path):
+                        for phase in ("validate", "execute"):
+                            reply = import_users(
+                                phase,
+                                [["r2.import.denied", "R2 mapping check", "r2-mapping@example.test", ""]],
+                                f"r2-{phase}-{field_path}",
+                                ["login", "name", "email", field_path],
+                            )
+                            self.assertFalse(reply["ok"], str(reply))
+                            self.assertEqual(reply["code"], 400, str(reply))
+                            self.assertIn("sc_business_role_codes", reply["error"]["message"])
+
+                        reply = import_users(
+                            "execute",
+                            [[no_role_user.id, ""]],
+                            f"r2-update-{field_path}",
+                            [".id", field_path],
+                        )
+                        self.assertFalse(reply["ok"], str(reply))
+                        self.assertEqual(reply["code"], 400, str(reply))
+                        self.assertIn("sc_business_role_codes", reply["error"]["message"])
+                        self.assertEqual(authorization_facts(), before)
+
             Roles = self.env["sc.business.role"].sudo()
             custom = Roles.create({
                 "name": "R1 custom import role",
