@@ -1,0 +1,56 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-STATUSBAR-HEADER-BASELINE-20261222",
+  "baseline_sha": "839a0b6ac187aa294635869cdaaec2b42db31289",
+  "branch": "fix/native-statusbar-header-baseline-20261222",
+  "status": "verification_pending",
+  "goal": ".agent/goals/NATIVE-STATUSBAR-HEADER-BASELINE-20261222.yaml",
+  "scope": [
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-STATUSBAR-HEADER-BASELINE-20261222.yaml",
+    ".agent/runs/NATIVE-STATUSBAR-HEADER-BASELINE-20261222/run.json"
+  ],
+  "environment": {
+    "kind": "offline"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.product_page_header.unit",
+      "reason": "The mounted header fixture only consumes native form contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "ordinary PR exact-head CI",
+      "reason": "The independent correction targets protected main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This test correction does not select a release."
+    }
+  },
+  "checks": {
+    "form_header": {
+      "target": "verify.frontend.product_page_header.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormLayout.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+        "frontend/apps/web/src/pages/contractForm/nativeStatusbar.ts",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the independent test correction for protected main integration.",
+  "record": ".agent/runs/NATIVE-STATUSBAR-HEADER-BASELINE-20261222/run.json",
+  "local_result": {
+    "status": "passed",
+    "mounted_form_header_assertions": 37,
+    "iteration_receipt": ".runtime/frontend-dev-validation/executions/20261222T102624Z-2870023-95632079/receipt.json"
+  }
+}

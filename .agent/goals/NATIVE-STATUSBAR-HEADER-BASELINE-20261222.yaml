@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  id: NATIVE-STATUSBAR-HEADER-BASELINE-20261222
+  title: Restore the native statusbar header gate on main
+  status: active
+  formal_product_layer: P4 validation of the P0 form renderer
+  layer_target: Mounted native form header regression
+  module: frontend
+  objective: Verify the statusbar via the effective native widget contract after workflowContract retirement.
+  acceptance:
+    - The mounted form header obeys read, edit and hidden native widget verdicts.
+    - The mounted form header target passes on the isolated main-based branch.
+  run: .agent/runs/NATIVE-STATUSBAR-HEADER-BASELINE-20261222/run.json
