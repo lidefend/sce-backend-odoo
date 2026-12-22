@@ -729,7 +729,7 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             self.assertIn(
                 (
                     "行政中心",
-                    "用户账号",
+                    "系统用户",
                     "smart_construction_core.menu_sc_runtime_user_management",
                 ),
                 rows,

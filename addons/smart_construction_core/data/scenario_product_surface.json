@@ -1926,7 +1926,7 @@
     },
     {
       "key": "config.enterprise_initialization",
-      "name": "企业初始化",
+      "name": "企业设置",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
       "type": "COMPOSITE",

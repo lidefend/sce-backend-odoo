@@ -10,6 +10,7 @@ _logger = logging.getLogger(__name__)
 
 class ResCompany(models.Model):
     _inherit = "res.company"
+    _sc_readonly_navigation_button_methods = {"action_sc_open_enterprise_profile"}
 
     sc_cost_from_account_move = fields.Boolean(
         string="成本台账来源：凭证",
@@ -52,6 +53,38 @@ class ResCompany(models.Model):
                 if node.get("name") in readonly_names:
                     node.set("readonly", "1")
         return arch, view
+
+    def action_sc_open_enterprise_profile(self):
+        """Open the native maintenance form for the current company."""
+        self.ensure_one()
+        if (
+            not self.env.su
+            and not self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_business_config_admin"
+            )
+        ):
+            raise AccessError(_("只有业务配置管理员可以维护企业信息。"))
+        if self != self.env.company:
+            raise AccessError(_("只能维护当前公司的企业资料，请先切换公司。"))
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        action = self.env["ir.actions.act_window"]._for_xml_id(
+            "smart_construction_core.action_sc_enterprise_company"
+        )
+        view = self.env.ref(
+            "smart_construction_core.view_sc_enterprise_company_form"
+        )
+        action.update({
+            "name": _("企业信息"),
+            "res_id": self.id,
+            "view_mode": "form",
+            "views": [(view.id, "form")],
+            "domain": [("id", "=", self.id)],
+            "context": {"create": False, "delete": False},
+            "entry_intent": "explicit_edit",
+            "target": "current",
+        })
+        return action
 
     def write(self, vals):
         if (not self.env.su

@@ -36,6 +36,7 @@
         'data/supplier_type_data.xml',
         'data/project_dictionary_data.xml',
         'data/contract_dictionary_data.xml',
+        'data/document_dictionary_data.xml',
         'data/expense_contract_category_data.xml',
         'data/cost_code_data.xml',
         'data/material_category_data.xml',

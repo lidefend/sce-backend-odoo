@@ -3,12 +3,14 @@
         <field name="name">res.users.sc.runtime.tree</field>
         <field name="model">res.users</field>
         <field name="arch" type="xml">
-            <tree string="用户账号" create="1" edit="1" delete="0" default_order="active desc, name asc">
+            <tree string="系统用户" create="1" edit="1" delete="0" default_order="active desc, name asc">
                 <field name="name" string="姓名" />
                 <field name="login" string="登录账号" />
                 <field name="phone" string="手机号" />
                 <field name="email" string="邮箱" />
                 <field name="company_id" string="主公司" optional="show" />
+                <field name="sc_business_role_ids" string="企业业务角色" widget="many2many_tags" optional="show" />
+                <field name="sc_business_role_authorization_state" string="角色授权状态" optional="show" />
                 <field name="active" string="账号启用" optional="show" />
             </tree>
         </field>
@@ -17,7 +19,7 @@
         <field name="name">res.users.sc.runtime.form</field>
         <field name="model">res.users</field>
         <field name="arch" type="xml">
-            <form string="用户账号" create="1" edit="1">
+            <form string="系统用户" create="1" edit="1">
                 <sheet>
                     <group name="sc_account_profile" string="账号资料">
                         <group name="sc_account_identity" string="人员身份">
@@ -38,6 +40,20 @@
                         <field name="lang" string="界面语言" />
                         <field name="tz" string="时区" />
                     </group>
+                    <group name="sc_account_business_roles" string="企业业务角色">
+                        <field name="sc_business_role_selection_ids"
+                               widget="many2many_tags"
+                               domain="[('state', '=', 'enabled'), ('company_id', '=', company_id)]"
+                               options="{'no_create': True}"
+                               readonly="id"/>
+                        <field name="sc_business_role_authorization_state" readonly="1" />
+                        <field name="sc_business_role_authorization_summary" readonly="1" />
+                        <button name="action_sc_manage_business_roles"
+                                type="object"
+                                string="分配或调整企业角色"
+                                class="btn-secondary"
+                                invisible="not id"/>
+                    </group>
                 </sheet>
             </form>
         </field>
@@ -46,7 +62,7 @@
         <field name="name">res.users.sc.runtime.search</field>
         <field name="model">res.users</field>
         <field name="arch" type="xml">
-            <search string="用户账号">
+            <search string="系统用户">
                 <field name="name" string="姓名" />
                 <field name="phone" string="手机号" />
                 <field name="email" string="邮箱" />
@@ -58,7 +74,7 @@
         </field>
     </record>
     <record id="action_sc_runtime_user_management" model="ir.actions.act_window">
-        <field name="name">用户账号</field>
+        <field name="name">系统用户</field>
         <field name="res_model">res.users</field>
         <field name="view_mode">tree,form</field>
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('view_sc_runtime_user_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('view_sc_runtime_user_form')})]" />

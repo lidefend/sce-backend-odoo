@@ -234,26 +234,34 @@ def validate_evidence(
         raise ValueError(
             "product fact closure alignment evidence missing: published_snapshot_checked"
         )
-    initialization_checks = alignment.get(
-        "enterprise_initialization_checks"
+    enterprise_settings_checks = alignment.get(
+        "enterprise_settings_checks"
     )
-    required_initialization_checks = {
-        "actionless_entry_rejected",
-        "authorized_renderability_pairing",
-        "business_scope_default_save",
-        "employee_account_role_route_chain",
-        "published_menu_action_pair",
+    required_enterprise_settings_checks = {
         "blocking_policy",
+        "default_business_scope",
+        "default_scene_renderability",
+        "enterprise_profile_maintenance",
+        "enterprise_settings_entries",
+        "no_employee_auto_create",
+        "project_initiation_after_role_assignment",
         "request_reuse",
-        "viewer_independence",
+        "system_user_role_approval",
+        "system_user_role_batch_limit",
+        "system_user_role_creation",
+        "system_user_role_import",
     }
     if (
-        not isinstance(initialization_checks, dict)
-        or set(initialization_checks) != required_initialization_checks
-        or any(value is not True for value in initialization_checks.values())
+        not isinstance(enterprise_settings_checks, dict)
+        or set(enterprise_settings_checks)
+        != required_enterprise_settings_checks
+        or any(
+            value is not True
+            for value in enterprise_settings_checks.values()
+        )
     ):
         raise ValueError(
-            "product fact closure initialization assertion evidence mismatch"
+            "product fact closure enterprise settings assertion evidence mismatch"
         )
     return {
         "status": "VERIFIED",
@@ -271,7 +279,7 @@ def validate_evidence(
         "published_snapshot_checked": alignment[
             "published_snapshot_checked"
         ],
-        "enterprise_initialization_checks": initialization_checks,
+        "enterprise_settings_checks": enterprise_settings_checks,
         "receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
         "execution_log_sha256": hashlib.sha256(log_bytes).hexdigest(),
     }

@@ -12,21 +12,12 @@ from odoo.addons.smart_construction_core.services.enterprise_initialization_diag
 )
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
     BUSINESS_SCOPE,
-    BUSINESS_PREFIX,
-    CENTER_SCOPE,
     company_delivery_selection,
     effective_business_scene_keys,
-)
-from odoo.addons.smart_construction_scene.services.workspace_scenario_projection import (
-    authorized_scene_candidates,
 )
 from odoo.addons.smart_core.core.native_action_view_set import (
     ACTION_VIEW_RENDERER_CAPABILITIES,
     build_action_view_set,
-)
-from odoo.addons.smart_core.delivery.runtime_route_authority import (
-    published_pairs,
-    published_route_authority,
 )
 
 
@@ -77,11 +68,6 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             & published_keys
             & installed_keys
         )
-        selection_confirmed = any(
-            key.startswith(BUSINESS_PREFIX)
-            or key.startswith(CENTER_SCOPE + ":")
-            for key in choices
-        )
         scope = {
             "installed_surface": installed_surface,
             "published_surface": published_surface,
@@ -92,7 +78,6 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             "company_enabled": company_enabled,
             "choices": choices,
             "enabled_keys": enabled_keys,
-            "selection_confirmed": selection_confirmed,
         }
         if cache is not None:
             cache["company_delivery_scope"] = scope
@@ -112,11 +97,6 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
 
     def _company_business_scope(self, company):
         scope = self._company_delivery_scope(company)
-        if not scope["selection_confirmed"]:
-            return {
-                "scene_keys": (),
-                "models": (),
-            }
         enabled_keys = scope["enabled_keys"]
         models = set()
         for location in scope["scoped_index"].values():
@@ -167,101 +147,10 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
 
     def _evaluate_scenario_domain(self, company):
         scope = self._company_delivery_scope(company)
-        installed_surface = scope["installed_surface"]
-        published_surface = scope["published_surface"]
         scoped_index = scope["scoped_index"]
         enabled_keys = scope["enabled_keys"]
-        selection_recorded = scope["selection_confirmed"]
+        choices = scope["choices"]
         published_keys = scope["published_keys"]
-        employee_users = self.env["hr.employee"].sudo().search([
-            ("company_id", "=", company.id),
-            ("active", "=", True),
-            ("user_id", "!=", False),
-            ("user_id.active", "=", True),
-            ("user_id.company_ids", "in", [company.id]),
-        ]).mapped("user_id").filtered(
-            lambda user: user.has_group("base.group_user")
-        )
-        assignments = self.env["sc.user.role.assignment"].sudo().search([
-            ("company_id", "=", company.id),
-            ("state", "=", "active"),
-            ("user_id", "in", employee_users.ids),
-            ("user_id.active", "=", True),
-            ("user_id.company_ids", "in", [company.id]),
-            ("role_id.state", "=", "enabled"),
-            ("role_id.current_version_id.state", "=", "published"),
-            ("version_id.state", "=", "published"),
-        ])
-        assigned_user_ids = set(assignments.mapped("user_id").ids)
-        qualified_users = employee_users.filtered(
-            lambda user: user.id in assigned_user_ids
-        )
-        published_authorities = []
-        for user in qualified_users:
-            try:
-                published_authorities.append(
-                    published_route_authority(
-                        self.env(
-                            user=user.id,
-                            context={
-                                **self.env.context,
-                                "allowed_company_ids": company.ids,
-                                "company_id": company.id,
-                            },
-                        )
-                    )
-                )
-            except Exception:
-                # Route authority is fail-closed: one unreadable user cannot
-                # manufacture an enterprise-ready result.
-                continue
-        scene_entries = []
-        menu_refs = {}
-        for location in scoped_index.values():
-            placements = self._locations(location)
-            if not placements:
-                continue
-            menu_id = int(location.get("menu_id") or 0)
-            menu = self.env["ir.ui.menu"].sudo().browse(
-                menu_id
-            ).exists()
-            if not menu:
-                continue
-            active_keys = {
-                placement.get("scenario_key")
-                for placement in placements
-                if placement.get("scenario_key") in enabled_keys
-                and placement.get("company_center_enabled", True)
-                and placement.get("company_menu_enabled", True)
-            }
-            if not active_keys:
-                continue
-            menu_ref = "menu:%s" % menu.id
-            menu_refs[menu_ref] = menu
-            for key in sorted(active_keys):
-                scene_entries.append({
-                    "code": key,
-                    "target": {"menu_xmlid": menu_ref},
-                })
-        authorized_keys = set()
-        authorized_pairs = set()
-
-        def resolve_menu_reference(reference, raise_if_not_found=False):
-            del raise_if_not_found
-            return menu_refs.get(reference, False)
-
-        for authority in published_authorities:
-            authorized_pairs.update(
-                published_pairs(authority)
-            )
-            authorized_keys.update(
-                authorized_scene_candidates(
-                    entries=scene_entries,
-                    authority=authority,
-                    resolve_ref=resolve_menu_reference,
-                )
-            )
-        authorized_keys &= enabled_keys
         renderability_by_key = {}
         for location in scoped_index.values():
             placements = self._locations(location)
@@ -272,22 +161,16 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 menu_id
             ).exists()
             action = menu.action if menu else False
-            action_id = int(getattr(action, "id", 0) or 0)
-            if (
-                not action_id
-                or (menu_id, action_id) not in authorized_pairs
-            ):
-                continue
             active_keys = {
                 placement.get("scenario_key")
                 for placement in placements
-                if placement.get("scenario_key") in authorized_keys
+                if placement.get("scenario_key") in enabled_keys
                 and placement.get("company_center_enabled", True)
                 and placement.get("company_menu_enabled", True)
             }
             if not active_keys:
                 continue
-            status = self._action_renderability(action)
+            status = self._action_renderability(action) if action else "invalid"
             for key in active_keys:
                 current = renderability_by_key.get(key)
                 rank = {
@@ -309,13 +192,13 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             if status == "runtime_dependent"
         }
         invalid_renderable_keys = (
-            authorized_keys - renderable_keys - unproven_keys
+            enabled_keys - renderable_keys - unproven_keys
         )
         renderable_requirement = (
-            "已分配员工权限的业务入口可以正常打开。"
-            if authorized_keys
-            and authorized_keys <= renderable_keys
-            else "已分配员工权限的部分业务入口仍需检查能否正常打开。"
+            "产品默认交付的业务入口可以正常打开。"
+            if enabled_keys
+            and enabled_keys <= renderable_keys
+            else "产品默认交付的部分业务入口仍需检查能否正常打开。"
         )
         installed_business_keys = scope["installed_keys"]
         facts = [
@@ -347,18 +230,12 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 (
                     "not_applicable"
                     if not published_keys
-                    else (
-                        "satisfied"
-                        if selection_recorded and enabled_keys
-                        else "missing"
-                    )
+                    else "satisfied" if enabled_keys else "missing"
                 ),
                 len(enabled_keys),
                 {
-                    "satisfied": "企业已选择准备使用的业务。",
-                    "missing": (
-                        "请先选择企业准备使用的业务中心。"
-                    ),
+                    "satisfied": "产品默认业务范围已经生效；显式企业配置优先。",
+                    "missing": "当前没有可用的默认业务范围。",
                     "not_applicable": (
                         "当前没有可发布的业务场景，无需启用。"
                     ),
@@ -366,81 +243,41 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
                 "sc.scene.company.enablement",
                 action_key="scenario.enablement",
                 observed_label=(
-                    "已选择 %s 项业务" % len(enabled_keys)
-                    if selection_recorded
-                    else "尚未选择企业业务范围"
+                    "已配置 %s 项业务" % len(enabled_keys)
+                    if choices
+                    else "默认启用 %s 项业务" % len(enabled_keys)
                 ),
-                issue_title="尚未选择企业业务范围",
-            ),
-            self._initialization_fact(
-                "authorized_scenes",
-                "人员已覆盖的业务",
-                (
-                    "not_applicable"
-                    if not enabled_keys
-                    else (
-                        "satisfied"
-                        if enabled_keys <= authorized_keys
-                        else "missing"
-                    )
-                ),
-                {
-                    "required": len(enabled_keys),
-                    "available": len(enabled_keys & authorized_keys),
-                    "missing": sorted(enabled_keys - authorized_keys),
-                },
-                {
-                    "satisfied": (
-                        "已选择业务均至少有一名实际员工具备办理权限。"
-                    ),
-                    "missing": (
-                        "部分已选择业务还没有分配给实际员工。"
-                        "请给员工分配对应业务角色，再检查业务入口。"
-                    ),
-                    "not_applicable": (
-                        "当前公司尚未选择业务，暂不需要核对员工授权。"
-                    ),
-                },
-                (
-                    "active sc.user.role.assignment -> "
-                    "assigned user native menu authority"
-                ),
-                action_key="user.role.assignment",
-                issue_title="部分业务尚未分配给员工",
+                issue_title="产品默认业务范围不可用",
             ),
             self._initialization_fact(
                 "renderable_scenes",
-                "已分配业务可打开",
+                "默认业务入口可打开",
                 (
                     "not_applicable"
-                    if not authorized_keys
+                    if not enabled_keys
                     else "invalid"
                     if invalid_renderable_keys
                     else "runtime_dependent"
                     if unproven_keys
-                    else (
-                        "satisfied"
-                        if authorized_keys <= renderable_keys
-                        else "invalid"
-                    )
+                    else "satisfied"
                 ),
                 {
+                    "total": len(enabled_keys),
                     "renderable": len(renderable_keys),
                     "runtime_dependent": len(unproven_keys),
                     "invalid": len(invalid_renderable_keys),
-                    "authorized": len(authorized_keys),
                 },
                 {
                     "satisfied": renderable_requirement,
                     "invalid": (
-                        "已授权场景没有可渲染的有效 Action View。"
+                        "产品默认交付场景没有可渲染的有效 Action View。"
                     ),
                     "runtime_dependent": (
-                        "部分已授权场景需要结合办理时视图解析，"
+                        "部分默认交付场景需要结合办理时视图解析，"
                         "当前不能静态确认全部交付能力。"
                     ),
                     "not_applicable": (
-                        "目前没有分配给员工并已覆盖的业务。"
+                        "当前没有启用的业务入口。"
                     ),
                 },
                 "ir.actions.act_window.views + client capabilities",
@@ -450,5 +287,5 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             company,
             "D-12",
             facts,
-            "确认企业选择了哪些业务，以及员工是否已有对应业务入口。",
+            "确认产品默认业务范围和已发布入口是否可以直接使用。",
         )

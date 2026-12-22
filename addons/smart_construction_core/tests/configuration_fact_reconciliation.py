@@ -22,6 +22,7 @@ NATIVE_CONFIGURATION_MODELS = {
     "ir.model.access",
     "ir.rule",
     "res.groups",
+    "sc.dictionary",
 }
 SCENARIO_INITIALIZATION_PATH = (
     f"{CONFIGURATION_PREFIX}data/product_scenario_seed.xml"
@@ -318,6 +319,9 @@ class ConfigurationFactReconciliationMixin:
                 if record.model:
                     models.add(record.model)
                     target_model = record.model
+            elif model == "sc.dictionary":
+                models.add(model)
+                target_model = model
             elif model in {"ir.model.access", "ir.rule"}:
                 if record.model_id:
                     models.add(record.model_id.model)
@@ -331,6 +335,8 @@ class ConfigurationFactReconciliationMixin:
             elif model == "ir.actions.act_window":
                 actions.add(xmlid)
                 target_model = record.res_model or ""
+                if xmlid == "smart_construction_core.action_sc_enterprise_company":
+                    menus.add("smart_construction_core.menu_sc_enterprise_initialization")
             elif model == "ir.actions.act_window.view":
                 action_xmlids = {
                     value

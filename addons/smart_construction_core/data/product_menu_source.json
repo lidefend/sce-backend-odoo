@@ -2288,10 +2288,10 @@
   "scenario_definitions": [
     {
       "key": "config.enterprise_initialization",
-      "name": "企业初始化",
+      "name": "企业设置",
       "owner_center": "construction.center.product_configuration",
       "enablement_scope": "enterprise_initialization",
-      "objective": "企业初始化",
+      "objective": "维护企业信息和系统用户",
       "roles": [
         "business_config_admin"
       ],
@@ -2300,13 +2300,15 @@
         "配置管理员权限"
       ],
       "result_objects": [
-        "res.company"
+        "res.company",
+        "res.users",
+        "sc.user.role.assignment"
       ],
-      "result": "配置已保存并可回读。",
+      "result": "企业信息已保存；系统用户账号和企业角色授权已按结果回读。",
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_enterprise_initialization",
-          "purpose": "按企业、组织、岗位和人员顺序完成准备，再引用后续配置事项。",
+          "purpose": "维护当前企业信息，创建或导入系统用户并选择企业角色。",
           "mode": "办理",
           "declared_intent": "master_data",
           "direct_kind": "configuration"

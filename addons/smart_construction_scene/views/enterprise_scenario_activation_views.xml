@@ -54,6 +54,7 @@
     <field name="name">res.company.sc.enterprise.initialization.scenario.enablement</field>
     <field name="model">res.company</field>
     <field name="inherit_id" ref="smart_construction_core.view_sc_enterprise_initialization_form"/>
+    <field name="active" eval="False"/>
     <field name="arch" type="xml">
       <xpath expr="//sheet" position="inside">
         <group name="enterprise_scenario_configuration" string="场景配置">

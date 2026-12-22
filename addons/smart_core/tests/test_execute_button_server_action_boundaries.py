@@ -993,6 +993,24 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertNotIn("entry_target", result["data"]["result"])
         self.assertEqual(result["data"]["effect"]["type"], "reload_record")
 
+        recordset.action_reload = lambda: {
+            "id": 42,
+            "type": "ir.actions.act_window",
+            "res_model": "x.model",
+            "res_id": 3,
+            "view_mode": "form",
+            "target": "current",
+            "entry_intent": "explicit_edit",
+        }
+        result = handler.handle()
+        self.assertTrue(result["ok"])
+        effect = result["data"]["effect"]
+        self.assertEqual(effect["type"], "navigate")
+        target = effect["target"]["entry_target"]
+        self.assertEqual(target["record_entry"]["record_id"], 3)
+        self.assertEqual(target["record_entry"]["entry_intent"], "explicit_edit")
+        self.assertEqual(target["compatibility_refs"]["action_id"], 42)
+
     def test_server_action_navigation_result_has_entry_target(self):
         module = _load_handler()
         action = _Action(

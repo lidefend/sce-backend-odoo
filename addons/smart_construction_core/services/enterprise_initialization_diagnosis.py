@@ -93,9 +93,8 @@ REQUIRED_FOR_START_REASONS = {
     "project_stages": "已启用项目业务需要至少一个可用项目阶段。",
     "published_scenes": "产品需要交付已发布的业务入口。",
     "installed_scenes": "当前安装需要包含可交付的业务入口。",
-    "company_enabled_scenes": "企业需要明确选择准备使用的业务范围。",
-    "authorized_scenes": "已选择业务需要至少一名实际员工具备办理权限。",
-    "renderable_scenes": "已授权业务入口必须能够实际打开办理。",
+    "company_enabled_scenes": "产品默认业务范围需要能够生效。",
+    "renderable_scenes": "产品交付的业务入口必须能够实际打开办理。",
 }
 _INITIALIZATION_REQUEST_CACHE: ContextVar[dict[str, Any] | None] = ContextVar(
     "enterprise_initialization_request_cache",

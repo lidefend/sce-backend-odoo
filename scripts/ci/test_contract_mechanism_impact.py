@@ -963,6 +963,22 @@ class ContractMechanismImpactTests(unittest.TestCase):
             added_scope = impact.native_configuration_scope([path], root=root, base=base)
             self.assertNotIn('unresolved_fact_scope', added_scope)
             self.assertIn('name', added_scope['changed_values'][path]['added'])
+            dictionary_path = f'addons/{impact.CONFIG_MODULE}/data/new_dictionary.xml'
+            dictionary_file = root / dictionary_path
+            dictionary_file.parent.mkdir(parents=True, exist_ok=True)
+            dictionary_file.write_text(
+                '<odoo noupdate="1"><record id="document_type" model="sc.dictionary">'
+                '<field name="name">Drawing</field></record></odoo>'
+            )
+            manifest = root / f'addons/{impact.CONFIG_MODULE}/__manifest__.py'
+            old_manifest = manifest.read_text()
+            manifest.write_text(repr({'data': ['views/core/contract_views.xml', 'data/new_dictionary.xml']}))
+            dictionary_scope = impact.native_configuration_scope([dictionary_path], root=root, base=base)
+            self.assertNotIn('unresolved_fact_scope', dictionary_scope)
+            self.assertEqual([['document_type', 'sc.dictionary']], dictionary_scope['record_identities'][dictionary_path])
+            self.assertIn('name', dictionary_scope['changed_values'][dictionary_path]['document_type'])
+            manifest.write_text(old_manifest)
+            dictionary_file.unlink()
             for invalid in (original.replace('model="ir.ui.view"', 'model="unknown.configuration"'),
                             original.replace('id="view"', 'id="new_view"'),
                             '<odoo><function model="x" name="write"/></odoo>'):

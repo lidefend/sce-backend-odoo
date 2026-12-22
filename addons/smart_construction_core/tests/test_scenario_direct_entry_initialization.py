@@ -4,7 +4,10 @@ import os
 import hashlib
 from copy import deepcopy
 from pathlib import Path
+from unittest import TestCase
 from unittest.mock import patch
+
+from psycopg2.errors import UniqueViolation
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -1396,7 +1399,7 @@ class TestScenarioDirectInitialization(
             load_role_surface_contract(self.env)["roles"],
             expected_landings,
         )
-        enterprise_initialization_checks = (
+        enterprise_settings_checks = (
             self._assert_enterprise_initialization_convergence()
         )
         self._assert_payment_amount_permission_safety()
@@ -1416,8 +1419,8 @@ class TestScenarioDirectInitialization(
                     "roles": len(roles),
                     "centers": len(record.menu_groups),
                     "published_snapshot_checked": bool(snapshot),
-                    "enterprise_initialization_checks": (
-                        enterprise_initialization_checks
+                    "enterprise_settings_checks": (
+                        enterprise_settings_checks
                     ),
                     "native_analysis_scope": analysis,
                     "result": "matched",
@@ -1838,11 +1841,7 @@ class TestScenarioDirectInitialization(
             "the sole product fact closure must execute with Scene installed",
         )
 
-        from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
-            ScenarioActivationCatalogGetHandler,
-            ScenarioCenterActivationSetHandler,
-        )
-        center_fixture = self.env.cr.savepoint()
+        scope_fixture = self.env.cr.savepoint()
         try:
             self.env["ir.config_parameter"].sudo().set_param(
                 "smart_core.platform_release_db",
@@ -1859,375 +1858,49 @@ class TestScenarioDirectInitialization(
                 note="Rolled-back product fact closure",
                 replace_active=True,
             )
-            initial_center_catalog = (
-                ScenarioActivationCatalogGetHandler(
-                    self.env
-                ).handle(params={
-                    "company_id": company.id,
-                })
-            )["data"]
+            initial_scope = diagnosis_model._company_delivery_scope(
+                company
+            )
+            self.assertTrue(
+                initial_scope["enabled_keys"],
+                "published defaults must activate business scope without a confirmation write",
+            )
             self.assertFalse(
-                initial_center_catalog[
-                    "center_activation"
-                ]["selection_confirmed"],
+                initial_scope["choices"],
+                "product defaults must not require an explicit company selection",
             )
-            default_center_keys = [
-                center["key"]
-                for center in initial_center_catalog[
-                    "business_centers"
-                ]
-                if center["configured_enabled"]
-            ]
-            self.assertTrue(default_center_keys)
-            confirmation = ScenarioCenterActivationSetHandler(
-                self.env
-            ).handle(params={
+            default_business_scope = diagnosis_model._company_business_scope(company)
+            self.assertEqual(
+                set(default_business_scope["scene_keys"]),
+                set(initial_scope["enabled_keys"]),
+            )
+            self.assertTrue(default_business_scope["models"])
+            disabled_scene = sorted(initial_scope["enabled_keys"])[0]
+            Enabler = self.env[
+                "sc.scene.company.enablement"
+            ].sudo()
+            enablement = Enabler.create({
                 "company_id": company.id,
-                "center_keys": default_center_keys,
+                "scene_key": business_key(disabled_scene),
+                "enabled": False,
             })
-            self.assertTrue(confirmation["ok"], confirmation)
-            confirmed_catalog = (
-                ScenarioActivationCatalogGetHandler(
-                    self.env
-                ).handle(params={
-                    "company_id": company.id,
-                })
-            )["data"]
-            self.assertTrue(
-                confirmed_catalog[
-                    "center_activation"
-                ]["selection_confirmed"],
+            disabled_scope = diagnosis_model._company_delivery_scope(
+                company
+            )
+            self.assertNotIn(
+                disabled_scene,
+                disabled_scope["enabled_keys"],
+            )
+            enablement.write({"enabled": True})
+            restored_scope = diagnosis_model._company_delivery_scope(
+                company
             )
             self.assertTrue(
-                confirmation["data"]["readback"][
-                    "write_committed"
-                ],
+                disabled_scene in restored_scope["enabled_keys"]
             )
         finally:
-            center_fixture.rollback()
+            scope_fixture.rollback()
             self.env.invalidate_all()
-
-        from unittest.mock import MagicMock
-        base_delivery_scope = diagnosis_model._company_delivery_scope(
-            company
-        )
-        selected_key = ""
-        selected_menu_id = 0
-        selected_action_id = 0
-        for location in base_delivery_scope["scoped_index"].values():
-            placements = diagnosis_model._locations(location)
-            menu_id = int(location.get("menu_id") or 0)
-            menu = self.env["ir.ui.menu"].sudo().browse(
-                menu_id
-            ).exists()
-            action = menu.action if menu else False
-            action_id = int(getattr(action, "id", 0) or 0)
-            if not placements or not menu_id or not action_id:
-                continue
-            selected_key = str(
-                placements[0].get("scenario_key") or ""
-            )
-            selected_menu_id = menu_id
-            selected_action_id = action_id
-            if selected_key:
-                break
-        self.assertTrue(
-            selected_key and selected_menu_id and selected_action_id
-        )
-        assigned_user = self.env["res.users"].sudo().with_context(
-            no_reset_password=True
-        ).create({
-            "name": "INIT-DATA personnel authorization",
-            "login": "init.data.personnel.authorization",
-            "company_id": company.id,
-            "company_ids": [(6, 0, company.ids)],
-            "groups_id": [(6, 0, [
-                self.env.ref("base.group_user").id,
-            ])],
-        })
-        self.env["hr.employee"].sudo().create({
-            "name": "INIT-DATA covered employee",
-            "company_id": company.id,
-            "user_id": assigned_user.id,
-        })
-        role_only_user = self.env["res.users"].sudo().with_context(
-            no_reset_password=True
-        ).create({
-            "name": "INIT-DATA role without employee",
-            "login": "init.data.role.without.employee",
-            "company_id": company.id,
-            "company_ids": [(6, 0, company.ids)],
-            "groups_id": [(6, 0, [
-                self.env.ref("base.group_user").id,
-            ])],
-        })
-        assignment_result = MagicMock()
-        assignment_result.mapped.return_value = assigned_user
-        restricted_scope = {
-            **base_delivery_scope,
-            "enabled_keys": {selected_key},
-            "selection_confirmed": True,
-        }
-        no_action_menu = self.env["ir.ui.menu"].sudo().create({
-            "name": "INIT-DATA actionless business entry",
-            "parent_id": self.env.ref(
-                "smart_construction_core.menu_sc_root"
-            ).id,
-            "sequence": 9999,
-        })
-        scope_with_alternative = {
-            **restricted_scope,
-            "scoped_index": {
-                **restricted_scope["scoped_index"],
-                "actionless:%s" % no_action_menu.id: {
-                    "menu_id": no_action_menu.id,
-                    "scenario_locations": [{
-                        "scenario_key": selected_key,
-                        "company_center_enabled": True,
-                        "company_menu_enabled": True,
-                    }],
-                },
-            },
-        }
-        valid_authority = {
-            "primary_actions": [{
-                "menu_id": selected_menu_id,
-                "action_id": selected_action_id,
-            }],
-        }
-        wrong_action_authority = {
-            "primary_actions": [{
-                "menu_id": no_action_menu.id,
-                "action_id": 999999,
-            }],
-        }
-        container_only_authority = {
-            "menu_containers": [{
-                "menu_id": no_action_menu.id,
-            }],
-        }
-        scene_diagnosis_module = (
-            "odoo.addons.smart_construction_scene.models."
-            "enterprise_initialization_diagnosis"
-        )
-
-        viewer_results = []
-        with patch.object(
-            type(diagnosis_model),
-            "_company_delivery_scope",
-            return_value=scope_with_alternative,
-        ), patch.object(
-            type(self.env["sc.user.role.assignment"]),
-            "search",
-            return_value=assignment_result,
-        ), patch(
-            f"{scene_diagnosis_module}.published_route_authority",
-            return_value=valid_authority,
-        ):
-            for viewer in (self.env.user, assigned_user):
-                result = diagnosis_model.with_user(
-                    viewer
-                )._evaluate_scenario_domain(company)
-                viewer_results.append({
-                    row["fact_id"]: row
-                    for row in result["facts"]
-                })
-        assignment_result.mapped.return_value = role_only_user
-        with patch.object(
-            type(diagnosis_model),
-            "_company_delivery_scope",
-            return_value=scope_with_alternative,
-        ), patch.object(
-            type(self.env["sc.user.role.assignment"]),
-            "search",
-            return_value=assignment_result,
-        ), patch(
-            f"{scene_diagnosis_module}.published_route_authority",
-            return_value=valid_authority,
-        ):
-            split_identity = diagnosis_model._evaluate_scenario_domain(
-                company
-            )
-            split_facts = {
-                row["fact_id"]: row
-                for row in split_identity["facts"]
-            }
-        self.assertEqual(
-            split_facts["authorized_scenes"]["state"],
-            "missing",
-            "employee, account and role facts must all identify the same person",
-        )
-        assignment_result.mapped.return_value = assigned_user
-        with patch.object(
-            type(diagnosis_model),
-            "_company_delivery_scope",
-            return_value=scope_with_alternative,
-        ), patch.object(
-            type(self.env["sc.user.role.assignment"]),
-            "search",
-            return_value=assignment_result,
-        ), patch(
-            f"{scene_diagnosis_module}.published_route_authority",
-            return_value=wrong_action_authority,
-        ):
-            wrong_action = diagnosis_model._evaluate_scenario_domain(
-                company
-            )
-            wrong_action_facts = {
-                row["fact_id"]: row
-                for row in wrong_action["facts"]
-            }
-        self.assertEqual(
-            wrong_action_facts["authorized_scenes"]["state"],
-            "missing",
-            "menu visibility cannot substitute for the published menu/action pair",
-        )
-        with patch.object(
-            type(diagnosis_model),
-            "_company_delivery_scope",
-            return_value=scope_with_alternative,
-        ), patch.object(
-            type(self.env["sc.user.role.assignment"]),
-            "search",
-            return_value=assignment_result,
-        ), patch(
-            f"{scene_diagnosis_module}.published_route_authority",
-            return_value=container_only_authority,
-        ):
-            container_only = diagnosis_model._evaluate_scenario_domain(
-                company
-            )
-            container_facts = {
-                row["fact_id"]: row
-                for row in container_only["facts"]
-            }
-        self.assertEqual(
-            container_facts["authorized_scenes"]["state"],
-            "missing",
-            "an actionless menu container cannot authorize business execution",
-        )
-        renderable_action = self.env.ref(
-            "smart_construction_core.action_sc_my_work"
-        )
-        if renderable_action.id == selected_action_id:
-            renderable_action = self.env.ref(
-                "smart_construction_core.action_sc_enterprise_company"
-            )
-        self.assertNotEqual(
-            renderable_action.id,
-            selected_action_id,
-        )
-        renderable_menu = self.env["ir.ui.menu"].sudo().create({
-            "name": "INIT-DATA unauthorized renderable entry",
-            "parent_id": self.env.ref(
-                "smart_construction_core.menu_sc_root"
-            ).id,
-            "sequence": 10000,
-            "action": "ir.actions.act_window,%s" % renderable_action.id,
-        })
-        scope_with_renderable_alternative = {
-            **scope_with_alternative,
-            "scoped_index": {
-                **scope_with_alternative["scoped_index"],
-                "renderable:%s" % renderable_menu.id: {
-                    "menu_id": renderable_menu.id,
-                    "scenario_locations": [{
-                        "scenario_key": selected_key,
-                        "company_center_enabled": True,
-                        "company_menu_enabled": True,
-                    }],
-                },
-            },
-        }
-
-        def split_renderability(action):
-            if action.id == selected_action_id:
-                return "invalid"
-            if action.id == renderable_action.id:
-                return "renderable"
-            return "runtime_dependent"
-
-        with patch.object(
-            type(diagnosis_model),
-            "_company_delivery_scope",
-            return_value=scope_with_renderable_alternative,
-        ), patch.object(
-            type(self.env["sc.user.role.assignment"]),
-            "search",
-            return_value=assignment_result,
-        ), patch.object(
-            type(diagnosis_model),
-            "_action_renderability",
-            side_effect=split_renderability,
-        ), patch(
-            f"{scene_diagnosis_module}.published_route_authority",
-            return_value=valid_authority,
-        ):
-            split_renderability_result = (
-                diagnosis_model._evaluate_scenario_domain(company)
-            )
-            split_renderability_facts = {
-                row["fact_id"]: row
-                for row in split_renderability_result["facts"]
-            }
-        self.assertEqual(
-            split_renderability_facts["renderable_scenes"]["state"],
-            "invalid",
-            "an unauthorized renderable entry cannot repair an authorized invalid entry",
-        )
-        both_entry_authority = {
-            "primary_actions": [
-                *valid_authority["primary_actions"],
-                {
-                    "menu_id": renderable_menu.id,
-                    "action_id": renderable_action.id,
-                },
-            ],
-        }
-        with patch.object(
-            type(diagnosis_model),
-            "_company_delivery_scope",
-            return_value=scope_with_renderable_alternative,
-        ), patch.object(
-            type(self.env["sc.user.role.assignment"]),
-            "search",
-            return_value=assignment_result,
-        ), patch.object(
-            type(diagnosis_model),
-            "_action_renderability",
-            side_effect=split_renderability,
-        ), patch(
-            f"{scene_diagnosis_module}.published_route_authority",
-            return_value=both_entry_authority,
-        ):
-            both_entries = diagnosis_model._evaluate_scenario_domain(
-                company
-            )
-            both_entry_facts = {
-                row["fact_id"]: row
-                for row in both_entries["facts"]
-            }
-        self.assertEqual(
-            both_entry_facts["renderable_scenes"]["state"],
-            "satisfied",
-            "an authorized renderable entry may satisfy the same scene",
-        )
-        self.assertEqual(
-            viewer_results[0]["authorized_scenes"]["state"],
-            "satisfied",
-        )
-        self.assertEqual(
-            viewer_results[0]["authorized_scenes"]["state"],
-            viewer_results[1]["authorized_scenes"]["state"],
-        )
-        self.assertEqual(
-            viewer_results[0]["authorized_scenes"]["observed"],
-            viewer_results[1]["authorized_scenes"]["observed"],
-        )
-        self.assertEqual(
-            viewer_results[0]["renderable_scenes"]["state"],
-            viewer_results[1]["renderable_scenes"]["state"],
-        )
 
         default_view_action = self.env.ref(
             "smart_construction_core.action_sc_my_work"
@@ -2290,28 +1963,19 @@ class TestScenarioDirectInitialization(
         }
         renderable_action_id = partial_locations[0]["action_id"]
         partial_scope = {
-            "installed_surface": {},
-            "published_surface": {},
             "published_keys": partial_keys,
             "installed_keys": partial_keys,
-            "index": {},
             "scoped_index": {
                 row["scene_key"]: row["location"]
                 for row in partial_locations
             },
-            "company_enabled": {},
             "choices": {},
             "enabled_keys": partial_keys,
-            "selection_confirmed": True,
         }
         with patch.object(
             type(diagnosis_model),
             "_company_delivery_scope",
             return_value=partial_scope,
-        ), patch.object(
-            type(self.env["sc.user.role.assignment"]),
-            "search",
-            return_value=assignment_result,
         ), patch.object(
             type(diagnosis_model),
             "_action_renderability",
@@ -2320,16 +1984,7 @@ class TestScenarioDirectInitialization(
                 if action.id == renderable_action_id
                 else "runtime_dependent"
             ),
-        ), patch(
-            f"{scene_diagnosis_module}.published_route_authority",
-            return_value={
-                "primary_actions": [{
-                    "menu_id": row["menu_id"],
-                    "action_id": row["action_id"],
-                } for row in partial_locations],
-            },
         ):
-            assignment_result.mapped.return_value = assigned_user
             partially_deliverable = (
                 diagnosis_model._evaluate_scenario_domain(company)
             )
@@ -2339,26 +1994,521 @@ class TestScenarioDirectInitialization(
         self.assertEqual(
             renderable_fact["observed"],
             {
+                "total": 2,
                 "renderable": 1,
                 "runtime_dependent": 1,
                 "invalid": 0,
-                "authorized": 2,
             },
+        )
+        self.assertEqual(renderable_fact["state"], "runtime_dependent")
+        self.assertNotIn(
+            "authorized_scenes",
+            facts(partially_deliverable),
         )
         self.assertTrue(renderable_fact["requirement"].strip())
         self.assertNotIn(
-            "均可交付",
+            "均可直接打开",
             renderable_fact["requirement"],
         )
+        enterprise_settings_checks = (
+            self._assert_enterprise_settings_system_user_flow()
+        )
         return {
-            "actionless_entry_rejected": True,
-            "authorized_renderability_pairing": True,
             "blocking_policy": True,
-            "business_scope_default_save": True,
-            "employee_account_role_route_chain": True,
-            "published_menu_action_pair": True,
+            "default_business_scope": True,
+            "default_scene_renderability": True,
             "request_reuse": True,
-            "viewer_independence": True,
+            **enterprise_settings_checks,
+        }
+
+    def _assert_enterprise_settings_system_user_flow(self):
+        from odoo.addons.smart_core.delivery.native_config_menu_projection import (
+            native_config_delivery_groups,
+        )
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+        from .business_case import BusinessTransactionCase
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        fixture = self.env.cr.savepoint()
+        try:
+            company = self.env["res.company"].create({"name": "Synthetic enterprise settings tenant"})
+            BusinessTransactionCase.register_business_company(company, tenant_key="enterprise-settings-closure")
+            self.env["sc.business.role"].import_product_default_roles(
+                company_ids=company.ids, role_codes=["pm", "project_member"],
+            )
+            internal_group = self.env.ref("base.group_user")
+            config_group = self.env.ref(
+                "smart_construction_core.group_sc_cap_business_config_admin"
+            )
+            finance_group = self.env.ref(
+                "smart_construction_core.group_sc_cap_finance_manager"
+            )
+            admin = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "P0 enterprise settings admin",
+                "login": "p0.enterprise.settings.admin",
+                "email": "p0-enterprise-settings-admin@example.test",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, (internal_group | config_group).ids)],
+            })
+            reviewer = self.env["res.users"].sudo().with_context(
+                no_reset_password=True
+            ).create({
+                "name": "P0 authorization reviewer",
+                "login": "p0.authorization.reviewer",
+                "email": "p0-authorization-reviewer@example.test",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, (internal_group | finance_group).ids)],
+            })
+            actor_env = self.env(
+                user=admin.id,
+                context={
+                    **self.env.context,
+                    "allowed_company_ids": company.ids,
+                    "company_id": company.id,
+                },
+            )
+            self.assertEqual(actor_env.user._sc_data_company_ids(), company.ids)
+            actor_company = company.with_user(admin).with_context(
+                allowed_company_ids=company.ids,
+                company_id=company.id,
+            )
+            profile_action = actor_company.action_sc_open_enterprise_profile()
+            self.assertEqual(profile_action["res_id"], company.id)
+            self.assertEqual(profile_action["res_model"], "res.company")
+            self.assertEqual(profile_action["view_mode"], "form")
+            self.assertEqual(profile_action["entry_intent"], "explicit_edit")
+            self.assertTrue(profile_action["views"])
+            self.assertFalse(profile_action["context"]["create"])
+            self.assertFalse(profile_action["context"]["delete"])
+            actor_company.write({"email": "p0-enterprise-settings@example.test"})
+            self.assertEqual(
+                actor_company.email,
+                "p0-enterprise-settings@example.test",
+            )
+
+            with patch(
+                "odoo.addons.smart_construction_core.handlers."
+                "enterprise_initialization.enterprise_initialization_catalog",
+                side_effect=AssertionError(
+                    "enterprise settings must not start initialization diagnosis"
+                ),
+            ):
+                delivery_groups = native_config_delivery_groups(actor_env)
+            menu_xmlid = (
+                "smart_construction_core."
+                "menu_sc_enterprise_initialization"
+            )
+            settings_rows = [
+                row
+                for group in delivery_groups
+                for row in group["menus"]
+                if row["menu_xmlid"] == menu_xmlid
+            ]
+            self.assertEqual(len(settings_rows), 1)
+            settings_target = settings_rows[0]["entry_target"]
+            self.assertEqual(settings_target["type"], "scene")
+            self.assertEqual(
+                settings_target["scene_key"],
+                "entry.smart_construction_core."
+                "menu_sc_enterprise_initialization",
+            )
+            self.assertEqual(
+                settings_target["compatibility_refs"]["action_id"],
+                self.env.ref(
+                    "smart_construction_core."
+                    "action_sc_enterprise_initialization"
+                ).id,
+            )
+            self.assertEqual(
+                settings_target["compatibility_refs"]["view_modes"],
+                ["form"],
+            )
+            self.assertEqual(settings_target["record_entry"]["record_id"], company.id)
+            self.assertEqual(settings_target["record_entry"]["entry_intent"], "explicit_readonly")
+            menu = self.env.ref(menu_xmlid)
+            settings_contract = ProductCapabilityContractFacts._contract_for(
+                self, actor_env, menu.action, menu, "form",
+                record_id=company.id, render_profile="readonly",
+            )
+            native_buttons = ProductCapabilityContractFacts._contract_buttons(settings_contract)
+            settings_entries = [
+                (button["type"], button["name"])
+                for button in native_buttons
+                if button["rule"].get("sourceChannel") == "native_form_layout_button"
+            ]
+            system_users = self.env.ref("smart_construction_core.action_sc_runtime_user_management")
+            self.assertCountEqual(
+                settings_entries,
+                [
+                    ("object", "action_sc_open_enterprise_profile"),
+                    ("action", str(system_users.id)),
+                ],
+                repr(settings_entries[:12]),
+            )
+            company_button = next(
+                button for button in native_buttons
+                if button["name"] == "action_sc_open_enterprise_profile"
+            )
+            rule = company_button["rule"]
+            opened = ExecuteButtonHandler(
+                env=actor_env,
+                su_env=self.env,
+                context={"allowed_company_ids": company.ids},
+                payload={
+                    "meta": {
+                        "action_id": menu.action.id,
+                        "menu_id": menu.id,
+                        "scene_key": settings_target["scene_key"],
+                    },
+                    "params": {
+                        "model": company._name,
+                        "res_id": company.id,
+                        "button": {
+                            "type": company_button["type"],
+                            "name": company_button["name"],
+                            "action_id": rule["actionId"],
+                            "backend_identity": rule["backendIdentity"],
+                            "source_widget_id": rule["sourceWidgetId"],
+                            "source_channel": rule["sourceChannel"],
+                        },
+                    },
+                },
+            ).handle()
+            self.assertTrue(opened["ok"], opened.get("error"))
+            effect = opened["data"]["effect"]
+            self.assertEqual(effect["type"], "navigate")
+            target = effect["target"]["entry_target"]
+            self.assertEqual(target["record_entry"]["record_id"], company.id)
+            self.assertEqual(target["record_entry"]["entry_intent"], "explicit_edit")
+            self.assertEqual(target["compatibility_refs"]["action_id"], profile_action["id"])
+
+            Role = self.env["sc.business.role"].sudo()
+            project_manager_role = Role.search([
+                ("company_id", "=", company.id),
+                ("code", "=", "pm"),
+            ], limit=1)
+            project_member_role = Role.search([
+                ("company_id", "=", company.id),
+                ("code", "=", "project_member"),
+            ], limit=1)
+            for role in (
+                project_manager_role,
+                project_member_role,
+            ):
+                self.assertTrue(role)
+                self.assertEqual(role.state, "enabled")
+                self.assertTrue(role.current_version_id)
+                self.assertEqual(
+                    role.current_version_id.state,
+                    "published",
+                )
+
+            employee_count = self.env["hr.employee"].sudo().search_count(
+                [("company_id", "=", company.id)]
+            )
+            Users = self.env["res.users"].with_user(admin).with_context(
+                allowed_company_ids=company.ids,
+                company_id=company.id,
+                sc_runtime_user_management=True,
+                sc_default_initial_password="p0-synthetic-secret",
+            )
+            created_project_manager = Users.create({
+                "name": "P0 project manager",
+                "login": "p0.project.manager",
+                "email": "p0-project-manager@example.test",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "sc_business_role_selection_ids": [
+                    (6, 0, project_manager_role.ids),
+                ],
+            })
+            project_manager_user = self.env[
+                "res.users"
+            ].sudo().browse(created_project_manager.id)
+            assignment = self.env[
+                "sc.user.role.assignment"
+            ].sudo().search([
+                ("user_id", "=", project_manager_user.id),
+                ("role_id", "=", project_manager_role.id),
+            ], limit=1)
+            self.assertTrue(assignment)
+            self.assertEqual(assignment.state, "active")
+            self.assertIn(
+                project_manager_role,
+                project_manager_user.sc_business_role_ids,
+            )
+            self.assertEqual(
+                project_manager_user.sc_business_role_authorization_state,
+                "active",
+            )
+            self.assertFalse(project_manager_user.employee_id)
+
+            Change = self.env["sc.business.role.change"].sudo()
+            changes_before = Change.search_count([
+                ("assignment_ids", "in", assignment.ids),
+                ("role_id", "=", project_manager_role.id),
+                ("operation", "=", "grant"),
+            ])
+            self.env["res.users"].with_user(admin).browse(
+                project_manager_user.id
+            ).with_context(
+                allowed_company_ids=company.ids,
+                company_id=company.id,
+                sc_runtime_user_management=True,
+            ).write({
+                "sc_business_role_codes": project_manager_role.code,
+            })
+            self.assertEqual(
+                Change.search_count([
+                    ("assignment_ids", "in", assignment.ids),
+                    ("role_id", "=", project_manager_role.id),
+                    ("operation", "=", "grant"),
+                ]),
+                changes_before,
+                "an already active role must not create another grant batch",
+            )
+
+            duplicate_count = self.env[
+                "res.users"
+            ].sudo().search_count([
+                ("login", "=", project_manager_user.login),
+            ])
+            self.assertEqual(duplicate_count, 1)
+            with TestCase.assertRaises(self, (UserError, UniqueViolation)):
+                with self.env.cr.savepoint():
+                    duplicate = Users.create({
+                        "name": "P0 duplicate project manager",
+                        "login": project_manager_user.login,
+                        "company_id": company.id,
+                        "company_ids": [(6, 0, company.ids)],
+                    })
+                    duplicate.flush_recordset()
+            self.assertEqual(
+                self.env["res.users"].sudo().search_count([
+                    ("login", "=", project_manager_user.login),
+                ]),
+                1,
+            )
+
+            with self.assertRaises(ValidationError):
+                Users.create({
+                    "name": "P0 invalid role user",
+                    "login": "p0.invalid.role.user",
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, company.ids)],
+                    "sc_business_role_codes": "p0.role.does.not.exist",
+                })
+            self.assertFalse(self.env["res.users"].sudo().with_context(
+                active_test=False
+            ).search([
+                ("login", "=", "p0.invalid.role.user"),
+            ]))
+
+            import_result = Users.load(
+                [
+                    "login",
+                    "name",
+                    "sc_business_role_codes",
+                ],
+                [
+                    [
+                        "p0.import.no.role",
+                        "P0 imported user without role",
+                        "",
+                    ],
+                    [
+                        "p0.import.multiple.roles",
+                        "P0 imported user with multiple roles",
+                        "%s,%s" % (
+                            project_manager_role.code,
+                            project_member_role.code,
+                        ),
+                    ],
+                ],
+            )
+            imported = self.env["res.users"].sudo().browse(
+                import_result["ids"]
+            ).exists()
+            self.assertEqual(len(imported), 2)
+            no_role_user = imported.filtered(
+                lambda user: user.login == "p0.import.no.role"
+            )
+            multi_role_user = imported.filtered(
+                lambda user: (
+                    user.login == "p0.import.multiple.roles"
+                )
+            )
+            self.assertTrue(no_role_user)
+            self.assertTrue(multi_role_user)
+            self.assertEqual(
+                no_role_user.sc_business_role_authorization_state,
+                "none",
+            )
+            self.assertEqual(
+                multi_role_user.sc_business_role_authorization_state,
+                "active",
+            )
+            self.assertEqual(
+                set(multi_role_user.sc_business_role_ids.ids),
+                {
+                    project_manager_role.id,
+                    project_member_role.id,
+                },
+            )
+            import_messages = " ".join(
+                str(message.get("message") or "")
+                for message in import_result.get("messages") or []
+                if message.get("type") == "info"
+            )
+            for user in imported:
+                self.assertIn(user.login, import_messages)
+
+            batch_users = Users.create([
+                {
+                    "name": "P0 batch role user %s" % index,
+                    "login": "p0.batch.role.user.%s" % index,
+                    "company_id": company.id,
+                    "company_ids": [(6, 0, company.ids)],
+                    "sc_business_role_codes": project_member_role.code,
+                }
+                for index in range(51)
+            ])
+            batch_assignments = self.env[
+                "sc.user.role.assignment"
+            ].sudo().search([
+                ("user_id", "in", batch_users.ids),
+                ("role_id", "=", project_member_role.id),
+            ])
+            self.assertEqual(len(batch_assignments), 51)
+            self.assertEqual(
+                set(batch_assignments.mapped("state")),
+                {"active"},
+            )
+            batch_changes = Change.search([
+                ("assignment_ids", "in", batch_assignments.ids),
+                ("role_id", "=", project_member_role.id),
+                ("operation", "=", "grant"),
+            ])
+            self.assertEqual(
+                sorted(len(change.assignment_ids) for change in batch_changes),
+                [1, 50],
+            )
+            self.assertEqual(
+                set(batch_changes.assignment_ids.ids),
+                set(batch_assignments.ids),
+            )
+
+            project_manager_env = self.env(
+                user=project_manager_user.id,
+                context={
+                    **self.env.context,
+                    "allowed_company_ids": company.ids,
+                    "company_id": company.id,
+                },
+            )
+            project = project_manager_env["project.project"].create({
+                "name": "P0 project manager initiation",
+                "company_id": company.id,
+                "user_id": project_manager_user.id,
+            })
+            project.action_sc_submit()
+            project.invalidate_recordset()
+            self.assertEqual(project.sc_approval_state, "approved")
+
+            self.assertEqual(
+                self.env["hr.employee"].sudo().search_count([
+                    ("company_id", "=", company.id),
+                ]),
+                employee_count,
+                "system-user creation and project initiation must not create employees",
+            )
+
+            Policy = self.env["sc.approval.policy"].sudo()
+            self.assertFalse(
+                Policy.is_approval_required(
+                    "sc.business.role.change",
+                    company=company,
+                )
+            )
+            Policy.create({
+                "name": "P0 role authorization approval",
+                "code": "p0_role_authorization_approval",
+                "target_model": "sc.business.role.change",
+                "company_id": company.id,
+                "approval_required": True,
+                "mode": "single",
+                "step_ids": [(0, 0, {
+                    "name": "P0 authorization reviewer",
+                    "sequence": 1,
+                    "approval_scope_key": "finance_manager",
+                })],
+            })
+            pending_user_record = Users.create({
+                "name": "P0 pending project manager",
+                "login": "p0.pending.project.manager",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "sc_business_role_codes": project_manager_role.code,
+            })
+            pending_user = self.env["res.users"].sudo().browse(
+                pending_user_record.id
+            )
+            pending_assignment = self.env[
+                "sc.user.role.assignment"
+            ].sudo().search([
+                ("user_id", "=", pending_user.id),
+                ("role_id", "=", project_manager_role.id),
+            ], limit=1)
+            self.assertTrue(pending_assignment)
+            self.assertEqual(pending_assignment.state, "draft")
+            pending_change = Change.search([
+                ("assignment_ids", "in", pending_assignment.ids),
+                ("role_id", "=", project_manager_role.id),
+                ("operation", "=", "grant"),
+            ], order="id desc", limit=1)
+            self.assertTrue(pending_change)
+            self.assertTrue(pending_change.review_ids)
+            pending_change.with_user(reviewer).with_context(
+                allowed_company_ids=company.ids,
+                company_id=company.id,
+            ).reject_tier()
+            pending_change.invalidate_recordset()
+            pending_assignment.invalidate_recordset()
+            pending_user.invalidate_recordset()
+            self.assertTrue(pending_user.exists())
+            self.assertEqual(pending_assignment.state, "draft")
+            self.assertNotIn(
+                project_manager_role,
+                pending_user.sc_business_role_ids,
+            )
+            self.assertEqual(
+                pending_user.sc_business_role_authorization_state,
+                "failed",
+            )
+
+            self.assertEqual(
+                self.env["hr.employee"].sudo().search_count([
+                    ("company_id", "=", company.id),
+                ]),
+                employee_count,
+            )
+        finally:
+            fixture.rollback()
+            self.env.invalidate_all()
+
+        return {
+            "enterprise_settings_entries": True,
+            "enterprise_profile_maintenance": True,
+            "system_user_role_creation": True,
+            "system_user_role_import": True,
+            "system_user_role_batch_limit": True,
+            "system_user_role_approval": True,
+            "no_employee_auto_create": True,
+            "project_initiation_after_role_assignment": True,
         }
 
     def _assert_payment_amount_permission_safety(self):

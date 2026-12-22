@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
 NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
-                 'ui.business.config.contract', 'ir.model.access', 'ir.rule', 'res.groups'}
+                 'ui.business.config.contract', 'ir.model.access', 'ir.rule', 'res.groups', 'sc.dictionary'}
 CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = (
     f'addons/{CONFIG_MODULE}/tests/'
@@ -1160,12 +1160,14 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 declarations[identity] = declaration
             return result
         manifest_path = f'addons/{CONFIG_MODULE}/__manifest__.py'
+        old_manifest_source = source(manifest_path, base)
         manifest_source = source(manifest_path, head)
-        if source(manifest_path, base) != manifest_source and not manifest_data_only(source(manifest_path, base), manifest_source):
+        if old_manifest_source != manifest_source and not manifest_data_only(old_manifest_source, manifest_source):
             return None
         if manifest_changed and not product:
             return unresolved('manifest data load order requires installed-result mapping')
         declared = ast.literal_eval(manifest_source).get('data', [])
+        previously_declared = ast.literal_eval(old_manifest_source).get('data', [])
         installed_product = []
         for path in product:
             relative = path.split(f'addons/{CONFIG_MODULE}/', 1)[1]
@@ -1209,9 +1211,14 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             initialization_functions[path] = declarations
 
         for path in regular_paths:
-            old_text = native_configuration_xml(path, source(path, base))
             new_text = native_configuration_xml(path, source(path, head))
-            old_records, old_security = configuration(old_text)
+            relative = path.removeprefix(f'addons/{CONFIG_MODULE}/')
+            if relative in previously_declared:
+                old_text = native_configuration_xml(path, source(path, base))
+                old_records, old_security = configuration(old_text)
+            else:
+                old_text = '<odoo/>'
+                old_records, old_security = [], []
             new_records, new_security = configuration(new_text)
             # Existing declarations have an exact persisted-record identity.
             if not set(old_records).issubset(set(new_records)):

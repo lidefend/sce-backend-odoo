@@ -70,10 +70,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'smart_construction_core.view_sc_enterprise_initialization_form'
         )._get_combined_arch()
         group = combined.find(".//group[@name='enterprise_scenario_configuration']")
-        self.assertIsNotNone(group)
-        button = group.find("button")
-        self.assertIsNotNone(button)
-        self.assertEqual(button.get('name'), str(action.id))
+        self.assertIsNone(
+            group,
+            "enterprise settings must not compose business-scene maintenance",
+        )
         from odoo.addons.smart_core.delivery.edition_release_snapshot_service import EditionReleaseSnapshotService
 
         self.env["ir.config_parameter"].sudo().set_param("smart_core.platform_release_db", self.env.cr.dbname)
@@ -136,10 +136,17 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
                      if row['menu_xmlid'] == menu_xmlid]
         self.assertEqual(len(projected), 1)
         target = projected[0]['entry_target']
-        self.assertEqual(target['type'], 'admin_surface')
-        self.assertEqual(target['surface'], 'enterprise_initialization')
-        self.assertEqual(target['route'], '/admin/enterprise-initialization')
-        self.assertEqual(target['delivery_scope'], 'configuration')
+        self.assertEqual(target['type'], 'scene')
+        self.assertEqual(
+            target['scene_key'],
+            'entry.smart_construction_core.'
+            'menu_sc_enterprise_initialization',
+        )
+        self.assertEqual(
+            target['route'],
+            '/s/entry.smart_construction_core.'
+            'menu_sc_enterprise_initialization',
+        )
         self.assertEqual(target['compatibility_refs']['action_id'], menu.action.id)
         self.assertEqual(target['compatibility_refs']['menu_id'], menu.id)
         from odoo.addons.smart_core.delivery.runtime_route_authority import published_route_authority, menu_publication_decision
@@ -245,11 +252,6 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             ]['label'].strip(),
             'the effective assignment entry must carry a user-facing label',
         )
-        self.assertEqual(
-            facts('D-12')['authorized_scenes']['action_key'],
-            'user.role.assignment',
-            'missing scene authorization must lead to employee role assignment',
-        )
         self.env['sc.scene.company.enablement'].create({'company_id': company.id, 'scene_key': 'enterprise.setup', 'enabled': True})
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
@@ -272,30 +274,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertFalse(
             initial_center_catalog['center_activation']['selection_confirmed'],
         )
-        default_center_keys = [
-            center['key']
-            for center in initial_center_catalog['business_centers']
-            if center['configured_enabled']
-        ]
-        self.assertTrue(default_center_keys)
-        confirm_defaults = ScenarioCenterActivationSetHandler(actor).run(payload={
-            'intent': 'scenario.activation.centers.set',
-            'params': {
-                'company_id': company.id,
-                'center_keys': default_center_keys,
-            },
-        })
-        self.assertTrue(confirm_defaults['ok'], confirm_defaults)
-        confirmed_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
-            'intent': 'scenario.activation.catalog.get',
-            'params': {'company_id': company.id},
-        })['data']
-        self.assertTrue(
-            confirmed_catalog['center_activation']['selection_confirmed'],
-        )
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['state'],
             'satisfied',
+            "product-default scenes must be effective before any explicit confirmation",
         )
         for scene in all_scenes:
             write_tenant_enablement(self.env, company.id, business_key(scene["key"]), False)
