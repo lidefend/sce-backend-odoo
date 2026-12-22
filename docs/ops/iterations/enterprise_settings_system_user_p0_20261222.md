@@ -1,7 +1,8 @@
 # Enterprise settings and system-user P0 remediation
 
 - Goal: `ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222`
-- Baseline: `839a0b6ac187aa294635869cdaaec2b42db31289`
+- Current baseline: `7b92bb64282547bd9d61e24fb0e80f47ec9ec310`
+- Original iteration baseline: `839a0b6ac187aa294635869cdaaec2b42db31289`
 - Branch: `fix/enterprise-settings-p0-baseline-20261222`
 - Product layer: P1 construction-industry product
 - Status: verification_pending
@@ -46,5 +47,5 @@ The worktree passed `make verify.product.fact_closure.orm` with one selected cas
 - Frontend scenario lifecycle, strict type checking, the 28 enterprise configuration consumer unit tests, the 51 button authority unit tests, role-surface checks, and the Contract V2 assembler and stable projection guards passed. Logs are under `.runtime/agent-runs/ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222/`.
 - The original iteration stopped on the retired workflow statusbar assertion. The fix was committed separately at `de858b8d2fb056e77dfcb9485a6358707e758540` and opened as PR #1328. The enterprise worktree uses the identical test correction and passed all 36 targets in `make ci.local.iteration`. The iteration receipt is `.runtime/frontend-dev-validation/executions/20261222T102745Z-2879767-72668523/receipt.json`.
 - All four required GitHub checks passed for PR #1328 at `de858b8d2fb056e77dfcb9485a6358707e758540`. The owner confirmed review and authorized squash merge. PR #1328 merged into main at `7b92bb64282547bd9d61e24fb0e80f47ec9ec310`.
-- `make ci.delivery.freeze.prepare` passed with current generated evidence. The enterprise candidate will be frozen against the verified main revision.
+- `make ci.delivery.freeze.prepare` passed with current generated evidence. The enterprise branch was synchronized to the verified main revision through the governed unpublished-branch entrypoint.
 - Exact-head PR CI, deployment and Practice acceptance remain pending. The local result applies to the working tree based on the recorded baseline. Rollback is the source and declaration diff. The only database writes for this verification used disposable test carriers.

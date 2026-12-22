@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "839a0b6ac187aa294635869cdaaec2b42db31289",
+  "baseline_sha": "7b92bb64282547bd9d61e24fb0e80f47ec9ec310",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222.yaml",
@@ -168,7 +168,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Synchronize the unpublished enterprise candidate to main commit 7b92bb64282547bd9d61e24fb0e80f47ec9ec310, then verify the synchronized candidate.",
+  "next_exact_step": "Verify the synchronized enterprise candidate on its current head, then prepare ordinary PR integration.",
   "id": "ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222",
   "branch": "fix/enterprise-settings-p0-baseline-20261222",
   "status": "verification_pending",
