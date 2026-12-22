@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  id: PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222
+  title: Preserve product fact scope in professional CI
+  status: active
+  formal_product_layer: P4
+  layer_target: Professional CI product fact execution
+  module: delivery
+  objective: Rebuild and verify the authorized plan in the job that consumes it.
+  acceptance:
+    - Authorization and execution agree on the committed plan identity.
+    - Both planned scopes reach the sole ORM entry and its evidence.
+  run: .agent/runs/PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222/run.json

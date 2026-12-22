@@ -408,6 +408,7 @@
     "fix/employee-role-shortcut-route-20261222": ".agent/runs/EMPLOYEE-ROLE-SHORTCUT-ROUTE-20261222/run.json",
     "fix/product-acceptance-probes-20261222": ".agent/runs/PRODUCT-ACCEPTANCE-PROBES-20261222/run.json",
     "feature/standard-operations-roles-20261222": ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json",
-    "fix/native-statusbar-header-baseline-20261222": ".agent/runs/NATIVE-STATUSBAR-HEADER-BASELINE-20261222/run.json"
+    "fix/native-statusbar-header-baseline-20261222": ".agent/runs/NATIVE-STATUSBAR-HEADER-BASELINE-20261222/run.json",
+    "fix/product-fact-ci-plan-transport-20261222": ".agent/runs/PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222/run.json"
   }
 }

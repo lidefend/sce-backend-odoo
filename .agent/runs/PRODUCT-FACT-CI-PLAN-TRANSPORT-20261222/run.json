@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "id": "PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222",
+  "branch": "fix/product-fact-ci-plan-transport-20261222",
+  "baseline_sha": "7b92bb64282547bd9d61e24fb0e80f47ec9ec310",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222.yaml",
+  "record": ".agent/runs/PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222/run.json",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222.yaml",
+    ".agent/runs/PRODUCT-FACT-CI-PLAN-TRANSPORT-20261222/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    "scripts/ci/test_backend_impact_plan.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the CI workflow and its owning tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "ordinary PR exact-head CI",
+      "reason": "The CI correction targets protected main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No formal release selected."
+    }
+  },
+  "checks": {
+    "workflow_contract": {
+      "target": "verify.ci.precise_selection.unit",
+      "kind": "offline",
+      "inputs": [
+        ".github/workflows/professional_quality_gate.yml",
+        "scripts/ci/",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Complete the local iteration and publish for protected main integration.",
+  "local_result": {
+    "precise_selection_tests": 232,
+    "scope_transport_scenarios": 3,
+    "blocked_pr": 1329,
+    "failure_reference": "PIT-164"
+  }
+}
