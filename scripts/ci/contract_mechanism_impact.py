@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
 NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
-                 'ui.business.config.contract', 'ir.model.access', 'ir.rule'}
+                 'ui.business.config.contract', 'ir.model.access', 'ir.rule', 'res.groups'}
 CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = (
     f'addons/{CONFIG_MODULE}/tests/'
@@ -1127,7 +1127,7 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 if node.get('groups') is not None:
                     security.append((node.get('id'), node.get('groups')))
             else:
-                raise ValueError('outside native view/action/menu facts')
+                raise ValueError('outside native configuration facts')
         walk(tree)
         if not records:
             raise ValueError('zero native configuration records')

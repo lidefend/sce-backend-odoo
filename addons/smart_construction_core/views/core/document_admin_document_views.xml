@@ -204,7 +204,7 @@
             <field name="search_view_id" ref="smart_construction_core.view_sc_document_admin_document_search" />
             <field name="domain">[('fact_type', '=', 'certificate_registration')]</field>
             <field name="context">{'default_fact_type': 'certificate_registration', 'search_default_certificate_registration': 1}</field>
-            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator')])]" />
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_office_admin')])]" />
         </record>
         <record id="action_sc_document_borrow" model="ir.actions.act_window">
             <field name="name">借阅申请</field>
@@ -226,7 +226,7 @@
         </record>
         <menuitem id="menu_sc_document_admin_center" name="资料证照" parent="smart_construction_core.menu_sc_root" sequence="58" groups="smart_construction_core.group_sc_cap_business_initiator" />
         <menuitem id="menu_sc_company_document_archive" name="公司资料存档" parent="smart_construction_core.menu_sc_document_admin_center" action="smart_construction_core.action_sc_company_document_archive" sequence="5" groups="smart_construction_core.group_sc_cap_business_initiator" />
-        <menuitem id="menu_sc_certificate_registration" name="证照登记" parent="smart_construction_core.menu_sc_document_admin_center" action="smart_construction_core.action_sc_certificate_registration" sequence="10" groups="smart_construction_core.group_sc_cap_business_initiator" />
+        <menuitem id="menu_sc_certificate_registration" name="证照登记" parent="smart_construction_core.menu_sc_document_admin_center" action="smart_construction_core.action_sc_certificate_registration" sequence="10" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_office_admin" />
         <menuitem id="menu_sc_document_borrow" name="借阅申请" parent="smart_construction_core.menu_sc_document_admin_center" action="smart_construction_core.action_sc_document_borrow" sequence="20" groups="smart_construction_core.group_sc_cap_business_initiator" />
     </data>
 </odoo>

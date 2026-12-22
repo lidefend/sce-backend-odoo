@@ -88,6 +88,9 @@
   "release_refs": [
     "refs/tags/**"
   ],
+  "candidate_publication_heads": [
+    "release/*"
+  ],
   "orm_runtime_paths": [
     "addons/**",
     "addons_external/**",

@@ -20,6 +20,8 @@ jobs:
   classify:
     if: github.event.action != 'labeled' || github.event.label.name == 'ci:candidate'
     runs-on: ubuntu-24.04
+    env:
+      CANDIDATE_REQUESTED: ${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') }}
     outputs:
       lane: ${{ steps.risk.outputs.lane }}
       head: ${{ steps.identity.outputs.head }}
@@ -47,7 +49,15 @@ jobs:
           --head "${{ github.event.pull_request.head.sha || github.sha }}"
           --event "$GITHUB_EVENT_NAME"
           --head-ref "${{ github.event.pull_request.head.ref || '' }}"
-          --ref "$GITHUB_REF" --github-output "$GITHUB_OUTPUT"
+          --ref "$GITHUB_REF"
+          --candidate-requested "${CANDIDATE_REQUESTED}"
+          --github-output "$GITHUB_OUTPUT"
+
+      - name: Enforce explicit candidate publication boundary
+        if: steps.risk.outputs.candidate_publication_blocked == 'true'
+        run: |
+          echo "CANDIDATE_PUBLICATION_RELEASE_BRANCH_REQUIRED" >&2
+          exit 1
 
   fast:
     needs: classify

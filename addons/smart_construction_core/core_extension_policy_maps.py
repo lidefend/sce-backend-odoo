@@ -797,6 +797,36 @@ ROLE_SURFACE_OVERRIDES = {
         "model_prefix_blocklist": [],
         "group_key_blocklist": [],
     },
+    "safety_quality_manager": {
+        "label": "安全质量管理员",
+        "landing_scene_candidates": ["workspace.home", "projects.list"],
+        "discover_installed_capabilities": True,
+        "menu_xmlids": ["smart_construction_core.menu_sc_root"],
+        "role_home_menu_xmlids": ["smart_construction_core.menu_sc_workspace_home"],
+        "contextual_menu_xmlids": [],
+        "admin_menu_xmlids": [],
+        "denied_menu_xmlids": [],
+        "menu_blocklist_xmlids": [],
+        "action_blocklist_xmlids": [],
+        "model_blocklist": [],
+        "model_prefix_blocklist": [],
+        "group_key_blocklist": [],
+    },
+    "office_admin": {
+        "label": "行政管理员",
+        "landing_scene_candidates": ["workspace.home"],
+        "discover_installed_capabilities": True,
+        "menu_xmlids": ["smart_construction_core.menu_sc_root"],
+        "role_home_menu_xmlids": ["smart_construction_core.menu_sc_workspace_home"],
+        "contextual_menu_xmlids": [],
+        "admin_menu_xmlids": [],
+        "denied_menu_xmlids": [],
+        "menu_blocklist_xmlids": [],
+        "action_blocklist_xmlids": [],
+        "model_blocklist": [],
+        "model_prefix_blocklist": [],
+        "group_key_blocklist": [],
+    },
     "finance_user": {
         "label": "财务经办",
         "landing_scene_candidates": ["workspace.home", "finance.payment_requests", "projects.list"],
@@ -830,6 +860,9 @@ ROLE_SURFACE_OVERRIDES = {
 }
 
 ROLE_GROUPS_EXPLICIT = {
+    "restricted": {
+        "smart_construction_core.group_sc_role_general_user",
+    },
     "accounting": {
         "smart_construction_core.group_sc_role_accounting_read",
         "smart_construction_core.group_sc_role_accounting_user",
@@ -883,6 +916,12 @@ ROLE_GROUPS_EXPLICIT = {
     },
     "settlement_manager": {
         "smart_construction_core.group_sc_role_settlement_manager",
+    },
+    "safety_quality_manager": {
+        "smart_construction_core.group_sc_role_safety_quality_manager",
+    },
+    "office_admin": {
+        "smart_construction_core.group_sc_role_office_admin",
     },
     "finance_user": {
         "smart_construction_core.group_sc_role_finance_user",
@@ -941,7 +980,9 @@ ROLE_PRECEDENCE = (
     "material_manager",
     "settlement_user",
     "cost",
+    "safety_quality_manager",
     "settlement_manager",
+    "office_admin",
     "accounting",
     "project_member",
     "partner_manager",

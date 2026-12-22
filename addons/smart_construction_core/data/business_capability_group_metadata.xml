@@ -331,6 +331,14 @@
             <field name="sc_business_capability_surface">供应链与资源中心</field>
             <field name="sc_business_capability_sequence">150</field>
         </record>
+        <record id="group_sc_cap_office_admin" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">office.manage</field>
+            <field name="sc_business_capability_label">办理行政文档、制度与薪酬</field>
+            <field name="sc_business_capability_description">维护证照、制度文件、工资薪酬等行政业务单据</field>
+            <field name="sc_business_capability_surface">行政中心</field>
+            <field name="sc_business_capability_sequence">155</field>
+        </record>
         <record id="group_sc_cap_business_initiator" model="res.groups">
             <field name="sc_business_capability_selectable" eval="True"/>
             <field name="sc_business_capability_code">business.initiate</field>

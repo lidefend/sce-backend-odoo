@@ -3023,6 +3023,12 @@
             <field name="domain_force">[('requester_id', '=', user.id)]</field>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_initiator'))]"/>
         </record>
+        <record id="rule_sc_office_admin_hr_payroll_document" model="ir.rule">
+            <field name="name">SC Administration - ordinary payroll facts</field>
+            <field name="model_id" ref="model_sc_hr_payroll_document"/>
+            <field name="domain_force">[('fact_type', 'in', ['salary_registration', 'subsidy', 'bonus']), '|', ('fact_type', '!=', 'salary_registration'), ('project_id', '=', False)]</field>
+            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_office_admin'))]"/>
+        </record>
         <record id="rule_sc_project_user_hr_payroll_document" model="ir.rule">
             <field name="name">SC Project User - project payroll own or project member</field>
             <field name="model_id" ref="model_sc_hr_payroll_document"/>
@@ -3047,6 +3053,20 @@
             <field name="domain_force">[('fact_type', '=', 'policy_document')]</field>
             <field name="perm_unlink" eval="False"/>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_config_admin'))]"/>
+        </record>
+        <record id="rule_sc_office_admin_certificate_registration" model="ir.rule">
+            <field name="name">SC Administration - certificates</field>
+            <field name="model_id" ref="model_sc_document_admin_document"/>
+            <field name="domain_force">[('fact_type', '=', 'certificate_registration')]</field>
+            <field name="perm_unlink" eval="False"/>
+            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_office_admin'))]"/>
+        </record>
+        <record id="rule_sc_office_admin_policy_document" model="ir.rule">
+            <field name="name">SC Administration - policy documents</field>
+            <field name="model_id" ref="model_sc_document_admin_document"/>
+            <field name="domain_force">[('fact_type', '=', 'policy_document')]</field>
+            <field name="perm_unlink" eval="False"/>
+            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_office_admin'))]"/>
         </record>
         <record id="rule_sc_industry_config_social_fund" model="ir.rule">
             <field name="name">SC Industry Configuration - social insurance and provident fund</field>

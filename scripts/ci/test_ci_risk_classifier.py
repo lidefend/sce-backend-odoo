@@ -11,8 +11,10 @@ from types import SimpleNamespace
 
 try:
     from scripts.ci import ci_risk_classifier
+    from scripts.ci import candidate_publication_boundary
 except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import ci_risk_classifier
+    import candidate_publication_boundary
 
 
 native_view_label_scope = ci_risk_classifier.native_view_label_scope
@@ -22,6 +24,59 @@ classify = ci_risk_classifier.classify
 class CIRiskClassifierTests(unittest.TestCase):
     def lane(self, *paths: str, event: str = "pull_request", ref: str = "") -> str:
         return classify(paths, event_name=event, ref=ref).lane
+
+    def test_candidate_publication_requires_a_release_branch(self):
+        allowed = candidate_publication_boundary.assess_candidate_publication(
+            event_name="pull_request",
+            head_ref="release/v2.0.0-rc2",
+            candidate_requested=True,
+        )
+        self.assertTrue(allowed["allowed"])
+        for event_name, ref, head_ref in (
+            ("pull_request", "", "feature/ordinary-product-iteration"),
+            ("pull_request", "", "fix/ordinary-product-defect"),
+            ("workflow_dispatch", "refs/heads/feature/ordinary-product-iteration", ""),
+            ("schedule", "refs/heads/main", ""),
+        ):
+            with self.subTest(event=event_name, head_ref=head_ref, ref=ref):
+                with self.assertRaisesRegex(
+                    candidate_publication_boundary.CandidatePublicationBoundaryError,
+                    "limited to release/\\* branches",
+                ):
+                    candidate_publication_boundary.assess_candidate_publication(
+                        event_name=event_name,
+                        ref=ref,
+                        head_ref=head_ref,
+                        candidate_requested=True,
+                    )
+        dispatched = candidate_publication_boundary.assess_candidate_publication(
+            event_name="workflow_dispatch",
+            ref="refs/heads/release/v2.0.0-rc2",
+            candidate_requested=True,
+        )
+        self.assertTrue(dispatched["allowed"])
+
+    def test_candidate_publication_block_is_fail_closed_in_classification(self):
+        blocked = classify(
+            ["docs/ops/runbook.md"],
+            event_name="pull_request",
+            head_ref="feature/ordinary-product-iteration",
+            candidate_requested=True,
+        )
+        self.assertTrue(blocked.candidate_publication_blocked)
+        self.assertEqual(blocked.outputs()["ownership_blocked"], "true")
+        self.assertEqual(
+            blocked.outputs()["candidate_publication_blocked"],
+            "true",
+        )
+        allowed = classify(
+            ["docs/ops/runbook.md"],
+            event_name="pull_request",
+            head_ref="release/v2.0.0-rc2",
+            candidate_requested=True,
+        )
+        self.assertFalse(allowed.candidate_publication_blocked)
+        self.assertEqual(allowed.outputs()["ownership_blocked"], "false")
 
     def test_git_diff_includes_deletions_and_both_rename_owners(self):
         with patch.object(ci_risk_classifier.subprocess, 'run', return_value=SimpleNamespace(

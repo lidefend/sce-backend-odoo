@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate/check JSON transfer artifacts from the XML-owned P1 product facts.
+"""Generate/check JSON transfer artifacts from XML and policy-owned P1 facts.
 
 The write path is executed only by contract.product_menu.generate; the check
 path is executed by the read-only product menu guards.
@@ -10,9 +10,18 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.verify.role_surface_exposure_declaration_guard import (
+    DECLARATIONS_PATH as ROLE_SURFACE_EXPOSURE_DECLARATIONS,
+    generated_declarations as generated_role_surface_exposure_declarations,
+)
+
 MODULE = ROOT / "addons/smart_construction_core"
 BASELINE = ROOT / "scripts/verify/baselines/formal_business_product_menu_policy_v1.json"
 CHECKSUM = BASELINE.with_suffix(BASELINE.suffix + ".sha256")
@@ -53,6 +62,11 @@ def artifacts(source=None) -> dict[Path, str]:
     generated_source = json.dumps(raw_source, ensure_ascii=False, indent=2) + "\n"
     digest = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
     lock = f"{digest}  {BASELINE.name}\n"
+    role_surface = json.dumps(
+        generated_role_surface_exposure_declarations(),
+        ensure_ascii=False,
+        indent=2,
+    ) + "\n"
     return {
         GENERATED_SOURCE_PATH: generated_source,
         PRODUCT_CONTRACT: json.dumps(contract, ensure_ascii=False, indent=2) + "\n",
@@ -61,6 +75,7 @@ def artifacts(source=None) -> dict[Path, str]:
         RUNTIME_PRIMARY_CENTER_BASELINE: PRIMARY_CENTER_BASELINE.read_text(
             encoding="utf-8"
         ),
+        ROLE_SURFACE_EXPOSURE_DECLARATIONS: role_surface,
     }
 
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import json
 import shutil
 import tempfile
 import unittest
@@ -41,6 +42,10 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
             guard.POLICY_MAPS, "construction_core_policy_maps_precedence_test"
         )
         precedence = module.ROLE_PRECEDENCE
+        self.assertEqual(
+            guard.expected_role_precedence(),
+            precedence,
+        )
         self.assertEqual([], guard.role_precedence_errors(precedence))
         missing_manager = tuple(role for role in precedence if role != "purchase_manager")
         self.assertEqual(
@@ -52,6 +57,20 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
         self.assertEqual(
             ["policy maps must preserve role precedence"],
             guard.role_precedence_errors(reordered),
+        )
+
+    def test_role_precedence_is_projected_from_formal_catalog(self):
+        payload = json.loads(
+            guard.FORMAL_ROLE_CATALOG.read_text(encoding="utf-8")
+        )
+        for row in payload["role_catalog"]["default_roles"]:
+            if row["role_code"] == "system_admin":
+                row["precedence"] = 1000
+        catalog = self.root / "formal-role-catalog.json"
+        catalog.write_text(json.dumps(payload), encoding="utf-8")
+        self.assertEqual(
+            "system_admin",
+            guard.expected_role_precedence(catalog)[-1],
         )
 
     def test_finance_payment_entry_uses_active_native_menu(self):

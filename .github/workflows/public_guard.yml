@@ -28,6 +28,7 @@ jobs:
     env:
       CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+      CANDIDATE_REQUESTED: ${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') }}
     steps:
       - name: Checkout untrusted source without persisted credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -52,7 +53,14 @@ jobs:
             --event "${GITHUB_EVENT_NAME}" \
             --head-ref "${{ github.event.pull_request.head.ref || '' }}" \
             --ref "${GITHUB_REF}" \
+            --candidate-requested "${CANDIDATE_REQUESTED}" \
             --github-output "${GITHUB_OUTPUT}"
+
+      - name: Enforce explicit candidate publication boundary
+        if: steps.risk.outputs.candidate_publication_blocked == 'true'
+        run: |
+          echo "CANDIDATE_PUBLICATION_RELEASE_BRANCH_REQUIRED" >&2
+          exit 1
 
   public_guard:
     name: public_guard
@@ -78,6 +86,7 @@ jobs:
           scripts/verify/test_repository_clean_history_guard.py
           scripts/verify/github_actions_security_guard.py
           scripts/verify/test_github_actions_security_guard.py
+          scripts/ci/candidate_publication_boundary.py
           scripts/ci/ci_risk_classifier.py
           scripts/ci/test_ci_risk_classifier.py
           scripts/ci/test_ci_risk_workflow_contract.py

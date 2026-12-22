@@ -26,6 +26,14 @@
             ])]"/>
         </record>
 
+        <record id="group_sc_cap_office_admin" model="res.groups">
+            <field name="name">SC 能力 - 行政文档与薪酬办理</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_internal_user')
+            ])]"/>
+        </record>
+
         <!-- Login identity only: no P1 model ACLs or data-operator grants. -->
         <record id="group_sc_cap_internal_identity" model="res.groups">
             <field name="name">SC 能力 - 内部登录身份</field>

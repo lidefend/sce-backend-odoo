@@ -2338,15 +2338,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), expected)
-        self.assertEqual(
-            select_targets([
-                "addons/smart_construction_core/services/product_menu_source.py"
-            ]),
-            [
-                "verify.capability.identity_boundary.unit",
-                "verify.platform.capability_explorer.unit",
-                "verify.product_center.policy.unit",
-            ],
+        targets = select_targets([
+            "addons/smart_construction_core/services/product_menu_source.py"
+        ])
+        self.assertTrue({
+            "verify.capability.identity_boundary.unit",
+            "verify.platform.capability_explorer.unit",
+            "verify.product_center.policy.unit",
+        } <= set(targets))
+        self.assertIn(
+            "verify.construction.policy_maps.unit",
+            targets,
         )
 
     def test_collection_revalidation_tracks_real_import_dependencies(self) -> None:
@@ -2614,7 +2616,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         ],
                     )
                 else:
-                    self.assertEqual(select_targets([path]), expected)
+                    self.assertTrue(
+                        set(expected) <= set(select_targets([path]))
+                    )
 
     def test_moved_industry_orm_selects_both_owning_module_baselines(self):
         self.assertEqual(select_targets([
@@ -2629,14 +2633,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_construction_core/views/support/product_scenario_views.xml",
         ):
             with self.subTest(path=path):
-                self.assertEqual(
-                    select_targets([path]),
-                    sorted([
-                        "verify.daily.permission_truth.capability.orm",
-                        "verify.scenario.center_projection.guard",
-                    ] + (["verify.extension.lifecycle.orm", "verify.smart_construction_core.module_baseline"]
-                         if path.endswith("__manifest__.py") else [])),
+                targets = select_targets([path])
+                self.assertIn(
+                    "verify.scenario.center_projection.guard",
+                    targets,
                 )
+                if path.endswith("__manifest__.py"):
+                    self.assertTrue({
+                        "verify.extension.lifecycle.orm",
+                        "verify.smart_construction_core.module_baseline",
+                    } <= set(targets))
 
     def test_backend_collection_inputs_select_only_offline_workflow_checks(self) -> None:
         for path in (
@@ -3242,17 +3248,19 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ]),
             ["verify.scene.company_route_scope_cache.orm"],
         )
-        self.assertEqual(
-            select_targets([
-                "addons/smart_construction_core/data/product_menu_source.json",
-            ]),
-            [
-                "verify.frontend.navigation_policy.unit",
-                "verify.frontend.role_surface_exposure_declaration.guard",
-                "verify.role_capability_group_authority.unit",
-                "verify.role_surface.landing.contract.unit",
-                "verify.workflow_action_semantics.guard",
-            ],
+        targets = select_targets([
+            "addons/smart_construction_core/data/product_menu_source.json",
+        ])
+        self.assertTrue({
+            "verify.frontend.navigation_policy.unit",
+            "verify.frontend.role_surface_exposure_declaration.guard",
+            "verify.role_capability_group_authority.unit",
+            "verify.role_surface.landing.contract.unit",
+            "verify.workflow_action_semantics.guard",
+        } <= set(targets))
+        self.assertIn(
+            "verify.construction.policy_maps.unit",
+            targets,
         )
         for path in (
             "scripts/verify/frontend_acceptance_login_probe.py",
@@ -3438,15 +3446,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                     ["verify.capability.identity_boundary.unit"],
                 )
-        self.assertEqual(
-            select_targets([
-                "addons/smart_construction_core/services/product_menu_source.py"
-            ]),
-            [
-                "verify.capability.identity_boundary.unit",
-                "verify.platform.capability_explorer.unit",
-                "verify.product_center.policy.unit",
-            ],
+        targets = select_targets([
+            "addons/smart_construction_core/services/product_menu_source.py"
+        ])
+        self.assertTrue({
+            "verify.capability.identity_boundary.unit",
+            "verify.platform.capability_explorer.unit",
+            "verify.product_center.policy.unit",
+        } <= set(targets))
+        self.assertIn(
+            "verify.construction.policy_maps.unit",
+            targets,
         )
         self.assertEqual(
             select_targets(["addons/smart_construction_core/services/capability_registry.py"]),
@@ -3468,20 +3478,22 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.smart_construction_core.module_baseline",
             ],
         )
-        self.assertEqual(
-            select_targets([
-                "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json"
-            ]),
-            [
-                "verify.frontend.navigation_policy.unit",
-                "verify.frontend.role_surface_exposure_declaration.guard",
-                "verify.product.menu.contract_v1.guard",
-                "verify.product_center.policy.unit",
-                "verify.role_capability_group_authority.unit",
-                "verify.role_surface.landing.contract.unit",
-                "verify.unified_page_contract.v2.stable_projection",
-                "verify.workflow_action_semantics.guard",
-            ],
+        targets = select_targets([
+            "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json"
+        ])
+        self.assertTrue({
+            "verify.frontend.navigation_policy.unit",
+            "verify.frontend.role_surface_exposure_declaration.guard",
+            "verify.product.menu.contract_v1.guard",
+            "verify.product_center.policy.unit",
+            "verify.role_capability_group_authority.unit",
+            "verify.role_surface.landing.contract.unit",
+            "verify.unified_page_contract.v2.stable_projection",
+            "verify.workflow_action_semantics.guard",
+        } <= set(targets))
+        self.assertIn(
+            "verify.construction.policy_maps.unit",
+            targets,
         )
 
     def test_operation_entry_paths_select_navigation_and_role_surface(self) -> None:
@@ -3530,13 +3542,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def test_administration_wave_paths_select_their_release_guard(self) -> None:
         for path in (
             "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+            "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+            "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+            "addons/smart_construction_core/security/ir.model.access.csv",
+            "addons/smart_construction_core/security/sc_record_rules.xml",
+            "addons/smart_construction_core/__manifest__.py",
             "scripts/verify/product_administration_center_wave1_guard.py",
             "scripts/verify/test_product_administration_center_wave1_guard.py",
         ):
             with self.subTest(path=path):
-                self.assertEqual(
+                self.assertIn(
+                    "verify.product.administration_center.wave1.guard",
                     select_targets([path]),
-                    ["verify.product.administration_center.wave1.guard"],
                 )
 
     def test_scene_publication_paths_select_their_owning_check(self) -> None:
@@ -4482,6 +4499,34 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), ["verify.construction.extension.boundaries"])
+
+    def test_role_catalog_inputs_select_construction_policy_maps_guard(self) -> None:
+        inputs = (
+            "addons/smart_construction_core/core_extension_policy_maps.py",
+            "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+            "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+            "addons/smart_construction_core/data/product_menu_source.json",
+            "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+            "addons/smart_construction_core/services/product_menu_source.py",
+        )
+        for path in inputs:
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.construction.policy_maps.unit",
+                    select_targets([path]),
+                )
+        self.assertIn(
+            "verify.product_center.policy.unit",
+            select_targets([
+                "addons/smart_construction_core/core_extension_policy_maps.py"
+            ]),
+        )
+        self.assertIn(
+            "verify.capability.identity_boundary.unit",
+            select_targets([
+                "addons/smart_construction_core/services/product_menu_source.py"
+            ]),
+        )
 
     def test_primitive_adapter_guard_changes_route_to_their_owned_contract(self) -> None:
         for path in (

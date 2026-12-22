@@ -1998,6 +1998,8 @@ daily.runtime.frontend.hotfix: guard.prod.forbid verify.daily.runtime.release_or
 mirror.main.gitee: guard.prod.forbid
 	@bash scripts/ops/mirror_main_gitee.sh
 
+# Explicit candidate publication qualification belongs to formal release/* PRs.
+# Ordinary product iterations stop at their affected local/PR checks.
 candidate.required_checks.dispatch: guard.prod.forbid
 	@bash -c '\
 	set -euo pipefail; \
@@ -2009,10 +2011,15 @@ candidate.required_checks.dispatch: guard.prod.forbid
 	[ "$$(git rev-parse HEAD)" = "$$expected" ] || { echo "[candidate.required_checks.dispatch] BLOCKED local_sha_mismatch"; exit 2; }; \
 	remote_sha="$$(git ls-remote origin "refs/heads/$$branch" | awk "{print \$$1}")"; \
 	[ "$$remote_sha" = "$$expected" ] || { echo "[candidate.required_checks.dispatch] BLOCKED remote_sha_mismatch"; exit 2; }; \
-	read -r pr_number live_head base_sha < <(gh pr list --head "$$branch" --state open --json number,headRefOid,baseRefOid --jq "if length == 1 then .[0] | [.number, .headRefOid, .baseRefOid] | @tsv else empty end"); \
+	read -r pr_number live_head base_sha head_ref < <(gh pr list --head "$$branch" --state open --json number,headRefOid,baseRefOid,headRefName --jq "if length == 1 then .[0] | [.number, .headRefOid, .baseRefOid, .headRefName] | @tsv else empty end"); \
 	[ -n "$$pr_number" ] || { echo "[candidate.required_checks.dispatch] BLOCKED exactly_one_open_pr_required"; exit 2; }; \
 	[ "$$live_head" = "$$expected" ] || { echo "[candidate.required_checks.dispatch] BLOCKED pr_head_mismatch"; exit 2; }; \
 	[[ "$$base_sha" =~ ^[0-9a-f]{40}$$ ]] || { echo "[candidate.required_checks.dispatch] BLOCKED invalid_pr_base"; exit 2; }; \
+	python3 scripts/ci/candidate_publication_boundary.py \
+	  --event pull_request \
+	  --ref "refs/pull/$${pr_number}/merge" \
+	  --head-ref "$$head_ref" \
+	  --candidate-requested true; \
 	gh label create ci:candidate --color 1d76db --description "Run exact-head candidate publication qualification" --force >/dev/null; \
 	if gh pr view "$$pr_number" --json labels --jq ".labels[].name" | grep -Fxq ci:candidate; then \
 	  gh pr edit "$$pr_number" --remove-label ci:candidate >/dev/null; \

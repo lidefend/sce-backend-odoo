@@ -1614,6 +1614,34 @@
           ]
         },
         {
+          "role_code": "safety_quality_manager",
+          "label": "安全质量管理员",
+          "precedence": 82,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "办理项目现场的安全与质量检查、整改和审批。",
+          "prohibited_responsibilities": [
+            "不办理合同、采购、物资、成本、结算、资金支付、会计核算或税务申报",
+            "不维护企业业务角色、人员权限、审批规则或系统参数"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "project.view",
+            "quality.approve",
+            "quality.inspect",
+            "quality.rectify",
+            "safety.approve",
+            "safety.inspect",
+            "safety.rectify"
+          ],
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_safety_quality_manager"
+          ]
+        },
+        {
           "role_code": "settlement_manager",
           "label": "结算主管",
           "precedence": 83,
@@ -1644,6 +1672,29 @@
           "exclusive_surface": false,
           "group_xmlids": [
             "smart_construction_core.group_sc_role_settlement_manager"
+          ]
+        },
+        {
+          "role_code": "office_admin",
+          "label": "行政管理员",
+          "precedence": 84,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "办理企业证照、制度文件、工资薪酬等行政业务单据。",
+          "prohibited_responsibilities": [
+            "不管理企业业务角色、人员权限、审批规则或系统参数",
+            "不办理项目履约、合同、采购、物资、成本、结算、财务、会计或税务业务"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "office.manage",
+            "project.view"
+          ],
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_office_admin"
           ]
         },
         {
@@ -1906,6 +1957,17 @@
                 "workspace.home",
                 "projects.list"
               ]
+            },
+            "office_admin": {
+              "landing_scene_candidates": [
+                "workspace.home"
+              ]
+            },
+            "safety_quality_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
             }
           }
         },
@@ -2086,6 +2148,17 @@
               ]
             },
             "purchase_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
+            },
+            "office_admin": {
+              "landing_scene_candidates": [
+                "workspace.home"
+              ]
+            },
+            "safety_quality_manager": {
               "landing_scene_candidates": [
                 "workspace.home",
                 "projects.list"

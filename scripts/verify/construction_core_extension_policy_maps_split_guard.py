@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import ast
+import json
 from xml.etree import ElementTree as ET
 from pathlib import Path
 
@@ -15,6 +16,10 @@ import line_budgets  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 CORE_EXTENSION = ROOT / "addons/smart_construction_core/core_extension.py"
 POLICY_MAPS = ROOT / "addons/smart_construction_core/core_extension_policy_maps.py"
+FORMAL_ROLE_CATALOG = (
+    ROOT
+    / "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json"
+)
 CI = ROOT / "make/ci.mk"
 
 
@@ -109,32 +114,65 @@ def finance_payment_entry_errors(role_surface_overrides: dict) -> list[str]:
     return errors
 
 
-def role_precedence_errors(role_precedence: tuple[str, ...]) -> list[str]:
-    expected = (
-        "system_admin",
-        "experience",
-        "business_config_admin",
-        "business_full",
-        "executive",
-        "owner",
-        "pm",
-        "operation_user",
-        "operation_manager",
-        "finance",
-        "finance_user",
-        "contract_manager",
-        "purchase_user",
-        "purchase_manager",
-        "material_user",
-        "material_manager",
-        "settlement_user",
-        "cost",
-        "settlement_manager",
-        "accounting",
-        "project_member",
-        "partner_manager",
+def expected_role_precedence(
+    catalog_path: Path = FORMAL_ROLE_CATALOG,
+) -> tuple[str, ...]:
+    """Project the locked role order from the formal catalog precedence."""
+    payload = json.loads(catalog_path.read_text(encoding="utf-8"))
+    catalog = payload.get("role_catalog") if isinstance(payload, dict) else None
+    rows = catalog.get("default_roles") if isinstance(catalog, dict) else None
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("formal role catalog has no default roles")
+    capability_values = (
+        catalog.get("capability_role_codes") or []
+        if isinstance(catalog, dict)
+        else []
     )
-    return [] if role_precedence == expected else ["policy maps must preserve role precedence"]
+    if not isinstance(capability_values, list) or any(
+        not isinstance(value, str) or not value.strip()
+        for value in capability_values
+    ):
+        raise ValueError("formal role catalog capability roles are invalid")
+    capability_roles = {value.strip() for value in capability_values}
+    declarations: list[tuple[int, str]] = []
+    seen: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("formal role catalog row is invalid")
+        role_code = row.get("role_code")
+        precedence = row.get("precedence")
+        if not isinstance(role_code, str) or not role_code.strip():
+            raise ValueError("formal role catalog role code is invalid")
+        if isinstance(precedence, bool) or not isinstance(precedence, int):
+            raise ValueError("formal role catalog precedence is invalid")
+        normalized = role_code.strip()
+        if normalized in seen:
+            raise ValueError(f"formal role catalog repeats role {normalized}")
+        seen.add(normalized)
+        declarations.append((precedence, normalized))
+    precedence = tuple(
+        role_code
+        for _value, role_code in sorted(declarations)
+        if role_code not in capability_roles
+    )
+    if not precedence:
+        raise ValueError("formal role catalog has no business identities")
+    return precedence
+
+
+def role_precedence_errors(
+    role_precedence: tuple[str, ...],
+    catalog_path: Path = FORMAL_ROLE_CATALOG,
+) -> list[str]:
+    try:
+        expected = expected_role_precedence(catalog_path)
+    except (OSError, TypeError, ValueError):
+        return ["formal role catalog must declare role precedence"]
+    return (
+        []
+        if tuple(role_precedence) == expected
+        else ["policy maps must preserve role precedence"]
+    )
 
 
 def main() -> int:

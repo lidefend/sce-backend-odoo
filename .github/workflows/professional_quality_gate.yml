@@ -27,6 +27,7 @@ jobs:
     env:
       CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+      CANDIDATE_REQUESTED: ${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'ci:candidate') || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main') }}
     outputs:
       backend_impact_required: ${{ steps.risk.outputs.contract_only_scope != '' && 'false' || steps.backend_impact.outputs.required }}
       lane: ${{ steps.risk.outputs.lane }}
@@ -109,13 +110,19 @@ jobs:
             --event "${GITHUB_EVENT_NAME}" \
             --head-ref "${{ github.event.pull_request.head.ref || '' }}" \
             --ref "${GITHUB_REF}" \
+            --candidate-requested "${CANDIDATE_REQUESTED}" \
             --github-output "${GITHUB_OUTPUT}"
 
       - name: Block unmapped product responsibility
         env:
           OWNERSHIP_BLOCKED: ${{ steps.risk.outputs.ownership_blocked }}
+          CANDIDATE_PUBLICATION_BLOCKED: ${{ steps.risk.outputs.candidate_publication_blocked }}
         run: |
           set -euo pipefail
+          if [ "${CANDIDATE_PUBLICATION_BLOCKED:-false}" = true ]; then
+            echo "CANDIDATE_PUBLICATION_RELEASE_BRANCH_REQUIRED" >&2
+            exit 1
+          fi
           if [ "${OWNERSHIP_BLOCKED:-false}" = true ]; then
             echo "OWNED_VALIDATION_RESPONSIBILITY_BLOCKED" >&2
             exit 1
