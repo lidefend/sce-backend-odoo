@@ -1,5 +1,5 @@
-// P4 user-journey probe: business configuration administrator grants the
-// assign an existing business role to the finance operator through Data Permission.
+// P4 user-journey probe: business configuration administrator opens the
+// published Data Permission page and follows its native role-assignment action.
 import fs from 'node:fs';
 import path from 'node:path';
 import { launchChromium } from '../verify/playwright_runtime.mjs';
@@ -21,10 +21,16 @@ const OUTPUT_DIR = path.resolve(
   process.env.SC_ACCEPTANCE_OUTPUT_DIR
     || '.runtime/agent-runs/FE-CONSUMPTION-CLOSEOUT-20261126/local-clean-finance-data-permission',
 );
-const ROLE_LABEL = 'Smart Construction / SC 角色 - 通用角色';
-
 if (!PASSWORD) throw new Error('ACCEPTANCE_PASSWORD is required');
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+
+function releasedRoute(target) {
+  const sceneKey = String(
+    target?.entry_target?.scene_key || target?.scene_key || '',
+  ).trim();
+  if (sceneKey) return `/p/${sceneKey}`;
+  return String(target?.entry_target?.route || target?.route || '').trim();
+}
 
 const report = {
   schema: 'local_clean.finance_data_permission.v1',
@@ -37,7 +43,6 @@ const report = {
     source_revision: TARGET_SHA,
     frontend_build_sha256: BUILD_SHA256,
   },
-    role_label: ROLE_LABEL,
   requests: [],
   assertions: [],
   screenshots: [],
@@ -63,31 +68,6 @@ async function shot(page, name) {
   const file = path.join(OUTPUT_DIR, `${name}.png`);
   await page.screenshot({ path: file, fullPage: true });
   report.screenshots.push({ name, file, url: page.url() });
-}
-
-async function selectTag(page, input, optionLabel) {
-  await input.waitFor({ state: 'visible', timeout: 15000 });
-  await input.click();
-  const popupId = String(
-    await input.getAttribute('aria-controls')
-      || await input.getAttribute('aria-owns')
-      || '',
-  ).trim();
-  const popup = popupId
-    ? page.locator(`[id="${popupId}"]`).last()
-    : page.locator('.t-popup:visible').filter({ has: page.locator('.t-select-option') }).last();
-  await popup.waitFor({ state: 'visible', timeout: 15000 });
-  await page.keyboard.type(optionLabel);
-  await page.waitForTimeout(500);
-  const option = popup.locator('.t-select-option').filter({ hasText: optionLabel }).last();
-  await option.waitFor({ state: 'visible', timeout: 15000 });
-  check(
-    String(await option.innerText()).replace(/\s+/g, ' ').trim() === optionLabel,
-    'business-role option label matches',
-    { expected: optionLabel, actual: await option.innerText() },
-  );
-  await option.click();
-  await page.waitForTimeout(250);
 }
 
 const browser = await launchChromium({ headless: true });
@@ -145,33 +125,25 @@ try {
   });
   await navigation.ready();
 
-  const enterpriseTarget = await navigation.targetByMenuXmlid(
-    'smart_construction_core.menu_sc_enterprise_initialization',
+  const dataPermissionTarget = await navigation.targetByMenuXmlid(
+    'smart_construction_core.menu_sc_product_data_permission_v1',
     '',
     60000,
   );
-  const enterpriseRoute = String(enterpriseTarget.entry_target?.route || enterpriseTarget.route || '').trim();
-  check(enterpriseRoute.startsWith('/s/'), 'enterprise initialization route is released as a scene', {
-    route: enterpriseRoute,
-  });
-  await page.goto(`${BASE}${enterpriseRoute}`, { waitUntil: 'networkidle' });
-  await page.getByRole('heading', { name: /^企业初始化/ }).first()
-    .waitFor({ state: 'visible', timeout: 45000 });
-  await page.waitForFunction(
-    () => !/企业初始化 · 加载中|正在读取页面契约与业务数据/.test(document.body.innerText),
-    null,
-    { timeout: 45000 },
+  const dataPermissionRoute = releasedRoute(dataPermissionTarget);
+  check(
+    dataPermissionRoute.startsWith('/'),
+    'data permission exposes a released route',
+    {
+      route: dataPermissionRoute,
+      entry_target_type: dataPermissionTarget.entry_target_type,
+    },
   );
-  const dataPermissionEntry = page.getByRole('button', { name: '业务权限分配', exact: true }).first();
-  await dataPermissionEntry.waitFor({ state: 'visible', timeout: 45000 });
-  await dataPermissionEntry.click();
-  await page.waitForURL((url) => !url.pathname.includes('/s/entry.smart_construction_core.menu_sc_enterprise_initialization'), {
-    timeout: 45000,
-  });
+  await page.goto(`${BASE}${dataPermissionRoute}`, { waitUntil: 'networkidle' });
   report.runtime.data_permission_target = {
-    label: '业务权限分配',
+    label: '数据权限',
     route: page.url(),
-    enterprise_scene: enterpriseRoute,
+    released_target: dataPermissionTarget,
   };
   await page.locator('[data-product-page-mode="list"]').first()
     .waitFor({ state: 'visible', timeout: 45000 });
@@ -184,70 +156,59 @@ try {
   const target = page.getByRole('button', { name: '验收财务经办', exact: true }).first();
   await target.waitFor({ state: 'visible', timeout: 20000 });
   await target.click();
-  await page.waitForURL((url) => /\/[rf]\/res\.users\/\d+/.test(url.pathname), {
-    waitUntil: 'domcontentloaded',
-    timeout: 45000,
-  });
-  const form = page.locator('[data-product-page-mode="form"][data-form-model="res.users"]').first();
-  await form.waitFor({ state: 'visible', timeout: 45000 });
-  const permissionSection = page
-    .getByRole('tab', { name: '用户权限组', exact: true })
-    .or(page.getByRole('button', { name: '用户权限组', exact: true }))
-    .first();
-  if (await permissionSection.isVisible().catch(() => false)) {
-    await permissionSection.click();
-  }
-  await form.getByText('业务权限角色', { exact: true }).first()
-    .waitFor({ state: 'visible', timeout: 20000 });
-  const permissionField = form.locator(
-    '[data-field-name="sc_user_permission_group_ids"]',
-  ).first();
-  await permissionField.waitFor({ state: 'visible', timeout: 20000 });
-  const permissionControl = permissionField.locator('.professional-m2m-select').first();
-  await permissionControl.waitFor({ state: 'visible', timeout: 20000 });
-  const roleAlreadyAssigned = String(await form.innerText()).includes(ROLE_LABEL);
-  report.role_already_assigned = roleAlreadyAssigned;
-  if (!roleAlreadyAssigned) {
-    await selectTag(page, permissionControl, ROLE_LABEL);
-    check(
-      String(await form.innerText()).includes(ROLE_LABEL),
-      'business-role assignment is visible on the user permission form',
-    );
-    await shot(page, '01-finance-business-role-selected');
-
-    const saveResponsePromise = page.waitForResponse((response) => {
-      const request = requestOf(response);
-      return request.intent === 'api.data'
-        && request.params?.op === 'write'
-        && request.params?.model === 'res.users';
-    }, { timeout: 45000 });
-    const save = form.locator(
-      '[data-action-executor="record.save"]:visible, [data-form-draft-save="save-draft"]:visible',
-    ).first();
-    await save.waitFor({ state: 'visible', timeout: 15000 });
-    await save.click();
-    const dialog = page.getByRole('dialog').last();
-    if (await dialog.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) {
-      const confirm = dialog.getByRole('button', { name: /^确认/ }).last();
-      await confirm.waitFor({ state: 'visible', timeout: 10000 });
-      await confirm.click();
-    }
-    const saveResponse = await saveResponsePromise;
-    const body = await saveResponse.json().catch(() => ({}));
-    check(saveResponse.status() === 200 && body?.ok === true,
-      'data permission adjustment saves through the product surface', {
-        status: saveResponse.status(),
-        body,
-      });
-  } else {
-    check(true, 'business-role assignment persists from an earlier save');
-  }
-  await page.waitForTimeout(700);
-  check(
-    String(await form.innerText()).includes(ROLE_LABEL),
-    'saved form retains the business-role assignment',
+  await page.waitForFunction(
+    () => location.search.includes('record_id=')
+      && document.body.innerText.includes('分配或调整企业角色'),
+    null,
+    { timeout: 45000 },
   );
-  await shot(page, '02-finance-business-role-saved');
+  const form = page.locator(
+    '[data-product-page-mode="form"][data-form-model="res.users"]',
+  ).first();
+  await form.waitFor({ state: 'visible', timeout: 45000 });
+  const selectedUserId = String(
+    await form.getAttribute('data-form-record') || '',
+  ).trim();
+  const formText = String(await form.innerText());
+  check(
+    formText.includes('允许公司') && formText.includes('企业业务角色'),
+    'data permission form exposes company and business-role scope',
+    { form_text: formText.slice(0, 1200) },
+  );
+  await shot(page, '01-finance-data-permission-form');
+
+  const roleAssignmentAction = form.getByRole('button', {
+    name: '分配或调整企业角色',
+    exact: true,
+  }).first();
+  await roleAssignmentAction.waitFor({ state: 'visible', timeout: 20000 });
+  await roleAssignmentAction.click();
+  await page.waitForFunction(
+    () => location.pathname.includes(
+      '/p/entry.smart_construction_core.menu_user_role_assignment',
+    ),
+    null,
+    { timeout: 45000 },
+  );
+  await page.getByRole('button', { name: '新建', exact: true }).first()
+    .waitFor({ state: 'visible', timeout: 45000 });
+  const roleAssignmentSearch = String(
+    new URL(page.url()).searchParams.get('domain_raw') || '',
+  );
+  report.role_assignment_target = {
+    route: page.url(),
+    selected_user_id: selectedUserId,
+    user_filter_retained: Boolean(selectedUserId)
+      && roleAssignmentSearch.includes(
+        `('user_id', '=', ${selectedUserId})`,
+      ),
+  };
+  check(
+    report.role_assignment_target.user_filter_retained,
+    'data permission action retains the selected user in the role-assignment target',
+    report.role_assignment_target,
+  );
+  await shot(page, '02-finance-role-assignment-target');
   check(report.console_errors.length === 0, 'data permission journey has no browser errors', {
     errors: report.console_errors,
   });

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PRODUCT-ACCEPTANCE-PROBES-20261222",
+    "title": "Bind finance acceptance probes to published product routes",
+    "status": "active",
+    "kind": "governed_delivery",
+    "baseline_sha": "7f879c3a5546d10b7b5f3a463775dbd89485702a",
+    "formal_product_layer": "P4",
+    "layer_target": "local clean finance browser acceptance probes",
+    "module": "scripts/dev",
+    "standard_vs_user_specific": "validation tooling",
+    "why_here": "The two probes are validation tools and must follow the routes and native approval form already published by the product instead of reconstructing retired UI locations.",
+    "why_not_elsewhere": "A probe defect must not cause changes to P0 platform or P1 construction contracts; the frontend must not add compatibility routes for obsolete tests.",
+    "blast_radius": [
+      "local clean finance data-permission browser probe",
+      "local clean finance approval-configuration browser probe"
+    ],
+    "scope": [
+      ".agent/active-runs.json",
+      ".agent/goals/PRODUCT-ACCEPTANCE-PROBES-20261222.yaml",
+      ".agent/runs/PRODUCT-ACCEPTANCE-PROBES-20261222/run.json",
+      "docs/ops/iterations/product_acceptance_probes_20261222.md",
+      "scripts/dev/local_clean_finance_approval_configure_probe.mjs",
+      "scripts/dev/local_clean_finance_data_permission_probe.mjs"
+    ],
+    "exclusions": [
+      "product routes, contracts, models, views, actions, ACLs or seed data",
+      "managed customer-opening environment deployment",
+      "frozen RC.2 candidate changes or deployment"
+    ],
+    "verification": [
+      "JavaScript syntax and repository incremental guards",
+      "the published enterprise-initialization entry reaches the data-permission journey",
+      "the published approval-policy entry reaches and persists through the native approval form"
+    ],
+    "rollback": "Revert the two validation-script changes; no product schema or source fact changes are involved."
+  }
+}

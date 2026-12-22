@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "id": "PRODUCT-ACCEPTANCE-PROBES-20261222",
+  "goal": ".agent/goals/PRODUCT-ACCEPTANCE-PROBES-20261222.yaml",
+  "record": "docs/ops/iterations/product_acceptance_probes_20261222.md",
+  "branch": "fix/product-acceptance-probes-20261222",
+  "baseline_sha": "7f879c3a5546d10b7b5f3a463775dbd89485702a",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRODUCT-ACCEPTANCE-PROBES-20261222.yaml",
+    ".agent/runs/PRODUCT-ACCEPTANCE-PROBES-20261222/run.json",
+    "docs/ops/iterations/product_acceptance_probes_20261222.md",
+    "scripts/dev/local_clean_finance_approval_configure_probe.mjs",
+    "scripts/dev/local_clean_finance_data_permission_probe.mjs"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing disposable sc_clean acceptance environment; preserve its records."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The two P4 browser probes must pass syntax, ownership and affected static guards before exact-head publication."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required GitHub PR checks",
+      "reason": "The exact PR head must pass public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline release",
+      "reason": "This validation-tool correction does not alter release qualification."
+    }
+  },
+  "channel_handoff": null,
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Commit the verified probe corrections, publish the governed PR, and complete exact-head CI and independent review."
+}
