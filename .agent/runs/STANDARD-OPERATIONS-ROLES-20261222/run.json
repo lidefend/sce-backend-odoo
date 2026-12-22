@@ -8,6 +8,7 @@
   "status": "blocked",
   "scope": [
     ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/goals/STANDARD-OPERATIONS-ROLES-20261222.yaml",
     ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json",
     ".github/workflows/frontend_release_gate.yml",
@@ -197,6 +198,10 @@
       "recovery": "Refreshed generated evidence with make ci.delivery.freeze.prepare and reran the affected local set.",
       "passed_evidence": ".runtime/frontend-dev-validation/executions/20261222T050850Z-506255-68007626/receipt.json"
     }
+  ],
+  "related_pitfalls": [
+    "PIT-005",
+    "PIT-161"
   ],
   "verification_limits": [
     "The controlled A09 role journey is excluded from this product iteration: the candidate changes no approval reviewer behavior and the owner ruling permits only the installed-fact to generated-contract closure as the product validation conclusion.",

@@ -68,7 +68,8 @@ certificate, policy-document and payroll entries.
   `make candidate.required_checks.dispatch`. A fail-closed publication
   boundary now restricts that Make entry and every candidate workflow to
   formal `release/*` branches; ordinary product iterations cannot enter
-  Release L3 or the full candidate matrix.
+  Release L3 or the full candidate matrix. The recurring failure mode is
+  registered as `PIT-161`.
 - The existing PR run and `ci:candidate` label are preserved. The corrected
   local head is not pushed while that run remains under review.
 

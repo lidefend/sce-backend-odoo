@@ -20,6 +20,7 @@
     ],
     "scope": [
       ".agent/active-runs.json",
+      ".agent/EXECUTION_PITFALLS.md",
       ".agent/goals/STANDARD-OPERATIONS-ROLES-20261222.yaml",
       ".agent/runs/STANDARD-OPERATIONS-ROLES-20261222/run.json",
       ".github/workflows/frontend_release_gate.yml",

@@ -1300,3 +1300,11 @@
 - 必须：使用共享折叠、单复选和按钮，原生选择器与矩阵的 HTML 语义落在设计系统适配器。
 - 验证：ci.generated_evidence.preflight 与 verify.frontend.primitive_adapter.unit 均通过，并按实际交互标签回读浏览器。
 - 来源：NATIVE-ANALYSIS-20261215 .runtime/native-analysis-inventory/hierarchy-generated-preflight-r3.log
+
+### PIT-161 — 普通产品迭代不得触发 ci:candidate 完整候选链
+
+- 现象：普通 feature PR 调用 candidate.required_checks.dispatch 后被加上 ci:candidate，普通四项检查被取消，并额外运行 Release L3 原生机制验证和完整前端候选矩阵。
+- 根因：Make 入口只校验 PR head 身份，没有按正式 release 节点约束候选发布用途；工作流把标签视为完整候选请求，普通产品迭代可被误升级为整版候选。
+- 必须：显式候选发布只允许 release/* 正式候选节点。Make dispatch 必须在任何标签写入前调用统一边界守卫，四类 PR 工作流必须消费同一分类结果并 fail-closed；普通产品迭代不得请求该路径，也不得通过删除现有标签规避失败。
+- 验证：verify.ci.workflow.contract 与风险分类负例覆盖 feature/fix 拒绝、release 允许以及标签写入前阻断；受影响本地计划只含唯一产品事实 ORM。
+- 来源：PR #1327 job 157361185209; make candidate.required_checks.dispatch; scripts/ci/candidate_publication_boundary.py
