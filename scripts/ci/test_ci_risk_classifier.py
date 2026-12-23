@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import json
 import unittest
 import subprocess
 import sys
@@ -87,9 +88,134 @@ class Users(models.Model):
             entry["member"] == "sc_runtime_source_login" for entry in report["candidates"]
         ))
 
-    def test_requires_matching_task_evidence_for_the_exact_candidate_digest(self):
-        import json
+    def test_real_invitation_changes_invalidate_existing_evidence(self):
+        root = ci_risk_classifier.ROOT
+        path = "addons/smart_construction_core/models/support/runtime_user_management.py"
+        base = "7b92bb64282547bd9d61e24fb0e80f47ec9ec310"
+        head = "496d155f760f3c29f77e8d2d1d79399a49fdfe33"
+        branch = "fix/historical-1329"
+        record = ".agent/runs/USERS/run.json"
+        original = self.review._blob(root, head, path)
+        blobs = {
+            ("base", path): self.review._blob(root, base, path),
+            ("head", path): original,
+            ("head", ".agent/active-runs.json"): json.dumps({"branches": {branch: record}}),
+        }
+        evidence = {
+            "decision": "Minimal extension", "upstream": "Odoo auth_signup",
+            "gap": "Native import skips invitations", "extension": "Queue invitations",
+            "verification": "Product fact closure",
+        }
+        with patch.object(self.review, "_git", return_value="base"), patch.object(
+            self.review, "_blob", side_effect=lambda _root, rev, file: blobs.get((rev, file), "")
+        ):
+            def review():
+                return self.review.assess(root, "base", "head", branch, [path])
 
+            initial = review()
+            evidence["candidate_digest"] = initial["candidate_digest"]
+            blobs[("head", record)] = json.dumps({"branch": branch, "native_reuse": evidence})
+            self.assertEqual(review()["status"], "ready_for_review")
+            for old, new in (
+                ("timedelta(days=1)", "timedelta(days=7)"),
+                ("force_send=False", "force_send=True"),
+                ('self.sudo().filtered("active")', "self.sudo()"),
+            ):
+                with self.subTest(change=new):
+                    self.assertIn(old, original)
+                    blobs[("head", path)] = original.replace(old, new)
+                    changed = review()
+                    self.assertEqual(changed["status"], "missing_evidence")
+                    self.assertNotEqual(changed["candidate_digest"], initial["candidate_digest"])
+            marker = "    def _sc_queue_import_invitations(self):"
+            self.assertIn(marker, original)
+            blobs[("head", path)] = original.replace(
+                marker, marker + '\n        """Document the native invitation flow."""\n        # Queue invitations.'
+            )
+            self.assertEqual(review()["status"], "ready_for_review")
+
+    def test_changed_existing_risk_and_field_compute_are_reviewed(self):
+        before = """
+class Users(models.Model):
+    _inherit = "res.users"
+    alias = fields.Char(compute="_compute_alias", store=False)
+
+    def _compute_alias(self):
+        for user in self:
+            user.alias = user.login
+
+    def _existing_risk(self):
+        self.sudo().check()
+        return False
+"""
+        for old, new, member, signal in (
+            ("store=False", "store=True", "alias", "field_alias"),
+            ("user.alias = user.login", "user.alias = user.login.upper()", "alias", "field_alias"),
+            ("return False", "return True", "_existing_risk", "privileged_execution"),
+        ):
+            with self.subTest(member=member, change=new):
+                candidates = list(self.review.candidates_for_path(
+                    self.path, before, before.replace(old, new),
+                ))
+                self.assertEqual([(row["member"], row["signal"]) for row in candidates], [(member, signal)])
+
+    def test_model_binding_order_env_aliases_and_uncertain_calls(self):
+        source = """
+class Users(models.Model):
+    _inherit = "res.users"
+
+    def _writes_before_rebinding(self, vals):
+        records = self.env["res.partner"]
+        records.write(vals)
+        records = self
+
+    def _through_env_alias(self, vals):
+        env = self.env
+        records = env["res.partner"]
+        records.write(vals)
+
+    def _native_write_after_rebinding(self, vals):
+        records = self.env["res.partner"]
+        records = self
+        records.write(vals)
+
+    def _chooses_superuser(self):
+        self.with_user(user=SUPERUSER_ID).check()
+
+    def _chooses_known_user(self):
+        self.with_user(user=27).check()
+
+    def _chooses_unknown_user(self, operator):
+        self.with_user(user=operator).check()
+
+    def _chooses_model_at_runtime(self, model_name, vals):
+        env = self.env
+        env[model_name].write(vals)
+
+    def _writes_related_recordset(self, vals):
+        self.partner_id.write(vals)
+
+    def _chooses_model_in_branch(self, use_partner, vals):
+        records = self
+        if use_partner:
+            records = self.env["res.partner"]
+        records.write(vals)
+"""
+        candidates = list(self.review.candidates_for_path(self.path, "", source))
+        self.assertCountEqual(
+            [(row["member"], row["signal"]) for row in candidates],
+            [
+                ("_writes_before_rebinding", "cross_model_write"),
+                ("_through_env_alias", "cross_model_write"),
+                ("_chooses_superuser", "privileged_execution"),
+                ("_chooses_unknown_user", "unresolved_privilege"),
+                ("_chooses_model_at_runtime", "unresolved_model_write"),
+                ("_chooses_model_in_branch", "unresolved_model_write"),
+                ("_writes_related_recordset", "unresolved_model_write"),
+            ],
+        )
+
+    def test_requires_matching_task_evidence_for_the_exact_candidate_digest(self):
         class_source = """class Users(models.Model):
     _inherit = "res.users"
     def create(self, vals):

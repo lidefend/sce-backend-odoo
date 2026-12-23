@@ -59,7 +59,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the independent governance PR, read its exact-head checks and prepare NATIVE-USER-01 in a separate worktree.",
+  "next_exact_step": "Publish R1 to PR #1333, verify all exact-head required CI and hold for independent review before resuming NATIVE-USER-01.",
   "id": "NATIVE-GOV-01",
   "branch": "fix/native-gov-01",
   "status": "active",
