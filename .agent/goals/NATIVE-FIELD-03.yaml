@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-FIELD-03",
+    "title": "Restore nine native partner field declarations",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 partner declarations, P0 CSV label projection, P4 installed-result validation",
+    "module": [
+      "smart_construction_core",
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "industry_standard",
+    "objective": "Use the nine Odoo 17 partner fields directly with equivalent industry delivery.",
+    "why_here": "The redundant declarations belong to P1. P0 exports installed localized field descriptions. Existing field verification owns the native fallback outcome.",
+    "why_not_elsewhere": [
+      "Odoo keeps the fields and their behavior. P0 contract production consumes installed facts."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-FIELD-03.yaml",
+        ".agent/runs/NATIVE-FIELD-03/run.json",
+        "docs/ops/iterations/NATIVE-FIELD-03.md",
+        "addons/smart_construction_core/models/support/partner_business.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+      ],
+      "product_behavior": "Native partner definitions and existing Chinese delivery"
+    },
+    "acceptance": [
+      "Nine native fields survive with expected attributes and Chinese contract labels",
+      "Retirements and unmapped removals still fail closed",
+      "One product fact ORM and four required PR checks"
+    ],
+    "exclusions": [
+      "res.users.phone",
+      "Both VAT declarations",
+      "Data migration",
+      "Other partner fields",
+      "New verification lanes"
+    ],
+    "rollback": "Revert the independent PR",
+    "run": ".agent/runs/NATIVE-FIELD-03/run.json"
+  }
+}

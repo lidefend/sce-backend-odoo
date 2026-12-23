@@ -4,6 +4,146 @@
   "authority": "Owner: unchanged contractualization logic preserves producer/consumer alignment; configuration and presentation have separate validation duties.",
   "inventory": "config/ci/contract_generation_mechanisms_v1.json",
   "native_field_removals": {
+    "addons/smart_construction_core/models/support/partner_business.py": {
+      "res.partner": {
+        "phone": {
+          "native_fallback": {
+            "properties": {
+              "string": "Phone",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "unaccent": false,
+              "tracking": 2
+            },
+            "labels": {
+              "zh_CN": "电话"
+            }
+          }
+        },
+        "mobile": {
+          "native_fallback": {
+            "properties": {
+              "string": "Mobile",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "unaccent": false
+            },
+            "labels": {
+              "zh_CN": "手机"
+            }
+          }
+        },
+        "email": {
+          "native_fallback": {
+            "properties": {
+              "string": "Email",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "tracking": 1
+            },
+            "labels": {
+              "zh_CN": "电子邮件"
+            }
+          }
+        },
+        "street2": {
+          "native_fallback": {
+            "properties": {
+              "string": "Street2",
+              "store": true,
+              "readonly": false,
+              "required": false
+            },
+            "labels": {
+              "zh_CN": "详细地址"
+            }
+          }
+        },
+        "city": {
+          "native_fallback": {
+            "properties": {
+              "string": "City",
+              "store": true,
+              "readonly": false,
+              "required": false
+            },
+            "labels": {
+              "zh_CN": "城市"
+            }
+          }
+        },
+        "zip": {
+          "native_fallback": {
+            "properties": {
+              "string": "Zip",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "change_default": true
+            },
+            "labels": {
+              "zh_CN": "邮编"
+            }
+          }
+        },
+        "state_id": {
+          "native_fallback": {
+            "properties": {
+              "string": "State",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "relation": "res.country.state",
+              "ondelete": "restrict",
+              "domain": "[('country_id', '=?', country_id)]"
+            },
+            "labels": {
+              "zh_CN": "省/州"
+            }
+          }
+        },
+        "country_id": {
+          "native_fallback": {
+            "properties": {
+              "string": "Country",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "relation": "res.country",
+              "ondelete": "restrict"
+            },
+            "labels": {
+              "zh_CN": "国家/地区"
+            }
+          }
+        },
+        "child_ids": {
+          "native_fallback": {
+            "properties": {
+              "string": "Contact",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "relation": "res.partner",
+              "inverse_name": "parent_id",
+              "domain": [
+                [
+                  "active",
+                  "=",
+                  true
+                ]
+              ]
+            },
+            "labels": {
+              "zh_CN": "联系人"
+            }
+          }
+        }
+      }
+    },
     "addons/smart_construction_core/models/support/runtime_user_management.py": {
       "res.users": {
         "sc_runtime_company_real_user": {

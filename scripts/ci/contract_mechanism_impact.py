@@ -750,6 +750,31 @@ def _field_change_properties(old_call, new_call, *, field_name):
     return field_type, properties, reasons
 
 
+def _valid_native_fallback(removal):
+    if set(removal) != {"native_fallback"}:
+        return False
+    fallback = removal["native_fallback"]
+    if not isinstance(fallback, dict) or set(fallback) != {"properties", "labels"}:
+        return False
+    properties = fallback["properties"]
+    supported_properties = FIELD_STATIC_KWARGS - {"comodel_name"}
+    supported_properties |= {"change_default", "tracking", "unaccent"}
+    if (
+        not isinstance(properties, dict)
+        or not properties.keys() <= supported_properties
+        or not isinstance(properties.get("string"), str)
+        or not properties["string"].strip()
+    ):
+        return False
+    labels = fallback["labels"]
+    return isinstance(labels, dict) and all(
+        re.fullmatch(r"[a-z]{2,3}_[A-Z]{2}", lang)
+        and isinstance(label, str)
+        and label.strip()
+        for lang, label in labels.items()
+    )
+
+
 def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
     """Resolve changed field declarations to exact installed-fact assertions."""
     if not SHA.fullmatch(base or ''):
@@ -878,13 +903,17 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                         if exists(POLICY, head) else {}
                     )
                 removal = removals.get(path, {}).get(model, {}).get(identity[1])
-                if isinstance(removal, dict) and set(removal) == {"replacement"}:
-                    replacement = removal["replacement"]
-                    if replacement is None or (
-                        isinstance(replacement, str)
-                        and replacement != identity[1]
-                        and re.fullmatch(r"[a-z][a-z0-9_]*", replacement)
-                    ):
+                if isinstance(removal, dict):
+                    if set(removal) == {"replacement"}:
+                        replacement = removal["replacement"]
+                        valid = replacement is None or (
+                            isinstance(replacement, str)
+                            and replacement != identity[1]
+                            and re.fullmatch(r"[a-z][a-z0-9_]*", replacement)
+                        )
+                    else:
+                        valid = _valid_native_fallback(removal)
+                    if valid:
                         reasons.remove("field removal requires an explicit result-mapping obligation")
                         result_mapping = {"removed_field_result": removal}
             if reasons:

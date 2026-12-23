@@ -1229,12 +1229,18 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
 
             def __init__(self):
                 self.env = None
-                self._fields = {"id": field("integer", string="标识"), "name": field("char", string="名称")}
+                self._fields = {"id": field("integer", string="ID"), "name": field("char", string="Name")}
                 self.search_domains = []
+                self.metadata_calls = []
 
             def with_context(self, ctx):
                 self.context = ctx
                 return self
+
+            def fields_get(self, fields, attributes):
+                self.metadata_calls.append((fields, attributes, self.context["lang"]))
+                labels = {"id": "标识", "name": "名称"}
+                return {name: {"string": labels[name]} for name in fields}
 
             def search(self, domain, order=None, limit=None):
                 self.search_domains.append(list(domain or []))
@@ -1253,19 +1259,31 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         env["x.model"] = model
         handler = _load_handler().ApiDataHandler(env=env)
 
-        data, meta = handler._op_export_csv(
-            "x.model",
-            {"q": "绵阳", "fields": ["id", "name"], "column_labels": {"id": "记录ID", "name": "项目名称"}},
-            {},
-            False,
-        )
-
-        self.assertEqual(data["count"], 1)
-        self.assertEqual(meta["count"], 1)
-        self.assertEqual(data["column_labels"], {"id": "记录ID", "name": "项目名称"})
         import base64
-        self.assertTrue(base64.b64decode(data["content_b64"]).decode("utf-8-sig").startswith("记录ID,项目名称"))
-        self.assertIn(("name", "ilike", "绵阳"), model.search_domains[0])
+        import csv
+        import io
+
+        cases = (
+            ({}, ["标识", "名称"], ["id", "name"]),
+            ({"column_labels": {}}, ["标识", "名称"], ["id", "name"]),
+            ({"column_labels": {"name": "项目名称"}}, ["标识", "项目名称"], ["id"]),
+            ({"column_labels": {"id": "记录ID", "name": "项目名称"}}, ["记录ID", "项目名称"], []),
+        )
+        for options, expected, missing in cases:
+            with self.subTest(options=options):
+                model.metadata_calls.clear()
+                data, meta = handler._op_export_csv(
+                    "x.model", {"q": "绵阳", "fields": ["id", "name"], **options},
+                    {"lang": "zh_CN"}, False,
+                )
+                self.assertEqual(data["count"], 1)
+                self.assertEqual(meta["count"], 1)
+                self.assertEqual(data["column_labels"], dict(zip(["id", "name"], expected)))
+                csv_text = base64.b64decode(data["content_b64"]).decode("utf-8-sig")
+                self.assertEqual(list(csv.reader(io.StringIO(csv_text))), [expected, ["1", "绵阳项目"]])
+                expected_calls = [(missing, ["string"], "zh_CN")] if missing else []
+                self.assertEqual(model.metadata_calls, expected_calls)
+                self.assertIn(("name", "ilike", "绵阳"), model.search_domains[-1])
 
     def test_import_compatible_export_uses_native_ids_and_scoped_records(self):
         self_test = self

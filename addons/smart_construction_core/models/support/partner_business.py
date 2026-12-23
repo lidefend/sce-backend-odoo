@@ -101,17 +101,8 @@ class ResPartner(models.Model):
     vat = fields.Char(string="统一社会信用代码")
     company_registry = fields.Char(string="工商注册号")
     industry_id = fields.Many2one("res.partner.industry", string="行业")
-    phone = fields.Char(string="电话")
-    mobile = fields.Char(string="手机")
-    email = fields.Char(string="电子邮件")
     website = fields.Char(string="网站")
     street = fields.Char(string="街道地址")
-    street2 = fields.Char(string="详细地址")
-    city = fields.Char(string="城市")
-    state_id = fields.Many2one("res.country.state", string="省/州", domain="[('country_id', '=?', country_id)]")
-    zip = fields.Char(string="邮编")
-    country_id = fields.Many2one("res.country", string="国家/地区")
-    child_ids = fields.One2many("res.partner", "parent_id", string="联系人")
     bank_ids = fields.One2many("res.partner.bank", "partner_id", string="账户")
 
     # [DEPRECATED] 主供应商类型字段已弃用，统一收敛到 category_id（业务分类）
