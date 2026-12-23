@@ -47,12 +47,20 @@ def assert_supplier_business_fields(case):
     case.assertNotIn('name="legacy_partner_source"', tree.arch_db)
     case.assertNotIn('name="legacy_partner_name"', form.arch_db)
     case.assertNotIn('name="legacy_deleted_flag"', search.arch_db)
+
     category = case.env["res.partner.category"].create({"name": "Supplier lifecycle verification"})
     first, second = case.env["res.partner"].create([
-        {"name": "Batch supplier one", "supplier_rank": 1, "sc_supplier_type": "material",
-         "category_id": [(4, category.id)]},
-        {"name": "Batch supplier two", "supplier_rank": 1,
-         "sc_supplier_type_ids": [(6, 0, labor_type.ids)]},
+        {
+            "name": "Batch supplier one",
+            "supplier_rank": 1,
+            "sc_supplier_type": "material",
+            "category_id": [(4, category.id)],
+        },
+        {
+            "name": "Batch supplier two",
+            "supplier_rank": 1,
+            "sc_supplier_type_ids": [(6, 0, labor_type.ids)],
+        },
     ])
     case.assertEqual(first.sc_supplier_type, "material")
     case.assertFalse(first.sc_supplier_type_ids)
