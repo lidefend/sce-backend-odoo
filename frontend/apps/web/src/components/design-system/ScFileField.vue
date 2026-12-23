@@ -1,5 +1,6 @@
 <template>
   <TDesignUpload
+    data-focus-ring-owner="global"
     v-bind="semanticPrimitiveIdentity('ScUpload')"
     class="sc-file-field"
     theme="file-input"

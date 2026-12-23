@@ -27,7 +27,7 @@ import {
 import { intentRequest } from '../api/intents';
 import { isAdminRouteAccessDenied } from '../app/adminRouteAccess';
 import { resolveEntryBasePath } from '../services/entryNamespace';
-import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
+import { activityScope, resolveActivityRouteKey, scopedActivityTitle } from '../app/activityPageCacheIdentity';
 import { routeFailureRedirect } from '../app/routeFailure';
 import {
   buildPageRouteTarget,
@@ -102,6 +102,7 @@ function resolveActivityRoute(to: RouteLocationNormalized): string {
       'entry_intent',
       'project_id',
       'scene_intent',
+      ...(activityScope(to.query.activity_scope) ? ['activity_scope', 'activity_title', 'domain_raw', 'context_raw'] : []),
     ]);
     return `${to.path}${query}${to.hash || ''}`;
   }
@@ -155,6 +156,8 @@ function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<t
   if (to.name === 'home' || to.name === 'scene-home') return '角色首页';
   if (to.name === 'my-work' || to.name === 'scene-my-work') return '我的工作';
   if (to.name === 'page') {
+    const scopedTitle = scopedActivityTitle(to.query);
+    if (scopedTitle) return scopedTitle;
     const sceneKey = routeQueryText(to.params.sceneKey);
     const registeredScene = sceneKey ? getSceneByKey(sceneKey) : null;
     const runtimeScene = sceneKey

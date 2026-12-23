@@ -1,3 +1,5 @@
+import type { ApiDataListContextLayer, ApiDataListRequest } from '@sc/schema';
+
 type Dict = Record<string, unknown>;
 
 type FilterChip = {
@@ -124,10 +126,6 @@ export function resolveEffectiveFilterContext(contractContext: Dict, savedContex
   return { ...contractContext, ...savedContext };
 }
 
-export function resolveEffectiveFilterContextRaw(contractContextRaw: string, savedContextRaw: string): string {
-  return [contractContextRaw, savedContextRaw].filter(Boolean).join(' && ');
-}
-
 export function resolveGroupByContext(chips: GroupByChip[], field: string): Dict {
   if (!field) return {};
   const found = findGroupByChip(chips, field);
@@ -144,8 +142,25 @@ export function resolveEffectiveRequestContext(filterContext: Dict, groupContext
   return { ...filterContext, ...groupContext };
 }
 
-export function resolveEffectiveRequestContextRaw(filterContextRaw: string, groupContextRaw: string): string {
-  return filterContextRaw || groupContextRaw || '';
+export function resolveListContextPayload(
+  rawPrimaryParams: unknown,
+  context: Dict,
+  routeContextRaw: string,
+  filterContext: ApiDataListContextLayer[],
+): Pick<ApiDataListRequest, 'context' | 'context_raw' | 'filter_context'> {
+  const primaryParams = rawPrimaryParams && typeof rawPrimaryParams === 'object' && !Array.isArray(rawPrimaryParams)
+    ? rawPrimaryParams as Dict : {};
+  const sourceContext = primaryParams.context;
+  const sourceContextRaw = primaryParams.context_raw ?? primaryParams.contextRaw;
+  const contextRaw = typeof sourceContextRaw === 'string' ? sourceContextRaw : routeContextRaw;
+  return {
+    context: {
+      ...(sourceContext && typeof sourceContext === 'object' && !Array.isArray(sourceContext) ? sourceContext : {}),
+      ...context,
+    },
+    context_raw: contextRaw || undefined,
+    filter_context: filterContext.length ? filterContext : undefined,
+  };
 }
 
 export function mergeRequestContext(options: {

@@ -8,9 +8,10 @@
                 <field name="login" string="登录账号" />
                 <field name="mobile" string="手机号" />
                 <field name="email" string="邮箱" />
-                <field name="company_id" string="主公司" optional="show" />
+                <field name="company_id" string="主公司" optional="hide" />
+                <field name="sc_runtime_admin_position" optional="show" />
                 <field name="sc_business_role_ids" string="企业业务角色" widget="many2many_tags" optional="show" />
-                <field name="sc_business_role_authorization_state" string="角色授权状态" optional="show" />
+                <field name="sc_business_role_authorization_state" string="业务角色状态" optional="show" />
                 <field name="active" string="账号启用" optional="show" />
             </tree>
         </field>
@@ -30,6 +31,7 @@
                         </group>
                         <group name="sc_account_management" string="登录与账号">
                             <field name="login" string="登录账号" required="1" />
+                            <field name="sc_runtime_admin_position" invisible="not sc_runtime_admin_position" />
                             <field name="active" string="账号启用" />
                             <field name="password" string="重置密码" password="True" placeholder="新建时必须填写；编辑时为空则不调整" />
                         </group>

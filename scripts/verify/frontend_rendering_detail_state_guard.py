@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import argparse
 import importlib.util
+import re
 from pathlib import Path
 
 
@@ -45,19 +47,35 @@ GLOBAL_ACCESSIBILITY_CONTRACTS = (
 )
 
 
-# Composite input primitives delegate their focus chrome to the component
-# driver. The global native-control fallback must not draw a second ring on
-# their internal input/textarea elements.
-COMPONENT_FOCUS_OWNER_CONTRACTS = (
-    ("frontend/apps/web/src/components/design-system/ScInput.vue", "ScInput"),
-    ("frontend/apps/web/src/components/design-system/ScTextarea.vue", "ScTextarea"),
-    ("frontend/apps/web/src/components/design-system/ScSelect.vue", "ScSelect"),
-    ("frontend/apps/web/src/components/design-system/ScDateField.vue", "ScDateField"),
-    ("frontend/apps/web/src/components/design-system/ScAutoComplete.vue", "ScAutoComplete"),
-    ("frontend/apps/web/src/components/design-system/ScNumberInput.vue", "ScNumberInput"),
-    ("frontend/apps/web/src/components/design-system/ScDatePicker.vue", "ScDatePicker"),
-    ("frontend/apps/web/src/components/design-system/ScTimePicker.vue", "ScTimePicker"),
+INPUT_SOURCE_ROOTS = ("frontend/apps/web/src", "frontend/packages/ui/src")
+INPUT_TAG = re.compile(
+    r"<(?P<tag>input|textarea|select|TDesign(?:[A-Za-z]*(?:Input|Textarea|Select|Picker|Upload|"
+    r"Checkbox|Radio|Switch|Slider|AutoComplete|Cascader)(?:Number|Group)?|Transfer))"
+    r"(?=[\s/>])(?P<attrs>(?:[^>\"']|\"[^\"]*\"|'[^']*')*)>"
 )
+FOCUS_OWNER = re.compile(r"""(?:^|\s)data-focus-ring-owner=(["'])(?:component|global)\1""")
+
+
+def input_focus_owner_violations(source: str, text: str) -> list[str]:
+    template = re.sub(r"<!--[\s\S]*?-->|<(?:style|script)\b[^>]*>[\s\S]*?</(?:style|script)>", "", text)
+    return [
+        f"component focus owner contract missing: {source}: {match['tag']}"
+        for match in INPUT_TAG.finditer(template)
+        if len(FOCUS_OWNER.findall(match["attrs"])) != 1
+    ]
+
+
+def input_focus_violations(read_text) -> list[str]:
+    failures = []
+    for root in INPUT_SOURCE_ROOTS:
+        for path in sorted((ROOT / root).rglob("*.vue")):
+            source = path.relative_to(ROOT).as_posix()
+            try:
+                text = read_text(source)
+            except (KeyError, FileNotFoundError):
+                text = path.read_text(encoding="utf-8")
+            failures.extend(input_focus_owner_violations(source, text))
+    return failures
 
 
 # Global shell density contracts: authoritative shell metrics must be consumed
@@ -119,24 +137,27 @@ def validate(read_text=lambda source: (ROOT / source).read_text(encoding="utf-8"
             text = (ROOT / source).read_text(encoding="utf-8")
         if marker not in text:
             failures.append(f"global rendering-detail contract missing: {source}: {label}")
-    for source, label in COMPONENT_FOCUS_OWNER_CONTRACTS:
-        try:
-            text = read_text(source)
-        except (KeyError, FileNotFoundError):
-            text = (ROOT / source).read_text(encoding="utf-8")
-        if 'data-focus-ring-owner="component"' not in text:
-            failures.append(f"component focus owner contract missing: {source}: {label}")
+    failures.extend(input_focus_violations(read_text))
     failures.extend(authority_density_token_violations())
     return failures
 
 
 def main() -> int:
-    failures = validate()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input-focus-only", action="store_true")
+    options = parser.parse_args()
+    failures = (
+        input_focus_violations(lambda source: (ROOT / source).read_text(encoding="utf-8"))
+        if options.input_focus_only else validate()
+    )
     if failures:
         print("[frontend_rendering_detail_state_guard] FAIL")
         for failure in failures:
             print(f"- {failure}")
         return 1
+    if options.input_focus_only:
+        print("[frontend_rendering_detail_state_guard] PASS input focus ownership")
+        return 0
     print(
         f"[frontend_rendering_detail_state_guard] PASS surfaces={len(INVENTORY.OWNED_BINDINGS)} "
         f"accessibility_contracts={len(GLOBAL_ACCESSIBILITY_CONTRACTS)} "

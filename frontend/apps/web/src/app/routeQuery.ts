@@ -3,6 +3,7 @@ import { contractGapError } from './contract/contractGap';
 import { buildPageRouteTarget } from './contracts/v2/pageEntry';
 import { decodeFormalRecordEntry } from './runtime/recordEntryContract';
 import { recordEntryRenderProfile } from '../../../../packages/schema/src/recordEntryWire';
+import { activityScope } from './activityPageCacheIdentity';
 
 type QueryLike = LocationQueryRaw;
 type SceneRouteSource = {
@@ -242,6 +243,13 @@ export function buildEntryTargetRouteTarget(
   const viewId = positiveInteger(refs.view_id) ?? positiveInteger(normalizedQuery.view_id);
   const domainRaw = firstQueryValue(normalizedQuery.domain_raw) || firstQueryValue(refs.domain_raw);
   const contextRaw = firstQueryValue(normalizedQuery.context_raw) || firstQueryValue(refs.context_raw);
+  const presentation = entryTarget?.presentation as Record<string, unknown> | undefined;
+  const scope = presentation?.title_authority === 'odoo_action_result'
+    ? activityScope(presentation.activity_scope) : '';
+  const scopedActivityQuery = scope ? {
+    activity_scope: scope,
+    activity_title: firstQueryValue(presentation?.title),
+  } : {};
   const recordEntry = decodeFormalRecordEntry(entryTarget?.record_entry);
   const recordId = positiveInteger(recordEntry?.recordId);
   if (recordEntry && (!recordId || !Number.isSafeInteger(Number(recordEntry.recordId)))) {
@@ -258,6 +266,7 @@ export function buildEntryTargetRouteTarget(
     const sceneKey = entryTargetSceneKey(entryTarget);
     return buildPageRouteTarget(sceneKey, stripPageRouteIdentityQuery({
       ...normalizedQuery,
+      ...scopedActivityQuery,
       ...(recordEntry ? recordQuery : {}),
     })) as never;
   }
@@ -268,6 +277,7 @@ export function buildEntryTargetRouteTarget(
     view_id: viewId,
     domain_raw: domainRaw || undefined,
     context_raw: contextRaw || undefined,
+    ...scopedActivityQuery,
   });
   delete query.entry_title;
   const route = String(entryTarget?.route || '').trim();

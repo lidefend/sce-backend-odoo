@@ -1156,6 +1156,48 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(result["error"]["code"], 400)
         self.assertEqual(result["error"]["message"], "context_raw 无效")
 
+    def test_list_applies_context_layers_in_request_order(self):
+        model = MagicMock()
+        model._name = "x.model"
+        model._fields = {"id": types.SimpleNamespace(type="integer", groups="", store=True)}
+        model.with_context.return_value = model
+        model.search.return_value.read.return_value = [{"id": 1}]
+        model.read_group.return_value = []
+        self.handler.env = {"x.model": model}
+        self.handler._safe_eval_with_runtime = Mock(side_effect=[
+            {"native": 11, "route": 15, "winner": "route"},
+            {"active_test": False, "winner": "preserved until saved"},
+            {"saved_uid": 11},
+            {"winner": "group"},
+        ])
+        result = self.handler._op_list("x.model", {
+            "fields": ["id"],
+            "context_raw": "{**({'native': uid}), **({'route': 15, 'winner': 'route'})}",
+            "filter_context": [
+                {"preset_only": 7, "winner": "preset", "filter_priority": "preset"},
+                "{'active_test': False, 'winner': 'preserved until saved'}",
+                "{}",
+                {"saved_only": 8, "winner": "saved", "filter_priority": "saved"},
+                "{'saved_uid': uid}",
+                '{"group_only": true, "winner": "structured group"}',
+                "{'winner': 'group'}",
+            ],
+        }, {"menu_id": 6}, False)
+        self.assertIsInstance(result, tuple)
+        model.with_context.assert_called_once_with({
+            "menu_id": 6, "native": 11, "route": 15, "active_test": False,
+            "preset_only": 7, "saved_only": 8, "saved_uid": 11, "group_only": True, "winner": "group",
+            "filter_priority": "saved",
+        })
+        self.assertTrue(result[1]["context_raw_applied"])
+
+    def test_list_rejects_non_dictionary_context_layers(self):
+        for value in ({"winner": "object without layer list"}, [123], ["[]"]):
+            with self.subTest(value=value):
+                result = self.handler._op_list("x.model", {"filter_context": value}, {}, False)
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["error"]["message"], "filter_context 无效")
+
     def test_search_term_param_accepts_legacy_aliases(self):
         self.assertEqual(self.handler._read_search_term_param({"searchTerm": " 绵阳 "}), "绵阳")
         self.assertEqual(self.handler._read_search_term_param({"search": " 项目 "}), "项目")
@@ -2110,7 +2152,10 @@ class TestNativeRelationSearch(unittest.TestCase):
 
     def test_list_rejects_alternative_execution_inputs_and_unknown_presets(self):
         handler = self.module.ApiDataHandler()
-        for conflict in ({"context_raw": "{}"}, {"relation_context": {}}, {"group_by": "kind"}, {"domain_raw": "[]"}):
+        for conflict in (
+            {"context_raw": "{}"}, {"filter_context": [{"active_test": False}]},
+            {"relation_context": {}}, {"group_by": "kind"}, {"domain_raw": "[]"},
+        ):
             result = handler._op_list("x.target", {"relation_search": {}, **conflict}, {}, False)
             self.assertEqual(result["error"]["reason_code"], "RELATION_SEARCH_CONFLICT")
         with self.assertRaisesRegex(self.search.RelationSearchError, "FILTER_UNAVAILABLE"):

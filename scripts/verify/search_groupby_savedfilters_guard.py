@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
 FAVORITE_RUNTIME = ROOT / "frontend/apps/web/src/app/runtime/useActionViewFavoriteRuntime.ts"
 REQUEST_RUNTIME = ROOT / "frontend/apps/web/src/app/runtime/actionViewRequestRuntime.ts"
+CONTEXT_RUNTIME = ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewRequestContextRuntime.ts"
 LOAD_REQUEST_RUNTIME = ROOT / "frontend/apps/web/src/app/runtime/actionViewLoadRequestRuntime.ts"
 API_DATA = ROOT / "addons/smart_core/handlers/api_data.py"
 
@@ -26,6 +27,7 @@ def main() -> int:
         action_view = _read(ACTION_VIEW)
         favorite_runtime = _read(FAVORITE_RUNTIME)
         request_runtime = _read(REQUEST_RUNTIME)
+        context_runtime = _read(CONTEXT_RUNTIME)
         load_request_runtime = _read(LOAD_REQUEST_RUNTIME)
         api_data = _read(API_DATA)
     except FileNotFoundError as exc:
@@ -41,7 +43,7 @@ def main() -> int:
         "applyListControl(buildGroupByPatch(key))",
         "function applyGroupBy(field: string)",
         "resolveEffectiveRequestContext,",
-        "resolveEffectiveRequestContextRaw,",
+        "resolveFilterContextLayers,",
         "captureRefresh: captureFavoriteRefresh,",
     ]
     for marker in action_markers:
@@ -63,14 +65,22 @@ def main() -> int:
 
     request_markers = [
         "export function resolveEffectiveRequestContext(filterContext: Dict, groupContext: Dict): Dict",
-        "export function resolveEffectiveRequestContextRaw(filterContextRaw: string, groupContextRaw: string): string",
+        "export function resolveListContextPayload(",
         "return { ...(found?.context || {}), group_by: field };",
         "return found?.contextRaw || '';",
-        "return filterContextRaw || groupContextRaw || '';",
+        "filter_context: filterContext.length ? filterContext : undefined,",
     ]
     for marker in request_markers:
         if marker not in request_runtime:
             errors.append(f"request_runtime missing marker: {marker}")
+
+    for marker in (
+        "resolveContractFilterContext(), resolveContractFilterContextRaw(),",
+        "resolveSavedFilterContext(), resolveSavedFilterContextRaw(),",
+        "resolveGroupByContext(), resolveGroupByContextRaw(),",
+    ):
+        if marker not in context_runtime:
+            errors.append(f"context_runtime missing layer: {marker}")
 
     load_request_markers = [
         "group_by: grouped ? options.activeGroupByField : undefined",
@@ -82,6 +92,7 @@ def main() -> int:
 
     api_markers = [
         "def _normalize_group_by(self, val):",
+        'layers.extend(("filter_context", layer) for layer in filter_context)',
         "group_by_norm = self._normalize_group_by(group_by)",
         '"group_by": group_by,',
     ]

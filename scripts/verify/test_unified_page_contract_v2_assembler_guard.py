@@ -51,6 +51,47 @@ class AssembledCacheInputClosureTest(unittest.TestCase):
         self.assertNotEqual(before, after)
 
 
+class CollectionContextProjectionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.assembler = load_guard().load_assembler()
+
+    def test_redundant_literals_use_the_structured_context(self) -> None:
+        context = {"active_test": False, "delete": False, "runtime_mode": True}
+        source = {
+            "context": context,
+            "context_raw": "{'active_test': False, 'delete': False, 'runtime_mode': True}",
+        }
+        params = self.assembler._ui_contract_data_source(
+            model="example.record", view_type="tree", fields=[], source=source,
+        )["params"]
+        self.assertEqual(params["context"], context)
+        self.assertEqual(params["context_raw"], "")
+        self.assertNotIn("contextRaw", self.assembler._ui_source_context(source, {}))
+
+    def test_unresolved_inputs_keep_the_raw_guard(self) -> None:
+        for raw in (
+            "{'active_test': user.active}", "{'active_test': True}",
+            "{'active_test': 0}", "{'missing': False}", "[]",
+        ):
+            with self.subTest(raw=raw):
+                source = {"context": {"active_test": False}, "native_action_context_raw": raw}
+                self.assertEqual(self.assembler._ui_data_source_extra_params(source, {})["context_raw"], raw)
+
+    def test_native_expression_and_route_defaults_share_the_primary_request(self) -> None:
+        native = "{'active_test': user.active, 'default_user_id': uid}"
+        source = {
+            "context": {"default_user_id": 15, "delete": False},
+            "native_action_context_raw": native,
+            "context_raw": '{"default_user_id": 15}',
+        }
+        params = self.assembler._ui_contract_data_source(
+            model="example.record", view_type="tree", fields=[], source=source,
+        )["params"]
+        self.assertEqual(params["context"], {"default_user_id": 15, "delete": False})
+        self.assertEqual(params["context_raw"], "{**(" + native + "), **({'default_user_id': 15})}")
+
+
 class FrontendContractCacheBoundaryTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

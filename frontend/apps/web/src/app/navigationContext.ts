@@ -8,6 +8,8 @@ export const CONTRACT_NAV_QUERY_KEYS = [
   'surface',
   'domain_raw',
   'context_raw',
+  'activity_scope',
+  'activity_title',
   'preset',
   'preset_filter',
   'search',

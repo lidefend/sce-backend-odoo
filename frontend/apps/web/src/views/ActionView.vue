@@ -854,6 +854,7 @@ import {
 import {
   mergeSceneDomain,
   readTotalFromListResult,
+  resolveListContextPayload,
   resolveRequestedFields,
   uniqueFields,
 } from '../app/runtime/actionViewRequestRuntime';
@@ -984,6 +985,7 @@ import {
   buildWorkbenchRouteTarget,
 } from '../app/runtime/actionViewRouteRuntime';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../app/routeQuery';
+import { scopedActivityTitle } from '../app/activityPageCacheIdentity';
 import { buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref, pickContractNavQuery } from '../app/navigationContext';
 import {
   hasRoutePresetGroupPageStateChanged,
@@ -1755,7 +1757,7 @@ const actionIdentityInput = computed(() => buildActionPageIdentity({
 const pageIdentity = usePublishedPageIdentity(actionIdentityInput, { routeKey: () => route.fullPath,
   active: () => Boolean(ownedActivityKey.value) && isActionPageIdentityOwner({ routeName: route.name, active: isComponentActive.value,
     instanceRouteKey: instanceActivityRouteKey.value, currentRouteKey: currentActionActivityRouteKey() }),
-  onTitle: (title) => session.updateActivityPageTitle(ownedActivityKey.value, title), immediate: true });
+  onTitle: (title) => session.updateActivityPageTitle(ownedActivityKey.value, scopedActivityTitle(route.query) || title), immediate: true });
 const pageTitle = computed(() => pageIdentity.value.title);
 function resolveContractActionCountForHud() {
   const contract = actionContract.value;
@@ -2206,12 +2208,12 @@ const {
   resolveEffectiveFilterDomain,
   resolveEffectiveFilterDomainRaw,
   resolveEffectiveRequestContext,
-  resolveEffectiveRequestContextRaw,
+  resolveRouteRequestContext,
+  resolveFilterContextLayers,
   mergeContext,
   mergeActiveFilterDomain,
 } = useActionViewRequestContextRuntime({
   routeDomainRaw: () => String(routeQueryMap.value.domain_raw || '').trim(),
-  routeContextRaw: () => String(routeQueryMap.value.context_raw || '').trim(),
   routeContext: () => ({
     ...buildBusinessEntryRequestContext(routeQueryMap.value),
     ...resolveActionCollectionScopeContext(),
@@ -2689,13 +2691,15 @@ const {
   routeQueryMap,
   resolvedModelRef,
   modelRef: model,
-  actionMetaContext: () => {
-    const context = actionMeta.value?.context;
-    return context && typeof context === 'object' ? context as Record<string, unknown> : {};
-  },
-  resolveEffectiveRequestContext,
-  resolveEffectiveRequestContextRaw,
-  mergeContext,
+  resolveListContext: () => resolveListContextPayload(
+    actionContract.value?.primaryDataSource?.params,
+    mergeContext(
+      actionMeta.value?.context && typeof actionMeta.value.context === 'object' ? actionMeta.value.context : {},
+      resolveRouteRequestContext(),
+    ),
+    String(routeQueryMap.value.context_raw || '').trim(),
+    resolveFilterContextLayers(),
+  ),
   syncRouteListState,
   syncRoutePatch,
   isPageActive: () => isComponentActive.value && !routeContextNavigationPending.value && isCurrentContextEpoch(latestLoadContextEpoch),
@@ -3241,8 +3245,8 @@ const {
     actionId: actionId.value,
     resolveEffectiveFilterDomainRaw,
     resolveEffectiveFilterDomain,
-    resolveEffectiveRequestContext,
-    resolveEffectiveRequestContextRaw,
+    resolveRouteRequestContext,
+    resolveFilterContextLayers,
     mergeSceneDomain,
     mergeActiveFilterDomain,
     mergeContext,
@@ -3372,7 +3376,7 @@ function clearToolbarSearch(): void {
 
 const collectionToolbarProps = computed(() => ({
   loading: isUiBusy.value,
-  totalCount: listTotalCount.value,
+  totalCount: vm.value.content.kind === 'list' ? undefined : listTotalCount.value,
   showViewSwitch: showViewSwitch.value,
   viewLabel: toolbarUiLabel('view_switch', '视图'),
   viewModes: toolbarViewModes.value,

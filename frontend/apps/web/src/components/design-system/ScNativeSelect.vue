@@ -1,5 +1,5 @@
 <template>
-  <select class="sc-native-select">
+  <select class="sc-native-select" data-focus-ring-owner="global">
     <slot />
   </select>
 </template>

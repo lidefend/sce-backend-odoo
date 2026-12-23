@@ -668,8 +668,8 @@ def sync_v2_list_widget_status_from_profile(
 
     The recovery list is computed before assembly while the full native and
     policy provenance is still available.  Missing or otherwise unexplained
-    status rows remain fail-closed, hidden columns may only be tightened, and
-    this projection never grants edit.
+    status rows remain fail-closed. Native optional columns keep their
+    existing authorization while the list profile sets their default visibility.
     """
     page_info = contract.get("pageInfo") if isinstance(contract.get("pageInfo"), dict) else {}
     if str(page_info.get("viewType") or page_info.get("view_type") or "").strip().lower() not in {"tree", "list"}:
@@ -693,6 +693,7 @@ def sync_v2_list_widget_status_from_profile(
         )
         if str(name or "").strip()
     }
+    hidden_fields.difference_update(source_contract.get("_native_optional_list_fields") or [])
     if not recoverable_fields and not hidden_fields:
         return
     layout = contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {}

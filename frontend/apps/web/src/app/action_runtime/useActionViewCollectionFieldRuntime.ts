@@ -29,7 +29,13 @@ export function collectionFieldReadScope(payload: Dict) {
   if (typeof payload.model !== 'string' || !payload.model
     || (raw !== undefined && raw !== null && (typeof raw !== 'string' || !['', '{}'].includes(raw.trim())))
     || (payload.context !== undefined && (!payload.context || typeof payload.context !== 'object' || Array.isArray(payload.context)))) return null;
-  return { model: payload.model, context: dict(canonicalIntentRequestValue(payload.context)) };
+  const filters = payload.filter_context;
+  if (filters !== undefined && (!Array.isArray(filters)
+    || filters.some((layer) => !layer || typeof layer !== 'object' || Array.isArray(layer)))) return null;
+  const context = (Array.isArray(filters) ? filters : []).reduce<Dict>(
+    (merged, layer) => ({ ...merged, ...dict(layer) }), dict(payload.context),
+  );
+  return { model: payload.model, context: dict(canonicalIntentRequestValue(context)) };
 }
 
 type FieldBinding = {

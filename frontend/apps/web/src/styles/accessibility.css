@@ -16,12 +16,11 @@
 :is(a, button, input, select, textarea, [tabindex]):focus-visible:not(
   :where(
     [data-focus-ring-owner='component'],
-    [data-focus-ring-owner='component'] *
+    [data-focus-ring-owner='component'] *:not(a, button, [role='button'])
   )
 ) {
   outline: 2px solid var(--sc-semantic-surface-interactive);
   outline-offset: 2px;
-  box-shadow: 0 0 0 3px var(--sc-app-focus-ring);
 }
 
 [aria-busy="true"] { cursor: progress; }
