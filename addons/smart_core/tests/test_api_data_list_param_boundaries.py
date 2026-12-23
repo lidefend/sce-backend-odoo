@@ -35,6 +35,13 @@ def _load_handler():
                     MissingError=type("MissingError", (Exception,), {}),
                     ValidationError=type("ValidationError", (Exception,), {}))
     _install_module("odoo.http", request=None)
+    _install_module(
+        "odoo.osv.expression",
+        AND=lambda domains: sum(domains, []),
+        normalize_domain=lambda domain: domain,
+        is_operator=lambda term: isinstance(term, str) and term in ("&", "|", "!"),
+        is_leaf=lambda term: isinstance(term, (list, tuple)) and len(term) == 3,
+    )
 
     smart_core_mod = _install_module("odoo.addons.smart_core")
     handlers_mod = _install_module("odoo.addons.smart_core.handlers")
@@ -1163,9 +1170,8 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         saved = [("role_id", "in", [7, 8])]
         combined = ["&", "&", "&", *structured, *route, *preset, *saved]
         and_domains = Mock(return_value=combined)
-        self.handler._safe_eval_with_runtime = Mock(side_effect=[route, preset, [], saved])
-        with patch.dict(sys.modules):
-            _install_module("odoo.osv.expression", AND=and_domains)
+        self.handler._safe_eval_with_runtime = Mock(side_effect=[route, preset, saved])
+        with patch.object(sys.modules["odoo.osv.expression"], "AND", and_domains):
             result = self.handler._op_list("x.model", {
                 "fields": ["id"],
                 "domain": structured,

@@ -2069,6 +2069,23 @@ class ApiDataHandler(BaseIntentHandler):
 
     # ----------------- 操作实现 -----------------
 
+    def _is_valid_list_domain(self, domain: List[Any]) -> bool:
+        from odoo.osv.expression import is_leaf, is_operator, normalize_domain
+
+        try:
+            pending = [normalize_domain(domain)]
+            while pending:
+                for token in pending.pop():
+                    if is_operator(token):
+                        continue
+                    if not is_leaf(token):
+                        return False
+                    if token[1] in ("any", "not any"):
+                        pending.append(token[2])
+        except (AssertionError, TypeError, ValueError, RecursionError):
+            return False
+        return True
+
     def _op_list(self, model: str, p: Dict[str, Any], ctx: Dict[str, Any], sudo: bool):
         fields, fields_error = self._read_fields_param(p, [])
         if fields_error:
@@ -2083,6 +2100,8 @@ class ApiDataHandler(BaseIntentHandler):
         domain, domain_error = self._read_domain_param(p)
         if domain_error:
             return domain_error
+        if domain and not self._is_valid_list_domain(domain):
+            return self._err(400, "domain 无效")
         domain_raw = self._get_str(p, "domain_raw", "").strip()
         filter_domain_raw = self._dig(p, "filter_domain_raw", [])
         if not isinstance(filter_domain_raw, list) or any(not isinstance(raw, str) for raw in filter_domain_raw):
@@ -2194,8 +2213,11 @@ class ApiDataHandler(BaseIntentHandler):
         for key, raw in [("domain_raw", domain_raw), *(("filter_domain_raw", raw) for raw in filter_domains)]:
             if not raw:
                 continue
-            parsed = self._safe_eval_with_runtime(raw)
-            if not isinstance(parsed, list):
+            try:
+                parsed = json.loads(raw)
+            except (ValueError, RecursionError):
+                parsed = self._safe_eval_with_runtime(raw)
+            if not isinstance(parsed, list) or not self._is_valid_list_domain(parsed):
                 return self._err(400, f"{key} 无效")
             domains.append(parsed)
         if draft_candidate_domain:

@@ -55,7 +55,7 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Validate ordered native filter domains and prepare an independent review candidate.",
+  "next_exact_step": "Verify PR #1349 R1 on the exact Draft HEAD, then return to final independent review.",
   "id": "LIST-FILTER-DOMAIN-COMPOSITION",
   "branch": "fix/list-filter-domain-composition",
   "status": "active",
