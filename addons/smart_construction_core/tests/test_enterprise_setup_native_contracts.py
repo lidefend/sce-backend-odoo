@@ -349,7 +349,7 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
                 employee_form.find(".//field[@name='%s']" % field_name)
             )
         self.assertIsNone(employee_form.find(".//field[@name='phone']"))
-        self.assertEqual(employee_form.find(".//field[@name='work_phone']").get("readonly"), "1")
+        self.assertIsNone(employee_form.find(".//field[@name='work_phone']"))
         self.assertEqual(
             employee_form.find(".//button[@name='action_sc_edit_employee_work_phone']").get("invisible"),
             "not employee_id",

@@ -69,11 +69,11 @@
   "goal": ".agent/goals/NATIVE-FIELD-09.yaml",
   "record": "docs/ops/iterations/NATIVE-FIELD-09.md",
   "native_reuse": {
-    "candidate_digest": "ee24c38103052f24daa3c737fd1fa210831c4776cc6e48c01eeda51d82f00cc3",
+    "candidate_digest": "747870483f00651e7a42d4062fd1c4675c32df40fecb4968d8fe89d57e82ff9e",
     "decision": "复用原生员工联系方式、当前公司员工关联、原生 ACL 与记录规则，以及既有员工行版本校验。",
     "upstream": "Odoo 17 addons/hr/models/hr_employee_base.py 的 work_phone、work_email、mobile_phone；addons/hr/models/hr_employee.py 的 _sync_user；addons/hr/models/res_users.py 的 employee_id。",
-    "gap": "员工档案账号表单原先误写账号手机号，且首次建档主动提供工作邮箱触发原生共享逆写。受管账号 load 也需要在 ORM 静默筛选之前拒绝不受支持的联系方式列。",
-    "extension": "保留已有受限建档委托，并在当前公司内定位员工，仅创建时传姓名、用户及公司。独立的原生员工表单由原操作者按 hr.employee 的 ACL、记录规则和版本写入。受管账号的联系方式字段提前拒绝，既有 phone 保留。",
+    "gap": "员工档案账号表单原先误写账号手机号，且首次建档主动提供工作邮箱触发原生共享逆写。受管账号 load 也需要在 ORM 静默筛选之前拒绝不受支持的联系方式列。用户模型的员工工作电话代理也无法在同一事务切换公司时保证独立投影。",
+    "extension": "保留已有受限建档委托，并在当前公司内定位员工，仅创建时传姓名、用户及公司。独立的原生员工表单由原操作者按 hr.employee 的 ACL、记录规则和版本写入。受管账号的联系方式字段提前拒绝，既有 phone 保留。受管入口包括管理员修改自身，保留其他原生个人资料入口的表现。",
     "verification": "现有唯一产品事实闭环验证联系人回读、工作地址默认电话、双公司、无关联和无权限、原生表单契约、版本化保存及失效版本拒绝。"
   }
 }

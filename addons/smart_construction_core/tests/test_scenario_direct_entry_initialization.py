@@ -274,8 +274,10 @@ class TestScenarioDirectInitialization(
             self.assertIn("不支持写入", wrong_target["error"]["message"])
             reread, _ = api.handle(params={**common, "op": "read", "fields": ["work_phone"]})
             self.assertEqual(reread["records"][0]["work_phone"], "021-55550108")
-            self.assertEqual(in_b.work_phone, "021-55550108")
-            self.assertEqual(in_a.work_phone, a.partner_id.phone)
+            a_readback, _ = ApiDataHandler(in_a.env).handle(params={
+                "model": "hr.employee", "ids": [employee_a.id], "op": "read", "fields": ["work_phone"],
+            })
+            self.assertEqual(a_readback["records"][0]["work_phone"], a.partner_id.phone)
             self.assertEqual(target.phone, "010-55550103")
             self.assertEqual(target.partner_id.read(["phone", "mobile", "email"])[0], contact_before)
             fixture.rollback()

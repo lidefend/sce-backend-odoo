@@ -114,8 +114,7 @@
                         </group>
                         <group name="sc_employee_contact" string="工作联系方式">
                             <field name="email" string="工作邮箱" />
-                            <field name="work_phone" string="工作电话" readonly="1" />
-                            <button name="action_sc_edit_employee_work_phone" type="object" string="编辑工作电话"
+                            <button name="action_sc_edit_employee_work_phone" type="object" string="维护工作电话"
                                     class="btn-secondary" invisible="not employee_id"
                                     groups="smart_construction_core.group_sc_cap_business_config_admin" />
                             <field name="login" string="登录账号" readonly="1" />
