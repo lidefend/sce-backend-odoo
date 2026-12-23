@@ -2,17 +2,26 @@
   "schema_version": 2,
   "baseline_sha": "ff489eb7bd9b935acdd3fc8781220a11f7766880",
   "scope": [
-    "addons/smart_construction_core",
-    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
-    "demo_addons/smart_construction_demo",
-    "scripts/verify",
-    "contracts/generated",
-    "docs/engineering_convergence",
-    "docs/audit/test_coverage_registry",
     ".agent/active-runs.json",
-    ".agent/runs/NATIVE-USER-01/run.json",
     ".agent/goals/NATIVE-USER-01.yaml",
-    "docs/ops/iterations/NATIVE-USER-01.md"
+    ".agent/runs/NATIVE-USER-01/run.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/formal_user_management.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_approval_scope_authority.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_group_authority_reconciliation.py",
+    "addons/smart_construction_core/tests/test_runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_system_permission_accounting.py",
+    "addons/smart_construction_core/tests/test_system_permission_business.py",
+    "addons/smart_construction_core/tests/test_system_permission_http.py",
+    "addons/smart_construction_core/tests/test_system_permission_separation.py",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "docs/ops/iterations/NATIVE-USER-01.md",
+    "scripts/verify/local_dev_personnel_authorization_fixture.py",
+    "scripts/verify/nav_pro_01_prepare_runtime.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -68,7 +77,7 @@
     "decision": "直接使用 Odoo 原生账号字段、原生 ORM 导入与原生权限执行，仅保留企业角色及受限维护的最小继承扩展。",
     "upstream": "Odoo 17 odoo/addons/base/models/res_users.py、addons/auth_signup/models/res_users.py、addons/base_import/models/base_import.py。",
     "gap": "原生 res.users 没有施工企业的受限维护边界和企业角色版本、审批、撤销来源。auth_signup 的原生导入流程跳过邀请。",
-    "extension": "res.users create/write/load 保留账号范围和事务、正式模板授权准入及导入邀请，继续委托原生保存。企业角色批次交给 sc.user.role.assignment，三处 sudo 搜索沿用现有组来源和审批批次的只读一致性查询，创建及办理仍由原操作者及现有角色规则执行。项目成员命令交给 sc.project.member.assignment。",
+    "extension": "res.users create/write/load 保留账号范围和事务、正式模板授权准入及导入邀请，继续委托原生保存。企业角色批次交给 sc.user.role.assignment，三处 sudo 搜索沿用现有组来源和审批批次的只读一致性查询，创建及办理仍由原操作者及现有角色规则执行。项目成员命令交给 sc.project.member.assignment。 保留 create/write 两处已有的受限账号委托写入，由原操作者校验目标及公司许可后提交白名单字段；首次登录继续使用原生 auth_signup 邀请。",
     "verification": "make verify.product.fact_closure.orm，现有系统用户模板、企业角色批次及审批、项目成员回读和禁止旧字段写入。"
   }
 }
