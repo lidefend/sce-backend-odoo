@@ -170,7 +170,7 @@
     </record>
     <record id="view_sc_data_permission_user_search" model="ir.ui.view">
         <field name="name">res.users.sc.data.permission.search</field><field name="model">res.users</field>
-        <field name="arch" type="xml"><search string="数据权限"><field name="login"/><field name="name"/><field name="company_id"/><filter name="active" string="启用" domain="[('active', '=', True)]"/><filter name="group_company" string="按公司" context="{'group_by': 'company_id'}"/></search></field>
+        <field name="arch" type="xml"><search string="数据权限"><field name="login" string="登录账号"/><field name="name" string="姓名"/><field name="company_id"/><filter name="active" string="启用" domain="[('active', '=', True)]"/><filter name="group_company" string="按公司" context="{'group_by': 'company_id'}"/></search></field>
     </record>
     <record id="view_sc_user_business_role_assignment_tree" model="ir.ui.view">
         <field name="name">sc.user.role.assignment.runtime.user.tree</field>

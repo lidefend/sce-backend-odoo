@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8c4092e104e17851558f9461bf785c61e37f9629",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-FIELD-06.yaml",
+    ".agent/runs/NATIVE-FIELD-06/run.json",
+    "docs/ops/iterations/NATIVE-FIELD-06.md",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "config/ci/contract_mechanism_impact_v1.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing local.test isolation and the sole product fact closure"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Focused selection tests and installed native-field closure"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four existing required checks on the exact candidate"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify native user fields and the existing managed import, invitation, search and export flow.",
+  "id": "NATIVE-FIELD-06",
+  "branch": "refactor/native-field-06",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-FIELD-06.yaml",
+  "record": "docs/ops/iterations/NATIVE-FIELD-06.md",
+  "native_reuse": {
+    "decision": "Reuse native login and partner contact fields directly.",
+    "upstream": "Odoo 17 base res.users and res.partner.",
+    "gap": "Managed user screens retain the specific display labels through their native views.",
+    "extension": "No new model behavior.",
+    "verification": "Existing field fallback reconciliation and managed user product fact closure."
+  }
+}

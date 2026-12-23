@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-FIELD-06",
+    "title": "Reuse native users login, name and email fields",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 enterprise user declarations and native view labels",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "industry_standard",
+    "objective": "Preserve managed user flows while restoring the native login and partner-backed contact fields.",
+    "why_here": "Odoo owns login and delegated contact storage. P1 views own product display wording.",
+    "why_not_elsewhere": [
+      "Invitation, authorization and CSV mechanisms already consume the native fields."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-FIELD-06.yaml",
+        ".agent/runs/NATIVE-FIELD-06/run.json",
+        "docs/ops/iterations/NATIVE-FIELD-06.md",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "product_behavior": "System user identity fields, partner synchronization, views and defaults"
+    },
+    "acceptance": [
+      "Native login and related writable partner identity fields",
+      "Managed import and invitation plus bi-directional contact reads",
+      "Search and default localized CSV export",
+      "Sole product fact ORM and four required checks"
+    ],
+    "exclusions": [
+      "res.users.phone",
+      "Role engine and invitation policy changes",
+      "Persistent database changes",
+      "Project stage notification"
+    ],
+    "rollback": "Revert the independent PR",
+    "run": ".agent/runs/NATIVE-FIELD-06/run.json"
+  }
+}

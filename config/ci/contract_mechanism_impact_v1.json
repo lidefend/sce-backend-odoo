@@ -200,6 +200,43 @@
     },
     "addons/smart_construction_core/models/support/runtime_user_management.py": {
       "res.users": {
+        "login": {
+          "native_fallback": {
+            "properties": {
+              "string": "Login",
+              "readonly": false,
+              "required": true,
+              "store": true
+            },
+            "labels": {
+              "zh_CN": "登录"
+            }
+          }
+        },
+        "name": {
+          "native_fallback": {
+            "properties": {
+              "string": "Name",
+              "readonly": false,
+              "related": "partner_id.name"
+            },
+            "labels": {
+              "zh_CN": "名称"
+            }
+          }
+        },
+        "email": {
+          "native_fallback": {
+            "properties": {
+              "string": "Email",
+              "readonly": false,
+              "related": "partner_id.email"
+            },
+            "labels": {
+              "zh_CN": "电子邮件"
+            }
+          }
+        },
         "sc_runtime_company_real_user": {
           "replacement": null
         },

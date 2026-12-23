@@ -2197,6 +2197,50 @@ class TestScenarioDirectInitialization(
             **enterprise_settings_checks,
         }
 
+    def _assert_native_user_contact_delivery(self, user, original, actor_env):
+        from base64 import b64decode
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        matrix = ProductCapabilityContractFacts
+        names = ["login", "name", "email"]
+        user = user.with_env(actor_env).with_context(lang="zh_CN", sc_runtime_user_management=True)
+        self.assertEqual([user[name] for name in names], original)
+        partner = user.sudo().partner_id
+        self.assertEqual([partner.name, partner.email], original[1:])
+        menu = user.env.ref("smart_construction_core.menu_sc_runtime_user_management")
+        table = matrix._contract_for(self, user.env, menu.action, menu, "tree")
+        matrix._assert_native_search_alignment(user.env, menu.action, table)
+        expected_labels = {"login": "登录账号", "name": "姓名", "email": "邮箱"}
+        search = table["searchContract"]["fields"]
+        self.assertEqual({
+            row["name"]: row.get("label") or row.get("string")
+            for row in search if row["name"] in expected_labels
+        }, expected_labels)
+
+        common = {"model": "res.users", "fields": names, "context": {"sc_runtime_user_management": True}}
+        for name, value in zip(names, original):
+            found, _ = ApiDataHandler(user.env).handle(params={
+                **common, "op": "list", "domain": [(name, "=", value)],
+            })
+            self.assertEqual([row["id"] for row in found["records"]], user.ids, name)
+        export, _ = ApiDataHandler(user.env).handle(params={
+            **common, "op": "export_csv", "ids": user.ids,
+        })
+        data = list(csv.reader(StringIO(b64decode(export["content_b64"]).decode("utf-8-sig"))))
+        self.assertEqual(data, [
+            ["ID", "登录", "名称", "电子邮件"],
+            [str(user.id), *original],
+        ])
+
+        with self.env.cr.savepoint() as sync_fixture:
+            user.write({"name": "Contact name from system user", "email": "sync-user@example.test"})
+            self.assertEqual((partner.name, partner.email), ("Contact name from system user", "sync-user@example.test"))
+            partner.write({"name": "System user name from contact", "email": "sync-partner@example.test"})
+            self.assertEqual((user.name, user.email), ("System user name from contact", "sync-partner@example.test"))
+            self.assertEqual(user.login, original[0])
+            sync_fixture.rollback()
+
     def _assert_enterprise_settings_system_user_flow(self):
         from odoo.addons.smart_core.delivery.native_config_menu_projection import (
             native_config_delivery_groups,
@@ -2614,6 +2658,14 @@ class TestScenarioDirectInitialization(
                 self.assertTrue(user.partner_id.signup_token)
                 self.assertTrue(user.partner_id.signup_expiration)
             self.assertEqual(len(set(imported.partner_id.mapped("signup_token"))), 2)
+
+            scope = json.loads(os.environ.get("SC_NATIVE_FIELD_SCOPE") or "null") or {}
+            if any(
+                row["model"] == "res.users" and row["field"] in {"login", "name", "email"}
+                and "native_fallback" in row.get("removed_field_result", {})
+                for module in scope.get("modules", []) for row in module["fields"]
+            ):
+                self._assert_native_user_contact_delivery(no_role_user, rows[0][:3], actor_env)
 
             import_messages = " ".join(
                 str(message.get("message") or "")
