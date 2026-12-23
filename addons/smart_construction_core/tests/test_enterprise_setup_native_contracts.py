@@ -310,10 +310,14 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         )
         form = _arch(_record(root, "view_sc_runtime_user_form"))
         for field_name in (
-            "name", "phone", "email", "login", "active",
+            "name", "mobile", "email", "login", "active",
             "password", "company_id",
         ):
             self.assertIsNotNone(form.find(".//field[@name='%s']" % field_name))
+        for view_id in ("view_sc_runtime_user_tree", "view_sc_runtime_user_form", "view_sc_runtime_user_search"):
+            arch = _arch(_record(root, view_id))
+            self.assertIsNone(arch.find(".//field[@name='phone']"))
+            self.assertEqual(arch.find(".//field[@name='mobile']").get("string"), "手机号")
         for field_name in (
             "employee_id",
             "sc_personnel_department_id",

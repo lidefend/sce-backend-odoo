@@ -183,17 +183,22 @@ class TestScenarioDirectInitialization(
             )
             target.partner_id.write({"phone": "contact-telephone", "mobile": "contact-mobile"})
             contact_before = target.partner_id.read(["phone", "mobile", "email"])[0]
+            with self.assertRaises((AccessError, ValidationError)):
+                target.with_user(local_actor).with_context(
+                    allowed_company_ids=[a.id], sc_runtime_user_management=True,
+                ).write({"mobile": "out-of-scope-contact-mobile"})
+            self.assertEqual(target.partner_id.mobile, contact_before["mobile"])
             managed = target.with_user(actor).with_context(sc_runtime_user_management=True)
             in_a = managed.with_context(allowed_company_ids=[a.id, b.id])
             in_b = managed.with_context(allowed_company_ids=[b.id, a.id])
 
             with self.assertRaisesRegex(UserError, "建立员工档案"):
                 in_b.action_sc_edit_employee_work_phone()
-            for field in ("mobile", "work_phone", "mobile_phone"):
+            for field in ("work_phone", "mobile_phone"):
                 with self.assertRaisesRegex(ValidationError, "不支持写入"):
                     in_b.write({field: "unsupported-working-telephone"})
             with self.assertRaisesRegex(ValidationError, "不支持写入"):
-                in_b.load(["login", "mobile"], [[target.login, "unsupported-contact-mobile"]])
+                in_b.load(["login", "mobile_phone"], [[target.login, "unsupported-contact-mobile"]])
             with self.assertRaisesRegex(ValidationError, "不支持写入"):
                 in_b.env.user.write({"work_phone": "unsupported-working-telephone"})
 
@@ -271,7 +276,7 @@ class TestScenarioDirectInitialization(
             actor_api = ApiDataHandler(in_b.env)
             user_record = {"model": "res.users", "ids": target.ids, "context": {"sc_runtime_user_management": True}}
             account_before, _ = actor_api.handle(params={
-                **user_record, "op": "read", "fields": ["phone", TOKEN_FIELD],
+                **user_record, "op": "read", "fields": ["mobile", TOKEN_FIELD],
             })
             saved, _ = save_phone("updated-working-telephone")
             self.assertNotEqual(saved["record_version"], old_token)
@@ -279,7 +284,7 @@ class TestScenarioDirectInitialization(
             self.assertEqual(conflict["error"]["reason_code"], "RECORD_VERSION_CONFLICT")
             wrong_target = actor_api.handle(params={
                 **user_record, "op": "write", "if_match": account_before["records"][0][TOKEN_FIELD],
-                "return_fields": ["phone"], "vals": {"phone": "wrong-account-telephone", "work_phone": "stale-working-telephone"},
+                "return_fields": ["mobile"], "vals": {"mobile": "wrong-account-telephone", "work_phone": "stale-working-telephone"},
             })
             self.assertFalse(wrong_target["ok"])
             self.assertIn("不支持写入", wrong_target["error"]["message"])
@@ -292,6 +297,13 @@ class TestScenarioDirectInitialization(
             self.assertEqual(target.phone, "legacy-account-telephone")
             self.assertEqual(target.partner_id.read(["phone", "mobile", "email"])[0], contact_before)
             self._assert_personnel_profile_company_switch(in_a, in_b, employee_a, employee_b)
+            in_a.write({"mobile": "managed-contact-mobile", "email": "updated-work-phone@example.test"})
+            self.assertEqual(target.partner_id.mobile, "managed-contact-mobile")
+            self.assertEqual(target.partner_id.email, "updated-work-phone@example.test")
+            self.assertEqual(target.phone, "legacy-account-telephone")
+            self.assertEqual(target.partner_id.phone, "contact-telephone")
+            self.assertEqual(employee_a.work_phone, a.partner_id.phone)
+            self.assertEqual(employee_b.work_phone, "updated-working-telephone")
             fixture.rollback()
         return {view.id}
 
@@ -2494,6 +2506,66 @@ class TestScenarioDirectInitialization(
             self.assertEqual(user.login, original[0])
             sync_fixture.rollback()
 
+    def _assert_native_user_mobile_delivery(self, user, imported_mobile, actor_env):
+        from base64 import b64decode
+        from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        matrix = ProductCapabilityContractFacts
+        user = user.with_env(actor_env).with_context(lang="zh_CN", sc_runtime_user_management=True)
+        partner = user.sudo().partner_id
+        self.assertEqual((user.mobile, partner.mobile), (imported_mobile, imported_mobile))
+        self.assertFalse(user.phone)
+        menu = user.env.ref("smart_construction_core.menu_sc_runtime_user_management")
+        table = matrix._contract_for(self, user.env, menu.action, menu, "tree")
+        matrix._assert_native_search_alignment(user.env, menu.action, table)
+        search_labels = {
+            row["name"]: row.get("label") or row.get("string")
+            for row in table["searchContract"]["fields"]
+        }
+        self.assertEqual(search_labels.get("mobile"), "手机号")
+        self.assertNotIn("phone", search_labels)
+        form = matrix._contract_for(self, user.env, menu.action, menu, "form", record_id=user.id, render_profile="edit")
+        self.assertEqual(form["dataContract"]["mainData"]["mobile"], imported_mobile)
+
+        partner.phone = "independent-contact-telephone"
+        user.sudo().with_context(sc_runtime_user_management=False).phone = "historical-account-telephone"
+        self.assertEqual(user.mobile, imported_mobile)
+        with self.assertRaisesRegex(ValidationError, "旧账号手机号"):
+            user.write({"phone": "rejected-legacy-telephone"})
+
+        api = ApiDataHandler(user.env)
+        common = {"model": "res.users", "context": {"sc_runtime_user_management": True}}
+        found, _ = api.handle(params={
+            **common, "op": "list", "fields": ["mobile"],
+            "domain": [("id", "=", user.id), ("mobile", "=", imported_mobile)],
+        })
+        self.assertEqual([row["id"] for row in found["records"]], user.ids)
+        before, _ = api.handle(params={
+            **common, "op": "read", "ids": user.ids, "fields": ["mobile", TOKEN_FIELD],
+        })
+        saved, _ = api.handle(params={
+            **common, "op": "write", "ids": user.ids,
+            "if_match": before["records"][0][TOKEN_FIELD], "return_fields": ["mobile"],
+            "vals": {"mobile": "updated-contact-mobile"},
+        })
+        self.assertEqual(saved["record"]["mobile"], "updated-contact-mobile")
+        self.assertEqual((user.mobile, partner.mobile), ("updated-contact-mobile", "updated-contact-mobile"))
+        self.assertEqual((user.phone, partner.phone), ("historical-account-telephone", "independent-contact-telephone"))
+
+        for options, expected_header in (
+            ({}, user.fields_get(["mobile"], attributes=["string"])["mobile"]["string"]),
+            ({"column_labels": {"mobile": "手机号"}}, "手机号"),
+            ({"column_labels": {"mobile": "手机号"}, "import_compatible": True}, "mobile"),
+        ):
+            exported, _ = api.handle(params={**common, **options, "op": "export_csv", "ids": user.ids, "fields": ["mobile"]})
+            rows = list(csv.reader(StringIO(b64decode(exported["content_b64"]).decode("utf-8-sig"))))
+            mobile_index = exported["fields"].index("mobile")
+            self.assertEqual(rows[0][mobile_index], expected_header)
+            self.assertEqual(rows[1][mobile_index], partner.mobile)
+            self.assertNotIn("phone", exported["fields"])
+
     def _assert_enterprise_settings_system_user_flow(self):
         from odoo.addons.smart_core.delivery.native_config_menu_projection import (
             native_config_delivery_groups,
@@ -2549,6 +2621,8 @@ class TestScenarioDirectInitialization(
             )
             template = Path(__file__).parents[1] / "static/csv/sc_user_import_template.csv"
             template_columns = next(csv.reader(template.read_text(encoding="utf-8").splitlines()))
+            self.assertIn("mobile", template_columns)
+            self.assertNotIn("phone", template_columns)
 
             def import_users(phase, rows, key, columns=template_columns, *, env=actor_env):
                 content = StringIO()
@@ -2855,7 +2929,7 @@ class TestScenarioDirectInitialization(
 
             rows = [
                 ["p0.import.no.role", "P0 imported user without role", "p0-no-role@example.test",
-                 "", "True", "", "", ""],
+                 "imported-contact-mobile", "True", "", "", ""],
                 ["p0.import.multiple.roles", "P0 imported user with multiple roles",
                  "p0-multiple-roles@example.test", "", "True", "", "",
                  f"{project_manager_role.code},{project_member_role.code}"],
@@ -2892,6 +2966,20 @@ class TestScenarioDirectInitialization(
             )
             self.assertTrue(no_role_user)
             self.assertTrue(multi_role_user)
+            self._assert_native_user_mobile_delivery(no_role_user, rows[0][3], actor_env)
+            old_template = ["phone" if column == "mobile" else column for column in template_columns]
+            old_email = "legacy-mobile-import@example.test"
+            for phase in ("validate", "execute"):
+                rejected = import_users(
+                    phase,
+                    [["legacy.mobile.import", "Old template", old_email, "legacy-contact-mobile", "True", "", "", ""]],
+                    f"legacy-mobile-{phase}", old_template,
+                )
+                self.assertFalse(rejected["ok"], rejected)
+                self.assertEqual(rejected["code"], 400)
+                self.assertIn("下载新版系统用户导入模板", rejected["error"]["message"])
+                self.assertFalse(Users.search_count([("login", "=", "legacy.mobile.import")]))
+                self.assertFalse(mail.search_count([("email_to", "ilike", old_email)]))
             self.assertEqual(
                 no_role_user.sc_business_role_authorization_state,
                 "none",
