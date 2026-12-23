@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-FIELD-04",
+    "title": "Assign industry labels to native views or authoritative fields",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 partner view language and field ownership, P4 field-result scope",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "industry_standard",
+    "objective": "Adjudicate thirteen labels and move the view-owned partner terminology to native view occurrences.",
+    "why_here": "Native models provide field behavior; P1 partner views own local wording; the existing field-result map proves inherited facts.",
+    "why_not_elsewhere": [
+      "P0 contract production projects existing field and view authority."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-FIELD-04.yaml",
+        ".agent/runs/NATIVE-FIELD-04/run.json",
+        "docs/ops/iterations/NATIVE-FIELD-04.md",
+        "addons/smart_construction_core/models/support/partner_business.py",
+        "addons/smart_construction_core/views/support/account_extend_views.xml",
+        "addons/smart_construction_core/i18n/zh_CN.po",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "product_behavior": "Preserve Chinese wording in customer and supplier forms while restoring neutral native model metadata"
+    },
+    "acceptance": [
+      "Evidence-based ownership for all thirteen candidates",
+      "Four eligible partner fields use native declarations",
+      "One product fact ORM and four required PR checks"
+    ],
+    "exclusions": [
+      "Cross-surface business field labels",
+      "Translation precedence mechanisms",
+      "res.users.phone",
+      "Both VAT declarations",
+      "Persistent database changes"
+    ],
+    "rollback": "Revert the independent PR",
+    "run": ".agent/runs/NATIVE-FIELD-04/run.json"
+  }
+}

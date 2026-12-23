@@ -404,6 +404,7 @@
     "refactor/frontend-runtime-execution-efficiency-20261203": ".agent/runs/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203/run.json",
     "refactor/native-field-02": ".agent/runs/NATIVE-FIELD-02/run.json",
     "refactor/native-field-03-clean": ".agent/runs/NATIVE-FIELD-03/run.json",
+    "refactor/native-field-04": ".agent/runs/NATIVE-FIELD-04/run.json",
     "refactor/native-partner-01": ".agent/runs/NATIVE-PARTNER-01/run.json",
     "refactor/native-user-01": ".agent/runs/NATIVE-USER-01/run.json",
     "refactor/native-user-02": ".agent/runs/NATIVE-USER-02/run.json",

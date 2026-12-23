@@ -129,7 +129,7 @@
                                         <field name="phone" />
                                         <field name="mobile" />
                                         <field name="email" />
-                                        <field name="street" />
+                                        <field name="street" string="街道地址" />
                                         <field name="comment" />
                                     </group>
                                 </sheet>
@@ -137,7 +137,7 @@
                         </field>
                     </group>
                     <group string="账户明细" col="1" data-sc-anchor="customer-bank-accounts">
-                        <field name="bank_ids" nolabel="1" help="客户的多账户明细；新增或修改此处不会自动修改默认结算账户。" >
+                        <field name="bank_ids" string="账户" nolabel="1" help="客户的多账户明细；新增或修改此处不会自动修改默认结算账户。" >
                             <tree editable="bottom">
                                 <field name="acc_number" />
                                 <field name="bank_id" />
@@ -292,7 +292,7 @@
                                             <field name="phone" />
                                             <field name="mobile" />
                                             <field name="email" />
-                                            <field name="street" />
+                                            <field name="street" string="街道地址" />
                                             <field name="comment" />
                                         </group>
                                     </sheet>
@@ -300,7 +300,7 @@
                             </field>
                         </group>
                         <group string="账户明细" col="3">
-                            <field name="bank_ids" nolabel="1">
+                            <field name="bank_ids" string="账户" nolabel="1">
                                 <tree editable="bottom">
                                     <field name="acc_number" />
                                     <field name="bank_id" />

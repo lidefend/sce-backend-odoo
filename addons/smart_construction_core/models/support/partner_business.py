@@ -92,18 +92,11 @@ class ResPartner(models.Model):
         index=True,
     )
 
-    # Localize other standard Odoo res.partner field labels so the customer/
-    # supplier archives render Chinese labels (contract assembler consumes the
-    # field string). Field types are kept identical to the Odoo base module.
-    # 中文翻译在 i18n/zh_CN.po 中定义，通过 XML ID 引用覆盖原生翻译。
-    is_company = fields.Boolean(string="企业/组织")
+    # Industry field names shared by forms, search, exports and metadata.
     category_id = fields.Many2many("res.partner.category", string="业务分类")
     vat = fields.Char(string="统一社会信用代码")
     company_registry = fields.Char(string="工商注册号")
     industry_id = fields.Many2one("res.partner.industry", string="行业")
-    website = fields.Char(string="网站")
-    street = fields.Char(string="街道地址")
-    bank_ids = fields.One2many("res.partner.bank", "partner_id", string="账户")
 
     # [DEPRECATED] 主供应商类型字段已弃用，统一收敛到 category_id（业务分类）
     sc_supplier_type = fields.Selection(
