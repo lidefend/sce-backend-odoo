@@ -65,6 +65,7 @@ native_widgets:
   daterange: {status: ready}
   analytic_distribution: {status: ready}
   many2many_binary: {status: ready}
+  color_picker: {status: ready}
   many2one_avatar_user: {status: ready}
   many2one_avatar_employee: {status: ready}
   activity_exception:

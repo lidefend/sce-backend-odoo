@@ -15,7 +15,8 @@ const fixturePath = path.join(
 );
 const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
 const harness = `
-import { createApp, h } from 'vue';
+import { createApp, h, ref } from 'vue';
+import ProfessionalBaseFieldControl from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue'))};
 import NativeFormTreeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue'))};
 import CanonicalFormNodeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue'))};
 import { buildCanonicalNativeFormBridge } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts'))};
@@ -104,6 +105,26 @@ createApp({
   }),
 }).mount('#parent-hidden');
 
+document.documentElement.dataset.stage = 'native-color';
+const color = ref(3);
+const colorField = { name: 'color', label: '颜色', type: 'integer', widget: 'color_picker' };
+createApp({
+  render: () => h('div', [
+    h(ProfessionalBaseFieldControl, {
+      controlId: 'native-color-field', placeholder: '',
+      field: { ...colorField, inputValue: color.value },
+      'onUpdate:value': (value) => {
+        document.documentElement.dataset.colorValueType = typeof value;
+        color.value = value;
+      },
+    }),
+    h(ProfessionalBaseFieldControl, {
+      controlId: 'native-color-summary', placeholder: '',
+      field: { ...colorField, value: color.value, readonly: true },
+    }),
+  ]),
+}).mount('#native-color');
+
 document.documentElement.dataset.stage = 'unsupported';
 let unsupported = '';
 try {
@@ -161,7 +182,7 @@ const server = http.createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><script type="module" src="/app.mjs"></script></body></html>');
+  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><script type="module" src="/app.mjs"></script></body></html>');
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const address = server.address();
@@ -205,6 +226,15 @@ try {
   assert.equal(await page.locator('#parent-hidden [data-native-widget="web_ribbon"]').count(), 0);
   const unsupported = await page.evaluate(() => document.documentElement.dataset.unsupported || '');
   assert.match(unsupported, /NATIVE_VIEW_WIDGET_UNSUPPORTED/);
+  const palette = page.getByRole('group', { name: '颜色' });
+  assert.equal(await palette.getByRole('button').count(), 12);
+  assert.equal(await palette.getByRole('button', { name: '黄色' }).getAttribute('aria-pressed'), 'true');
+  const clearColor = palette.getByRole('button', { name: '无颜色' });
+  await clearColor.focus();
+  await clearColor.press('Enter');
+  assert.equal(await clearColor.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#native-color .native-color-picker__value').innerText(), '无颜色');
+  assert.equal(await page.locator('html').getAttribute('data-color-value-type'), 'number');
   assert.deepEqual(businessRequests, []);
   console.log('[native-embedded-widget-browser] PASS paths=2 occurrences=2 canonical=1 self_hidden=0 parent_hidden=0 unsupported=fail_closed business_requests=0');
 } finally {

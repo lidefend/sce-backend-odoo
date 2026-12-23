@@ -3820,6 +3820,20 @@ def _view_column_schema_by_name(ui: dict[str, Any], view_type: str) -> dict[str,
                 continue
             out[name] = dict(row)
             out[name].setdefault("name", name)
+        # Column policies may preserve the declared token but omit its source.
+        # The actual occurrence is authoritative only when the name selects
+        # one native column and its Widget agrees with the rendered column.
+        occurrences: dict[str, list[dict[str, Any]]] = {}
+        for row in _list(view.get("column_occurrences") or nested_view.get("column_occurrences")):
+            if isinstance(row, dict):
+                occurrences.setdefault(_text(row.get("name")), []).append(row)
+        for name, schema in out.items():
+            native_columns = occurrences.get(name, [])
+            if len(native_columns) == 1:
+                native_column = native_columns[0]
+                if (native_column.get("widget_source") == "native_explicit"
+                        and _text(native_column.get("widget")) == _text(schema.get("widget"))):
+                    schema["widget_source"] = "native_explicit"
         if out:
             return out
     return {}

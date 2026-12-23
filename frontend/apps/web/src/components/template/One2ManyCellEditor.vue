@@ -9,6 +9,17 @@
       v-if="column.widget === 'analytic_distribution' || column.widgetSemantics?.kind === 'weighted_relation'"
       :declaration="column.widgetSemantics" :value="value" :context="adapter.readContext"
     />
+    <NativeColorPicker
+      v-else-if="column.widget === 'color_picker'"
+      :control-id="controlId"
+      :label="column.label"
+      :value="value"
+      :readonly="column.readonly || !adapter.one2manyCanInlineEdit(fieldName)"
+      :disabled="adapter.busy"
+      :invalid="invalid"
+      :described-by="describedBy"
+      @update:value="$emit('update', $event)"
+    />
     <ScCheckbox
       v-else-if="column.ttype === 'boolean'"
       :id="controlId"
@@ -81,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import NativeColorPicker from './NativeColorPicker.vue';
 import NativeWeightedRelationDisplay from './NativeWeightedRelationDisplay.vue';
 import { computed, getCurrentInstance, onBeforeUnmount } from 'vue';
 import ScButton from '../design-system/ScButton.vue';

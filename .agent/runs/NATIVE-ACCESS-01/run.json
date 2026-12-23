@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "97ab710e814627bb2eab5d74957b1ed2493b99a8",
+  "baseline_sha": "bcce19cb0d92c881ddccd3de48b5b5fb99ea95f1",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/NATIVE-ACCESS-01.yaml",
@@ -23,6 +23,7 @@
     "docs/frontend_productization/decision-authority-inventory-v1.json",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "docs/ops/iterations/NATIVE-ACCESS-01.md",
+    "frontend/apps/web/scripts/native_embedded_widget_browser_check.mjs",
     "frontend/apps/web/scripts/native_widget_provenance_test.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewLoadRequestRuntime.ts",
@@ -33,6 +34,10 @@
     "frontend/apps/web/src/components/product-list/CollectionKanbanRecordCard.css",
     "frontend/apps/web/src/components/product-list/CollectionKanbanRecordCard.vue",
     "frontend/apps/web/src/components/product-list/CollectionRowCell.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
+    "frontend/apps/web/src/components/template/NativeColorPicker.vue",
+    "frontend/apps/web/src/components/template/One2ManyCellEditor.vue",
+    "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
     "frontend/apps/web/src/pages/KanbanPage.vue",
     "frontend/apps/web/src/pages/ListPage.vue",
     "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue",
@@ -107,9 +112,10 @@
     }
   },
   "blockers": [
-    "Existing full-product Widget gaps still require consumption support before full publication."
+    "The customer and supplier Many2many selectors do not render the native category subview.",
+    "Remaining installed native widgets and their runtime behaviors must pass release preflight and the product fact closure."
   ],
-  "next_exact_step": "Review the first-round exact-head checks and the unique installed product closure. After the phone branch is merged, refresh the assembly fingerprint and finish the installed unsupported-widget delivery.",
+  "next_exact_step": "Complete delivery for native Many2many subviews, barcode, section and note rows, immediate tag saves, and native move actions. Resolve remaining installed projection findings and rerun the product closure.",
   "id": "NATIVE-ACCESS-01",
   "branch": "fix/native-access-01",
   "status": "active",

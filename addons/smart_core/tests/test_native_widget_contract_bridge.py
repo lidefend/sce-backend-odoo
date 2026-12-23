@@ -17,6 +17,8 @@ from core.contract_runtime.native_widget_contract import (  # noqa: E402
 )
 from core.unified_page_contract_v2_assembler import (  # noqa: E402
     _field_status,
+    _field_widget,
+    _view_column_schema_by_name,
     _strict_field_descriptor,
     hydrate_final_layout_modifier_status,
     _assert_no_frontend_implementation_identity,
@@ -110,6 +112,29 @@ class NativeWidgetContractBridgeTest(unittest.TestCase):
         self.assertEqual(activity["semanticType"], "activity_collection")
         self.assertEqual(activity["semanticType"], "activity_collection")
         self.assertNotIn("componentKey", activity)
+
+    def test_list_column_preserves_matching_native_occurrence_authority(self) -> None:
+        schema = {"name": "files", "type": "many2many", "widget": "many2many_binary", "relation": "ir.attachment"}
+        native = {"name": "files", "widget": "many2many_binary", "widget_source": "native_explicit"}
+        tree = {"columns_schema": [schema], "column_occurrences": [native]}
+        ui = {"views": {"tree": tree}}
+        rendered = _field_widget(_view_column_schema_by_name(ui, "tree")["files"], layout_type="table")
+        self.assertEqual(rendered["componentConfig"]["widgetProvenance"]["widgetSource"], "native_explicit")
+        for columns in ([native, dict(native)], [{**native, "widget": "many2many_tags"}]):
+            with self.subTest(columns=columns):
+                tree["column_occurrences"] = columns
+                projected = _view_column_schema_by_name(ui, "tree")["files"]
+                self.assertNotIn("widget_source", projected)
+
+    def test_native_color_picker_projects_the_integral_field_without_coercion(self) -> None:
+        projection = project_native_field_widget_contract(
+            field_type="integer",
+            native_widget_type="color_picker",
+            legacy_descriptor={"type": "integer"},
+        )
+        self.assertEqual(projection["widgetType"], "color_picker")
+        self.assertEqual(projection["semanticType"], "number")
+        self.assertEqual(projection["resolutionStatus"], "ready")
 
     def test_unknown_editor_keeps_identity_and_cannot_become_an_input(self) -> None:
         descriptor = _strict_field_descriptor({

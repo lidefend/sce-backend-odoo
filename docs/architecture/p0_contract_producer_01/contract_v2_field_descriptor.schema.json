@@ -93,6 +93,7 @@
         "daterange",
         "analytic_distribution",
         "many2many_binary",
+        "color_picker",
         "many2one_avatar_user",
         "statusbar_duration",
         "priority_switch",

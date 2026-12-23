@@ -107,6 +107,7 @@ NATIVE_WIDGET_STATUS = {
     'boolean_toggle': {'status': 'fallback', 'reasonCode': 'NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK'},
     'button': {'status': 'ready', 'reasonCode': ''},
     'checkbox': {'status': 'ready', 'reasonCode': ''},
+    'color_picker': {'status': 'ready', 'reasonCode': ''},
     'date': {'status': 'ready', 'reasonCode': ''},
     'daterange': {'status': 'ready', 'reasonCode': ''},
     'datetime': {'status': 'ready', 'reasonCode': ''},

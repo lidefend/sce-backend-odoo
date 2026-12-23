@@ -85,6 +85,12 @@
                 v-if="column.widget === 'analytic_distribution' || column.widgetSemantics?.kind === 'weighted_relation'"
                 :declaration="column.widgetSemantics" :value="row._row.values[column.name]" :context="adapter.readContext"
               />
+              <NativeColorPicker
+                v-else-if="column.widget === 'color_picker'"
+                :value="row._row.values[column.name]"
+                :label="column.label"
+                readonly
+              />
               <ScPopover
                 v-else-if="readonlyCellCanExpand(column, row[column.name])"
                 trigger="click"
@@ -446,6 +452,7 @@ import ScInlineState from '../design-system/ScInlineState.vue';
 import ScPopover from '../design-system/ScPopover.vue';
 import ScTable from '../design-system/ScTable.vue';
 import ProfessionalManyToManySelect from '../professional-fields/ProfessionalManyToManySelect.vue';
+import NativeColorPicker from './NativeColorPicker.vue';
 import NativeWeightedRelationDisplay from './NativeWeightedRelationDisplay.vue';
 import One2ManyCellEditor from './One2ManyCellEditor.vue';
 import {

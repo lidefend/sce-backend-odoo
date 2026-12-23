@@ -10,7 +10,17 @@
     :data-render-profile="model.renderProfile"
     :data-control-state="model.controlState"
   >
-    <template v-if="field.readonly">
+    <NativeColorPicker
+      v-if="field.widget === 'color_picker'"
+      :control-id="controlId"
+      :label="field.label || field.name"
+      :value="field.readonly ? field.value : field.inputValue"
+      :readonly="field.readonly"
+      :invalid="field.invalid"
+      :described-by="describedBy"
+      @update:value="emitValue"
+    />
+    <template v-else-if="field.readonly">
       <slot v-if="hasReadonlyOverride" name="readonly" :field="field" />
       <template v-else>
         <ScRichText
@@ -118,6 +128,7 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue';
+import NativeColorPicker from '../template/NativeColorPicker.vue';
 import ScDateField from '../design-system/ScDateField.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';

@@ -1154,7 +1154,9 @@ class EditionReleaseSnapshotService:
                 info = _dict(node.get("fieldInfo"))
                 if info.get("widget_source") == "native_explicit":
                     facts[scope, locator, "field", _text(node.get("name")), _text(info.get("widget")).lower()] += 1
-            if not field:
+            if not field or field.get("fieldType") == "many2many":
+                # The many2many selection and attachment controls do not render
+                # inline subviews. Presence in the descriptor alone is not delivery.
                 continue
             subview = _dict(field.get("subview"))
             for row in _list(_dict(subview.get("tree") or subview.get("list")).get("column_occurrences")):

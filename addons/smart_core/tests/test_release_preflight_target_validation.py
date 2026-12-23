@@ -178,6 +178,19 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
              "field", "assignee", "many2one_avatar_employee"): 1,
         })
 
+    def test_many2many_picker_does_not_deliver_its_inline_subview_widgets(self):
+        service = TARGET.EditionReleaseSnapshotService
+        field = {"fieldType": "many2many", "subview": {"tree": {"column_occurrences": [{
+            "name": "color", "widget": "color_picker", "widget_source": "native_explicit",
+            "native_locator": "/form[1]/field[1]/tree[1]/field[1]",
+        }]}}}
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {
+            "containerTree": [{"widgetList": [{"fieldCode": "tags", "fieldDescriptor": field}]}],
+        }}
+        self.assertFalse(service._projected_widget_facts(contract))
+        field["fieldType"] = "one2many"
+        self.assertEqual(sum(service._projected_widget_facts(contract).values()), 1)
+
     def test_kanban_activity_descriptor_without_collaboration_blocks_release(self):
         source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
             "arch": '<kanban><templates><field name="activity_ids" widget="kanban_activity"/></templates></kanban>',
