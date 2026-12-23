@@ -3,13 +3,13 @@ goal:
   id: NATIVE-FIELD-10
   title: Use the native contact mobile in managed system users
   status: active
-  formal_product_layer: P1
+  formal_product_layer: P1 and P0
   layer_target: Industry system user form, collection, and managed import
-  module: [smart_construction_core]
+  module: [smart_construction_core, smart_core]
   standard_vs_user_specific: industry_standard
   objective: Use res.users.mobile backed by the native linked contact without remapping old phone data.
   why_here: The industry module owns the managed system-user entry and eligible account fields.
-  why_not_elsewhere: [Native contact storage and platform import, export and contract mechanisms already exist.]
+  why_not_elsewhere: [Native contact storage already exists. The P0 version service owns locks and receipt semantics for delegated storage.]
   blast_radius:
     product_behavior: Managed system user mobile, default export, and the standard import template
     paths:
@@ -24,6 +24,8 @@ goal:
       - docs/ops/iterations/NATIVE-FIELD-10.md
       - docs/engineering_convergence/complexity_budget_report.md
       - docs/engineering_convergence/split_plan_queue.md
+      - addons/smart_core/core/record_write_version.py
+      - addons/smart_core/tests/test_api_data_list_param_boundaries.py
   acceptance:
     - Mobile is saved and read through the native contact.
     - Old CSV phone columns receive explicit upgrade guidance and leave business data untouched.

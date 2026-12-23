@@ -2545,14 +2545,24 @@ class TestScenarioDirectInitialization(
         before, _ = api.handle(params={
             **common, "op": "read", "ids": user.ids, "fields": ["mobile", TOKEN_FIELD],
         })
-        saved, _ = api.handle(params={
+        write = {
             **common, "op": "write", "ids": user.ids,
             "if_match": before["records"][0][TOKEN_FIELD], "return_fields": ["mobile"],
             "vals": {"mobile": "updated-contact-mobile"},
-        })
+        }
+        reply = api.handle(params=write)
+        self.assertIsInstance(reply, tuple, reply)
+        saved, _ = reply
+        self.assertNotEqual(saved["record_version"], write["if_match"])
         self.assertEqual(saved["record"]["mobile"], "updated-contact-mobile")
         self.assertEqual((user.mobile, partner.mobile), ("updated-contact-mobile", "updated-contact-mobile"))
         self.assertEqual((user.phone, partner.phone), ("historical-account-telephone", "independent-contact-telephone"))
+        with self.env.cr.savepoint():
+            partner.mobile = "newer-contact-mobile"
+            partner.flush_recordset(["mobile", "write_date"])
+        stale = api.handle(params={**write, "if_match": saved["record_version"]})
+        self.assertEqual(stale["error"]["reason_code"], "RECORD_VERSION_CONFLICT")
+        self.assertEqual((user.mobile, partner.mobile), ("newer-contact-mobile", "newer-contact-mobile"))
 
         for options, expected_header in (
             ({}, user.fields_get(["mobile"], attributes=["string"])["mobile"]["string"]),

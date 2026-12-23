@@ -997,7 +997,7 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             proxy.return_value.write.assert_not_called()
 
     def test_row_version_binds_scope_and_uses_a_lock_for_comparison(self):
-        record = Mock(_table="x_model", _name="x.model", id=1)
+        record = Mock(_table="x_model", _name="x.model", id=1, _auto=True, _log_access=True, _inherits={})
         record.env.uid = 2
         record.env.company.id = 3
         record.env.companies.ids = [3, 5]
@@ -1015,6 +1015,34 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             record.env.uid = 2
             record.env.cr.fetchone.return_value = ("11", "2026-08-27 10:00:00")
             self.assertNotEqual(self.module.read_row_version(record, scope), baseline)
+
+    def test_delegated_row_version_tracks_parent_changes_and_locks_both_rows(self):
+        record = Mock(
+            _table="x_user", _name="x.user", id=1,
+            _auto=True, _log_access=True, _inherits={"x.contact": "contact_id"},
+        )
+        parent = Mock(
+            _table="x_contact", _name="x.contact", id=7,
+            _auto=True, _log_access=True, _inherits={},
+        )
+        record.env = MagicMock(uid=2)
+        record.env.company.id = 3
+        record.env.companies.ids = [3]
+        record.env.__getitem__.return_value.browse.return_value = parent
+        parent.env = record.env
+        record.env.cr.fetchone.side_effect = [
+            ("10", "2026-08-27 10:00:00", 7), ("20", "2026-08-27 10:00:00"),
+            ("10", "2026-08-27 10:00:00", 7), ("21", "2026-08-27 10:00:00"),
+        ]
+
+        with patch("odoo.tools.SQL", create=True) as sql:
+            before = self.module.read_row_version(record, {})
+            after = self.module.read_row_version(record, {}, lock=True)
+        self.assertNotEqual(before, after)
+        record.env.__getitem__.assert_called_with("x.contact")
+        self.assertEqual(sum(
+            "FOR UPDATE NOWAIT" in call.args[0] for call in sql.call_args_list
+        ), 2)
 
     def test_field_projection_reports_requested_positions_without_exposing_hidden_fields(self):
         handler = self.handler

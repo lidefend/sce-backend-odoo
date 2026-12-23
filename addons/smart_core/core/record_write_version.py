@@ -60,29 +60,58 @@ def supports_record_version(model):
     )
 
 
-def read_row_version(record, scope, *, lock=False):
-    """Return the row revision bound to the authorized read/write scope.
-
-    The row transaction ID distinguishes writes within the same wall-clock
-    second. Request handlers acquire the lock inside their mutation savepoint,
-    and only after native authorization and scope checks.
-    """
+def _read_native_row_revisions(record, *, lock):
     from odoo.tools import SQL
 
-    record.ensure_one()
-    record.flush_recordset(["write_date"])
-    query = (
-        "SELECT xmin::text, write_date FROM %s WHERE id = %s FOR UPDATE NOWAIT"
-        if lock else "SELECT xmin::text, write_date FROM %s WHERE id = %s"
+    if not record._auto:
+        return []
+    delegated = sorted(record._inherits.items())
+    links = [field for _model, field in delegated]
+    record.flush_recordset((["write_date"] if record._log_access else []) + links)
+    columns = SQL(", ").join([
+        SQL("xmin::text"),
+        SQL("write_date") if record._log_access else SQL("NULL"),
+        *(SQL.identifier(field) for field in links),
+    ])
+    statement = SQL(
+        "SELECT %s FROM %s WHERE id = %s", columns, SQL.identifier(record._table), record.id,
     )
-    record.env.cr.execute(SQL(query, SQL.identifier(record._table), record.id))
+    if lock:
+        statement = SQL("%s FOR UPDATE NOWAIT", statement)
+    record.env.cr.execute(statement)
     row = record.env.cr.fetchone()
     if not row:
+        return []
+
+    transaction_id, write_date, *parent_ids = row
+    revisions = [[record._name, record.id, transaction_id, str(write_date)]]
+    for (model, _field), parent_id in zip(delegated, parent_ids):
+        if not parent_id:
+            return []
+        parent = record.env[model].browse(parent_id)
+        parent_revisions = _read_native_row_revisions(parent, lock=lock)
+        if not parent_revisions:
+            return []
+        revisions.extend(parent_revisions)
+    return revisions
+
+
+def read_row_version(record, scope, *, lock=False):
+    """Bind the record and its native delegated storage to the authorized scope.
+
+    The transaction ID distinguishes writes within the same wall-clock second.
+    The handler acquires the locks inside its mutation savepoint after native
+    record authorization and scope checks.
+    """
+    record.ensure_one()
+    revisions = _read_native_row_revisions(record, lock=lock)
+    if not revisions:
         return ""
-    transaction_id, write_date = row
-    identity = json.dumps([
-        record._name, record.id, transaction_id, str(write_date),
+    identity = [
+        *revisions[0],
         record.env.uid, record.env.company.id, sorted(record.env.companies.ids),
         scope.get("company_id"), scope.get("project_id"), scope.get("operation_strategy"),
-    ], separators=(",", ":"))
-    return TOKEN_PREFIX + sha256(identity.encode()).hexdigest()
+    ]
+    if len(revisions) > 1:
+        identity.append(revisions[1:])
+    return TOKEN_PREFIX + sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
