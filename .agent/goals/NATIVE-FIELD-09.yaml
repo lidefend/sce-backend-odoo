@@ -24,6 +24,7 @@ goal:
       - docs/ops/iterations/NATIVE-FIELD-09.md
       - docs/engineering_convergence/complexity_budget_report.md
       - docs/engineering_convergence/split_plan_queue.md
+      - addons/smart_construction_core/tests/configuration_fact_reconciliation.py
   acceptance:
     - Preserve account contact values during employee creation and use native work address defaults.
     - Route work telephone updates to the authorized current-company employee and reject stale versions.

@@ -12,7 +12,8 @@
     ".agent/runs/NATIVE-FIELD-09/run.json",
     "docs/ops/iterations/NATIVE-FIELD-09.md",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -54,7 +55,8 @@
         "addons/smart_construction_core/models/support/runtime_user_management.py",
         "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
-        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py"
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
       ],
       "kind": "runtime"
     }

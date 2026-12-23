@@ -150,6 +150,7 @@ class TestScenarioDirectInitialization(
         from odoo.addons.smart_core.core.navigation_entry_target import normalize_odoo_action_result
         from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.execute_button import _native_action_scene_key
         from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
         from .business_case import BusinessTransactionCase
 
@@ -211,7 +212,9 @@ class TestScenarioDirectInitialization(
             self.assertEqual(action["views"], [(view.id, "form")])
             normalized = normalize_odoo_action_result(
                 in_b.env, action, source_model="res.users", source_record_id=in_b.id,
+                scene_key=_native_action_scene_key(action),
             )
+            self.assertEqual(normalized["entry_target"]["scene_key"], "entry.smart_construction_core.action_sc_employee_work_phone")
             record_entry = normalized["entry_target"]["record_entry"]
             self.assertEqual((record_entry["model"], record_entry["record_id"]), ("hr.employee", employee_b.id))
             self.assertEqual(record_entry["entry_intent"], "explicit_edit")
@@ -226,8 +229,8 @@ class TestScenarioDirectInitialization(
 
             delivered = UiContractV2Handler(
                 env=in_b.env, su_env=self.env, payload={"params": {
-                    "op": "model", "model": "hr.employee", "view_type": "form",
-                    "view_id": view.id, "record_id": employee_b.id, "render_profile": "edit",
+                    "source_type": "scene_contract", "scene_key": normalized["entry_target"]["scene_key"],
+                    "view_type": "form", "record_id": employee_b.id, "render_profile": "edit",
                     "delivery_profile": "full", "client_type": "web_pc",
                     "accepted_contract_versions": ["2.7.x"],
                     "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
