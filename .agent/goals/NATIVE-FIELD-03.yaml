@@ -5,14 +5,14 @@
     "title": "Restore nine native partner field declarations",
     "status": "active",
     "formal_product_layer": "P1",
-    "layer_target": "P1 redundant declarations, P4 exact installed-result validation",
+    "layer_target": "P1 partner declarations, P0 CSV label projection, P4 installed-result validation",
     "module": [
       "smart_construction_core",
       "smart_core"
     ],
     "standard_vs_user_specific": "industry_standard",
     "objective": "Use the nine Odoo 17 partner fields directly with equivalent industry delivery.",
-    "why_here": "The redundant declarations are in the P1 partner model. Existing field validation owns the new fallback outcome.",
+    "why_here": "The redundant declarations belong to P1. P0 exports installed localized field descriptions. Existing field verification owns the native fallback outcome.",
     "why_not_elsewhere": [
       "Odoo keeps the fields and their behavior. P0 contract production consumes installed facts."
     ],
@@ -27,7 +27,9 @@
         "addons/smart_core/tests/native_model_field_reconciliation.py",
         "config/ci/contract_mechanism_impact_v1.json",
         "scripts/ci/contract_mechanism_impact.py",
-        "scripts/ci/test_contract_mechanism_impact.py"
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
       ],
       "product_behavior": "Native partner definitions and existing Chinese delivery"
     },

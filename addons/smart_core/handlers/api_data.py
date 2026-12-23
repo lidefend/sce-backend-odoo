@@ -2894,10 +2894,6 @@ class ApiDataHandler(BaseIntentHandler):
         export_fields = self._filter_readable_fields(env_model, list(dict.fromkeys(export_fields)))
         if export_fields:
             fields_safe = export_fields
-        column_labels = {
-            field_name: str(raw_column_labels.get(field_name) or getattr(env_model._fields.get(field_name), "string", "") or field_name).strip()[:120]
-            for field_name in fields_safe
-        }
         order = self._translate_semantic_order(order, field_semantics)
 
         if ids:
@@ -2910,6 +2906,37 @@ class ApiDataHandler(BaseIntentHandler):
             domain, _search_term = self._apply_search_term_domain(env_model, domain, p, fields_safe)
             domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
             recs = env_model.search(domain or [], order=order or None, limit=limit)
+        import_compatible = self._get_bool(p, "import_compatible", False)
+        if recs and import_compatible:
+            # Native export owns external-ID generation and relational encoding.
+            # Reuse the same scoped recordset; never rebuild an unrestricted search.
+            fields_safe = list(dict.fromkeys(["id"] + fields_safe))
+            try:
+                native = recs.export_data(fields_safe)
+            except (AccessError, UserError) as exc:
+                return self._err(403, str(exc))
+            csv_rows = native["datas"]
+        elif recs:
+            try:
+                rows = recs.read(fields_safe)
+            except AccessError as ae:
+                _logger.warning("export_csv AccessError on %s, fallback fields. err=%s", model, ae)
+                safe_min = ["id", "name"] if "name" in env_model._fields else ["id"]
+                fields_safe = self._filter_readable_fields(env_model, safe_min)
+                rows = recs.read(fields_safe)
+            rows = self._normalize_display_rows(env_model, rows)
+            csv_rows = [[self._format_csv_value(row.get(col)) for col in fields_safe] for row in rows]
+
+        if import_compatible:
+            column_labels = {field_name: field_name for field_name in fields_safe}
+        else:
+            default_fields = [name for name in fields_safe if not raw_column_labels.get(name)]
+            field_metadata = env_model.fields_get(default_fields, attributes=["string"]) if default_fields else {}
+            column_labels = {
+                name: str(raw_column_labels.get(name) or field_metadata.get(name, {}).get("string") or name).strip()[:120]
+                for name in fields_safe
+            }
+
         if not recs:
             data = {
                 "file_name": f"{model.replace('.', '_')}_empty.csv",
@@ -2928,28 +2955,6 @@ class ApiDataHandler(BaseIntentHandler):
                 "record_scope": project_scope_meta,
             }
             return data, meta
-
-        import_compatible = self._get_bool(p, "import_compatible", False)
-        if import_compatible:
-            # Native export owns external-ID generation and relational encoding.
-            # Reuse the same scoped recordset; never rebuild an unrestricted search.
-            fields_safe = list(dict.fromkeys(["id"] + fields_safe))
-            try:
-                native = recs.export_data(fields_safe)
-            except (AccessError, UserError) as exc:
-                return self._err(403, str(exc))
-            column_labels = {field_name: field_name for field_name in fields_safe}
-            csv_rows = native["datas"]
-        else:
-            try:
-                rows = recs.read(fields_safe)
-            except AccessError as ae:
-                _logger.warning("export_csv AccessError on %s, fallback fields. err=%s", model, ae)
-                safe_min = ["id", "name"] if "name" in env_model._fields else ["id"]
-                fields_safe = self._filter_readable_fields(env_model, safe_min)
-                rows = recs.read(fields_safe)
-            rows = self._normalize_display_rows(env_model, rows)
-            csv_rows = [[self._format_csv_value(row.get(col)) for col in fields_safe] for row in rows]
 
         buf = io.StringIO()
         writer = csv.writer(buf)

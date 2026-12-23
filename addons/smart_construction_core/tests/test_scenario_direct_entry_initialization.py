@@ -1149,6 +1149,7 @@ class TestScenarioDirectInitialization(
             fixture.rollback()
 
     def _assert_partner_native_field_delivery(self, declarations):
+        from base64 import b64decode
         from odoo.tools.safe_eval import safe_eval
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
@@ -1228,16 +1229,30 @@ class TestScenarioDirectInitialization(
             tree = matrix._contract_for(self, partner.env, menu.action, menu, "tree")
             matrix._assert_native_search_alignment(partner.env, menu.action, tree)
 
-        export, _ = ApiDataHandler(
-            partner.env, context={"trace_id": "native-partner-field-export"},
-            payload={"params": {
-                "op": "export_csv", "model": "res.partner", "ids": partner.ids,
-                "fields": list(samples),
-                "column_labels": {name: partner_fields[name]["label"] for name in samples},
-            }},
-        ).handle()
-        self.assertEqual(export["count"], 1)
-        self.assertEqual(export["column_labels"], {name: labels[name] for name in samples})
+        exported_fields = ["id", *samples]
+        default_labels = {"id": "ID", **{name: labels[name] for name in samples}}
+        cases = (
+            ({}, default_labels),
+            ({"column_labels": {}}, default_labels),
+            ({"column_labels": {"phone": "办公电话"}}, {**default_labels, "phone": "办公电话"}),
+            ({"column_labels": {"phone": "办公电话"}, "import_compatible": True},
+             {name: name for name in exported_fields}),
+        )
+        for options, expected in cases:
+            with self.subTest(export_options=options):
+                export, _ = ApiDataHandler(
+                    partner.env, context={"trace_id": "native-partner-field-export"},
+                    payload={"params": {
+                        "op": "export_csv", "model": "res.partner", "ids": partner.ids,
+                        "fields": list(samples), **options,
+                    }},
+                ).handle()
+                self.assertEqual(export["count"], 1)
+                self.assertEqual(export["fields"], exported_fields)
+                self.assertEqual(export["column_labels"], expected)
+                csv_rows = list(csv.reader(StringIO(b64decode(export["content_b64"]).decode("utf-8-sig"))))
+                self.assertEqual(csv_rows[0], list(expected.values()))
+                self.assertEqual(csv_rows[1][1:], list(samples.values()))
 
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""

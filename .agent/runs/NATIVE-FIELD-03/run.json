@@ -11,7 +11,9 @@
     "addons/smart_core/tests/native_model_field_reconciliation.py",
     "config/ci/contract_mechanism_impact_v1.json",
     "scripts/ci/contract_mechanism_impact.py",
-    "scripts/ci/test_contract_mechanism_impact.py"
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -54,7 +56,9 @@
         "addons/smart_core/tests/native_model_field_reconciliation.py",
         "config/ci/contract_mechanism_impact_v1.json",
         "scripts/ci/contract_mechanism_impact.py",
-        "scripts/ci/test_contract_mechanism_impact.py"
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
       ],
       "kind": "runtime"
     }
