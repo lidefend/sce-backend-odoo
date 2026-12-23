@@ -337,6 +337,8 @@ class ConfigurationFactReconciliationMixin:
                 target_model = record.res_model or ""
                 if xmlid == "smart_construction_core.action_sc_enterprise_company":
                     menus.add("smart_construction_core.menu_sc_enterprise_initialization")
+                if xmlid == "smart_construction_core.action_sc_employee_work_phone":
+                    menus.add("smart_construction_core.menu_sc_employee_management")
             elif model == "ir.actions.act_window.view":
                 action_xmlids = {
                     value

@@ -146,6 +146,207 @@ class TestScenarioDirectInitialization(
         self.assertTrue(field_states, f"{editable_field} must have a form field status")
         self.assertEqual(set(field_states), {not editable})
 
+    def _assert_employee_work_phone_ownership(self):
+        from odoo.addons.smart_core.core.navigation_entry_target import normalize_odoo_action_result
+        from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.execute_button import _native_action_scene_key
+        from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
+        from .business_case import BusinessTransactionCase
+
+        with self.env.cr.savepoint() as fixture:
+            companies = self.env["res.company"].create([
+                {"name": "Employee telephone company A"},
+                {"name": "Employee telephone company B"},
+            ])
+            a, b = companies
+            for company, suffix in zip(companies, ("a", "b")):
+                BusinessTransactionCase.register_business_company(company, tenant_key="work-phone-" + suffix)
+            license_multi_company(self.env, companies)
+            a.partner_id.phone = "office-a-telephone"
+            b.partner_id.phone = "office-b-telephone"
+            internal = self.env.ref("base.group_user")
+            config = self.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
+
+            def create_user(login, groups, allowed_companies, **extra):
+                return self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": login, "login": login,
+                    "company_id": a.id, "company_ids": [(6, 0, allowed_companies.ids)],
+                    "groups_id": [(6, 0, groups.ids)], **extra,
+                })
+
+            actor = create_user("work-phone-config-admin", internal | config, companies)
+            local_actor = create_user("work-phone-local-admin", internal | config, a)
+            target = create_user(
+                "work-phone-target", internal, companies,
+                phone="legacy-account-telephone", email="work-phone@example.test",
+            )
+            target.partner_id.write({"phone": "contact-telephone", "mobile": "contact-mobile"})
+            contact_before = target.partner_id.read(["phone", "mobile", "email"])[0]
+            managed = target.with_user(actor).with_context(sc_runtime_user_management=True)
+            in_a = managed.with_context(allowed_company_ids=[a.id, b.id])
+            in_b = managed.with_context(allowed_company_ids=[b.id, a.id])
+
+            with self.assertRaisesRegex(UserError, "建立员工档案"):
+                in_b.action_sc_edit_employee_work_phone()
+            for field in ("mobile", "work_phone", "mobile_phone"):
+                with self.assertRaisesRegex(ValidationError, "不支持写入"):
+                    in_b.write({field: "unsupported-working-telephone"})
+            with self.assertRaisesRegex(ValidationError, "不支持写入"):
+                in_b.load(["login", "mobile"], [[target.login, "unsupported-contact-mobile"]])
+            with self.assertRaisesRegex(ValidationError, "不支持写入"):
+                in_b.env.user.write({"work_phone": "unsupported-working-telephone"})
+
+            self.assertTrue(in_b.with_context(
+                default_work_phone="client-default-work-telephone",
+                default_work_email="client-default@example.test",
+                default_mobile_phone="client-default-work-mobile",
+            ).action_sc_ensure_employee_profile())
+            self.assertFalse(in_a.employee_id)
+            self.assertTrue(in_a.action_sc_ensure_employee_profile())
+            employee_a = in_a.employee_id
+            employee_b = in_b.employee_id
+            self.assertEqual((employee_a.company_id, employee_b.company_id), (a, b))
+            self.assertEqual((employee_a.work_phone, employee_b.work_phone), (a.partner_id.phone, b.partner_id.phone))
+            self.assertEqual(employee_b.work_contact_id.id, target.partner_id.id)
+            self.assertEqual(employee_b.work_email, target.email)
+            self.assertEqual(target.partner_id.read(["phone", "mobile", "email"])[0], contact_before)
+
+            action = in_b.action_sc_edit_employee_work_phone()
+            self.assertEqual((action["res_model"], action["res_id"]), ("hr.employee", employee_b.id))
+            view = self.env.ref("smart_construction_core.view_sc_employee_work_phone_form")
+            self.assertEqual(action["views"], [(view.id, "form")])
+            normalized = normalize_odoo_action_result(
+                in_b.env, action, source_model="res.users", source_record_id=in_b.id,
+                scene_key=_native_action_scene_key(action),
+            )
+            self.assertEqual(normalized["entry_target"]["scene_key"], "entry.smart_construction_core.action_sc_employee_work_phone")
+            record_entry = normalized["entry_target"]["record_entry"]
+            self.assertEqual((record_entry["model"], record_entry["record_id"]), ("hr.employee", employee_b.id))
+            self.assertEqual(record_entry["entry_intent"], "explicit_edit")
+            self.assertEqual(normalized["entry_target"]["compatibility_refs"]["view_id"], view.id)
+            self.assertEqual(in_a.action_sc_edit_employee_work_phone()["res_id"], employee_a.id)
+            employee_b.sudo().active = False
+            self.env.invalidate_all()
+            self.assertFalse(in_b.with_context(active_test=True).employee_id)
+            self.assertTrue(in_b.action_sc_ensure_employee_profile())
+            self.assertEqual(in_b.action_sc_edit_employee_work_phone()["res_id"], employee_b.id)
+            self.assertFalse(employee_b.sudo().active)
+            employee_b.sudo().active = True
+            with self.assertRaises(AccessError):
+                target.with_user(target).with_context(allowed_company_ids=[a.id]).action_sc_edit_employee_work_phone()
+            with self.assertRaises(AccessError):
+                self.env["hr.employee"].browse(employee_b.id).with_user(local_actor).with_context(
+                    allowed_company_ids=[a.id],
+                ).write({"work_phone": "cross-company-telephone"})
+
+            delivered = UiContractV2Handler(
+                env=in_b.env, su_env=self.env, payload={"params": {
+                    "source_type": "scene_contract", "scene_key": normalized["entry_target"]["scene_key"],
+                    "view_type": "form", "record_id": employee_b.id, "render_profile": "edit",
+                    "delivery_profile": "full", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                }},
+            ).handle()
+            envelope = delivered.to_legacy_dict() if hasattr(delivered, "to_legacy_dict") else delivered
+            self.assertTrue(envelope.get("ok"), envelope.get("error"))
+            contract = envelope["data"]
+            self.assertEqual(contract["dataContract"]["mainData"]["work_phone"], employee_b.work_phone)
+            self.assertTrue(contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]["write"])
+
+            api = ApiDataHandler(in_b.env)
+            common = {"model": "hr.employee", "ids": [employee_b.id]}
+            before, _ = api.handle(params={
+                **common, "op": "read", "fields": ["work_phone", TOKEN_FIELD],
+            })
+            old_token = before["records"][0][TOKEN_FIELD]
+
+            def save_phone(value):
+                return api.handle(params={
+                    **common, "op": "write", "if_match": old_token,
+                    "return_fields": ["work_phone"], "vals": {"work_phone": value},
+                })
+
+            actor_api = ApiDataHandler(in_b.env)
+            user_record = {"model": "res.users", "ids": target.ids, "context": {"sc_runtime_user_management": True}}
+            account_before, _ = actor_api.handle(params={
+                **user_record, "op": "read", "fields": ["phone", TOKEN_FIELD],
+            })
+            saved, _ = save_phone("updated-working-telephone")
+            self.assertNotEqual(saved["record_version"], old_token)
+            conflict = save_phone("stale-working-telephone")
+            self.assertEqual(conflict["error"]["reason_code"], "RECORD_VERSION_CONFLICT")
+            wrong_target = actor_api.handle(params={
+                **user_record, "op": "write", "if_match": account_before["records"][0][TOKEN_FIELD],
+                "return_fields": ["phone"], "vals": {"phone": "wrong-account-telephone", "work_phone": "stale-working-telephone"},
+            })
+            self.assertFalse(wrong_target["ok"])
+            self.assertIn("不支持写入", wrong_target["error"]["message"])
+            reread, _ = api.handle(params={**common, "op": "read", "fields": ["work_phone"]})
+            self.assertEqual(reread["records"][0]["work_phone"], "updated-working-telephone")
+            a_readback, _ = ApiDataHandler(in_a.env).handle(params={
+                "model": "hr.employee", "ids": [employee_a.id], "op": "read", "fields": ["work_phone"],
+            })
+            self.assertEqual(a_readback["records"][0]["work_phone"], a.partner_id.phone)
+            self.assertEqual(target.phone, "legacy-account-telephone")
+            self.assertEqual(target.partner_id.read(["phone", "mobile", "email"])[0], contact_before)
+            self._assert_personnel_profile_company_switch(in_a, in_b, employee_a, employee_b)
+            fixture.rollback()
+        return {view.id}
+
+    def _assert_personnel_profile_company_switch(self, in_a, in_b, employee_a, employee_b):
+        a, b = employee_a.company_id, employee_b.company_id
+        department_a, department_b, department_a_new = self.env["hr.department"].create([
+            {"name": "Personnel department A", "company_id": a.id},
+            {"name": "Personnel department B", "company_id": b.id},
+            {"name": "Personnel department A updated", "company_id": a.id},
+        ])
+        job_a, job_b, job_a_new = self.env["hr.job"].create([
+            {"name": "Personnel job A", "company_id": a.id},
+            {"name": "Personnel job B", "company_id": b.id},
+            {"name": "Personnel job A updated", "company_id": a.id},
+        ])
+        a_profile = in_a.with_context(active_test=False)
+        b_profile = in_b.with_context(active_test=False)
+
+        def personnel(profile):
+            return (
+                profile.sc_personnel_department_id.id,
+                profile.sc_personnel_job_id.id,
+                profile.sc_personnel_active,
+            )
+
+        def write_personnel(profile, department, job, active):
+            return profile.write({
+                "sc_personnel_department_id": department.id,
+                "sc_personnel_job_id": job.id,
+                "sc_personnel_active": active,
+            })
+
+        write_personnel(a_profile, department_a, job_a, True)
+        write_personnel(b_profile, department_b, job_b, False)
+        expected_a = (department_a.id, job_a.id, True)
+        expected_b = (department_b.id, job_b.id, False)
+        self.assertEqual(personnel(a_profile), expected_a)
+        self.assertEqual(personnel(b_profile), expected_b)
+        self.assertEqual(personnel(a_profile), expected_a)
+
+        write_personnel(a_profile, department_a_new, job_a_new, True)
+        employee_a.invalidate_recordset(["department_id", "job_id", "active"])
+        employee_b.invalidate_recordset(["department_id", "job_id", "active"])
+        self.assertEqual(
+            (employee_a.department_id.id, employee_a.job_id.id, employee_a.active),
+            (department_a_new.id, job_a_new.id, True),
+        )
+        self.assertEqual(
+            (employee_b.department_id.id, employee_b.job_id.id, employee_b.active),
+            expected_b,
+        )
+        self.assertEqual(personnel(a_profile), (department_a_new.id, job_a_new.id, True))
+        self.assertEqual(personnel(b_profile), expected_b)
+        self.assertEqual(personnel(a_profile), (department_a_new.id, job_a_new.id, True))
+
     def _assert_employee_role_shortcut_action_identity(self):
         from odoo.addons.smart_core.delivery.scene_identity import (
             native_delegate_scene_key,
@@ -1349,6 +1550,7 @@ class TestScenarioDirectInitialization(
         self._assert_workbench_native_lifecycle()
         self._assert_document_admin_native_lifecycle()
         verified_native_views = self._assert_unpublished_native_fact_forms()
+        verified_native_views.update(self._assert_employee_work_phone_ownership())
         self._assert_payroll_native_lifecycle(
             materialized_roles["office_admin"]
         )

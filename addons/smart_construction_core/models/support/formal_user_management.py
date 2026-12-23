@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools.misc import clean_context
 
 
 class ResUsers(models.Model):
@@ -35,6 +36,7 @@ class ResUsers(models.Model):
     )
 
     @api.depends("employee_id", "employee_id.department_id", "employee_id.job_id", "employee_id.active")
+    @api.depends_context("company")
     def _compute_sc_personnel_profile(self):
         for user in self:
             employee = user.employee_id
@@ -64,25 +66,32 @@ class ResUsers(models.Model):
         if not self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"):
             raise AccessError(_("仅业务配置管理员可以维护人员档案。"))
         allowed_companies = self.env.user.company_ids
-        if any(user.company_id not in allowed_companies for user in self):
+        company = self.env.company
+        if company not in allowed_companies or any(
+            user.company_id not in allowed_companies or company not in user.company_ids
+            for user in self
+        ):
             raise AccessError(_("不能维护当前管理员公司范围之外的人员档案。"))
+
+    def _sc_find_employee_profile(self):
+        self.ensure_one()
+        return self.env["hr.employee"].with_context(active_test=False).search(
+            [("user_id", "=", self.id), ("company_id", "=", self.env.company.id)],
+            limit=1,
+        )
 
     def _sc_ensure_employee_profile(self):
         self.ensure_one()
         self._sc_check_personnel_maintainer()
-        employee = self.env["hr.employee"].sudo().with_context(active_test=False).search(
-            [("user_id", "=", self.id), ("company_id", "=", self.company_id.id)],
-            limit=1,
-        )
+        company = self.env.company
+        employee = self.sudo()._sc_find_employee_profile()
         if employee:
             return employee.with_env(self.env)
-        employee = self.env["hr.employee"].sudo().create(
+        employee = self.env["hr.employee"].with_context(clean_context(self.env.context)).sudo().create(
             {
                 "name": self.name,
                 "user_id": self.id,
-                "work_email": self.email,
-                "work_phone": self.phone,
-                "company_id": self.company_id.id,
+                "company_id": company.id,
             }
         )
         return employee.with_env(self.env)
@@ -98,6 +107,23 @@ class ResUsers(models.Model):
         for user in self:
             user._sc_ensure_employee_profile()
         return True
+
+    def action_sc_edit_employee_work_phone(self):
+        self.ensure_one()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
+        self._sc_check_personnel_maintainer()
+        if not self.env.su and not self.env.user.has_group("base.group_system"):
+            self._sc_check_runtime_user_management_targets()
+        employee = self._sc_find_employee_profile()
+        if not employee:
+            raise UserError(_("请先在当前公司建立员工档案。"))
+        employee.check_access_rights("write")
+        employee.check_access_rule("write")
+        action_xmlid = "smart_construction_core.action_sc_employee_work_phone"
+        action = self.env["ir.actions.act_window"]._for_xml_id(action_xmlid)
+        action.update(action_xmlid=action_xmlid, res_id=employee.id, entry_intent="explicit_edit")
+        return action
 
     def _inverse_sc_personnel_department_id(self):
         for user in self:
