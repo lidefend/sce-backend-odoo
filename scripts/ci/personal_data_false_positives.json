@@ -903,6 +903,62 @@
       "blob_id": "630a73a82b208f5fd48777a04b4868c0009623cc",
       "classification": "BANK_ACCOUNT_PATTERN",
       "reason": "reviewed_audit_receipt_timestamp_after_account_field_is_not_personal_data"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "69a051fe065560feed401bc8372a239082da2d33",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_employee_work_phone_ownership_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "7509ffb66d60091a1bdebbbd529e805e8b2587c8",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_partner_native_field_delivery_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "95a0f1e23ebf860627eff2417eb8516e1f82eb72",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_employee_work_phone_ownership_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "a0abdeac2db284f1a33ab8febac45821fd0113a4",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_employee_work_phone_ownership_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "b197fb601d7ff0fadca7c3f5529f89776b8cd698",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_employee_work_phone_ownership_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "b32907e17a59815c62607d491bfe53bcd8902b86",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_employee_work_phone_ownership_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "e53be766d9e0a68e5770602d4bf87b0653b4f429",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_employee_work_phone_ownership_fixture_exact_historical_blob"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "ec344068d835f1a17baa42415d54f0cc69ef0638",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_transactional_partner_native_field_delivery_fixture_exact_historical_blob"
     }
   ]
 }
