@@ -36,6 +36,7 @@ class ResUsers(models.Model):
     )
 
     @api.depends("employee_id", "employee_id.department_id", "employee_id.job_id", "employee_id.active")
+    @api.depends_context("company")
     def _compute_sc_personnel_profile(self):
         for user in self:
             employee = user.employee_id

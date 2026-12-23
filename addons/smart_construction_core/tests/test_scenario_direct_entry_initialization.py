@@ -291,8 +291,61 @@ class TestScenarioDirectInitialization(
             self.assertEqual(a_readback["records"][0]["work_phone"], a.partner_id.phone)
             self.assertEqual(target.phone, "legacy-account-telephone")
             self.assertEqual(target.partner_id.read(["phone", "mobile", "email"])[0], contact_before)
+            self._assert_personnel_profile_company_switch(in_a, in_b, employee_a, employee_b)
             fixture.rollback()
         return {view.id}
+
+    def _assert_personnel_profile_company_switch(self, in_a, in_b, employee_a, employee_b):
+        a, b = employee_a.company_id, employee_b.company_id
+        department_a, department_b, department_a_new = self.env["hr.department"].create([
+            {"name": "Personnel department A", "company_id": a.id},
+            {"name": "Personnel department B", "company_id": b.id},
+            {"name": "Personnel department A updated", "company_id": a.id},
+        ])
+        job_a, job_b, job_a_new = self.env["hr.job"].create([
+            {"name": "Personnel job A", "company_id": a.id},
+            {"name": "Personnel job B", "company_id": b.id},
+            {"name": "Personnel job A updated", "company_id": a.id},
+        ])
+        a_profile = in_a.with_context(active_test=False)
+        b_profile = in_b.with_context(active_test=False)
+
+        def personnel(profile):
+            return (
+                profile.sc_personnel_department_id.id,
+                profile.sc_personnel_job_id.id,
+                profile.sc_personnel_active,
+            )
+
+        def write_personnel(profile, department, job, active):
+            return profile.write({
+                "sc_personnel_department_id": department.id,
+                "sc_personnel_job_id": job.id,
+                "sc_personnel_active": active,
+            })
+
+        write_personnel(a_profile, department_a, job_a, True)
+        write_personnel(b_profile, department_b, job_b, False)
+        expected_a = (department_a.id, job_a.id, True)
+        expected_b = (department_b.id, job_b.id, False)
+        self.assertEqual(personnel(a_profile), expected_a)
+        self.assertEqual(personnel(b_profile), expected_b)
+        self.assertEqual(personnel(a_profile), expected_a)
+
+        write_personnel(a_profile, department_a_new, job_a_new, True)
+        employee_a.invalidate_recordset(["department_id", "job_id", "active"])
+        employee_b.invalidate_recordset(["department_id", "job_id", "active"])
+        self.assertEqual(
+            (employee_a.department_id.id, employee_a.job_id.id, employee_a.active),
+            (department_a_new.id, job_a_new.id, True),
+        )
+        self.assertEqual(
+            (employee_b.department_id.id, employee_b.job_id.id, employee_b.active),
+            expected_b,
+        )
+        self.assertEqual(personnel(a_profile), (department_a_new.id, job_a_new.id, True))
+        self.assertEqual(personnel(b_profile), expected_b)
+        self.assertEqual(personnel(a_profile), (department_a_new.id, job_a_new.id, True))
 
     def _assert_employee_role_shortcut_action_identity(self):
         from odoo.addons.smart_core.delivery.scene_identity import (
