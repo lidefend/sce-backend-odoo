@@ -31,6 +31,31 @@
       :label="column.label"
       @change="$emit('update', $event)"
     />
+    <div v-else-if="column.widget === 'autosave_many2many_tags'" class="o2m-autosave-tags">
+      <span v-for="tag in selectedTags" :key="tag.id">
+        <ScButton v-if="!column.readonly" type="button" variant="ghost" size="small"
+          :disabled="!canEditRelation" :aria-label="`移除 ${tag.label}`"
+          @click="toggleTag(tag.id, false)"
+        >{{ tag.label }} ×</ScButton>
+        <template v-else>{{ tag.label }}</template>
+      </span>
+      <ScRelationField
+        v-if="!column.readonly"
+        :id="controlId"
+        :aria-label="column.label"
+        model-value=""
+        :options="availableTags"
+        :invalid="invalid"
+        :described-by="describedBy"
+        :disabled="!canEditRelation"
+        :loading="relationLoading"
+        :empty-text="relationEmptyText"
+        :placeholder="relationPlaceholder"
+        @update:model-value="toggleTag(Number($event), true)"
+        @update:query-value="$emit('search', $event)"
+        @popup-visible-change="$emit('popup-change', { ...$event, ownerId: popupOwnerId })"
+      />
+    </div>
     <div v-else-if="column.widget === 'many2one_barcode'">
       <ScRelationField
         :id="controlId"
@@ -41,7 +66,7 @@
         :options="relationOptions"
         :invalid="invalid"
         :described-by="describedBy"
-        :disabled="!canScan"
+        :disabled="!canEditRelation"
         :loading="relationLoading"
         :empty-text="relationEmptyText"
         :placeholder="relationPlaceholder"
@@ -49,7 +74,7 @@
         @update:query-value="queryBarcode"
         @popup-visible-change="$emit('popup-change', { ...$event, ownerId: popupOwnerId })"
       />
-      <NativeRelationBarcodeScan :disabled="!canScan" @scan="selectBarcode" />
+      <NativeRelationBarcodeScan :disabled="!canEditRelation" @scan="selectBarcode" />
     </div>
     <ScSelect
       v-else-if="column.ttype === 'many2one'"
@@ -127,7 +152,7 @@
 <script setup lang="ts">
 import NativeColorPicker from './NativeColorPicker.vue';
 import NativeWeightedRelationDisplay from './NativeWeightedRelationDisplay.vue';
-import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue';
+import { computed, getCurrentInstance, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';
@@ -135,6 +160,8 @@ import ScTextarea from '../design-system/ScTextarea.vue';
 import ScSelect from '../design-system/ScSelect.vue';
 import ScRelationField from '../design-system/ScRelationField.vue';
 import NativeRelationBarcodeScan from '../professional-fields/NativeRelationBarcodeScan.vue';
+import { parseMany2oneDisplay } from '../../pages/contractForm/fieldUtils';
+import { one2manyTagIds } from '../../pages/contractForm/one2manyUtils';
 import type { RelationFieldAdapter, RelationFieldColumn } from './relationField.types';
 
 const props = withDefaults(defineProps<{
@@ -177,8 +204,31 @@ const emit = defineEmits<{
 
 const barcodeQuery = ref('');
 const barcodeRelation = ref<{ open: () => void } | null>(null);
-const canScan = computed(() => !props.column.readonly
+const canEditRelation = computed(() => !props.column.readonly
   && props.adapter.one2manyCanInlineEdit(props.fieldName) && !props.adapter.busy);
+const tagIds = computed(() => one2manyTagIds(props.value));
+const knownTagLabels = reactive(new Map<number, string>());
+watch(() => props.adapter.relationRuntimeGeneration?.(), () => knownTagLabels.clear(), { flush: 'sync' });
+watchEffect(() => {
+  if (props.column.widget !== 'autosave_many2many_tags') return;
+  const items = Array.isArray(props.value) ? props.value : [];
+  for (const item of items) {
+    const option = parseMany2oneDisplay(item);
+    if (option) knownTagLabels.set(option.id, option.label);
+  }
+  for (const option of props.relationOptions) knownTagLabels.set(Number(option.value), option.label);
+});
+const selectedTags = computed(() => tagIds.value.flatMap(id => {
+    const label = knownTagLabels.get(id);
+    return label ? [{ id, label }] : [];
+}));
+const availableTags = computed(() => props.relationOptions.filter(option => !tagIds.value.includes(Number(option.value))));
+
+function toggleTag(id: number, add: boolean) {
+  if (!canEditRelation.value || !Number.isSafeInteger(id) || id <= 0) return;
+  if (add && !availableTags.value.some(option => Number(option.value) === id)) return;
+  emit('update', add ? [...tagIds.value, id] : tagIds.value.filter(tag => tag !== id));
+}
 
 function queryBarcode(keyword: string) {
   barcodeQuery.value = keyword;
@@ -186,7 +236,7 @@ function queryBarcode(keyword: string) {
 }
 
 function selectBarcode(code: string) {
-  if (!canScan.value) return;
+  if (!canEditRelation.value) return;
   queryBarcode(code);
   barcodeRelation.value?.open();
 }

@@ -66,6 +66,32 @@ function normalizeChildInteraction(value: unknown): One2manyChildInteraction {
   return { values, modifiersPatch: modifiers, warnings };
 }
 
+export async function runOne2manyTagAutosave(params: {
+  update: () => Promise<void>;
+  ownsDraft: () => boolean;
+  needsSave: () => boolean;
+  save: () => Promise<unknown>;
+  restore: () => Promise<void>;
+  onError: () => void;
+}) {
+  let saved = false;
+  try {
+    await params.update();
+    if (!params.ownsDraft()) return;
+    saved = !params.needsSave() || Boolean(await params.save());
+  } catch {
+    if (params.ownsDraft()) params.onError();
+  } finally {
+    if (!saved && params.ownsDraft()) {
+      try {
+        await params.restore();
+      } catch {
+        if (params.ownsDraft()) params.onError();
+      }
+    }
+  }
+}
+
 export function useOne2manyRuntime(params: {
   model: () => string;
   recordId: () => number | null;
@@ -77,7 +103,7 @@ export function useOne2manyRuntime(params: {
   resolveRelationOptions: (fieldName: string) => RelationOption[];
   parentValues: (fieldName: string) => Record<string, unknown>;
   markFieldChanged: (fieldName: string) => void;
-  loadDefaults?: (fieldName: string, requestIsCurrent: () => boolean) => Promise<Record<string, unknown> | One2manyChildInteraction>;
+  loadDefaults?: (fieldName: string, requestIsCurrent: () => boolean, createControlKey?: string) => Promise<Record<string, unknown> | One2manyChildInteraction>;
   loadRowChange?: (fieldName: string, row: { id: number; values: Record<string, unknown>; changed: string[] }, requestIsCurrent: () => boolean) => Promise<Record<string, unknown> | One2manyChildInteraction>;
   markDirty?: (fieldName: string) => void;
   captureRequest?: (key: string) => () => boolean;
@@ -181,7 +207,7 @@ export function useOne2manyRuntime(params: {
     }
   }
 
-  async function addRow(name: string) {
+  async function addRow(name: string, createControlKey?: string) {
     const isAllowed = () => params.canCreate?.(name) !== false;
     if (!canInteract() || !isAllowed() || loadingDefaults[name]) return;
     const request = beginRequest(defaultRequestKey(name), isAllowed);
@@ -191,7 +217,7 @@ export function useOne2manyRuntime(params: {
     try {
       if (!initialized[name]) initializeRows(name, params.originalValues()[name]);
       before = draftIdentity(name);
-      const receipt = params.loadDefaults ? await params.loadDefaults(name, ownsRequest) : {};
+      const receipt = params.loadDefaults ? await params.loadDefaults(name, ownsRequest, createControlKey) : {};
       if (!ownsRequest()) return;
       const interaction = normalizeChildInteraction(receipt);
       const rowKey = makeOne2manyKey();

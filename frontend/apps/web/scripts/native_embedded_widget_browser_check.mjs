@@ -19,6 +19,8 @@ import { createApp, h, ref } from 'vue';
 import ProfessionalManyToManySelect from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue'))};
 import ProfessionalBaseFieldControl from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue'))};
 import One2ManyCellEditor from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/One2ManyCellEditor.vue'))};
+import { buildOne2manyCommandValue } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/one2manyUtils.ts'))};
+import { runOne2manyTagAutosave } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts'))};
 import NativeFormTreeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue'))};
 import CanonicalFormNodeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue'))};
 import { buildCanonicalNativeFormBridge } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts'))};
@@ -191,6 +193,42 @@ createApp({
   }),
 }).mount('#native-barcode');
 
+const taxTags = ref([[4, 'Existing tag']]);
+const taxColumn = { name: 'tags', label: '税项', ttype: 'many2many', widget: 'autosave_many2many_tags' };
+const tagSavePending = ref(false);
+let saveAttempts = 0;
+createApp({
+  render: () => h(One2ManyCellEditor, {
+    fieldName: 'lines', rowKey: 'tax', controlId: 'tax', errorId: 'tax-error',
+    validationTarget: 'tax', adapter: { ...sectionAdapter, busy: tagSavePending.value },
+    column: taxColumn, value: taxTags.value, relationOptions: [{ value: 8, label: 'Additional tag' }],
+    onUpdate: async (next) => {
+      const before = taxTags.value;
+      tagSavePending.value = true;
+      try {
+        await runOne2manyTagAutosave({
+          update: async () => { taxTags.value = next; },
+          ownsDraft: () => true,
+          needsSave: () => true,
+          save: async () => {
+            const commands = buildOne2manyCommandValue([41], [{
+              key: 'tax', id: 41, dirty: true, dirtyFields: ['tags'], values: { tags: taxTags.value },
+            }], 'write', [taxColumn]);
+            document.documentElement.dataset.tagCommands = JSON.stringify(commands);
+            saveAttempts += 1;
+            return saveAttempts > 1;
+          },
+          restore: async () => { taxTags.value = before; },
+          onError: () => { throw new Error('Unexpected autosave error'); },
+        });
+      } finally {
+        tagSavePending.value = false;
+        document.documentElement.dataset.tagSaves = String(saveAttempts);
+      }
+    },
+  }),
+}).mount('#native-autosave-tags');
+
 document.documentElement.dataset.stage = 'unsupported';
 let unsupported = '';
 try {
@@ -248,7 +286,7 @@ const server = http.createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><div id="native-color-relation"></div><div id="native-section-text"></div><div id="native-barcode"></div><script type="module" src="/app.mjs"></script></body></html>');
+  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><div id="native-color-relation"></div><div id="native-section-text"></div><div id="native-barcode"></div><div id="native-autosave-tags"></div><script type="module" src="/app.mjs"></script></body></html>');
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const address = server.address();
@@ -349,6 +387,16 @@ try {
   await page.getByText('Sample product', { exact: true }).click();
   assert.equal(await page.locator('html').getAttribute('data-barcode-selection'), '19');
   await page.waitForFunction(() => document.documentElement.dataset.cameraStopped === 'true');
+  const originalTag = page.getByRole('button', { name: '移除 Existing tag' });
+  await originalTag.click();
+  await page.waitForFunction(() => document.documentElement.dataset.tagSaves === '1');
+  assert.equal(await originalTag.count(), 1);
+  assert.deepEqual(JSON.parse(await page.locator('html').getAttribute('data-tag-commands')), [[1, 41, { tags: [[6, 0, []]] }]]);
+  await page.locator('#native-autosave-tags input').click();
+  await page.getByText('Additional tag', { exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.tagSaves === '2');
+  assert.equal(await page.getByRole('button', { name: '移除 Additional tag' }).count(), 1);
+  assert.deepEqual(JSON.parse(await page.locator('html').getAttribute('data-tag-commands')), [[1, 41, { tags: [[6, 0, [4, 8]]] }]]);
   assert.deepEqual(businessRequests, []);
   console.log('[native-embedded-widget-browser] PASS paths=2 occurrences=2 canonical=1 self_hidden=0 parent_hidden=0 unsupported=fail_closed business_requests=0');
 } finally {

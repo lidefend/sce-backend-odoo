@@ -1,6 +1,9 @@
 import type { FieldDescriptor } from '@sc/schema';
 import type { ContractV2FieldDescriptor } from '../../app/contracts/v2/types';
 import { toContractV2FormFieldDescriptor } from '../../app/contracts/v2/store';
+import {
+  formatMonetaryDisplayValue, normalizeMonetaryDigits, resolveCurrencyDisplayLabel,
+} from '../../app/presentation/businessValuePresentation';
 import { decorateFormFavoriteField } from '../../components/template/formSection.adapter';
 import type { FormSectionFieldSchema } from '../../components/template/formSection.types';
 import {
@@ -1107,6 +1110,14 @@ export function resolveNativeButtonLabel(node: NativeLayoutLikeNode, resolveFiel
   if (!badgeLabel) {
     return fallbackLabel;
   }
+  if (badge.kind === 'monetary') {
+    const currencyField = String(badge.currency_field || '').trim();
+    const currency = currencyField ? resolveCurrencyDisplayLabel(resolveFieldValue(currencyField)) : '';
+    const amount = countField && currency
+      ? formatMonetaryDisplayValue(resolveFieldValue(countField), normalizeMonetaryDigits(badge.digits), currency, '', '')
+      : '';
+    return amount ? `${badgeLabel} ${amount}` : fallbackLabel;
+  }
   const countValue = countField ? resolveFieldValue(countField) : undefined;
   const count = Array.isArray(countValue) ? countValue.length : (typeof countValue === 'number' ? countValue : null);
   if (count !== null) {
@@ -1179,6 +1190,9 @@ export function collectNativeLayoutBadgeCountFieldNames(nodes: NativeLayoutLikeN
         : {};
       const fieldName = String(badge.count_field || badge.field || '').trim();
       if (fieldName) out.add(fieldName);
+      if (badge.kind === 'monetary' && typeof badge.currency_field === 'string' && badge.currency_field) {
+        out.add(badge.currency_field);
+      }
     }
     CHILD_KEYS.forEach((key) => {
       const children = node?.[key];

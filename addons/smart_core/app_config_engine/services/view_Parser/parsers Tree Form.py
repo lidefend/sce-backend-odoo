@@ -29,6 +29,7 @@ from odoo.addons.smart_core.utils.native_field_descriptor import project_declare
 from odoo.addons.smart_core.core.file_transfer_policy import (
     resolve_file_upload_policy,
 )
+from odoo.addons.smart_core.core.native_action_permission import native_widget_navigation_method
 from odoo.addons.smart_core.core.contract_runtime.semantic_resolver import (
     resolve as resolve_field_semantic,
 )
@@ -287,6 +288,16 @@ class _TreeFormParserMixin:
                     "count_field": field_name,
                     "label": badge_label or field_name,
                 }
+            if "oe_stat_button" in self._class_list(btn_node):
+                amounts = btn_node.xpath(".//field[@name and @widget='monetary']")
+                if len(amounts) == 1 and not amounts[0].get("invisible") and not amounts[0].get("options"):
+                    field_node = amounts[0]
+                    return {
+                        "kind": "monetary",
+                        "field": field_node.get("name"),
+                        "label": field_node.get("string"),
+                        "native_locator": self._native_element_identity(field_node)["native_locator"],
+                    }
         except Exception:
             _logger.debug("failed to resolve button badge meta", exc_info=True)
         return {}
@@ -567,7 +578,7 @@ class _TreeFormParserMixin:
 
         return modifiers, relation_active_actions
 
-    def _parse_tree_view(self, arch, fields_info, root=None):
+    def _parse_tree_view(self, arch, fields_info, root=None, model=None):
         columns, column_occurrences, row_actions, header_buttons, row_classes = [], [], [], [], []
         page_size = 50
         modifiers = {}
@@ -580,6 +591,7 @@ class _TreeFormParserMixin:
         }
         default_order = None
         collection_presentation = None
+        create_controls = []
 
         try:
             if root is None:
@@ -633,6 +645,14 @@ class _TreeFormParserMixin:
                         occurrence["temporal"] = temporal
                     widget_semantics = self._field_widget_semantics(
                         fname, occurrence['widget'], self._safe_eval_expr(el.get('options')) if el.get('options') else {})
+                    if occurrence["widget"] == "autosave_many2many_tags" and occurrence["field_type"] == "many2many":
+                        widget_semantics = {
+                            "kind": "autosave_relation_tags",
+                            "watch_fields": [
+                                code for code in ("balance", "account_id", "partner_id")
+                                if code in fields_info
+                            ],
+                        }
                     if widget_semantics:
                         occurrence['widget_semantics'] = widget_semantics
                     resolved_semantic = resolve_field_semantic(field_info, occurrence["widget"])
@@ -703,6 +723,41 @@ class _TreeFormParserMixin:
                         else:
                             row_actions.append(entry)
 
+                for field in root.xpath('./field[@widget="open_move_widget"]'):
+                    method = native_widget_navigation_method(model, field.get("widget"))
+                    if not method or not field.get("name"):
+                        continue
+                    synthetic = etree.Element(
+                        "button", name=method, type="object",
+                        string=field.get("string") or _("Open document"),
+                    )
+                    for attr in ("groups", "invisible"):
+                        if field.get(attr):
+                            synthetic.set(attr, field.get(attr))
+                    if field.get("column_invisible") and field.get("column_invisible") != "False":
+                        original = synthetic.get("invisible", "False")
+                        synthetic.set("invisible", f"({original}) or ({field.get('column_invisible')})")
+                    entry = self._button_to_action(synthetic, level="row")
+                    if entry:
+                        entry["trigger"] = "click"
+                        entry["native_identity"].update(
+                            self._native_element_identity(field),
+                            canonical_region="row_actions", authoritative=True,
+                        )
+                        row_actions.append(entry)
+
+                for index, control in enumerate(root.xpath('./control/create')):
+                    label = (control.get("string") or "").strip()
+                    try:
+                        context = ast.literal_eval(control.get("context") or "{}")
+                    except (SyntaxError, ValueError):
+                        continue
+                    if label and isinstance(context, dict) and all(
+                            isinstance(key, str) and key.startswith("default_")
+                            and (value is None or isinstance(value, (str, int, float, bool)))
+                            for key, value in context.items()):
+                        create_controls.append({"key": str(index), "label": label, "context": context})
+
                 # 3) 行样式：decoration-xxx
                 for k, v in root.attrib.items():
                     if k.startswith('decoration-') and v:
@@ -750,6 +805,7 @@ class _TreeFormParserMixin:
             "columns": columns,
             "columns_schema": columns_schema,
             "column_occurrences": column_occurrences,
+            "create_controls": create_controls,
             "row_actions": row_actions,
             "header_buttons": header_buttons,
             "page_size": page_size,

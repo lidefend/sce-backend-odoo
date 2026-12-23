@@ -1,6 +1,6 @@
 import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
 import { triggerOnchange } from '../../api/onchange';
-import { requireEmbeddedFieldDescriptor, one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
+import { requireEmbeddedFieldDescriptor, one2manyCreateControls, one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
 import { isContractGapError } from '../../app/contract/contractGap';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
@@ -215,7 +215,7 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
 
   async function loadOne2manyCreateDefaults(name: string, parent: {
     model: string; res_id: number | null; view_id?: unknown; values: Record<string, unknown>;
-  }, requestIsCurrent: () => boolean = () => true): Promise<One2manyChildInteraction> {
+  }, requestIsCurrent: () => boolean = () => true, createControlKey?: string): Promise<One2manyChildInteraction> {
     const model = one2manyRelationModel(name);
     if (!model || !one2manyCanCreate(name)) throw new Error('当前明细未开放新增');
     const fields = one2manyDataFieldNames(one2manyDataColumns(name));
@@ -224,8 +224,14 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
     if (fieldContext != null && (typeof fieldContext !== 'object' || Array.isArray(fieldContext))) {
       throw new Error('明细默认值上下文尚未解析');
     }
+    const subview = selectOne2manySubview(
+      (formFields()[name] as Record<string, unknown> | undefined)?.subview, nativeFieldSubview(name),
+    );
+    const control = createControlKey === undefined ? undefined
+      : one2manyCreateControls(subview).find(option => option.key === createControlKey);
+    if (createControlKey !== undefined && !control) throw new Error('当前明细未声明此新建操作');
     const context = JSON.parse(JSON.stringify({ ...resolveContractFormReadContext(v2ContractStore.value),
-      ...(fieldContext as Record<string, unknown> | undefined) }));
+      ...(fieldContext as Record<string, unknown> | undefined), ...control?.context }));
     const parentSnapshot = JSON.parse(JSON.stringify(parent));
     const result = await (dependencies.fetchCreateDefaults || defaultContractFormRecord)({ model, fields, context });
     if (!requestIsCurrent()) throw new Error('明细默认值请求已失效');

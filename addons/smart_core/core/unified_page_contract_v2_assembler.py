@@ -4823,15 +4823,24 @@ def _decorate_button_display_labels(
         if _text(node.get("type") or node.get("kind")).lower() == "button":
             action = _dict(node.get("action"))
             badge = _dict(action.get("badge") or node.get("badge"))
-            count, resolved_label, source_field = _button_badge_count_source(badge, main_data, fields_by_name, root_nodes)
-            if _text(badge.get("field")) and not _text(badge.get("count_field")):
-                badge["count_field"] = _text(badge.get("field"))
-            if source_field:
-                badge["source_field"] = source_field
-            if count is not None:
-                display_label = f"{count}{resolved_label or _text(node.get('displayLabel') or action.get('displayLabel') or badge.get('label'))}"
-                node["displayLabel"] = display_label
-                action["displayLabel"] = display_label
+            if badge.get("kind") == "monetary":
+                metadata = _dict(fields_by_name.get(_text(badge.get("field"))))
+                currency_field = _text(metadata.get("currency_field") or metadata.get("currencyField"))
+                if (_text(metadata.get("type") or metadata.get("ttype")) == "monetary"
+                        and currency_field and currency_field in fields_by_name):
+                    badge["currency_field"] = currency_field
+                    badge["label"] = _text(badge.get("label") or metadata.get("string") or metadata.get("label"))
+                    badge["digits"] = _list(metadata.get("digits"))
+            else:
+                count, resolved_label, source_field = _button_badge_count_source(badge, main_data, fields_by_name, root_nodes)
+                if _text(badge.get("field")) and not _text(badge.get("count_field")):
+                    badge["count_field"] = _text(badge.get("field"))
+                if source_field:
+                    badge["source_field"] = source_field
+                if count is not None:
+                    display_label = f"{count}{resolved_label or _text(node.get('displayLabel') or action.get('displayLabel') or badge.get('label'))}"
+                    node["displayLabel"] = display_label
+                    action["displayLabel"] = display_label
             action["badge"] = badge
             if action:
                 node["action"] = action

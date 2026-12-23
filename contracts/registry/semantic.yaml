@@ -31,6 +31,9 @@ native_widgets:
   display: {status: ready}
   binary: {status: ready}
   many2many_tags: {status: ready}
+  autosave_many2many_tags:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   selection: {status: ready}
   many2one: {status: ready}
   many2many: {status: ready}
@@ -67,6 +70,9 @@ native_widgets:
   many2many_binary: {status: ready}
   color_picker: {status: ready}
   many2one_barcode:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
+  open_move_widget:
     status: fallback
     reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   many2one_avatar_user: {status: ready}

@@ -160,10 +160,14 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         }):
             with patch.object(service, "_project_release_action_view", side_effect=[empty, badge]) as project:
                 self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
+                self.assertEqual(project.call_args.kwargs, {"render_profile": "readonly"})
+                model.with_context.assert_not_called()
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, empty, badge]) as project:
+                self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
                 self.assertEqual(project.call_args.kwargs, {"record_id": 17})
                 model.with_context.assert_called_once_with({"lang": "zh_CN", "active_test": False})
                 model.with_context.return_value.search.assert_called_once_with([("active", "=", True)], limit=3)
-            with patch.object(service, "_project_release_action_view", side_effect=[empty, empty]):
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, empty, empty]):
                 issues = service._native_action_widget_issues(source_env, action, page)
                 self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_NOT_DELIVERED"])
 
@@ -204,6 +208,20 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
             (("lines", "tree"), "/form[1]/field[1]/tree[1]/field[1]",
              "field", "name", "section_and_note_text"): 1,
         })
+
+    def test_navigation_widget_requires_a_row_action_at_its_field_location(self):
+        location = "/tree[1]/field[1]"
+        expected = {((), location, "field", "entry_label", "open_move_widget"): 1}
+        rule = {
+            "sourceChannel": "native_tree_row_action", "sourceWidgetId": "page.row",
+            "button": {"name": "action_open_business_doc"},
+            "nativeIdentity": {"nativeLocator": location, "authoritative": True},
+        }
+        contract = {"actionContract": {"actionRuleList": [rule]}}
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        self.assertEqual(service._widget_navigation_facts(contract, expected), expected)
+        rule["nativeIdentity"]["nativeLocator"] = "/tree[1]/button[1]"
+        self.assertFalse(service._widget_navigation_facts(contract, expected))
 
     def test_activity_widget_requires_the_rendered_occurrence_and_currency_metadata(self):
         amount = {

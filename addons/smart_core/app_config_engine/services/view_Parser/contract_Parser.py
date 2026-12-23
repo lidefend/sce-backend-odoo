@@ -140,7 +140,7 @@ class OdooViewParser(_BaseViewParserMixin,
 
         vt = view_type
         if vt == 'tree':
-            tree_blk = self._parse_tree_view(arch, fields_info, root=root)
+            tree_blk = self._parse_tree_view(arch, fields_info, root=root, model=model)
             # tree 的 default_order 覆盖全局 order
             if tree_blk.get('default_order'):
                 base["order"] = tree_blk['default_order']

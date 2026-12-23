@@ -20,6 +20,28 @@ AUTHORITY_ATTRIBUTES = frozenset({READONLY_NAVIGATION, READ_SCOPED, BUSINESS_ACT
 ACCESS_MODES = {"read", "write"}
 _METHOD = re.compile(r"[a-zA-Z][a-zA-Z0-9_]*")
 
+_WIDGET_NAVIGATION = {
+    "open_move_widget": (
+        "account.move.line", "action_open_business_doc",
+        "odoo.addons.account.models.account_move_line",
+    ),
+}
+
+
+def native_widget_navigation_method(model, widget):
+    owner, method, module = _WIDGET_NAVIGATION.get(widget, ("", "", ""))
+    if not method or getattr(model, "_name", "") != owner:
+        return ""
+    implementation = getattr(model, method, None)
+    return method if callable(implementation) and getattr(implementation, "__module__", "") == module else ""
+
+
+def _native_widget_method_reads_record(model, method_name):
+    return bool(method_name) and any(
+        method_name == native_widget_navigation_method(model, widget)
+        for widget in _WIDGET_NAVIGATION
+    )
+
 
 def action_rule_allows_execution(rule):
     return (
@@ -179,7 +201,10 @@ _REVIEW_DECISION_METHODS = {
 def button_access_mode(env_model, method_name: str) -> str:
     """One access-mode authority shared by execution and contract production."""
     try:
-        return model_action_authority(env_model).access_mode(method_name)
+        authority = model_action_authority(env_model)
+        if _native_widget_method_reads_record(env_model, method_name):
+            return "read"
+        return authority.access_mode(method_name)
     except NativeButtonDeclarationError as error:
         raise AccessError("ACTION_AUTHORITY_DECLARATION_INVALID") from error
 
@@ -413,6 +438,7 @@ def apply_native_action_permission_verdicts(
                 authority = model_action_authority(env_model)
                 access_mode = (
                     "read" if method_name in _REVIEW_DECISION_METHODS
+                    or _native_widget_method_reads_record(env_model, method_name)
                     else authority.access_mode(method_name)
                 )
             except NativeButtonDeclarationError:

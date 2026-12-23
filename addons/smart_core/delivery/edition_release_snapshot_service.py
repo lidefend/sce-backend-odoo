@@ -1051,10 +1051,12 @@ class EditionReleaseSnapshotService:
                 issues.append(self._issue("SOURCE_ACTION_CONTRACT_UNRESOLVED", page, identity))
                 continue
             projected = self._projected_widget_facts(contract)
+            if view_type in ("tree", "list"):
+                projected |= self._widget_navigation_facts(contract, registered)
             if view_type == "form":
                 record_badges = Counter({
                     fact: registered[fact] for fact in registered - projected
-                    if fact[2] == "button_badge"
+                    if fact[2] in ("button_badge", "button_value")
                 })
                 if record_badges:
                     projected |= self._record_widget_badge_facts(source_env, action, model, record_badges)
@@ -1111,8 +1113,12 @@ class EditionReleaseSnapshotService:
                 ))
             if node.tag == "field" and name and node.get("widget"):
                 widget = _text(node.get("widget")).lower()
-                kind = "button_badge" if button_context and widget == "statinfo" else "field"
-                position = locator if root.tag == "form" and kind == "field" else ""
+                kind = (
+                    "button_badge" if button_context and widget == "statinfo"
+                    else "button_value" if button_context and widget == "monetary"
+                    else "field"
+                )
+                position = locator if kind != "button_badge" and (root.tag == "form" or widget == "open_move_widget") else ""
                 facts[scope, position, kind, name, widget] += 1
             if node.tag == "widget" and name:
                 facts[scope, "", "embedded", name.lower(), name.lower()] += 1
@@ -1151,6 +1157,10 @@ class EditionReleaseSnapshotService:
                 count_field = _text(badge.get("count_field"))
                 if count_field:
                     facts[scope, "", "button_badge", count_field, "statinfo"] += 1
+                if badge.get("kind") == "monetary" and badge.get("currency_field"):
+                    field, position = _text(badge.get("field")), _text(badge.get("native_locator"))
+                    if field and position:
+                        facts[scope, position, "button_value", field, "monetary"] += 1
             config = _dict(node.get("componentConfig"))
             provenance = _dict(config.get("widgetProvenance"))
             widget = _text(config.get("nativeWidget")).lower()
@@ -1158,7 +1168,7 @@ class EditionReleaseSnapshotService:
             name = _text(node.get("fieldCode"))
             if widget and node.get("type") == "widget" and config.get("widgetStatus") == "ready":
                 facts[scope, "", "embedded", widget, widget] += 1
-            elif (widget and widget != "section_and_note_text"
+            elif (widget and widget not in ("section_and_note_text", "open_move_widget", "autosave_many2many_tags")
                     and provenance.get("widgetSource") == "native_explicit"
                     and provenance.get("resolutionStatus") in {"ready", "fallback"}
                     and field.get("widgetType") == widget):
@@ -1167,7 +1177,8 @@ class EditionReleaseSnapshotService:
             if scope and node.get("type") == "field":
                 info = _dict(node.get("fieldInfo"))
                 widget = _text(info.get("widget")).lower()
-                if info.get("widget_source") == "native_explicit" and widget != "section_and_note_text":
+                if info.get("widget_source") == "native_explicit" and widget not in (
+                        "section_and_note_text", "open_move_widget", "autosave_many2many_tags"):
                     facts[scope, locator, "field", _text(node.get("name")), widget] += 1
             subview = _dict(field.get("subview"))
             if field.get("fieldType") == "many2many":
@@ -1184,6 +1195,16 @@ class EditionReleaseSnapshotService:
             for row in _list(tree.get("column_occurrences")):
                 if isinstance(row, dict) and row.get("widget_source") == "native_explicit":
                     token = _text(row.get("widget")).lower()
+                    if token == "open_move_widget":
+                        continue
+                    if token == "autosave_many2many_tags":
+                        descriptor = _dict(_dict(subview.get("fields")).get(row.get("name")))
+                        relation = _dict(descriptor.get("relationEntry"))
+                        if (row.get("field_type") != "many2many"
+                                or field.get("fieldType") != "one2many"
+                                or _dict(tree.get("capabilities")).get("inline_edit") is not True
+                                or relation.get("can_read") is not True):
+                            continue
                     if token == "section_and_note_text" and not any(
                         _dict(column).get("name") == "display_type"
                         for column in _list(tree.get("columns_schema"))
@@ -1192,6 +1213,28 @@ class EditionReleaseSnapshotService:
                     column_locator = _text(row.get("native_locator"))
                     facts[(*scope, name, "tree"), column_locator, "field", _text(row.get("name")), token] += 1
             pending.append((_dict(subview.get("form")).get("layout"), (*scope, name, "form")))
+        return facts
+
+    @staticmethod
+    def _widget_navigation_facts(contract, expected):
+        """Match a native navigation widget with its action at the same XML location."""
+        fields = {
+            location: name
+            for scope, location, kind, name, widget in expected
+            if not scope and location and kind == "field" and widget == "open_move_widget"
+        }
+        facts = Counter()
+        if not fields:
+            return facts
+        for rule in _list(_dict(contract.get("actionContract")).get("actionRuleList")):
+            rule = _dict(rule)
+            identity = _dict(rule.get("nativeIdentity"))
+            locator = _text(identity.get("nativeLocator"))
+            if (locator in fields and identity.get("authoritative") is True
+                    and rule.get("sourceChannel") == "native_tree_row_action"
+                    and rule.get("sourceWidgetId") == "page.row"
+                    and _dict(rule.get("button")).get("name") == "action_open_business_doc"):
+                facts[(), locator, "field", fields[locator], "open_move_widget"] += 1
         return facts
 
     @staticmethod
@@ -1229,10 +1272,22 @@ class EditionReleaseSnapshotService:
         return facts
 
     def _record_widget_badge_facts(self, source_env, action, model, expected):
-        """Witness a record-bound button using the native action's records."""
+        """Verify the readonly layout of a record-bound action."""
         from odoo.tools.safe_eval import safe_eval
 
         evidence = Counter()
+        # A recordless readonly layout can expose the real count slots on a
+        # freshly installed model. Some forms require record-bound guidance
+        # before that layout can be assembled, so use readable records there.
+        try:
+            contract = self._project_release_action_view(
+                source_env, action, "form", render_profile="readonly",
+            )
+        except (AccessError, ValueError):
+            contract = {}
+        evidence |= self._projected_widget_facts(contract) & expected
+        if not expected - evidence:
+            return evidence
         try:
             action_context = dict(source_env.context)
             scope = {"uid": source_env.uid, "context": action_context}
@@ -1259,7 +1314,9 @@ class EditionReleaseSnapshotService:
         return evidence
 
     @staticmethod
-    def _project_release_action_view(source_env, action, view_type, *, record_id=None):
+    def _project_release_action_view(
+        source_env, action, view_type, *, record_id=None, render_profile=None,
+    ):
         from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from ..handlers.ui_contract_v2 import UiContractV2Handler
 
@@ -1273,7 +1330,9 @@ class EditionReleaseSnapshotService:
             "delivery_profile": "full",
             # A structural form preflight has no record. The native create
             # contract keeps the real form layout without reading record-bound guidance.
-            "render_profile": "create" if view_type == "form" and not record_id else "readonly",
+            "render_profile": render_profile or (
+                "create" if view_type == "form" and not record_id else "readonly"
+            ),
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
         }
