@@ -1,4 +1,5 @@
 """P1 integration witnesses for the P0 explicit-origin reconciliation mechanism."""
+from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
@@ -35,10 +36,6 @@ class TestGroupAuthorityReconciliation(BusinessTransactionCase):
         review.write({'root_group_ids': [(6, 0, roots.ids)], 'note': 'Synthetic explicit source confirmation'})
         return review
 
-    def _revoke_confirmed_native_role(self):
-        roots = self.subject._sc_role_group_projection(self.role.ids, [(6, 0, [])], self.internal.ids)
-        self.subject.write({"groups_id": [(6, 0, sorted(roots))]})
-
     def test_native_xml_reload_preserves_known_role_and_capability_origins(self):
         from copy import deepcopy
         from odoo.tools.convert import convert_file
@@ -63,15 +60,19 @@ class TestGroupAuthorityReconciliation(BusinessTransactionCase):
         self.role.write({'users': [(6, 0, self.role.users.ids)]})
         self.assertEqual(self.subject.sc_group_authority_state, before)
         self.assertEqual(self.subject.token_version, epoch)
-        self._revoke_confirmed_native_role()
+        self.subject.write({"groups_id": [Command.set(self.internal.ids)]})
         self.assertNotIn(self.capability, self.subject.groups_id)
 
     def test_unchanged_replay_never_recovers_unknown_origin(self):
         before = dict(self.subject.sc_group_authority_state)
         self.role.write({'implied_ids': [(6, 0, self.role.implied_ids.ids)]})
         self.assertEqual(self.subject.sc_group_authority_state, before)
-        with self.assertRaises(UserError):
-            self._revoke_confirmed_native_role()
+        groups_before = self.subject.groups_id
+        epoch_before = self.subject.token_version
+        with self.assertRaisesRegex(UserError, 'GROUP_AUTHORITY_ORIGIN_UNRESOLVED'):
+            self.subject._sc_replace_group_authority_source("fixture:role", [])
+        self.assertEqual(self.subject.groups_id, groups_before)
+        self.assertEqual(self.subject.token_version, epoch_before)
 
     def test_actual_definition_change_still_invalidates_confirmed_origin(self):
         self._review().action_confirm()
@@ -81,16 +82,24 @@ class TestGroupAuthorityReconciliation(BusinessTransactionCase):
         self.assertIn(extra, self.subject.groups_id)
         self.assertEqual(self.subject.sc_group_authority_state['status'], 'unresolved')
         self.assertGreater(self.subject.token_version, epoch)
-        with self.assertRaises(UserError):
-            self._revoke_confirmed_native_role()
+        groups_before = self.subject.groups_id
+        epoch_before = self.subject.token_version
+        with self.assertRaisesRegex(UserError, 'GROUP_AUTHORITY_ORIGIN_UNRESOLVED'):
+            self.subject._sc_replace_group_authority_source("fixture:role", [])
+        self.assertEqual(self.subject.groups_id, groups_before)
+        self.assertEqual(self.subject.token_version, epoch_before)
 
     def test_actual_reverse_membership_change_still_invalidates_origin(self):
         self._review().action_confirm()
         extra = self.env['res.groups'].create({'name': 'Synthetic reverse membership'})
         extra.write({'users': [(4, self.subject.id)]})
         self.assertEqual(self.subject.sc_group_authority_state['status'], 'unresolved')
-        with self.assertRaises(UserError):
-            self._revoke_confirmed_native_role()
+        groups_before = self.subject.groups_id
+        epoch_before = self.subject.token_version
+        with self.assertRaisesRegex(UserError, 'GROUP_AUTHORITY_ORIGIN_UNRESOLVED'):
+            self.subject._sc_replace_group_authority_source("fixture:role", [])
+        self.assertEqual(self.subject.groups_id, groups_before)
+        self.assertEqual(self.subject.token_version, epoch_before)
 
     def test_confirmation_preserves_permissions_and_enables_role_revocation(self):
         before = set(self.subject.groups_id.ids)
@@ -102,13 +111,13 @@ class TestGroupAuthorityReconciliation(BusinessTransactionCase):
         self.assertEqual(audit.actor_id, self.admin)
         self.assertEqual(audit.before_snapshot['state']['status'], 'unresolved')
         self.assertEqual(set(audit.root_group_ids_json), set((self.internal | self.role).ids))
-        self._revoke_confirmed_native_role()
+        self.subject.write({"groups_id": [Command.set(self.internal.ids)]})
         self.assertNotIn(self.capability, self.subject.groups_id)
         self.assertTrue(audit.exists(), 'later role changes must not erase confirmation history')
 
     def test_explicit_independent_capability_survives_later_revocation(self):
         self._review(extra=self.capability).action_confirm()
-        self._revoke_confirmed_native_role()
+        self.subject.write({"groups_id": [Command.set((self.internal | self.capability).ids)]})
         self.assertIn(self.capability, self.subject.groups_id)
 
     def test_business_manager_cannot_open_or_create_review(self):

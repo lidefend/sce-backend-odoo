@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-USER-02",
+    "title": "Retire superseded native group projection",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Native group source authority with P1 product evidence",
+    "module": [
+      "smart_core",
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "platform_standard",
+    "objective": "Remove unused group projection and retain native and enterprise source authority",
+    "why_here": "The shared group provenance helper is owned by the P0 permission execution boundary.",
+    "why_not_elsewhere": [
+      "P1 owns enterprise role facts and the affected integration witnesses."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-USER-02.yaml",
+        ".agent/runs/NATIVE-USER-02/run.json",
+        "docs/ops/iterations/NATIVE-USER-02.md",
+        "addons/smart_core/models/res_users_group_authority.py",
+        "addons/smart_core/security/group_assignment.py",
+        "addons/smart_construction_core/tests/test_group_authority_reconciliation.py",
+        "addons/smart_construction_core/tests/test_system_permission_separation.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/test_group_assignment.py"
+      ],
+      "product_behavior": "Authorization and role access behavior"
+    },
+    "acceptance": [
+      "No obsolete method references in executable sources",
+      "Preserve multi-source revocation, refusal and session invalidation",
+      "Only the existing product fact ORM and exact remote gates"
+    ],
+    "exclusions": [
+      "Demo seed rewrites",
+      "Deployment",
+      "Removing readonly compatibility fields",
+      "Additional ORM selectors"
+    ],
+    "rollback": "Revert the independent PR",
+    "run": ".agent/runs/NATIVE-USER-02/run.json"
+  }
+}

@@ -2646,9 +2646,26 @@ class TestScenarioDirectInitialization(
                 ("user_id", "=", multi_role_user.id),
                 ("role_id", "=", project_member_role.id),
             ])
+            independent_group = self.env["res.groups"].sudo().create({
+                "name": "Synthetic independent role-revocation witness",
+            })
+            secured_user = multi_role_user.sudo()
+            secured_user.write({"groups_id": [(4, independent_group.id)]})
+            original_sources = deepcopy(secured_user.sc_group_authority_state["sources"])
+            revoked_source = role_assignment._source()
+            self.assertIn(revoked_source, original_sources)
+            self.assertIn(independent_group.id, original_sources["native"])
+            original_epoch = secured_user.token_version
+
             role_assignment.action_revoke()
-            multi_role_user.invalidate_recordset()
-            self.assertEqual(multi_role_user.sc_business_role_ids, project_manager_role)
+            secured_user.invalidate_recordset()
+            self.assertEqual(role_assignment.state, "revoked")
+            self.assertEqual(secured_user.sc_business_role_ids, project_manager_role)
+            self.assertEqual(secured_user.sc_group_authority_state["sources"], {
+                name: roots for name, roots in original_sources.items() if name != revoked_source
+            })
+            self.assertIn(independent_group, secured_user.groups_id)
+            self.assertGreater(secured_user.token_version, original_epoch)
 
             self.assertEqual(
                 self.env["hr.employee"].sudo().search_count([

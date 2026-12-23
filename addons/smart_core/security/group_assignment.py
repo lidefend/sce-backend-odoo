@@ -100,9 +100,3 @@ def apply_native_source_commands(sources, commands):
         else:
             native = apply_commands(native, [command])
     return {**sources, 'native': native}
-
-
-def replace_roles(roots, assignable, requested, technical=()):
-    if set(requested) - set(assignable):
-        raise GroupAuthorityGap('GROUP_AUTHORITY_ROLE_NOT_ASSIGNABLE')
-    return (set(roots) - set(assignable)) | set(requested) | set(technical)
