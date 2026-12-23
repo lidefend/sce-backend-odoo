@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "540e41410bebfad1f1baaa4833d12361a4945c57b21a70e4c202ff13da5bf068",
+  "inputDigest": "5f6de68016ec60ef5ea21ccf39f72f1814dab5d9cf31e9d6a5c9c0317bcb15fb",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -254,6 +254,17 @@
       "status": "registered_product_variance"
     },
     {
+      "appearance": "field-help",
+      "consumers": [
+        "frontend/apps/web/src/components/design-system/ScIconButton.vue",
+        "frontend/apps/web/src/components/template/FormSection.vue"
+      ],
+      "selectors": [
+        ".sc-icon-button[data-appearance='field-help']"
+      ],
+      "status": "registered_product_variance"
+    },
+    {
       "appearance": "flush",
       "consumers": [
         "frontend/apps/web/src/components/action/HierarchyBrowser.vue",
@@ -344,6 +355,7 @@
         "frontend/apps/web/src/components/design-system/ScButton.vue",
         "frontend/apps/web/src/components/design-system/ScCard.vue",
         "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
+        "frontend/apps/web/src/pages/AnalysisPivotTable.vue",
         "frontend/apps/web/src/pages/ListPage.vue",
         "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
         "frontend/apps/web/src/views/ReleaseOperatorView.vue",
@@ -560,7 +572,8 @@
         "frontend/apps/web/src/components/page/blocks/BlockEntryGrid.vue",
         "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
         "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue",
-        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue"
       ],
       "selectors": [
         ".sc-btn[data-appearance='structured-content']"
@@ -583,6 +596,7 @@
       "appearance": "surface-tile",
       "consumers": [
         "frontend/apps/web/src/components/design-system/ScButton.vue",
+        "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
         "frontend/apps/web/src/pages/ActivityPage.vue",
         "frontend/apps/web/src/views/WorkbenchView.vue"
       ],
@@ -644,8 +658,7 @@
       "appearance": "worksheet",
       "consumers": [
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
-        "frontend/apps/web/src/components/design-system/ScTable.vue",
-        "frontend/apps/web/src/pages/AnalysisPage.vue"
+        "frontend/apps/web/src/components/design-system/ScTable.vue"
       ],
       "selectors": [
         ".worksheet-table-scroll > [data-semantic-component='ScTable'][data-appearance='worksheet']",
@@ -698,17 +711,17 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 231,
+    "formalStyleSourceCount": 236,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,
-    "productAppearanceVariantCount": 43,
-    "projectPublicTokenOverrideCount": 52,
+    "productAppearanceVariantCount": 44,
+    "projectPublicTokenOverrideCount": 53,
     "unknownProjectTokenOverrideCount": 0,
     "visualLiteralGapCount": 0
   },
   "themeTokens": {
-    "inheritedOfficialTokenCount": 188,
+    "inheritedOfficialTokenCount": 187,
     "officialPublicTokens": [
       "--td-bg-color-component",
       "--td-bg-color-component-active",
@@ -971,6 +984,7 @@
       "--td-brand-color-hover",
       "--td-brand-color-light",
       "--td-comp-padding",
+      "--td-comp-size-xs",
       "--td-component-border",
       "--td-component-stroke",
       "--td-error-color",

@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: MAIN-FRONTEND-RENDERING-EVIDENCE
+  title: 修复主线前端渲染守卫和样式归属
+  status: pending_merge_decision
+  formal_product_layer: P0_and_P4
+  layer_target: Web 设计系统、通用渲染器与离线验证工具
+  exclusions: [产品事实, 数据库, 部署]

@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import copy
 import hashlib
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -50,7 +51,7 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
     def test_navigation_hierarchy_sources_have_machine_proven_completion(self) -> None:
         batch = "p0-navigation-hierarchy-composite-completion-v1"
         sources = INVENTORY.BATCH_BINDINGS[batch]
-        self.assertEqual(len(sources), 10)
+        self.assertEqual(len(sources), 11)
         for source in sources:
             self.assertEqual(self.by_source[source]["status"], "governed_composite")
             self.assertEqual(self.by_source[source]["targetBatch"], batch)
@@ -74,7 +75,7 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
     def test_dataset_editor_analysis_sources_have_machine_proven_completion(self) -> None:
         batch = "p0-dataset-editor-analysis-ownership-v1"
         sources = INVENTORY.BATCH_BINDINGS[batch]
-        self.assertEqual(len(sources), 7)
+        self.assertEqual(len(sources), 8)
         for source in sources:
             self.assertIn(source, self.by_source)
             self.assertEqual(self.by_source[source]["status"], "governed_composite")
@@ -96,8 +97,13 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
             ('components/role-home/WorkspaceHome.vue', '../product-page-patterns/ProductWorkspaceSurface.vue', '../Fake.vue'),
             ('components/role-home/WorkspaceHome.vue', ':aria-busy="loading || undefined"', ':aria-busy="false"'),
             ('components/business/MyWorkApprovalWorkspace.vue', ':aria-busy="busy || undefined"', ':aria-busy="false"'),
-            ('pages/contractForm/ContractFormActionBlocks.vue', ':disabled="busy || !item.action"', ':disabled="false"'),
             ('pages/contractForm/ContractFormActionBlocks.vue', ':disabled="busy || !action.enabled"', ':disabled="false"'),
+            ('pages/ContractPageRoute.vue', ':on-retry="reload"', ':on-retry="noop"'),
+            ('pages/ContractPageRoute.vue', ':contract-defect="routeError.contractDefect"', ':contract-defect="undefined"'),
+            ('pages/AnalysisPage.vue', ':label="error || labels.chartUnavailable"', ':label="null"'),
+            ('pages/AnalysisPivotControls.vue', '@submit.prevent="apply"', '@submit.prevent="noop"'),
+            ('components/product-shell/EnterpriseSidebarCatalog.vue', '@click="catalog.refresh"', '@click="noop"'),
+            ('components/scene/EnterpriseReadinessPanel.vue', 'variant="primary" @click="loadCatalog"', 'variant="primary" @click="noop"'),
         ]
         for suffix, before, after in cases:
             source = 'frontend/apps/web/src/' + suffix
@@ -105,6 +111,35 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
             with self.subTest(source=source, binding=before):
                 self.assertIn(before, text)
                 self.assertEqual(INVENTORY.classify(source, text.replace(before, after))[0], 'gap')
+
+    def test_analysis_pivot_controls_are_mounted_and_dispatch_both_events(self) -> None:
+        source = "frontend/apps/web/src/pages/AnalysisPage.vue"
+        text = (ROOT / source).read_text(encoding="utf-8")
+        without_controls, removed = re.subn(r"""<AnalysisPivotControls\b(?:[^>"']|"[^"]*"|'[^']*')*/>""", "", text)
+        self.assertEqual(removed, 1)
+        self.assertEqual(INVENTORY.classify(source, without_controls)[0], "gap")
+        for event, handler in (
+            ("apply", "emit('pivotEdit', $event)"),
+            ("reset", "emit('pivotReset')"),
+        ):
+            binding = f' @{event}="{handler}"'
+            with self.subTest(event=event):
+                self.assertIn(binding, text)
+                self.assertEqual(INVENTORY.classify(source, text.replace(binding, ""))[0], "gap")
+
+    def test_retry_buttons_require_the_error_state_actions_slot(self) -> None:
+        for source in (
+            "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+            "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+        ):
+            text = (ROOT / source).read_text(encoding="utf-8")
+            for slot in ("<template>", "<template #unused>", '<template #actions v-if="false">'):
+                with self.subTest(source=source, slot=slot):
+                    self.assertIn("<template #actions>", text)
+                    mutated = text.replace("<template #actions>", slot, 1)
+                    status, reason = INVENTORY.classify(source, mutated)
+                    self.assertEqual(status, "gap")
+                    self.assertIn("missing bound action in ScInlineState actions slot", reason)
 
     def test_zero_gap_report_has_no_stale_next_batch(self) -> None:
         gap_sources = {

@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "bcce19cb0d92c881ddccd3de48b5b5fb99ea95f1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-FRONTEND-RENDERING-EVIDENCE.yaml",
+    ".agent/runs/MAIN-FRONTEND-RENDERING-EVIDENCE/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/ops/iterations/main_frontend_rendering_evidence.md",
+    "frontend/apps/web/scripts/node_component_consumption_component_test.mjs",
+    "frontend/apps/web/src/components/MenuTree.vue",
+    "frontend/apps/web/src/components/product-shell/CanonicalNavigationMenuNode.vue",
+    "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
+    "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
+    "frontend/packages/ui/src/kits/tdesign/theme.css",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/verify/frontend_rendering_detail_state_browser.mjs"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Rendering ownership, style bridge, and existing affected frontend component and browser checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "GitHub draft PR #1347. Verify the R1 head against the current main base before any merge decision."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Read back the R1 head of draft PR #1347 and collect its fresh CI and independent reassessment.",
+  "id": "MAIN-FRONTEND-RENDERING-EVIDENCE",
+  "branch": "fix/main-frontend-rendering-evidence",
+  "status": "pending_merge_decision",
+  "goal": ".agent/goals/MAIN-FRONTEND-RENDERING-EVIDENCE.yaml",
+  "record": "docs/ops/iterations/main_frontend_rendering_evidence.md",
+  "stage_identity": {
+    "head_at_execution": "bcce19cb0d92c881ddccd3de48b5b5fb99ea95f1",
+    "worktree_at_execution": "dirty",
+    "iteration_receipt": ".runtime/frontend-dev-validation/executions/20261223T162951Z-117921-533209449/receipt.json"
+  },
+  "r1": {
+    "pr": 1347,
+    "reviewed_head": "0f6277ca4dc772c25ad5e5e4ee0e5367b806c94f",
+    "iteration_receipt": ".runtime/frontend-dev-validation/executions/20261223T164033Z-129448-988835177/receipt.json"
+  }
+}

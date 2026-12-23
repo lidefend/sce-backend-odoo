@@ -18,7 +18,7 @@
     @keydown.enter.prevent="activateNavigationMenuFromKeyboard"
     @keydown.space.prevent="activateNavigationMenuFromKeyboard"
   >
-    <template v-if="showIcon" #icon><ScIcon :name="icon" :size="depth === 0 ? 16 : 14" /></template>
+    <template v-if="showIcon" #icon><ScIcon class="navigation-node__icon" :name="icon" :size="depth === 0 ? 16 : 14" /></template>
     <template #title>
       <span
         class="navigation-node__label"
@@ -36,6 +36,7 @@
   </TDesignSubmenu>
   <TDesignMenuItem
     v-else
+    class="navigation-node__item"
     :value="node.key"
     :disabled="blocked"
     data-navigation-node="canonical"
@@ -54,7 +55,7 @@
     @keydown.enter.prevent="activateNavigationMenuFromKeyboard"
     @keydown.space.prevent="activateNavigationMenuFromKeyboard"
   >
-    <template v-if="showIcon" #icon><ScIcon :name="icon" :size="depth === 0 ? 16 : 14" /></template>
+    <template v-if="showIcon" #icon><ScIcon class="navigation-node__icon" :name="icon" :size="depth === 0 ? 16 : 14" /></template>
     <span class="navigation-node__label">{{ node.label }}</span>
     <span v-if="badge" class="navigation-node__badge">{{ badge }}</span>
   </TDesignMenuItem>

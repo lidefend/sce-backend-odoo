@@ -19,6 +19,7 @@ const server = await createServer({
       if (id !== entryId) return undefined;
       return `
         import { createApp, h, ref } from 'vue';
+        import MenuTree from '/src/components/MenuTree.vue';
         import ScButton from '/src/components/design-system/ScButton.vue';
         import ScCheckbox from '/src/components/design-system/ScCheckbox.vue';
         import ScDateField from '/src/components/design-system/ScDateField.vue';
@@ -96,7 +97,25 @@ const server = await createServer({
             ]);
           },
         };
+        const menuSelection = ref('');
+        const expandedMenuKeys = ref(['group']);
+        const menu = {
+          key: 'group', label: '企业经营资料与业务场景', state: 'container', source: {}, children: [{
+            key: 'leaf', label: 'EnterpriseConfigurationWithAnUnbrokenTitle', state: 'enabled',
+            menuId: 1, source: {}, children: [],
+          }],
+        };
         createApp({ render() { return h('main', { style: 'display:grid;gap:12px;max-width:720px;padding:16px' }, [
+          h('div', { id: 'navigation-harness', style: 'inline-size:180px' }, [
+            h(MenuTree, {
+              nodes: [menu], expandedKeys: expandedMenuKeys.value,
+              onSelect: node => { menuSelection.value = node.key; },
+              onToggle: key => {
+                expandedMenuKeys.value = expandedMenuKeys.value.includes(key) ? [] : [key];
+              },
+            }),
+            h('output', menuSelection.value),
+          ]),
           h(FormFeedbackHarness),
           h(ScInlineState, { state: 'loading', label: '正在加载', id: 'loading-state' }),
           h(ScInlineState, { state: 'empty', label: '暂无记录' }),
@@ -142,6 +161,32 @@ try {
     throw new Error(`rendering detail harness did not mount: ${JSON.stringify({ errors, body: (await page.locator('body').innerText()).slice(0, 500) })}`, { cause: error });
   }
   const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  const navigation = page.locator('#navigation-harness');
+  const navigationLeaf = navigation.locator('[data-navigation-key="leaf"]');
+  const navigationTitle = await navigationLeaf.locator('.navigation-node__label').evaluate((label) => {
+    const text = document.createRange();
+    text.selectNodeContents(label);
+    const lines = Array.from(text.getClientRects());
+    let visibleTop = 0;
+    let visibleBottom = window.innerHeight;
+    for (let element = label; element; element = element.parentElement) {
+      if (getComputedStyle(element).overflowY === 'visible') continue;
+      const top = element.getBoundingClientRect().top + element.clientTop;
+      visibleTop = Math.max(visibleTop, top);
+      visibleBottom = Math.min(visibleBottom, top + element.clientHeight);
+    }
+    return {
+      wraps: lines.length > 1 && label.scrollWidth <= label.clientWidth,
+      fullyVisible: lines.length > 0 && lines.every(line => line.top >= visibleTop && line.bottom <= visibleBottom),
+    };
+  });
+  const navigationToggle = navigation.locator('[data-navigation-toggle="submenu"]');
+  await navigationToggle.click();
+  await navigationLeaf.waitFor({ state: 'hidden' });
+  await navigationToggle.click();
+  await navigationLeaf.waitFor({ state: 'visible' });
+  await navigationLeaf.click();
+  const navigationSelected = await navigation.locator('output').innerText();
   const inlineStates = await page.locator('[data-semantic-component="ScInlineState"]').evaluateAll((nodes) => nodes.map((node) => ({
     state: node.getAttribute('data-state'),
     role: node.getAttribute('role'),
@@ -233,6 +278,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   const pass = inlineStates.length === 3
+    && navigationTitle.wraps && navigationTitle.fullyVisible && navigationSelected === 'leaf'
     && inlineStates.some((state) => state.state === 'loading' && state.role === 'status' && state.busy === 'true')
     && inlineStates.some((state) => state.state === 'empty' && state.role === 'status')
     && inlineStates.some((state) => state.state === 'error' && state.role === 'alert')
@@ -260,7 +306,7 @@ try {
     && loadingMotion.maxTransitionDurationMs <= 0.01
     && focusVisible
     && !desktopOverflow && !mobileOverflow && errors.length === 0;
-  console.log(JSON.stringify({ pass, fieldFeedbackBefore, detailFeedbackBefore, duplicateIdsBefore, feedbackAfter, inlineStates, collectionStates, collectionDisabledReasons, formStates, mixedCheckbox, compactHeadings, unexpectedHeadings, unsupportedConsumerErrors, blockConsumerErrors, loadingMotion, focusVisible, desktopOverflow, mobileOverflow, errors, mutation: 0 }, null, 2));
+  console.log(JSON.stringify({ pass, navigationTitle, navigationSelected, fieldFeedbackBefore, detailFeedbackBefore, duplicateIdsBefore, feedbackAfter, inlineStates, collectionStates, collectionDisabledReasons, formStates, mixedCheckbox, compactHeadings, unexpectedHeadings, unsupportedConsumerErrors, blockConsumerErrors, loadingMotion, focusVisible, desktopOverflow, mobileOverflow, errors, mutation: 0 }, null, 2));
   if (!pass) process.exitCode = 1;
 } finally {
   await browser.close();

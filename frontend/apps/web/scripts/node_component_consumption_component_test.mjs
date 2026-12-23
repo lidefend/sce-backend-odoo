@@ -16,7 +16,7 @@ const root = process.cwd();
 const entry = `${root}/frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue`;
 const output = '/tmp/fe-gate-03a-node-component-ssr.mjs';
 const harness = `
-import { createSSRApp, h, ref } from 'vue';
+import { computed, createSSRApp, h, ref } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import Renderer from ${JSON.stringify(entry)};
 import CanonicalRenderer from ${JSON.stringify(`${root}/frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue`)};
@@ -25,15 +25,20 @@ import { actionListFixture,bridge,fixture,insightSummaryFixture,navigationFixtur
 import { decodeContractV2Snapshot } from '${root}/frontend/apps/web/src/app/contracts/v2/schema.ts';
 import { createContractV2Store } from '${root}/frontend/apps/web/src/app/contracts/v2/store.ts';
 import { presentContractV2Form } from '${root}/frontend/apps/web/src/app/presentation/contractFormPresenter.ts';
+function renderNativeForm(props) {
+ const app = createSSRApp({render: () => h(Renderer, props)});
+ app.provide('native-action-entry-page-heading', computed(() => ''));
+ return renderToString(app);
+}
 export async function render(purpose, visible=true, field=false) {
  const s=purpose==='anchor'?navigationFixture():fixture(purpose,field || purpose==='error');
  if(!visible) s.statusContract.containerStatus=[{containerId:'feedback',visible:false}];
  const b=bridge(s);
- return renderToString(createSSRApp({render:()=>h(Renderer,{nodes:b.primaryNodes,fieldSchemasForNodes:b.fieldSchemasForNodes,isNodeVisible:b.nodeVisible})}));
+ return renderNativeForm({nodes:b.primaryNodes,fieldSchemasForNodes:b.fieldSchemasForNodes,isNodeVisible:b.nodeVisible});
 }
 export async function renderRibbon() {
  const s=ribbonFixture();const b=bridge(s);
- return renderToString(createSSRApp({render:()=>h(Renderer,{nodes:b.primaryNodes,fieldSchemasForNodes:b.fieldSchemasForNodes,isNodeVisible:b.nodeVisible})}));
+ return renderNativeForm({nodes:b.primaryNodes,fieldSchemasForNodes:b.fieldSchemasForNodes,isNodeVisible:b.nodeVisible});
 }
 export async function renderCanonicalRibbon() {
  const store=createContractV2Store(decodeContractV2Snapshot(ribbonFixture()));
@@ -55,14 +60,14 @@ export async function renderNativeActionLoading() {
    actionId:'backend.approve',actionKey:'approve',backendIdentity:'object:approve',
    displayLabel:'审批',label:'审批',icon:'',tier:'secondary',payload:{backendIdentity:'object:approve'},
  },children:[]};
- return renderToString(createSSRApp({render:()=>h(Renderer,{
+ return renderNativeForm({
    nodes:[node],fieldSchemasForNodes:()=>[],isNodeVisible:()=>true,
    nativeActionStateResolver:()=>({disabled:false,loading:true,title:''}),
- })}));
+ });
 }
 export async function renderProjectNode(fixtureFactory) {
  const s=fixtureFactory();const b=bridge(s);
- return renderToString(createSSRApp({render:()=>h(Renderer,{nodes:b.primaryNodes,fieldSchemasForNodes:b.fieldSchemasForNodes,isNodeVisible:b.nodeVisible})}));
+ return renderNativeForm({nodes:b.primaryNodes,fieldSchemasForNodes:b.fieldSchemasForNodes,isNodeVisible:b.nodeVisible});
 }
 export async function renderInsight() {
  return renderProjectNode(insightSummaryFixture);
@@ -78,7 +83,7 @@ export async function renderLegacy(styleToken,{text='legacy text',child=false,hi
      ? {containerId:'legacy-node',type:'div',styleToken,span:24,text,children:[],
         nodeComponent:{kind:'feedback',purpose:'advisory',content:'Owned feedback',visible:true,role:'status'}}
      : {containerId:'legacy-node',type:'div',styleToken,span:24,text,role,children:child?[{containerId:'field-node',type:'field',name:'note',span:24}]:[]};
- return renderToString(createSSRApp({render:()=>h(Renderer,{nodes:[node],fieldSchemasForNodes:()=>[],isNodeVisible:()=>!hidden})}));
+ return renderNativeForm({nodes:[node],fieldSchemasForNodes:()=>[],isNodeVisible:()=>!hidden});
 }`;
 await build({ define:{'import.meta.env':'{}'}, stdin:{contents:harness,resolveDir:`${root}/frontend/apps/web`,loader:'js'},bundle:true,platform:'node',format:'esm',outfile:output,
   resolveExtensions:['.tsx','.ts','.jsx','.js','.css','.json','.mjs'],

@@ -1411,12 +1411,9 @@ function handleNodeComponentAction(payload: Record<string, unknown>) {
   min-block-size: 78px;
   block-size: auto;
   padding: 12px 14px;
+  justify-content: flex-start;
   text-align: start;
   white-space: normal;
-}
-
-.native-actions :deep(.native-action-btn--entry .t-button__text) {
-  inline-size: 100%;
 }
 
 .native-actions :deep(.native-action-btn--entry .sc-btn__content) {
@@ -1424,7 +1421,7 @@ function handleNodeComponentAction(payload: Record<string, unknown>) {
   align-items: center;
   justify-content: start;
   gap: 12px;
-  inline-size: 100%;
+  max-inline-size: 100%;
 }
 
 .native-actions :deep(.native-action-btn--entry .native-action-label) {
