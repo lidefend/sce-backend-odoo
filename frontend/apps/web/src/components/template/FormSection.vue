@@ -40,7 +40,11 @@
         <template v-if="labelVisible(item)">
           {{ item.label }}
           <ScPopover v-if="detailFactField(item).helpText" :trigger="NATIVE_FIELD_HELP_TRIGGER" data-field-help>
-            <template #trigger="{ visible }"><ScButton variant="ghost" size="small" type="button" :aria-label="detailFactField(item).label" :aria-expanded="visible" :aria-controls="visible ? fieldHelpId(detailFactField(item)) : undefined" data-field-help-trigger>?</ScButton></template>
+            <template #trigger="{ visible }">
+              <ScIconButton appearance="field-help" :label="`${detailFactField(item).label}帮助`" :aria-expanded="visible" :aria-controls="visible ? fieldHelpId(detailFactField(item)) : undefined" data-field-help-trigger>
+                <ScIcon name="help-circle" :size="14" />
+              </ScIconButton>
+            </template>
             <span :id="fieldHelpId(detailFactField(item))">{{ detailFactField(item).helpText }}</span>
           </ScPopover>
         </template>
@@ -158,10 +162,14 @@
               @change="emitFieldLabelChange(field, $event)"
               @keydown.enter.prevent="emitFieldLabelChange(field, ($event.target as HTMLInputElement).value)"
             />
-          <ScPopover v-if="field.helpText" :trigger="NATIVE_FIELD_HELP_TRIGGER" data-field-help>
-            <template #trigger="{ visible }"><ScButton variant="ghost" size="small" type="button" :aria-label="field.label" :aria-expanded="visible" :aria-controls="visible ? fieldHelpId(field) : undefined" data-field-help-trigger>?</ScButton></template>
-            <span :id="fieldHelpId(field)">{{ field.helpText }}</span>
-          </ScPopover>
+            <ScPopover v-if="field.helpText" :trigger="NATIVE_FIELD_HELP_TRIGGER" data-field-help>
+              <template #trigger="{ visible }">
+                <ScIconButton appearance="field-help" :label="`${field.label}帮助`" :aria-expanded="visible" :aria-controls="visible ? fieldHelpId(field) : undefined" data-field-help-trigger>
+                  <ScIcon name="help-circle" :size="14" />
+                </ScIconButton>
+              </template>
+              <span :id="fieldHelpId(field)">{{ field.helpText }}</span>
+            </ScPopover>
             <div v-if="fieldActionsFor(field).length" class="field-inline-config">
               <ScRadioGroup
                 v-if="fieldActionsFor(field).length"
@@ -1466,11 +1474,18 @@ function emitFieldSelect(field: FormSectionFieldSchema, event?: Event) {
 .field-label-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sc-pattern-task-form-label-row-gap, 8px);
+  gap: 0 var(--sc-pattern-task-form-label-row-gap, 8px);
   flex-wrap: wrap;
   min-width: 0;
   margin-bottom: var(--sc-pattern-task-form-label-row-margin-bottom, 3px);
+}
+
+.field-label-row:has(> .label, [data-field-help-trigger]) {
+  min-block-size: var(--sc-field-help-control-size);
+}
+
+.field-label-row:has([data-field-help-trigger]) > .label {
+  max-inline-size: calc(100% - var(--sc-field-help-control-size) - var(--sc-pattern-task-form-label-row-gap, 8px));
 }
 
 .label {
@@ -1530,6 +1545,7 @@ function emitFieldSelect(field: FormSectionFieldSchema, event?: Event) {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--sc-pattern-task-form-inline-config-gap, 6px);
+  margin-inline-start: auto;
   min-width: 0;
 }
 

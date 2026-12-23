@@ -58,7 +58,7 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
   const waitCalls = async total => { for (let i = 0; calls.length < total && i < 20; i += 1) await tick(); equal(calls.length, total, 'actual transport call count'); };
   if (kind === 'native-layout') {
     globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) };
-    globalThis.document = { getElementById: () => null };
+    globalThis.document = { documentElement: { lang: 'zh-CN' }, getElementById: () => null };
     const all = (predicate, n = rootNode) => [n, ...n.children.flatMap(child => all(() => true, child))].filter(predicate);
     const schema = nodes => nodes.filter(n => n.type === 'field').map(n => ({ name: n.name, label: n.name, key: n.name, type: n.fieldType || 'char', digits: n.digits, value: Object.hasOwn(n, 'value') ? n.value : 'visible', inputValue: Object.hasOwn(n, 'value') ? n.value : 'visible', widget: n.widget, widgetSemantics: n.widgetSemantics, readonlyEmptyText: n.readonlyEmptyText, readonly: n.readonly !== false, helpText: n.helpText, span: n.span }));
     const direct = { type: 'field', name: 'direct', span: 12 };
@@ -98,6 +98,8 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
       equal(textOf(rootNode).includes('Native field explanation'), false, 'help is absent from initial body');
       const trigger = all(n => n.props['data-field-help-trigger'] !== undefined)[0];
       equal(Boolean(trigger), true, 'same occurrence has help interaction in edit and readonly');
+      equal(trigger.props['data-semantic-primitive'], 'ScIconButton', 'field help uses the standard icon button');
+      equal(trigger.props['aria-label'], 'declared_help帮助', 'help has its own accessible name');
       equal(trigger.props['aria-controls'], undefined, 'closed popup does not reference missing content');
       equal(trigger.props['aria-expanded'], false, 'closed state is truthful');
       const popover = all(n => n.type === 'test-help-popover')[0];
@@ -623,10 +625,34 @@ try {
         loader: 'js', resolveDir: `${root}/frontend/apps/web` }));
       if (kind === 'native-layout') {
         builder.onResolve({ filter: /tdesignPrimitiveBridge$/ }, () => ({ path: 'popup', namespace: 'popup' }));
-        builder.onLoad({ filter: /.*/, namespace: 'popup' }, () => ({ contents: `import {h,defineComponent,ref} from 'vue';export const TDesignAlert=defineComponent({setup:(_, {attrs,slots})=>()=>h('test-alert',attrs,slots.default?.())});export const TDesignPopup=defineComponent({emits:['visible-change'],setup:(_, {attrs,slots,emit})=>{const open=ref(false);return()=>h('test-help-popover',{...attrs,onClick:()=>{open.value=!open.value;emit('visible-change',open.value)}},[slots.default?.(),open.value?slots.content?.():null])}});`, loader: 'js', resolveDir: `${root}/frontend/apps/web` }));
+        builder.onLoad({ filter: /.*/, namespace: 'popup' }, () => ({
+          contents: `
+            import { defineComponent, h, ref } from 'vue';
+            export const TDesignAlert = defineComponent({
+              setup: (_, { attrs, slots }) => () => h('test-alert', attrs, slots.default?.()),
+            });
+            export const TDesignButton = defineComponent({
+              setup: (_, { attrs, slots }) => () => h('button', attrs, slots.default?.()),
+            });
+            export const TDesignPopup = defineComponent({
+              emits: ['visible-change'],
+              setup(_, { attrs, slots, emit }) {
+                const open = ref(false);
+                const toggle = () => {
+                  open.value = !open.value;
+                  emit('visible-change', open.value);
+                };
+                return () => h('test-help-popover', { ...attrs, onClick: toggle }, [
+                  slots.default?.(),
+                  open.value ? slots.content?.() : null,
+                ]);
+              },
+            });
+          `, loader: 'js', resolveDir: `${root}/frontend/apps/web`,
+        }));
       }
       builder.onLoad({ filter: /\.vue$/ }, args => {
-        if (args.path !== entry && !(kind === 'attachment' && attachmentDependencyMode(args.path) === 'actual') && !(kind === 'native-layout' && /\/(FormSection|ProfessionalBaseFieldControl|ScPopover|NativeWeightedRelationDisplay|ScRichText)\.vue$/.test(args.path))) {
+        if (args.path !== entry && !(kind === 'attachment' && attachmentDependencyMode(args.path) === 'actual') && !(kind === 'native-layout' && /\/(FormSection|ProfessionalBaseFieldControl|ScIconButton|ScPopover|NativeWeightedRelationDisplay|ScRichText)\.vue$/.test(args.path))) {
           if (kind === 'native-layout') {
             assert.ok(/\/(design-system|template|professional-fields)\//.test(args.path) || /\/(SceneFieldControl|SceneButton|SceneUiProvider|RestrictedHtmlEditor)\.vue$/.test(args.path), `unexpected layout presentation ${args.path}`);
             if (args.path.endsWith('/ScDescriptions.vue')) return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({setup:(_, {attrs,slots})=>()=>h('test-descriptions',{},(attrs.items || []).map(item=>slots.item?.({item})))});`, loader: 'js', resolveDir: path.dirname(args.path) };

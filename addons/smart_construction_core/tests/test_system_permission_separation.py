@@ -96,12 +96,12 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
             allowed_company_ids=[other.id, company.id]).write({'city': 'Switched company'})
         self.assertEqual(other.city, 'Switched company')
 
-    def test_enterprise_profile_view_preserves_native_readonly(self):
+    def test_enterprise_profile_view_hides_currency(self):
         from lxml import etree
         profile = self.env.ref('smart_construction_core.view_sc_enterprise_company_form')
         result = self.env['res.company'].with_user(self.manager).get_view(profile.id, 'form')
         arch = etree.fromstring(result['arch'])
-        self.assertEqual(arch.xpath("//field[@name='currency_id']")[0].get('readonly'), '1')
+        self.assertFalse(arch.xpath("//field[@name='currency_id']"))
         self.assertNotEqual(arch.xpath("//field[@name='name']")[0].get('readonly'), '1')
         self.assertEqual(arch.get('create'), '0')
         self.assertEqual(arch.get('delete'), '0')

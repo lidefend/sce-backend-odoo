@@ -2040,6 +2040,7 @@ class TestScenarioDirectInitialization(
         )
         from odoo.addons.smart_core.core.import_idempotency_protocol import IMPORT_KEY_PREFIX
         from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
+        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
         from .business_case import BusinessTransactionCase
         from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
@@ -2118,6 +2119,43 @@ class TestScenarioDirectInitialization(
             self.assertTrue(profile_action["views"])
             self.assertFalse(profile_action["context"]["create"])
             self.assertFalse(profile_action["context"]["delete"])
+            profile_view_id, _ = profile_action["views"][0]
+            profile_arch, _ = actor_company._get_view(profile_view_id, "form")
+            self.assertFalse(profile_arch.xpath("//field[@name='currency_id']"))
+            self.assertTrue(profile_arch.xpath("//field[@name='vat']"))
+            vat_field = self.env["ir.model.fields"]._get("res.company", "vat")
+            vat_field.update_field_translations("field_description", {"zh_CN": "税号ID"})
+            history = self.env["mail.message"].sudo().create({
+                "model": "res.company",
+                "res_id": company.id,
+                "message_type": "notification",
+                "subtype_id": self.env.ref("mail.mt_note").id,
+                "tracking_value_ids": [(0, 0, {
+                    "field_id": vat_field.id,
+                    "old_value_char": "SYNTHETIC-OLD",
+                    "new_value_char": "SYNTHETIC-NEW",
+                })],
+            })
+            self.env["ir.module.module"]._load_module_terms(
+                ["smart_construction_core"], ["zh_CN"], overwrite=True,
+            )
+            chinese_company = actor_company.with_context(lang="zh_CN")
+            self.assertEqual(
+                chinese_company.fields_get(["vat"])["vat"]["string"],
+                "统一社会信用代码",
+            )
+            timeline, _ = ChatterTimelineHandler(
+                chinese_company.env,
+                context={"trace_id": "enterprise-profile-field-label"},
+                payload={"params": {"model": "res.company", "res_id": company.id, "scope": "activity"}},
+            ).handle()
+            tracking_entry = next(item for item in timeline["items"] if item["id"] == history.id)
+            self.assertEqual(tracking_entry["changes"], [{
+                "field": "vat",
+                "label": "统一社会信用代码",
+                "old": "SYNTHETIC-OLD",
+                "new": "SYNTHETIC-NEW",
+            }])
             actor_company.write({"email": "p0-enterprise-settings@example.test"})
             self.assertEqual(
                 actor_company.email,

@@ -12,6 +12,8 @@ class ResCompany(models.Model):
     _inherit = "res.company"
     _sc_readonly_navigation_button_methods = {"action_sc_open_enterprise_profile"}
 
+    vat = fields.Char(string="统一社会信用代码")
+
     sc_cost_from_account_move = fields.Boolean(
         string="成本台账来源：凭证",
         default=True,
