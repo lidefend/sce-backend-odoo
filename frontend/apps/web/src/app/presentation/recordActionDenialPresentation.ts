@@ -1,4 +1,9 @@
-import type { ContractRecordActionState } from '../contracts/v2/store';
+import {
+  resolveContractV2DeletePolicy,
+  resolveContractV2GlobalStatus,
+  type ContractRecordActionState,
+} from '../contracts/v2/store';
+import type { ContractV2NormalizedStore } from '../contracts/v2/types';
 
 const operationLabels: Partial<Record<ContractRecordActionState['operation'], string>> = {
   write: '编辑', unlink: '删除',
@@ -20,5 +25,18 @@ export function describeRecordActionDenials(states: ContractRecordActionState[],
     const label = operationLabels[state.operation];
     if (!label || state.allowed || !state.reasonCode) return [];
     return [`不可${label}：${reasonLabels[state.reasonCode] || '当前页面未允许此操作'}`];
+  });
+}
+
+export function describeFormRecordActionDenials(
+  store: ContractV2NormalizedStore | null,
+  states: ContractRecordActionState[],
+): string[] {
+  const policy = resolveContractV2DeletePolicy(store);
+  const status = resolveContractV2GlobalStatus(store);
+  return describeRecordActionDenials(states, {
+    deleteAvailable: policy.source !== 'delete_policy_default_denied'
+      && status?.viewCapabilities?.unlink !== false
+      && status?.entryCapabilities?.unlink !== false,
   });
 }

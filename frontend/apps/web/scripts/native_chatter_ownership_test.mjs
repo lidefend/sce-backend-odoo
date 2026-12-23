@@ -136,6 +136,27 @@ test('an old post cannot clear the new record draft, release its lock, or refres
   assert.deepEqual(requests('fetchChatterTimeline').map(({ res_id }) => res_id), [8]);
 });
 
+test('posting a note refreshes the activity count and cached timeline while keeping the todo tab', async (t) => {
+  const { chatter, currentAction, handlers, requests } = fixture(t);
+  const activity = [{ key: 'first' }];
+  handlers.fetchChatterTimeline = ({ scope }) => timelineResponse(scope, scope === 'activity' ? [...activity] : [{ key: 'todo' }]);
+  handlers.postChatterMessage = () => { activity.unshift({ key: 'note' }); };
+  await chatter.selectTimelineScope('activity');
+  await chatter.selectTimelineScope('todo');
+  assert.equal(chatter.timelineScopeCounts.value.activity, 1);
+  currentAction.value = action('note');
+  chatter.activeMode.value = 'note';
+  chatter.draft.value = 'reviewed';
+  await chatter.send();
+  assert.equal(chatter.activeTimelineScope.value, 'todo');
+  assert.equal(chatter.timelineScopeCounts.value.activity, 2);
+  assert.deepEqual(chatter.timeline.value, [{ key: 'todo' }]);
+
+  await chatter.selectTimelineScope('activity');
+  assert.deepEqual(chatter.timeline.value, [{ key: 'note' }, { key: 'first' }]);
+  assert.deepEqual(requests('fetchChatterTimeline').map(({ scope }) => scope), ['activity', 'todo', 'activity']);
+});
+
 test('context transition during encoding prevents attachment upload and message post', async (t) => {
   const { chatter, handlers, requests } = fixture(t);
   const encoding = Promise.withResolvers();

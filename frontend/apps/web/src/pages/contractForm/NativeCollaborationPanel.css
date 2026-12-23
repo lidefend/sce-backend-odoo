@@ -23,12 +23,7 @@
   inline-size: 100%;
   min-block-size: 44px;
   padding: 4px 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 .native-chatter-heading :deep(.native-chatter-toggle .sc-btn__content) {

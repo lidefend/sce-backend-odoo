@@ -485,7 +485,7 @@ import { canonicalFormActionIconClass } from '../../pages/contractForm/canonical
 import { nativeSectionNavigationRole } from '../../pages/contractForm/nativeSectionNavigation';
 import { assertNativePresentationConsumption, resolveNativeTextPresentation } from './nativeTextPresentation';
 import { isLayoutOnlyGroupContainer } from '../../pages/contractForm/nativeLayoutUtils';
-import { collectNativeBusinessSections, nativeActionEntryHelp, nativeBusinessSectionIdentity, resolveNativeSectionHeading } from '../../pages/contractForm/nativeBusinessSection';
+import { collectNativeBusinessSections, nativeActionEntryHelp, nativeActionEntrySectionTitle, nativeBusinessSectionIdentity, resolveNativeSectionHeading } from '../../pages/contractForm/nativeBusinessSection';
 import type {
   FormSectionFieldAction,
   FormSectionFieldActionPayload,
@@ -791,10 +791,7 @@ function sectionSourceIdentity(node: NativeFormLayoutNode) {
 const actionEntryPageHeading = inject<ComputedRef<string>>('native-action-entry-page-heading');
 function displayContainerTitle(node: NativeFormLayoutNode): string {
   const title = semanticSectionTitle(node) || containerTitle(node);
-  const entries = buttonChildren(node);
-  return title && title === actionEntryPageHeading?.value && entries.length > 0 && entries.every(nativeActionEntryHelp)
-    ? ''
-    : title;
+  return nativeActionEntrySectionTitle(title, actionEntryPageHeading?.value, buttonChildren(node), isCollapsibleContainer(node));
 }
 
 function semanticSectionTitle(node: NativeFormLayoutNode) {
@@ -1414,16 +1411,8 @@ function handleNodeComponentAction(payload: Record<string, unknown>) {
   min-block-size: 78px;
   block-size: auto;
   padding: 12px 14px;
-  border: 1px solid var(--sc-app-border);
-  border-radius: var(--sc-product-radius-panel);
-  background: var(--sc-app-panel);
   text-align: start;
   white-space: normal;
-}
-
-.native-actions :deep(.native-action-btn--entry:hover:not(:disabled)) {
-  border-color: var(--sc-app-accent);
-  background: var(--sc-app-accent-soft);
 }
 
 .native-actions :deep(.native-action-btn--entry .t-button__text) {

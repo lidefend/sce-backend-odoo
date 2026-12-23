@@ -368,6 +368,7 @@ export function useNativeChatterRuntime(params: {
     targetModel = params.model(),
     append = false,
     requestedScope?: ContractV2CollaborationTimelineScope,
+    preserveSelection = false,
   ) {
     if (!isActiveRecord(targetResId, targetModel)) return;
     const selection = resolveTimelineSelection(requestedScope);
@@ -377,7 +378,7 @@ export function useNativeChatterRuntime(params: {
       return;
     }
     const { contract, scope } = selection;
-    if (activeTimelineScope.value !== scope) activeTimelineScope.value = scope;
+    if (!preserveSelection || !activeTimelineScope.value) activeTimelineScope.value = scope;
     const state = timelineStates[scope];
     const attachment = scope === 'attachments' ? attachmentTimelineAuthority(contract) : null;
     if (attachment && !attachment.paging) {
@@ -396,11 +397,13 @@ export function useNativeChatterRuntime(params: {
     const request = requests.begin(`timeline:${scope}`);
     const isCurrentRequest = () => {
       const current = params.timelineContract();
-      return requests.isCurrent(request) && activeTimelineScope.value === scope && (!attachment
+      return requests.isCurrent(request)
+        && (preserveSelection ? current?.scopes.includes(scope) : activeTimelineScope.value === scope)
+        && (!attachment
         || (current?.scopes.includes(scope) && attachmentTimelineAuthority(current).key === attachment.key));
     };
     state.loading = true;
-    error.value = '';
+    if (activeTimelineScope.value === scope) error.value = '';
     try {
       const response = await fetchChatterTimeline({
         intent: contract.intent,
@@ -455,11 +458,16 @@ export function useNativeChatterRuntime(params: {
       state.loaded = true;
       scheduleEventPoll(0);
       const followerKey = `${targetModel}:${targetResId}`;
-      if (!append && !followersLoading.value && followersLoadedKey !== followerKey) {
+      if (!append && activeTimelineScope.value === scope && !followersLoading.value && followersLoadedKey !== followerKey) {
         await loadFollowers(targetResId, targetModel);
       }
     } catch (err) {
       if (!isCurrentRequest()) return;
+      if (preserveSelection) {
+        state.loaded = false;
+        state.total = null;
+        if (activeTimelineScope.value !== scope) return;
+      }
       if (continuation && isAttachmentContinuationConflict(err)) {
         clearTimelineState(scope);
         await loadTimeline(targetResId, targetModel, false, scope);
@@ -810,7 +818,11 @@ export function useNativeChatterRuntime(params: {
         messageAttachmentFiles.value = [];
         replyTarget.value = null;
       }
-      await loadTimeline(recordId, model);
+      if (resolveTimelineSelection('activity')) {
+        await loadTimeline(recordId, model, false, 'activity', true);
+      } else {
+        await loadTimeline(recordId, model);
+      }
     } catch (err) {
       if (ownsDraft()) error.value = err instanceof Error ? err.message : '协作消息发送失败';
     } finally {

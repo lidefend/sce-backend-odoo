@@ -157,6 +157,17 @@ export function nativeActionEntryHelp(node: NativeBusinessSectionNode): string {
   return classes.includes('sc-action-entry') ? text(node.attributes?.help) : '';
 }
 
+export function nativeActionEntrySectionTitle(
+  title: string,
+  pageHeading: string | undefined,
+  entries: readonly NativeBusinessSectionNode[],
+  collapsible: boolean,
+): string {
+  return !collapsible && title === pageHeading && entries.length > 0 && entries.every(nativeActionEntryHelp)
+    ? ''
+    : title;
+}
+
 export function nativeActionEntryHeading<T extends NativeBusinessSectionNode & {
   children: readonly T[];
   fields?: readonly unknown[];

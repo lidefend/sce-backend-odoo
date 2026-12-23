@@ -414,7 +414,6 @@ import {
   resolveContractV2ContainerTree,
   resolveContractV2Collaboration,
   resolveContractV2EffectiveFormCapabilities,
-  resolveContractV2DeletePolicy,
   resolveContractV2RecordActionStates,
   resolveContractV2PageAccessVerdict,
   resolveContractV2GlobalStatus,
@@ -667,7 +666,7 @@ import {
 } from './contractForm/intakeAutosave';
 import { createStandardFormCompositionRuntime } from './contractForm/standardFormCompositionRuntime';
 import { nativeActionEntryHeading } from './contractForm/nativeBusinessSection';
-import { describeRecordActionDenials } from '../app/presentation/recordActionDenialPresentation';
+import { describeFormRecordActionDenials } from '../app/presentation/recordActionDenialPresentation';
 import { resolveRecordDeleteDecision } from '../app/presentation/recordDeleteAction';
 import { createStandardDetailCompositionRuntime } from './contractForm/standardDetailCompositionRuntime';
 import { resolveStandardPageTypeFromStore, type StandardPageTypeDecision } from '../app/presentation/standardPageType';
@@ -1552,14 +1551,8 @@ const standardDetailComposition = createStandardDetailCompositionRuntime(() => c
  * keep the reason the contract published; an undeclared page stays denied.
  */
 const recordActionStates = computed(() => resolveContractV2RecordActionStates(v2ContractStore.value));
-const recordActionDenialMessages = computed(() => {
-  const store = v2ContractStore.value;
-  const policy = resolveContractV2DeletePolicy(store);
-  const viewCapabilities = resolveContractV2GlobalStatus(store)?.viewCapabilities;
-  return describeRecordActionDenials(recordActionStates.value, {
-    deleteAvailable: policy.source !== 'delete_policy_default_denied' && viewCapabilities?.unlink !== false,
-  });
-});
+const recordActionDenialMessages = computed(() =>
+  describeFormRecordActionDenials(v2ContractStore.value, recordActionStates.value));
 
 const submissionReadinessNotice = computed(() => readSubmissionReadinessNotice(contract.value));
 const formAccessBlocked = computed(() => resolveContractV2PageAccessVerdict(v2ContractStore.value).blocked);
