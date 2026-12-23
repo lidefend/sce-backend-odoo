@@ -1148,6 +1148,97 @@ class TestScenarioDirectInitialization(
             case.test_payment_reject_consumes_the_declared_reason_before_and_at_execution()
             fixture.rollback()
 
+    def _assert_partner_native_field_delivery(self, declarations):
+        from odoo.tools.safe_eval import safe_eval
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        matrix = ProductCapabilityContractFacts
+        labels = {
+            row["field"]: row["removed_field_result"]["native_fallback"]["labels"]["zh_CN"]
+            for row in declarations
+        }
+        partner_model = self.env["res.partner"].sudo().with_context(lang="zh_CN")
+        partner_model.env.user.lang = "zh_CN"
+        defaults = partner_model.with_context(default_zip="100001").default_get(["zip"])
+        self.assertEqual(defaults["zip"], "100001")
+        samples = {
+            "phone": "fixture-phone",
+            "mobile": "fixture-mobile",
+            "email": "native-fallback@example.invalid",
+            "street2": "二号楼",
+            "city": "北京",
+            "zip": "100001",
+        }
+        partner = partner_model.create({
+            "name": "Native partner fallback fixture", "is_company": True,
+            "customer_rank": 1, "supplier_rank": 1, **samples,
+            "country_id": self.env.ref("base.cn").id,
+            "child_ids": [
+                fields.Command.create({"name": "Enabled contact"}),
+                fields.Command.create({"name": "Archived contact", "active": False}),
+            ],
+        })
+        contact = partner.with_context(active_test=False).child_ids
+        self.assertEqual(contact.mapped("name"), ["Enabled contact"])
+        partner.write({"child_ids": [fields.Command.update(contact.id, {"mobile": samples["mobile"]})]})
+        self.assertEqual(contact.mobile, samples["mobile"])
+        self.assertEqual(
+            partner_model.search([("id", "=", partner.id), ("email", "ilike", samples["email"])]),
+            partner,
+        )
+        for entry in ("customer", "supplier"):
+            menu = partner.env.ref(f"smart_construction_core.menu_sc_{entry}_partner")
+            contract = matrix._contract_for(
+                self, partner.env, menu.action, menu, "form", record_id=partner.id, render_profile="edit",
+            )
+            nodes = matrix._contract_layout_nodes(contract)
+            partner_fields = {
+                node["name"]: node["fieldInfo"]
+                for node in nodes
+                if node.get("type") == "field" and node.get("name") in labels
+            }
+            native = matrix._native_view(partner.env, menu.action, "form", record_id=partner.id)
+            native_fields = {
+                node.get("name")
+                for node in native._get_combined_arch().xpath("//field[not(ancestor::field)]")
+            }
+            self.assertTrue(set(labels) <= native_fields, entry)
+            visible_labels = {
+                name: label for name, label in labels.items()
+                if native.configuration_visibility.get(name) is not False
+            }
+            self.assertEqual(set(partner_fields), set(visible_labels), entry)
+            for name, expected in visible_labels.items():
+                self.assertEqual(partner_fields[name]["label"], expected, (entry, name))
+            state = partner_fields["state_id"]
+            self.assertEqual(state["relation"], "res.country.state")
+            for country in (False, self.env.ref("base.cn").id, self.env.ref("base.us").id):
+                self.assertEqual(
+                    safe_eval(state["domain"], {"country_id": country}),
+                    [("country_id", "=?", country)],
+                )
+            child = partner_fields["child_ids"]
+            self.assertEqual(child["relation"], "res.partner")
+            self.assertTrue({"tree", "form"} <= child["subview"].keys())
+            self.assertTrue({"phone", "mobile", "email"} <= set(matrix._subview_field_names(child["subview"])))
+            for name in ("phone", "mobile", "email"):
+                child_field = child["subview"]["fields"][name]
+                self.assertEqual(child_field.get("string") or child_field.get("label"), labels[name], (entry, name))
+            tree = matrix._contract_for(self, partner.env, menu.action, menu, "tree")
+            matrix._assert_native_search_alignment(partner.env, menu.action, tree)
+
+        export, _ = ApiDataHandler(
+            partner.env, context={"trace_id": "native-partner-field-export"},
+            payload={"params": {
+                "op": "export_csv", "model": "res.partner", "ids": partner.ids,
+                "fields": list(samples),
+                "column_labels": {name: partner_fields[name]["label"] for name in samples},
+            }},
+        ).handle()
+        self.assertEqual(export["count"], 1)
+        self.assertEqual(export["column_labels"], {name: labels[name] for name in samples})
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -1207,7 +1298,25 @@ class TestScenarioDirectInitialization(
             os.environ.get("SC_NATIVE_FIELD_SCOPE") or "null"
         )
         if field_scope is not None:
-            self.assert_native_model_field_reconciliation(field_scope)
+            partner_fallbacks = [
+                row for module in field_scope.get("modules", []) for row in module["fields"]
+                if row["model"] == "res.partner" and "native_fallback" in row.get("removed_field_result", {})
+            ]
+            if partner_fallbacks:
+                with self.env.cr.savepoint() as partner_fixture:
+                    if not self.env["res.lang"].search_count([("code", "=", "zh_CN")]):
+                        self.env["res.lang"]._activate_lang("zh_CN")
+                        self.env["ir.module.module"]._load_module_terms(["base"], ["zh_CN"])
+                    self.assert_native_model_field_reconciliation(field_scope)
+                    contact_fields = {
+                        "phone", "mobile", "email", "street2", "city", "zip", "state_id", "country_id", "child_ids",
+                    }
+                    contact_declarations = [row for row in partner_fallbacks if row["field"] in contact_fields]
+                    if {row["field"] for row in contact_declarations} == contact_fields:
+                        self._assert_partner_native_field_delivery(contact_declarations)
+                    partner_fixture.rollback()
+            else:
+                self.assert_native_model_field_reconciliation(field_scope)
         scope_sha256 = hashlib.sha256(
             json.dumps(
                 {
