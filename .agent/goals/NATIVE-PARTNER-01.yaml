@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-PARTNER-01",
+    "title": "Retire redundant partner lifecycle hooks",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "Industry partner model extending native Odoo",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "industry_standard",
+    "objective": "Delete two redundant lifecycle overrides and one unused supplier synchronization method",
+    "why_here": "The redundant hooks live in the P1 partner extension.",
+    "why_not_elsewhere": [
+      "Odoo retains native account and contact mutations."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-PARTNER-01.yaml",
+        ".agent/runs/NATIVE-PARTNER-01/run.json",
+        "docs/ops/iterations/NATIVE-PARTNER-01.md",
+        "addons/smart_construction_core/models/support/partner_business.py"
+      ],
+      "product_behavior": "Native partner create/write through the existing model"
+    },
+    "acceptance": [
+      "Only the three redundant methods are removed",
+      "Preserve live backfill and delete guards",
+      "One product fact ORM and exact remote checks"
+    ],
+    "exclusions": [
+      "Partner field or label changes",
+      "Legacy backfill migration",
+      "Deployment",
+      "Additional ORM selectors"
+    ],
+    "rollback": "Revert the independent PR",
+    "run": ".agent/runs/NATIVE-PARTNER-01/run.json"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "bd871bbc0c3b26f32ae912dac423f3f3a6ed290e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-PARTNER-01.yaml",
+    ".agent/runs/NATIVE-PARTNER-01/run.json",
+    "docs/ops/iterations/NATIVE-PARTNER-01.md",
+    "addons/smart_construction_core/models/support/partner_business.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing local.test isolation and the sole product fact closure"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Prove installation and installed facts without additional ORM selectors."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Independent required PR checks on the exact candidate"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/partner_business.py",
+        "addons/smart_construction_core/data/supplier_type_data.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify the three-method retirement and exact-head product fact closure.",
+  "id": "NATIVE-PARTNER-01",
+  "branch": "refactor/native-partner-01",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-PARTNER-01.yaml",
+  "record": "docs/ops/iterations/NATIVE-PARTNER-01.md",
+  "native_reuse": {
+    "decision": "直接使用 Odoo 原生 res.partner 的新增和修改。",
+    "upstream": "Odoo 17 res.partner 继承链的 create/write。",
+    "gap": "空覆写和无调用的旧供应商类型同步不提供额外行业行为。",
+    "extension": "删除三处冗余实现，保留仍由原生 XML 调用的回填和现有业务约束。",
+    "verification": "核对语法树与安装 XML 引用，执行唯一产品事实 ORM。"
+  }
+}
