@@ -153,8 +153,8 @@ export function collectNativeBusinessSections<T extends NativeBusinessSectionNod
 }
 
 export function nativeActionEntryHelp(node: NativeBusinessSectionNode): string {
-  const classes = text(node.attributes?.class).split(/\s+/);
-  return classes.includes('sc-action-entry') ? text(node.attributes?.help) : '';
+  const isActionEntry = /(?:^|\s)sc-action-entry(?:\s|$)/.test(text(node.attributes?.class));
+  return isActionEntry ? text(node.attributes?.help) : '';
 }
 
 export function nativeActionEntrySectionTitle(
