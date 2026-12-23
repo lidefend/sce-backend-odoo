@@ -68,10 +68,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Wire native user mobile through the managed entry and verify the sole product fact closure.",
+  "next_exact_step": "Verify R1 delegated storage eligibility and real two-transaction behavior, then send the exact draft head for review before any merge.",
   "id": "NATIVE-FIELD-10",
   "branch": "fix/native-field-10",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/NATIVE-FIELD-10.yaml",
   "record": "docs/ops/iterations/NATIVE-FIELD-10.md",
   "native_reuse": {
