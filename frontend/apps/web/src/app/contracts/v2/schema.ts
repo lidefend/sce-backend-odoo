@@ -103,6 +103,7 @@ import { CONTRACT_V2_FORM_STRUCTURE_ROLES } from './formStructureRoles';
 import {
   FieldDescriptorDecodeError,
   decodeContractV2FieldDescriptor,
+  matchesNativeWidgetRegistration,
 } from './fieldDescriptor';
 import {
   entryIntentImpliesWrite,
@@ -840,6 +841,11 @@ function decodeWidgetProvenance(
       path: `${path}.resolutionStatus`,
       message: 'explicit native Widget must publish a resolvable status',
     });
+  }
+  if (widgetSource === 'native_explicit' && nativeWidget) {
+    if (!matchesNativeWidgetRegistration(nativeWidget, resolutionStatus, reasonCode)) {
+      issues.push({ path, message: 'native Widget provenance must match the consumer registry' });
+    }
   }
   if (resolutionStatus === 'unsupported' && !reasonCode) {
     issues.push({ path: `${path}.reasonCode`, message: 'unsupported resolution requires a reason code' });

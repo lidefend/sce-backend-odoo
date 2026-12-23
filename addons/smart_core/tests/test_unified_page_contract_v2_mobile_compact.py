@@ -448,9 +448,10 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         fixture = json.loads((REPO_ROOT / "frontend/apps/web/scripts/fixtures/native_relation_domain.json").read_text())
         self.assertEqual(compile_relation_domain(fixture["raw"]), fixture["expression"])
         self.assertEqual(compile_relation_domain(fixture["parentRaw"]), fixture["parentExpression"])
+        self.assertEqual(compile_relation_domain(fixture["barcodeRaw"]), fixture["barcodeExpression"])
         widget = assembler._field_widget({"name": "account_id", "type": "many2one", "relation": "x.account", "domain": fixture["raw"]}, layout_type="form")
         self.assertEqual(widget["fieldDescriptor"]["domain_expression"], fixture["expression"])
-        for raw in ["evil()", "record.env", "__import__('os')", "x[0]", "[('id', '=', 1e999)]"]:
+        for raw in ["evil()", "record.env", "__import__('os')", "x[0]", "[('id', '=', 1e999)]", "context.get(field) in ('value',)", "context.get('toString') in some_function()"]:
             self.assertEqual(compile_relation_domain(raw)["kind"], "unsupported")
         self.assertEqual(compile_relation_domain("[('id', '=', -1)]")["tree"]["kind"], "sequence")
         self.assertEqual(compile_relation_domain("[('id', '=', parent.project_id)]")["dependencies"], ["parent.project_id"])

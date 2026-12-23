@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v312"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v317"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -761,6 +761,18 @@ class UiContractV2Handler(BaseIntentHandler):
         if isinstance(source_authority, dict):
             source_authority["source_key"] = "list_profile.business_config_contract_authoritative"
 
+    def read_release_form_widget_layout(self):
+        """Read the native readonly layout for publication, without a record/action payload."""
+        params = self._params(None)
+        if (params.get("view_type") != "form" or params.get("render_profile") != "readonly"
+                or params.get("record_id") or params.get("recordId")):
+            raise ValueError("RELEASE_WIDGET_LAYOUT_REQUEST_INVALID")
+        self._release_form_widget_layout = True
+        try:
+            return self._handle_contract(None, None)
+        finally:
+            self._release_form_widget_layout = False
+
     def handle(self, payload: Optional[Dict[str, Any]] = None, ctx: Optional[Dict[str, Any]] = None):
         try:
             result = self._handle_contract(payload, ctx)
@@ -1094,6 +1106,7 @@ class UiContractV2Handler(BaseIntentHandler):
         projection_cache_persisted = False
         if (
             cache_model
+            and not getattr(self, "_release_form_widget_layout", False)
             and base_params is not None
             and (base_ui_params is not None or is_create_request)
             and getattr(self.env, "company", None) is not None
@@ -1744,6 +1757,11 @@ class UiContractV2Handler(BaseIntentHandler):
             ),
         )
         hydrate_final_action_modifier_status(contract_v2, record_id=runtime_record_id)
+        if getattr(self, "_release_form_widget_layout", False):
+            return IntentExecutionResult(ok=True, data={
+                "pageInfo": {"viewType": contract_v2["pageInfo"]["viewType"]},
+                "layoutContract": {"containerTree": contract_v2["layoutContract"]["containerTree"]},
+            })
         from odoo.addons.smart_core.core.action_guidance import project_native_action_guidance
         def read_action_fact(field_name):
             from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError
@@ -3847,7 +3865,15 @@ class UiContractV2Handler(BaseIntentHandler):
             has_model = bool(model and model in self.env)
         except Exception:
             return
-        if view_type != "form" or not has_model:
+        if not has_model:
+            return
+        kanban = (source_contract.get("views") or {}).get("kanban") or {}
+        activity_card = view_type == "kanban" and any(
+            row.get("widget") == "kanban_activity"
+            for row in (kanban.get("kanban") or kanban).get("columns_schema") or []
+            if isinstance(row, dict)
+        )
+        if view_type != "form" and not activity_card:
             return
         try:
             model_obj = self.env[model]

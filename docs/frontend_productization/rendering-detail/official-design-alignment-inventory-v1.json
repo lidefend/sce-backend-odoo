@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "bbeeebf1ec19d2bbdd0380727b9abfb358b0c92444435ad6c1272641769b9096",
+  "inputDigest": "065381a3dd2bfe2ed1eae2b429e63c2ae0e84c7242db551376bc989e6a74c59a",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -468,6 +468,7 @@
       "appearance": "relation-detail",
       "consumers": [
         "frontend/apps/web/src/components/design-system/ScTable.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"
       ],
       "selectors": [
@@ -716,7 +717,7 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 236,
+    "formalStyleSourceCount": 237,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,

@@ -36,6 +36,17 @@ export function relationDomainExpression(expression: unknown, raw: unknown) {
         || !/^(?:parent\.)?[A-Za-z][A-Za-z0-9_]*$/.test(node.name)) return gap();
       dependencies.add(node.name); return;
     }
+    if (node.kind === 'context_string_in') {
+      if (Object.keys(node).some(key => !['kind', 'key', 'items'].includes(key))
+        || typeof node.key !== 'string' || ['__proto__', 'prototype', 'constructor'].includes(node.key)
+        || !Array.isArray(node.items)) return gap();
+      for (const item of node.items) {
+        const option = record(item);
+        if (option.kind !== 'literal' || typeof option.value !== 'string') return gap();
+        validate(option, depth + 1);
+      }
+      return;
+    }
     if (node.kind === 'mapping') {
       if (Object.keys(node).some(key => !['kind', 'entries'].includes(key)) || !Array.isArray(node.entries)) return gap();
       for (const item of node.entries) {
@@ -58,7 +69,7 @@ export function relationDomainExpression(expression: unknown, raw: unknown) {
   if (JSON.stringify(envelope.dependencies) !== JSON.stringify(names)) return gap();
   return { tree: envelope.tree, dependencies: names };
 }
-export function evaluateNativeValueExpression(expression: unknown, raw: unknown, resolve: (field: string) => unknown, allowMappingInput = true): unknown {
+export function evaluateNativeValueExpression(expression: unknown, raw: unknown, resolve: (field: string) => unknown, allowMappingInput = true, context: Record<string, unknown> = {}): unknown {
   const { tree } = relationDomainExpression(expression, raw);
   const tuples = new WeakSet<unknown[]>();
   let inputCount = 0;
@@ -83,6 +94,11 @@ export function evaluateNativeValueExpression(expression: unknown, raw: unknown,
       const value = resolve(node.name as string);
       checkInput(value);
       return value;
+    }
+    if (node.kind === 'context_string_in') {
+      const key = node.key as string;
+      const value = Object.prototype.hasOwnProperty.call(context, key) ? context[key] : undefined;
+      return typeof value === 'string' && (node.items as Node[]).some(option => option.value === value);
     }
     if (node.kind === 'mapping') {
       return Object.fromEntries((node.entries as Array<{key: string; value: unknown}>).map(entry => [entry.key, evaluate(entry.value)]));
@@ -114,8 +130,8 @@ export function evaluateNativeValueExpression(expression: unknown, raw: unknown,
   return result;
 }
 
-export function evaluateRelationDomainExpression(expression: unknown, raw: unknown, resolve: (field: string) => unknown): unknown[] {
-  const domain = evaluateNativeValueExpression(expression, raw, resolve, false);
+export function evaluateRelationDomainExpression(expression: unknown, raw: unknown, resolve: (field: string) => unknown, context?: Record<string, unknown>): unknown[] {
+  const domain = evaluateNativeValueExpression(expression, raw, resolve, false, context);
   if (!Array.isArray(domain) || domain.length > 512) return gap();
   // Validate prefix arity while preserving implicit conjunction and token order.
   const tokens: unknown[] = domain;

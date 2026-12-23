@@ -94,6 +94,9 @@ class EditionReleaseSnapshotPromotionService:
             payload["promotion_source_authority"] = self.source_authority_contract()
             return payload
         if target == "released":
+            from .edition_release_snapshot_service import EditionReleaseSnapshotService
+
+            EditionReleaseSnapshotService(self.env).assert_release_native_widget_support(rec)
             conflicts = self._active_released_conflicts(rec)
             if conflicts and not replace_active:
                 raise ValueError("ACTIVE_RELEASED_SNAPSHOT_CONFLICT")

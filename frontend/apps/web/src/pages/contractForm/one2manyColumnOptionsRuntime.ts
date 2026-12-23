@@ -81,7 +81,7 @@ export function createOne2manyColumnOptionsRuntime(
   async function queryOne2manyColumnOptions(
     fieldName: string,
     rowKey: string,
-    column: { name: string; key?: string; nativeFieldDescriptor?: import('@sc/schema').FieldDescriptor },
+    column: { name: string; key?: string; widget?: string; nativeFieldDescriptor?: import('@sc/schema').FieldDescriptor },
     keyword = '',
   ): Promise<RelationOption[]> {
     const key = `${fieldName}:${rowKey}:${column.key || column.name}`;
@@ -101,28 +101,6 @@ export function createOne2manyColumnOptionsRuntime(
     const entry = relationEntry(descriptor);
     if (!relation || entry?.canRead !== true) return [];
     const rowValues = rowValuesFor(fieldName, rowKey);
-    const dynamicDomain = dynamicRelationDomainFromDescriptor({
-      descriptor,
-      resolveDependencyValue: (dependencyName: string) => {
-        const normalized = String(dependencyName || '').trim();
-        if (normalized.startsWith('parent.')) {
-          return parentDependencyValue(descriptor, normalized.slice('parent.'.length));
-        }
-        return rowValues[normalized];
-      },
-      normalizeDependencyValue: (dependencyName: string, value: unknown) => {
-        const dependency = dependencyName.startsWith('parent.')
-          ? dependencies.parentFieldDescriptor?.(dependencyName.slice('parent.'.length))
-          : one2manyRelationFieldDescriptor(fieldName, dependencyName);
-        if (!dependency && Array.isArray(value)) throw contractGapError({ kind: 'contract_defect', missing: `relation.domain_dependency_type.${dependencyName}`,
-          requiredDeclarationLayer: 'P0:smart_core:relation_domain' }, '关系筛选依赖类型未提供，无法加载可选内容');
-        if (fieldType(dependency) === 'many2one' && Array.isArray(value)) return normalizeRelationIds(value)[0] ?? false;
-        return ['many2many', 'one2many'].includes(fieldType(dependency))
-          ? normalizeRelationIds(value)
-          : value;
-      },
-      currentFieldValue: (dependencyName: string) => rowValues[dependencyName],
-    });
     const effectiveContext: Record<string, unknown> = {
       ...pickContractNavQuery(route.query as Record<string, unknown>),
       ...(descriptor?.context || {}),
@@ -150,6 +128,29 @@ export function createOne2manyColumnOptionsRuntime(
       }
       Object.assign(effectiveContext, evaluated);
     }
+    const dynamicDomain = dynamicRelationDomainFromDescriptor({
+      descriptor,
+      context: effectiveContext,
+      resolveDependencyValue: (dependencyName: string) => {
+        const normalized = String(dependencyName || '').trim();
+        if (normalized.startsWith('parent.')) {
+          return parentDependencyValue(descriptor, normalized.slice('parent.'.length));
+        }
+        return rowValues[normalized];
+      },
+      normalizeDependencyValue: (dependencyName: string, value: unknown) => {
+        const dependency = dependencyName.startsWith('parent.')
+          ? dependencies.parentFieldDescriptor?.(dependencyName.slice('parent.'.length))
+          : one2manyRelationFieldDescriptor(fieldName, dependencyName);
+        if (!dependency && Array.isArray(value)) throw contractGapError({ kind: 'contract_defect', missing: `relation.domain_dependency_type.${dependencyName}`,
+          requiredDeclarationLayer: 'P0:smart_core:relation_domain' }, '关系筛选依赖类型未提供，无法加载可选内容');
+        if (fieldType(dependency) === 'many2one' && Array.isArray(value)) return normalizeRelationIds(value)[0] ?? false;
+        return ['many2many', 'one2many'].includes(fieldType(dependency))
+          ? normalizeRelationIds(value)
+          : value;
+      },
+      currentFieldValue: (dependencyName: string) => rowValues[dependencyName],
+    });
     const domain = relationDomainFromDescriptor({
       descriptor,
       dynamicDomain,
@@ -169,6 +170,7 @@ export function createOne2manyColumnOptionsRuntime(
           order: relationOrder(descriptor),
           domain,
           search_term: search || undefined,
+          search_mode: search && column.widget === 'many2one_barcode' ? 'native_name' : undefined,
           context: effectiveContext,
           silentErrors: true,
         });

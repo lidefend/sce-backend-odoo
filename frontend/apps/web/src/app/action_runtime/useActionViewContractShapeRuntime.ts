@@ -63,6 +63,9 @@ type SortOption = {
 };
 
 type ListColumnOption = {
+  activityExceptionIconField?: string;
+  activityPreviewFields?: { summary?: string; state?: string; exception?: string };
+  nativeLabelClasses?: Record<string, unknown>;
   name: string;
   label: string;
   optional: string;
@@ -185,6 +188,7 @@ export function extractListFieldSemanticsFromContract(store: ContractV2Normalize
   resolveContractV2FieldWidgets(store).forEach((widget) => {
     const config = listColumnTransportConfig(widget.componentConfig);
     const descriptor = widget.fieldDescriptor || {};
+    const widgetOptions = descriptor.widgetOptions as Dict | undefined;
     const fieldCode = String(widget.fieldCode || descriptor.fieldCode || '').trim();
     if (!fieldCode) return;
     schemas.push({
@@ -193,6 +197,12 @@ export function extractListFieldSemanticsFromContract(store: ContractV2Normalize
       type: String(descriptor.fieldType || '').trim(),
       widget: String(descriptor.widgetType || '').trim(),
       currency_field: String(descriptor.currencyField || '').trim(),
+      ...(descriptor.widgetType === 'kanban_activity' ? {
+        activity_preview_fields: widgetOptions?.activityPreviewFields,
+      } : {}),
+      ...(descriptor.widgetType === 'activity_exception' ? {
+        activity_exception_icon_field: String(widgetOptions?.activityExceptionIconField || '').trim(),
+      } : {}),
       digits: normalizeDeclaredDigits(descriptor.digits),
     });
   });
@@ -210,6 +220,8 @@ export function extractListFieldSemanticsFromContract(store: ContractV2Normalize
         data_type: String(row.data_type || row.type || '').trim(),
         widget: String(row.widget || '').trim(),
         currency_field: String(row.currency_field || '').trim(),
+        ...(row.activity_preview_fields ? { activity_preview_fields: row.activity_preview_fields } : {}),
+        ...(row.activity_exception_icon_field ? { activity_exception_icon_field: row.activity_exception_icon_field } : {}),
         digits: normalizeDeclaredDigits(row.digits || row.precision),
         precision: row.precision,
         aggregate,
@@ -346,6 +358,15 @@ export function useActionViewContractShapeRuntime(options: UseActionViewContract
           sortable: typeof sortableRaw === 'boolean' ? sortableRaw : undefined,
           type: type || undefined,
           widget: widget || undefined,
+          ...(widget === 'kanban_activity' ? {
+            activityPreviewFields: field?.widgetOptions?.activityPreviewFields as ListColumnOption['activityPreviewFields'],
+          } : {}),
+          ...(widget === 'label_selection' ? {
+            nativeLabelClasses: field?.widgetOptions?.classes as ListColumnOption['nativeLabelClasses'],
+          } : {}),
+          ...(widget === 'activity_exception' ? {
+            activityExceptionIconField: String(field?.widgetOptions?.activityExceptionIconField || '').trim() || undefined,
+          } : {}),
           componentKey: componentKey || undefined,
           cellRole: String(schema.cell_role || schema.cellRole || '').trim() || undefined,
           relation: String(field?.relation || '').trim() || undefined,

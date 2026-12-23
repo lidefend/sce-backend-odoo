@@ -15,7 +15,12 @@ const fixturePath = path.join(
 );
 const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
 const harness = `
-import { createApp, h } from 'vue';
+import { createApp, h, ref } from 'vue';
+import ProfessionalManyToManySelect from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue'))};
+import ProfessionalBaseFieldControl from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue'))};
+import One2ManyCellEditor from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/One2ManyCellEditor.vue'))};
+import { buildOne2manyCommandValue } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/one2manyUtils.ts'))};
+import { runOne2manyTagAutosave } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts'))};
 import NativeFormTreeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue'))};
 import CanonicalFormNodeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue'))};
 import { buildCanonicalNativeFormBridge } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts'))};
@@ -104,6 +109,126 @@ createApp({
   }),
 }).mount('#parent-hidden');
 
+document.documentElement.dataset.stage = 'native-color';
+const color = ref(3);
+const colorField = { name: 'color', label: '颜色', type: 'integer', widget: 'color_picker' };
+createApp({
+  render: () => h('div', [
+    h(ProfessionalBaseFieldControl, {
+      controlId: 'native-color-field', placeholder: '',
+      field: { ...colorField, inputValue: color.value },
+      'onUpdate:value': (value) => {
+        document.documentElement.dataset.colorValueType = typeof value;
+        color.value = value;
+      },
+    }),
+    h(ProfessionalBaseFieldControl, {
+      controlId: 'native-color-summary', placeholder: '',
+      field: { ...colorField, value: color.value, readonly: true },
+    }),
+  ]),
+}).mount('#native-color');
+
+createApp({
+  render: () => h(ProfessionalManyToManySelect, {
+    field: {
+      key: 'category', name: 'tags', label: '分类', type: 'many2many', readonly: true,
+      descriptor: {
+        relationEntry: { can_read: true },
+        subview: {
+          readonlyColorTree: {
+            colorField: 'color', colorLocator: '/form[1]/field[1]/tree[1]/field[2]',
+            nameLabel: '名称', colorLabel: '颜色', colorFirst: false,
+          },
+        },
+      },
+    },
+    adapter: {
+      busy: false,
+      selectedRelationOptions: () => [{ id: 7, label: '分类 A', color: 0 }, { id: 8, label: '分类 B', color: 10 }],
+      relationIds: () => [7, 8],
+    },
+  }),
+}).mount('#native-color-relation');
+
+const sectionAdapter = {
+  busy: false,
+  one2manyCanInlineEdit: () => true,
+  one2manyColumnInputValue: (_column, value) => value,
+  one2manyColumnInputType: () => 'text',
+  one2manyColumnDisplayValue: (_column, value) => value,
+};
+createApp({
+  render: () => h('div', ['line_section', 'line_note', 'product'].map(kind => h(One2ManyCellEditor, {
+    key: kind,
+    fieldName: 'lines',
+    rowKey: kind,
+    rowDisplayType: kind,
+    controlId: kind,
+    errorId: kind + '-error',
+    validationTarget: kind,
+    adapter: sectionAdapter,
+    column: { name: 'name', label: kind, ttype: 'text', widget: 'section_and_note_text' },
+    value: 'Initial',
+    onUpdate: (value) => { document.documentElement.dataset.sectionUpdate = kind + ':' + value; },
+  }))),
+}).mount('#native-section-text');
+
+const barcodeValue = ref(null);
+const barcodeOptions = ref([]);
+createApp({
+  render: () => h(One2ManyCellEditor, {
+    fieldName: 'lines', rowKey: 'barcode', controlId: 'barcode', errorId: 'barcode-error',
+    validationTarget: 'barcode', adapter: sectionAdapter,
+    column: { name: 'product', label: '商品', ttype: 'many2one', widget: 'many2one_barcode' },
+    value: barcodeValue.value, relationOptions: barcodeOptions.value,
+    onSearch: (value) => {
+      document.documentElement.dataset.scanned = value;
+      barcodeOptions.value = value === 'A' ? [{ value: 19, label: 'Sample product' }] : [];
+    },
+    onUpdate: (value) => {
+      barcodeValue.value = value;
+      document.documentElement.dataset.barcodeSelection = String(value);
+    },
+  }),
+}).mount('#native-barcode');
+
+const taxTags = ref([[4, 'Existing tag']]);
+const taxColumn = { name: 'tags', label: '税项', ttype: 'many2many', widget: 'autosave_many2many_tags' };
+const tagSavePending = ref(false);
+let saveAttempts = 0;
+createApp({
+  render: () => h(One2ManyCellEditor, {
+    fieldName: 'lines', rowKey: 'tax', controlId: 'tax', errorId: 'tax-error',
+    validationTarget: 'tax', adapter: { ...sectionAdapter, busy: tagSavePending.value },
+    column: taxColumn, value: taxTags.value, relationOptions: [{ value: 8, label: 'Additional tag' }],
+    onUpdate: async (next) => {
+      const before = taxTags.value;
+      tagSavePending.value = true;
+      try {
+        await runOne2manyTagAutosave({
+          update: async () => { taxTags.value = next; },
+          ownsDraft: () => true,
+          needsSave: () => true,
+          save: async () => {
+            const commands = buildOne2manyCommandValue([41], [{
+              key: 'tax', id: 41, dirty: true, dirtyFields: ['tags'], values: { tags: taxTags.value },
+            }], 'write', [taxColumn]);
+            document.documentElement.dataset.tagCommands = JSON.stringify(commands);
+            saveAttempts += 1;
+            return saveAttempts > 1;
+          },
+          restore: async () => { taxTags.value = before; },
+          onError: () => { throw new Error('Unexpected autosave error'); },
+        });
+      } finally {
+        tagSavePending.value = false;
+        document.documentElement.dataset.tagSaves = String(saveAttempts);
+      }
+    },
+  }),
+}).mount('#native-autosave-tags');
+
 document.documentElement.dataset.stage = 'unsupported';
 let unsupported = '';
 try {
@@ -161,13 +286,47 @@ const server = http.createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><script type="module" src="/app.mjs"></script></body></html>');
+  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><div id="native-color-relation"></div><div id="native-section-text"></div><div id="native-barcode"></div><div id="native-autosave-tags"></div><script type="module" src="/app.mjs"></script></body></html>');
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const address = server.address();
 const browser = await launchChromium({ headless: true });
 try {
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 450;
+      canvas.height = 120;
+      const paint = canvas.getContext('2d');
+      const frame = () => {
+        paint.fillStyle = 'white';
+        paint.fillRect(0, 0, canvas.width, canvas.height);
+        paint.fillStyle = 'black';
+        let x = 55;
+        // Code 39 start, A, stop, with quiet zones and inter-character gaps.
+        for (const pattern of [0x094, 0x109, 0x094]) {
+          for (let index = 0; index < 9; index += 1) {
+            const width = pattern & (1 << (8 - index)) ? 15 : 5;
+            if (index % 2 === 0) paint.fillRect(x, 10, width, 100);
+            x += width;
+          }
+          x += 5;
+        }
+      };
+      frame();
+      const stream = canvas.captureStream(15);
+      const refresh = setInterval(() => {
+        if (stream.getVideoTracks()[0].readyState === 'ended') {
+          clearInterval(refresh);
+          document.documentElement.dataset.cameraStopped = 'true';
+        } else {
+          frame();
+        }
+      }, 70);
+      return stream;
+    };
+  });
   const businessRequests = [];
   const pageErrors = [];
   const consoleErrors = [];
@@ -205,6 +364,39 @@ try {
   assert.equal(await page.locator('#parent-hidden [data-native-widget="web_ribbon"]').count(), 0);
   const unsupported = await page.evaluate(() => document.documentElement.dataset.unsupported || '');
   assert.match(unsupported, /NATIVE_VIEW_WIDGET_UNSUPPORTED/);
+  const palette = page.getByRole('group', { name: '颜色' });
+  assert.equal(await palette.getByRole('button').count(), 12);
+  assert.equal(await palette.getByRole('button', { name: '黄色' }).getAttribute('aria-pressed'), 'true');
+  const clearColor = palette.getByRole('button', { name: '无颜色' });
+  await clearColor.focus();
+  await clearColor.press('Enter');
+  assert.equal(await clearColor.getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#native-color .native-color-picker__value').innerText(), '无颜色');
+  assert.equal(await page.locator('html').getAttribute('data-color-value-type'), 'number');
+  const relation = page.locator('#native-color-relation');
+  assert.deepEqual(await relation.getByRole('columnheader').allTextContents(), ['名称', '颜色']);
+  assert.deepEqual(await relation.locator('.native-color-picker__value').allInnerTexts(), ['无颜色', '绿色']);
+  assert.equal(await relation.getByRole('button', { name: '无颜色' }).count(), 0);
+  assert.equal(await page.locator('input#line_section').inputValue(), 'Initial');
+  assert.equal(await page.locator('textarea#line_note').inputValue(), 'Initial');
+  assert.equal(await page.locator('textarea#product').inputValue(), 'Initial');
+  await page.locator('textarea#line_note').fill('Two lines');
+  assert.equal(await page.locator('html').getAttribute('data-section-update'), 'line_note:Two lines');
+  await page.getByRole('button', { name: '扫描条码' }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.scanned === 'A');
+  await page.getByText('Sample product', { exact: true }).click();
+  assert.equal(await page.locator('html').getAttribute('data-barcode-selection'), '19');
+  await page.waitForFunction(() => document.documentElement.dataset.cameraStopped === 'true');
+  const originalTag = page.getByRole('button', { name: '移除 Existing tag' });
+  await originalTag.click();
+  await page.waitForFunction(() => document.documentElement.dataset.tagSaves === '1');
+  assert.equal(await originalTag.count(), 1);
+  assert.deepEqual(JSON.parse(await page.locator('html').getAttribute('data-tag-commands')), [[1, 41, { tags: [[6, 0, []]] }]]);
+  await page.locator('#native-autosave-tags input').click();
+  await page.getByText('Additional tag', { exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.tagSaves === '2');
+  assert.equal(await page.getByRole('button', { name: '移除 Additional tag' }).count(), 1);
+  assert.deepEqual(JSON.parse(await page.locator('html').getAttribute('data-tag-commands')), [[1, 41, { tags: [[6, 0, [4, 8]]] }]]);
   assert.deepEqual(businessRequests, []);
   console.log('[native-embedded-widget-browser] PASS paths=2 occurrences=2 canonical=1 self_hidden=0 parent_hidden=0 unsupported=fail_closed business_requests=0');
 } finally {

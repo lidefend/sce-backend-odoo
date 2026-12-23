@@ -28,7 +28,7 @@ import {
   buildOne2ManyInlineCommands,
   buildX2ManyCommands,
 } from '../src/app/x2manyCommands';
-import { one2manyRemovalLabelsFromPolicies } from '../src/pages/contractForm/one2manyUtils';
+import { one2manyRemovalLabelsFromPolicies, one2manyTagCommandValue } from '../src/pages/contractForm/one2manyUtils';
 import { nativeNodeFieldDescriptor } from '../src/pages/contractForm/nativeLayoutUtils';
 
 const aggregateRows = [
@@ -320,6 +320,8 @@ assert.deepEqual(buildX2ManyCommands({
   original: [7, 8],
   mode: 'write',
 }), [[3, 8]]);
+assert.deepEqual(one2manyTagCommandValue([[4, 'Existing'], 8]), [[6, 0, [4, 8]]]);
+assert.deepEqual(one2manyTagCommandValue([]), [[6, 0, []]]);
 
 console.log(`[professional_detail_collection_model_test] PASS matrix=${matrix} relation_domain_cases=7`);
 
@@ -335,7 +337,7 @@ const queryRuntime = createOne2manyColumnOptionsRuntime({
   one2manyRelationFieldDescriptor: () => ({ type: 'many2one', relation: 'x.account',
     domain: "[('id', 'in', unknown_function())]", relationEntry: { can_read: true } }) as never,
   one2manyFieldRows: () => [{ key: 'draft-1', values: {} }] as never,
-  formData: {}, route: { query: {} },
+  formData: {}, route: { query: {} }, pickContractNavQuery: () => ({}),
   fetchRelationOptionsFromRuntime: async () => { networkCalls++; return []; },
   listContractFormRecords: async () => { networkCalls++; return { records: [] }; },
 } as never);
@@ -361,6 +363,7 @@ const fieldUtils = await import('../src/pages/contractForm/fieldUtils');
 let queriedDomain: unknown;
 let queriedContext: unknown;
 let queryCount = 0;
+let searchMode: unknown;
 let inlineValues: Record<string, unknown> = { company_id: [7, 'Synthetic company'] };
 let compiledRaw = nativeFixture.raw;
 let compiledExpression: unknown = nativeFixture.expression;
@@ -375,11 +378,33 @@ const positiveRuntime = createOne2manyColumnOptionsRuntime({
   one2manyFieldRows: () => [{ key: 'draft-1', values: inlineValues }],
   parentFieldDescriptor: () => ({ type: 'many2one', relation: 'res.company' }),
   formData: { company_id: [1, 'Synthetic parent company'] }, route: { query: {} }, pickContractNavQuery: () => ({}),
-  fetchRelationOptionsFromRuntime: async (request: { fetchOptions: (search: string, limit: number) => Promise<unknown> }) => request.fetchOptions('', 80),
-  listContractFormRecords: async (request: { domain: unknown; context: unknown }) => { queryCount++; queriedDomain = request.domain; queriedContext = request.context; return { records: [{ id: 11, display_name: 'Synthetic account' }] }; },
+  fetchRelationOptionsFromRuntime: async (request: { keyword: string; fetchOptions: (search: string, limit: number) => Promise<unknown> }) => request.fetchOptions(request.keyword, 80),
+  listContractFormRecords: async (request: { domain: unknown; context: unknown; search_mode?: string }) => { queryCount++; queriedDomain = request.domain; queriedContext = request.context; searchMode = request.search_mode; return { records: [{ id: 11, display_name: 'Synthetic account' }] }; },
 } as never);
 assert.deepEqual(await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'account_id' }), [{ id: 11, label: 'Synthetic account' }]);
 assert.deepEqual(queriedDomain, expectedDomain(7), 'row company must win and tuple label must not enter domain');
+assert.equal(searchMode, undefined);
+const barcodeColumn = { name: 'account_id', widget: 'many2one_barcode' };
+await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', barcodeColumn, '012345');
+assert.equal(searchMode, 'native_name');
+assert.deepEqual(queriedDomain, expectedDomain(7));
+for (const [context, expected] of [
+  [{ default_move_type: 'out_refund' }, 'sale_ok'],
+  [{ default_move_type: 'in_invoice' }, 'purchase_ok'],
+  [{}, 'purchase_ok'],
+] as const) {
+  await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', {
+    ...barcodeColumn,
+    nativeFieldDescriptor: {
+      type: 'many2one', relation: 'product.product', context,
+      domain: nativeFixture.barcodeRaw, domain_expression: nativeFixture.barcodeExpression,
+      relationEntry: { can_read: true, options_limit: 80, options_search_limit: 20 },
+    } as never,
+  }, '012345');
+  assert.equal(searchMode, 'native_name');
+  assert.deepEqual(queriedDomain, [[expected, '=', true]]);
+  assert.deepEqual(queriedContext, context);
+}
 console.log('[professional_detail_collection] compiled domain actual query PASS');
 await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', {
   name: 'account_id', key: 'account-second', nativeFieldDescriptor: {
@@ -419,7 +444,7 @@ for (const value of [[undefined], [{}], [Number.POSITIVE_INFINITY]]) {
 
 inlineValues = {};
 await assert.rejects(positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'account_id' }), { name: 'ContractGapError' });
-assert.equal(queryCount, 3, 'missing row company cannot inherit parent or issue another query');
+assert.equal(queryCount, 7, 'missing row company cannot inherit parent or issue another query');
 compiledRaw = nativeFixture.parentRaw; compiledExpression = nativeFixture.parentExpression;
 await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'account_id' });
 assert.deepEqual(queriedDomain, expectedDomain(1), 'explicit parent.company_id consumes the parent field type');

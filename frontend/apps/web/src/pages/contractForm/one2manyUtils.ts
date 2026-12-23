@@ -66,6 +66,16 @@ export function selectOne2manySubview(legacySubview: unknown, nativeSubview: unk
   return nativeColumns > 0 ? nativeSubview : (legacySubview || nativeSubview);
 }
 
+export function one2manyCreateControls(subview: unknown) {
+  const surface = subview as { tree?: { create_controls?: unknown } } | undefined;
+  const controls = surface?.tree?.create_controls;
+  if (!Array.isArray(controls)) return [];
+  return controls.filter((row): row is { key: string; label: string; context: Record<string, unknown> } => (
+    row && typeof row.key === 'string' && typeof row.label === 'string'
+    && row.context && typeof row.context === 'object' && !Array.isArray(row.context)
+  ));
+}
+
 function staticNativeBoolean(value: unknown): boolean | undefined {
   if (value === true || value === 1 || value === '1' || value === 'True' || value === 'true') return true;
   if (value === false || value === 0 || value === '0' || value === 'False' || value === 'false') return false;
@@ -258,6 +268,9 @@ export function one2manyColumnsFromSubview(
       const locator = String(row.native_locator || '').trim();
       const occurrenceIndex = Number(row.occurrence_index || 0);
       const ttype = String(row.ttype || row.field_type || fieldType(descriptor) || 'char').trim() || 'char';
+      const widget = one2manyNativeWidget(row, businessColumn);
+      const relationSelector = ttype === 'many2one'
+        || (ttype === 'many2many' && widget.widget === 'autosave_many2many_tags');
       const required = staticNativeBoolean(modifiers.required ?? attributes.required ?? row.required);
       const readonly = staticNativeBoolean(modifiers.readonly ?? attributes.readonly ?? row.readonly);
       const relationValueRequiresSelector = ['many2one', 'many2many', 'one2many'].includes(ttype);
@@ -269,7 +282,7 @@ export function one2manyColumnsFromSubview(
         key: locator || `${colName}@@${occurrenceIndex || out.length + 1}`,
         name: colName,
         nativeFieldDescriptor: descriptor || undefined,
-        ...one2manyNativeWidget(row, businessColumn),
+        ...widget,
         ...((attributes.force_save ?? row.force_save) === undefined ? {} : { forceSave: nativeForceSave(attributes.force_save ?? row.force_save) }),
         label: one2manyColumnLabel(
           attributes.string || row.label || row.string || businessColumn.label || businessColumn.string || descriptor?.string,
@@ -280,10 +293,10 @@ export function one2manyColumnsFromSubview(
           ? one2manyNumericMetadata([row, attributes, businessColumn], descriptor)
           : {}),
         required: required ?? Boolean(descriptor?.required),
-        readonly: ttype === 'many2one'
+        readonly: relationSelector
           ? Boolean(explicitReadonly || !relationReadable)
           : Boolean(relationValueRequiresSelector || explicitReadonly),
-        ...(ttype === 'many2one' ? {
+        ...(relationSelector ? {
           relation: relation || undefined,
           relationReadable,
           relationDomainSupported: true,
@@ -687,7 +700,11 @@ export function setOne2manyDraftRowField(params: {
   const normalized = normalizeOne2manyColumnValue(params.column, params.value);
   const wasPresent = row.isNew ? row.dirtyFields.includes(params.column.name)
     : Object.prototype.hasOwnProperty.call(row.values, params.column.name);
-  if (wasPresent && normalizeOne2manyColumnValue(params.column, row.values[params.column.name]) === normalized) return false;
+  if (wasPresent) {
+    const previous = normalizeOne2manyColumnValue(params.column, row.values[params.column.name]);
+    if (previous === normalized || (Array.isArray(normalized) && Array.isArray(previous)
+        && previous.length === normalized.length && previous.every((id, index) => id === normalized[index]))) return false;
+  }
   row.values = {
     ...(row.values || {}),
     [params.column.name]: normalized,
@@ -918,6 +935,9 @@ export function buildOne2manyCommandValue(
         }).map((key) => {
           const value = row.values?.[key];
           const column = columns?.find(candidate => candidate.name === key);
+          if (column?.widget === 'autosave_many2many_tags' && column.ttype === 'many2many') {
+            return [key, one2manyTagCommandValue(value)];
+          }
           if (mode !== 'write' || column?.ttype !== 'many2one') return [key, value];
           // Labels are a read/onchange carrier, never an ORM foreign key.
           if (value === false || value === null || value === undefined || value === '') return [key, false];
@@ -931,8 +951,24 @@ export function buildOne2manyCommandValue(
   });
 }
 
+export function one2manyTagIds(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const ids = value.flatMap(item => {
+    if (Array.isArray(item) && item[0] === 6 && Array.isArray(item[2])) return item[2];
+    if (Array.isArray(item)) return typeof item[1] === 'string' ? [item[0]] : [];
+    if (item && typeof item === 'object' && 'id' in item) return [item.id];
+    return [item];
+  });
+  return [...new Set(ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))];
+}
+
+export function one2manyTagCommandValue(value: unknown) {
+  return [[6, 0, one2manyTagIds(value)]];
+}
+
 export function normalizeOne2manyColumnValue(column: One2ManyColumn, value: unknown) {
   const ttype = String(column.ttype || '').trim().toLowerCase();
+  if (ttype === 'many2many' && column.widget === 'autosave_many2many_tags') return one2manyTagIds(value);
   if (ttype === 'boolean') return Boolean(value);
   if (ttype === 'many2one') {
     const parsed = Number(Array.isArray(value) ? value[0] : value);

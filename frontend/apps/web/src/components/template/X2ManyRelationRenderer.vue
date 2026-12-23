@@ -85,6 +85,12 @@
                 v-if="column.widget === 'analytic_distribution' || column.widgetSemantics?.kind === 'weighted_relation'"
                 :declaration="column.widgetSemantics" :value="row._row.values[column.name]" :context="adapter.readContext"
               />
+              <NativeColorPicker
+                v-else-if="column.widget === 'color_picker'"
+                :value="row._row.values[column.name]"
+                :label="column.label"
+                readonly
+              />
               <ScPopover
                 v-else-if="readonlyCellCanExpand(column, row[column.name])"
                 trigger="click"
@@ -205,8 +211,19 @@
         <span v-if="adapter.one2manySummary(field.name)" class="o2m-summary" data-detail-collection-summary>{{ adapter.one2manySummary(field.name) }}</span>
         <span class="o2m-spacer" />
         <span class="o2m-actions" data-detail-collection-actions><slot name="collection-actions" /></span>
+        <template v-if="adapter.one2manyCanCreate(field.name) && sectionCreateControls.length">
+          <ScButton
+            v-for="control in sectionCreateControls"
+            :key="control.key"
+            type="button"
+            variant="ghost"
+            size="small"
+            :disabled="adapter.busy"
+            @click="adapter.addOne2manyRow(field.name, control.key)"
+          >{{ control.label }}</ScButton>
+        </template>
         <ScButton
-          v-if="adapter.one2manyCanCreate(field.name)"
+          v-else-if="adapter.one2manyCanCreate(field.name)"
           class="o2m-create"
           type="button"
           variant="primary"
@@ -231,6 +248,7 @@
           :hover="true"
           :stripe="false"
           :foot-data="o2mTableFootData"
+          :rowspan-and-colspan="one2manySectionCellSpan"
           appearance="relation-detail"
           label="明细列表"
         >
@@ -252,9 +270,11 @@
             #[column.name]="{ row }"
           >
             <One2ManyCellEditor
+              v-if="!one2manySectionColumn(row._row) || column.name === one2manySectionColumn(row._row)"
               :adapter="adapter"
               :field-name="field.name"
               :row-key="row._key"
+              :row-display-type="row._row.values.display_type"
               :column="adapter.one2manyEffectiveColumn(field.name, row._row, column)"
               :value="row._row.values[column.name]"
               :amount="isO2mAmountColumn(column)"
@@ -337,7 +357,7 @@
           </header>
           <div class="o2m-mobile-fields">
             <label
-              v-for="column in displayOne2manyColumns"
+              v-for="column in one2manySectionColumns(row)"
               :key="`${row.key}-mobile-${column.name}`"
               class="o2m-mobile-field"
               :for="one2manyCellControlId(field.name, row.key, column.name, 'mobile')"
@@ -350,6 +370,7 @@
                 :adapter="adapter"
                 :field-name="field.name"
                 :row-key="row.key"
+                :row-display-type="row.values.display_type"
                 :column="adapter.one2manyEffectiveColumn(field.name, row, column)"
                 :value="row.values[column.name]"
                 :amount="isO2mAmountColumn(column)"
@@ -446,6 +467,7 @@ import ScInlineState from '../design-system/ScInlineState.vue';
 import ScPopover from '../design-system/ScPopover.vue';
 import ScTable from '../design-system/ScTable.vue';
 import ProfessionalManyToManySelect from '../professional-fields/ProfessionalManyToManySelect.vue';
+import NativeColorPicker from './NativeColorPicker.vue';
 import NativeWeightedRelationDisplay from './NativeWeightedRelationDisplay.vue';
 import One2ManyCellEditor from './One2ManyCellEditor.vue';
 import {
@@ -458,6 +480,7 @@ import {
 } from './one2manyRelationQuery';
 import { downloadFile, fileToBase64 } from '../../api/files';
 import { nativeFormAttachmentUpload } from '../../pages/contractForm/nativeAttachmentUpload';
+import { one2manyCreateControls } from '../../pages/contractForm/one2manyUtils';
 import { mergeUploadedAttachmentIds } from './attachmentRelationMerge';
 import { readRecord } from '../../api/data';
 import type { RelationFieldColumn, RelationFieldRow, X2ManyRelationRendererProps } from './relationField.types';
@@ -486,6 +509,27 @@ const displayOne2manyColumns = computed(() => (
   props.adapter.one2manyVisibleColumns?.(props.field.name)
   || props.adapter.one2manyColumns(props.field.name)
 ));
+const sectionTextColumn = computed(() => displayOne2manyColumns.value.find(column => column.widget === 'section_and_note_text'));
+const sectionCreateControls = computed(() => sectionTextColumn.value
+  ? one2manyCreateControls((props.field.descriptor as { subview?: unknown } | undefined)?.subview)
+  : []);
+
+function one2manySectionColumn(row: RelationFieldRow | undefined) {
+  const kind = row?.values.display_type;
+  return kind === 'line_section' || kind === 'line_note' ? sectionTextColumn.value?.name : undefined;
+}
+
+function one2manySectionColumns(row: RelationFieldRow) {
+  const name = one2manySectionColumn(row);
+  return name ? displayOne2manyColumns.value.filter(column => column.name === name) : displayOne2manyColumns.value;
+}
+
+function one2manySectionCellSpan({ row, col }: { row: Record<string, unknown>; col: { colKey?: string } }) {
+  const name = one2manySectionColumn(row._row as RelationFieldRow | undefined);
+  if (!name || col.colKey !== name) return { rowspan: 1, colspan: 1 };
+  const index = displayOne2manyColumns.value.findIndex(column => column.name === name);
+  return { rowspan: 1, colspan: displayOne2manyColumns.value.length - index };
+}
 const one2manyRows = computed(() => {
   if (props.field.type !== 'one2many') return [];
   // The declared visible set is authoritative.  Presentation must not drop a
@@ -670,7 +714,8 @@ function one2manyRelationPlaceholder(fieldName: string, rowKey: string, column: 
 }
 
 function relationColumnCanQuery(fieldName: string, column: RelationFieldColumn) {
-  if (column.ttype !== 'many2one' || column.readonly || column.relationReadable !== true) return false;
+  const relationSelector = column.ttype === 'many2one' || column.widget === 'autosave_many2many_tags';
+  if (!relationSelector || column.readonly || column.relationReadable !== true) return false;
   return column.relationDomainSupported !== false && props.adapter.one2manyCanInlineEdit(fieldName);
 }
 

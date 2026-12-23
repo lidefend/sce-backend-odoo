@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, type ComputedRef } from 'vue';
+import { computed, ref, type ComputedRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
 import { resolveContractV2ModifierValues } from '../../app/contracts/v2/store';
 import { businessRowErrorKey } from '../../app/businessValidationError';
@@ -11,6 +11,8 @@ import type { ContractAction } from './types';
 import { resolveNativeContractActionState, isUnifiedSubmitAction, isUnifiedSubmitMethod, resolveAuthorizedWindowActionTarget, resolveContractActionForNativeOccurrence } from './contractActionPresentation';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { fieldType } from './fieldUtils';
+import { one2manyTagIds } from './one2manyUtils';
+import { runOne2manyTagAutosave } from './useOne2manyRuntime';
 
 type PresentationDependencies = Record<string, any> & {
   contractSaveAction: ComputedRef<ContractAction | null>;
@@ -18,6 +20,7 @@ type PresentationDependencies = Record<string, any> & {
 
 /** Owns authoritative action presentation and field interaction adapters. */
 export function useRecordActionPresentation(dependencies: PresentationDependencies) {
+  const autosaveTagsPending = ref(false);
   const { ErrorCodes, activeChatterLabel, activeChatterMode, activityAssigneeId, activityDeadline, activityNote, activitySummary, activityUpdatingIds, addOne2manyRow, advancedExpanded, attachmentError, attachmentUploading, buildContractFormActions, busy, busyActionIdentity, canOpenRelationRecordForm, changedFieldGroupDraft, chatterDraft, chatterError, chatterPosting, chatterTimeline, closeNativeChatterComposer, closeRelationCandidatePanel, collaborationUserChoices, collaborationUserOptions, collaborationUserQuery, collaborationUsersLoading, collectContractV2ButtonStatusById, collectSceneValidationPrecheckErrorsFromRules, commitMany2oneInline, contract, dispatchTemplateFieldChange, effectiveFieldSize, effectiveGroupVisible, fieldGroupBase, fieldGroupDraft, fieldInputType, fieldMoveTargetDraft, fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft, focusProductFormValidationError, formConflict, formData, formLayoutColumnsDraft, inputFieldValue, intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue, isIntakeCreateMode, isQuickIntakeMode, isOne2manyHydrating, layoutContainsType, loadCollaborationUsers, lowCodeFormLayoutBase, many2oneValue, markFieldChanged, messageAttachmentFiles, model, nativeFormDesignFieldKeys, nativeFormDesignFieldLabels, nativeLayoutVisibilityRevision, onNativeAttachmentSelected, onchangeModifiersPatch, one2manyCanCreate, one2manyCanInlineEdit, one2manyCanUnlink, one2manyColumnDisplayValue, one2manyColumnInputValue, one2manyColumnInputType, one2manyColumnQueryScope, one2manyColumns, one2manyCreateLabel, one2manyRemovalLabels, one2manyRowErrors, one2manyRowHints, one2manyRowLabel, one2manyRowStateLabel, one2manySummary, openNativeAttachment, openNativeChatterAction, openRelationCreateForm, pendingNativeAttachments, policyContext, queryMany2oneInline, recordId, relationCreateMode, relationIds, relationInlineCreate, relationKeyword, relationOptionsForField, relationUiLabel, reload, rememberFormConfigFieldLabel, removeMentionUser, removeMessageAttachment, removeOne2manyRow, removePendingNativeAttachment, removedOne2manyRows, renderProfile, replyNativeChatter, replyTarget, resolveContractFormFieldLabels, resolveContractV2ActionRules, resolveContractV2RuntimeContract, resolveInputPlaceholder, resolvePrimaryCreateFooterAction, resolveSelectPlaceholder, restoreOne2manyRow, rights, route, runAction, selectMentionUser, selectMessageAttachment, selectedMentionUsers, selectedRelationOptions, sendNativeChatter, session, setBooleanField, setMany2oneField, setOne2manyRowField, setRelationIds, setRelationKeyword, setRelationMultiField, setSelectionField, setTextField, showHud, showOne2manyErrors, toDateInputValue, toDatetimeInputValue, updateNativeActivity, useRecordCollaborationPresentation, useRecordContractSemantics, useRecordFormFieldSchemas, useRecordFormLayout, v2ContractStore, validationErrors, validationFieldErrors, visibleOne2manyRows } = dependencies;
   const chatterTimelineHasMore = dependencies.chatterTimelineHasMore;
   const chatterTimelineLoading = dependencies.chatterTimelineLoading;
@@ -245,7 +248,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   }
 
   const relationFieldAdapter = computed<RelationFieldAdapter>(() => ({
-    busy: busy.value,
+    busy: busy.value || autosaveTagsPending.value,
     showOne2manyErrors: showOne2manyErrors.value,
     currentModel: model.value,
     currentRecordId: recordId.value,
@@ -320,9 +323,9 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     },
     one2manyCreateLabel,
     one2manyRemovalLabels,
-    addOne2manyRow: (fieldName: string) => {
+    addOne2manyRow: (fieldName: string, createControlKey?: string) => {
       if (!one2manyCanCreate(fieldName)) return;
-      addOne2manyRow(fieldName);
+      addOne2manyRow(fieldName, createControlKey);
     },
     one2manySummary,
     isOne2manyHydrating,
@@ -337,9 +340,46 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     relationRuntimeGeneration: dependencies.relationRuntimeGeneration,
     setOne2manyRowField: (fieldName: string, rowKey: string, column: RelationFieldColumn, value: unknown) => {
       if (!one2manyCanInlineEdit(fieldName)) return;
+      if (autosaveTagsPending.value) return;
       delete validationFieldErrors.value[businessRowErrorKey(fieldName, rowKey, column.name)];
       if (!Object.keys(validationFieldErrors.value).length) validationErrors.value = [];
-      setOne2manyRowField(fieldName, rowKey, column, value);
+      const selectedRow = () => (visibleOne2manyRows(fieldName) as RelationFieldRow[]).find(row => row.key === rowKey);
+      const row = selectedRow();
+      if (!row || column.readonly) return;
+      const tagChange = column.widget === 'autosave_many2many_tags';
+      const columns = one2manyColumns(fieldName) as RelationFieldColumn[];
+      const watchedFields = new Set(columns.flatMap(tagColumn => {
+        const carrier = tagColumn.widgetSemantics;
+        return carrier?.kind === 'autosave_relation_tags' && Array.isArray(carrier.watch_fields)
+          && one2manyTagIds(row.values[tagColumn.name]).length
+          ? carrier.watch_fields.filter((item): item is string => typeof item === 'string') : [];
+      }));
+      if (!tagChange && !watchedFields.size) {
+        void setOne2manyRowField(fieldName, rowKey, column, value);
+        return;
+      }
+      const watchValues = () => JSON.stringify([...watchedFields].map(name => {
+        const value = selectedRow()?.values[name];
+        return columns.find(candidate => candidate.name === name)?.ttype === 'many2one' && Array.isArray(value)
+          ? value[0] : value;
+      }));
+      const before = watchValues();
+      const previous = row.values[column.name];
+      const rowId = row.id;
+      const ownsRequest = dependencies.captureRelationRequest(`autosave-tags:${fieldName}:${rowKey}:${column.name}`);
+      autosaveTagsPending.value = true;
+      void runOne2manyTagAutosave({
+        update: () => setOne2manyRowField(fieldName, rowKey, column, value),
+        ownsDraft: () => {
+          // Native onchange replaces the row object while preserving its identity.
+          const current = selectedRow();
+          return ownsRequest() && Boolean(current && current.id === rowId);
+        },
+        needsSave: () => tagChange || before !== watchValues(),
+        save: dependencies.saveNativeTags,
+        restore: () => setOne2manyRowField(fieldName, rowKey, column, previous),
+        onError: () => { validationErrors.value = ['标签未能保存，请重试。']; },
+      }).finally(() => { autosaveTagsPending.value = false; });
     },
     removeOne2manyRow: (fieldName: string, rowKey: string) => {
       if (!one2manyCanUnlink(fieldName)) return;

@@ -6,7 +6,7 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -27,6 +27,9 @@ def _install_stubs():
     odoo.SUPERUSER_ID = 1
     odoo.api = SimpleNamespace(Environment=lambda cr, uid, ctx: None)
     odoo.fields = SimpleNamespace(Datetime=SimpleNamespace(now=lambda: "2026-01-01 00:00:00"))
+    exceptions = sys.modules.setdefault("odoo.exceptions", types.ModuleType("odoo.exceptions"))
+    if not hasattr(exceptions, "AccessError"):
+        exceptions.AccessError = type("AccessError", (Exception,), {})
     sys.modules.setdefault("odoo.addons", types.ModuleType("odoo.addons"))
     modules_pkg = sys.modules.setdefault("odoo.modules", types.ModuleType("odoo.modules"))
     registry_mod = types.ModuleType("odoo.modules.registry")
@@ -90,6 +93,343 @@ COMPOSITION = sys.modules[
 
 
 class TestReleasePreflightTargetValidation(unittest.TestCase):
+    def test_native_widget_preflight_checks_nondefault_views(self):
+        source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
+            "arch": {
+                "tree": '<tree><field name="state" widget="activity_exception"/></tree>',
+                "form": '<form><field name="owner" widget="many2one_avatar_employee"/>'
+                        '<field name="deadline" widget="future_editor"/></form>',
+            }[options["view_type"]],
+        })}
+        action = SimpleNamespace(id=5, res_model="test.native", views=[(11, "tree"), (12, "form")])
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        tree_contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [{"widgetList": [{
+            "fieldCode": "state",
+            "componentConfig": {"nativeWidget": "activity_exception", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "fallback",
+            }},
+            "fieldDescriptor": {"widgetType": "activity_exception"},
+        }]}]}}
+        avatar = {"fieldCode": "owner", "nativeLocator": "/form[1]/field[1]", "componentConfig": {
+            "nativeWidget": "many2one_avatar_employee", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "ready",
+            },
+        }, "fieldDescriptor": {"widgetType": "many2one_avatar_employee"}}
+        tree_contract["layoutContract"]["containerTree"][0]["widgetList"].append(avatar)
+        with patch.object(service, "_project_release_action_view", return_value=tree_contract):
+            issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
+        self.assertEqual(len(issues), 1)
+        self.assertIn("future_editor", str(issues[0]))
+        self.assertIn("form(12)", str(issues[0]))
+
+    def test_form_preflight_uses_the_recordless_create_contract(self):
+        handler = Mock()
+        handler.return_value.handle.return_value = SimpleNamespace(ok=True, data={"pageInfo": {}})
+        mocked_module = SimpleNamespace(UiContractV2Handler=handler)
+        action = SimpleNamespace(id=5, get_external_id=lambda: {5: "test.native_action"})
+        with patch.dict(sys.modules, {"odoo.addons.smart_core.handlers.ui_contract_v2": mocked_module}):
+            TARGET.EditionReleaseSnapshotService._project_release_action_view({}, action, "form")
+        params = handler.call_args.kwargs["payload"]["params"]
+        self.assertEqual(params["render_profile"], "create")
+        self.assertNotIn("record_id", params)
+
+    def test_record_bound_badge_requires_a_matching_record_projection(self):
+        model = Mock()
+        model.get_view.return_value = {
+            "arch": '<form><button type="object" name="action_open_lines">'
+                    '<field name="line_count" widget="statinfo"/></button></form>',
+        }
+        model.with_context.return_value.search.return_value = [SimpleNamespace(id=17)]
+        class Environment(dict):
+            uid = 8
+            context = {"lang": "zh_CN"}
+        source_env = Environment({"test.native": model})
+        action = SimpleNamespace(
+            id=5, res_model="test.native", views=[(11, "form")],
+            domain="[('active', '=', True)]", context="{'active_test': False}",
+        )
+        page = {"page_key": "test.native"}
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        empty = {"pageInfo": {"viewType": "form"}}
+        badge = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [{
+            "type": "button", "action": {"badge": {"count_field": "line_count"}},
+        }]}}
+        from ast import literal_eval
+        with patch.dict(sys.modules, {
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=lambda text, _scope: literal_eval(text)),
+        }):
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, badge]) as project:
+                self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
+                self.assertEqual(project.call_args.kwargs, {"render_profile": "readonly"})
+                model.with_context.assert_not_called()
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, {}, badge]) as project:
+                self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
+                self.assertEqual(project.call_args.kwargs, {"render_profile": "readonly", "widget_layout_only": True})
+                model.with_context.assert_not_called()
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, empty, badge]) as project:
+                self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
+                self.assertEqual(project.call_args.kwargs, {"record_id": 17})
+                model.with_context.assert_called_once_with({"lang": "zh_CN", "active_test": False})
+                model.with_context.return_value.search.assert_called_once_with([("active", "=", True)], limit=3)
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, empty, empty]):
+                issues = service._native_action_widget_issues(source_env, action, page)
+                self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_NOT_DELIVERED"])
+
+    def test_registered_widget_missing_from_the_delivered_contract_blocks_release(self):
+        source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
+            "arch": '<kanban><templates><field name="activity_ids" widget="kanban_activity"/></templates></kanban>',
+        })}
+        action = SimpleNamespace(id=5, res_model="test.native", views=[(11, "kanban")])
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        contract = {"layoutContract": {"containerTree": [{"widgetList": [{
+            "fieldCode": "activity_ids",
+            "attributes": {"widget": "kanban_activity"},
+            "componentConfig": {},
+            "fieldDescriptor": {"widgetType": "one2many"},
+        }]}]}}
+        with patch.object(service, "_project_release_action_view", return_value=contract):
+            issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
+        self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_NOT_DELIVERED"])
+
+    def test_section_widget_requires_a_consumable_row_discriminator(self):
+        field = {
+            "fieldType": "one2many", "subview": {"tree": {
+                "columns_schema": [{"name": "name", "type": "text"}],
+                "column_occurrences": [{
+                    "name": "name", "widget": "section_and_note_text",
+                    "widget_source": "native_explicit",
+                    "native_locator": "/form[1]/field[1]/tree[1]/field[1]",
+                }],
+            }},
+        }
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [{
+            "fieldCode": "lines", "fieldDescriptor": field,
+        }]}}
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        self.assertFalse(service._projected_widget_facts(contract))
+        field["subview"]["tree"]["columns_schema"].append({"name": "display_type", "type": "selection"})
+        self.assertEqual(service._projected_widget_facts(contract), {
+            (("lines", "tree"), "/form[1]/field[1]/tree[1]/field[1]",
+             "field", "name", "section_and_note_text"): 1,
+        })
+
+    def test_navigation_widget_requires_a_row_action_at_its_field_location(self):
+        location = "/tree[1]/field[1]"
+        expected = {((), location, "field", "entry_label", "open_move_widget"): 1}
+        rule = {
+            "sourceChannel": "native_tree_row_action", "sourceWidgetId": "page.row",
+            "button": {"name": "action_open_business_doc"},
+            "nativeIdentity": {"nativeLocator": location, "authoritative": True},
+        }
+        contract = {"actionContract": {"actionRuleList": [rule]}}
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        self.assertEqual(service._widget_navigation_facts(contract, expected), expected)
+        rule["nativeIdentity"]["nativeLocator"] = "/tree[1]/button[1]"
+        self.assertFalse(service._widget_navigation_facts(contract, expected))
+
+    def test_activity_widget_requires_the_rendered_occurrence_and_currency_metadata(self):
+        amount = {
+            "name": "amount", "widget": "monetary", "native_locator": "amount-cell",
+            "field_type": "monetary", "currency_field": "currency_id",
+        }
+        status = {"name": "state", "widget": "badge", "native_locator": "state-cell"}
+        profile = {
+            "sourceAuthority": {"kind": "native_activity_view_projection"}, "actionCount": 0,
+            "fieldOccurrences": [amount, status],
+            "template": {"nodes": [
+                {"tag": "field", "native_locator": "amount-cell",
+                 "attributes": {"name": "amount", "widget": "monetary"}},
+                {"tag": "field", "native_locator": "state-cell",
+                 "attributes": {"name": "state", "widget": "badge", "invisible": "1"}},
+            ]},
+        }
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        self.assertEqual(service._activity_widget_facts(profile), {
+            ((), "", "field", "amount", "monetary"): 1,
+        })
+        del amount["currency_field"]
+        self.assertFalse(service._activity_widget_facts(profile))
+
+    def test_subview_widget_cannot_be_satisfied_by_the_same_root_widget(self):
+        xml = TARGET.ElementTree.fromstring(
+            '<form><field name="assignee" widget="many2one_avatar_employee"/>'
+            '<field name="line_ids"><tree><field name="assignee" widget="many2one_avatar_employee"/>'
+            '<field name="assignee" widget="many2one_avatar_employee"/></tree></field></form>'
+        )
+        root = {
+            "fieldCode": "assignee", "nativeLocator": "/form[1]/field[1]",
+            "componentConfig": {"nativeWidget": "many2one_avatar_employee", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "ready",
+            }},
+            "fieldDescriptor": {"widgetType": "many2one_avatar_employee"},
+        }
+        child = {
+            "fieldCode": "line_ids", "fieldDescriptor": {"subview": {"tree": {"column_occurrences": [{
+                "name": "assignee", "widget": "many2one_avatar_employee", "widget_source": "native_explicit",
+                "native_locator": "/form[1]/field[2]/tree[1]/field[1]",
+            }, {
+                "name": "assignee", "widget": "many2one_avatar_employee", "widget_source": "native_explicit",
+                "native_locator": "/form[1]/field[3]/tree[1]/field[2]",
+            }]}}},
+        }
+        service = TARGET.EditionReleaseSnapshotService
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {
+            "containerTree": [{"widgetList": [root, child]}],
+        }}
+        missing = service._effective_widget_facts(xml) - service._projected_widget_facts(contract)
+        self.assertEqual(dict(missing), {
+            (("line_ids", "tree"), "/form[1]/field[2]/tree[1]/field[2]",
+             "field", "assignee", "many2one_avatar_employee"): 1,
+        })
+
+    def test_many2many_picker_does_not_deliver_its_inline_subview_widgets(self):
+        service = TARGET.EditionReleaseSnapshotService
+        field = {"fieldType": "many2many", "subview": {"tree": {"column_occurrences": [{
+            "name": "color", "widget": "color_picker", "widget_source": "native_explicit",
+            "native_locator": "/form[1]/field[1]/tree[1]/field[1]",
+        }]}}}
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {
+            "containerTree": [{"widgetList": [{"fieldCode": "tags", "fieldDescriptor": field}]}],
+        }}
+        self.assertFalse(service._projected_widget_facts(contract))
+        field["subview"]["readonlyColorTree"] = {
+            "colorLocator": "/form[1]/field[1]/tree[1]/field[1]", "colorField": "color",
+        }
+        self.assertFalse(service._projected_widget_facts(contract))
+        field["relationEntry"] = {"can_read": True}
+        self.assertEqual(sum(service._projected_widget_facts(contract).values()), 1)
+        field["fieldType"] = "one2many"
+        self.assertEqual(sum(service._projected_widget_facts(contract).values()), 1)
+
+    def test_kanban_activity_descriptor_without_collaboration_blocks_release(self):
+        source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
+            "arch": '<kanban><templates><field name="activity_ids" widget="kanban_activity"/></templates></kanban>',
+        })}
+        action = SimpleNamespace(id=5, res_model="test.native", views=[(11, "kanban")])
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        contract = {"layoutContract": {"containerTree": [{"widgetList": [{
+            "fieldCode": "activity_ids",
+            "componentConfig": {"nativeWidget": "kanban_activity", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "fallback",
+            }},
+            "fieldDescriptor": {"widgetType": "kanban_activity"},
+        }]}]}}
+        with patch.object(service, "_project_release_action_view", return_value=contract):
+            issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
+        self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_RUNTIME_MISSING"])
+
+    def test_legacy_snapshot_without_checkable_declared_scope_fails_closed(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with self.assertRaisesRegex(ValueError, "RELEASE_WIDGET_SCOPE_UNAVAILABLE"):
+            service.assert_release_native_widget_support(SimpleNamespace(meta_json={}, snapshot_json={}))
+
+    def test_rollback_rejects_policy_without_recoverable_targets_before_writing(self):
+        current = SimpleNamespace(write=Mock())
+        target = SimpleNamespace(
+            active=True, state="superseded", product_key="test.native",
+            exists=lambda: True, write=Mock(), id=8, meta_json={}, released_at=None,
+            snapshot_json={"policy": {"product_key": "test.native"}}, to_runtime_dict=lambda: {},
+        )
+        model = SimpleNamespace(search=lambda *args, **kwargs: current, browse=lambda rid: target)
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with patch.object(service, "_model", return_value=model):
+            with self.assertRaisesRegex(ValueError, "RELEASE_WIDGET_SCOPE_UNAVAILABLE"):
+                service.rollback_to_snapshot(product_key="test.native", target_snapshot_id=8)
+        current.write.assert_not_called()
+        target.write.assert_not_called()
+
+    def test_rollback_keeps_active_snapshot_when_target_widget_check_fails(self):
+        current = SimpleNamespace(write=Mock())
+        target = SimpleNamespace(
+            active=True, state="superseded", product_key="test.native",
+            exists=lambda: True, write=Mock(),
+        )
+        model = SimpleNamespace(search=lambda *args, **kwargs: current, browse=lambda rid: target)
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with patch.object(service, "_model", return_value=model), patch.object(
+            service, "assert_release_native_widget_support", side_effect=ValueError("RELEASE_PREFLIGHT_BLOCKED"),
+        ):
+            with self.assertRaisesRegex(ValueError, "RELEASE_PREFLIGHT_BLOCKED"):
+                service.rollback_to_snapshot(product_key="test.native", target_snapshot_id=8)
+        current.write.assert_not_called()
+        target.write.assert_not_called()
+
+    def test_recoverable_scene_page_needs_no_native_action(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        page = {"page_key": "test.scene", "scene_key": "test.scene", "route": "/s/test.scene",
+                "enabled": True, "release_state": "released"}
+        service.assert_release_native_widget_support(SimpleNamespace(
+            meta_json={"release_draft": {"pages": [page]}}, snapshot_json={},
+        ))
+
+    def test_autosave_widget_requires_editable_consumable_business_column(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        row = {"name": "tags", "field_type": "many2many", "widget": "autosave_many2many_tags",
+               "widget_source": "native_explicit", "native_locator": "/tree[1]/field[1]",
+               "fieldDescriptor": {"relationEntry": {"can_read": True}}}
+        tree = {"capabilities": {"inline_edit": True, "can_write": True},
+                "columns": [{"name": "tags"}], "column_occurrences": [row]}
+        subview = {"tree": tree, "policies": {"inline_edit": True}}
+        contract = {"layoutContract": {"containerTree": [{
+            "fieldCode": "lines", "fieldDescriptor": {"fieldType": "one2many", "subview": subview},
+        }]}}
+        self.assertTrue(service._projected_widget_facts(contract))
+        tree["columns"] = []
+        self.assertFalse(service._projected_widget_facts(contract))
+        tree["columns"] = [{"name": "tags"}]
+        row["fieldDescriptor"]["relationEntry"]["can_read"] = False
+        self.assertFalse(service._projected_widget_facts(contract))
+
+    def test_native_widget_preflight_resolves_xmlid_only_page(self):
+        action = SimpleNamespace(
+            _name="ir.actions.act_window", id=9, type="ir.actions.act_window",
+            res_model="test.native", exists=lambda: True,
+        )
+        menu = SimpleNamespace(_name="ir.ui.menu", id=7, action=action, exists=lambda: True)
+        records = {
+            "test.native_menu": menu,
+            "test.native_action": action,
+        }
+
+        class Source(dict):
+            def ref(self, xmlid, raise_if_not_found=True):
+                return records.get(xmlid, False)
+
+        source = Source()
+        source.context = {}
+        source.cr = SimpleNamespace(dbname="source")
+        source.registry = SimpleNamespace(models={"test.native"})
+        model = SimpleNamespace(sudo=lambda: model, browse=lambda rid: action)
+        source["ir.actions.actions"] = model
+        source["ir.actions.act_window"] = model
+        service = TARGET.EditionReleaseSnapshotService(source)
+        pages = [{"page_key": "native", "menu_xmlid": "test.native_menu", "action_xmlid": "test.native_action", "res_model": "test.native"}]
+        self.assertFalse(service._target_integrity_check(pages)["blocking"])
+        targets = service._widget_release_targets([], {"business_scene_composition": {
+            "scenarios": [{"active": True, "bindings": [{"menu_key": "test.native_menu"}]}],
+        }})
+        self.assertEqual([row["menu_xmlid"] for row in targets], ["test.native_menu"])
+        with patch.object(
+            service, "_native_action_widget_issues", return_value=[{"code": "SOURCE_ACTION_WIDGET_UNSUPPORTED"}],
+        ) as widgets:
+            check = service._source_target_check(pages, validate_widgets=True)
+            self.assertTrue(check["blocking"])
+            widgets.assert_called_once_with(source, action, pages[0])
+
+    def test_release_rechecks_widgets_for_frozen_effective_pages(self):
+        page = {"page_key": "test.native", "enabled": True, "release_state": "released",
+                "route": "/s/test.native", "scene_key": "test.native"}
+        retired = {"page_key": "retired.native", "enabled": True, "release_state": "retired"}
+        snapshot = SimpleNamespace(meta_json={"release_draft": {"pages": [page, retired]}})
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with patch.object(service, "_source_target_check", return_value={
+            "blocking": True,
+            "issues": [{"message": "test.native / form(12) / deadline: future_editor"}],
+        }) as check:
+            with self.assertRaisesRegex(ValueError, "RELEASE_PREFLIGHT_BLOCKED:.*future_editor"):
+                service.assert_release_native_widget_support(snapshot)
+            check.assert_called_once_with([page], validate_widgets=True)
+
     def test_legacy_snapshot_fingerprint_without_scene_composition_is_preserved(self):
         policy = {
             "product_key": "construction.standard",
@@ -361,13 +701,14 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         )
         menu_model = SimpleNamespace(
             sudo=lambda: menu_model,
-            browse=lambda menu_id: SimpleNamespace(
-                exists=lambda: menu if menu_id == 7 else [],
-            ),
+            browse=lambda menu_id: menu if menu_id == 7 else SimpleNamespace(exists=lambda: False),
         )
+
+        menu.exists = lambda: menu
 
         class Env:
             cr = SimpleNamespace(dbname="product_db")
+            context = {}
 
             def __getitem__(self, model_name):
                 if model_name == "ir.ui.menu":
@@ -375,7 +716,7 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
                 raise KeyError(model_name)
 
             def ref(self, *args, **kwargs):
-                return None
+                return menu
 
         service = TARGET.EditionReleaseSnapshotService(env=Env())
         model = SnapshotModel()

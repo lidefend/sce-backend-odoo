@@ -212,6 +212,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     const readContext = resolveContractFormReadContext(v2ContractStore.value);
     return dynamicRelationDomainFromDescriptor({
       descriptor,
+      context: { ...readContext, ...draftDefaults, ...descriptor?.context },
       resolveDependencyValue: (fieldName) => {
         const current = resolveDynamicDomainDependencyValue(fieldName);
         return current === undefined || current === null || current === '' || current === false
@@ -360,6 +361,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       }
       const listed = await listContractFormRecords({
         ...input, limit, search_term: search || undefined, silentErrors: true,
+        search_mode: search && descriptor?.widgetType === 'many2one_barcode' ? 'native_name' : undefined,
       });
       if (!ownsScope()) return [];
       if (!Array.isArray(listed?.records)) throw new Error('关系候选回执缺少记录列表');

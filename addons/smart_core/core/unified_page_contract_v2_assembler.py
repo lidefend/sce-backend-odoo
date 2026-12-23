@@ -1474,6 +1474,41 @@ def _page_composition_contract(contract: dict[str, Any], source: dict[str, Any])
     }
 
 
+def _native_relation_color_tree(subview: dict[str, Any]) -> dict[str, Any]:
+    """Project the supported read-only native relation name and color columns."""
+    if _dict(subview.get("policies")).get("inline_edit") is not False:
+        return {}
+    tree = _dict(subview.get("tree"))
+    rows = _list(tree.get("column_occurrences"))
+    if len(rows) != 2 or not all(isinstance(row, dict) for row in rows):
+        return {}
+    if any(
+        _dict(row.get("modifiers")).get(flag) or _dict(row.get("attributes")).get(flag) not in (None, "", False)
+        for row in rows for flag in ("invisible", "column_invisible")
+    ):
+        return {}
+    name = next((row for row in rows if row.get("name") == "display_name"
+                 and row.get("widget_source") != "native_explicit"), None)
+    color = next((row for row in rows if row.get("widget") == "color_picker"
+                  and row.get("widget_source") == "native_explicit"
+                  and row.get("field_type") == "integer"), None)
+    if not name or not color or name is color or not color.get("name") or not color.get("native_locator"):
+        return {}
+    schema = {_text(row.get("name")): row for row in _list(tree.get("columns_schema")) if isinstance(row, dict)}
+    def label(row):
+        return _text(_dict(row.get("attributes")).get("string") or schema.get(row["name"], {}).get("label"))
+    name_label, color_label = label(name), label(color)
+    if not name_label or not color_label:
+        return {}
+    return {
+        "colorField": color["name"],
+        "colorLocator": color["native_locator"],
+        "nameLabel": name_label,
+        "colorLabel": color_label,
+        "colorFirst": rows[0] is color,
+    }
+
+
 def _strict_field_descriptor(
     widget: dict[str, Any],
     *,
@@ -1512,6 +1547,8 @@ def _strict_field_descriptor(
             descriptor[key] = config[key]
         elif isinstance(legacy.get(key), bool):
             descriptor[key] = legacy[key]
+    if semantic_type == "unsupported_native_widget" or widget_type in {"activity_exception", "label_selection"}:
+        descriptor["readonly"] = True
     if field_type == "properties":
         # Odoo properties are a structured editor protocol. Until the shared
         # frontend declares one, keep the field out of the ordinary business
@@ -1577,6 +1614,15 @@ def _strict_field_descriptor(
             value = legacy.get(key)
         if isinstance(value, dict) and value:
             descriptor[key] = deepcopy(value)
+    subview = _dict(descriptor.get("subview"))
+    subview.pop("readonlyColorTree", None)
+    if field_type == "many2many" and _dict(descriptor.get("relationEntry")).get("can_read") is True:
+        native_color_tree = _native_relation_color_tree(subview)
+        if native_color_tree:
+            subview["readonlyColorTree"] = native_color_tree
+    if widget_type == "activity_exception":
+        # Odoo's native activity_exception declares this sibling dependency.
+        descriptor.setdefault("widgetOptions", {})["activityExceptionIconField"] = "activity_exception_icon"
     for key in ("filename", "surfaceRole", "help"):
         value = _text(config.get(key) or legacy.get(key))
         if value:
@@ -3804,7 +3850,11 @@ def _view_column_schema_by_name(ui: dict[str, Any], view_type: str) -> dict[str,
     for key in candidates:
         view = _dict(views.get(key))
         out: dict[str, dict[str, Any]] = {}
-        for row in _list(view.get("columnsSchema") or view.get("columns_schema")):
+        nested_view = _dict(view.get(key))
+        for row in _list(
+            view.get("columnsSchema") or view.get("columns_schema")
+            or nested_view.get("columnsSchema") or nested_view.get("columns_schema")
+        ):
             if not isinstance(row, dict):
                 continue
             name = _text(row.get("name") or row.get("field") or row.get("fieldCode"))
@@ -3812,6 +3862,20 @@ def _view_column_schema_by_name(ui: dict[str, Any], view_type: str) -> dict[str,
                 continue
             out[name] = dict(row)
             out[name].setdefault("name", name)
+        # Column policies may preserve the declared token but omit its source.
+        # The actual occurrence is authoritative only when the name selects
+        # one native column and its Widget agrees with the rendered column.
+        occurrences: dict[str, list[dict[str, Any]]] = {}
+        for row in _list(view.get("column_occurrences") or nested_view.get("column_occurrences")):
+            if isinstance(row, dict):
+                occurrences.setdefault(_text(row.get("name")), []).append(row)
+        for name, schema in out.items():
+            native_columns = occurrences.get(name, [])
+            if len(native_columns) == 1:
+                native_column = native_columns[0]
+                if (native_column.get("widget_source") == "native_explicit"
+                        and _text(native_column.get("widget")) == _text(schema.get("widget"))):
+                    schema["widget_source"] = "native_explicit"
         if out:
             return out
     return {}
@@ -4759,15 +4823,24 @@ def _decorate_button_display_labels(
         if _text(node.get("type") or node.get("kind")).lower() == "button":
             action = _dict(node.get("action"))
             badge = _dict(action.get("badge") or node.get("badge"))
-            count, resolved_label, source_field = _button_badge_count_source(badge, main_data, fields_by_name, root_nodes)
-            if _text(badge.get("field")) and not _text(badge.get("count_field")):
-                badge["count_field"] = _text(badge.get("field"))
-            if source_field:
-                badge["source_field"] = source_field
-            if count is not None:
-                display_label = f"{count}{resolved_label or _text(node.get('displayLabel') or action.get('displayLabel') or badge.get('label'))}"
-                node["displayLabel"] = display_label
-                action["displayLabel"] = display_label
+            if badge.get("kind") == "monetary":
+                metadata = _dict(fields_by_name.get(_text(badge.get("field"))))
+                currency_field = _text(metadata.get("currency_field") or metadata.get("currencyField"))
+                if (_text(metadata.get("type") or metadata.get("ttype")) == "monetary"
+                        and currency_field and currency_field in fields_by_name):
+                    badge["currency_field"] = currency_field
+                    badge["label"] = _text(badge.get("label") or metadata.get("string") or metadata.get("label"))
+                    badge["digits"] = _list(metadata.get("digits"))
+            else:
+                count, resolved_label, source_field = _button_badge_count_source(badge, main_data, fields_by_name, root_nodes)
+                if _text(badge.get("field")) and not _text(badge.get("count_field")):
+                    badge["count_field"] = _text(badge.get("field"))
+                if source_field:
+                    badge["source_field"] = source_field
+                if count is not None:
+                    display_label = f"{count}{resolved_label or _text(node.get('displayLabel') or action.get('displayLabel') or badge.get('label'))}"
+                    node["displayLabel"] = display_label
+                    action["displayLabel"] = display_label
             action["badge"] = badge
             if action:
                 node["action"] = action

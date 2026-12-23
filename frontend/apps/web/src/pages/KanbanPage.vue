@@ -55,9 +55,8 @@
           :record-count="lane.records.length"
           :show-header="workflowBoard"
         >
+          <div v-for="(row, index) in lane.records" :key="String(row.id ?? index)">
             <CollectionKanbanRecordCard
-              v-for="(row, index) in lane.records"
-              :key="String(row.id ?? index)"
               :record-key="String(row.id ?? index)"
               :title="rowTitle(row)"
               :tone="rowTone(row)"
@@ -68,8 +67,29 @@
               :disabled="recordOpenAvailable === false"
               @open="handleCard(row)"
             />
+            <ScButton
+              v-if="activityColumn && collaboration && Number(row.id) > 0"
+              variant="ghost"
+              size="small"
+              @click="openActivities(row)"
+            >
+              <ScIcon name="calendar" :size="16" />
+              {{ activityLabel(row) }}
+            </ScButton>
+          </div>
         </CollectionKanbanLane>
       </section>
+
+      <KanbanRecordActivities
+        v-if="activeActivityRecord"
+        :key="activeActivityRecord.id"
+        :record-id="activeActivityRecord.id"
+        :record-title="activeActivityRecord.title"
+        :model="recordModel || ''"
+        :collaboration="collaboration"
+        @close="closeActivities"
+        @changed="activitiesChanged = true"
+      />
 
       <CollectionPaginationFooter
         :mode="showPagination ? 'paged' : 'count'"
@@ -87,7 +107,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import ScButton from '../components/design-system/ScButton.vue';
+import ScIcon from '../components/design-system/ScIcon.vue';
+import KanbanRecordActivities from './contractForm/KanbanRecordActivities.vue';
 import { requireDeclaredNumber } from '../app/contract/contractGap';
 import { resolveCollectionPageOffset } from '../app/presentation/collectionPaginationPresentation';
 import StatusPanel from '../components/StatusPanel.vue';
@@ -122,7 +145,11 @@ const props = defineProps<{
   statusField?: string;
   fieldLabels?: Record<string, string>;
   fieldSelections?: Record<string, Array<{ value: string; label: string }>>;
-  columnOptions?: CollectionKanbanFieldOption[];
+  columnOptions?: Array<CollectionKanbanFieldOption & {
+    activityPreviewFields?: { summary?: string; state?: string; exception?: string };
+  }>;
+  collaboration?: unknown;
+  recordModel?: string;
   titleField: string;
   onReload: () => void;
   onCardClick: (row: Record<string, unknown>) => void;
@@ -138,6 +165,30 @@ const props = defineProps<{
   presentationSemantic?: 'card' | 'workflow_board' | string;
   groupField?: string;
 }>();
+const activityColumn = computed(() => props.columnOptions?.find((column) => column.widget === 'kanban_activity'));
+const activeActivityRecord = ref<{ id: number; title: string } | null>(null);
+const activitiesChanged = ref(false);
+
+function openActivities(row: Record<string, unknown>) {
+  activeActivityRecord.value = { id: Number(row.id), title: rowTitle(row) };
+  activitiesChanged.value = false;
+}
+
+function closeActivities() {
+  activeActivityRecord.value = null;
+  if (activitiesChanged.value) props.onReload();
+  activitiesChanged.value = false;
+}
+
+function activityLabel(row: Record<string, unknown>) {
+  const fields = activityColumn.value?.activityPreviewFields;
+  const summary = fields?.summary ? row[fields.summary] : null;
+  const severity = fields?.exception ? row[fields.exception] : null;
+  const state = fields?.state ? row[fields.state] : null;
+  const prefix = severity === 'danger' ? '异常待办' : severity === 'warning' ? '告警待办' : state === 'overdue' ? '逾期待办' : '待办';
+  return typeof summary === 'string' && summary ? `${prefix} · ${summary}` : prefix;
+}
+
 const timeZone = useRuntimeTimeZone();
 const errorCopy = computed(() =>
   resolveErrorCopy(
@@ -170,11 +221,16 @@ function normalizedFieldName(raw: unknown): string {
 }
 const normalizedFields = computed(() => props.fields.map(normalizedFieldName).filter(Boolean));
 const technicalFields = new Set(['id', 'create_uid', 'create_date', 'write_uid', 'write_date', '__last_update']);
-const businessMetaField = (field: string) => field && field !== props.titleField && !technicalFields.has(field);
+const businessMetaField = (field: string) => field && field !== props.titleField
+  && field !== activityColumn.value?.name && !technicalFields.has(field);
 const fallbackMetaFields = computed(() => normalizedFields.value.filter(businessMetaField));
 const statusMetaFields = computed(() => {
-  const preferred = (props.statusFields || []).map(normalizedFieldName).filter(businessMetaField);
-  if (preferred.length) return preferred.slice(0, 2);
+  const nativeLabels = (props.columnOptions || [])
+    .filter((column) => column.widget === 'label_selection')
+    .map((column) => column.name);
+  const preferred = [...new Set([...nativeLabels, ...(props.statusFields || []).map(normalizedFieldName)])]
+    .filter(businessMetaField);
+  if (preferred.length) return preferred.slice(0, Math.max(2, nativeLabels.length));
   const declared = normalizedFieldName(props.statusField);
   return declared && businessMetaField(declared) ? [declared] : [];
 });
@@ -248,7 +304,13 @@ function rowTitle(row: Record<string, unknown>): string {
 }
 
 function cardFacts(row: Record<string, unknown>, fields: string[]): CollectionKanbanFact[] {
-  return fields.map((field) => ({ key: field, label: fieldLabel(field), value: semanticCell(field, row[field], row).text }));
+  return fields.map((field) => {
+    const option = props.columnOptions?.find((column) => column.name === field);
+    const avatar = Boolean(row[field]) && (
+      option?.widget === 'many2one_avatar_employee' || option?.widget === 'many2one_avatar_user'
+    );
+    return { key: field, label: fieldLabel(field), value: semanticCell(field, row[field], row).text, avatar };
+  });
 }
 
 function cardStatuses(row: Record<string, unknown>): CollectionKanbanStatus[] {

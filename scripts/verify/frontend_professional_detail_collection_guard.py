@@ -260,7 +260,9 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("detail collection adapter omits backend inline-edit authority")
     if "return policies.inline_edit === true;" not in relation_utils:
         failures.append("detail collection inline-edit authority does not fail closed")
-    if cell_editor.count("!adapter.one2manyCanInlineEdit(fieldName)") != 4:
+    if (cell_editor.count("!adapter.one2manyCanInlineEdit(fieldName)") != 6
+            or cell_editor.count(':disabled="!canEditRelation"') != 4
+            or "&& props.adapter.one2manyCanInlineEdit(props.fieldName) && !props.adapter.busy" not in cell_editor):
         failures.append("detail collection inputs do not consistently consume inline-edit authority")
     if "queryOne2manyColumnOptions" not in relation_types or "column.relationReadable !== true" not in renderer:
         failures.append("detail collection relation columns do not consume authoritative relation access")
@@ -320,7 +322,9 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     ):
         if marker not in cell_editor:
             failures.append(f"detail collection cell feedback association missing {marker}")
-    if cell_editor.count(':id="controlId"') != 4 or cell_editor.count(':described-by="describedBy"') != 4:
+    if (cell_editor.count(':id="controlId"') != 7
+            or cell_editor.count(':control-id="controlId"') != 1
+            or cell_editor.count(':described-by="describedBy"') != 8):
         failures.append("detail collection controls do not consistently receive unique identity and active feedback references")
     if (renderer.count(':control-id="one2manyCellControlId(') != 2
             or ':control-id="one2manyCellControlId(field.name, row._key, column.name)"' not in renderer

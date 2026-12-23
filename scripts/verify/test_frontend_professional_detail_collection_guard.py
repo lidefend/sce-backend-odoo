@@ -332,8 +332,8 @@ class ProfessionalDetailCollectionGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordActionPresentation.ts"):
                 return value.replace(
-                    "addOne2manyRow(fieldName);",
-                    "Promise.resolve(dependencies.ensureRelationFieldDescriptors?.(fieldName)).then(() => addOne2manyRow(fieldName));",
+                    "addOne2manyRow(fieldName, createControlKey);",
+                    "Promise.resolve(dependencies.ensureRelationFieldDescriptors?.(fieldName)).then(() => addOne2manyRow(fieldName, createControlKey));",
                     1,
                 )
             return value

@@ -1021,7 +1021,9 @@ const {
   parentValues: (fieldName) => bindNativeRowParentContext(
     resolveContractV2ModifierValues(v2ContractStore.value, formData), (effectiveFieldDescriptor(fieldName) as Record<string, unknown> | undefined)?.context,
   ),
-  loadDefaults: (fieldName, requestIsCurrent) => loadOne2manyCreateDefaults(fieldName, one2manyParentDraftRequest(), requestIsCurrent),
+  loadDefaults: (fieldName, requestIsCurrent, createControlKey) => loadOne2manyCreateDefaults(
+    fieldName, one2manyParentDraftRequest(), requestIsCurrent, createControlKey,
+  ),
   loadRowChange: (fieldName, row, requestIsCurrent) => loadOne2manyRowChange(fieldName, row, one2manyParentDraftRequest(), requestIsCurrent),
   markDirty: (fieldName) => dirtyFieldSet.add(fieldName),
   captureRequest: captureRelationRequest,
@@ -2135,6 +2137,8 @@ const {
   one2manyColumnDisplayValue: one2manyColumnDisplayValueForUser, one2manyColumnInputValue, one2manyColumnInputType, one2manyColumns,
   one2manyCreateLabel, one2manyRemovalLabels, one2manyRowErrors, one2manyCellError, one2manyColumnQueryScope, queryOne2manyColumnOptions, one2manyRowHints,
   relationRuntimeGeneration: () => relationRuntimeGeneration.value,
+  captureRelationRequest,
+  saveNativeTags: () => saveRecord(undefined, { navigateAfterCreate: false }),
   ensureRelationFieldDescriptors,
   one2manyRowLabel, one2manyRowStateLabel, one2manySummary, isOne2manyHydrating,
   openNativeAttachment, deleteNativeAttachment: confirmAndDeleteNativeAttachment, deleteNativeMessage: confirmAndDeleteNativeMessage, openNativeChatterAction, replyNativeChatter, openRelationCreateForm,

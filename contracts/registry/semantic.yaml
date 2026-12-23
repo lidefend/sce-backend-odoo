@@ -31,6 +31,9 @@ native_widgets:
   display: {status: ready}
   binary: {status: ready}
   many2many_tags: {status: ready}
+  autosave_many2many_tags:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   selection: {status: ready}
   many2one: {status: ready}
   many2many: {status: ready}
@@ -47,6 +50,9 @@ native_widgets:
   percentpie: {status: ready}
   statusbar: {status: ready}
   badge: {status: ready}
+  label_selection:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   image:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
@@ -62,7 +68,18 @@ native_widgets:
   daterange: {status: ready}
   analytic_distribution: {status: ready}
   many2many_binary: {status: ready}
+  color_picker: {status: ready}
+  many2one_barcode:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
+  open_move_widget:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   many2one_avatar_user: {status: ready}
+  many2one_avatar_employee: {status: ready}
+  activity_exception:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   statusbar_duration:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
@@ -81,6 +98,7 @@ native_widgets:
   subtasks_one2many:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  section_and_note_text: {status: ready}
   section_and_note_one2many:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
@@ -94,6 +112,9 @@ native_widgets:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
   account_type_selection:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
+  kanban_activity:
     status: fallback
     reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   list_activity:
@@ -159,12 +180,12 @@ derivation:
     - semantic: duration
       when: {widgets: [float_time]}
     - semantic: status
-      when: {widgets: [statusbar, badge]}
+      when: {widgets: [statusbar, badge, activity_exception, label_selection]}
     - semantic: choice
       when: {widgets: [account_type_selection]}
       reason: account_type_selection 只表达选择项，由平台远程选择组件承接，不执行 Odoo 嵌入 widget。
     - semantic: activity_collection
-      when: {widgets: [list_activity]}
+      when: {widgets: [list_activity, kanban_activity]}
       reason: list_activity 表达活动集合，由平台活动集合语义组件承接，不执行 Odoo 嵌入 widget。
     - semantic: boolean
       when: {field_types: [boolean]}

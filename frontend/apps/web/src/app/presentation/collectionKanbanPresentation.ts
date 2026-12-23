@@ -11,6 +11,7 @@ export type CollectionKanbanFieldOption = {
   dataType?: string;
   componentKey?: string;
   widget?: string;
+  nativeLabelClasses?: Record<string, unknown>;
   cellRole?: string;
   selection?: Array<{ value: string; label: string }>;
   digits?: [number, number];
@@ -37,7 +38,7 @@ export function presentCollectionKanbanCell(input: {
 }) {
   const option = (input.columnOptions || []).find((candidate) => candidate.name === input.field);
   const currencyField = String(option?.currencyField || '').trim();
-  return presentDeclaredBusinessValue({
+  const presentation = presentDeclaredBusinessValue({
     field: {
       name: input.field,
       type: option?.type,
@@ -56,10 +57,15 @@ export function presentCollectionKanbanCell(input: {
       ? resolveCurrencyDisplayLabel(input.row?.[currencyField])
       : '',
     emptyText: FIELD_VALUE_EMPTY_TEXT,
-    status: (input.statusFields || []).includes(input.field),
+    status: option?.widget === 'label_selection' || (input.statusFields || []).includes(input.field),
     timeZone: input.timeZone,
     temporalProfile: 'compact',
   });
+  if (option?.widget !== 'label_selection' || presentation.kind !== 'status') return presentation;
+  const declared = option.nativeLabelClasses?.[String(input.value)];
+  const tone: typeof presentation.tone = declared === 'success' || declared === 'warning' || declared === 'danger' || declared === 'info'
+    ? declared : declared === 'default' || declared === 'secondary' ? 'neutral' : 'info';
+  return { ...presentation, tone, badgeSemantic: tone === 'neutral' ? 'default' as const : tone };
 }
 
 export function presentCollectionKanbanTitle(input: {

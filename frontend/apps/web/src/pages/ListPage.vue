@@ -370,6 +370,7 @@ import {
 import type { CollectionBatchAction as SelectionAction } from '../app/presentation/collectionActionSettlement';
 
 type ColumnOption = {
+  activityExceptionIconField?: string;
   name: string;
   label: string;
   optional?: string;
@@ -862,6 +863,19 @@ function favoriteTitle(field: string) {
 
 function collectionRowCellProps(row: Record<string, unknown>, field: string) {
   const value = columnValue(row, field);
+  const option = columnOption(field);
+  const iconField = option?.activityExceptionIconField;
+  if (iconField) {
+    const severity = value === 'danger' || value === 'warning' ? value : '';
+    const text = option.selection?.find((item) => item.value === severity)?.label || '';
+    return {
+      kind: 'activity-exception' as const,
+      text,
+      tone: severity,
+      label: columnLabel(field),
+      activityIcon: String(row[iconField] || ''),
+    };
+  }
   const relationItems = relationDisplayItems(row, field);
   const presentation = semanticCell(field, value, relationItems, row);
   const links = attachmentLinks(field, value);

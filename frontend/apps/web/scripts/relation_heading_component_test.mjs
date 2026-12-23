@@ -10,7 +10,7 @@ registerTS(() => require('typescript'));
 const root = process.cwd();
 const source = `${root}/frontend/apps/web/src`;
 const harness = `
-import { createSSRApp, h } from 'vue';
+import { createSSRApp, h, computed } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import Section from '${source}/components/template/FormSection.vue';
 import Tree from '${source}/components/template/NativeFormTreeRenderer.vue';
@@ -43,6 +43,7 @@ export async function render({label, hidden=false, state='empty', readonly=true,
   fieldSchemasForNodes:nodes=>nodes.filter(n=>n.type==='field').map(()=>activeField),isNodeVisible:()=>true,
   relationAdapter:industry&&noAdapter?undefined:adapter,preferReadonlyFacts:true};
  const app=createSSRApp({render:()=>outer?h(Tree,treeProps):h(Section,props)});
+ app.provide('native-action-entry-page-heading', computed(() => ''));
  const warnings=[];app.config.warnHandler=message=>warnings.push(message);
  const html=await renderToString(app);
  return {html,warnings};

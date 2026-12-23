@@ -43,7 +43,7 @@
         "many2many",
         "binary",
         "json",
-    "properties",
+        "properties",
         "many2one_reference",
         "reference"
       ]
@@ -68,6 +68,7 @@
         "display",
         "binary",
         "many2many_tags",
+        "autosave_many2many_tags",
         "selection",
         "many2one",
         "many2many",
@@ -93,17 +94,21 @@
         "daterange",
         "analytic_distribution",
         "many2many_binary",
+        "color_picker",
+        "many2one_barcode",
+        "open_move_widget",
         "many2one_avatar_user",
-    "statusbar_duration",
-    "priority_switch",
-    "priority",
-    "project_task_state_selection",
-    "project",
-    "name_with_subtask_count",
-    "remaining_days",
-    "many2many_avatar_user",
-    "subtasks_one2many",
-    "section_and_note_one2many",
+        "statusbar_duration",
+        "priority_switch",
+        "priority",
+        "project_task_state_selection",
+        "project",
+        "name_with_subtask_count",
+        "remaining_days",
+        "many2many_avatar_user",
+        "subtasks_one2many",
+        "section_and_note_text",
+        "section_and_note_one2many",
         "list_activity",
         "res_partner_many2one",
         "field_partner_autocomplete",
@@ -111,7 +116,11 @@
         "tier_validation",
         "account-tax-totals-field",
         "payment",
-        "statinfo"
+        "statinfo",
+        "many2one_avatar_employee",
+        "kanban_activity",
+        "label_selection",
+        "activity_exception"
       ]
     },
     "semanticType": {
@@ -770,7 +779,10 @@
         ],
         "properties": {
           "semanticType": {
-            "const": "money"
+            "enum": [
+              "money",
+              "unsupported_native_widget"
+            ]
           },
           "unit": false,
           "temporal": false,
@@ -1183,6 +1195,28 @@
       "then": {
         "required": [
           "referenceModelField"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "semanticType": {
+            "const": "unsupported_native_widget"
+          }
+        },
+        "required": [
+          "semanticType"
+        ]
+      },
+      "then": {
+        "properties": {
+          "readonly": {
+            "const": true
+          }
+        },
+        "required": [
+          "readonly"
         ]
       }
     }

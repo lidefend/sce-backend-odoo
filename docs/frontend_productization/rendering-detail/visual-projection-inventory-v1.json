@@ -1558,7 +1558,7 @@
     },
     {
       "category": "collection",
-      "digest": "e82f30b09c3f01bc8346fff8a507792a242a337a0b143da13e732217e69e5399",
+      "digest": "d186e6f2e482fcf1bc5390778ff328cbb1fcf88e27440f4803e2ebe093298ef5",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionKanbanRecordCard.vue",
       "referenceNativeStyleSelectors": [],
@@ -1600,7 +1600,7 @@
     },
     {
       "category": "collection",
-      "digest": "06f7f6ccf5019437fe105d0b8c49e6009e963f8f8da130639551fb4301947638",
+      "digest": "af91714b93daa7b7cfa8cb34bb76653f77ae0bf29068bd9bc2081a5f248a8f20",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionRowCell.vue",
       "referenceNativeStyleSelectors": [],
@@ -1977,7 +1977,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "c9fbdfa2ec1c0984949745ed6a4bec36d4e6767b9cf042aa0d07b4c757279ab9",
+      "digest": "f0f613f838620b3bfbc13505ee6cb959cb11afde691c07bfad00b48a90913678",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalBaseFieldControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -2036,13 +2036,15 @@
     },
     {
       "category": "form-fields",
-      "digest": "bb04b1360ab36b32ad7ccf42680ea7f81e40073c740c497bdc681c957cb81aeb",
+      "digest": "3dbaf78e7b2e8858eb980f73d61ff6cf0d258ccf583e0e8d5ceabce9eb50b9a4",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalManyToManySelect.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": false,
       "referenceScComponents": [],
-      "scComponents": []
+      "scComponents": [
+        "ScTable"
+      ]
     },
     {
       "category": "relations-x2many",
@@ -2163,6 +2165,18 @@
       ]
     },
     {
+      "category": "other",
+      "digest": "5f1c121623702f260d1f0973c8dad70b22b0d0bed8acb6e372c1d777559e5c50",
+      "nativeStyleSelectors": [],
+      "path": "components/template/NativeColorPicker.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton"
+      ]
+    },
+    {
       "category": "form-fields",
       "digest": "44c8316a99b46e737535ff8e67eafc982710d261bd537c44b8b279bbcdb5be29",
       "nativeStyleSelectors": [],
@@ -2223,7 +2237,7 @@
     },
     {
       "category": "other",
-      "digest": "194c47d164cfb63714c11e62b448b5e4bb9cb0b4777b3b990d51b38cda7bba74",
+      "digest": "ff03faf552c0bb6f41ad3c6d192739f046a7ac986323a6a8432f2eeb913a8506",
       "nativeStyleSelectors": [],
       "path": "components/template/One2ManyCellEditor.vue",
       "referenceNativeStyleSelectors": [],
@@ -2248,7 +2262,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "f5000a64bc96a4553d1fcae4ac099ef8a86abdc965efc77a23138475178f2892",
+      "digest": "c35c4ecd2d2784986c8542c10ccdeb331fe012c413a1daed44119721ebebfbf8",
       "nativeStyleSelectors": [],
       "path": "components/template/X2ManyRelationRenderer.vue",
       "referenceNativeStyleSelectors": [
@@ -2422,17 +2436,20 @@
     },
     {
       "category": "collection",
-      "digest": "82922a59678854f54a55566963af7243873d9c8317ddebd2962a9ea52efbfa12",
+      "digest": "69b8614408911351207cbc5533f4742a567b8460c496ba47a3cbfeafeee12488",
       "nativeStyleSelectors": [],
       "path": "pages/KanbanPage.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": true,
       "referenceScComponents": [],
-      "scComponents": []
+      "scComponents": [
+        "ScButton",
+        "ScIcon"
+      ]
     },
     {
       "category": "collection",
-      "digest": "f37e490b75964caae56bdbe89be27f468372c28685677108a113eaba627ba8ff",
+      "digest": "d4826a97f9f375d5acad68c81cab8a53eb06641476a24259ebfbcded2c35cb6d",
       "nativeStyleSelectors": [],
       "path": "pages/ListPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2645,6 +2662,20 @@
       "scComponents": [
         "ScButton",
         "ScIcon"
+      ]
+    },
+    {
+      "category": "form-fields",
+      "digest": "fbb99fe8815089928da43b19c318b2c5293d2b0e64b809e03444d2d8de83e247",
+      "nativeStyleSelectors": [],
+      "path": "pages/contractForm/KanbanRecordActivities.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScDialog",
+        "ScInlineState"
       ]
     },
     {
@@ -2869,7 +2900,7 @@
     },
     {
       "category": "collection",
-      "digest": "f54a37cadaa6ee1f82691071353aa13d1f5d96a9b31494741fa2de8e7bc250f5",
+      "digest": "0117340ec5c519194d5fca538144b3fbedc55f2ad6b5eb72da69ab984484a510",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3460,7 +3491,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "be66a43373b46dc44daf3310faf40305fd5027270d8d43774d54a5cd7647141c",
+  "currentInputDigest": "c6195b1178808c3b7685f8119c056bcfe5ed4b0d10e220c767def598cd306d78",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3710,9 +3741,9 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 239,
+    "changedSourceCount": 241,
     "consumerPrimitiveVisualChromeCount": 0,
-    "currentSourceCount": 250,
+    "currentSourceCount": 252,
     "invalidFormalVisualEvidenceBindingCount": 0,
     "projectedAdapterCount": 18,
     "referenceSourceCount": 132,

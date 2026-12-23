@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { nativeRelationColorTree } from '../src/app/presentation/nativeRelationColorTree';
+import { relationReadFields, relationOptionFromRow } from '../src/pages/contractForm/relationDescriptor';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 
 const runtimeContract = {
@@ -185,6 +187,7 @@ const unsupported = decodeContractV2Snapshot(snapshot(widget({
     fieldType: 'char',
     widgetType: 'input',
     semanticType: 'unsupported_native_widget',
+    readonly: true,
   },
 })));
 assert.equal(
@@ -192,7 +195,48 @@ assert.equal(
   'unsupported',
 );
 
+const unsupportedDate = {
+  semanticType: 'unsupported_native_widget',
+  fieldDescriptor: {
+    schemaVersion: '1.0.0',
+    fieldCode: 'amount',
+    label: 'Deadline',
+    fieldType: 'date',
+    widgetType: 'date',
+    semanticType: 'unsupported_native_widget',
+    readonly: true,
+    temporal: { kind: 'date', timezoneAuthority: 'not_applicable' },
+  },
+};
+const decodedUnsupportedDate = decodeContractV2Snapshot(snapshot(widget({
+  ...unsupportedDate,
+  componentConfig: {
+    ...unsupported.layoutContract.containerTree[0].widgetList[0].componentConfig,
+    fieldType: 'date',
+    widgetProvenance: {
+      ...unsupported.layoutContract.containerTree[0].widgetList[0].componentConfig.widgetProvenance,
+      resolvedWidgetType: 'date',
+    },
+  },
+})));
+assert.equal(decodedUnsupportedDate.layoutContract.containerTree[0].widgetList[0].fieldDescriptor?.readonly, true);
+
 for (const invalid of [
+  widget({
+    componentConfig: {
+      fieldType: 'char',
+      nativeWidget: 'future_editor',
+      widgetProvenance: {
+        nativeWidget: 'future_editor',
+        widgetSource: 'native_explicit',
+        declaredWidget: 'future_editor',
+        derivedWidgetType: '',
+        resolvedWidgetType: 'input',
+        resolutionStatus: 'ready',
+        reasonCode: '',
+      },
+    },
+  }),
   widget({
     componentConfig: {
       nativeWidget: 'future_editor',
@@ -227,6 +271,7 @@ for (const invalid of [
       fieldType: 'char',
       widgetType: 'input',
       semanticType: 'unsupported_native_widget',
+      readonly: true,
     },
   }),
   widget({
@@ -247,3 +292,20 @@ for (const invalid of [
 }
 
 console.log('native widget provenance decoder: passed');
+
+
+const colorRelationDescriptor = {
+  name: 'tags',
+  relationEntry: { can_read: true, display_field: 'name' },
+  subview: {
+    readonlyColorTree: {
+      colorField: 'color', colorLocator: '/form[1]/field[1]/tree[1]/field[2]',
+      nameLabel: '名称', colorLabel: '颜色', colorFirst: false,
+    },
+  },
+};
+assert.equal(nativeRelationColorTree(colorRelationDescriptor)?.colorField, 'color');
+assert.equal(nativeRelationColorTree({ ...colorRelationDescriptor, relationEntry: { can_read: false } }), null);
+assert.ok(relationReadFields(colorRelationDescriptor).includes('color'));
+assert.deepEqual(relationOptionFromRow({ id: 7, name: '子标签', display_name: '父标签 / 子标签', color: 0 },
+  colorRelationDescriptor), { id: 7, label: '父标签 / 子标签', color: 0 });

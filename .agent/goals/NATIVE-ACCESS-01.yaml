@@ -1,0 +1,20 @@
+schema_version: 1
+goal:
+  id: NATIVE-ACCESS-01
+  title: Complete native widget delivery and publication validation
+  status: active
+  formal_product_layer: P0
+  layer_target: Native view contract projection, consumption and release preflight
+  module: [smart_core, web]
+  standard_vs_user_specific: platform_standard
+  objective: Deliver authorized native views including their widget behavior.
+  why_here: Odoo owns view declarations. P0 owns their contract delivery and frontend consumption.
+  why_not_elsewhere: [A module-specific view or handler would duplicate native facts.]
+  blast_radius:
+    product_behavior: Native action view widgets and preflight for effective published targets.
+  acceptance:
+    - Decode and exercise native equipment list, form and kanban.
+    - Report unsupported editors before publication.
+  exclusions: [Record version changes, industry model changes, Maintenance-specific product code]
+  rollback: Revert the independent platform change.
+  run: .agent/runs/NATIVE-ACCESS-01/run.json

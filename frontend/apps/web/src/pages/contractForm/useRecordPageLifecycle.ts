@@ -673,6 +673,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     // independently while the form renders.
     const pending = [hydrateVisibleOne2manyRows()];
     if (renderProfile.value !== 'readonly') pending.push(hydrateSelectedRelationOptions());
+    else pending.push(hydrateSelectedRelationOptions({ readonlyColorOnly: true }));
     await Promise.allSettled(pending);
   }
 

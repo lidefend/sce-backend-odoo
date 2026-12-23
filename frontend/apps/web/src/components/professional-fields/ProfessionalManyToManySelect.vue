@@ -6,8 +6,21 @@
     :data-readonly="field.readonly || undefined"
     :data-busy="adapter.busy || undefined"
   >
-    <!-- 只读态：标签展示 -->
-    <div v-if="field.readonly" class="m2m-readonly">
+    <ScTable
+      v-if="nativeColorTree"
+      :data="nativeColorRows"
+      :columns="nativeColorColumns"
+      row-key="id"
+      size="small"
+      appearance="relation-detail"
+      :label="field.label"
+    >
+      <template #color="{ row }">
+        <NativeColorPicker v-if="typeof row.color === 'number'" :value="row.color" :label="nativeColorTree.colorLabel" readonly />
+        <span v-else>—</span>
+      </template>
+    </ScTable>
+    <div v-else-if="field.readonly" class="m2m-readonly">
       <span
         v-for="option in selectedOptions"
         :key="`m2m-ro-${field.name}-${option.id}`"
@@ -22,7 +35,7 @@
 
     <!-- 编辑态：TDesign Select 多选 -->
     <TDesignSelect
-      v-else
+      v-if="!field.readonly"
       data-focus-ring-owner="component"
       :model-value="selectedIds"
       :options="selectOptions"
@@ -54,6 +67,9 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
+import ScTable from '../design-system/ScTable.vue';
+import NativeColorPicker from '../template/NativeColorPicker.vue';
 import { TDesignSelect } from '../design-system/tdesignPrimitiveBridge';
 import type { FormSectionFieldSchema } from '../template/formSection.types';
 import type { RelationFieldAdapter } from '../template/relationField.types';
@@ -77,12 +93,23 @@ const props = defineProps<{
   adapter: RelationFieldAdapter;
 }>();
 
+const nativeColorTree = computed(() => nativeRelationColorTree(props.field.descriptor));
+const nativeColorColumns = computed(() => {
+  const projection = nativeColorTree.value;
+  if (!projection) return [];
+  const name = { colKey: 'label', title: projection.nameLabel };
+  const color = { colKey: 'color', title: projection.colorLabel };
+  return projection.colorFirst ? [color, name] : [name, color];
+});
+
 const selectedIds = computed(() => props.adapter.relationIds(props.field.name).map(String));
 let popupOpen = false;
 
 const selectedOptions = computed<RelationOption[]>(() =>
   props.adapter.selectedRelationOptions(props.field.name) || [],
 );
+const nativeColorRows = computed(() => selectedOptions.value.map(({ id, label, color }) => ({ id, label, color })));
+
 
 const candidateOptions = computed<RelationOption[]>(() =>
   props.adapter.relationOptionsForField(props.field.name, props.field.key) || [],

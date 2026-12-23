@@ -30,6 +30,7 @@ export async function listRecords(params: {
   offset?: number;
   order?: string;
   search_term?: string;
+  search_mode?: ApiDataListRequest['search_mode'];
   context?: Record<string, unknown>;
   fieldSemantics?: Array<Record<string, unknown>>;
   columnLabels?: Record<string, string>;
@@ -59,6 +60,7 @@ export async function listRecords(params: {
     offset: params.offset ?? 0,
     order: params.order ?? '',
     search_term: params.search_term,
+    search_mode: params.search_mode,
     context: params.context ?? {},
     context_raw: params.context_raw ?? '',
     ...(params.relation_context ? { relation_context: params.relation_context } : {}),
