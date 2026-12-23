@@ -359,17 +359,22 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
         return;
       }
       const watchValues = () => JSON.stringify([...watchedFields].map(name => {
-        const value = row.values[name];
+        const value = selectedRow()?.values[name];
         return columns.find(candidate => candidate.name === name)?.ttype === 'many2one' && Array.isArray(value)
           ? value[0] : value;
       }));
       const before = watchValues();
       const previous = row.values[column.name];
+      const rowId = row.id;
       const ownsRequest = dependencies.captureRelationRequest(`autosave-tags:${fieldName}:${rowKey}:${column.name}`);
       autosaveTagsPending.value = true;
       void runOne2manyTagAutosave({
         update: () => setOne2manyRowField(fieldName, rowKey, column, value),
-        ownsDraft: () => ownsRequest() && selectedRow() === row,
+        ownsDraft: () => {
+          // Native onchange replaces the row object while preserving its identity.
+          const current = selectedRow();
+          return ownsRequest() && Boolean(current && current.id === rowId);
+        },
         needsSave: () => tagChange || before !== watchValues(),
         save: dependencies.saveNativeTags,
         restore: () => setOne2manyRowField(fieldName, rowKey, column, previous),
