@@ -2840,7 +2840,12 @@ class TestScenarioDirectInitialization(
                     "fields": ["login"],
                     "domain": [("id", "in", [ordinary.id, reviewer.id])],
                     "domain_raw": repr([("login", "=", ordinary.login)]),
-                    "filter_context_raw": "{'lang': user.lang}",
+                    "filter_context": [
+                        "{'active_test': True, 'lang': user.lang}",
+                        "{}",
+                        {"active_test": True},
+                        "{'active_test': not user.active}",
+                    ],
                 })
                 self.assertEqual([row["id"] for row in records["records"]], ordinary.ids)
                 self.assertTrue(meta["context_raw_applied"])

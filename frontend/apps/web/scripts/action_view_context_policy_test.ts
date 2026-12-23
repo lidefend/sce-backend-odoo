@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+import { useActionViewRequestContextRuntime } from '../src/app/action_runtime/useActionViewRequestContextRuntime';
 import { useActionViewLoadRequestRuntime } from '../src/app/action_runtime/useActionViewLoadRequestRuntime';
 import {
   resolveLoadContextStateApply,
@@ -49,7 +50,35 @@ const noFields = () => [] as string[];
 const contract = (params: Record<string, unknown>) =>
   ({ primaryDataSource: { params }, widgetsByFieldCode: new Map() } as Parameters<typeof executeLoadDataRequest>[0]['contract']);
 
-async function captureCollectionRequest(params: Record<string, unknown>, filterRaw: string) {
+const filterChip = (key: string, context: Record<string, unknown>, contextRaw: string) =>
+  ({ key, context, contextRaw, domain: [], domainRaw: '' });
+
+function buildRequestContext(
+  preset = filterChip('preset', {}, ''),
+  saved = filterChip('saved', {}, ''),
+  group?: { field: string; context: Record<string, unknown>; contextRaw: string },
+) {
+  return useActionViewRequestContextRuntime({
+    routeDomainRaw: () => '',
+    routeContext: () => ({ route_marker: true }),
+    menuId: ref(null),
+    activeField: ref(''),
+    filterValue: ref('all'),
+    contractFilterChips: ref([preset]),
+    activeContractFilterKey: ref(preset.key),
+    contractSavedFilterChips: ref([saved]),
+    activeSavedFilterKey: ref(saved.key),
+    activeCustomFilterDomain: ref([]),
+    activeGroupSummaryDomain: ref([]),
+    contractGroupByChips: ref(group ? [group] : []),
+    activeGroupByField: ref(group?.field ?? ''),
+  });
+}
+
+async function captureCollectionRequest(
+  params: Record<string, unknown>,
+  contextRuntime = buildRequestContext(),
+) {
   let payload: Record<string, unknown> | undefined;
   await executeLoadDataRequest({
     contract: contract(params),
@@ -68,8 +97,8 @@ async function captureCollectionRequest(params: Record<string, unknown>, filterR
     routeContextRaw,
     resolveEffectiveFilterDomainRaw: () => filterDomainRaw,
     resolveEffectiveFilterDomain: () => [['role_id', '=', 2]],
-    resolveEffectiveRequestContext: () => ({ filter_marker: true }),
-    resolveEffectiveRequestContextRaw: () => filterRaw,
+    resolveRouteRequestContext: contextRuntime.resolveRouteRequestContext,
+    resolveFilterContextLayers: contextRuntime.resolveFilterContextLayers,
     mergeSceneDomain: (base, extra) => [...(base ?? []), ...(extra ?? [])],
     mergeActiveFilterDomain: (base) => base ?? [],
     mergeContext: (base, extra) => ({ ...base, ...extra }),
@@ -116,17 +145,48 @@ async function captureCollectionRequest(params: Record<string, unknown>, filterR
 }
 
 const structuredContext = { default_user_id: 15 };
-const dynamicRequest = await captureCollectionRequest({ context: structuredContext, context_raw: sourceContextRaw }, filterContextRaw);
-assert.deepEqual(dynamicRequest.context, { default_user_id: 15, filter_marker: true });
+const activePreset = filterChip('preset', { preset_only: 7, winner: 'preset' }, "{'active_test': False}");
+const emptyFavorite = filterChip('saved', {}, '{}');
+const combinedRequest = await captureCollectionRequest(
+  { context: structuredContext, context_raw: sourceContextRaw },
+  buildRequestContext(activePreset, emptyFavorite),
+);
+assert.deepEqual(combinedRequest.filter_context, [
+  { preset_only: 7, winner: 'preset' },
+  "{'active_test': False}",
+]);
+
+const savedFavorite = filterChip('saved', { saved_only: 8, winner: 'saved' }, "{'saved_uid': uid}");
+const group = { field: 'role_id', context: { grouping_only: 9 }, contextRaw: "{'winner': 'group', 'group_uid': uid}" };
+const dynamicRequest = await captureCollectionRequest(
+  { context: structuredContext, context_raw: sourceContextRaw },
+  buildRequestContext(activePreset, savedFavorite, group),
+);
+assert.deepEqual(dynamicRequest.context, { default_user_id: 15, route_marker: true });
 assert.equal(dynamicRequest.context_raw, sourceContextRaw);
-assert.equal(dynamicRequest.filter_context_raw, filterContextRaw);
+assert.deepEqual(dynamicRequest.filter_context, [
+  { preset_only: 7, winner: 'preset' },
+  "{'active_test': False}",
+  { saved_only: 8, winner: 'saved' },
+  "{'saved_uid': uid}",
+  { grouping_only: 9, group_by: 'role_id' },
+  "{'winner': 'group', 'group_uid': uid}",
+]);
 assert.deepEqual(dynamicRequest.domain, [['user_id', '=', 15], ['role_id', '=', 2]]);
 assert.equal(dynamicRequest.domain_raw, filterDomainRaw);
 
-const deduplicatedRequest = await captureCollectionRequest({ context: structuredContext, context_raw: '' }, '');
-assert.deepEqual(deduplicatedRequest.context, { default_user_id: 15, filter_marker: true });
+const deduplicatedRequest = await captureCollectionRequest({ context: structuredContext, context_raw: '' });
+assert.deepEqual(deduplicatedRequest.context, { default_user_id: 15, route_marker: true });
 assert.equal(deduplicatedRequest.context_raw, undefined);
-assert.equal(deduplicatedRequest.filter_context_raw, undefined);
-assert.equal((await captureCollectionRequest({ context_raw: '' }, filterContextRaw)).context_raw, filterContextRaw);
+assert.equal(deduplicatedRequest.filter_context, undefined);
+const filterOnly = await captureCollectionRequest(
+  { context_raw: '' },
+  buildRequestContext(filterChip('preset', {}, filterContextRaw)),
+);
+assert.equal(filterOnly.context_raw, undefined);
+assert.deepEqual(filterOnly.filter_context, [filterContextRaw]);
+const fallbackRequest = await captureCollectionRequest({}, buildRequestContext(activePreset, savedFavorite));
+assert.equal(fallbackRequest.context_raw, routeContextRaw);
+assert.ok(Array.isArray(fallbackRequest.filter_context));
 
 console.log('action_view_context_policy_test PASS');

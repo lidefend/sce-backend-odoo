@@ -40,6 +40,19 @@ test('records the actual structured collection scope and rejects unresolved cont
   assert.deepEqual(saved, scope);
   assert.equal(collectionFieldReadScope({ ...payload, context_raw: "{'allowed_company_ids': context.get('company_ids')}" }), null);
   assert.equal(collectionFieldReadScope({ ...payload, context: [] }), null);
+  assert.deepEqual(collectionFieldReadScope({
+    model: 'example.record',
+    context: { origin: 'route', route_only: true },
+    filter_context: [{ origin: 'preset' }, { origin: 'saved', saved_only: true }],
+  }), {
+    model: 'example.record',
+    context: { origin: 'saved', route_only: true, saved_only: true },
+  });
+  assert.equal(collectionFieldReadScope({
+    model: 'example.record',
+    context: { route_only: true },
+    filter_context: ["{'active_test': user.active}"],
+  }), null);
 });
 
 const visible = { id: 7, [field]: false };

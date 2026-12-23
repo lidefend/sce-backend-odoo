@@ -854,6 +854,7 @@ import {
 import {
   mergeSceneDomain,
   readTotalFromListResult,
+  resolveListContextPayload,
   resolveRequestedFields,
   uniqueFields,
 } from '../app/runtime/actionViewRequestRuntime';
@@ -2207,12 +2208,12 @@ const {
   resolveEffectiveFilterDomain,
   resolveEffectiveFilterDomainRaw,
   resolveEffectiveRequestContext,
-  resolveEffectiveRequestContextRaw,
+  resolveRouteRequestContext,
+  resolveFilterContextLayers,
   mergeContext,
   mergeActiveFilterDomain,
 } = useActionViewRequestContextRuntime({
   routeDomainRaw: () => String(routeQueryMap.value.domain_raw || '').trim(),
-  routeContextRaw: () => String(routeQueryMap.value.context_raw || '').trim(),
   routeContext: () => ({
     ...buildBusinessEntryRequestContext(routeQueryMap.value),
     ...resolveActionCollectionScopeContext(),
@@ -2690,13 +2691,15 @@ const {
   routeQueryMap,
   resolvedModelRef,
   modelRef: model,
-  actionMetaContext: () => {
-    const context = actionMeta.value?.context;
-    return context && typeof context === 'object' ? context as Record<string, unknown> : {};
-  },
-  resolveEffectiveRequestContext,
-  resolveEffectiveRequestContextRaw,
-  mergeContext,
+  resolveListContext: () => resolveListContextPayload(
+    actionContract.value?.primaryDataSource?.params,
+    mergeContext(
+      actionMeta.value?.context && typeof actionMeta.value.context === 'object' ? actionMeta.value.context : {},
+      resolveRouteRequestContext(),
+    ),
+    String(routeQueryMap.value.context_raw || '').trim(),
+    resolveFilterContextLayers(),
+  ),
   syncRouteListState,
   syncRoutePatch,
   isPageActive: () => isComponentActive.value && !routeContextNavigationPending.value && isCurrentContextEpoch(latestLoadContextEpoch),
@@ -3242,8 +3245,8 @@ const {
     actionId: actionId.value,
     resolveEffectiveFilterDomainRaw,
     resolveEffectiveFilterDomain,
-    resolveEffectiveRequestContext,
-    resolveEffectiveRequestContextRaw,
+    resolveRouteRequestContext,
+    resolveFilterContextLayers,
     mergeSceneDomain,
     mergeActiveFilterDomain,
     mergeContext,
