@@ -138,7 +138,7 @@ import { activateWorkflowReasonTrigger } from './workflowReasonTrigger';
 export type RecordHeaderAction = { key: string; label: string; enabled: boolean; reason?: string };
 
 const props = defineProps<{
-  title: string; subtitle: string; hideTitle: boolean; showHud: boolean; model: string; recordIdDisplay: string;
+  title: string; subtitle: string; preferPageTitle?: boolean; hideTitle: boolean; showHud: boolean; model: string; recordIdDisplay: string;
   actionId: number | null; contractMetaLine: string; intakeMode: boolean; intakeRequiredSummary: string;
   intakeMissingSummary: string; statusbar: NativeStatusbarVm; busy: boolean; busyKind: BusyKind; showReturn: boolean;
   mode: 'create' | 'edit' | 'readonly'; modeLabel: string; dirty: boolean; changedFieldCount: number;
@@ -175,8 +175,8 @@ const headerDirtyState = computed(() => props.busyKind === 'save' ? 'saving' : p
  * 同一条记录名称不再同时出现在标题与副标题两处。
  */
 const businessIdentity = computed(() => (props.subtitle || '').trim());
-const identityTitle = computed(() => businessIdentity.value || props.title);
-const identitySubtitle = computed(() => '');
+const identityTitle = computed(() => props.preferPageTitle ? props.title : businessIdentity.value || props.title);
+const identitySubtitle = computed(() => props.preferPageTitle ? businessIdentity.value : '');
 
 const builtInPrimaryClaimed = computed(() => props.showPrimaryFormAction);
 const presentedDirectActions = computed(() => builtInPrimaryClaimed.value

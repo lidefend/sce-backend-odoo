@@ -223,7 +223,7 @@
       "literal": "chatter.post",
       "path": "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
       "lines": [
-        198
+        215
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -263,7 +263,7 @@
       "path": "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
       "lines": [
         130,
-        643
+        653
       ],
       "occurrences": 2,
       "classification": "contract-derived",

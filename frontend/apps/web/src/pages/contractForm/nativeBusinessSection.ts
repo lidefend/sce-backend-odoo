@@ -151,3 +151,32 @@ export function collectNativeBusinessSections<T extends NativeBusinessSectionNod
   nodes.forEach((node) => visit(node));
   return matches;
 }
+
+export function nativeActionEntryHelp(node: NativeBusinessSectionNode): string {
+  const isActionEntry = /(?:^|\s)sc-action-entry(?:\s|$)/.test(text(node.attributes?.class));
+  return isActionEntry ? text(node.attributes?.help) : '';
+}
+
+export function nativeActionEntrySectionTitle(
+  title: string,
+  pageHeading: string | undefined,
+  entries: readonly NativeBusinessSectionNode[],
+  collapsible: boolean,
+): string {
+  return !collapsible && title === pageHeading && entries.length > 0 && entries.every(nativeActionEntryHelp)
+    ? ''
+    : title;
+}
+
+export function nativeActionEntryHeading<T extends NativeBusinessSectionNode & {
+  children: readonly T[];
+  fields?: readonly unknown[];
+}>(nodes: readonly T[]): string {
+  const hasFields = (node: T): boolean => node.visible !== false
+    && (nodeKind(node) === 'field' || Boolean(node.fields?.length) || node.children.some(hasFields));
+  if (nodes.some(hasFields)) return '';
+  const sections = collectNativeBusinessSections(nodes, { childrenOf: node => node.children });
+  const actionSections = sections.filter(({ node }) => node.children.length > 0
+    && node.children.every(child => nodeKind(child) === 'button' && nativeActionEntryHelp(child)));
+  return actionSections.length === 1 ? actionSections[0].identity.label : '';
+}

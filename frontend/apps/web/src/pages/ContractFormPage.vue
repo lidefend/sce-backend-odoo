@@ -37,7 +37,7 @@
     <ScInlineState v-else-if="recordId && primarySubmitAction && route.query.create_recovery === 'submit'" state="error" label="单据已保存，提交未完成。请在当前单据核对后重试。" />
     <ContractFormProductHeader
       v-if="!initialFormLoading && !recordMissing && !renderErrorMessage && status !== 'error'"
-      :title="pageDisplayTitle" :subtitle="pageDisplaySubtitle" :hide-title="!isConfigurationPreview && suppressPageHeaderTitle" :show-hud="showHud"
+      :title="pageDisplayTitle" :subtitle="pageDisplaySubtitle" :prefer-page-title="Boolean(actionEntryHeading)" :hide-title="!isConfigurationPreview && suppressPageHeaderTitle" :show-hud="showHud"
       :model="model" :record-id-display="recordIdDisplay" :action-id="actionId" :contract-meta-line="contractMetaLine"
       :intake-mode="isIntakeCreateMode" :intake-required-summary="intakeRequiredSummary" :intake-missing-summary="intakeMissingSummary" :statusbar="nativeStatusbar"
       :status-interactive="!isConfigurationPreview && nativeStatusbar.visible && !nativeStatusbar.readonly"
@@ -665,7 +665,8 @@ import {
   type IntakeAutosaveIdentity,
 } from './contractForm/intakeAutosave';
 import { createStandardFormCompositionRuntime } from './contractForm/standardFormCompositionRuntime';
-import { describeRecordActionDenials } from '../app/presentation/recordActionDenialPresentation';
+import { nativeActionEntryHeading } from './contractForm/nativeBusinessSection';
+import { describeFormRecordActionDenials } from '../app/presentation/recordActionDenialPresentation';
 import { resolveRecordDeleteDecision } from '../app/presentation/recordDeleteAction';
 import { createStandardDetailCompositionRuntime } from './contractForm/standardDetailCompositionRuntime';
 import { resolveStandardPageTypeFromStore, type StandardPageTypeDecision } from '../app/presentation/standardPageType';
@@ -1550,7 +1551,8 @@ const standardDetailComposition = createStandardDetailCompositionRuntime(() => c
  * keep the reason the contract published; an undeclared page stays denied.
  */
 const recordActionStates = computed(() => resolveContractV2RecordActionStates(v2ContractStore.value));
-const recordActionDenialMessages = computed(() => describeRecordActionDenials(recordActionStates.value));
+const recordActionDenialMessages = computed(() =>
+  describeFormRecordActionDenials(v2ContractStore.value, recordActionStates.value));
 
 const submissionReadinessNotice = computed(() => readSubmissionReadinessNotice(contract.value));
 const formAccessBlocked = computed(() => resolveContractV2PageAccessVerdict(v2ContractStore.value).blocked);
@@ -1690,9 +1692,16 @@ const one2manyValidation = computed(() => collectOne2manyDraftValidation());
 const currentActionMeta = computed(() => findActionMetaByMenu(session.menuTree, menuId.value, actionId.value || undefined));
 const currentRouteAuthority = computed(() => findRouteAuthority(session.routeAuthority, { actionId: actionId.value, menuId: menuId.value, query: route.query as Record<string, unknown>,
   companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null, selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null }));
-const pageIdentityInput = computed(() => buildContractFormPageIdentity({ action: currentActionMeta.value, authoritativeActionName: currentRouteAuthority.value?.action_name, breadcrumbs: resolveRoutePageIdentity(route, session.menuTree, session.pageContracts).breadcrumbs,
+const actionEntryHeading = computed(() => nativeActionEntryHeading(canonicalFormRenderState.value.model?.zones.primary || []));
+provide('native-action-entry-page-heading', actionEntryHeading);
+const pageIdentityInput = computed(() => {
+  const identity = buildContractFormPageIdentity({ action: currentActionMeta.value, authoritativeActionName: currentRouteAuthority.value?.action_name, breadcrumbs: resolveRoutePageIdentity(route, session.menuTree, session.pageContracts).breadcrumbs,
   contract: contract.value, formData, recordData: resolveContractV2MainData(v2ContractStore.value), isCreate: !recordId.value, isEdit: ['model-form', 'page'].includes(String(route.name || '')), menuName: currentMenuTitle.value, modelName: model.value,
-  recordMissing: recordMissing.value, renderError: Boolean(renderErrorMessage.value), status: status.value }));
+  recordMissing: recordMissing.value, renderError: Boolean(renderErrorMessage.value), status: status.value });
+  return actionEntryHeading.value
+    ? { ...identity, kind: 'page' as const, actionName: actionEntryHeading.value, subtitle: identity.recordDisplayName || identity.subtitle }
+    : identity;
+});
 function publishActivityPageTitle(title: string) {
   const activityTitle = recordId.value ? title : resolveBusinessActivityTitle({
     authorityName: currentRouteAuthority.value?.action_name,
@@ -1709,7 +1718,7 @@ const pageIdentity = usePublishedPageIdentity(pageIdentityInput, { routeKey: () 
   onTitle: publishActivityPageTitle,
   immediate: true,
 });
-const canonicalShellTitle = computed(() => canonicalFormRenderState.value.model?.shell.title || '');
+const canonicalShellTitle = computed(() => actionEntryHeading.value || canonicalFormRenderState.value.model?.shell.title || '');
 const pageDisplayTitle = computed(() => canonicalShellTitle.value || pageIdentity.value.title);
 const pageDisplaySubtitle = computed(() => {
   const recordTitle = pageIdentity.value.title;

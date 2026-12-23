@@ -16,6 +16,39 @@
   font-weight: 700;
 }
 
+.native-chatter-heading :deep(.native-chatter-toggle) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 0;
+  text-align: start;
+}
+
+.native-chatter-heading :deep(.native-chatter-toggle .sc-btn__content) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+}
+
+.native-chatter-count {
+  margin-inline-start: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sc-app-muted-bg);
+  color: var(--sc-app-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.native-chatter-content {
+  display: grid;
+  gap: var(--sc-product-panel-gap);
+  min-inline-size: 0;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

@@ -1,6 +1,7 @@
 <template>
   <TDesignMenu
     class="sc-navigation-menu"
+    :class="{ 'sc-navigation-menu--collapsed': collapsed }"
     data-semantic-component="MenuTree"
     data-semantic-driver="tdesign-menu"
     :data-state="nodes.length ? 'ready' : 'empty'"
@@ -107,6 +108,28 @@ watchEffect(() => {
   max-height: none !important;
   border-right: 0;
   background: transparent;
+}
+
+.sc-navigation-menu:not(.sc-navigation-menu--collapsed) :deep([data-navigation-node='canonical'].t-menu__item),
+.sc-navigation-menu:not(.sc-navigation-menu--collapsed) :deep([data-navigation-node='canonical'] > .t-menu__item) {
+  min-block-size: 36px;
+  block-size: auto;
+  padding-block: 6px;
+  padding-inline-start: var(--sc-navigation-node-indent);
+  padding-inline-end: 8px;
+}
+
+.sc-navigation-menu:not(.sc-navigation-menu--collapsed) :deep(.t-menu__icon) {
+  margin-inline-end: 6px;
+}
+
+.sc-navigation-menu:not(.sc-navigation-menu--collapsed) :deep(.t-menu__content) {
+  min-inline-size: 0;
+}
+
+.sc-navigation-menu:not(.sc-navigation-menu--collapsed) :deep(.navigation-node__label) {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 </style>

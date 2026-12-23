@@ -100,6 +100,26 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         self.assertNotIn("sc_delivery_scope", _field_text(action, "context"))
         self.assertIn("group_sc_cap_business_config_admin", _field_text(action, "groups_id"))
 
+    def test_enterprise_settings_label_agrees_with_loaded_scenario_seed(self):
+        views = _root("views/support/enterprise_initialization_views.xml")
+        action = _record(views, "action_sc_enterprise_initialization")
+        menu = views.find(".//menuitem[@id='menu_sc_enterprise_initialization']")
+        seed = _root("data/product_scenario_seed.xml")
+        payload = seed.find(".//function[@name='import_scenario_product_surface']/value")
+        [scenario] = [
+            row for row in ast.literal_eval(payload.get("eval"))["scenarios"]
+            if row["key"] == "config.enterprise_initialization"
+        ]
+        title = _field_text(action, "name")
+        self.assertEqual(title, "企业设置")
+        self.assertEqual(menu.get("name"), title)
+        self.assertEqual(scenario["name"], title)
+        surface = json.loads(
+            (CORE_DIR / "data/scenario_product_surface.json").read_text(encoding="utf-8")
+        )
+        [configuration] = [row for row in surface["scenarios"] if row["key"] == scenario["key"]]
+        self.assertEqual(configuration["name"], scenario["name"])
+
     def test_initialization_excludes_business_people_and_role_assignment_entries(self):
         initialization = _root('views/support/enterprise_initialization_views.xml')
         view = _arch(_record(

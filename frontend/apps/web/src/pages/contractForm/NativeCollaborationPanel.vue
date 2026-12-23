@@ -9,145 +9,162 @@
     :data-user-search-readiness="userSearchEnabled ? 'ready' : 'fail_closed'"
   >
     <header class="native-chatter-heading" data-collaboration-section-heading>
-      <h3>{{ title }}</h3>
-    </header>
-    <ScInlineState v-if="unavailableMessage" class="native-chatter-empty" state="empty" :label="unavailableMessage" />
-    <div v-else-if="!readonly" class="chips">
-      <ScButton
-        v-for="action in actions"
-        :key="`chatter-${action.key}`"
-        size="small"
-        :disabled="busy || posting || !action.enabled"
-        :title="action.hint"
-        @click="$emit('open-action', action)"
-      >
-        {{ action.label }}
-      </ScButton>
-    </div>
-    <ProfessionalCollaborationComposer
-      v-if="!readonly && !unavailableMessage && activeMode"
-      :activity="activeIsActivity"
-      :posting="posting"
-      :users-loading="usersLoading"
-      :user-search-enabled="userSearchEnabled"
-      :notification-recipients-enabled="notificationRecipientsEnabled"
-      :activity-assignee-enabled="activityAssigneeEnabled"
-      :attachment-upload-enabled="attachmentUploadEnabled"
-      :message-attachment-upload-label="messageAttachmentUploadLabel"
-      :message-attachment-accepted-types="messageAttachmentAcceptedTypes"
-      :message-attachments="messageAttachmentFiles"
-      :draft="chatterDraft"
-      :reply-target="replyTarget"
-      :placeholder="activePlaceholder"
-      :submit-label="activeSubmitLabel"
-      :posting-label="activePostingLabel"
-      :submit-disabled="submitDisabled"
-      :collaboration-user-query="collaborationUserQuery"
-      :selected-mention-users="selectedMentionUsers"
-      :collaboration-user-choices="collaborationUserChoices"
-      :activity-assignee-options="activityAssigneeOptions"
-      :activity-assignee-id="activityAssigneeId"
-      :activity-assignee-label="activityAssigneeLabel"
-      :activity-summary="activitySummary"
-      :activity-deadline="activityDeadline"
-      :activity-note="activityNote"
-      :activity-summary-label="activitySummaryLabel"
-      :activity-deadline-label="activityDeadlineLabel"
-      :activity-note-label="activityNoteLabel"
-      :activity-summary-placeholder="activitySummaryPlaceholder"
-      :activity-note-placeholder="activityNotePlaceholder"
-      @update:draft="$emit('update:chatterDraft', $event)"
-      @update:collaboration-user-query="$emit('update:collaborationUserQuery', $event)"
-      @load-users="$emit('load-users', $event)"
-      @select-mention-user="$emit('select-mention-user', $event)"
-      @remove-mention-user="$emit('remove-mention-user', $event)"
-      @select-message-attachment="$emit('select-message-attachment', $event)"
-      @remove-message-attachment="$emit('remove-message-attachment', $event)"
-      @select-activity-assignee="$emit('select-activity-assignee', $event)"
-      @update:activity-summary="$emit('update:activitySummary', $event)"
-      @update:activity-deadline="$emit('update:activityDeadline', $event)"
-      @update:activity-note="$emit('update:activityNote', $event)"
-      @submit="$emit('send-chatter')"
-      @cancel="$emit('close-composer')"
-    />
-    <ScInlineState v-if="chatterError" class="validation-error native-chatter-message" state="error" :label="chatterError" />
-    <ProfessionalFollowerManager
-      :enabled="followerEnabled"
-      :label="followerLabel"
-      :items="followers"
-      :count="followerCount"
-      :loading="followersLoading"
-      :error="followerError"
-      :can-follow="canFollow"
-      :can-unfollow="canUnfollow"
-      :follow-label="followLabel"
-      :unfollow-label="unfollowLabel"
-      @update="$emit('update-follower', $event)"
-    />
-    <ScTabs
-      v-if="scopeViews.length && !unavailableMessage"
-      class="native-collaboration-scope-tabs"
-      data-professional-collaboration-views
-      :model-value="activeTimelineScope || ''"
-      :items="scopeTabItems"
-      size="small"
-      :lazy="false"
-      :destroy-on-hide="false"
-      @update:model-value="selectScope"
-    >
-      <template #panel="{ item }">
-        <section
-          v-if="scopeViews.some((view) => view.scope === item.value)"
-          class="native-collaboration-scope-view"
-          data-professional-collaboration-view
-          :data-collaboration-scope="item.value"
-          :data-collaboration-scope-count="scopeCount(item.value)"
+      <h3>
+        <ScButton
+          type="button"
+          variant="ghost"
+          appearance="structured-content"
+          class="native-chatter-toggle"
+          :aria-expanded="expanded"
+          :aria-controls="contentId"
+          @click="expanded = !expanded"
         >
-          <ProfessionalAttachmentManager
-            v-if="item.value === 'attachments'"
-            :editable="!readonly"
-            :enabled="attachmentUploadEnabled"
-            :uploading="attachmentUploading"
-            :upload-label="attachmentUploadLabel"
-            :uploading-label="attachmentUploadingLabel"
-            :error="attachmentError"
-            :pending="pendingAttachments"
-            :accepted-types="attachmentAcceptedTypes"
-            @selected="$emit('attachment-selected', $event)"
-            @remove="$emit('remove-pending-attachment', $event)"
-          />
-          <ProfessionalAuditTimeline
-            v-if="item.value === 'audit'"
-            :events="auditEvents"
-            declared
-            summary="操作记录"
-          />
-          <ProfessionalCollaborationTimeline
-            v-if="item.value !== 'audit'"
-            :scope="item.value"
-            :empty-label="scopeEmptyLabel(item.value)"
-            :entries="visibleTimeline"
-            :activity-updating-ids="activityUpdatingIds"
-            :attachment-deleting-ids="attachmentDeletingIds"
-            :message-deleting-ids="messageDeletingIds"
-            :attachment-view-label="attachmentViewLabel"
-            :timeline-has-more="timelineHasMore"
-            :timeline-loading="timelineLoading"
-            @update-activity="forwardActivityUpdate"
-            @open-attachment="$emit('open-attachment', $event)"
-            @delete-attachment="$emit('delete-attachment', $event)"
-            @delete-message="$emit('delete-message', $event)"
-            @reply="$emit('reply', $event)"
-            @load-more="$emit('load-more-timeline')"
-          />
-        </section>
-      </template>
-    </ScTabs>
+          <ScIcon :name="expanded ? 'chevron-down' : 'chevron-right'" :size="16" />
+          <span>{{ title }}</span>
+          <span v-if="activityCount !== undefined" class="native-chatter-count">动态 {{ activityCount }}</span>
+        </ScButton>
+      </h3>
+    </header>
+    <div v-show="expanded" :id="contentId" class="native-chatter-content">
+      <ScInlineState v-if="unavailableMessage" class="native-chatter-empty" state="empty" :label="unavailableMessage" />
+      <div v-else-if="!readonly" class="chips">
+        <ScButton
+          v-for="action in actions"
+          :key="`chatter-${action.key}`"
+          size="small"
+          :disabled="busy || posting || !action.enabled"
+          :title="action.hint"
+          @click="$emit('open-action', action)"
+        >
+          {{ action.label }}
+        </ScButton>
+      </div>
+      <ProfessionalCollaborationComposer
+        v-if="!readonly && !unavailableMessage && activeMode"
+        :activity="activeIsActivity"
+        :posting="posting"
+        :users-loading="usersLoading"
+        :user-search-enabled="userSearchEnabled"
+        :notification-recipients-enabled="notificationRecipientsEnabled"
+        :activity-assignee-enabled="activityAssigneeEnabled"
+        :attachment-upload-enabled="attachmentUploadEnabled"
+        :message-attachment-upload-label="messageAttachmentUploadLabel"
+        :message-attachment-accepted-types="messageAttachmentAcceptedTypes"
+        :message-attachments="messageAttachmentFiles"
+        :draft="chatterDraft"
+        :reply-target="replyTarget"
+        :placeholder="activePlaceholder"
+        :submit-label="activeSubmitLabel"
+        :posting-label="activePostingLabel"
+        :submit-disabled="submitDisabled"
+        :collaboration-user-query="collaborationUserQuery"
+        :selected-mention-users="selectedMentionUsers"
+        :collaboration-user-choices="collaborationUserChoices"
+        :activity-assignee-options="activityAssigneeOptions"
+        :activity-assignee-id="activityAssigneeId"
+        :activity-assignee-label="activityAssigneeLabel"
+        :activity-summary="activitySummary"
+        :activity-deadline="activityDeadline"
+        :activity-note="activityNote"
+        :activity-summary-label="activitySummaryLabel"
+        :activity-deadline-label="activityDeadlineLabel"
+        :activity-note-label="activityNoteLabel"
+        :activity-summary-placeholder="activitySummaryPlaceholder"
+        :activity-note-placeholder="activityNotePlaceholder"
+        @update:draft="$emit('update:chatterDraft', $event)"
+        @update:collaboration-user-query="$emit('update:collaborationUserQuery', $event)"
+        @load-users="$emit('load-users', $event)"
+        @select-mention-user="$emit('select-mention-user', $event)"
+        @remove-mention-user="$emit('remove-mention-user', $event)"
+        @select-message-attachment="$emit('select-message-attachment', $event)"
+        @remove-message-attachment="$emit('remove-message-attachment', $event)"
+        @select-activity-assignee="$emit('select-activity-assignee', $event)"
+        @update:activity-summary="$emit('update:activitySummary', $event)"
+        @update:activity-deadline="$emit('update:activityDeadline', $event)"
+        @update:activity-note="$emit('update:activityNote', $event)"
+        @submit="$emit('send-chatter')"
+        @cancel="$emit('close-composer')"
+      />
+      <ScInlineState v-if="chatterError" class="validation-error native-chatter-message" state="error" :label="chatterError" />
+      <ProfessionalFollowerManager
+        :enabled="followerEnabled"
+        :label="followerLabel"
+        :items="followers"
+        :count="followerCount"
+        :loading="followersLoading"
+        :error="followerError"
+        :can-follow="canFollow"
+        :can-unfollow="canUnfollow"
+        :follow-label="followLabel"
+        :unfollow-label="unfollowLabel"
+        @update="$emit('update-follower', $event)"
+      />
+      <ScTabs
+        v-if="scopeViews.length && !unavailableMessage"
+        class="native-collaboration-scope-tabs"
+        data-professional-collaboration-views
+        :model-value="activeTimelineScope || ''"
+        :items="scopeTabItems"
+        size="small"
+        :lazy="false"
+        :destroy-on-hide="false"
+        @update:model-value="selectScope"
+      >
+        <template #panel="{ item }">
+          <section
+            v-if="scopeViews.some((view) => view.scope === item.value)"
+            class="native-collaboration-scope-view"
+            data-professional-collaboration-view
+            :data-collaboration-scope="item.value"
+            :data-collaboration-scope-count="scopeCount(item.value)"
+          >
+            <ProfessionalAttachmentManager
+              v-if="item.value === 'attachments'"
+              :editable="!readonly"
+              :enabled="attachmentUploadEnabled"
+              :uploading="attachmentUploading"
+              :upload-label="attachmentUploadLabel"
+              :uploading-label="attachmentUploadingLabel"
+              :error="attachmentError"
+              :pending="pendingAttachments"
+              :accepted-types="attachmentAcceptedTypes"
+              @selected="$emit('attachment-selected', $event)"
+              @remove="$emit('remove-pending-attachment', $event)"
+            />
+            <ProfessionalAuditTimeline
+              v-if="item.value === 'audit'"
+              :events="auditEvents"
+              declared
+              summary="操作记录"
+            />
+            <ProfessionalCollaborationTimeline
+              v-if="item.value !== 'audit'"
+              :scope="item.value"
+              :empty-label="scopeEmptyLabel(item.value)"
+              :entries="visibleTimeline"
+              :activity-updating-ids="activityUpdatingIds"
+              :attachment-deleting-ids="attachmentDeletingIds"
+              :message-deleting-ids="messageDeletingIds"
+              :attachment-view-label="attachmentViewLabel"
+              :timeline-has-more="timelineHasMore"
+              :timeline-loading="timelineLoading"
+              @update-activity="forwardActivityUpdate"
+              @open-attachment="$emit('open-attachment', $event)"
+              @delete-attachment="$emit('delete-attachment', $event)"
+              @delete-message="$emit('delete-message', $event)"
+              @reply="$emit('reply', $event)"
+              @load-more="$emit('load-more-timeline')"
+            />
+          </section>
+        </template>
+      </ScTabs>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, useId } from 'vue';
+import ScIcon from '../../components/design-system/ScIcon.vue';
 import type { ChatterTimelineEntry, CollaborationFollower, CollaborationUserOption } from '../../api/chatter';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
@@ -270,6 +287,11 @@ export type NativeCollaborationPanelListeners = {
 };
 
 const props = defineProps<NativeCollaborationPanelProps>();
+const expanded = ref(false);
+const contentId = useId();
+const activityCount = computed(() => props.timelineScopes.includes('activity')
+  ? props.timelineScopeCounts?.activity
+  : undefined);
 const visibleTimeline = computed(() => visibleCollaborationTimeline(props.timeline));
 const auditEvents = computed(() => resolveProfessionalAuditEvents(props.timeline));
 const scopeViews = computed(() => collaborationTimelineScopeViews({
