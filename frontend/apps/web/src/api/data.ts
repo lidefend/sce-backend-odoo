@@ -90,6 +90,7 @@ export async function listRecordsRaw(params: {
   search_term?: string;
   context?: Record<string, unknown>;
   context_raw?: string;
+  filter_context_raw?: string;
 }) {
   const payload: ApiDataListRequest = {
     op: 'list',
@@ -112,6 +113,7 @@ export async function listRecordsRaw(params: {
     search_term: params.search_term,
     context: params.context ?? {},
     context_raw: params.context_raw ?? '',
+    filter_context_raw: params.filter_context_raw,
   };
   return intentRequestRaw<ApiDataListResult>({
     intent: 'api.data',

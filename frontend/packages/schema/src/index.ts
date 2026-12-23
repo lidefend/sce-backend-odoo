@@ -590,6 +590,7 @@ export interface ApiDataListRequest {
   order?: string;
   context?: Record<string, unknown>;
   context_raw?: string;
+  filter_context_raw?: string;
   relation_context?: NativeRelationContextReference;
   relation_search?: {
     source: NativeRelationContextReference & { entry: Record<string, unknown> | null };

@@ -4873,18 +4873,23 @@ def _metadata_projection_source_authority(*, runtime_carrier: str, source_key: s
     }
 
 
-def _context_literal_is_projected(raw: str, context: dict[str, Any]) -> bool:
+def _context_literal(raw: str) -> dict[str, Any] | None:
     try:
         try:
             parsed = ast.literal_eval(raw)
         except (ValueError, SyntaxError):
             parsed = json.loads(raw)
-        if not isinstance(parsed, dict) or any(
-            not isinstance(key, str) or key not in context for key in parsed
-        ):
+        return parsed if isinstance(parsed, dict) and all(isinstance(key, str) for key in parsed) else None
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
+def _context_literal_is_projected(literal: dict[str, Any], context: dict[str, Any]) -> bool:
+    try:
+        if not literal.keys() <= context.keys():
             return False
-        return json.dumps(parsed, sort_keys=True, allow_nan=False) == json.dumps(
-            {key: context[key] for key in parsed}, sort_keys=True, allow_nan=False,
+        return json.dumps(literal, sort_keys=True, allow_nan=False) == json.dumps(
+            {key: context[key] for key in literal}, sort_keys=True, allow_nan=False,
         )
     except (ValueError, TypeError, RecursionError):
         return False
@@ -4915,15 +4920,21 @@ def _ui_data_source_extra_params(source: dict[str, Any], ui: dict[str, Any]) -> 
         if _text(owner.get(key))
     ]
     native_action_context = _text(source.get("native_action_context_raw"))
-    if native_action_context:
-        raw_contexts.append(native_action_context)
-    if raw_contexts:
-        # An explicit empty value tells consumers that the raw expressions are
-        # already represented by the structured transport.
-        out["context_raw"] = next((
-            raw for raw in dict.fromkeys(raw_contexts)
-            if not _context_literal_is_projected(raw, context or {})
-        ), "")
+    if native_action_context or raw_contexts:
+        # Native context provides defaults. The request's route context is last.
+        ordered = reversed(dict.fromkeys(filter(None, (*raw_contexts, native_action_context))))
+        residual = []
+        for raw in ordered:
+            literal = _context_literal(raw)
+            if literal is None:
+                residual.append(raw)
+            elif residual or not _context_literal_is_projected(literal, context or {}):
+                # Replay a literal after a dynamic fragment to preserve overrides.
+                residual.append(repr(literal))
+        out["context_raw"] = (
+            "{" + ", ".join(f"**({raw})" for raw in residual) + "}"
+            if len(residual) > 1 else next(iter(residual), "")
+        )
     order = (
         source.get("order")
         or source_meta.get("order")

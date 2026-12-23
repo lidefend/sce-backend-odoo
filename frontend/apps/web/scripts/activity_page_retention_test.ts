@@ -242,13 +242,39 @@ const roleActivity = (scope: string, title: string, sceneKey = 'entry.roles') =>
   routeName: 'page', params: { sceneKey },
   query: { activity_scope: scope, activity_title: title },
 });
-const firstRoleTab = roleActivity('enterprise-role-assignment:7:15:7', '企业角色分配 · 张三');
-const secondRoleTab = roleActivity('enterprise-role-assignment:7:16:7', '企业角色分配 · 李四');
+// Full-length identities emitted for a broad company selection.
+const companySet = 'a'.repeat(64);
+const otherCompanySet = 'b'.repeat(64);
+const firstRoleTab = roleActivity(`enterprise-role-assignment:1000000000:1000000015:${companySet}`, '企业角色分配 · 张三');
+const secondRoleTab = roleActivity(`enterprise-role-assignment:1000000000:1000000016:${companySet}`, '企业角色分配 · 李四');
 assert.equal(resolveActivityRouteKey(firstRoleTab),
   resolveActivityRouteKey(roleActivity(firstRoleTab.query.activity_scope, '企业角色分配 · 张三', 'entry.other-navigation')));
 assert.notEqual(resolveActivityRouteKey(firstRoleTab), resolveActivityRouteKey(secondRoleTab));
 assert.notEqual(resolveActivityRouteKey(firstRoleTab),
-  resolveActivityRouteKey(roleActivity('enterprise-role-assignment:8:15:8', '企业角色分配 · 张三')));
+  resolveActivityRouteKey(roleActivity(`enterprise-role-assignment:1000000001:1000000015:${companySet}`, '企业角色分配 · 张三')));
+assert.notEqual(resolveActivityRouteKey(firstRoleTab),
+  resolveActivityRouteKey(roleActivity(`enterprise-role-assignment:1000000000:1000000015:${otherCompanySet}`, '企业角色分配 · 张三')));
+
+const savedRoleTabs = [firstRoleTab, secondRoleTab].map((tab, index) => {
+  const userId = 1000000015 + index;
+  const query = new URLSearchParams({
+    ...tab.query,
+    domain_raw: JSON.stringify([['user_id', '=', userId]]),
+    context_raw: JSON.stringify({ default_user_id: userId }),
+  });
+  return createPage({ key: resolveActivityRouteKey(tab), kind: 'menu_action', route: `/p/entry.roles?${query}` });
+});
+const restoredRoleTabs = reconcileRestoredActivityPages(
+  savedRoleTabs.map((tab) => normalizeRetainedActivityPageIdentity(tab)!),
+);
+assert.equal(new Set(restoredRoleTabs.map((tab) => tab.key)).size, 2);
+restoredRoleTabs.forEach((tab, index) => {
+  const { searchParams } = new URL(tab.route!, 'http://activity.local');
+  const query = Object.fromEntries(searchParams);
+  assert.equal(resolveActivityRouteKey({ ...firstRoleTab, query }), tab.key);
+  assert.deepEqual(JSON.parse(query.domain_raw), [['user_id', '=', 1000000015 + index]]);
+  assert.deepEqual(JSON.parse(query.context_raw), { default_user_id: 1000000015 + index });
+});
 assert.equal(scopedActivityTitle(firstRoleTab.query), '企业角色分配 · 张三');
 assert.equal(scopedActivityTitle({ activity_title: '无范围标题' }), '');
 const pageRecordInput = {

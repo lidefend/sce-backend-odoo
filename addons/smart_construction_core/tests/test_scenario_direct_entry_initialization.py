@@ -2582,6 +2582,8 @@ class TestScenarioDirectInitialization(
             native_config_delivery_groups,
         )
         from odoo.addons.smart_core.core.import_idempotency_protocol import IMPORT_KEY_PREFIX
+        from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import _ui_data_source_extra_params
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
         from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
@@ -2622,8 +2624,16 @@ class TestScenarioDirectInitialization(
                 "company_ids": [(6, 0, company.ids)],
                 "groups_id": [(6, 0, (internal_group | finance_group).ids)],
             })
+            ordinary = self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+                "name": "R1 system user without a management position",
+                "login": "r1.system.user.ordinary",
+                "company_id": company.id,
+                "company_ids": [(6, 0, company.ids)],
+                "groups_id": [(6, 0, internal_group.ids)],
+            })
             actor_env = self.env(
                 user=admin.id,
+                su=False,
                 context={
                     **self.env.context,
                     "allowed_company_ids": company.ids,
@@ -2804,9 +2814,58 @@ class TestScenarioDirectInitialization(
             )
             self.assertTrue(company_status["visible"])
             self.assertNotEqual(company_status["auth"], "none")
-            self.assertEqual(admin.sc_runtime_admin_position, "business_config_admin")
+            managed_users = actor_env["res.users"].with_context(sc_runtime_user_management=True)
+            self.assertFalse(managed_users.env.su)
+            admin_row, reviewer_row, ordinary_row = managed_users.browse(
+                [admin.id, reviewer.id, ordinary.id],
+            ).read(["sc_runtime_admin_position"])
+            self.assertEqual(admin_row["sc_runtime_admin_position"], "business_config_admin")
+            self.assertFalse(reviewer_row["sc_runtime_admin_position"])
+            self.assertFalse(ordinary_row["sc_runtime_admin_position"])
+            self.assertFalse(managed_users.new({}).sc_runtime_admin_position)
             self.assertEqual(admin.sc_business_role_authorization_state, "none")
-            self.assertFalse(reviewer.sc_runtime_admin_position)
+
+            target = managed_users.browse(ordinary.id)
+            with self.env.cr.savepoint() as inactive_fixture:
+                ordinary.write({"active": False})
+                request_context = _ui_data_source_extra_params({
+                    "context": {"default_user_id": ordinary.id},
+                    "context_raw": repr({"default_user_id": ordinary.id}),
+                    "native_action_context_raw": "{'active_test': not user.active, 'default_user_id': uid}",
+                }, {})
+                records, meta = ApiDataHandler(managed_users.env).handle(params={
+                    **request_context,
+                    "op": "list",
+                    "model": "res.users",
+                    "fields": ["login"],
+                    "domain": [("id", "in", [ordinary.id, reviewer.id])],
+                    "domain_raw": repr([("login", "=", ordinary.login)]),
+                    "filter_context_raw": "{'lang': user.lang}",
+                })
+                self.assertEqual([row["id"] for row in records["records"]], ordinary.ids)
+                self.assertTrue(meta["context_raw_applied"])
+                self.assertTrue(meta["domain_raw_applied"])
+                inactive_fixture.rollback()
+            role_action = target.action_sc_manage_business_roles()
+            self.assertEqual(role_action["domain"], [("user_id", "=", ordinary.id)])
+            self.assertEqual(role_action["context"]["default_user_id"], ordinary.id)
+            self.assertEqual(target.action_sc_manage_business_roles()["activity_scope"], role_action["activity_scope"])
+            large_scope = list(range(1_000_000_000, 1_000_000_040))
+            activity_scope = target._sc_role_assignment_activity_scope(company.id, large_scope)
+            self.assertLessEqual(len(activity_scope), 128)
+            self.assertEqual(
+                activity_scope,
+                target._sc_role_assignment_activity_scope(company.id, [*reversed(large_scope), large_scope[0]]),
+            )
+            self.assertNotEqual(
+                activity_scope, managed_users.browse(reviewer.id)._sc_role_assignment_activity_scope(company.id, large_scope),
+            )
+            self.assertNotEqual(
+                activity_scope, target._sc_role_assignment_activity_scope(large_scope[0], large_scope),
+            )
+            self.assertNotEqual(
+                activity_scope, target._sc_role_assignment_activity_scope(company.id, large_scope[1:]),
+            )
             company_button = next(
                 button for button in native_buttons
                 if button["name"] == "action_sc_open_enterprise_profile"
@@ -3153,12 +3212,33 @@ class TestScenarioDirectInitialization(
                 "plan_id": plan.id,
                 "state": "active",
             })
+            outside_user = self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+                "name": "R1 system user outside the initial company scope",
+                "login": "r1.system.user.outside",
+                "company_id": other_company.id,
+                "company_ids": [(6, 0, other_company.ids)],
+                "groups_id": [(6, 0, internal_group.ids)],
+            })
+            maintainable_domain = [
+                ("id", "=", outside_user.id), ("sc_runtime_company_maintainable", "=", True),
+            ]
+            self.assertFalse(managed_users.search(maintainable_domain))
             admin.sudo().write({"company_ids": [(4, other_company.id)]})
             self.assertIn(other_company.id, admin._sc_authorized_company_ids())
             multi_company_env = actor_env(context={
                 **actor_env.context,
                 "allowed_company_ids": company.ids + other_company.ids,
             })
+            cross_company_users = multi_company_env["res.users"].with_context(
+                allowed_company_ids=other_company.ids + company.ids,
+                company_id=other_company.id,
+                sc_runtime_user_management=True,
+            )
+            cross_company_admin, = cross_company_users.browse(admin.id).read(["sc_runtime_admin_position"])
+            self.assertEqual(cross_company_admin["sc_runtime_admin_position"], "business_config_admin")
+            self.assertEqual(cross_company_users.search(maintainable_domain).ids, outside_user.ids)
+            outside_row, = cross_company_users.browse(outside_user.id).read(["sc_runtime_admin_position"])
+            self.assertFalse(outside_row["sc_runtime_admin_position"])
             for index, role_code in enumerate((custom.code, "experience")):
                 login = f"r1.import.rejected.{index}"
                 rejected = import_users("execute", [

@@ -23,3 +23,9 @@
 - `make ci.local.iteration` 的 63 个入口均通过，执行 33 个并复用 30 个。唯一 ORM 方法通过，证明数据库安装和生效事实到最终契约逐项一致。隔离测试实例清理已核验。见 `.runtime/system-users-current-main-iteration-r2.log` 和 `.runtime/test-baseline/1798045503715244959/receipt.json`。
 - 已用 `mobile` 模板在桌面端和移动端各导入一条合成系统用户，并从列表读回。角色页签通过跨用户区分与同一用户复用验证。见 `.runtime/system-users-current-main-browser/result.json`、`.runtime/system-users-current-main-browser/role-tabs.log` 和 `.runtime/system-users-current-main-browser/mobile-facts.log`。
 - 渲染、焦点浏览器验证、前端构建和生成证据检查均通过。串行重跑消除了 clean 容器重启时出现的 Chromium 网络中断。当前批次完成本地验证，等待集成决策。
+
+## PR #1348 第一轮整改
+
+- 管理岗位沿用 Odoo 17 原生 `res.users.has_group`，验证非提权管理员对已保存账号的读取、普通账号、跨公司范围和未保存记录。
+- 角色分配页签标识保留目标用户、当前公司和允许公司集合。对排序去重后的公司集合生成固定长度摘要，回归覆盖大公司范围、切换、重复打开和恢复路由参数。
+- 契约生产端统一处理静态重复上下文及未解析的原生上下文。列表请求同时转交动态上下文和当前筛选条件。

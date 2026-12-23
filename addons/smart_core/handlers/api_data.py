@@ -2085,6 +2085,7 @@ class ApiDataHandler(BaseIntentHandler):
             return domain_error
         domain_raw = self._get_str(p, "domain_raw", "").strip()
         context_raw = self._get_str(p, "context_raw", "").strip()
+        filter_context_raw = self._get_str(p, "filter_context_raw", "").strip()
         group_by, group_by_error = self._read_group_by_param(p)
         if group_by_error:
             return group_by_error
@@ -2120,7 +2121,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
             from ..core.native_relation_search import RelationSearchError, prepare_relation_search
 
-            if sudo or relation_context is not None or context_raw or domain_raw or group_by is not None:
+            if sudo or relation_context is not None or context_raw or filter_context_raw or domain_raw or group_by is not None:
                 return self._err(400, "RELATION_SEARCH_CONFLICT", "RELATION_SEARCH_CONFLICT")
             try:
                 target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
@@ -2142,7 +2143,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
             from ..core.project_context import record_in_business_scope
 
-            if context_raw or sudo:
+            if context_raw or filter_context_raw or sudo:
                 return self._err(400, "RELATION_CONTEXT_CONFLICT")
             try:
                 field_context, draft_candidate_domain = resolve_candidate_query(
@@ -2157,13 +2158,16 @@ class ApiDataHandler(BaseIntentHandler):
             if field_context:
                 order = ""
 
-        if context_raw:
-            parsed_ctx = self._safe_eval_with_runtime(context_raw)
-            if not isinstance(parsed_ctx, dict):
-                return self._err(400, "context_raw 无效")
-            ctx = {**ctx, **parsed_ctx}
-            if group_by is None:
-                group_by = self._normalize_group_by(parsed_ctx.get("group_by"))
+        parsed_ctx = {}
+        for key, raw_context in (("context_raw", context_raw), ("filter_context_raw", filter_context_raw)):
+            if raw_context:
+                values = self._safe_eval_with_runtime(raw_context)
+                if not isinstance(values, dict):
+                    return self._err(400, f"{key} 无效")
+                parsed_ctx.update(values)
+        ctx = {**ctx, **parsed_ctx}
+        if group_by is None:
+            group_by = self._normalize_group_by(parsed_ctx.get("group_by"))
 
         if group_by is not None:
             ctx = {**ctx, "group_by": group_by}
@@ -2362,7 +2366,7 @@ class ApiDataHandler(BaseIntentHandler):
             "aggregates": bool(aggregates),
             "fields": read_fields,
             "domain_raw_applied": bool(domain_raw),
-            "context_raw_applied": bool(context_raw),
+            "context_raw_applied": bool(context_raw or filter_context_raw),
             "group_by": group_by,
             "group_by_field": primary_group_field or None,
             "group_count": len(group_summary),

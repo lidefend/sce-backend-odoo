@@ -234,15 +234,18 @@ export function useActionViewLoadRequestRuntime() {
     if (sourceDomainRaw && !String(requestPayload.domain_raw || '').trim()) {
       requestPayload.domain_raw = sourceDomainRaw;
     }
-    const sourceContextRaw = String(v2PrimaryParams.context_raw || v2PrimaryParams.contextRaw || '').trim();
-    if (v2PrimaryParams.context_raw === '') {
-      if (effectiveRequestContextRaw.trim()) {
+    const sourceContextRaw = v2PrimaryParams.context_raw ?? v2PrimaryParams.contextRaw;
+    if (typeof sourceContextRaw === 'string') {
+      if (sourceContextRaw.trim()) {
+        requestPayload.context_raw = sourceContextRaw;
+        if (effectiveRequestContextRaw.trim()) {
+          requestPayload.filter_context_raw = effectiveRequestContextRaw;
+        }
+      } else if (effectiveRequestContextRaw.trim()) {
         requestPayload.context_raw = effectiveRequestContextRaw;
       } else {
         delete requestPayload.context_raw;
       }
-    } else if (sourceContextRaw && ['', '{}'].includes(String(requestPayload.context_raw || '').trim())) {
-      requestPayload.context_raw = sourceContextRaw;
     }
     if (Array.isArray(v2PrimaryParams.domain) && !(Array.isArray(requestPayload.domain) && requestPayload.domain.length)) {
       requestPayload.domain = v2PrimaryParams.domain;

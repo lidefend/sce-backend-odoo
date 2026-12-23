@@ -75,12 +75,21 @@ class CollectionContextProjectionTest(unittest.TestCase):
             "{'active_test': 0}", "{'missing': False}", "[]",
         ):
             with self.subTest(raw=raw):
-                source = {
-                    "context": {"active_test": False},
-                    "context_raw": "{'active_test': False}",
-                    "native_action_context_raw": raw,
-                }
+                source = {"context": {"active_test": False}, "native_action_context_raw": raw}
                 self.assertEqual(self.assembler._ui_data_source_extra_params(source, {})["context_raw"], raw)
+
+    def test_native_expression_and_route_defaults_share_the_primary_request(self) -> None:
+        native = "{'active_test': user.active, 'default_user_id': uid}"
+        source = {
+            "context": {"default_user_id": 15, "delete": False},
+            "native_action_context_raw": native,
+            "context_raw": '{"default_user_id": 15}',
+        }
+        params = self.assembler._ui_contract_data_source(
+            model="example.record", view_type="tree", fields=[], source=source,
+        )["params"]
+        self.assertEqual(params["context"], {"default_user_id": 15, "delete": False})
+        self.assertEqual(params["context_raw"], "{**(" + native + "), **({'default_user_id': 15})}")
 
 
 class FrontendContractCacheBoundaryTest(unittest.TestCase):

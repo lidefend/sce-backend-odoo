@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from base64 import b64encode
 from datetime import timedelta
+from hashlib import sha256
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
@@ -10,6 +11,7 @@ from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, 
 
 
 _USER_IMPORT = object()
+_BUSINESS_CONFIG_ADMIN_GROUP = "smart_construction_core.group_sc_cap_business_config_admin"
 _LEGACY_GROUP_INPUT_FIELDS = {"sc_user_permission_group_ids", "sc_user_role_group_ids"}
 _NONSTANDARD_USER_IMPORT_ROLE_FIELDS = _LEGACY_GROUP_INPUT_FIELDS | {
     "groups_id",
@@ -408,13 +410,9 @@ class ResUsers(models.Model):
 
     @api.depends("groups_id")
     def _compute_sc_runtime_admin_position(self):
-        admin_group = self.env.ref(
-            "smart_construction_core.group_sc_cap_business_config_admin",
-            raise_if_not_found=False,
-        )
         for user in self:
             user.sc_runtime_admin_position = (
-                "business_config_admin" if admin_group and admin_group in user.sudo().groups_id else False
+                "business_config_admin" if user.id and user.has_group(_BUSINESS_CONFIG_ADMIN_GROUP) else False
             )
 
     @api.depends("sc_group_authority_state")
@@ -515,10 +513,8 @@ class ResUsers(models.Model):
         )
         action.update({
             "name": _("企业角色分配 · %s", self.display_name),
-            "activity_scope": "enterprise-role-assignment:%s:%s:%s" % (
-                self.env.company.id,
-                self.id,
-                ".".join(map(str, sorted(self.env.companies.ids))),
+            "activity_scope": self._sc_role_assignment_activity_scope(
+                self.env.company.id, self.env.companies.ids,
             ),
             "res_model": "sc.user.role.assignment",
             "view_mode": "tree,form",
@@ -536,12 +532,18 @@ class ResUsers(models.Model):
         })
         return action
 
+    def _sc_role_assignment_activity_scope(self, company_id, allowed_company_ids):
+        self.ensure_one()
+        company_set = ".".join(map(str, sorted(set(allowed_company_ids))))
+        company_identity = sha256(company_set.encode("ascii")).hexdigest()
+        return f"enterprise-role-assignment:{company_id}:{self.id}:{company_identity}"
+
     @api.model
     def _sc_runtime_user_management_allowed(self):
         return bool(
             (self.env.context.get("sc_runtime_user_management")
              or (not self.env.su and not self.env.user.has_group("base.group_system")))
-            and self.env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin")
+            and self.env.user.has_group(_BUSINESS_CONFIG_ADMIN_GROUP)
         )
 
     @api.model
