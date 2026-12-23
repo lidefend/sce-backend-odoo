@@ -1,4 +1,44 @@
 <odoo>
+    <record id="view_sc_project_stage_notification_tree" model="ir.ui.view">
+        <field name="name">project.project.stage.notification.tree</field>
+        <field name="model">project.project.stage</field>
+        <field name="inherit_id" ref="project.project_project_stage_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="mail_template_id" position="attributes">
+                <attribute name="string">阶段通知模板</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="view_sc_project_stage_notification_form" model="ir.ui.view">
+        <field name="name">project.project.stage.notification.form</field>
+        <field name="model">project.project.stage</field>
+        <field name="inherit_id" ref="project.project_project_stage_view_form"/>
+        <field name="arch" type="xml">
+            <field name="mail_template_id" position="attributes">
+                <attribute name="string">阶段通知模板</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="view_sc_project_stage_notification_form_quick_create" model="ir.ui.view">
+        <field name="name">project.project.stage.notification.quick.create</field>
+        <field name="model">project.project.stage</field>
+        <field name="inherit_id" ref="project.project_project_stage_view_form_quick_create"/>
+        <field name="arch" type="xml">
+            <field name="mail_template_id" position="attributes">
+                <attribute name="string">阶段通知模板</attribute>
+            </field>
+        </field>
+    </record>
+    <record id="view_sc_project_stage_notification_search" model="ir.ui.view">
+        <field name="name">project.project.stage.notification.search</field>
+        <field name="model">project.project.stage</field>
+        <field name="inherit_id" ref="project.project_project_stage_view_search"/>
+        <field name="arch" type="xml">
+            <field name="mail_template_id" position="attributes">
+                <attribute name="string">阶段通知模板</attribute>
+            </field>
+        </field>
+    </record>
     <record id="action_project_budget_quick" model="ir.actions.act_window">
         <field name="name">项目预算</field>
         <field name="res_model">project.budget</field>

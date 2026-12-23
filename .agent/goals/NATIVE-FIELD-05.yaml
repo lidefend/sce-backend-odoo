@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-FIELD-05",
+    "title": "Restore native project stage notification field and help",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 project stage labels on native views",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "industry_standard",
+    "objective": "Reuse the Odoo project stage template field and help while preserving the Chinese project stage view label.",
+    "why_here": "Odoo owns the filter and automatic mail behavior. Existing stage views carry the industry label.",
+    "why_not_elsewhere": [
+      "Contract production reads installed view and field facts."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-FIELD-05.yaml",
+        ".agent/runs/NATIVE-FIELD-05/run.json",
+        "docs/ops/iterations/NATIVE-FIELD-05.md",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/views/core/project_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "product_behavior": "Project stage template field help and native view labels"
+    },
+    "acceptance": [
+      "Installed native relation, project-only domain, help and localized metadata",
+      "Stage tree, search, form and quick create preserve the industry label",
+      "Sole product fact ORM and four required checks"
+    ],
+    "exclusions": [
+      "Mail execution changes",
+      "Other project declarations",
+      "Other user fields",
+      "Persistent database writes"
+    ],
+    "rollback": "Revert the independent PR",
+    "run": ".agent/runs/NATIVE-FIELD-05/run.json"
+  }
+}

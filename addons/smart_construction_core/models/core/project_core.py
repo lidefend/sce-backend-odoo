@@ -36,11 +36,6 @@ class ProjectProjectStage(models.Model):
     
     is_default = fields.Boolean("默认阶段", default=False)
     description = fields.Text("说明")
-    mail_template_id = fields.Many2one(
-        "mail.template",
-        string="阶段通知模板",
-        help="当项目进入该阶段时可用于通知的邮件模板。"
-    )
 
 # =========================
 # 项目扩展

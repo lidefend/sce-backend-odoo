@@ -4,6 +4,31 @@
   "authority": "Owner: unchanged contractualization logic preserves producer/consumer alignment; configuration and presentation have separate validation duties.",
   "inventory": "config/ci/contract_generation_mechanisms_v1.json",
   "native_field_removals": {
+    "addons/smart_construction_core/models/core/project_core.py": {
+      "project.project.stage": {
+        "mail_template_id": {
+          "native_fallback": {
+            "properties": {
+              "string": "Email Template",
+              "relation": "mail.template",
+              "domain": [
+                [
+                  "model",
+                  "=",
+                  "project.project"
+                ]
+              ],
+              "store": true,
+              "readonly": false,
+              "help": "If set, an email will be automatically sent to the customer when the project reaches this stage."
+            },
+            "labels": {
+              "zh_CN": "EMail模板"
+            }
+          }
+        }
+      }
+    },
     "addons/smart_construction_core/models/support/partner_business.py": {
       "res.partner": {
         "phone": {
