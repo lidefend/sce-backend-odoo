@@ -136,7 +136,7 @@ provide(sceneUiKitKey, {
 }
 
 .scene-ui-provider :where(button, [role='button'], input, select, textarea):focus-visible:not(
-  :where([data-focus-ring-owner='component'], [data-focus-ring-owner='component'] *)
+  :where([data-focus-ring-owner='component'], [data-focus-ring-owner='component'] *:not(a, button, [role='button']))
 ) {
   outline: 3px solid var(--sc-scene-focus);
   outline-offset: 2px;

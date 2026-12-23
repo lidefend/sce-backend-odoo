@@ -59,6 +59,11 @@
   ],
   "informationOverlapFiles": [
     {
+      "styleLocation": "frontend/apps/web/src/components/product-list/CollectionMobileRecordRow.css",
+      "fallbackOwner": "frontend/apps/web/src/components/product-list/CollectionMobileRecordRow.vue",
+      "fallback": "title exposes the full value of compact text facts"
+    },
+    {
       "styleLocation": "frontend/apps/web/src/components/product-list/CollectionRowCell.css",
       "fallbackOwner": "frontend/apps/web/src/components/product-list/CollectionRowCell.vue",
       "fallback": "title and aria-label on primary and text cells; title on relation tags"

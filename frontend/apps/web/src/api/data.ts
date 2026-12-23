@@ -9,6 +9,7 @@ import type {
   ApiDataListResult,
   ApiDataReadResult,
   ApiDataListRequest,
+  ApiDataListContextLayer,
   ApiDataReadRequest,
 } from '@sc/schema';
 
@@ -75,6 +76,7 @@ export async function listRecordsRaw(params: {
   fields?: string[] | '*';
   domain?: unknown[];
   domain_raw?: string;
+  filter_domain_raw?: string[];
   need_total?: boolean;
   need_aggregates?: boolean;
   field_semantics?: Array<Record<string, unknown>>;
@@ -90,6 +92,7 @@ export async function listRecordsRaw(params: {
   search_term?: string;
   context?: Record<string, unknown>;
   context_raw?: string;
+  filter_context?: ApiDataListContextLayer[];
 }) {
   const payload: ApiDataListRequest = {
     op: 'list',
@@ -97,6 +100,7 @@ export async function listRecordsRaw(params: {
     fields: params.fields ?? ['id', 'name'],
     domain: params.domain ?? [],
     domain_raw: params.domain_raw ?? '',
+    filter_domain_raw: params.filter_domain_raw,
     need_total: params.need_total,
     need_aggregates: params.need_aggregates,
     field_semantics: params.field_semantics ?? [],
@@ -112,6 +116,7 @@ export async function listRecordsRaw(params: {
     search_term: params.search_term,
     context: params.context ?? {},
     context_raw: params.context_raw ?? '',
+    filter_context: params.filter_context,
   };
   return intentRequestRaw<ApiDataListResult>({
     intent: 'api.data',
@@ -260,7 +265,7 @@ export type ApiDataImportContract = {
   native_fields?: NativeImportField[];
   idempotency_policy?: unknown;
   receipt_status?: 'available' | 'restricted';
-  native_templates?: Array<{ label: string; template: string }>;
+  native_templates?: Array<{ label: string; template: string; file_name?: string }>;
   native_options?: Record<string, unknown>;
   update_export?: { enabled: boolean; fields: string[]; import_compatible: boolean; label: string; empty_label: string };
   option_fields?: Array<{ name: string; label: string; type: "boolean" | "text" }>;

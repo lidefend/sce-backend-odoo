@@ -1,5 +1,7 @@
+import type { ApiDataListContextLayer } from '@sc/schema';
 import { resolveContractV2PrimaryDataSource } from '../contracts/v2/store';
 import type { ContractV2NormalizedStore } from '../contracts/v2/types';
+import { resolveListContextPayload } from '../runtime/actionViewRequestRuntime';
 import { extractListFieldSemanticsFromContract } from './useActionViewContractShapeRuntime';
 
 type Dict = Record<string, unknown>;
@@ -21,10 +23,10 @@ type ExecuteLoadDataRequestOptions = {
   groupPageOffsets: Record<string, number>;
   routeDomainRaw?: unknown;
   routeContextRaw?: unknown;
-  resolveEffectiveFilterDomainRaw: () => string;
+  resolveFilterDomainExpressions: () => string[];
   resolveEffectiveFilterDomain: () => unknown[];
-  resolveEffectiveRequestContext: () => Dict;
-  resolveEffectiveRequestContextRaw: () => string;
+  resolveRouteRequestContext: () => Dict;
+  resolveFilterContextLayers: () => ApiDataListContextLayer[];
   mergeSceneDomain: (left: unknown[] | undefined, right: unknown[] | undefined) => unknown[];
   mergeActiveFilterDomain: (base: unknown[] | undefined, active: unknown[] | undefined) => unknown[];
   mergeContext: (left: Dict, right: Dict) => Dict;
@@ -199,10 +201,11 @@ export function useActionViewLoadRequestRuntime() {
     const baseDomain = domainState.baseDomain;
     const activeDomain = domainState.activeDomain;
 
+    const routeContextRaw = String(options.routeContextRaw || '').trim() || readRouteQueryValue('context_raw');
     const contextState = options.resolveLoadContextStateApply({
       metaContextRaw: options.metaContextRaw,
-      effectiveRequestContext: options.resolveEffectiveRequestContext(),
-      effectiveRequestContextRaw: options.resolveEffectiveRequestContextRaw(),
+      effectiveRequestContext: options.resolveRouteRequestContext(),
+      effectiveRequestContextRaw: routeContextRaw,
       mergeContextFn: options.mergeContext,
     });
     const requestContext = contextState.requestContext;
@@ -213,8 +216,7 @@ export function useActionViewLoadRequestRuntime() {
       requestedFields,
       activeDomain,
       effectiveFilterDomainRaw: String(options.routeDomainRaw || '').trim()
-        || readRouteQueryValue('domain_raw')
-        || options.resolveEffectiveFilterDomainRaw(),
+        || readRouteQueryValue('domain_raw'),
       activeGroupByField: options.activeGroupByField,
       listOffset: options.listOffset,
       groupWindowOffset: options.groupWindowOffset,
@@ -222,9 +224,7 @@ export function useActionViewLoadRequestRuntime() {
       contractLimit: options.contractLimit,
       groupPageOffsets: options.groupPageOffsets,
       requestContext,
-      requestContextRaw: String(options.routeContextRaw || '').trim()
-        || readRouteQueryValue('context_raw')
-        || requestContextRaw,
+      requestContextRaw,
       searchTerm: options.searchTerm,
       order: options.sortLabel,
       fieldSemantics,
@@ -237,19 +237,17 @@ export function useActionViewLoadRequestRuntime() {
     if (sourceDomainRaw && !String(requestPayload.domain_raw || '').trim()) {
       requestPayload.domain_raw = sourceDomainRaw;
     }
-    const sourceContextRaw = String(v2PrimaryParams.context_raw || v2PrimaryParams.contextRaw || '').trim();
-    if (sourceContextRaw && !String(requestPayload.context_raw || '').trim()) {
-      requestPayload.context_raw = sourceContextRaw;
-    }
     if (Array.isArray(v2PrimaryParams.domain) && !(Array.isArray(requestPayload.domain) && requestPayload.domain.length)) {
       requestPayload.domain = v2PrimaryParams.domain;
     }
-    if (v2PrimaryParams.context && typeof v2PrimaryParams.context === 'object' && !Array.isArray(v2PrimaryParams.context)) {
-      requestPayload.context = {
-        ...(v2PrimaryParams.context as Dict),
-        ...((requestPayload.context && typeof requestPayload.context === 'object' && !Array.isArray(requestPayload.context)) ? requestPayload.context as Dict : {}),
-      };
+    const domainRaw = String(requestPayload.domain_raw || '').trim();
+    const filterDomainRaw = options.resolveFilterDomainExpressions().filter((raw) => raw !== domainRaw);
+    if (filterDomainRaw.length) {
+      requestPayload.filter_domain_raw = filterDomainRaw;
     }
+    Object.assign(requestPayload, resolveListContextPayload(
+      v2PrimaryParams, requestContext, requestContextRaw, options.resolveFilterContextLayers(),
+    ));
     const result = await options.listRecordsRaw(requestPayload);
     const resolvedContractColumns = options.uniqueFields([
       ...contractColumns,

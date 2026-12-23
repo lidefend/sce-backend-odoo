@@ -1,5 +1,6 @@
 <template>
   <TDesignRadioGroup
+    data-focus-ring-owner="component"
     v-bind="semanticPrimitiveIdentity('ScRadioGroup')"
     class="sc-radio-group"
     data-primitive-driver="tdesign"

@@ -589,6 +589,7 @@ refresh.frontend.rendering_detail.inventory: guard.prod.forbid
 	@python3 scripts/audit/generate_frontend_official_design_alignment_inventory.py
 
 verify.frontend.rendering_detail_state.browser: guard.prod.forbid
+	@node frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs
 	@node scripts/verify/frontend_rendering_detail_state_browser.mjs
 
 .PHONY: verify.frontend.contract_basis.unit verify.frontend.contract_basis.enforce verify.frontend.contract_projection_authority.unit
@@ -1262,6 +1263,7 @@ verify.frontend.inline_style.guard: guard.prod.forbid
 
 .PHONY: verify.frontend.systemic.convergence.guard verify.frontend.systemic.convergence.static
 verify.frontend.systemic.convergence.static: guard.prod.forbid verify.frontend.localized_display.unit verify.frontend.text_containment.guard verify.frontend.inline_style.guard verify.frontend.split_usage.guard verify.frontend.rich_text.static verify.frontend.console.guard
+	@python3 scripts/verify/frontend_rendering_detail_state_guard.py --input-focus-only
 	@python3 -m unittest scripts.verify.test_frontend_systemic_convergence_gate_guard
 	@python3 scripts/verify/frontend_systemic_convergence_gate_guard.py
 

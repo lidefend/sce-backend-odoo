@@ -130,7 +130,7 @@
   "changedSourceProjection": [
     {
       "category": "other",
-      "digest": "72bf28f85425e381fcd056807abe500fe42b772a190f80dd1eca807be3b0320f",
+      "digest": "59e3a995972939df68ac04cbd2e54c91f017468d4de82284846285b33a4045c1",
       "nativeStyleSelectors": [],
       "path": "App.vue",
       "referenceNativeStyleSelectors": [],
@@ -204,7 +204,7 @@
     },
     {
       "category": "shell",
-      "digest": "fbf1bc0c152c677d115d3693f84504a1109f0cd1b15b1d6dcef9cf19a4b58871",
+      "digest": "cfc111ae3665c99fc08710addd07036deb1792135df0e5dde31641240dd80207",
       "nativeStyleSelectors": [],
       "path": "components/MenuTree.vue",
       "referenceNativeStyleSelectors": [],
@@ -240,7 +240,7 @@
     },
     {
       "category": "other",
-      "digest": "c4e12250a38538d73e677663c673e4c3a9d76e9138752edd4d2fdb961162572a",
+      "digest": "d6e5f469de81ddd4dff79380a5929486ad0125b76a10ba34959afdda9fd2463c",
       "nativeStyleSelectors": [],
       "path": "components/action/ActionSurfaceToolbar.vue",
       "referenceNativeStyleSelectors": [
@@ -467,7 +467,7 @@
     },
     {
       "category": "other",
-      "digest": "a0815f4b195658963226a5afb343842310b1f627f33db604807dc8d41624749b",
+      "digest": "5f00d7d176a5900032cb8a69f9a3caa82718e9d5c09046e4062fb6195cb22e63",
       "nativeStyleSelectors": [],
       "path": "components/business/NativeImportWizard.vue",
       "referenceNativeStyleSelectors": [],
@@ -485,7 +485,7 @@
     },
     {
       "category": "other",
-      "digest": "5e2eff6628ecb29483361996da6a9e133280c333aaae116931b8493b6b493a44",
+      "digest": "0de783df251ee4b3b87dbf360810fc7b2d10b950ff772fe85cd185b28250737c",
       "nativeStyleSelectors": [],
       "path": "components/chart/ChartDatasetPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -525,7 +525,7 @@
     },
     {
       "category": "other",
-      "digest": "b201bd69392b08b2f9084493837dfdec4815143a43aa53b7e8344e0a135e9797",
+      "digest": "1d7fbf366a1965e279ed42f819d9c0e55bb2aafd59410e1bdec6f64dd4e53184",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScAutoComplete.vue",
       "referenceNativeStyleSelectors": [],
@@ -567,7 +567,7 @@
     },
     {
       "category": "other",
-      "digest": "a293cca2b780e0d066180b8e034d5d940fa69d4f76c1fdf37bc5d3e531589309",
+      "digest": "726a9263132918ef5a312bf706c2e32e709f855c9c3f155663b2eced76ff0025",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScCheckbox.vue",
       "referenceNativeStyleSelectors": [],
@@ -725,7 +725,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "5bbe4f141732436c4eb0e384e97e77cc9ac793024ed9dc5c5fa1126930a5b825",
+      "digest": "5e49d1cf99fcd0a1e46477d48bc98adbc3a7d62b45d4b3baf7944d6593ead84c",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScFileField.vue",
       "referenceNativeStyleSelectors": [],
@@ -803,7 +803,7 @@
     },
     {
       "category": "other",
-      "digest": "7036163f9550088c40d2d54b041e75b726e13035b005b37c0dc3bb3027495322",
+      "digest": "68d51942ef818d3f26be6bd12a87b54456d83b918412423ab7697066ba5af899",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScIconButton.vue",
       "referenceNativeStyleSelectors": [],
@@ -823,7 +823,7 @@
     },
     {
       "category": "other",
-      "digest": "0bd1fe19433da4d40867c299ebe555fe77bca0aa1a1136722d2517df5a72768f",
+      "digest": "4439f6b9bc068e0541de4d99d36584589e9bebb5e54c1a450a8093bb1ce54aa2",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScInput.vue",
       "referenceNativeStyleSelectors": [],
@@ -883,6 +883,26 @@
     },
     {
       "category": "other",
+      "digest": "ba2da10354df0afa0149d4054dcfc1722870b447da43a804a2a36d189e540f0e",
+      "nativeStyleSelectors": [],
+      "path": "components/design-system/ScNativeDisclosure.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": []
+    },
+    {
+      "category": "other",
+      "digest": "efa3e9481a9bda496c0e63b293369ca1de6dfd7dac8d58c29b559d756f121760",
+      "nativeStyleSelectors": [],
+      "path": "components/design-system/ScNativeSelect.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": []
+    },
+    {
+      "category": "other",
       "digest": "7bc9de9a8a6a6fe4c467ffa6edb6bedc6418dd1daf5d8b0b13dd93d6c6fdd204",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScNumberInput.vue",
@@ -933,7 +953,7 @@
     },
     {
       "category": "other",
-      "digest": "5d6025b22687416e8081b207ae334ad05fda54b4c7de6fa3f473ed19c3c11a36",
+      "digest": "71675c41df590ea11bfb06bd16fdf4db9238698368071f5f43509b5ed3e1c0c5",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScPopover.vue",
       "referenceNativeStyleSelectors": [],
@@ -953,7 +973,7 @@
     },
     {
       "category": "other",
-      "digest": "3451a60d64f24ad0663fe3d065acca808db453301cea87b25e94bdeeef3cd51e",
+      "digest": "6a16630d5cc0bbb9791a505983a1c3f0dd4df7bbab393643c3af5724cb795f51",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScRadio.vue",
       "referenceNativeStyleSelectors": [],
@@ -963,7 +983,7 @@
     },
     {
       "category": "other",
-      "digest": "901f1b56f947aad19fb4979e4395f8999ba83ecf192224cabe285c0b4c857cca",
+      "digest": "35bd7d61d7bf3310ccfaba27be9f69a82d28fd76764eb7ad0e0ab3399f96a2a8",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScRadioGroup.vue",
       "referenceNativeStyleSelectors": [],
@@ -973,7 +993,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "94f0bb1683cebb1028f40f128f2011d95bdc34e958701bb085a98e1561632d94",
+      "digest": "a84ebd6ee2b83b7fe70f8a8adf2328ff5b610abe137708454c2aa4ea89cd6690",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScRelationField.vue",
       "referenceNativeStyleSelectors": [],
@@ -983,11 +1003,21 @@
     },
     {
       "category": "other",
-      "digest": "1f21dbb7f17b263a986edba6b94cc24a275b8c1e97d0f775ba6f58a8ae89bcb2",
+      "digest": "115fa0d5e77fb0899e6d6a6b2295ac2a87d48c7492eec7ef130e19ab71b0c28a",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScSelect.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": true,
+      "referenceScComponents": [],
+      "scComponents": []
+    },
+    {
+      "category": "other",
+      "digest": "1b53b8db75e1138ea26cd8bffe954b88c82256c5d483ae133f3be1a36110afa3",
+      "nativeStyleSelectors": [],
+      "path": "components/design-system/ScSemanticTable.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
       "referenceScComponents": [],
       "scComponents": []
     },
@@ -1023,7 +1053,7 @@
     },
     {
       "category": "other",
-      "digest": "789998980bc8f3ade20b3498a8d47b0dc3f94141457be3698af69c29cf431705",
+      "digest": "c05f953ca2bbe6406bf67bcf56291ffac98d20bf60b54b8164db96ca1f85bb9b",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScSwitch.vue",
       "referenceNativeStyleSelectors": [],
@@ -1096,7 +1126,7 @@
     },
     {
       "category": "other",
-      "digest": "c0c126e7dec2f10218c3723adf8fc9aab62cc160600f54c9a0fb37342c965d71",
+      "digest": "936e846d221d617ee4c47e7f066592066c1b5550790358e2fc69d4bd0e5c3acd",
       "nativeStyleSelectors": [],
       "path": "components/design-system/ScUpload.vue",
       "referenceNativeStyleSelectors": [],
@@ -1154,7 +1184,7 @@
     },
     {
       "category": "other",
-      "digest": "a7e484c9748c1a1784a58873e1b34245a94bcd5d2d7a5a2e9de0877c529fdaae",
+      "digest": "2100d41423c011074e8957e0f5bb1f47773372b0760d1c9ba92b30f4c25ac3b5",
       "nativeStyleSelectors": [],
       "path": "components/design-system/scene-adapter/ScSceneSelect.vue",
       "referenceNativeStyleSelectors": [],
@@ -1452,7 +1482,7 @@
     },
     {
       "category": "collection",
-      "digest": "8b6af732167eb2699ac3142aebb1f49f6861b4ed5e89417e191ab9c44fafbb2e",
+      "digest": "9652e432f6973ece5c2a6d211ccbf7ed10a4ce6d3d79225e73b61ce53bb0f273",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionColumnHeaderControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -1528,7 +1558,7 @@
     },
     {
       "category": "collection",
-      "digest": "e82f30b09c3f01bc8346fff8a507792a242a337a0b143da13e732217e69e5399",
+      "digest": "d186e6f2e482fcf1bc5390778ff328cbb1fcf88e27440f4803e2ebe093298ef5",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionKanbanRecordCard.vue",
       "referenceNativeStyleSelectors": [],
@@ -1541,7 +1571,7 @@
     },
     {
       "category": "collection",
-      "digest": "b82bea64664e7d9a611585c7706a1f5042c7df30766c8c4a9a727bf1ff8ed58c",
+      "digest": "0d40ba8f925602d6be69df8f011fcdb0d673a9951ecaae9631a60962c054d73c",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionMobileRecordRow.vue",
       "referenceNativeStyleSelectors": [],
@@ -1570,7 +1600,7 @@
     },
     {
       "category": "collection",
-      "digest": "6e056443ac9f7a3c14a5faee5f57f9c7458ef35b1b5a5ad82784c563d4bd419b",
+      "digest": "af91714b93daa7b7cfa8cb34bb76653f77ae0bf29068bd9bc2081a5f248a8f20",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionRowCell.vue",
       "referenceNativeStyleSelectors": [],
@@ -1775,7 +1805,7 @@
     },
     {
       "category": "shell",
-      "digest": "178cecf3bdc30c6c5d2d059435c4b8d1c150cb402e9028a9b9c501e54a8384d1",
+      "digest": "221807e4b1778ca6a039fcbe763b60ff246c3f4789f916e73a4bcd0f8259f3b1",
       "nativeStyleSelectors": [],
       "path": "components/product-shell/CanonicalNavigationMenuNode.vue",
       "referenceNativeStyleSelectors": [],
@@ -1783,6 +1813,19 @@
       "referenceScComponents": [],
       "scComponents": [
         "ScIcon"
+      ]
+    },
+    {
+      "category": "shell",
+      "digest": "b5ce1fbdf35da680aaad9170f4bb96d03289b5a1e9a6781fb72339249775ab21",
+      "nativeStyleSelectors": [],
+      "path": "components/product-shell/EnterpriseSidebarCatalog.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScInlineState"
       ]
     },
     {
@@ -1934,7 +1977,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "00be5fdf1dbf620b9449160ecf939cb514c4d21353a1f44db23055c39a937be9",
+      "digest": "f0f613f838620b3bfbc13505ee6cb959cb11afde691c07bfad00b48a90913678",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalBaseFieldControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -1993,13 +2036,15 @@
     },
     {
       "category": "form-fields",
-      "digest": "1273d9c04bc9a00981e643a0d97d97b174689341654aed78cdfa8956da0d210f",
+      "digest": "3dbaf78e7b2e8858eb980f73d61ff6cf0d258ccf583e0e8d5ceabce9eb50b9a4",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalManyToManySelect.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": false,
       "referenceScComponents": [],
-      "scComponents": []
+      "scComponents": [
+        "ScTable"
+      ]
     },
     {
       "category": "relations-x2many",
@@ -2042,7 +2087,7 @@
     },
     {
       "category": "other",
-      "digest": "92f97fba970c7bfc37efa31f76b4205c85a8f4c30c93733390c35ecea99272e4",
+      "digest": "06affc2dc6fd27478d3238d1c5d309715dd516c3e0918fa1acda7e03503d7ee1",
       "nativeStyleSelectors": [],
       "path": "components/scene/EnterpriseReadinessPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -2050,12 +2095,13 @@
       "referenceScComponents": [],
       "scComponents": [
         "ScButton",
+        "ScDisclosure",
         "ScInlineState"
       ]
     },
     {
       "category": "other",
-      "digest": "3a0335db43b93d188665d52305b8a2a59878e673c2ddfd7b2936172fa14dff40",
+      "digest": "9c385ab823016c8cf7f1d813092ffe7bd69273ad4c723d6eabe4696e1b938bac",
       "nativeStyleSelectors": [],
       "path": "components/scene/ScenarioActivationPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -2070,7 +2116,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "8e162e1861c2aabd6e740b92efa7c14297426aec4faae62f7d959108476cf471",
+      "digest": "c6d9c029f0bcb4cf5fbb1d1b40468ca38663d536490c9e3422fe9493297c89ea",
       "nativeStyleSelectors": [],
       "path": "components/template/FormSection.vue",
       "referenceNativeStyleSelectors": [
@@ -2119,8 +2165,20 @@
       ]
     },
     {
+      "category": "other",
+      "digest": "5f1c121623702f260d1f0973c8dad70b22b0d0bed8acb6e372c1d777559e5c50",
+      "nativeStyleSelectors": [],
+      "path": "components/template/NativeColorPicker.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton"
+      ]
+    },
+    {
       "category": "form-fields",
-      "digest": "02c93d2f319d6054b5eb70b222c7ee2da605e9ab46ece4b52c804f56fff39c73",
+      "digest": "44c8316a99b46e737535ff8e67eafc982710d261bd537c44b8b279bbcdb5be29",
       "nativeStyleSelectors": [],
       "path": "components/template/NativeFormTreeRenderer.vue",
       "referenceNativeStyleSelectors": [],
@@ -2179,7 +2237,7 @@
     },
     {
       "category": "other",
-      "digest": "194c47d164cfb63714c11e62b448b5e4bb9cb0b4777b3b990d51b38cda7bba74",
+      "digest": "ff03faf552c0bb6f41ad3c6d192739f046a7ac986323a6a8432f2eeb913a8506",
       "nativeStyleSelectors": [],
       "path": "components/template/One2ManyCellEditor.vue",
       "referenceNativeStyleSelectors": [],
@@ -2204,7 +2262,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "f5000a64bc96a4553d1fcae4ac099ef8a86abdc965efc77a23138475178f2892",
+      "digest": "c35c4ecd2d2784986c8542c10ccdeb331fe012c413a1daed44119721ebebfbf8",
       "nativeStyleSelectors": [],
       "path": "components/template/X2ManyRelationRenderer.vue",
       "referenceNativeStyleSelectors": [
@@ -2228,7 +2286,7 @@
     },
     {
       "category": "shell",
-      "digest": "73f1d77df075731a8b95289fae3c4e4c234af9630dfabcf99310e6ebb4667458",
+      "digest": "0e02f1587f24344d56043116d03567c1530393ea14b43318748eee6a8526bd18",
       "nativeStyleSelectors": [],
       "path": "layouts/AppShell.vue",
       "referenceNativeStyleSelectors": [],
@@ -2278,16 +2336,49 @@
     },
     {
       "category": "other",
-      "digest": "7905115854b835d3a662f76cebd7b79c26467cfb4a706eb45f5eeb57be660937",
+      "digest": "de59636230228687021cfa051836466bd5fc0767a180ac432df5962482e9d24c",
       "nativeStyleSelectors": [],
       "path": "pages/AnalysisPage.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": false,
       "referenceScComponents": [],
       "scComponents": [
+        "ScButton",
+        "ScCheckbox",
+        "ScDisclosure",
         "ScEmptyState",
         "ScInlineState",
-        "ScTable"
+        "ScNativeSelect",
+        "ScRadio"
+      ]
+    },
+    {
+      "category": "other",
+      "digest": "5ff47a86db36e0c4b138c1410326f294b4732113fb90533b547aeb4d8eee938b",
+      "nativeStyleSelectors": [],
+      "path": "pages/AnalysisPivotControls.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScCheckbox",
+        "ScIcon",
+        "ScNativeDisclosure",
+        "ScNativeSelect"
+      ]
+    },
+    {
+      "category": "other",
+      "digest": "1eef1d3777668ea0b2bef5e4dc0be45fc70f25848c87338f182af70ad1e5796a",
+      "nativeStyleSelectors": [],
+      "path": "pages/AnalysisPivotTable.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScSemanticTable"
       ]
     },
     {
@@ -2307,7 +2398,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "3db583202eb603a31685f179d28ff89b48256104d22963f10ecfe8ec14935a92",
+      "digest": "ddcb65b9e5fe18800f720e112328a516624dbc19cfd7151c463f88ff9fe5b825",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2316,6 +2407,7 @@
       "scComponents": [
         "ScButton",
         "ScCard",
+        "ScDialog",
         "ScInlineState"
       ]
     },
@@ -2334,30 +2426,30 @@
     },
     {
       "category": "other",
-      "digest": "e35f6134e3fc1666afdb0d4cf58fa10b6e32675ae8a550f792d511d6b934dc7a",
+      "digest": "3df2e559a034bdba5fc9432a2e329b5bbde29a36be9cf486fb01826a41235797",
       "nativeStyleSelectors": [],
       "path": "pages/ContractPageRoute.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": false,
       "referenceScComponents": [],
-      "scComponents": [
-        "ScButton",
-        "ScErrorState"
-      ]
+      "scComponents": []
     },
     {
       "category": "collection",
-      "digest": "ea327ef4bd6745fc5fb56d2c64369f78209a45c7cca63dca1fc816495edc5404",
+      "digest": "69b8614408911351207cbc5533f4742a567b8460c496ba47a3cbfeafeee12488",
       "nativeStyleSelectors": [],
       "path": "pages/KanbanPage.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": true,
       "referenceScComponents": [],
-      "scComponents": []
+      "scComponents": [
+        "ScButton",
+        "ScIcon"
+      ]
     },
     {
       "category": "collection",
-      "digest": "3542f1df981cc843adab1eae2d14111fe77045a2b63e27724efbde4dc970e99c",
+      "digest": "d4826a97f9f375d5acad68c81cab8a53eb06641476a24259ebfbcded2c35cb6d",
       "nativeStyleSelectors": [],
       "path": "pages/ListPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2448,7 +2540,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "e5e4e3bd1099c3239977e2dbc7f0247c056ea5694b4480e7ab5af9b73b28e588",
+      "digest": "f1ddd25f29a115cf8314a83b073fe7e5d34926b4968ed0398956c0b9f33a6180",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ContractFormActionBlocks.vue",
       "referenceNativeStyleSelectors": [],
@@ -2497,7 +2589,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "0076b9d22f0ea7de4b8a3b72dd15ffd71f16ea5b513e0ab8c5cb5f73307cf63d",
+      "digest": "b7607701f87d7acf5330f2799e95854182654513bf129d90ff5454d7f2165363",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ContractFormProductHeader.vue",
       "referenceNativeStyleSelectors": [],
@@ -2573,6 +2665,20 @@
       ]
     },
     {
+      "category": "form-fields",
+      "digest": "fbb99fe8815089928da43b19c318b2c5293d2b0e64b809e03444d2d8de83e247",
+      "nativeStyleSelectors": [],
+      "path": "pages/contractForm/KanbanRecordActivities.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScDialog",
+        "ScInlineState"
+      ]
+    },
+    {
       "category": "overlay",
       "digest": "b5a4029f9d80a47746441f6240ff64c0a7d1c82bf8691b391818f51661af1c1c",
       "nativeStyleSelectors": [],
@@ -2592,7 +2698,7 @@
     },
     {
       "category": "collaboration",
-      "digest": "6eb65ed01813f4e84e11baadcbf38a2e26f836c4b8dc65b2251fe1517de934ac",
+      "digest": "c477016dd043481fe96317c696d4536ceca45f28e8add9eed1df88dfb3f0c8d5",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/NativeCollaborationPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -2600,6 +2706,7 @@
       "referenceScComponents": [],
       "scComponents": [
         "ScButton",
+        "ScIcon",
         "ScInlineState",
         "ScTabItem",
         "ScTabs"
@@ -2635,7 +2742,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "4ad376cc11b5f09fef55a6ea9e560af8e1fa4dd7bfea8bb66a7b23308230c68b",
+      "digest": "92c8330c4c412726da61679c279824e6fb8b9a0d880ce1ac41bf5871806c0c1b",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ProfessionalAuditEvent.vue",
       "referenceNativeStyleSelectors": [],
@@ -2676,7 +2783,7 @@
     },
     {
       "category": "collaboration",
-      "digest": "b5ba57b03c476a3821dfb27d381243cacd32b1833378d308a2b3b555f2dee222",
+      "digest": "ee0f459f8bc14170ae277e606f93ecb0b2875322a12bbf5330fa44e45ebfade0",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ProfessionalCollaborationTimeline.vue",
       "referenceNativeStyleSelectors": [],
@@ -2793,7 +2900,7 @@
     },
     {
       "category": "collection",
-      "digest": "a4b8f3f261d4baad8437145e05509f29770d50249320138c79e424e5fd90400c",
+      "digest": "0117340ec5c519194d5fca538144b3fbedc55f2ad6b5eb72da69ab984484a510",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -2842,13 +2949,25 @@
     },
     {
       "category": "other",
-      "digest": "38fb559b646f8f731b1c347792836701fdab7394e04c8e72f139a3f365dd40a8",
+      "digest": "143e615f813e5dfb068e0f44337ac1faeb3917d6c0f1ba83aaff42713165803e",
       "nativeStyleSelectors": [],
       "path": "views/BusinessConfigSurfaceView.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": true,
       "referenceScComponents": [],
       "scComponents": []
+    },
+    {
+      "category": "other",
+      "digest": "bc471851b2278bf5bc9b22a1d296008306f21c5c7b03617544d38e44d27d94c8",
+      "nativeStyleSelectors": [],
+      "path": "views/EnterpriseInitializationView.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScCard"
+      ]
     },
     {
       "category": "other",
@@ -3162,7 +3281,7 @@
     },
     {
       "category": "other",
-      "digest": "2203aed343ca49866d79de44d73b9fe7c080978301eccec90a817ba12808ffd3",
+      "digest": "98fbcd99a721c92b8151d6fa767ab752212c4754f4cc1f0656a62413b4b251d8",
       "nativeStyleSelectors": [],
       "path": "views/businessConfigSurface/BusinessConfigApprovalPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -3372,7 +3491,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "ab74f7ded69856c61b815e9e124e94fbc1da4531faf669d4e0139c73ee4dacef",
+  "currentInputDigest": "c6195b1178808c3b7685f8119c056bcfe5ed4b0d10e220c767def598cd306d78",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3622,9 +3741,9 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 232,
+    "changedSourceCount": 241,
     "consumerPrimitiveVisualChromeCount": 0,
-    "currentSourceCount": 243,
+    "currentSourceCount": 252,
     "invalidFormalVisualEvidenceBindingCount": 0,
     "projectedAdapterCount": 18,
     "referenceSourceCount": 132,

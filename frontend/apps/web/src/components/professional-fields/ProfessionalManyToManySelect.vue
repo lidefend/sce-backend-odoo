@@ -36,6 +36,7 @@
     <!-- 编辑态：TDesign Select 多选 -->
     <TDesignSelect
       v-if="!field.readonly"
+      data-focus-ring-owner="component"
       :model-value="selectedIds"
       :options="selectOptions"
       multiple

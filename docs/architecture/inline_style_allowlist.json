@@ -59,9 +59,6 @@
     "frontend/apps/web/src/components/product-list/CollectionAggregateFooter.vue": [
       "declarative_column_geometry"
     ],
-    "frontend/apps/web/src/components/product-list/CollectionColumnHeaderControl.vue": [
-      "declarative_column_geometry"
-    ],
     "frontend/apps/web/src/components/product-list/ProductListHeader.vue": [
       "declarative_column_geometry"
     ],

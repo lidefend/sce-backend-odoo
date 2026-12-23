@@ -15,7 +15,7 @@
   --sc-font-mark-small: var(--td-font-mark-small);
   --sc-font-mark-medium: var(--td-font-mark-medium);
   --sc-font-headline-small: var(--td-font-headline-small);
-  --sc-field-help-control-size: 24px;
+  --sc-field-help-control-size: var(--td-comp-size-xs);
   --sc-calendar-tone-0: var(--sc-semantic-surface-panel-muted);
   --sc-calendar-tone-1: var(--sc-semantic-state-info-bg);
   --sc-calendar-tone-2: var(--sc-semantic-state-success-bg);
@@ -457,8 +457,12 @@
   box-shadow: none;
 }
 [data-semantic-component='ScTable'][data-appearance='collection'] thead th { height: var(--sc-product-table-header-height); padding-top: 0; padding-bottom: 0; line-height: var(--sc-component-table-row-line-height); vertical-align: middle; }
+[data-semantic-component='ScTable'][data-appearance='collection'] thead th:has([data-semantic-component='CollectionColumnHeaderControl']) { padding-inline: 0; }
 [data-semantic-component='ScTable'][data-appearance='collection'] tbody tr { height: var(--sc-product-table-row-height); }
 [data-semantic-component='ScTable'][data-appearance='collection'] tbody td { height: var(--sc-product-table-row-height); padding-top: 0; padding-bottom: 0; line-height: var(--sc-component-table-row-line-height); vertical-align: middle; }
+[data-semantic-component='ScTable'][data-appearance='collection'] tbody td:has([data-semantic-component='CollectionRowCell']) { padding-inline: calc(var(--sc-component-table-cell-padding-x) * 1px); }
+[data-semantic-component='ScTable'][data-appearance='collection'] td:not(.column-long-text, .column-selection) .collection-row-cell--text { display: block; white-space: nowrap; text-overflow: ellipsis; }
+[data-semantic-component='ScTable'][data-appearance='collection'] .cell-primary-link.sc-btn[data-appearance='auth-link'] { padding-inline: 0; }
 [data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text { max-width: var(--sc-component-table-long-text-max-width); overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 [data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text > *,
 [data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text :is(.collection-row-cell,.cell-primary) { min-width: 0; max-width: 100%; }

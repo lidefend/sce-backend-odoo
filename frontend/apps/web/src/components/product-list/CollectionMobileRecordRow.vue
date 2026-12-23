@@ -52,7 +52,7 @@
         >
           <b v-for="item in fact.relationItems" :key="item.id" class="collection-mobile-record-row__relation-tag" :title="item.label">{{ item.label }}</b>
         </span>
-        <b v-else :title="fact.value">{{ fact.value }}</b>
+        <b v-else :class="{ 'is-single-line': fact.singleLine }" :title="fact.value">{{ fact.value }}</b>
       </span>
       <ScDisclosure v-if="additionalFacts.length" class="collection-mobile-record-row__disclosure" :title="`查看其余 ${additionalFacts.length} 项信息`">
         <span class="collection-mobile-record-row__additional-facts">
@@ -61,7 +61,7 @@
             <span v-if="fact.relationItems?.length" class="collection-mobile-record-row__relation-tags" data-semantic-cell-kind="relation-tags">
               <b v-for="item in fact.relationItems" :key="item.id" class="collection-mobile-record-row__relation-tag" :title="item.label">{{ item.label }}</b>
             </span>
-            <b v-else :title="fact.value">{{ fact.value }}</b>
+            <b v-else :class="{ 'is-single-line': fact.singleLine }" :title="fact.value">{{ fact.value }}</b>
           </span>
         </span>
       </ScDisclosure>
@@ -89,6 +89,7 @@ export type CollectionMobileRecordFact = {
   key: string;
   label: string;
   value: string;
+  singleLine?: boolean;
   layoutRole?: 'identity' | 'description' | 'relation' | 'text' | 'status' | 'money' | 'date' | 'actions';
   relationItems?: Array<{ id: number; label: string }>;
 };

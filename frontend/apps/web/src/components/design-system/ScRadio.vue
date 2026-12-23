@@ -1,5 +1,6 @@
 <template>
   <TDesignRadio
+    data-focus-ring-owner="component"
     v-bind="semanticPrimitiveIdentity('ScRadio')"
     data-primitive-driver="tdesign"
     :checked="checked"

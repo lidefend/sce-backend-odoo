@@ -85,6 +85,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         paths = [
             'addons/smart_construction_core/models/support/business_role.py',
             'addons/smart_construction_core/tests/test_business_role.py',
+            'addons/smart_core/core/unified_page_contract_v2_assembler.py',
             'frontend/apps/web/src/views/ActionView.vue',
         ]
         with mock.patch.object(
@@ -124,6 +125,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             )
             self.assertNotIn('verify.business_role.orm', selected)
             self.assertIn('verify.role_capability_group_authority.unit', selected)
+            orm_evidence = {
+                'verify.contract.polymorphic_reference.integration',
+                'verify.contract.relation_active_actions.integration',
+                'verify.p0_contract_producer.p0a.descriptor_conformance',
+                'verify.p0_contract_producer.p0a.money',
+            }
+            ordinary_selection = set(select_targets(paths))
+            self.assertTrue(orm_evidence <= ordinary_selection)
+            self.assertFalse(orm_evidence & selected)
+            for invalid_selection in (
+                selected - {scope['target']},
+                selected | orm_evidence,
+            ):
+                with self.assertRaisesRegex(incremental.RunError, 'sole ORM target'):
+                    incremental.require_sole_product_orm_target(invalid_selection, scope)
 
     def test_validation_baseline_shares_one_channel_authority(self) -> None:
         run = {

@@ -5356,6 +5356,36 @@ def generation_iteration_targets(paths):
 _CONFIGURATION_SCOPE_UNSET = object()
 _PRODUCT_FACT_SCOPE_UNSET = object()
 
+# These recipes collect ORM cases through Python evidence producers.
+ORM_EVIDENCE_TARGETS = frozenset({
+    "verify.contract.polymorphic_reference.integration",
+    "verify.contract.relation_active_actions.integration",
+    "verify.p0_contract_producer.p0a.descriptor_conformance",
+    "verify.p0_contract_producer.p0a.money",
+})
+
+
+def is_orm_target(target: str) -> bool:
+    return (
+        target.endswith(".orm")
+        or ".module_baseline" in target
+        or target in ORM_EVIDENCE_TARGETS
+        or target in {
+            "verify.contract.generation.baseline",
+            "verify.contract.generation.baseline.installed",
+        }
+    )
+
+
+def require_sole_product_orm_target(targets, product_scope) -> None:
+    if product_scope:
+        selected = {target for target in targets if is_orm_target(target)}
+        if selected != {product_scope["target"]}:
+            raise RunError(
+                "product iteration requires the sole ORM target "
+                + product_scope["target"] + "; selected: " + ", ".join(sorted(selected))
+            )
+
 
 def iteration_path_targets(paths, *, source_head="WORKTREE", root=ROOT):
     # One frozen configuration decision per plan, not one Git/XML scan per path.
@@ -5401,11 +5431,7 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
         selected = {
             target
             for target in select_targets(paths)
-            if not (
-                target.endswith(".orm")
-                or ".module_baseline" in target
-                or target == "verify.changed_tests.orm"
-            )
+            if not is_orm_target(target)
         }
         selected.add(closure["target"])
         if any(is_registry_audit_input(path) for path in paths):
@@ -6314,6 +6340,7 @@ def print_plan(
     if included_targets is not None and not closure_targets:
         full_affected |= set(included_targets)
     full_affected -= excluded_targets
+    require_sole_product_orm_target(full_affected, product_scope)
     full_affected, covered_orm = coalesce_orm_targets(root, sorted(full_affected))
     full_affected = set(full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
@@ -7103,6 +7130,7 @@ def execute_targets(
         raise RunError("unified Local profile currently supports the frontend channel only")
     legacy_targets = sorted(full_affected)
     full_affected = sorted(set(full_affected) | unified_targets)
+    require_sole_product_orm_target(full_affected, product_scope)
     full_affected, covered_orm = coalesce_orm_targets(root, full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
     channel_affected = select_channel_targets(

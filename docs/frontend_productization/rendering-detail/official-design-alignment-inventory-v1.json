@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "540e41410bebfad1f1baaa4833d12361a4945c57b21a70e4c202ff13da5bf068",
+  "inputDigest": "065381a3dd2bfe2ed1eae2b429e63c2ae0e84c7242db551376bc989e6a74c59a",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -79,7 +79,8 @@
         "frontend/apps/web/src/views/PasswordRecoveryView.vue"
       ],
       "selectors": [
-        ".sc-btn[data-appearance='auth-link'], .sc-btn[data-appearance='readonly-relation']"
+        ".sc-btn[data-appearance='auth-link'], .sc-btn[data-appearance='readonly-relation']",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] .cell-primary-link.sc-btn[data-appearance='auth-link']"
       ],
       "status": "registered_product_variance"
     },
@@ -137,18 +138,22 @@
       ],
       "selectors": [
         ".sc-product-main-surface > [data-semantic-component='ScTable'][data-appearance='collection']",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] .cell-primary-link.sc-btn[data-appearance='auth-link']",
         "[data-semantic-component='ScTable'][data-appearance='collection'] .cell-select, [data-semantic-component='ScTable'][data-appearance='collection'] .cell-row-number, [data-semantic-component='ScTable'][data-appearance='collection'] tbody .column-layout-identity",
         "[data-semantic-component='ScTable'][data-appearance='collection'] .column-layout-identity",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tbody td",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] tbody td:has([data-semantic-component='CollectionRowCell'])",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tbody tr",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tbody tr.row-tone-danger td",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td.column-layout-date",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text > *, [data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text :is(.collection-row-cell,.cell-primary)",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td:is(.column-numeric,.column-layout-money)",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] td:not(.column-long-text, .column-selection) .collection-row-cell--text",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tfoot tr:nth-child(2) :is(.cell-select,.cell-row-number)",
         "[data-semantic-component='ScTable'][data-appearance='collection'] thead .column-layout-identity, [data-semantic-component='ScTable'][data-appearance='collection'] tfoot .cell-select, [data-semantic-component='ScTable'][data-appearance='collection'] tfoot .cell-row-number",
-        "[data-semantic-component='ScTable'][data-appearance='collection'] thead th"
+        "[data-semantic-component='ScTable'][data-appearance='collection'] thead th",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] thead th:has([data-semantic-component='CollectionColumnHeaderControl'])"
       ],
       "status": "registered_product_variance"
     },
@@ -254,6 +259,17 @@
       "status": "registered_product_variance"
     },
     {
+      "appearance": "field-help",
+      "consumers": [
+        "frontend/apps/web/src/components/design-system/ScIconButton.vue",
+        "frontend/apps/web/src/components/template/FormSection.vue"
+      ],
+      "selectors": [
+        ".sc-icon-button[data-appearance='field-help']"
+      ],
+      "status": "registered_product_variance"
+    },
+    {
       "appearance": "flush",
       "consumers": [
         "frontend/apps/web/src/components/action/HierarchyBrowser.vue",
@@ -344,6 +360,7 @@
         "frontend/apps/web/src/components/design-system/ScButton.vue",
         "frontend/apps/web/src/components/design-system/ScCard.vue",
         "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
+        "frontend/apps/web/src/pages/AnalysisPivotTable.vue",
         "frontend/apps/web/src/pages/ListPage.vue",
         "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
         "frontend/apps/web/src/views/ReleaseOperatorView.vue",
@@ -451,6 +468,7 @@
       "appearance": "relation-detail",
       "consumers": [
         "frontend/apps/web/src/components/design-system/ScTable.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"
       ],
       "selectors": [
@@ -560,7 +578,8 @@
         "frontend/apps/web/src/components/page/blocks/BlockEntryGrid.vue",
         "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
         "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue",
-        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue"
       ],
       "selectors": [
         ".sc-btn[data-appearance='structured-content']"
@@ -583,6 +602,7 @@
       "appearance": "surface-tile",
       "consumers": [
         "frontend/apps/web/src/components/design-system/ScButton.vue",
+        "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
         "frontend/apps/web/src/pages/ActivityPage.vue",
         "frontend/apps/web/src/views/WorkbenchView.vue"
       ],
@@ -644,8 +664,7 @@
       "appearance": "worksheet",
       "consumers": [
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
-        "frontend/apps/web/src/components/design-system/ScTable.vue",
-        "frontend/apps/web/src/pages/AnalysisPage.vue"
+        "frontend/apps/web/src/components/design-system/ScTable.vue"
       ],
       "selectors": [
         ".worksheet-table-scroll > [data-semantic-component='ScTable'][data-appearance='worksheet']",
@@ -698,17 +717,17 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 231,
+    "formalStyleSourceCount": 237,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,
-    "productAppearanceVariantCount": 43,
-    "projectPublicTokenOverrideCount": 52,
+    "productAppearanceVariantCount": 44,
+    "projectPublicTokenOverrideCount": 53,
     "unknownProjectTokenOverrideCount": 0,
     "visualLiteralGapCount": 0
   },
   "themeTokens": {
-    "inheritedOfficialTokenCount": 188,
+    "inheritedOfficialTokenCount": 187,
     "officialPublicTokens": [
       "--td-bg-color-component",
       "--td-bg-color-component-active",
@@ -971,6 +990,7 @@
       "--td-brand-color-hover",
       "--td-brand-color-light",
       "--td-comp-padding",
+      "--td-comp-size-xs",
       "--td-component-border",
       "--td-component-stroke",
       "--td-error-color",

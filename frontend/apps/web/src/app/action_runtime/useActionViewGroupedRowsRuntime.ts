@@ -1,4 +1,5 @@
 import type { Ref } from 'vue';
+import type { ApiDataListRequest } from '@sc/schema';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
 import { normalizeGroupPageOffset, serializeGroupPageOffsets } from '../runtime/actionViewGroupWindowRuntime';
 import { buildGroupedRowsListRequest, buildGroupedRowsPatchedState, resolveGroupedPageFields } from '../runtime/actionViewGroupedRowsRuntime';
@@ -30,10 +31,7 @@ type UseActionViewGroupedRowsRuntimeOptions = {
   routeQueryMap: Ref<Record<string, unknown>>;
   resolvedModelRef: Ref<string>;
   modelRef: Ref<string>;
-  actionMetaContext: () => Dict | undefined;
-  resolveEffectiveRequestContext: () => Dict;
-  resolveEffectiveRequestContextRaw: () => string;
-  mergeContext: (base: Dict | string | undefined, extra?: Dict) => Dict;
+  resolveListContext: () => Pick<ApiDataListRequest, 'context' | 'context_raw' | 'filter_context'>;
   syncRouteListState: (extra?: Record<string, unknown>) => void;
   syncRoutePatch: (patch: Dict) => Promise<ActionViewQueryNavigationResult>;
   isPageActive: () => boolean;
@@ -66,20 +64,24 @@ export function useActionViewGroupedRowsRuntime(options: UseActionViewGroupedRow
       && (options.groupPageOffsets.value[row.key] || 0) === offset;
     try {
       const sharedScope = options.collectionReadScope?.(model);
-      const result = await options.listRecordsRaw(buildGroupedRowsListRequest({
-        model,
-        fields: resolveGroupedPageFields({
-          contractFields: options.columns.value,
-          profile: options.listProfile.value,
-          fallbackColumns: options.columns.value,
+      const listContext = sharedScope ? { context: sharedScope.context } : options.resolveListContext();
+      const result = await options.listRecordsRaw({
+        ...buildGroupedRowsListRequest({
+          model,
+          fields: resolveGroupedPageFields({
+            contractFields: options.columns.value,
+            profile: options.listProfile.value,
+            fallbackColumns: options.columns.value,
+          }),
+          domain: row.domain,
+          context: listContext.context ?? {},
+          contextRaw: listContext.context_raw ?? '',
+          limit,
+          offset,
+          order: options.sortValue.value,
         }),
-        domain: row.domain,
-        context: sharedScope?.context ?? options.mergeContext(options.actionMetaContext(), options.resolveEffectiveRequestContext()),
-        contextRaw: sharedScope ? '' : options.resolveEffectiveRequestContextRaw(),
-        limit,
-        offset,
-        order: options.sortValue.value,
-      }));
+        filter_context: listContext.filter_context,
+      });
       if (!ownsVisiblePage()) return;
       options.groupedRows.value = options.groupedRows.value.map((item) => item === row
         ? buildGroupedRowsPatchedState({

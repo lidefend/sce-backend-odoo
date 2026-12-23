@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: SYSTEM-USER-UX-011-017
+  title: 系统用户交付、输入控件焦点与角色分配页签
+  status: pending_merge_decision
+  formal_product_layer: P0_and_P1
+  layer_target: 通用契约投影、集合渲染和行业系统用户原生视图、输入基础组件和工作页签
+  exclusions: [权限扩张, 真实租户写入, 部署]

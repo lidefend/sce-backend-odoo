@@ -107,6 +107,13 @@
   overflow-wrap: anywhere;
 }
 
+.collection-mobile-record-row__fact .is-single-line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .collection-mobile-record-row__open {
   font: var(--sc-font-mark-small);
   display: inline-flex;

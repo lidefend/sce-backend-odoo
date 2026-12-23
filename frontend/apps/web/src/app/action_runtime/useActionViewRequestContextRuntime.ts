@@ -1,14 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import type { Ref } from 'vue';
+import type { ApiDataListContextLayer } from '@sc/schema';
 import {
   mergeRequestContext,
   mergeActiveFilter,
   resolveEffectiveFilterContext as resolveEffectiveFilterContextRuntime,
-  resolveEffectiveFilterContextRaw as resolveEffectiveFilterContextRawRuntime,
   resolveEffectiveFilterDomain as resolveEffectiveFilterDomainRuntime,
-  resolveEffectiveFilterDomainRaw as resolveEffectiveFilterDomainRawRuntime,
   resolveEffectiveRequestContext as resolveEffectiveRequestContextRuntime,
-  resolveEffectiveRequestContextRaw as resolveEffectiveRequestContextRawRuntime,
   resolveFilterContext,
   resolveFilterContextRaw,
   resolveFilterDomain,
@@ -34,8 +32,6 @@ type GroupByChip = {
 };
 
 type UseActionViewRequestContextRuntimeOptions = {
-  routeDomainRaw: () => string;
-  routeContextRaw: () => string;
   routeContext?: () => Dict;
   menuId: Ref<number | null>;
   activeField: Ref<string>;
@@ -92,19 +88,15 @@ export function useActionViewRequestContextRuntime(options: UseActionViewRequest
     );
   }
 
-  function resolveEffectiveFilterDomainRaw() {
-    return [
-      options.routeDomainRaw(),
-      resolveEffectiveFilterDomainRawRuntime(resolveContractFilterDomainRaw(), resolveSavedFilterDomainRaw()),
-    ].map((item) => String(item || '').trim()).filter(Boolean).join(' && ');
+  function resolveFilterDomainExpressions(): string[] {
+    return [...new Set([
+      resolveContractFilterDomainRaw().trim(),
+      resolveSavedFilterDomainRaw().trim(),
+    ])].filter((raw) => raw && raw !== '[]');
   }
 
   function resolveEffectiveFilterContext() {
     return resolveEffectiveFilterContextRuntime(resolveContractFilterContext(), resolveSavedFilterContext());
-  }
-
-  function resolveEffectiveFilterContextRaw() {
-    return resolveEffectiveFilterContextRawRuntime(resolveContractFilterContextRaw(), resolveSavedFilterContextRaw());
   }
 
   function resolveGroupByContext() {
@@ -115,15 +107,27 @@ export function useActionViewRequestContextRuntime(options: UseActionViewRequest
     return resolveGroupByContextRawRuntime(options.contractGroupByChips.value, options.activeGroupByField.value);
   }
 
+  function resolveRouteRequestContext() {
+    return options.routeContext?.() ?? {};
+  }
+
   function resolveEffectiveRequestContext() {
     return {
-      ...(options.routeContext ? options.routeContext() : {}),
+      ...resolveRouteRequestContext(),
       ...resolveEffectiveRequestContextRuntime(resolveEffectiveFilterContext(), resolveGroupByContext()),
     };
   }
 
-  function resolveEffectiveRequestContextRaw() {
-    return resolveEffectiveRequestContextRawRuntime(resolveEffectiveFilterContextRaw(), resolveGroupByContextRaw());
+  function resolveFilterContextLayers(): ApiDataListContextLayer[] {
+    // Each selection contributes structured defaults followed by its native expression.
+    const layers = [
+      resolveContractFilterContext(), resolveContractFilterContextRaw(),
+      resolveSavedFilterContext(), resolveSavedFilterContextRaw(),
+      resolveGroupByContext(), resolveGroupByContextRaw(),
+    ];
+    return layers.filter((layer) => typeof layer === 'string'
+      ? !['', '{}'].includes(layer.trim())
+      : Object.keys(layer).length > 0);
   }
 
   function mergeContext(base: Dict | string | undefined, extra?: Dict) {
@@ -152,13 +156,13 @@ export function useActionViewRequestContextRuntime(options: UseActionViewRequest
     resolveSavedFilterContext,
     resolveSavedFilterContextRaw,
     resolveEffectiveFilterDomain,
-    resolveEffectiveFilterDomainRaw,
+    resolveFilterDomainExpressions,
     resolveEffectiveFilterContext,
-    resolveEffectiveFilterContextRaw,
     resolveGroupByContext,
     resolveGroupByContextRaw,
     resolveEffectiveRequestContext,
-    resolveEffectiveRequestContextRaw,
+    resolveRouteRequestContext,
+    resolveFilterContextLayers,
     mergeContext,
     mergeActiveFilterDomain,
   };

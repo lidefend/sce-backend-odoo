@@ -50,6 +50,7 @@
       "sources": [
         "frontend/apps/web/src/components/MenuTree.vue",
         "frontend/apps/web/src/components/product-shell/CanonicalNavigationMenuNode.vue",
+        "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
         "frontend/apps/web/src/components/action/HierarchyBrowser.vue",
         "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
@@ -124,7 +125,8 @@
         "frontend/apps/web/src/components/page/blocks/BlockBoqImportPreview.vue",
         "frontend/apps/web/src/components/page/blocks/BlockChartDataset.vue",
         "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue",
-        "frontend/apps/web/src/pages/AnalysisPage.vue"
+        "frontend/apps/web/src/pages/AnalysisPage.vue",
+        "frontend/apps/web/src/pages/AnalysisPivotControls.vue"
       ]
     },
   "p0-residual-shared-scene-form-state-completion-v1": {

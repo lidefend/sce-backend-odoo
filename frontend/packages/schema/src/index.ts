@@ -568,12 +568,15 @@ export interface UserViewPreferenceContract {
   };
 }
 
+export type ApiDataListContextLayer = Record<string, unknown> | string;
+
 export interface ApiDataListRequest {
   op: 'list';
   model: string;
   fields?: string[] | '*';
   domain?: unknown[] | string;
   domain_raw?: string;
+  filter_domain_raw?: string[];
   need_total?: boolean;
   need_aggregates?: boolean;
   field_semantics?: Array<Record<string, unknown>>;
@@ -590,6 +593,7 @@ export interface ApiDataListRequest {
   order?: string;
   context?: Record<string, unknown>;
   context_raw?: string;
+  filter_context?: ApiDataListContextLayer[];
   relation_context?: NativeRelationContextReference;
   relation_search?: {
     source: NativeRelationContextReference & { entry: Record<string, unknown> | null };

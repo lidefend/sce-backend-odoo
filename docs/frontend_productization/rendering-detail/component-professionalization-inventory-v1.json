@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "d465306894693118aae9b1bd7dda6c4bc28a2b8f7f15f7ee47270cdc7fef01df",
-  "generatorDigest": "ef8888879cfa245bea84ba73463547389dd8cc7854779f2b6b942bfbdcb2e631",
-  "ownershipDigest": "2039f36285be168d8f3df059cff457c207a35b2334327f5a24ab816a7cac7f39",
-  "inputDigest": "a0aa551ce783b9def6e8ea763fb2f39070389a92fb309dbc8e3a14e12d732d9a",
+  "sourceIdentity": "de1f21e9ae6d784cb5b9bdacb7e52a23a2c73ee64d9da45162d962a7d4cbdeec",
+  "generatorDigest": "527797a953cb2d6c6455b3959247e5a555633d65ca2afd26cb187aec9b5a7e53",
+  "ownershipDigest": "ea4740611991272c12d99accfdbaf7a194e6beec0827f3823c968ba235c411d2",
+  "inputDigest": "78e1d18e9a37dc211a2cb9b64a8d457f587bae67d11c57b8e969581ca4c7b5ef",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -20,18 +20,21 @@
     "permission and route authority changes"
   ],
   "summary": {
-    "surfaceCount": 193,
+    "surfaceCount": 198,
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
-    "gap": 0,
-    "governed_composite": 126,
-    "governed_primitive": 48,
+    "gap": 2,
+    "governed_composite": 128,
+    "governed_primitive": 49,
     "p3_out_of_scope": 19,
-    "unassignedGapSourceCount": 0
+    "unassignedGapSourceCount": 2
   },
   "nextBatch": null,
-  "unassignedGapSources": [],
+  "unassignedGapSources": [
+    "frontend/apps/web/src/components/template/NativeColorPicker.vue",
+    "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue"
+  ],
   "surfaces": [
     {
       "source": "frontend/apps/web/src/App.vue",
@@ -539,7 +542,8 @@
       "reason": "design-system primitive source",
       "stateTypes": [
         "empty",
-        "disabled"
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -667,6 +671,20 @@
       "targetBatch": null
     },
     {
+      "source": "frontend/apps/web/src/components/design-system/ScNativeSelect.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_primitive",
+      "reason": "design-system primitive source",
+      "stateTypes": [
+        "focus"
+      ],
+      "rawControls": {
+        "select": 1
+      },
+      "governedStatePrimitives": [],
+      "targetBatch": null
+    },
+    {
       "source": "frontend/apps/web/src/components/design-system/ScNumberInput.vue",
       "formalProductLayer": "P0",
       "status": "governed_primitive",
@@ -723,7 +741,8 @@
       "status": "governed_primitive",
       "reason": "design-system primitive source",
       "stateTypes": [
-        "disabled"
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -735,7 +754,8 @@
       "status": "governed_primitive",
       "reason": "design-system primitive source",
       "stateTypes": [
-        "disabled"
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -803,7 +823,8 @@
       "status": "governed_primitive",
       "reason": "design-system primitive source",
       "stateTypes": [
-        "disabled"
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -882,7 +903,8 @@
       "status": "governed_primitive",
       "reason": "design-system primitive source",
       "stateTypes": [
-        "disabled"
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -1464,6 +1486,21 @@
       "targetBatch": "p0-navigation-hierarchy-composite-completion-v1"
     },
     {
+      "source": "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "loading",
+        "error"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScInlineState"
+      ],
+      "targetBatch": "p0-navigation-hierarchy-composite-completion-v1"
+    },
+    {
       "source": "frontend/apps/web/src/components/product-shell/NavigationBreadcrumb.vue",
       "formalProductLayer": "P0",
       "status": "governed_composite",
@@ -1668,7 +1705,6 @@
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
         "loading",
-        "empty",
         "error",
         "disabled"
       ],
@@ -1722,6 +1758,18 @@
       "rawControls": {},
       "governedStatePrimitives": [],
       "targetBatch": "p0-form-relation-workflow-completion-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/components/template/NativeColorPicker.vue",
+      "formalProductLayer": "P0",
+      "status": "gap",
+      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "stateTypes": [
+        "disabled"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [],
+      "targetBatch": null
     },
     {
       "source": "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
@@ -1860,14 +1908,28 @@
       "status": "governed_composite",
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
+        "loading",
         "empty",
-        "error"
+        "error",
+        "disabled"
       ],
       "rawControls": {},
       "governedStatePrimitives": [
         "ScInlineState",
         "ScEmptyState"
       ],
+      "targetBatch": "p0-dataset-editor-analysis-ownership-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/pages/AnalysisPivotControls.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "disabled"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [],
       "targetBatch": "p0-dataset-editor-analysis-ownership-v1"
     },
     {
@@ -1931,9 +1993,7 @@
         "error"
       ],
       "rawControls": {},
-      "governedStatePrimitives": [
-        "ScErrorState"
-      ],
+      "governedStatePrimitives": [],
       "targetBatch": "p0-inline-full-state-completion-v1"
     },
     {
@@ -1944,7 +2004,8 @@
       "stateTypes": [
         "loading",
         "empty",
-        "error"
+        "error",
+        "disabled"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -2136,6 +2197,23 @@
       "rawControls": {},
       "governedStatePrimitives": [],
       "targetBatch": "p0-form-relation-workflow-completion-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue",
+      "formalProductLayer": "P0",
+      "status": "gap",
+      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "stateTypes": [
+        "loading",
+        "empty",
+        "error",
+        "disabled"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScInlineState"
+      ],
+      "targetBatch": null
     },
     {
       "source": "frontend/apps/web/src/pages/contractForm/LowCodeFieldCreateDialog.vue",
@@ -2627,6 +2705,7 @@
       "stateTypes": [
         "loading",
         "empty",
+        "error",
         "disabled"
       ],
       "rawControls": {},

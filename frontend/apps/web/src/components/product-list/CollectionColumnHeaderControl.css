@@ -9,7 +9,7 @@
 .cell-sortable:hover .column-drag-handle,
 .cell-sortable:focus-within .column-drag-handle { opacity: 1; pointer-events: auto; }
 .column-drag-handle:active { cursor: grabbing; }
-.cell-sortable :deep(.column-sort-btn) { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; min-height: var(--sc-table-header-height, 40px); max-width: 100%; padding-left: 10px; padding-right: var(--sc-column-header-control-space); font: var(--sc-font-title-small); text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; overflow-wrap: normal; }
+.cell-sortable :deep(.column-sort-btn) { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; width: 100%; min-height: var(--sc-table-header-height, 40px); max-width: 100%; padding-inline-start: calc(var(--sc-component-table-cell-padding-x) * 1px); padding-right: var(--sc-column-header-control-space); font: var(--sc-font-title-small); text-align: left; cursor: pointer; overflow: hidden; white-space: nowrap; overflow-wrap: normal; }
 .column-sort-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .column-long-text .column-sort-btn, .column-long-text .column-drag-handle { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; overflow-wrap: normal; }
 .is-sort-disabled .column-sort-btn { cursor: default; }

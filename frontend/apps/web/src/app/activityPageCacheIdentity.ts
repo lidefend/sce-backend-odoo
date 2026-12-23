@@ -16,6 +16,15 @@ function positiveInteger(value: unknown): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0;
 }
 
+export function activityScope(value: unknown): string {
+  const scope = text(value);
+  return /^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(scope) ? scope : '';
+}
+
+export function scopedActivityTitle(query: Record<string, unknown>): string {
+  return activityScope(query.activity_scope) ? text(query.activity_title).slice(0, 160) : '';
+}
+
 export function activityContextPart(selectedRecordId: unknown): string {
   const id = positiveInteger(selectedRecordId);
   return id > 0 ? `record-context:${id}` : 'all';
@@ -42,6 +51,8 @@ export function resolveActivityRouteKey(input: ActivityRouteIdentityInput): stri
       const instanceId = text(query.activity_page_id);
       return instanceId ? `scene:${sceneKey}:create:${context}:${instanceId}` : '';
     }
+    const scope = activityScope(query.activity_scope);
+    if (scope) return `activity:${scope}`;
     return `scene:${sceneKey}:all:${context}`;
   }
   if (routeName === 'record' || routeName === 'model-form') {

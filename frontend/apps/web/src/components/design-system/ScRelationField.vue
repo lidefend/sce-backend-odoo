@@ -3,6 +3,7 @@
     ref="selectRef"
     v-native-control-projection="nativeProjection"
     class="sc-relation-field"
+    data-focus-ring-owner="component"
     data-semantic-component="ScRelationField" data-semantic-primitive="ScRelationField"
     data-semantic-driver="tdesign-select"
     data-semantic-layer="primitive"

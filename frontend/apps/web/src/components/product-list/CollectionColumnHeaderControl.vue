@@ -6,7 +6,6 @@
     :data-column="field"
     :data-primary="primary || undefined"
     :data-reorderable="reorderable !== false"
-    :style="columnStyle"
     :title="sortTitle"
     @dragover="$emit('drag-over', $event)"
     @drop="$emit('drop-column', $event)"
@@ -42,7 +41,6 @@ defineProps<{
   dragLabel: string;
   resizeLabel: string;
   densityClass: Record<string, boolean>;
-  columnStyle: Record<string, string>;
 }>();
 
 defineEmits<{ sort: []; 'drag-start': [event: DragEvent]; 'drag-over': [event: DragEvent]; 'drop-column': [event: DragEvent]; 'drag-end': []; 'resize-start': [event: MouseEvent]; 'resize-step': [delta: number] }>();
