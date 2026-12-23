@@ -794,6 +794,36 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 mapped["modules"][0]["fields"][0]["removed_field_result"],
             )
 
+            fallback = {
+                "native_fallback": {
+                    "properties": {"string": "Code", "store": True},
+                    "labels": {"zh_CN": "代码"},
+                }
+            }
+            for result, expected in (
+                ({"replacement": None}, "ready"),
+                (fallback, "ready"),
+                ({"replacement": field["field"]}, "blocked"),
+                ({**fallback, "replacement": None}, "blocked"),
+                ({"native_fallback": {"properties": {}, "labels": {}}}, "blocked"),
+                ({"native_fallback": {"properties": {"string": "Code", "typo": True}, "labels": {}}}, "blocked"),
+            ):
+                with self.subTest(result=result):
+                    policy.write_text(json.dumps({
+                        "native_field_removals": {
+                            model_path: {field["model"]: {field["field"]: result}},
+                        }
+                    }))
+                    scope = impact.native_model_field_scope(
+                        [model_path, init_path], root=root, base=added_base, head="WORKTREE",
+                    )
+                    self.assertEqual(scope["mapping_status"], expected, scope)
+                    scoped_field = scope["modules"][0]["fields"][0]
+                    if expected == "ready":
+                        self.assertEqual(scoped_field["removed_field_result"], result)
+                    else:
+                        self.assertNotIn("removed_field_result", scoped_field)
+
 
     def test_facts_are_inputs_not_mechanism_changes(self):
         paths = ['addons/smart_construction_core/views/core/project_views.xml',

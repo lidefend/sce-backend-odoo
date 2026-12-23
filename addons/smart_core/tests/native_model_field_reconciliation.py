@@ -51,8 +51,12 @@ class NativeModelFieldReconciliationMixin:
             properties = declaration.get("properties") or {}
             self.assertIn(model_name, self.env)
             model = self.env[model_name]
-            if declaration["change"] == "removed":
-                removed_result = declaration["removed_field_result"]
+            removed_result = declaration["removed_field_result"] if declaration["change"] == "removed" else {}
+            fallback = removed_result.get("native_fallback")
+            if fallback is not None:
+                properties = fallback["properties"]
+                model = model.with_context(lang="en_US")
+            elif removed_result:
                 replacement = removed_result["replacement"]
                 self.assertNotIn(field_name, model._fields)
                 metadata = model.fields_get([field_name] + ([replacement] if replacement else []))
@@ -71,9 +75,7 @@ class NativeModelFieldReconciliationMixin:
                 if key == "relation":
                     actual = field.comodel_name
                 elif key == "selection":
-                    actual = model.fields_get([field_name])[field_name].get(
-                        "selection"
-                    )
+                    actual = metadata.get("selection")
                 elif key in {
                     "compute",
                     "inverse",
@@ -119,3 +121,17 @@ class NativeModelFieldReconciliationMixin:
                     descriptor["relation"],
                     properties["relation"],
                 )
+            if fallback is not None:
+                if "domain" in properties:
+                    self.assertEqual(
+                        _json_value(descriptor["domain"]), properties["domain"],
+                        (model_name, field_name, "contract domain"),
+                    )
+                for lang, label in fallback["labels"].items():
+                    localized = model.with_context(lang=lang).fields_get([field_name])[field_name]
+                    self.assertEqual(localized["string"], label, (model_name, field_name, lang))
+                    native = project_native_field_descriptor(field_name, localized)
+                    localized_descriptor = _strict_field_descriptor(
+                        _field_widget(native, layout_type="form"), model_name=model_name,
+                    )
+                    self.assertEqual(localized_descriptor["label"], label, (model_name, field_name, lang))
