@@ -1286,6 +1286,24 @@ class TestScenarioDirectInitialization(
                 )
                 self.assertEqual([node.get("string") for node in nested_street], ["街道地址"], entry)
 
+    def _assert_stage_notification_views(self):
+        from odoo.addons.smart_core.utils.native_field_descriptor import project_native_field_descriptor
+
+        stage = self.env["project.project.stage"].with_context(lang="zh_CN")
+        field = stage.fields_get(["mail_template_id"])["mail_template_id"]
+        descriptor = project_native_field_descriptor("mail_template_id", field)
+        self.assertIn("自动发送给客户", descriptor["help"])
+        for view_name, view_type in (
+            ("tree", "tree"), ("search", "search"),
+            ("form", "form"), ("form_quick_create", "form"),
+        ):
+            view = self.env.ref(f"project.project_project_stage_view_{view_name}")
+            arch, _ = stage._get_view(view.id, view_type)
+            template, = arch.xpath("//field[@name='mail_template_id']")
+            self.assertEqual(template.get("string"), "阶段通知模板", view_name)
+            if view_name in ("form", "tree"):
+                self.assertEqual(template.get("context"), "{'default_model': 'project.project'}", view_name)
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -1363,6 +1381,17 @@ class TestScenarioDirectInitialization(
                         self._assert_partner_native_field_delivery(contact_declarations)
                     self._assert_partner_page_labels({row["field"] for row in partner_fallbacks})
                     partner_fixture.rollback()
+            elif any(
+                row["model"] == "project.project.stage" and row["field"] == "mail_template_id"
+                for module in field_scope.get("modules", []) for row in module["fields"]
+            ):
+                with self.env.cr.savepoint() as stage_fixture:
+                    if not self.env["res.lang"].search_count([("code", "=", "zh_CN")]):
+                        self.env["res.lang"]._activate_lang("zh_CN")
+                        self.env["ir.module.module"]._load_module_terms(["project"], ["zh_CN"])
+                    self.assert_native_model_field_reconciliation(field_scope)
+                    self._assert_stage_notification_views()
+                    stage_fixture.rollback()
             else:
                 self.assert_native_model_field_reconciliation(field_scope)
         scope_sha256 = hashlib.sha256(

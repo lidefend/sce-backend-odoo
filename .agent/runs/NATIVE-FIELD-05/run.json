@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8c4092e104e17851558f9461bf785c61e37f9629",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-FIELD-05.yaml",
+    ".agent/runs/NATIVE-FIELD-05/run.json",
+    "docs/ops/iterations/NATIVE-FIELD-05.md",
+    "addons/smart_construction_core/models/core/project_core.py",
+    "addons/smart_construction_core/views/core/project_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "config/ci/contract_mechanism_impact_v1.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing local.test isolation and the sole product fact closure"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Focused selection tests and installed native-field closure"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four existing required checks on the exact candidate"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/views/core/project_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run scoped native field and stage view reconciliation and exact-head remote checks.",
+  "id": "NATIVE-FIELD-05",
+  "branch": "refactor/native-field-05",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-FIELD-05.yaml",
+  "record": "docs/ops/iterations/NATIVE-FIELD-05.md",
+  "native_reuse": {
+    "decision": "Reuse the Odoo project stage template field directly.",
+    "upstream": "Odoo 17 project.project.stage and project views.",
+    "gap": "The stage configuration screen needs its existing industry label only.",
+    "extension": "Native view occurrence labels. No model execution extension.",
+    "verification": "Existing field-result mapping and sole product fact closure."
+  }
+}
