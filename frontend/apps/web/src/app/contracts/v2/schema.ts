@@ -3,7 +3,6 @@ import { parseAnalysisGroupBy, validMetadata } from '../analysisFieldMetadata';
 import {
   NODE_SEMANTICS,
   SEMANTIC_FIELD_TYPES,
-  NATIVE_WIDGET_REGISTRY,
 } from '../../presentation/semantic_registry.generated';
 import { normalizeActionSemantics } from '@sc/schema';
 import type {
@@ -104,6 +103,7 @@ import { CONTRACT_V2_FORM_STRUCTURE_ROLES } from './formStructureRoles';
 import {
   FieldDescriptorDecodeError,
   decodeContractV2FieldDescriptor,
+  matchesNativeWidgetRegistration,
 } from './fieldDescriptor';
 import {
   entryIntentImpliesWrite,
@@ -843,10 +843,7 @@ function decodeWidgetProvenance(
     });
   }
   if (widgetSource === 'native_explicit' && nativeWidget) {
-    const token = nativeWidget.toLowerCase();
-    const registration = Object.hasOwn(NATIVE_WIDGET_REGISTRY, token)
-      ? NATIVE_WIDGET_REGISTRY[token] : { status: 'unsupported', reasonCode: 'NATIVE_WIDGET_UNRECOGNIZED' };
-    if (registration.status !== resolutionStatus || registration.reasonCode !== reasonCode) {
+    if (!matchesNativeWidgetRegistration(nativeWidget, resolutionStatus, reasonCode)) {
       issues.push({ path, message: 'native Widget provenance must match the consumer registry' });
     }
   }

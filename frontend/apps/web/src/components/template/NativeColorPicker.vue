@@ -76,17 +76,17 @@ const selected = computed(() => {
   border-radius: 50%;
 }
 
-.native-color-picker__swatch[data-color='1'] { background-color: #f06050; }
-.native-color-picker__swatch[data-color='2'] { background-color: #f4a460; }
-.native-color-picker__swatch[data-color='3'] { background-color: #f7cd1f; }
-.native-color-picker__swatch[data-color='4'] { background-color: #6cc1ed; }
-.native-color-picker__swatch[data-color='5'] { background-color: #814968; }
-.native-color-picker__swatch[data-color='6'] { background-color: #eb7e7f; }
-.native-color-picker__swatch[data-color='7'] { background-color: #2c8397; }
-.native-color-picker__swatch[data-color='8'] { background-color: #475577; }
-.native-color-picker__swatch[data-color='9'] { background-color: #d6145f; }
-.native-color-picker__swatch[data-color='10'] { background-color: #30c381; }
-.native-color-picker__swatch[data-color='11'] { background-color: #9365b8; }
+.native-color-picker__swatch[data-color='1'] { background-color: var(--sc-native-color-swatch-1); }
+.native-color-picker__swatch[data-color='2'] { background-color: var(--sc-native-color-swatch-2); }
+.native-color-picker__swatch[data-color='3'] { background-color: var(--sc-native-color-swatch-3); }
+.native-color-picker__swatch[data-color='4'] { background-color: var(--sc-native-color-swatch-4); }
+.native-color-picker__swatch[data-color='5'] { background-color: var(--sc-native-color-swatch-5); }
+.native-color-picker__swatch[data-color='6'] { background-color: var(--sc-native-color-swatch-6); }
+.native-color-picker__swatch[data-color='7'] { background-color: var(--sc-native-color-swatch-7); }
+.native-color-picker__swatch[data-color='8'] { background-color: var(--sc-native-color-swatch-8); }
+.native-color-picker__swatch[data-color='9'] { background-color: var(--sc-native-color-swatch-9); }
+.native-color-picker__swatch[data-color='10'] { background-color: var(--sc-native-color-swatch-10); }
+.native-color-picker__swatch[data-color='11'] { background-color: var(--sc-native-color-swatch-11); }
 [aria-pressed='true'] .native-color-picker__swatch {
   outline: 2px solid var(--sc-app-text-primary);
   outline-offset: 2px;

@@ -1248,7 +1248,7 @@
         "TDesignTableRowData"
       ],
       "officialComponent": "table",
-      "productionConsumerCount": 26,
+      "productionConsumerCount": 27,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "7692d9e5746c0607475a621c0207925c026faaaa4703cdb77eed6d9ed3aee52e",
+  "inputDigest": "c29406a34641f11f841ec4086158d8948635d695f763aa37d2da63f79082d9b1",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

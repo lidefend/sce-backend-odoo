@@ -1,3 +1,4 @@
+import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
 import { triggerOnchange } from '../../api/onchange';
 import { requireEmbeddedFieldDescriptor, one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
 import { isContractGapError } from '../../app/contract/contractGap';
@@ -80,18 +81,22 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
     };
   }
 
-  async function hydrateSelectedRelationOptions() {
+  async function hydrateSelectedRelationOptions({ readonlyColorOnly = false } = {}) {
     await Promise.all(Object.entries(formFields()).map(async ([name, descriptor]) => {
       const type = fieldType(descriptor);
       if (!['many2one', 'many2many'].includes(type)) return;
       const ids = relationIds(name);
       if (!ids.length) return;
-      const labelledIds = () => new Set((relationOptions.value[name] || []).map((option: RelationOption) => option.id));
-      const existingIds = labelledIds();
-      const missingIds = [...new Set(ids.filter(id => !existingIds.has(id)))];
-      if (!missingIds.length) return;
       const projection = selectedLabelProjection(name);
       if (!projection) return;
+      const needsColor = nativeRelationColorTree(projection.descriptor) !== null;
+      if (readonlyColorOnly && !needsColor) return;
+      const hydratedIds = () => new Set((relationOptions.value[name] || [])
+        .filter((option: RelationOption) => !needsColor || typeof option.color === 'number')
+        .map((option: RelationOption) => option.id));
+      const existingIds = hydratedIds();
+      const missingIds = [...new Set(ids.filter(id => !existingIds.has(id)))];
+      if (!missingIds.length) return;
       const scope = captureHydrationScope(captureRelationRequest(`selected:${name}`));
       if (!scope.isCurrent()) return;
       const isCurrent = () => scope.isCurrent() && selectedLabelProjection(name)?.identity === projection.identity
@@ -104,7 +109,7 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
           context: scope.context,
         });
         if (!isCurrent()) return;
-        const latestLabels = labelledIds();
+        const latestLabels = hydratedIds();
         const accepted = new Set(missingIds.filter(id => !latestLabels.has(id)));
         const records = requestedHydrationRecords(response.records, accepted);
         const options: RelationOption[] = relationOptionsFromRecords(records, projection.descriptor);

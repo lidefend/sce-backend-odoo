@@ -1154,11 +1154,17 @@ class EditionReleaseSnapshotService:
                 info = _dict(node.get("fieldInfo"))
                 if info.get("widget_source") == "native_explicit":
                     facts[scope, locator, "field", _text(node.get("name")), _text(info.get("widget")).lower()] += 1
-            if not field or field.get("fieldType") == "many2many":
-                # The many2many selection and attachment controls do not render
-                # inline subviews. Presence in the descriptor alone is not delivery.
-                continue
             subview = _dict(field.get("subview"))
+            if field.get("fieldType") == "many2many":
+                # Only an explicit read-only color table is consumed by the
+                # many2many selector. General inline subviews are not yet delivered.
+                color_tree = _dict(subview.get("readonlyColorTree"))
+                if _dict(field.get("relationEntry")).get("can_read") is True and color_tree:
+                    facts[
+                        (*scope, name, "tree"), color_tree["colorLocator"],
+                        "field", color_tree["colorField"], "color_picker",
+                    ] += 1
+                continue
             for row in _list(_dict(subview.get("tree") or subview.get("list")).get("column_occurrences")):
                 if isinstance(row, dict) and row.get("widget_source") == "native_explicit":
                     token = _text(row.get("widget")).lower()

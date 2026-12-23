@@ -201,6 +201,14 @@ function applicableFieldSemantics(): Set<string> {
   );
 }
 
+export function matchesNativeWidgetRegistration(nativeWidget: string, status: string, reasonCode: string): boolean {
+  const token = nativeWidget.toLowerCase();
+  const declaration = Object.hasOwn(NATIVE_WIDGET_REGISTRY, token)
+    ? NATIVE_WIDGET_REGISTRY[token]
+    : { status: 'unsupported', reasonCode: 'NATIVE_WIDGET_UNRECOGNIZED' };
+  return declaration.status === status && declaration.reasonCode === reasonCode;
+}
+
 function decodeWidgetResolution(
   widgetType: string,
   path: string,

@@ -1473,6 +1473,41 @@ def _page_composition_contract(contract: dict[str, Any], source: dict[str, Any])
     }
 
 
+def _native_relation_color_tree(subview: dict[str, Any]) -> dict[str, Any]:
+    """Project the supported read-only native relation name and color columns."""
+    if _dict(subview.get("policies")).get("inline_edit") is not False:
+        return {}
+    tree = _dict(subview.get("tree"))
+    rows = _list(tree.get("column_occurrences"))
+    if len(rows) != 2 or not all(isinstance(row, dict) for row in rows):
+        return {}
+    if any(
+        _dict(row.get("modifiers")).get(flag) or _dict(row.get("attributes")).get(flag) not in (None, "", False)
+        for row in rows for flag in ("invisible", "column_invisible")
+    ):
+        return {}
+    name = next((row for row in rows if row.get("name") == "display_name"
+                 and row.get("widget_source") != "native_explicit"), None)
+    color = next((row for row in rows if row.get("widget") == "color_picker"
+                  and row.get("widget_source") == "native_explicit"
+                  and row.get("field_type") == "integer"), None)
+    if not name or not color or name is color or not color.get("name") or not color.get("native_locator"):
+        return {}
+    schema = {_text(row.get("name")): row for row in _list(tree.get("columns_schema")) if isinstance(row, dict)}
+    def label(row):
+        return _text(_dict(row.get("attributes")).get("string") or schema.get(row["name"], {}).get("label"))
+    name_label, color_label = label(name), label(color)
+    if not name_label or not color_label:
+        return {}
+    return {
+        "colorField": color["name"],
+        "colorLocator": color["native_locator"],
+        "nameLabel": name_label,
+        "colorLabel": color_label,
+        "colorFirst": rows[0] is color,
+    }
+
+
 def _strict_field_descriptor(
     widget: dict[str, Any],
     *,
@@ -1578,6 +1613,12 @@ def _strict_field_descriptor(
             value = legacy.get(key)
         if isinstance(value, dict) and value:
             descriptor[key] = deepcopy(value)
+    subview = _dict(descriptor.get("subview"))
+    subview.pop("readonlyColorTree", None)
+    if field_type == "many2many" and _dict(descriptor.get("relationEntry")).get("can_read") is True:
+        native_color_tree = _native_relation_color_tree(subview)
+        if native_color_tree:
+            subview["readonlyColorTree"] = native_color_tree
     if widget_type == "activity_exception":
         # Odoo's native activity_exception declares this sibling dependency.
         descriptor.setdefault("widgetOptions", {})["activityExceptionIconField"] = "activity_exception_icon"

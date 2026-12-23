@@ -140,6 +140,32 @@ class NativeWidgetContractBridgeTest(unittest.TestCase):
         )
         self.assertEqual(rendered["componentConfig"]["widgetProvenance"]["resolutionStatus"], "ready")
 
+    def test_readonly_many2many_color_tree_requires_read_and_exact_native_columns(self) -> None:
+        columns = [
+            {"name": "display_name", "widget_source": "model_metadata_derived", "attributes": {"string": "名称"}},
+            {"name": "color", "widget_source": "native_explicit", "widget": "color_picker",
+             "field_type": "integer", "native_locator": "/form[1]/field[1]/tree[1]/field[2]",
+             "attributes": {"string": "颜色"}},
+        ]
+        entry = {"can_read": True}
+        subview = {"policies": {"inline_edit": False}, "tree": {"column_occurrences": columns}}
+        field = {"fieldCode": "tags", "label": "分类", "componentConfig": {"fieldType": "many2many"},
+                 "fieldDescriptor": {"relationEntry": entry, "subview": subview}}
+        valid = _strict_field_descriptor(field)["subview"]["readonlyColorTree"]
+        self.assertEqual(valid["colorField"], "color")
+        self.assertEqual(valid["colorLocator"], columns[1]["native_locator"])
+        self.assertEqual(valid["nameLabel"], "名称")
+        for owner, key, value in (
+            (entry, "can_read", False),
+            (subview["policies"], "inline_edit", True),
+            (subview["tree"], "column_occurrences", columns + [{"name": "sequence"}]),
+        ):
+            with self.subTest(key=key):
+                original = owner[key]
+                owner[key] = value
+                self.assertNotIn("readonlyColorTree", _strict_field_descriptor(field)["subview"])
+                owner[key] = original
+
     def test_unknown_editor_keeps_identity_and_cannot_become_an_input(self) -> None:
         descriptor = _strict_field_descriptor({
             "fieldCode": "deadline",

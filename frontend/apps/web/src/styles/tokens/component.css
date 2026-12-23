@@ -37,3 +37,18 @@
   --sc-z-content-raised: var(--sc-component-overlay-local-action-z-index);
   --sc-z-overlay: var(--sc-base-z-index-modal);
 }
+
+/* Native ColorList swatches. Index 0 is the unfilled color choice. */
+:root {
+  --sc-native-color-swatch-1: #f06050;
+  --sc-native-color-swatch-2: #f4a460;
+  --sc-native-color-swatch-3: #f7cd1f;
+  --sc-native-color-swatch-4: #6cc1ed;
+  --sc-native-color-swatch-5: #814968;
+  --sc-native-color-swatch-6: #eb7e7f;
+  --sc-native-color-swatch-7: #2c8397;
+  --sc-native-color-swatch-8: #475577;
+  --sc-native-color-swatch-9: #d6145f;
+  --sc-native-color-swatch-10: #30c381;
+  --sc-native-color-swatch-11: #9365b8;
+}

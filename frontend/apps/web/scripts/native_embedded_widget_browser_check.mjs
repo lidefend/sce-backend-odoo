@@ -16,6 +16,7 @@ const fixturePath = path.join(
 const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
 const harness = `
 import { createApp, h, ref } from 'vue';
+import ProfessionalManyToManySelect from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue'))};
 import ProfessionalBaseFieldControl from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue'))};
 import NativeFormTreeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue'))};
 import CanonicalFormNodeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue'))};
@@ -125,6 +126,28 @@ createApp({
   ]),
 }).mount('#native-color');
 
+createApp({
+  render: () => h(ProfessionalManyToManySelect, {
+    field: {
+      key: 'category', name: 'tags', label: '分类', type: 'many2many', readonly: true,
+      descriptor: {
+        relationEntry: { can_read: true },
+        subview: {
+          readonlyColorTree: {
+            colorField: 'color', colorLocator: '/form[1]/field[1]/tree[1]/field[2]',
+            nameLabel: '名称', colorLabel: '颜色', colorFirst: false,
+          },
+        },
+      },
+    },
+    adapter: {
+      busy: false,
+      selectedRelationOptions: () => [{ id: 7, label: '分类 A', color: 0 }, { id: 8, label: '分类 B', color: 10 }],
+      relationIds: () => [7, 8],
+    },
+  }),
+}).mount('#native-color-relation');
+
 document.documentElement.dataset.stage = 'unsupported';
 let unsupported = '';
 try {
@@ -182,7 +205,7 @@ const server = http.createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><script type="module" src="/app.mjs"></script></body></html>');
+  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><div id="native-color-relation"></div><script type="module" src="/app.mjs"></script></body></html>');
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const address = server.address();
@@ -235,6 +258,10 @@ try {
   assert.equal(await clearColor.getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#native-color .native-color-picker__value').innerText(), '无颜色');
   assert.equal(await page.locator('html').getAttribute('data-color-value-type'), 'number');
+  const relation = page.locator('#native-color-relation');
+  assert.deepEqual(await relation.getByRole('columnheader').allTextContents(), ['名称', '颜色']);
+  assert.deepEqual(await relation.locator('.native-color-picker__value').allInnerTexts(), ['无颜色', '绿色']);
+  assert.equal(await relation.getByRole('button', { name: '无颜色' }).count(), 0);
   assert.deepEqual(businessRequests, []);
   console.log('[native-embedded-widget-browser] PASS paths=2 occurrences=2 canonical=1 self_hidden=0 parent_hidden=0 unsupported=fail_closed business_requests=0');
 } finally {

@@ -598,7 +598,7 @@ const fields = scope.run(() => useRecordRelationshipFields({
   relationModel: (name: string) => name === 'line_ids' ? 'x.line' : 'x.owner',
   relationEntry: (descriptor: { name: string }) => descriptor.name === 'line_ids' ? childReadAuthority : { canRead: true },
   normalizeRelationIds: (value: unknown) => Array.isArray(value) ? value.map(Number) : [],
-  relationReadFields: () => ['id', 'display_name'],
+  relationReadFields: relationDescriptor.relationReadFields,
   readContractFormRecord: (request: { fields: string[]; context: Record<string, unknown> }) => {
     requestedReadFields.push(request.fields);
     requestedReadContexts.push(request.context);
@@ -606,7 +606,7 @@ const fields = scope.run(() => useRecordRelationshipFields({
     reads.push(read);
     return read.promise;
   },
-  relationOptionsFromRecords: (records: Array<{ id: number; display_name: string }>) => records.map(row => ({ id: row.id, label: row.display_name })),
+  relationOptionsFromRecords: relationDescriptor.relationOptionsFromRecords,
   ensureOne2manyRows: () => rows.value, one2manyFieldRows: () => rows.value,
   mergeHydratedOne2manyRecords: (_name: string, records: unknown) => mergedChildren.push(records),
   nativeFormLayoutNodes: ref([]), findNativeFieldNodeInTree: () => null,
@@ -721,6 +721,27 @@ const selectedAfterCandidateDenial = fields.hydrateSelectedRelationOptions();
 reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Selected record still readable' }] });
 await selectedAfterCandidateDenial;
 equal(guarded.relationOptions.value.owner_id, [{ id: 3, label: 'Selected record still readable' }], 'candidate denial cannot veto a selected projection');
+
+const beforeReadonlyLabels = reads.length;
+await fields.hydrateSelectedRelationOptions({ readonlyColorOnly: true });
+equal(reads.length, beforeReadonlyLabels, 'a readonly view without an inline color table skips label hydration');
+const coloredDescriptor = store.value.widgetsByFieldCode.get('owner_id')!.fieldDescriptor;
+const originalColoredDescriptor = { ...coloredDescriptor };
+Object.assign(coloredDescriptor, {
+  fieldType: 'many2many',
+  relationEntry: { can_read: true },
+  subview: { readonlyColorTree: {
+    colorField: 'color', colorLocator: '/form[1]/field[1]/tree[1]/field[2]',
+    nameLabel: '名称', colorLabel: '颜色', colorFirst: false,
+  } },
+});
+const readonlyColor = fields.hydrateSelectedRelationOptions({ readonlyColorOnly: true });
+equal(requestedReadFields.at(-1), ['id', 'display_name', 'color'], 'readonly table hydrates the declared color, even for a cached label');
+reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Current color', color: 0 }] });
+await readonlyColor;
+equal(guarded.relationOptions.value.owner_id, [{ id: 3, label: 'Current color', color: 0 }], 'color zero is published as a declared color value');
+store.value.widgetsByFieldCode.set('owner_id', { fieldDescriptor: originalColoredDescriptor });
+guarded.clearRelationRuntime();
 
 const beforeDeniedChild = reads.length;
 childReadAuthority = undefined;

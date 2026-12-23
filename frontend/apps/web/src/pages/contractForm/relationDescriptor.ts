@@ -1,3 +1,4 @@
+import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
 import { evaluateRelationDomainExpression, relationDomainExpression } from './nativeRelationDomain';
 import type { FieldDescriptor } from '@sc/schema';
 import { contractGapError, requireDeclaredNumber } from '../../app/contract/contractGap';
@@ -123,7 +124,7 @@ export function relationColorField(descriptor?: FieldDescriptor) {
     ? row.widgetOptions as Record<string, unknown>
     : {};
   const colorField = String(options.color_field || '').trim();
-  return colorField || '';
+  return nativeRelationColorTree(descriptor)?.colorField || colorField;
 }
 
 export function relationReadFields(descriptor?: FieldDescriptor) {
@@ -141,7 +142,7 @@ export function relationOptionFromRow(row: Record<string, unknown>, descriptor?:
   const entry = relationEntry(descriptor);
   const displayField = String(entry?.displayField || '').trim();
   const displayValue = displayField ? row[displayField] : '';
-  const label = cleanRelationDisplayLabel(displayValue || row.display_name || row.name);
+  const label = cleanRelationDisplayLabel((nativeRelationColorTree(descriptor) && row.display_name) || displayValue || row.display_name || row.name);
   if (!label) {
     throw contractGapError({
       kind: 'contract_defect',

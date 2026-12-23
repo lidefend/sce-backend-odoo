@@ -188,6 +188,12 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
             "containerTree": [{"widgetList": [{"fieldCode": "tags", "fieldDescriptor": field}]}],
         }}
         self.assertFalse(service._projected_widget_facts(contract))
+        field["subview"]["readonlyColorTree"] = {
+            "colorLocator": "/form[1]/field[1]/tree[1]/field[1]", "colorField": "color",
+        }
+        self.assertFalse(service._projected_widget_facts(contract))
+        field["relationEntry"] = {"can_read": True}
+        self.assertEqual(sum(service._projected_widget_facts(contract).values()), 1)
         field["fieldType"] = "one2many"
         self.assertEqual(sum(service._projected_widget_facts(contract).values()), 1)
 
