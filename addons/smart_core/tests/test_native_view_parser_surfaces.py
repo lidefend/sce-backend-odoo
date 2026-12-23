@@ -1509,7 +1509,7 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
             root, {"lines": {"type": "one2many", "relation": "test.line"}},
         )
         self.assertEqual([column["name"] for column in result["lines"]["tree"]["columns"]], ["name", "tags"])
-        root.find(".//tree").set("edit", "false")
+        root.xpath(".//tree")[0].attrib["edit"] = "false"
         result = self.tree_form_parser._collect_x2many_subviews_from_dom(
             root, {"lines": {"type": "one2many", "relation": "test.line"}},
         )

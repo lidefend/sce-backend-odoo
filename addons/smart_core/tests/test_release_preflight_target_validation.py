@@ -327,8 +327,8 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         current = SimpleNamespace(write=Mock())
         target = SimpleNamespace(
             active=True, state="superseded", product_key="test.native",
-            exists=lambda: True, write=Mock(), id=8, meta_json={},
-            snapshot_json={"policy": {"product_key": "test.native"}},
+            exists=lambda: True, write=Mock(), id=8, meta_json={}, released_at=None,
+            snapshot_json={"policy": {"product_key": "test.native"}}, to_runtime_dict=lambda: {},
         )
         model = SimpleNamespace(search=lambda *args, **kwargs: current, browse=lambda rid: target)
         service = TARGET.EditionReleaseSnapshotService(env={})
