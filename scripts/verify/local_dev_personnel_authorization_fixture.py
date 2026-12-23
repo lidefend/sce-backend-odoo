@@ -105,7 +105,13 @@ def _owned_person(env, identity):
         return None
     if person._name != "res.users" or person.login != identity["login"]:
         raise RuntimeError("fixture person XMLID is not owned by this batch")
-    if not person.sc_runtime_user_managed or person.share:
+    operator = _operator(env)
+    internal = env.ref("base.group_user")
+    if (
+        person.share or internal not in person.groups_id
+        or person.company_id != operator.company_id
+        or person.company_ids != operator.company_id
+    ):
         raise RuntimeError("fixture person is outside the managed internal-user boundary")
     return person.sudo().with_context(active_test=False)
 
@@ -193,7 +199,7 @@ def _summary(env, sha, batch, mode, person=None, project=None):
             "company_id": person.company_id.id if person else None,
             "active": bool(person.active) if person else None,
             "share": bool(person.share) if person else None,
-            "managed": bool(person.sc_runtime_user_managed) if person else None,
+            "managed": bool(person) if person else None,
             "administrator_group_ids": sorted((dangerous_groups & person.groups_id).ids) if person else [],
         },
         "project": {
@@ -250,7 +256,6 @@ def prepare(env, sha, batch, mode):
         "groups_id": [(6, 0, internal_group.ids)],
         "share": False,
         "active": True,
-        "sc_runtime_user_managed": True,
     })
     project = env["project.project"].sudo().create({
         "name": identity["project_name"],

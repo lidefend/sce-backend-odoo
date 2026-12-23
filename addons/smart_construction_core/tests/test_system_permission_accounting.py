@@ -60,9 +60,8 @@ class TestSystemPermissionAccounting(BusinessTransactionCase):
         })
         created.write({'name': 'Synthetic AUTH01 manager changed'})
         self.assertEqual(created.with_env(self.env).name, 'Synthetic AUTH01 manager changed')
-        user.with_context(sc_runtime_user_management=True).write({
-            'sc_user_role_group_ids': [(6, 0, [])],
-        })
+        internal = self.env.ref("base.group_user")
+        user.write({"groups_id": [(6, 0, internal.ids)]})
         self.env.registry.clear_cache()
         with self.assertRaises(AccessError), self.env.cr.savepoint():
             created.with_user(user).write({'name': 'Forbidden after revoke'})
@@ -101,9 +100,8 @@ class TestSystemPermissionAccounting(BusinessTransactionCase):
         self.assertEqual(move.with_user(reader).read(['state'])[0]['state'], 'posted')
         with self.assertRaises(AccessError), self.env.cr.savepoint():
             self.env['account.move'].with_user(reader).create(values)
-        user.with_context(sc_runtime_user_management=True).write({
-            'sc_user_role_group_ids': [(6, 0, [])],
-        })
+        internal = self.env.ref("base.group_user")
+        user.write({"groups_id": [(6, 0, internal.ids)]})
         self.env.registry.clear_cache()
         with self.assertRaises(AccessError), self.env.cr.savepoint():
             self.env['account.move'].with_user(user).create(values)
@@ -570,7 +568,8 @@ class TestSystemPermissionAccounting(BusinessTransactionCase):
         from odoo.addons.smart_core.handlers.route_authority_validate import RouteAuthorityValidateHandler
         user = self._subject('finance_manager')
         role = self.env.ref('smart_construction_core.group_sc_role_accounting_read')
-        user.with_context(sc_runtime_user_management=True).write({'sc_user_role_group_ids': [(4, role.id)]})
+        roots = user._sc_explicit_group_roots()
+        user.write({'groups_id': [(6, 0, sorted(roots | set(role.ids)))]})
         self.env.registry.clear_cache()
         actor_env = self.env['account.move'].with_user(user).env
         resolver = IdentityResolver(actor_env)
@@ -585,7 +584,7 @@ class TestSystemPermissionAccounting(BusinessTransactionCase):
         authority = build_runtime_route_authority(actor_env)
         self.assertTrue(any(row.get('menu_id') == menu.id for row in authority['primary_actions']))
         self.assertFalse(actor_env['account.move'].check_access_rights('write', raise_exception=False))
-        user.with_context(sc_runtime_user_management=True).write({'sc_user_role_group_ids': [(3, role.id)]})
+        user.write({'groups_id': [(6, 0, sorted(roots))]})
         self.env.registry.clear_cache()
         actor_env = self.env['account.move'].with_user(user).env
         result = RouteAuthorityValidateHandler(actor_env, su_env=self.env).handle({

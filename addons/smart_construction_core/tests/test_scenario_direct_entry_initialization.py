@@ -2483,6 +2483,15 @@ class TestScenarioDirectInitialization(
                     }
 
                 before = authorization_facts()
+                form = self.env.ref("smart_construction_core.view_sc_runtime_user_form")
+                form_arch, _ = Users._get_view(form.id, "form")
+                self.assertEqual(len(form_arch.xpath("//field[@name='login']")), 1)
+                self.assertFalse(form_arch.xpath("//field[@name='sc_runtime_source_login']"))
+                for field_name in ("sc_user_role_group_ids", "sc_user_permission_group_ids"):
+                    with self.subTest(field=field_name):
+                        with self.assertRaisesRegex(ValidationError, "企业角色授权"):
+                            no_role_user.with_env(Users.env).write({field_name: [(4, internal_group.id)]})
+                        self.assertEqual(authorization_facts(), before)
                 with self.assertRaisesRegex(ValidationError, "sc_business_role_codes"):
                     Users.load(["login", "sc_user_role_group_ids"], [["r2.native.mapping", ""]])
                 self.assertEqual(authorization_facts(), before)
@@ -2615,6 +2624,31 @@ class TestScenarioDirectInitialization(
             project.action_sc_submit()
             project.invalidate_recordset()
             self.assertEqual(project.sc_approval_state, "approved")
+
+            managed_user = no_role_user.with_env(Users.env)
+            managed_user.write({"sc_project_member_assignment_ids": [(0, 0, {
+                "project_id": project.id,
+                "source": "manual",
+            })]})
+            membership = actor_env["sc.project.member.assignment"].search([
+                ("user_id", "=", no_role_user.id),
+                ("project_id", "=", project.id),
+            ])
+            self.assertEqual(len(membership), 1)
+            self.assertIn(no_role_user.partner_id, project.message_partner_ids)
+            managed_user.write({
+                "sc_project_member_assignment_ids": [(1, membership.id, {"active": False})],
+            })
+            self.assertFalse(membership.active)
+            self.assertNotIn(no_role_user.partner_id, project.message_partner_ids)
+
+            role_assignment = actor_env["sc.user.role.assignment"].search([
+                ("user_id", "=", multi_role_user.id),
+                ("role_id", "=", project_member_role.id),
+            ])
+            role_assignment.action_revoke()
+            multi_role_user.invalidate_recordset()
+            self.assertEqual(multi_role_user.sc_business_role_ids, project_manager_role)
 
             self.assertEqual(
                 self.env["hr.employee"].sudo().search_count([

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-USER-01",
+    "title": "Odoo native user management convergence",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "Industry account-management limits and existing model owners",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "industry_standard",
+    "objective": "Use native account data and remove obsolete direct group assignment",
+    "why_here": "Industry role and employee management are modeled in P1",
+    "why_not_elsewhere": [
+      "P0 continues to deliver native actions and contracts"
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+        "demo_addons/smart_construction_demo",
+        "scripts/verify",
+        "contracts/generated",
+        "docs/engineering_convergence",
+        "docs/audit/test_coverage_registry",
+        ".agent/active-runs.json",
+        ".agent/runs/NATIVE-USER-01/run.json",
+        ".agent/goals/NATIVE-USER-01.yaml",
+        "docs/ops/iterations/NATIVE-USER-01.md"
+      ],
+      "product_behavior": "Account fields and entry ownership"
+    },
+    "acceptance": [
+      "Preserve authorization, company scope and invitations",
+      "Run the existing product fact closure"
+    ],
+    "exclusions": [
+      "Runtime database migration",
+      "Unrelated UX changes"
+    ],
+    "rollback": "Revert the independent product change",
+    "run": ".agent/runs/NATIVE-USER-01/run.json"
+  }
+}
