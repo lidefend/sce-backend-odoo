@@ -936,7 +936,7 @@ export function buildOne2manyCommandValue(
           const value = row.values?.[key];
           const column = columns?.find(candidate => candidate.name === key);
           if (column?.widget === 'autosave_many2many_tags' && column.ttype === 'many2many') {
-            return [key, [[6, 0, one2manyTagIds(value)]]];
+            return [key, one2manyTagCommandValue(value)];
           }
           if (mode !== 'write' || column?.ttype !== 'many2one') return [key, value];
           // Labels are a read/onchange carrier, never an ORM foreign key.
@@ -960,6 +960,10 @@ export function one2manyTagIds(value: unknown): number[] {
     return [item];
   });
   return [...new Set(ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))];
+}
+
+export function one2manyTagCommandValue(value: unknown) {
+  return [[6, 0, one2manyTagIds(value)]];
 }
 
 export function normalizeOne2manyColumnValue(column: One2ManyColumn, value: unknown) {

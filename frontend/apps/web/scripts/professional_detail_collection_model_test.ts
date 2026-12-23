@@ -28,7 +28,7 @@ import {
   buildOne2ManyInlineCommands,
   buildX2ManyCommands,
 } from '../src/app/x2manyCommands';
-import { one2manyRemovalLabelsFromPolicies } from '../src/pages/contractForm/one2manyUtils';
+import { one2manyRemovalLabelsFromPolicies, one2manyTagCommandValue } from '../src/pages/contractForm/one2manyUtils';
 import { nativeNodeFieldDescriptor } from '../src/pages/contractForm/nativeLayoutUtils';
 
 const aggregateRows = [
@@ -320,6 +320,8 @@ assert.deepEqual(buildX2ManyCommands({
   original: [7, 8],
   mode: 'write',
 }), [[3, 8]]);
+assert.deepEqual(one2manyTagCommandValue([[4, 'Existing'], 8]), [[6, 0, [4, 8]]]);
+assert.deepEqual(one2manyTagCommandValue([]), [[6, 0, []]]);
 
 console.log(`[professional_detail_collection_model_test] PASS matrix=${matrix} relation_domain_cases=7`);
 

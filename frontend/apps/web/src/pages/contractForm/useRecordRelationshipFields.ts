@@ -1,6 +1,6 @@
 import { nativeRelationColorTree } from '../../app/presentation/nativeRelationColorTree';
 import { triggerOnchange } from '../../api/onchange';
-import { requireEmbeddedFieldDescriptor, one2manyCreateControls, one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
+import { requireEmbeddedFieldDescriptor, one2manyCreateControls, one2manyDataColumnsFromSubview, one2manyDataFieldNames, one2manyTagCommandValue, one2manyTagIds } from './one2manyUtils';
 import { isContractGapError } from '../../app/contract/contractGap';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
@@ -261,13 +261,21 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
   async function loadOne2manyRowChange(name: string, row: { id: number; values: Record<string, unknown>; changed: string[] }, parent: {
     model: string; res_id: number | null; view_id?: unknown; values: Record<string, unknown>;
   }, requestIsCurrent: () => boolean = () => true): Promise<One2manyChildInteraction> {
-    const fields = one2manyDataFieldNames(one2manyDataColumns(name));
+    const columns = one2manyDataColumns(name);
+    const fields = one2manyDataFieldNames(columns);
+    const values = { ...row.values };
+    for (const column of columns) {
+      if (column.ttype === 'many2many' && column.widget === 'autosave_many2many_tags'
+          && Object.hasOwn(values, column.name)) {
+        values[column.name] = one2manyTagCommandValue(values[column.name]);
+      }
+    }
     const fieldContext = (effectiveFieldDescriptor(name) as Record<string, unknown> | undefined)?.context;
     if (fieldContext != null && (typeof fieldContext !== 'object' || Array.isArray(fieldContext))) throw new Error('明细联动上下文尚未解析');
     const response = normalizeOnchangeResponse(await (dependencies.initializeChild || triggerOnchange)(JSON.parse(JSON.stringify({
       ...parent, changed_fields: [], context: { ...resolveContractFormReadContext(v2ContractStore.value),
         ...(fieldContext as Record<string, unknown> | undefined) },
-      child_onchange: { field: name, fields, values: row.values, changed_fields: row.changed, record_id: row.id },
+      child_onchange: { field: name, fields, values, changed_fields: row.changed, record_id: row.id },
     }))));
     if (!requestIsCurrent()) throw new Error('明细联动请求已失效');
     if (Object.keys(response.patch).some(field => !fields.includes(field))
@@ -313,7 +321,30 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
       .filter(row => requestedRows.has(Number(row.id)) && requestedRows.get(Number(row.id)) === row.key)
       .map(row => Number(row.id)));
     const records = requestedHydrationRecords(response.records, accepted);
-    if (records.length) mergeHydratedOne2manyRecords(name, records);
+    if (!records.length) return;
+    const tagColumns = one2manyColumns(name).filter(column =>
+      column.ttype === 'many2many' && column.widget === 'autosave_many2many_tags');
+    await Promise.all(tagColumns.map(async column => {
+      const descriptor = column.nativeFieldDescriptor || one2manyRelationFieldDescriptor(name, column.name);
+      const relation = descriptor?.relation;
+      if (!relation || relationEntry(descriptor)?.canRead !== true) return;
+      const ids = new Set(records.flatMap(record => one2manyTagIds(record[column.name])));
+      if (!ids.size) return;
+      const reply = await readContractFormRecord({
+        model: relation, ids: [...ids], fields: relationReadFields(descriptor), context: scope.context,
+      }).catch(() => null);
+      if (!scope.isCurrent()) return;
+      const rows = requestedHydrationRecords(reply?.records, ids);
+      const options: RelationOption[] = relationOptionsFromRecords(rows, descriptor);
+      const labels = new Map(options.map(option => [option.id, option.label]));
+      for (const record of records) {
+        record[column.name] = one2manyTagIds(record[column.name]).map(id =>
+          labels.has(id) ? [id, labels.get(id)] : id);
+      }
+    }));
+    if (scope.isCurrent() && readProjection()?.identity === projection.identity) {
+      mergeHydratedOne2manyRecords(name, records);
+    }
   }
 
   function prepareVisibleOne2manyHydration() {
