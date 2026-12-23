@@ -11,3 +11,11 @@
 - 本地 Chromium 验证侧栏长标题可换行、分组可折叠及展开、叶子菜单可选中。实际企业初始化组件验证错误提示、重试和无权限提示。浏览器及组件日志分别在 `.runtime/rendering-main-browser-final.log` 和 `.runtime/rendering-main-enterprise.log`。
 - `make ci.local.iteration` 的 17 个入口全部通过，另有前端构建和生成证据校验通过。见 `.runtime/rendering-main-iteration-r2.log`、`.runtime/rendering-main-build.log` 和 `.runtime/rendering-main-generated-preflight.log`。
 - 修复在独立本地分支等待集成。回退可撤销该分支的修复提交，风险限于前端渲染和相应验证。
+
+## PR #1347 R1
+
+- R1-01 验证父页面透视控件的导入、渲染及两个事件绑定。删除控件或断开任一事件的反例均被拒绝。
+- R1-02 验证企业初始化和侧栏的重试按钮位于错误状态的 `actions` 插槽。默认插槽、错误名称和静态停用均被拒绝。实际组件的重试回归通过。
+- R1-03 初始化反馈使用独立样式类，业务域状态标签保留原布局。
+- R1-04 Chromium 验证导航标题换行后各行完整可见。注入纵向裁切时，换行断言仍成立，可见性断言正确失败。
+- 渲染守卫通过 81 项测试，定向增量验证通过。见 `.runtime/rendering-main-r1-unit-final.log`、`.runtime/rendering-main-r1-enterprise.log`、`.runtime/rendering-main-r1-browser.log`、`.runtime/rendering-main-r1-clipped.log` 和 `.runtime/rendering-main-r1-iteration.log`。

@@ -163,10 +163,22 @@ try {
   const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   const navigation = page.locator('#navigation-harness');
   const navigationLeaf = navigation.locator('[data-navigation-key="leaf"]');
-  const navigationWraps = await navigationLeaf.locator('.navigation-node__label').evaluate((label) => {
+  const navigationTitle = await navigationLeaf.locator('.navigation-node__label').evaluate((label) => {
     const text = document.createRange();
     text.selectNodeContents(label);
-    return text.getClientRects().length > 1 && label.scrollWidth <= label.clientWidth;
+    const lines = Array.from(text.getClientRects());
+    let visibleTop = 0;
+    let visibleBottom = window.innerHeight;
+    for (let element = label; element; element = element.parentElement) {
+      if (getComputedStyle(element).overflowY === 'visible') continue;
+      const top = element.getBoundingClientRect().top + element.clientTop;
+      visibleTop = Math.max(visibleTop, top);
+      visibleBottom = Math.min(visibleBottom, top + element.clientHeight);
+    }
+    return {
+      wraps: lines.length > 1 && label.scrollWidth <= label.clientWidth,
+      fullyVisible: lines.length > 0 && lines.every(line => line.top >= visibleTop && line.bottom <= visibleBottom),
+    };
   });
   const navigationToggle = navigation.locator('[data-navigation-toggle="submenu"]');
   await navigationToggle.click();
@@ -266,7 +278,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   const pass = inlineStates.length === 3
-    && navigationWraps && navigationSelected === 'leaf'
+    && navigationTitle.wraps && navigationTitle.fullyVisible && navigationSelected === 'leaf'
     && inlineStates.some((state) => state.state === 'loading' && state.role === 'status' && state.busy === 'true')
     && inlineStates.some((state) => state.state === 'empty' && state.role === 'status')
     && inlineStates.some((state) => state.state === 'error' && state.role === 'alert')
@@ -294,7 +306,7 @@ try {
     && loadingMotion.maxTransitionDurationMs <= 0.01
     && focusVisible
     && !desktopOverflow && !mobileOverflow && errors.length === 0;
-  console.log(JSON.stringify({ pass, navigationWraps, navigationSelected, fieldFeedbackBefore, detailFeedbackBefore, duplicateIdsBefore, feedbackAfter, inlineStates, collectionStates, collectionDisabledReasons, formStates, mixedCheckbox, compactHeadings, unexpectedHeadings, unsupportedConsumerErrors, blockConsumerErrors, loadingMotion, focusVisible, desktopOverflow, mobileOverflow, errors, mutation: 0 }, null, 2));
+  console.log(JSON.stringify({ pass, navigationTitle, navigationSelected, fieldFeedbackBefore, detailFeedbackBefore, duplicateIdsBefore, feedbackAfter, inlineStates, collectionStates, collectionDisabledReasons, formStates, mixedCheckbox, compactHeadings, unexpectedHeadings, unsupportedConsumerErrors, blockConsumerErrors, loadingMotion, focusVisible, desktopOverflow, mobileOverflow, errors, mutation: 0 }, null, 2));
   if (!pass) process.exitCode = 1;
 } finally {
   await browser.close();

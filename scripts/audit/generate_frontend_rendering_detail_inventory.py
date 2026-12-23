@@ -190,7 +190,10 @@ BATCH_BINDINGS = {
                 {"v-if": "canRead && catalog.state.value === 'loading'", "state": "loading"},
                 {"v-else-if": "catalogUnavailable", "state": "error"},
             ]},
-            "scbutton": {"attrs": {"@click": "catalog.refresh"}},
+            "scbutton": {"slotted_action": {
+                "button": {"@click": "catalog.refresh"},
+                "state": {"v-else-if": "catalogUnavailable", "state": "error"},
+            }},
             "slot": {"attrs": {":menusearchnodes": "menuSearchNodes", ":hasnavigation": "nodes.length > 0"}},
         },
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue": {"section": {"attrs": {"data-semantic-component": "HierarchicalWorksheet", ":data-load-state": "backgroundLoading ? 'loading' : 'ready'", ":aria-busy": "loading || undefined"}}},
@@ -277,6 +280,16 @@ BATCH_BINDINGS = {
                 {"state": "error", ":label": "error || labels.chartUnavailable"},
                 {"v-if": "error", "state": "error", ":label": "error"},
             ]},
+            "analysispivotcontrols": {
+                "import": "AnalysisPivotControls",
+                "import_path": "./AnalysisPivotControls.vue",
+                "attribute_groups": [{
+                    "v-if": "model.pivotOptions",
+                    ":options": "model.pivotOptions",
+                    "@apply": "emit('pivotEdit', $event)",
+                    "@reset": "emit('pivotReset')",
+                }],
+            },
         },
         "frontend/apps/web/src/pages/AnalysisPivotControls.vue": {
             "scnativedisclosure": {"import": "ScNativeDisclosure", "attrs": {"data-analysis-pivot-controls": ""}},
@@ -313,10 +326,13 @@ BATCH_BINDINGS = {
                 {"v-else-if": "catalogState === 'error'", "state": "error"},
                 {"v-else-if": "catalogState === 'forbidden'", "state": "info"},
             ]},
-            "scbutton": {"attribute_groups": [
-                {"variant": "ghost", ":disabled": "busy", "@click": "loadCatalog"},
-                {"variant": "primary", "@click": "loadCatalog"},
-            ]},
+            "scbutton": {
+                "attribute_groups": [{"variant": "ghost", ":disabled": "busy", "@click": "loadCatalog"}],
+                "slotted_action": {
+                    "button": {"variant": "primary", "@click": "loadCatalog"},
+                    "state": {"v-else-if": "catalogState === 'error'", "state": "error"},
+                },
+            },
         },
         "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue": {
             "section": {"attrs": {"data-semantic-component": "ScenarioActivationPanel", ":data-state": "state"}},
@@ -448,15 +464,22 @@ class TemplateElements(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.elements: list[tuple[str, dict[str, str]]] = []
-        self.stack: list[tuple[str, bool]] = []
+        self.slotted_actions: list[tuple[dict[str, str], dict[str, str]]] = []
+        self.stack: list[tuple[str, dict[str, str], bool]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {name: value or "" for name, value in attrs}
         statically_dead = attributes.get("v-if", "").strip().lower() in {"false", "0", "null", "undefined"}
-        reachable = not statically_dead and all(parent_reachable for _, parent_reachable in self.stack)
+        reachable = not statically_dead and all(parent_reachable for _, _, parent_reachable in self.stack)
         if reachable:
             self.elements.append((tag, attributes))
-        self.stack.append((tag, reachable))
+            if tag == "scbutton" and len(self.stack) >= 2:
+                owner, slot = self.stack[-2:]
+                if owner[0] == "scinlinestate" and slot[0] == "template" and (
+                    "#actions" in slot[1] or "v-slot:actions" in slot[1]
+                ):
+                    self.slotted_actions.append((attributes, owner[1]))
+        self.stack.append((tag, attributes, reachable))
 
     def handle_endtag(self, tag: str) -> None:
         for index in range(len(self.stack) - 1, -1, -1):
@@ -498,6 +521,13 @@ def component_binding_failures(text: str, requirements: dict[str, dict[str, Any]
         for group in rule.get("attribute_groups", []):
             if not any(all(attrs.get(name) == value for name, value in group.items()) for attrs in nodes):
                 failures.append(f"{expected_import or tag} missing bound action {group}")
+        action = rule.get("slotted_action")
+        if action and not any(
+            all(button.get(name) == value for name, value in action["button"].items())
+            and all(state.get(name) == value for name, value in action["state"].items())
+            for button, state in parser.slotted_actions
+        ):
+            failures.append(f"{tag} missing bound action in ScInlineState actions slot {action}")
         states = set()
         for attrs in nodes:
             if "state" in attrs:

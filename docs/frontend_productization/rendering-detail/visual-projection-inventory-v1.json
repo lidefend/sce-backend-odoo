@@ -2085,7 +2085,7 @@
     },
     {
       "category": "other",
-      "digest": "b3fe9700e8251763df9034cf3bb7d6a836e7cae95ab0cfd8d900b2f92884de8c",
+      "digest": "06affc2dc6fd27478d3238d1c5d309715dd516c3e0918fa1acda7e03503d7ee1",
       "nativeStyleSelectors": [],
       "path": "components/scene/EnterpriseReadinessPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -3460,7 +3460,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "e955bff499da8a5aead3ea836d204528c5a60ad39c51e476b7942aabf127c0be",
+  "currentInputDigest": "39c83cf6ba6fe1694093dd882b8751312435efe17bf1e98561b9fb0afad226d9",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

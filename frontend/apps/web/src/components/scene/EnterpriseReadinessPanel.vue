@@ -34,7 +34,7 @@
     />
     <ScInlineState
       v-else-if="catalogState === 'error'"
-      class="enterprise-initialization__status"
+      class="enterprise-initialization__feedback"
       state="error"
       :label="catalogError || catalog?.presentation.error_label || '企业初始化配置暂时无法加载，请稍后重试。'"
     >
@@ -46,7 +46,7 @@
     </ScInlineState>
     <ScInlineState
       v-else-if="catalogState === 'forbidden'"
-      class="enterprise-initialization__status"
+      class="enterprise-initialization__feedback"
       state="info"
       :label="catalogError || catalog?.presentation.forbidden_label || '当前账号无权查看企业初始化配置。'"
     />
@@ -288,7 +288,7 @@ const {
   padding-top: 16px;
   border-top: 1px solid var(--sc-app-border);
 }
-.enterprise-initialization__status {
+.enterprise-initialization__feedback {
   margin-top: 12px;
 }
 </style>
