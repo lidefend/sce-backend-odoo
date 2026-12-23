@@ -57,10 +57,7 @@ class ResUsers(models.Model):
             ),
         }]
 
-    login = fields.Char(string="登录账号")
-    name = fields.Char(string="姓名")
     phone = fields.Char(string="手机号")
-    email = fields.Char(string="邮箱")
     sc_runtime_company_maintainable = fields.Boolean(
         string="公司内部人员可维护",
         compute="_compute_sc_runtime_company_maintainable",
