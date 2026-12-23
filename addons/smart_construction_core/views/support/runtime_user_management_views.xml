@@ -6,7 +6,7 @@
             <tree string="系统用户" create="1" edit="1" delete="0" default_order="active desc, name asc">
                 <field name="name" string="姓名" />
                 <field name="login" string="登录账号" />
-                <field name="phone" string="手机号" />
+                <field name="mobile" string="手机号" />
                 <field name="email" string="邮箱" />
                 <field name="company_id" string="主公司" optional="show" />
                 <field name="sc_business_role_ids" string="企业业务角色" widget="many2many_tags" optional="show" />
@@ -25,7 +25,7 @@
                         <group name="sc_account_identity" string="人员身份">
                             <field name="image_1920" string="用户头像" widget="image" class="oe_avatar" />
                             <field name="name" string="姓名" required="1" />
-                            <field name="phone" string="手机号" />
+                            <field name="mobile" string="手机号" />
                             <field name="email" string="邮箱" />
                         </group>
                         <group name="sc_account_management" string="登录与账号">
@@ -63,7 +63,7 @@
         <field name="arch" type="xml">
             <search string="系统用户">
                 <field name="name" string="姓名" />
-                <field name="phone" string="手机号" />
+                <field name="mobile" string="手机号" />
                 <field name="email" string="邮箱" />
                 <field name="login" string="登录账号" />
                 <field name="company_id" string="主公司" />

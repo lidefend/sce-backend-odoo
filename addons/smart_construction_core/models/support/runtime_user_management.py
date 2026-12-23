@@ -532,7 +532,9 @@ class ResUsers(models.Model):
 
     @api.model
     def _sc_check_managed_contact_fields(self, fields):
-        if {"mobile", "work_phone", "mobile_phone", "work_email"}.intersection(fields):
+        if "phone" in fields:
+            raise ValidationError(_("旧账号手机号已停止维护，请使用手机号（mobile）。"))
+        if {"work_phone", "mobile_phone", "work_email"}.intersection(fields):
             raise ValidationError(_("系统用户入口不支持写入这些联系方式。工作电话请在当前公司的员工档案中维护。"))
 
     @api.model
@@ -542,7 +544,7 @@ class ResUsers(models.Model):
             "login",
             "name",
             "active",
-            "phone",
+            "mobile",
             "email",
             "company_id",
             "company_ids",
@@ -758,6 +760,8 @@ class ResUsers(models.Model):
         if not self._sc_runtime_user_management_allowed():
             return super().load(fields, data)
         field_names = {fix_import_export_id_paths(path)[0] for path in fields if path}
+        if "phone" in field_names:
+            raise ValidationError(_("旧版导入列 phone 已停用，请下载新版系统用户导入模板并使用 mobile 列。"))
         self._sc_check_managed_contact_fields(field_names)
         if any(
             name in _NONSTANDARD_USER_IMPORT_ROLE_FIELDS
