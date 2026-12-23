@@ -31,7 +31,6 @@ for role, group_xmlids in roles.items():
         "company_ids": [(6, 0, [env.company.id])],
         "groups_id": [(6, 0, [internal.id, *[group.id for group in groups]])],
         "active": True,
-        "sc_runtime_user_managed": role in {"finance", "project_member", "pm", "owner"},
     }
     if user:
         user.write(values)

@@ -79,12 +79,11 @@ class TestSystemPermissionHttp(BusinessTransactionCase, HttpCase):
             "client_contract_capabilities": [],
         }, token=token)
 
-    def _revoke(self):
+    def _revoke(self, **context):
         # HttpCase request cursors share the test transaction and its registry lock.
         with self.registry.test_lock:
-            self.subject.with_user(self.manager).with_context(sc_runtime_user_management=True).write({
-                'sc_user_role_group_ids': [(6, 0, [])],
-            })
+            roots = self.subject._sc_explicit_group_roots() - set(self.role.ids)
+            self.subject.with_context(**context).write({'groups_id': [(6, 0, sorted(roots))]})
             self.env.flush_all()
             self.assertNotIn(self.role, self.subject.groups_id)
 
@@ -132,11 +131,7 @@ class TestSystemPermissionHttp(BusinessTransactionCase, HttpCase):
         token = self._login()
         status, result = self._system_init(token)
         self.assertEqual(status, 200, result.get('error'))
-        with self.registry.test_lock:
-            self.subject.with_user(self.manager).with_context(
-                sc_runtime_user_management=True, sc_skip_token_epoch_bump=True,
-            ).write({'sc_user_role_group_ids': [(6, 0, [])]})
-            self.env.flush_all()
+        self._revoke(sc_skip_token_epoch_bump=True)
         status, result = self._system_init(token)
         self.assertEqual(status, 401, result.get('error'))
         self.assertEqual((result.get('error') or {}).get('code'), 'AUTH_REQUIRED')

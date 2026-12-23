@@ -16,13 +16,12 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
         # native membership in several companies no longer grants a license.
         cls.env.user.write({"company_id": cls.env.company.id})
 
-    def _create_runtime_user(self, login, name, managed=False):
+    def _create_runtime_user(self, login, name):
         return self.env["res.users"].with_context(no_reset_password=True).create(
             {
                 "login": login,
                 "name": name,
                 "email": "%s@example.test" % login,
-                "sc_runtime_user_managed": managed,
             }
         )
 
@@ -39,16 +38,15 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
             }
         )
 
-    def test_business_admin_assigns_owner_role_without_platform_authority(self):
+    def test_business_admin_cannot_assign_native_groups_through_legacy_fields(self):
         admin = self._create_business_config_admin("owner_role_admin")
         subject = self._create_runtime_user("owner_role_subject", "Owner Role Subject")
         role = self.env.ref("smart_construction_core.group_sc_role_owner")
-        self.assertTrue(role.sc_assignable_user_permission)
-        subject.with_user(admin).write({"sc_user_role_group_ids": [(6, 0, role.ids)]})
-        self.assertIn(role, subject.groups_id)
-        self.assertFalse(subject.has_group("base.group_system"))
-        subject.with_user(admin).write({"sc_user_role_group_ids": [(6, 0, [])]})
-        self.assertNotIn(role, subject.groups_id)
+        original_groups = subject.groups_id
+        for field in ("sc_user_role_group_ids", "sc_user_permission_group_ids"):
+            with self.subTest(field=field), self.assertRaises(ValidationError):
+                subject.with_user(admin).write({field: [(6, 0, role.ids)]})
+        self.assertEqual(subject.groups_id, original_groups)
 
     def test_product_account_defaults_are_initialized_and_remain_configurable(self):
         Default = self.env["ir.default"].sudo()
@@ -172,20 +170,6 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
             member.with_user(admin).write({"parent_id": manager.id})
         self.assertFalse(member.parent_id)
 
-    def test_managed_internal_login_counts_as_runtime_company_user(self):
-        user = self._create_runtime_user("runtime_user_scope", "正式用户", managed=True)
-
-        users = self.env["res.users"].search([("sc_runtime_company_real_user", "=", True)])
-
-        self.assertIn(user, users)
-
-    def test_unmanaged_login_is_excluded_from_runtime_company_user(self):
-        user = self._create_runtime_user("runtime_unmanaged_scope", "非受管用户")
-
-        users = self.env["res.users"].search([("sc_runtime_company_real_user", "=", True)])
-
-        self.assertNotIn(user, users)
-
     def test_unmanaged_internal_user_is_available_to_company_maintainer(self):
         user = self._create_runtime_user("runtime_legacy_internal", "历史内部用户")
 
@@ -240,18 +224,6 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
 
         with self.assertRaises(ValidationError):
             user.with_context(sc_runtime_user_management=True)._sc_check_runtime_user_management_targets()
-
-    def test_runtime_source_login_uses_canonical_login(self):
-        user = self._create_runtime_user("runtime_display_scope", "正式用户", managed=True)
-
-        self.assertEqual(user.sc_runtime_source_login, "runtime_display_scope")
-
-    def test_runtime_source_login_is_searchable(self):
-        user = self._create_runtime_user("runtime_search_original", "正式用户", managed=True)
-
-        users = self.env["res.users"].search([("sc_runtime_source_login", "ilike", "search_original")])
-
-        self.assertIn(user, users)
 
     def test_runtime_user_creation_requires_explicit_initial_password(self):
         Users = self.env["res.users"].with_context(sc_runtime_user_management=True)
@@ -308,7 +280,7 @@ class TestRuntimeUserManagement(BusinessTransactionCase):
         admin = self._create_business_config_admin('auth02_business_company_admin')
         other = self.env['res.company'].create({'name': 'AUTH02 permitted group company'})
         admin.write({'company_ids': [Command.link(other.id)]})
-        target = self._create_runtime_user('auth02_business_target', 'AUTH02 target', managed=True)
+        target = self._create_runtime_user('auth02_business_target', 'AUTH02 target')
         Users = self.env['res.users'].with_user(admin)
         requested = {'company_ids': [Command.set([self.env.company.id, other.id])]}
         with self.assertRaises(ValidationError):

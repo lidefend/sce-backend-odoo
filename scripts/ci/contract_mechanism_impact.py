@@ -787,6 +787,7 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
         )
         return bool(result.stdout.strip())
 
+    removals = None
     modules = {}
     blocked = []
     source_paths = []
@@ -869,6 +870,23 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 new_row["call"] if new_row else None,
                 field_name=identity[1],
             )
+            result_mapping = {}
+            if change == "removed":
+                if removals is None:
+                    removals = (
+                        json.loads(source(POLICY, head)).get("native_field_removals", {})
+                        if exists(POLICY, head) else {}
+                    )
+                removal = removals.get(path, {}).get(model, {}).get(identity[1])
+                if isinstance(removal, dict) and set(removal) == {"replacement"}:
+                    replacement = removal["replacement"]
+                    if replacement is None or (
+                        isinstance(replacement, str)
+                        and replacement != identity[1]
+                        and re.fullmatch(r"[a-z][a-z0-9_]*", replacement)
+                    ):
+                        reasons.remove("field removal requires an explicit result-mapping obligation")
+                        result_mapping = {"removed_field_result": removal}
             if reasons:
                 blocked.extend(
                     f"{path}:{identity[1]}: {reason}" for reason in reasons
@@ -882,6 +900,7 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 "field_type": FIELD_CONTRACT_TYPES.get(field_type, field_type),
                 "change": change,
                 "properties": properties,
+                **result_mapping,
             })
         if path_changed_fields:
             source_paths.append(path)

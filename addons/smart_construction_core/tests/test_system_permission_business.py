@@ -23,9 +23,8 @@ class TestSystemPermissionBusiness(BusinessTransactionCase):
         })
 
     def _revoke(self, user):
-        user.with_context(sc_runtime_user_management=True).write({
-            'sc_user_role_group_ids': [(6, 0, [])],
-        })
+        internal = self.env.ref("base.group_user")
+        user.write({"groups_id": [(6, 0, internal.ids)]})
         self.env.registry.clear_cache()
 
     def test_general_user_dictionary_read_without_write(self):

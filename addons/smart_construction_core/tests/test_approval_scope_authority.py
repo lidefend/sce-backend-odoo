@@ -59,11 +59,11 @@ class TestApprovalScopeAuthority(BusinessTransactionCase):
             self.scope.action_open_add_user_wizard()
 
     def test_projection_follows_explicit_system_role(self):
-        managed = self.subject.with_user(self.manager).with_context(sc_runtime_user_management=True)
-        managed.write({'sc_user_role_group_ids': [(6, 0, self.role.ids)]})
+        roots = self.subject._sc_explicit_group_roots()
+        self.subject.write({'groups_id': [(6, 0, sorted(roots | set(self.role.ids)))]})
         self.scope.invalidate_recordset(['user_ids'])
         self.assertIn(self.subject, self.scope.user_ids)
-        managed.write({'sc_user_role_group_ids': [(6, 0, [])]})
+        self.subject.write({'groups_id': [(6, 0, sorted(roots))]})
         self.scope.invalidate_recordset(['user_ids'])
         self.assertNotIn(self.subject, self.scope.user_ids)
 

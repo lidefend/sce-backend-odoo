@@ -137,6 +137,11 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
     def _managed(self, user):
         return user.with_user(self.manager).with_context(sc_runtime_user_management=True)
 
+    def _adjust_native_fixture_roles(self, user, commands):
+        assignable = self.env["res.groups"].search([("sc_assignable_user_permission", "=", True)])
+        roots = user._sc_role_group_projection(assignable.ids, commands, self.internal.ids)
+        user.write({"groups_id": [(6, 0, sorted(roots))]})
+
     def _check_position_independence(self, suffix):
         user = self._subject(suffix)
         before = set(user.groups_id.ids)
@@ -148,7 +153,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         user.invalidate_recordset()
         self.assertEqual(user.sc_personnel_job_id, self.job_b)
         self.assertEqual(set(user.groups_id.ids), before)
-        self._managed(user).write({'sc_user_role_group_ids': [(6, 0, [])]})
+        self._adjust_native_fixture_roles(user, [(6, 0, [])])
         user.invalidate_recordset()
         self.assertEqual(user.sc_personnel_job_id, self.job_b, 'role change must not change position')
 
@@ -177,7 +182,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         user = self._subject('partner_manager')
         capability = self.env.ref('smart_construction_core.group_sc_cap_contact_manager')
         self.assertIn(capability, user.groups_id)
-        self._managed(user).write({'sc_user_role_group_ids': [(6, 0, [])]})
+        self._adjust_native_fixture_roles(user, [(6, 0, [])])
         user.invalidate_recordset()
         self.assertNotIn(self._group('partner_manager'), user.groups_id)
         self.assertNotIn(capability, user.groups_id, 'revoked role must not leave its sole capability source active')
@@ -187,7 +192,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         remaining = self._group('material_user')
         capability = self.env.ref('smart_construction_core.group_sc_cap_material_manager')
         self.assertIn(capability, user.groups_id)
-        self._managed(user).write({'sc_user_role_group_ids': [(6, 0, remaining.ids)]})
+        self._adjust_native_fixture_roles(user, [(6, 0, remaining.ids)])
         user.invalidate_recordset()
         self.assertIn(remaining, user.groups_id)
         self.assertNotIn(self._group('material_manager'), user.groups_id)
@@ -216,7 +221,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         actor_partner.action_sc_remove_blacklist()
         self.assertFalse(partner.sc_blacklisted)
         epoch_before = user.token_version
-        self._managed(user).write({'sc_user_role_group_ids': [(6, 0, [])]})
+        self._adjust_native_fixture_roles(user, [(6, 0, [])])
         user.invalidate_recordset()
         self.assertNotIn(self._group('partner_manager'), user.groups_id)
         self.assertGreater(user.token_version, epoch_before, 'role revocation must invalidate old token epoch')
@@ -230,7 +235,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         capability = self.env.ref('smart_construction_core.group_sc_cap_contact_manager')
         # Explicitly grant a second source, even though membership already exists.
         user.write({'groups_id': [(4, capability.id)]})
-        self._managed(user).write({'sc_user_role_group_ids': [(6, 0, [])]})
+        self._adjust_native_fixture_roles(user, [(6, 0, [])])
         user.invalidate_recordset()
         self.assertNotIn(self._group('partner_manager'), user.groups_id)
         self.assertIn(capability, user.groups_id)
@@ -240,7 +245,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         user._sc_store_group_authority(None, 'legacy fixture')
         before = set(user.groups_id.ids)
         with self.assertRaisesRegex(UserError, 'GROUP_AUTHORITY_ORIGIN_UNRESOLVED'):
-            self._managed(user).write({'sc_user_role_group_ids': [(6, 0, [])]})
+            self._adjust_native_fixture_roles(user, [(6, 0, [])])
         self.assertEqual(set(user.groups_id.ids), before)
 
     def test_reverse_membership_write_invalidates_origin(self):
@@ -249,7 +254,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         self.assertNotIn(capability, user.groups_id)
         capability.write({'users': [(4, user.id)]})
         with self.assertRaisesRegex(UserError, 'GROUP_AUTHORITY_ORIGIN_UNRESOLVED'):
-            self._managed(user).write({'sc_user_role_group_ids': [(6, 0, [])]})
+            self._adjust_native_fixture_roles(user, [(6, 0, [])])
 
     def test_client_cannot_supply_authority_state(self):
         user = self._subject('partner_manager')
@@ -258,16 +263,14 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
 
     def test_incremental_unlink_keeps_other_role(self):
         user = self._subject('material_manager', extra='material_user')
-        self._managed(user).write({'sc_user_role_group_ids': [(3, self._group('material_manager').id)]})
+        self._adjust_native_fixture_roles(user, [(3, self._group('material_manager').id)])
         self.assertIn(self._group('material_user'), user.groups_id)
         self.assertNotIn(self.env.ref('smart_construction_core.group_sc_cap_material_manager'), user.groups_id)
 
     def test_client_context_cannot_skip_token_revocation(self):
         user = self._subject('partner_manager')
         before = user.token_version
-        self._managed(user).with_context(sc_skip_token_epoch_bump=True).write({
-            'sc_user_role_group_ids': [(6, 0, [])],
-        })
+        self._adjust_native_fixture_roles(user.with_context(sc_skip_token_epoch_bump=True), [(6, 0, [])])
         self.assertGreater(user.token_version, before)
 
     def test_client_cannot_rewrite_token_epoch(self):
@@ -459,11 +462,11 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
 
     def test_business_manager_can_save_native_self_preferences(self):
         self.manager.write({'tz': 'Asia/Shanghai'})
-        before = self.manager.sc_runtime_user_managed
+        before = self.manager.groups_id
         self.manager.with_user(self.manager).with_context({}).write({'tz': 'UTC'})
         self.manager.invalidate_recordset()
         self.assertEqual(self.manager.tz, 'UTC')
-        self.assertEqual(self.manager.sc_runtime_user_managed, before)
+        self.assertEqual(self.manager.groups_id, before)
 
     def test_delegated_create_cannot_inject_existing_partner_default(self):
         import secrets

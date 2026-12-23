@@ -29,7 +29,6 @@
                             <field name="email" string="邮箱" />
                         </group>
                         <group name="sc_account_management" string="登录与账号">
-                            <field name="sc_runtime_source_login" string="用户名" readonly="1" />
                             <field name="login" string="登录账号" required="1" />
                             <field name="active" string="账号启用" />
                             <field name="password" string="重置密码" password="True" placeholder="新建时必须填写；编辑时为空则不调整" />

@@ -208,7 +208,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(user.employee_id.department_id, department)
         self.assertEqual(user.employee_id.job_id, job)
         self.assertFalse(self._group('general_user') in user.groups_id)
-        self._managed(user).write({'sc_user_role_group_ids': [(6, 0, self._group('general_user').ids)]})
+        user.write({'groups_id': [(4, self._group('general_user').id)]})
         self.assertIn(self._group('general_user'), user.groups_id)
         self.assertEqual(user.employee_id.job_id, job)
         after_personnel = facts('D-04')

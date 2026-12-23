@@ -964,7 +964,6 @@ class TestBusinessRole(BusinessTransactionCase):
 
     def test_business_role_page_uses_roles_not_native_groups(self):
         user = self._subject('data_permission_role_surface')
-        user.sc_runtime_user_managed = True
         action = user.with_user(self.admin).action_sc_manage_business_roles()
         self.assertEqual(action['res_model'], 'sc.user.role.assignment')
         self.assertEqual(action['domain'], [('user_id', '=', user.id)])

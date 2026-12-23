@@ -1,5 +1,6 @@
 """Enterprise role identity, immutable editions and explicit native authority sources."""
 from copy import deepcopy
+from uuid import uuid4
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -1263,6 +1264,171 @@ class UserRoleAssignment(models.Model):
     state = fields.Selection([('draft', '待生效'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
     note = fields.Text('授权说明')
     _sql_constraints = [('role_user_unique', 'unique(role_id,user_id)', '该用户已有此角色的分配记录。')]
+
+    @api.model
+    def _sc_parse_business_role_codes(self, value):
+        if value in (None, False):
+            return []
+        text = str(value or "")
+        for separator in (";", "|", "\n", "\r"):
+            text = text.replace(separator, ",")
+        return list(dict.fromkeys(
+            code.strip()
+            for code in text.split(",")
+            if code.strip()
+        ))
+
+    @api.model
+    def _sc_resolve_business_roles(self, user, role_ids=None, codes=None):
+        user.ensure_one()
+        Role = self.env["sc.business.role"]
+        company = user.company_id
+        if codes is not None:
+            if company != self.env.company:
+                raise ValidationError(_("只能为当前企业导入标准业务角色。"))
+            normalized = self._sc_parse_business_role_codes(codes)
+            roles = Role.search([
+                ("company_id", "=", company.id),
+                ("code", "in", normalized),
+                ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
+            ])
+            found = {str(role.code or "").strip() for role in roles}
+            missing = [code for code in normalized if code not in found]
+            if missing:
+                raise ValidationError(
+                    _("企业角色编码不存在或不属于当前企业：%s")
+                    % "、".join(missing)
+                )
+        else:
+            requested_ids = sorted({
+                int(role_id)
+                for role_id in (role_ids or [])
+                if role_id
+            })
+            roles = Role.browse(requested_ids).exists()
+            if len(roles) != len(requested_ids):
+                raise ValidationError(_("企业业务角色引用不合法。"))
+        roles._check_management()
+        if any(
+            role.company_id != company
+            or role.state != "enabled"
+            or not role.current_version_id
+            or role.current_version_id.state != "published"
+            for role in roles
+        ):
+            raise ValidationError(
+                _("只能分配当前企业已启用且已发布的标准业务角色。")
+            )
+        if codes is not None:
+            for role in roles:
+                role.current_version_id._sc_enterprise_assignment_groups()
+        return roles
+
+    @api.model
+    def _sc_submit_user_role_specs(self, users, specs_list):
+        if len(users) != len(specs_list) or not any(specs_list):
+            return
+        users._sc_lock_group_authority()
+        pending_by_role = {}
+        for user, specs in zip(users, specs_list):
+            if not specs:
+                continue
+            roles = self._sc_resolve_business_roles(
+                user,
+                role_ids=specs.get("role_ids"),
+                codes=specs.get("codes"),
+            )
+            for role in roles:
+                existing = self.sudo().search([
+                    ("user_id", "=", user.id),
+                    ("role_id", "=", role.id),
+                ], limit=1)
+                if existing.state == "active":
+                    continue
+                if existing and existing._sc_has_pending_grant():
+                    continue
+                if (
+                    existing.state == "revoked"
+                    and existing.version_id != role.current_version_id
+                ):
+                    raise ValidationError(
+                        _("已撤销的角色版本已经变化，请通过企业角色分配重新办理。")
+                    )
+                assignment = existing or self.create({
+                    "role_id": role.id,
+                    "user_id": user.id,
+                })
+                pending_by_role.setdefault(role, self.browse())
+                pending_by_role[role] |= assignment
+
+        submission_key = uuid4().hex if len(pending_by_role) > 1 else None
+        for role, assignments in pending_by_role.items():
+            ordered = assignments.sorted("id")
+            for offset in range(0, len(ordered), AUTHORITY_BATCH_LIMIT):
+                chunk = ordered[offset:offset + AUTHORITY_BATCH_LIMIT]
+                chunk._route_authority_change("grant", submission_key=submission_key)
+                for assignment in chunk:
+                    assignment._sc_assert_business_role_grant_outcome()
+        users.invalidate_recordset([
+            "sc_business_role_ids",
+            "sc_business_role_selection_ids",
+            "sc_business_role_codes",
+            "sc_business_role_authorization_state",
+            "sc_business_role_authorization_summary",
+        ])
+
+    def _sc_has_pending_grant(self):
+        self.ensure_one()
+        grants = self.env["sc.business.role.change"].sudo().search([
+            ("assignment_ids", "in", [self.id]),
+            ("operation", "=", "grant"),
+            ("state", "=", "preview"),
+        ])
+        return any(
+            change.queue_state == "queued"
+            or (change.review_ids and change.validation_status in ("waiting", "pending", "validated"))
+            for change in grants
+        )
+
+    def _sc_assert_business_role_grant_outcome(self):
+        """Require a real active or pending result for one role assignment."""
+        self.ensure_one()
+        self.invalidate_recordset()
+        if self.state == "active":
+            return
+        change = self.env["sc.business.role.change"].sudo().search([
+            ("role_id", "=", self.role_id.id),
+            ("operation", "=", "grant"),
+            ("assignment_ids", "in", [self.id]),
+        ], order="id desc", limit=1)
+        if not change:
+            raise UserError(_("未取得企业角色授权办理结果，账号创建已回滚。"))
+        validation_status = getattr(change, "validation_status", False)
+        if (
+            change.state in ("failed", "cancelled")
+            or change.queue_state == "failed"
+            or validation_status == "rejected"
+        ):
+            raise UserError(
+                change.result_text
+                or _("企业角色授权办理失败，账号创建已回滚。")
+            )
+        if (
+            change.state == "done"
+            or change.state == "draft"
+            or (
+                change.state == "preview"
+                and not change.review_ids
+                and validation_status not in ("waiting", "pending")
+            )
+        ):
+            raise UserError(
+                _("企业角色授权未形成有效结果，账号创建已回滚。")
+            )
+        if change.state != "preview":
+            raise UserError(
+                _("企业角色授权结果状态不合法，账号创建已回滚。")
+            )
 
     @api.onchange('role_id')
     def _onchange_role_id(self):

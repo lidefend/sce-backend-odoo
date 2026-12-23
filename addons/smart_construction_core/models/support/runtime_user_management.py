@@ -1,21 +1,19 @@
 # -*- coding: utf-8 -*-
 from datetime import timedelta
-from uuid import uuid4
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import ValidationError
 from odoo.models import fix_import_export_id_paths
 from odoo.tools import email_normalize
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 
 
 _USER_IMPORT = object()
-_NONSTANDARD_USER_IMPORT_ROLE_FIELDS = {
+_LEGACY_GROUP_INPUT_FIELDS = {"sc_user_permission_group_ids", "sc_user_role_group_ids"}
+_NONSTANDARD_USER_IMPORT_ROLE_FIELDS = _LEGACY_GROUP_INPUT_FIELDS | {
     "groups_id",
     "sc_business_role_ids",
     "sc_business_role_selection_ids",
-    "sc_user_permission_group_ids",
-    "sc_user_role_group_ids",
 }
 
 
@@ -63,22 +61,6 @@ class ResUsers(models.Model):
     name = fields.Char(string="姓名")
     phone = fields.Char(string="手机号")
     email = fields.Char(string="邮箱")
-    sc_runtime_source_login = fields.Char(
-        string="用户名",
-        compute="_compute_sc_runtime_profile_fields",
-        search="_search_sc_runtime_source_login",
-    )
-    sc_runtime_company_real_user = fields.Boolean(
-        string="公司真实用户",
-        compute="_compute_sc_runtime_company_real_user",
-        search="_search_sc_runtime_company_real_user",
-    )
-    sc_runtime_user_managed = fields.Boolean(
-        string="用户配置管理员维护",
-        default=False,
-        index=True,
-        copy=False,
-    )
     sc_runtime_company_maintainable = fields.Boolean(
         string="公司内部人员可维护",
         compute="_compute_sc_runtime_company_maintainable",
@@ -92,7 +74,6 @@ class ResUsers(models.Model):
         "group_id",
         string="用户角色",
         compute="_compute_sc_user_role_group_ids",
-        inverse="_inverse_sc_user_role_group_ids",
         store=False,
         readonly=True,
     )
@@ -100,7 +81,6 @@ class ResUsers(models.Model):
         "res.groups",
         string="用户权限组",
         compute="_compute_sc_user_role_group_ids",
-        inverse="_inverse_sc_user_permission_group_ids",
         store=False,
         readonly=True,
     )
@@ -264,37 +244,6 @@ class ResUsers(models.Model):
     def _sc_assignable_groups(self):
         return self.env["res.groups"].sudo().search([("sc_assignable_user_permission", "=", True)])
 
-    def _compute_sc_runtime_profile_fields(self):
-        for user in self:
-            user.sc_runtime_source_login = (user.login or "").strip()
-
-    @api.model
-    def _search_sc_runtime_source_login(self, operator, value):
-        if operator not in ("=", "!=", "like", "not like", "ilike", "not ilike"):
-            operator = "ilike"
-        return [("login", operator, value)]
-
-    @api.model
-    def _sc_runtime_company_real_user_ids(self):
-        users = self.env["res.users"].sudo().with_context(active_test=False).search(
-            [
-                ("sc_runtime_user_managed", "=", True),
-                ("share", "=", False),
-                ("login", "!=", False),
-            ]
-        )
-        return users.ids
-
-    def _compute_sc_runtime_company_real_user(self):
-        real_user_ids = set(self._sc_runtime_company_real_user_ids())
-        for user in self:
-            user.sc_runtime_company_real_user = user.id in real_user_ids
-
-    def _search_sc_runtime_company_real_user(self, operator, value):
-        real_user_ids = self._sc_runtime_company_real_user_ids()
-        positive = operator in ("=", "==") and bool(value) or operator in ("!=", "<>") and not bool(value)
-        return [("id", "in" if positive else "not in", real_user_ids)]
-
     @api.model
     def _sc_runtime_privileged_groups(self):
         xmlids = (
@@ -370,22 +319,6 @@ class ResUsers(models.Model):
                 roles = user.groups_id & assignable
             user.sc_user_role_group_ids = roles
             user.sc_user_permission_group_ids = roles
-
-    def _inverse_assignable_user_groups(self, field_name):
-        assignable = self._sc_assignable_groups()
-        internal_group = self._sc_internal_group()
-        for user in self:
-            target_ids = user._sc_role_group_projection(
-                assignable.ids, [(6, 0, user[field_name].ids)],
-                internal_group.ids if internal_group and not user.share else [],
-            )
-            user.groups_id = [(6, 0, sorted(target_ids))]
-
-    def _inverse_sc_user_role_group_ids(self):
-        self._inverse_assignable_user_groups("sc_user_role_group_ids")
-
-    def _inverse_sc_user_permission_group_ids(self):
-        self._inverse_assignable_user_groups("sc_user_permission_group_ids")
 
     @api.depends("sc_group_authority_state")
     def _compute_sc_business_role_ids(self):
@@ -501,78 +434,13 @@ class ResUsers(models.Model):
                 for row in rows
             )
 
-    @api.model
-    def _sc_parse_business_role_codes(self, value):
-        if value in (None, False):
-            return []
-        text = str(value or "")
-        for separator in (";", "|", "\n", "\r"):
-            text = text.replace(separator, ",")
-        return list(dict.fromkeys(
-            code.strip()
-            for code in text.split(",")
-            if code.strip()
-        ))
-
-    def _sc_resolve_business_roles(self, role_ids=None, codes=None):
-        from .business_role import PRODUCT_DEFAULT_SOURCE
-
-        self.ensure_one()
-        Role = self.env["sc.business.role"]
-        company = self.company_id
-        if codes is not None:
-            if company != self.env.company:
-                raise ValidationError(_("只能为当前企业导入标准业务角色。"))
-            normalized = self._sc_parse_business_role_codes(codes)
-            roles = Role.search([
-                ("company_id", "=", company.id),
-                ("code", "in", normalized),
-                ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
-            ])
-            found = {str(role.code or "").strip() for role in roles}
-            missing = [code for code in normalized if code not in found]
-            if missing:
-                raise ValidationError(
-                    _("企业角色编码不存在或不属于当前企业：%s")
-                    % "、".join(missing)
-                )
-        else:
-            requested_ids = sorted({
-                int(role_id)
-                for role_id in (role_ids or [])
-                if role_id
-            })
-            roles = Role.browse(requested_ids).exists()
-            if len(roles) != len(requested_ids):
-                raise ValidationError(_("企业业务角色引用不合法。"))
-        roles._check_management()
-        if any(
-            role.company_id != company
-            or role.state != "enabled"
-            or not role.current_version_id
-            or role.current_version_id.state != "published"
-            for role in roles
-        ):
-            raise ValidationError(
-                _("只能分配当前企业已启用且已发布的标准业务角色。")
-            )
-        if codes is not None:
-            for role in roles:
-                role.current_version_id._sc_enterprise_assignment_groups()
-        return roles
-
     def _sc_extract_business_role_vals(self, vals, *, existing_user=False):
         selection = vals.pop("sc_business_role_selection_ids", None)
         codes = vals.pop("sc_business_role_codes", None)
         if selection is False:
             selection = []
-        if (
-            vals.get("sc_user_role_group_ids") is not None
-            or vals.get("sc_user_permission_group_ids") is not None
-        ) and (selection is not None or codes is not None):
-            raise ValidationError(
-                _("企业业务角色与底层权限组不能在同一次操作中混用。")
-            )
+        if _LEGACY_GROUP_INPUT_FIELDS.intersection(vals):
+            raise ValidationError(_("用户权限请通过企业角色授权办理。"))
         if (
             selection is not None
             and codes not in (None, False, "")
@@ -599,120 +467,6 @@ class ResUsers(models.Model):
             spec["codes"] = codes
         return spec
 
-    def _sc_apply_business_role_specs_for_users(self, specs_list):
-        from .business_role import AUTHORITY_BATCH_LIMIT
-
-        if len(self) != len(specs_list) or not any(specs_list):
-            return
-        self._sc_lock_group_authority()
-        Assignment = self.env["sc.user.role.assignment"]
-        pending_by_role = {}
-        for user, specs in zip(self, specs_list):
-            if not specs:
-                continue
-            roles = user._sc_resolve_business_roles(
-                role_ids=specs.get("role_ids"),
-                codes=specs.get("codes"),
-            )
-            for role in roles:
-                existing = Assignment.sudo().search([
-                    ("user_id", "=", user.id),
-                    ("role_id", "=", role.id),
-                ], limit=1)
-                if existing.state == "active":
-                    continue
-                if existing and self._sc_pending_business_role_grant(existing):
-                    continue
-                if (
-                    existing.state == "revoked"
-                    and existing.version_id != role.current_version_id
-                ):
-                    raise ValidationError(
-                        _("已撤销的角色版本已经变化，请通过企业角色分配重新办理。")
-                    )
-                assignment = existing or Assignment.create({
-                    "role_id": role.id,
-                    "user_id": user.id,
-                })
-                pending_by_role.setdefault(role, Assignment.browse())
-                pending_by_role[role] |= assignment
-
-        submission_key = uuid4().hex if len(pending_by_role) > 1 else None
-        for role, assignments in pending_by_role.items():
-            ordered = assignments.sorted("id")
-            for offset in range(0, len(ordered), AUTHORITY_BATCH_LIMIT):
-                chunk = ordered[offset:offset + AUTHORITY_BATCH_LIMIT]
-                chunk._route_authority_change("grant", submission_key=submission_key)
-                for assignment in chunk:
-                    assignment.invalidate_recordset()
-                    assignment.user_id._sc_assert_business_role_grant_outcome(
-                        assignment,
-                        role,
-                    )
-        self.invalidate_recordset([
-            "sc_business_role_ids",
-            "sc_business_role_selection_ids",
-            "sc_business_role_codes",
-            "sc_business_role_authorization_state",
-            "sc_business_role_authorization_summary",
-        ])
-
-    def _sc_pending_business_role_grant(self, assignment):
-        grants = self.env["sc.business.role.change"].sudo().search([
-            ("assignment_ids", "in", [assignment.id]),
-            ("operation", "=", "grant"),
-            ("state", "=", "preview"),
-        ])
-        return any(
-            change.queue_state == "queued"
-            or (change.review_ids and change.validation_status in ("waiting", "pending", "validated"))
-            for change in grants
-        )
-
-    def _sc_apply_business_role_specs(self, specs):
-        self.ensure_one()
-        self._sc_apply_business_role_specs_for_users([specs])
-
-    def _sc_assert_business_role_grant_outcome(self, assignment, role):
-        """Require a real active or pending result for one role assignment."""
-        self.ensure_one()
-        assignment.invalidate_recordset()
-        if assignment.state == "active":
-            return
-        change = self.env["sc.business.role.change"].sudo().search([
-            ("role_id", "=", role.id),
-            ("operation", "=", "grant"),
-            ("assignment_ids", "in", [assignment.id]),
-        ], order="id desc", limit=1)
-        if not change:
-            raise UserError(_("未取得企业角色授权办理结果，账号创建已回滚。"))
-        validation_status = getattr(change, "validation_status", False)
-        if (
-            change.state in ("failed", "cancelled")
-            or change.queue_state == "failed"
-            or validation_status == "rejected"
-        ):
-            raise UserError(
-                change.result_text
-                or _("企业角色授权办理失败，账号创建已回滚。")
-            )
-        if (
-            change.state == "done"
-            or change.state == "draft"
-            or (
-                change.state == "preview"
-                and not change.review_ids
-                and validation_status not in ("waiting", "pending")
-            )
-        ):
-            raise UserError(
-                _("企业角色授权未形成有效结果，账号创建已回滚。")
-            )
-        if change.state != "preview":
-            raise UserError(
-                _("企业角色授权结果状态不合法，账号创建已回滚。")
-            )
-
     def _inverse_sc_business_role_selection_ids(self):
         for user in self:
             desired = user.sc_business_role_selection_ids
@@ -726,15 +480,15 @@ class ResUsers(models.Model):
                 raise ValidationError(
                     _("已有角色不能从用户表单移除，请通过企业角色授权办理。")
                 )
-            user._sc_apply_business_role_specs({
-                "role_ids": desired.ids,
-            })
+            self.env["sc.user.role.assignment"]._sc_submit_user_role_specs(
+                user, [{"role_ids": desired.ids}],
+            )
 
     def _inverse_sc_business_role_codes(self):
         for user in self:
-            user._sc_apply_business_role_specs({
-                "codes": user.sc_business_role_codes,
-            })
+            self.env["sc.user.role.assignment"]._sc_submit_user_role_specs(
+                user, [{"codes": user.sc_business_role_codes}],
+            )
 
     def action_sc_manage_business_roles(self):
         self.ensure_one()
@@ -778,33 +532,6 @@ class ResUsers(models.Model):
         )
 
     @api.model
-    def _sc_group_ids_from_commands(self, commands):
-        ids = set()
-        if not commands:
-            return ids
-        if isinstance(commands, (int, str)):
-            try:
-                return {int(commands)}
-            except Exception:
-                return set()
-        for command in commands:
-            if isinstance(command, int):
-                ids.add(command)
-                continue
-            if not isinstance(command, (list, tuple)) or not command:
-                continue
-            op = int(command[0] or 0)
-            if op == 6 and len(command) > 2 and isinstance(command[2], (list, tuple)):
-                ids = {int(group_id) for group_id in command[2] if int(group_id or 0) > 0}
-            elif op == 4 and len(command) > 1 and int(command[1] or 0) > 0:
-                ids.add(int(command[1]))
-            elif op == 3 and len(command) > 1:
-                ids.discard(int(command[1] or 0))
-            elif op == 5:
-                ids.clear()
-        return ids
-
-    @api.model
     def _sc_relational_ids_after_commands(self, commands, initial_ids=None):
         if commands is None:
             return set(initial_ids or [])
@@ -834,7 +561,6 @@ class ResUsers(models.Model):
         }
         safe_vals = {key: vals[key] for key in allowed_fields if key in vals}
         safe_vals["share"] = False
-        safe_vals["sc_runtime_user_managed"] = True
 
         allowed_company_ids = set(self.env.user._sc_authorized_company_ids())
         initial_company_ids = set(existing_user.company_ids.ids) if existing_user else set()
@@ -868,26 +594,7 @@ class ResUsers(models.Model):
             if related.company_id and related.company_id.id != company_id:
                 raise ValidationError(_("部门或岗位必须属于人员所属公司。"))
 
-        role_commands = vals.get("sc_user_role_group_ids")
-        if role_commands is None:
-            role_commands = vals.get("sc_user_permission_group_ids")
-        if role_commands is not None:
-            assignable = self._sc_assignable_groups()
-            internal_group = self._sc_internal_group()
-            if existing_user:
-                target_ids = existing_user._sc_role_group_projection(
-                    assignable.ids, role_commands, internal_group.ids,
-                )
-            else:
-                try:
-                    requested_ids = apply_commands(set(), role_commands)
-                except GroupAuthorityGap as error:
-                    raise ValidationError(_("角色分配命令不合法：%s") % str(error)) from error
-                if requested_ids - set(assignable.ids):
-                    raise ValidationError(_("角色请求包含不可分配的权限组。"))
-                target_ids = requested_ids | set(internal_group.ids)
-            safe_vals["groups_id"] = [(6, 0, sorted(target_ids))]
-        elif not existing_user:
+        if not existing_user:
             internal_group = self._sc_internal_group()
             if internal_group:
                 safe_vals["groups_id"] = [(4, internal_group.id)]
@@ -896,97 +603,15 @@ class ResUsers(models.Model):
             if safe_vals.get("active", True) and not email_normalize(safe_vals.get("email") or ""):
                 raise ValidationError(_("启用的导入账号必须填写有效邮箱，以接收首次登录邀请。"))
         elif not existing_user and not safe_vals.get("password"):
-            initial_password = self.env.context.get("sc_default_initial_password")
-            if not initial_password:
-                raise ValidationError(_("创建用户必须通过受控运行时提供初始密码。"))
-            safe_vals["password"] = initial_password
+            safe_vals["password"] = self._sc_runtime_initial_password()
         return safe_vals
 
     @api.model
-    def _sc_runtime_project_assignment_vals(self, vals, target_user, existing_assignment=False):
-        if not isinstance(vals, dict):
-            raise ValidationError(_("项目成员授权内容不合法。"))
-        allowed_fields = {"project_id", "active", "source", "note"}
-        tolerated_derived_fields = {"company_id", "user_id"}
-        unexpected_fields = set(vals) - allowed_fields - tolerated_derived_fields
-        if unexpected_fields:
-            raise ValidationError(_("项目成员授权包含不允许维护的字段。"))
-
-        if vals.get("user_id") and int(vals["user_id"]) != target_user.id:
-            raise ValidationError(_("项目成员授权必须属于当前维护人员。"))
-
-        try:
-            incoming_project_id = int(vals.get("project_id") or 0) if "project_id" in vals else 0
-        except (TypeError, ValueError):
-            raise ValidationError(_("项目成员授权引用的项目不合法。"))
-
-        if existing_assignment:
-            project_id = existing_assignment.project_id.id
-            if "project_id" in vals and incoming_project_id != project_id:
-                raise ValidationError(_("已建立的项目成员授权不得更换或清空项目；请停用旧授权后新增目标项目授权。"))
-        else:
-            project_id = incoming_project_id
-            if project_id <= 0:
-                raise ValidationError(_("新增项目成员授权必须指定有效项目。"))
-
-        project = self.env["project.project"].browse(project_id).exists()
-        if not project:
-            raise ValidationError(_("项目成员授权引用的项目不存在。"))
-        project.check_access_rights("read")
-        project.check_access_rule("read")
-        if vals.get("company_id") and int(vals["company_id"]) != project.company_id.id:
-            raise ValidationError(_("项目成员授权的公司必须与项目公司一致。"))
-
-        update_fields = allowed_fields - {"project_id"} if existing_assignment else allowed_fields
-        return {field_name: vals[field_name] for field_name in update_fields if field_name in vals}
-
-    @api.model
-    def _sc_prepare_runtime_project_assignment_commands(self, target_user, commands):
-        if commands is None:
-            return []
-        if not isinstance(commands, (list, tuple)):
-            raise ValidationError(_("项目成员授权命令不合法。"))
-
-        Assignment = self.env["sc.project.member.assignment"]
-        prepared = []
-        for command in commands:
-            if not isinstance(command, (list, tuple)) or len(command) < 2:
-                raise ValidationError(_("项目成员授权命令不合法。"))
-            operation = int(command[0] or 0)
-            record_id = int(command[1] or 0)
-            command_vals = command[2] if len(command) > 2 else {}
-            if operation == 0:
-                assignment_vals = self._sc_runtime_project_assignment_vals(
-                    command_vals,
-                    target_user,
-                )
-                assignment_vals["user_id"] = target_user.id
-                prepared.append(("create", Assignment, assignment_vals))
-                continue
-            if operation == 1 and record_id > 0:
-                assignment = Assignment.with_context(active_test=False).search(
-                    [("id", "=", record_id), ("user_id", "=", target_user.id)],
-                    limit=1,
-                )
-                if not assignment:
-                    raise ValidationError(_("项目成员授权不存在或不属于当前维护人员。"))
-                assignment_vals = self._sc_runtime_project_assignment_vals(
-                    command_vals,
-                    target_user,
-                    existing_assignment=assignment,
-                )
-                prepared.append(("write", assignment, assignment_vals))
-                continue
-            raise ValidationError(_("项目成员授权只能新增、修改或停用，不能删除或重新归属。"))
-        return prepared
-
-    @api.model
-    def _sc_apply_prepared_runtime_project_assignment_commands(self, prepared):
-        for operation, recordset, assignment_vals in prepared:
-            if operation == "create":
-                recordset.create(assignment_vals)
-            elif assignment_vals:
-                recordset.write(assignment_vals)
+    def _sc_runtime_initial_password(self):
+        password = self.env.context.get("sc_default_initial_password")
+        if not password:
+            raise ValidationError(_("创建用户必须通过受控运行时提供初始密码。"))
+        return password
 
     @api.model
     def _sc_runtime_user_sudo_context(self):
@@ -1068,9 +693,7 @@ class ResUsers(models.Model):
                     if vals.get("share"):
                         continue
                     commands = list(vals.get("groups_id") or [])
-                    if internal_group and not commands:
-                        commands.append((4, internal_group.id))
-                    if internal_group and self.env.context.get("sc_runtime_user_management"):
+                    if internal_group and (not commands or self.env.context.get("sc_runtime_user_management")):
                         commands.append((4, internal_group.id))
                     if commands:
                         vals["groups_id"] = commands
@@ -1079,13 +702,10 @@ class ResUsers(models.Model):
                         and not self._sc_is_user_import()
                         and not vals.get("password")
                     ):
-                        initial_password = self.env.context.get("sc_default_initial_password")
-                        if not initial_password:
-                            raise ValidationError(_("创建用户必须通过受控运行时提供初始密码。"))
-                        vals["password"] = initial_password
+                        vals["password"] = self._sc_runtime_initial_password()
                 users = super().create(cleaned_vals_list).with_env(self.env)
             if has_roles:
-                users._sc_apply_business_role_specs_for_users(role_specs)
+                self.env["sc.user.role.assignment"]._sc_submit_user_role_specs(users, role_specs)
             if self._sc_is_user_import() and not delegated:
                 users._sc_queue_import_invitations()
             return users
@@ -1108,9 +728,10 @@ class ResUsers(models.Model):
                 self.check_access_rights("write")
                 self.check_access_rule("write")
                 self._sc_check_runtime_user_management_targets()
-                assignment_commands = cleaned_vals.get("sc_project_member_assignment_ids")
+                assignment_commands = cleaned_vals.pop("sc_project_member_assignment_ids", None)
                 if assignment_commands is not None and len(self) != 1:
                     raise ValidationError(_("项目成员授权必须逐个人员维护。"))
+                membership = self.env["sc.project.member.assignment"]
                 for user in self:
                     if self._sc_is_user_import():
                         self._sc_check_user_import_company(cleaned_vals, user)
@@ -1118,20 +739,20 @@ class ResUsers(models.Model):
                         dict(cleaned_vals),
                         existing_user=user,
                     )
-                    prepared_assignments = self._sc_prepare_runtime_project_assignment_commands(
+                    prepared_assignments = membership._sc_prepare_runtime_project_assignment_commands(
                         user,
                         assignment_commands,
                     )
                     user.sudo().with_context(
                         self._sc_runtime_user_sudo_context()
                     ).write(safe_vals)
-                    self._sc_apply_prepared_runtime_project_assignment_commands(prepared_assignments)
+                    membership._sc_apply_prepared_runtime_project_assignment_commands(prepared_assignments)
                 result = True
             else:
                 result = super().write(cleaned_vals)
             if role_spec:
-                self._sc_apply_business_role_specs_for_users(
-                    [role_spec for _user in self]
+                self.env["sc.user.role.assignment"]._sc_submit_user_role_specs(
+                    self, [role_spec] * len(self),
                 )
             return result
 
@@ -1139,17 +760,15 @@ class ResUsers(models.Model):
     def load(self, fields, data):
         if not self._sc_runtime_user_management_allowed():
             return super().load(fields, data)
-        for field_path in fields:
-            if not field_path:
-                continue
-            field_name = fix_import_export_id_paths(field_path)[0]
-            if (
-                field_name in _NONSTANDARD_USER_IMPORT_ROLE_FIELDS
-                or field_name.startswith(("in_group_", "sel_groups_"))
-            ):
-                raise ValidationError(
-                    _("系统用户导入只能使用企业角色编码（sc_business_role_codes）分配角色。")
-                )
+        field_names = (fix_import_export_id_paths(path)[0] for path in fields if path)
+        if any(
+            name in _NONSTANDARD_USER_IMPORT_ROLE_FIELDS
+            or name.startswith(("in_group_", "sel_groups_"))
+            for name in field_names
+        ):
+            raise ValidationError(
+                _("系统用户导入只能使用企业角色编码（sc_business_role_codes）分配角色。")
+            )
         if not self.env.context.get("import_file"):
             return super().load(fields, data)
         result = super(ResUsers, self.with_context(sc_runtime_user_import=_USER_IMPORT)).load(fields, data)
