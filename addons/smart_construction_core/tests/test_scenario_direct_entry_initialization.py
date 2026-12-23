@@ -183,7 +183,7 @@ class TestScenarioDirectInitialization(
             )
             target.partner_id.write({"phone": "contact-telephone", "mobile": "contact-mobile"})
             contact_before = target.partner_id.read(["phone", "mobile", "email"])[0]
-            with self.assertRaises((AccessError, ValidationError)):
+            with self.assertRaises(UserError):
                 target.with_user(local_actor).with_context(
                     allowed_company_ids=[a.id], sc_runtime_user_management=True,
                 ).write({"mobile": "out-of-scope-contact-mobile"})
