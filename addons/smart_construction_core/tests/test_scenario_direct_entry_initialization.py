@@ -226,6 +226,13 @@ class TestScenarioDirectInitialization(
             self.assertEqual(record_entry["entry_intent"], "explicit_edit")
             self.assertEqual(normalized["entry_target"]["compatibility_refs"]["view_id"], view.id)
             self.assertEqual(in_a.action_sc_edit_employee_work_phone()["res_id"], employee_a.id)
+            employee_b.sudo().active = False
+            self.env.invalidate_all()
+            self.assertFalse(in_b.with_context(active_test=True).employee_id)
+            self.assertTrue(in_b.action_sc_ensure_employee_profile())
+            self.assertEqual(in_b.action_sc_edit_employee_work_phone()["res_id"], employee_b.id)
+            self.assertFalse(employee_b.sudo().active)
+            employee_b.sudo().active = True
             with self.assertRaises(AccessError):
                 target.with_user(target).with_context(allowed_company_ids=[a.id]).action_sc_edit_employee_work_phone()
             with self.assertRaises(AccessError):

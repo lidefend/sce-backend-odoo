@@ -72,11 +72,18 @@ class ResUsers(models.Model):
         ):
             raise AccessError(_("不能维护当前管理员公司范围之外的人员档案。"))
 
+    def _sc_find_employee_profile(self):
+        self.ensure_one()
+        return self.env["hr.employee"].with_context(active_test=False).search(
+            [("user_id", "=", self.id), ("company_id", "=", self.env.company.id)],
+            limit=1,
+        )
+
     def _sc_ensure_employee_profile(self):
         self.ensure_one()
         self._sc_check_personnel_maintainer()
         company = self.env.company
-        employee = self.sudo().with_context(active_test=False).employee_id
+        employee = self.sudo()._sc_find_employee_profile()
         if employee:
             return employee.with_env(self.env)
         employee = self.env["hr.employee"].with_context(clean_context(self.env.context)).sudo().create(
@@ -107,7 +114,7 @@ class ResUsers(models.Model):
         self._sc_check_personnel_maintainer()
         if not self.env.su and not self.env.user.has_group("base.group_system"):
             self._sc_check_runtime_user_management_targets()
-        employee = self.with_context(active_test=False).employee_id
+        employee = self._sc_find_employee_profile()
         if not employee:
             raise UserError(_("请先在当前公司建立员工档案。"))
         employee.check_access_rights("write")
