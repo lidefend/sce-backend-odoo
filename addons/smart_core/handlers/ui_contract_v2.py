@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v310"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v311"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -754,6 +754,7 @@ class UiContractV2Handler(BaseIntentHandler):
             "_canonical_list_visible_status_fields": list(
                 source_contract.get("_canonical_list_visible_status_fields") or []
             ),
+            "_native_optional_list_fields": list(source_contract.get("_native_optional_list_fields") or []),
         })
         profile_projection = ((contract.get("layoutContract") or {}).get("listProfile") or {})
         source_authority = profile_projection.get("sourceAuthority") if isinstance(profile_projection, dict) else {}
@@ -2278,6 +2279,7 @@ class UiContractV2Handler(BaseIntentHandler):
             head.setdefault("context", deepcopy(merged_context))
             source_contract["head"] = head
         if isinstance(action_context_raw, str) and action_context_raw.strip():
+            source_contract["native_action_context_raw"] = action_context_raw
             if not source_contract.get("context_raw"):
                 source_contract["context_raw"] = action_context_raw
 
@@ -3722,6 +3724,12 @@ class UiContractV2Handler(BaseIntentHandler):
             name
             for name in columns
             if canonical_column_visibility.get(name) is True and name not in visibility_constrained_fields
+        ]
+        source_contract["_native_optional_list_fields"] = [
+            name for name in columns
+            if name in native_default_hidden
+            and name not in policy_default_hidden
+            and direct_orchestration_visibility.get(name) is not False
         ]
         profile.update({
             "source": "ui.contract.v2.legacy_55_legacy_visible_projection" if legacy_override else "ui.contract.v2.business_operation_projection",

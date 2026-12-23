@@ -984,6 +984,7 @@ import {
   buildWorkbenchRouteTarget,
 } from '../app/runtime/actionViewRouteRuntime';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../app/routeQuery';
+import { scopedActivityTitle } from '../app/activityPageCacheIdentity';
 import { buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref, pickContractNavQuery } from '../app/navigationContext';
 import {
   hasRoutePresetGroupPageStateChanged,
@@ -1755,7 +1756,7 @@ const actionIdentityInput = computed(() => buildActionPageIdentity({
 const pageIdentity = usePublishedPageIdentity(actionIdentityInput, { routeKey: () => route.fullPath,
   active: () => Boolean(ownedActivityKey.value) && isActionPageIdentityOwner({ routeName: route.name, active: isComponentActive.value,
     instanceRouteKey: instanceActivityRouteKey.value, currentRouteKey: currentActionActivityRouteKey() }),
-  onTitle: (title) => session.updateActivityPageTitle(ownedActivityKey.value, title), immediate: true });
+  onTitle: (title) => session.updateActivityPageTitle(ownedActivityKey.value, scopedActivityTitle(route.query) || title), immediate: true });
 const pageTitle = computed(() => pageIdentity.value.title);
 function resolveContractActionCountForHud() {
   const contract = actionContract.value;
@@ -3372,7 +3373,7 @@ function clearToolbarSearch(): void {
 
 const collectionToolbarProps = computed(() => ({
   loading: isUiBusy.value,
-  totalCount: listTotalCount.value,
+  totalCount: vm.value.content.kind === 'list' ? undefined : listTotalCount.value,
   showViewSwitch: showViewSwitch.value,
   viewLabel: toolbarUiLabel('view_switch', '视图'),
   viewModes: toolbarViewModes.value,

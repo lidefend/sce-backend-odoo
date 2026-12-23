@@ -51,6 +51,7 @@
     :id="id"
     ref="inputRef"
     class="sc-input"
+    data-focus-ring-owner="global"
     data-semantic-component="ScInput" data-semantic-primitive="ScInput"
     data-semantic-layer="primitive"
     data-primitive-driver="browser-specialized"

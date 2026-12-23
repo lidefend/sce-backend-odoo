@@ -2,12 +2,25 @@ from __future__ import annotations
 
 import unittest
 
-from scripts.verify.frontend_rendering_detail_state_guard import INVENTORY, authority_density_token_violations, validate
+from scripts.verify.frontend_rendering_detail_state_guard import (
+    INVENTORY,
+    authority_density_token_violations,
+    input_focus_owner_violations,
+    validate,
+)
 
 
 class FrontendRenderingDetailStateGuardTest(unittest.TestCase):
     def test_current_sources_pass(self) -> None:
         self.assertEqual(validate(), [])
+
+    def test_new_controls_are_checked_at_their_input_node(self) -> None:
+        source = "frontend/apps/web/src/components/ExampleNewControl.vue"
+        template = '<template><div data-focus-ring-owner="component"><TDesignSelect /><input /></div></template>'
+        self.assertEqual(len(input_focus_owner_violations(source, template)), 2)
+        declared = template.replace("<TDesignSelect ", '<TDesignSelect data-focus-ring-owner="component" ')
+        declared = declared.replace("<input ", '<input data-focus-ring-owner="global" ')
+        self.assertEqual(input_focus_owner_violations(source, declared), [])
 
     def test_missing_completion_marker_fails_closed(self) -> None:
         target = "frontend/apps/web/src/components/page/BlockRenderer.vue"

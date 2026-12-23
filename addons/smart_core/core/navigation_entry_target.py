@@ -524,6 +524,9 @@ def _project_action_result_presentation(entry_target: dict, payload: dict) -> No
             "title_authority": "odoo_action_result",
         }
     )
+    activity_scope = _text(payload.get("activity_scope"))
+    if activity_scope:
+        presentation["activity_scope"] = activity_scope
     entry_target["presentation"] = presentation
 
 

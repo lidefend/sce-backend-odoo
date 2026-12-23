@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
+from base64 import b64encode
 from datetime import timedelta
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.models import fix_import_export_id_paths
-from odoo.tools import email_normalize
+from odoo.tools import email_normalize, file_open
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, apply_commands
 
 
@@ -49,12 +50,13 @@ class ResUsers(models.Model):
 
     @api.model
     def get_import_templates(self):
+        file_name = "sc_user_import_template.csv"
+        with file_open(f"smart_construction_core/static/csv/{file_name}", "rb") as template:
+            encoded = b64encode(template.read()).decode("ascii")
         return [{
             "label": _("建筑企业系统用户批量导入模板"),
-            "template": (
-                "/smart_construction_core/static/csv/"
-                "sc_user_import_template.csv"
-            ),
+            "file_name": file_name,
+            "template": f"data:text/csv;charset=utf-8;base64,{encoded}",
         }]
 
     phone = fields.Char(string="手机号")
@@ -92,6 +94,12 @@ class ResUsers(models.Model):
         compute="_compute_sc_business_role_codes",
         inverse="_inverse_sc_business_role_codes",
         readonly=False,
+    )
+    sc_runtime_admin_position = fields.Selection(
+        [("business_config_admin", "业务配置管理员")],
+        string="管理岗位",
+        compute="_compute_sc_runtime_admin_position",
+        readonly=True,
     )
     sc_business_role_authorization_state = fields.Selection(
         [
@@ -398,6 +406,17 @@ class ResUsers(models.Model):
                 if str(role.code or "").strip()
             }))
 
+    @api.depends("groups_id")
+    def _compute_sc_runtime_admin_position(self):
+        admin_group = self.env.ref(
+            "smart_construction_core.group_sc_cap_business_config_admin",
+            raise_if_not_found=False,
+        )
+        for user in self:
+            user.sc_runtime_admin_position = (
+                "business_config_admin" if admin_group and admin_group in user.sudo().groups_id else False
+            )
+
     @api.depends("sc_group_authority_state")
     def _compute_sc_business_role_authorization(self):
         for user in self:
@@ -495,7 +514,12 @@ class ResUsers(models.Model):
             "smart_construction_core.view_sc_user_business_role_assignment_form"
         )
         action.update({
-            "name": _("配置企业业务角色"),
+            "name": _("企业角色分配 · %s", self.display_name),
+            "activity_scope": "enterprise-role-assignment:%s:%s:%s" % (
+                self.env.company.id,
+                self.id,
+                ".".join(map(str, sorted(self.env.companies.ids))),
+            ),
             "res_model": "sc.user.role.assignment",
             "view_mode": "tree,form",
             "views": [(tree.id, "tree"), (form.id, "form")],

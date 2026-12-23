@@ -1348,3 +1348,35 @@
 - 必须：受管导入先核对归一化字段路径，只允许标准企业角色编码作为角色输入，正常表单仍走原授权办理入口
 - 验证：通过正式导入 Handler 验证预检、新建和更新均拒绝非标准映射，且账号、权限、审批、邮件没有变化
 - 来源：PR #1329 R1 independent review, R2-01
+
+### PIT-167 — 独立表单 SSR 夹具须提供页面标题上下文
+
+- 现象：表单组件测试的旧声明拒绝用例出现额外 Vue 注入告警，导致增量校验失败。
+- 根因：独立挂载 NativeFormTreeRenderer 的 SSR 夹具省略了 ContractFormPage 提供的标题上下文。
+- 必须：SSR 夹具应提供实际页面提供的注入依赖，保留对非预期告警和非法契约的断言。
+- 验证：make verify.form_container_presentation.guard 通过，其中 SSR 覆盖 73 个用例。
+- 来源：frontend/apps/web/scripts/node_component_consumption_component_test.mjs
+
+### PIT-168 — 焦点浏览器测试应使用公开弹层定位
+
+- 现象：页面标题验证中的浏览器耦合守卫拒绝新增焦点测试的七处组件库内部选择器。
+- 根因：焦点测试按组件库内部 DOM 类名查询弹层。
+- 必须：用公开弹层配置提供测试标识，或按可见业务内容定位。保留弹层打开和关闭断言。
+- 验证：焦点浏览器测试通过 24 个控件和 7 个弹层，页面标题入口中的耦合守卫通过。
+- 来源：frontend/apps/web/scripts/input_focus_ownership_browser_test.mjs
+
+### PIT-169 — 共享渲染清单随页面职责变化同步验证
+
+- 现象：系统用户批次的完整增量验证报出 8 项渲染清单和状态守卫失败，干净基线复现同样的 8 项。
+- 根因：共享渲染清单保留了旧的页面状态绑定，且新拆出的企业侧栏目录和分析透视控件缺少明确的归属。
+- 必须：变更页面状态载体或拆分组件时，同时验证实际渲染、归属声明及反例。复现的基线失败继续阻断完整增量门禁。
+- 验证：候选与 HEAD 90c6a48d8 使用同一锁定依赖，渲染验证失败用例集合逐项相同，候选焦点专用守卫通过。
+- 来源：.runtime/system-users-continuation-rendering-baseline-bound.log
+
+### PIT-170 — Chromium 回归与本地容器重启分时执行
+
+- 现象：表单契约浏览器验证在隔离验收环境重启期间出现 ERR_NETWORK_CHANGED，并在零请求时超时。
+- 根因：本地 clean 环境重建容器与 Chromium 导航重叠，网络变化中断了测试页面加载。
+- 必须：等待受管容器健康后再执行依赖浏览器的回归。按环境变化重试受影响的检查，复用独立通过结果。
+- 验证：同一源码在隔离环境稳定后通过系统用户桌面端与移动端导入、读回和角色页签复验。
+- 来源：.runtime/system-users-current-main-iteration.log 与 .runtime/system-users-current-main-clean-upgrade.log

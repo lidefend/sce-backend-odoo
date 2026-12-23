@@ -260,7 +260,7 @@ export type ApiDataImportContract = {
   native_fields?: NativeImportField[];
   idempotency_policy?: unknown;
   receipt_status?: 'available' | 'restricted';
-  native_templates?: Array<{ label: string; template: string }>;
+  native_templates?: Array<{ label: string; template: string; file_name?: string }>;
   native_options?: Record<string, unknown>;
   update_export?: { enabled: boolean; fields: string[]; import_compatible: boolean; label: string; empty_label: string };
   option_fields?: Array<{ name: string; label: string; type: "boolean" | "text" }>;

@@ -5,15 +5,16 @@
     :placement="placement"
     :show-arrow="showArrow"
     :disabled="disabled"
+    :visible="props.visible ?? internalVisible"
     :overlay-class-name="overlayClassName"
     :overlay-style="overlayStyle"
     destroy-on-close
-    @visible-change="visible = $event"
+    @visible-change="onVisibleChange"
   >
     <template #content>
       <slot />
     </template>
-    <slot name="trigger" :visible="visible" />
+    <slot name="trigger" :visible="props.visible ?? internalVisible" />
   </TDesignPopup>
 </template>
 
@@ -22,7 +23,7 @@ import { ref } from 'vue';
 import { TDesignPopup } from './tdesignPrimitiveBridge';
 import { semanticPrimitiveIdentity } from './primitiveAdapter';
 
-const visible = ref(false);
+const internalVisible = ref(false);
 
 export type ScPopoverPlacement =
   | 'top'
@@ -42,12 +43,13 @@ export type ScPopoverTrigger = 'hover' | 'click' | 'focus' | 'mousedown' | 'cont
 
 export type ScPopoverOverlayStyle = Record<string, string | number>;
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     trigger?: ScPopoverTrigger;
     placement?: ScPopoverPlacement;
     showArrow?: boolean;
     disabled?: boolean;
+    visible?: boolean;
     overlayClassName?: string;
     overlayStyle?: ScPopoverOverlayStyle;
   }>(),
@@ -58,6 +60,13 @@ withDefaults(
     overlayStyle: undefined,
     showArrow: false,
     disabled: false,
+    visible: undefined,
   },
 );
+const emit = defineEmits<{ 'visible-change': [visible: boolean] }>();
+
+function onVisibleChange(next: boolean) {
+  internalVisible.value = next;
+  emit('visible-change', next);
+}
 </script>

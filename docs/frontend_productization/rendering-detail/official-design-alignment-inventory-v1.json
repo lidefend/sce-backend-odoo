@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "5f6de68016ec60ef5ea21ccf39f72f1814dab5d9cf31e9d6a5c9c0317bcb15fb",
+  "inputDigest": "bbeeebf1ec19d2bbdd0380727b9abfb358b0c92444435ad6c1272641769b9096",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -79,7 +79,8 @@
         "frontend/apps/web/src/views/PasswordRecoveryView.vue"
       ],
       "selectors": [
-        ".sc-btn[data-appearance='auth-link'], .sc-btn[data-appearance='readonly-relation']"
+        ".sc-btn[data-appearance='auth-link'], .sc-btn[data-appearance='readonly-relation']",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] .cell-primary-link.sc-btn[data-appearance='auth-link']"
       ],
       "status": "registered_product_variance"
     },
@@ -137,18 +138,22 @@
       ],
       "selectors": [
         ".sc-product-main-surface > [data-semantic-component='ScTable'][data-appearance='collection']",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] .cell-primary-link.sc-btn[data-appearance='auth-link']",
         "[data-semantic-component='ScTable'][data-appearance='collection'] .cell-select, [data-semantic-component='ScTable'][data-appearance='collection'] .cell-row-number, [data-semantic-component='ScTable'][data-appearance='collection'] tbody .column-layout-identity",
         "[data-semantic-component='ScTable'][data-appearance='collection'] .column-layout-identity",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tbody td",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] tbody td:has([data-semantic-component='CollectionRowCell'])",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tbody tr",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tbody tr.row-tone-danger td",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td.column-layout-date",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text > *, [data-semantic-component='ScTable'][data-appearance='collection'] td.column-long-text :is(.collection-row-cell,.cell-primary)",
         "[data-semantic-component='ScTable'][data-appearance='collection'] td:is(.column-numeric,.column-layout-money)",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] td:not(.column-long-text, .column-selection) .collection-row-cell--text",
         "[data-semantic-component='ScTable'][data-appearance='collection'] tfoot tr:nth-child(2) :is(.cell-select,.cell-row-number)",
         "[data-semantic-component='ScTable'][data-appearance='collection'] thead .column-layout-identity, [data-semantic-component='ScTable'][data-appearance='collection'] tfoot .cell-select, [data-semantic-component='ScTable'][data-appearance='collection'] tfoot .cell-row-number",
-        "[data-semantic-component='ScTable'][data-appearance='collection'] thead th"
+        "[data-semantic-component='ScTable'][data-appearance='collection'] thead th",
+        "[data-semantic-component='ScTable'][data-appearance='collection'] thead th:has([data-semantic-component='CollectionColumnHeaderControl'])"
       ],
       "status": "registered_product_variance"
     },

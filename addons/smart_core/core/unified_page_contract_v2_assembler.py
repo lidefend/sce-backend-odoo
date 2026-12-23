@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import ast
 import json
 import logging
 import re
@@ -4872,6 +4873,23 @@ def _metadata_projection_source_authority(*, runtime_carrier: str, source_key: s
     }
 
 
+def _context_literal_is_projected(raw: str, context: dict[str, Any]) -> bool:
+    try:
+        try:
+            parsed = ast.literal_eval(raw)
+        except (ValueError, SyntaxError):
+            parsed = json.loads(raw)
+        if not isinstance(parsed, dict) or any(
+            not isinstance(key, str) or key not in context for key in parsed
+        ):
+            return False
+        return json.dumps(parsed, sort_keys=True, allow_nan=False) == json.dumps(
+            {key: context[key] for key in parsed}, sort_keys=True, allow_nan=False,
+        )
+    except (ValueError, TypeError, RecursionError):
+        return False
+
+
 def _ui_data_source_extra_params(source: dict[str, Any], ui: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     source_meta = _dict(source.get("source_meta"))
@@ -4883,11 +4901,6 @@ def _ui_data_source_extra_params(source: dict[str, Any], ui: dict[str, Any]) -> 
         if _text(value):
             out["domain_raw"] = value
             break
-    for key in ("context_raw", "contextRaw"):
-        value = source.get(key) or source_meta.get(key) or ui.get(key) or action.get(key) or search_defaults.get(key)
-        if _text(value):
-            out["context_raw"] = value
-            break
     domain = source.get("domain") or source_meta.get("domain") or ui.get("domain") or action.get("domain")
     if isinstance(domain, list):
         out.setdefault("domain", deepcopy(domain))
@@ -4895,6 +4908,22 @@ def _ui_data_source_extra_params(source: dict[str, Any], ui: dict[str, Any]) -> 
                     if isinstance(owner.get("context"), dict)), None)
     if isinstance(context, dict):
         out.setdefault("context", deepcopy(context))
+    raw_contexts = [
+        _text(owner.get(key))
+        for key in ("context_raw", "contextRaw")
+        for owner in (source, source_meta, ui, action, search_defaults)
+        if _text(owner.get(key))
+    ]
+    native_action_context = _text(source.get("native_action_context_raw"))
+    if native_action_context:
+        raw_contexts.append(native_action_context)
+    if raw_contexts:
+        # An explicit empty value tells consumers that the raw expressions are
+        # already represented by the structured transport.
+        out["context_raw"] = next((
+            raw for raw in dict.fromkeys(raw_contexts)
+            if not _context_literal_is_projected(raw, context or {})
+        ), "")
     order = (
         source.get("order")
         or source_meta.get("order")

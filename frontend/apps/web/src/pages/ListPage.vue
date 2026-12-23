@@ -773,11 +773,13 @@ function statusSemantic(tone: string): 'default' | 'info' | 'success' | 'warning
 function mobileRecordFacts(row: Record<string, unknown>): CollectionMobileRecordFact[] {
   return mobileFactColumns.value.map((column) => {
     const relationItems = relationDisplayItems(row, column);
+    const layoutRole = columnLayoutRole(column);
     return {
       key: column,
       label: columnLabel(column),
       value: semanticCell(column, columnValue(row, column), relationItems, row).text,
-      layoutRole: columnLayoutRole(column),
+      layoutRole,
+      singleLine: layoutRole === 'text' && columnOption(column)?.type !== 'selection',
       relationItems,
     };
   });
@@ -1546,7 +1548,6 @@ function collectionHeader(field: string) {
     dragLabel: uiLabel('column_drag_reorder', '拖动调整列顺序'),
     resizeLabel: uiLabel('column_resize', '调整列宽'),
     densityClass: columnDensityClass(field),
-    columnStyle: columnWidthStyle(field),
     onDragOver: (event: DragEvent) => onColumnDragOver(field, event),
     onDropColumn: (event: DragEvent) => onColumnDrop(field, event),
     onDragEnd: onColumnDragEnd,
@@ -1793,6 +1794,7 @@ function columnDensityClass(field: string) {
   return {
     'column-long-text': isLongTextColumn(field),
     'column-name-text': isNameLikeColumn(field),
+    'column-selection': columnOption(field)?.type === 'selection',
     'column-numeric': isNumericColumn(field),
     [`column-layout-${layoutRole}`]: true,
   };

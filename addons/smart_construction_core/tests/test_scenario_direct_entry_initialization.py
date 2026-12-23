@@ -1,3 +1,4 @@
+import base64
 import csv
 from io import StringIO
 import json
@@ -2633,6 +2634,16 @@ class TestScenarioDirectInitialization(
             template_columns = next(csv.reader(template.read_text(encoding="utf-8").splitlines()))
             self.assertIn("mobile", template_columns)
             self.assertNotIn("phone", template_columns)
+            description = ApiDataImportHandler(env=actor_env).handle({"params": {
+                "model": "res.users",
+                "phase": "describe",
+            }})
+            self.assertTrue(description["ok"], description.get("error"))
+            native_template, = description["data"]["native_templates"]
+            self.assertEqual(native_template["file_name"], template.name)
+            media, encoded = native_template["template"].split(",", 1)
+            self.assertEqual(media, "data:text/csv;charset=utf-8;base64")
+            self.assertEqual(base64.b64decode(encoded, validate=True), template.read_bytes())
 
             def import_users(phase, rows, key, columns=template_columns, *, env=actor_env):
                 content = StringIO()
@@ -2778,6 +2789,24 @@ class TestScenarioDirectInitialization(
                 ],
                 repr(settings_entries[:12]),
             )
+            system_user_contract = ProductCapabilityContractFacts._contract_for(
+                self, actor_env, system_users, None, "tree",
+            )
+            system_user_params = system_user_contract["dataContract"]["dataSource"]["primary"]["params"]
+            self.assertFalse(system_user_params.get("context_raw"))
+            self.assertIs(system_user_params["context"]["active_test"], False)
+            self.assertIs(system_user_params["context"]["delete"], False)
+            self.assertIs(system_user_params["context"]["sc_runtime_user_management"], True)
+            self.assertIn("company_id", system_user_contract["layoutContract"]["listProfile"]["hidden_columns"])
+            company_status = next(
+                row for row in system_user_contract["statusContract"]["widgetStatus"]
+                if row["widgetId"] == "field.company_id"
+            )
+            self.assertTrue(company_status["visible"])
+            self.assertNotEqual(company_status["auth"], "none")
+            self.assertEqual(admin.sc_runtime_admin_position, "business_config_admin")
+            self.assertEqual(admin.sc_business_role_authorization_state, "none")
+            self.assertFalse(reviewer.sc_runtime_admin_position)
             company_button = next(
                 button for button in native_buttons
                 if button["name"] == "action_sc_open_enterprise_profile"

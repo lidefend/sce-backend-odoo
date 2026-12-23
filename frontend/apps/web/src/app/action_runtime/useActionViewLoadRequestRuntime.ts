@@ -195,10 +195,11 @@ export function useActionViewLoadRequestRuntime() {
     const baseDomain = domainState.baseDomain;
     const activeDomain = domainState.activeDomain;
 
+    const effectiveRequestContextRaw = options.resolveEffectiveRequestContextRaw();
     const contextState = options.resolveLoadContextStateApply({
       metaContextRaw: options.metaContextRaw,
       effectiveRequestContext: options.resolveEffectiveRequestContext(),
-      effectiveRequestContextRaw: options.resolveEffectiveRequestContextRaw(),
+      effectiveRequestContextRaw,
       mergeContextFn: options.mergeContext,
     });
     const requestContext = contextState.requestContext;
@@ -234,7 +235,13 @@ export function useActionViewLoadRequestRuntime() {
       requestPayload.domain_raw = sourceDomainRaw;
     }
     const sourceContextRaw = String(v2PrimaryParams.context_raw || v2PrimaryParams.contextRaw || '').trim();
-    if (sourceContextRaw && !String(requestPayload.context_raw || '').trim()) {
+    if (v2PrimaryParams.context_raw === '') {
+      if (effectiveRequestContextRaw.trim()) {
+        requestPayload.context_raw = effectiveRequestContextRaw;
+      } else {
+        delete requestPayload.context_raw;
+      }
+    } else if (sourceContextRaw && ['', '{}'].includes(String(requestPayload.context_raw || '').trim())) {
       requestPayload.context_raw = sourceContextRaw;
     }
     if (Array.isArray(v2PrimaryParams.domain) && !(Array.isArray(requestPayload.domain) && requestPayload.domain.length)) {

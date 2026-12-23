@@ -53,7 +53,7 @@
   >
     <span v-for="item in relationItems" :key="item.id" class="relation-tag" :title="item.label">{{ item.label }}</span>
   </span>
-  <span v-else data-semantic-component="CollectionRowCell" class="collection-row-cell" :title="text">{{ text }}</span>
+  <span v-else data-semantic-component="CollectionRowCell" class="collection-row-cell collection-row-cell--text" :title="text">{{ text }}</span>
 </template>
 
 <script setup lang="ts">

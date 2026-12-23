@@ -15,6 +15,7 @@ import {
 import {
   advanceActivityPageCacheEpoch,
   resolveActivityRouteKey,
+  scopedActivityTitle,
 } from '../src/app/activityPageCacheIdentity';
 import {
   resolveBusinessActivityTitle,
@@ -237,6 +238,19 @@ assert.equal(
   '',
   'a duplicate query scene identity cannot create an activity',
 );
+const roleActivity = (scope: string, title: string, sceneKey = 'entry.roles') => ({
+  routeName: 'page', params: { sceneKey },
+  query: { activity_scope: scope, activity_title: title },
+});
+const firstRoleTab = roleActivity('enterprise-role-assignment:7:15:7', '企业角色分配 · 张三');
+const secondRoleTab = roleActivity('enterprise-role-assignment:7:16:7', '企业角色分配 · 李四');
+assert.equal(resolveActivityRouteKey(firstRoleTab),
+  resolveActivityRouteKey(roleActivity(firstRoleTab.query.activity_scope, '企业角色分配 · 张三', 'entry.other-navigation')));
+assert.notEqual(resolveActivityRouteKey(firstRoleTab), resolveActivityRouteKey(secondRoleTab));
+assert.notEqual(resolveActivityRouteKey(firstRoleTab),
+  resolveActivityRouteKey(roleActivity('enterprise-role-assignment:8:15:8', '企业角色分配 · 张三')));
+assert.equal(scopedActivityTitle(firstRoleTab.query), '企业角色分配 · 张三');
+assert.equal(scopedActivityTitle({ activity_title: '无范围标题' }), '');
 const pageRecordInput = {
   routeName: 'page',
   params: { sceneKey: 'entry.smart_construction_core.menu_sc_user_payment_apply' },

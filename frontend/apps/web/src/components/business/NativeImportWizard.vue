@@ -19,7 +19,7 @@
     </template>
     <template v-else>
     <div v-if="templates.length"><p>{{ labels.templates_label }}</p>
-      <a v-for="item in templates" :key="item.template" :href="item.template" download>{{ item.label }}</a>
+      <a v-for="item in templates" :key="item.template" :href="item.template" :download="item.file_name || ''">{{ item.label }}</a>
     </div>
     <ScButton v-if="updateExport?.enabled" :disabled="busy" @click="exportUpdateFile">{{ updateExport.label }}</ScButton>
     <ScFileField
