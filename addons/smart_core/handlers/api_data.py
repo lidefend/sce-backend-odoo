@@ -2243,8 +2243,28 @@ class ApiDataHandler(BaseIntentHandler):
             fields_safe,
         )
         order = self._translate_semantic_order(order, field_semantics)
-        domain, search_term = self._apply_search_term_domain(env_model, domain, p, fields_safe)
-        domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
+        search_mode = self._dig(p, "search_mode")
+        if search_mode == "native_name":
+            from odoo.osv.expression import AND
+
+            if (sudo or group_by is not None or offset
+                    or self._get_bool(p, "need_total", False)
+                    or self._get_bool(p, "need_aggregates", False)):
+                return self._err(400, "关系名称查找参数无效")
+            search_term = self._read_search_term_param(p)
+            if not search_term:
+                return self._err(400, "关系名称查找需要搜索词")
+            domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
+            try:
+                matches = env_model.name_search(
+                    name=search_term, args=domain, operator="ilike", limit=min(limit, 80),
+                )
+            except AccessError:
+                return self._err(403, "关系名称查找超出访问范围")
+            domain = AND([domain, [("id", "in", [record_id for record_id, _label in matches])]])
+        else:
+            domain, search_term = self._apply_search_term_domain(env_model, domain, p, fields_safe)
+            domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
         read_fields = self._read_fields_with_reference_models(env_model, fields_safe)
 
         try:

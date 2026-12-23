@@ -366,6 +366,7 @@ require(
     "if (!isComponentActive.value || reloadToken !== activeReloadToken) return;",
     "shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)",
     "if (renderProfile.value !== 'readonly') pending.push(hydrateSelectedRelationOptions());",
+    "else pending.push(hydrateSelectedRelationOptions({ readonlyColorOnly: true }));",
     "await Promise.allSettled(pending);",
 )
 forbid(

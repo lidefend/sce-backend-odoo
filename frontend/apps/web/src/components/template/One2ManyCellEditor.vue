@@ -31,6 +31,26 @@
       :label="column.label"
       @change="$emit('update', $event)"
     />
+    <div v-else-if="column.widget === 'many2one_barcode'">
+      <ScRelationField
+        :id="controlId"
+        ref="barcodeRelation"
+        :aria-label="column.label"
+        :model-value="relationValue"
+        :query-value="barcodeQuery"
+        :options="relationOptions"
+        :invalid="invalid"
+        :described-by="describedBy"
+        :disabled="!canScan"
+        :loading="relationLoading"
+        :empty-text="relationEmptyText"
+        :placeholder="relationPlaceholder"
+        @update:model-value="$emit('update', $event)"
+        @update:query-value="queryBarcode"
+        @popup-visible-change="$emit('popup-change', { ...$event, ownerId: popupOwnerId })"
+      />
+      <NativeRelationBarcodeScan :disabled="!canScan" @scan="selectBarcode" />
+    </div>
     <ScSelect
       v-else-if="column.ttype === 'many2one'"
       :id="controlId"
@@ -64,6 +84,19 @@
       :title="selectionDisplayLabel"
       @update:model-value="$emit('update', $event)"
     />
+    <ScTextarea
+      v-else-if="column.widget === 'section_and_note_text' && rowDisplayType !== 'line_section'"
+      :id="controlId"
+      :aria-label="column.label"
+      :disabled="column.readonly || !adapter.one2manyCanInlineEdit(fieldName) || adapter.busy"
+      :required="column.required"
+      :status="invalid ? 'error' : 'default'"
+      :described-by="describedBy"
+      :model-value="String(value ?? '')"
+      :placeholder="column.label"
+      :rows="2"
+      @update:model-value="$emit('update', $event)"
+    />
     <ScInput
       v-else
       :id="controlId"
@@ -94,17 +127,21 @@
 <script setup lang="ts">
 import NativeColorPicker from './NativeColorPicker.vue';
 import NativeWeightedRelationDisplay from './NativeWeightedRelationDisplay.vue';
-import { computed, getCurrentInstance, onBeforeUnmount } from 'vue';
+import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';
+import ScTextarea from '../design-system/ScTextarea.vue';
 import ScSelect from '../design-system/ScSelect.vue';
+import ScRelationField from '../design-system/ScRelationField.vue';
+import NativeRelationBarcodeScan from '../professional-fields/NativeRelationBarcodeScan.vue';
 import type { RelationFieldAdapter, RelationFieldColumn } from './relationField.types';
 
 const props = withDefaults(defineProps<{
   adapter: RelationFieldAdapter;
   fieldName: string;
   rowKey: string;
+  rowDisplayType?: unknown;
   column: RelationFieldColumn;
   value: unknown;
   amount?: boolean;
@@ -137,6 +174,22 @@ const emit = defineEmits<{
   'popup-change': [event: { visible: boolean; ownerId: string; trigger: string }];
   retry: [];
 }>();
+
+const barcodeQuery = ref('');
+const barcodeRelation = ref<{ open: () => void } | null>(null);
+const canScan = computed(() => !props.column.readonly
+  && props.adapter.one2manyCanInlineEdit(props.fieldName) && !props.adapter.busy);
+
+function queryBarcode(keyword: string) {
+  barcodeQuery.value = keyword;
+  emit('search', keyword);
+}
+
+function selectBarcode(code: string) {
+  if (!canScan.value) return;
+  queryBarcode(code);
+  barcodeRelation.value?.open();
+}
 
 const popupOwnerId = `o2m-editor-${getCurrentInstance()?.uid ?? 'unknown'}`;
 

@@ -672,7 +672,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     // Each read owns its publication. Selected labels and child rows can load
     // independently while the form renders.
     const pending = [hydrateVisibleOne2manyRows()];
-    pending.push(hydrateSelectedRelationOptions({ readonlyColorOnly: renderProfile.value === 'readonly' }));
+    if (renderProfile.value !== 'readonly') pending.push(hydrateSelectedRelationOptions());
+    else pending.push(hydrateSelectedRelationOptions({ readonlyColorOnly: true }));
     await Promise.allSettled(pending);
   }
 

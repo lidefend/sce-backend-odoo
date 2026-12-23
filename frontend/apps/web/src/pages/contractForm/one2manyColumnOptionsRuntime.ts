@@ -169,6 +169,7 @@ export function createOne2manyColumnOptionsRuntime(
           order: relationOrder(descriptor),
           domain,
           search_term: search || undefined,
+          search_mode: search && descriptor?.widgetType === 'many2one_barcode' ? 'native_name' : undefined,
           context: effectiveContext,
           silentErrors: true,
         });

@@ -91,12 +91,14 @@
           </template>
         </ScRelationField>
       </div>
+      <NativeRelationBarcodeScan v-if="normalizedWidget === 'many2one_barcode'" :disabled="field.readonly" @scan="queryFromBarcode" />
     </div>
   </ProfessionalRelationFieldControl>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import NativeRelationBarcodeScan from './NativeRelationBarcodeScan.vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScRelationField from '../design-system/ScRelationField.vue';
 import type { FormSectionFieldSchema } from '../template/formSection.types';
@@ -123,7 +125,12 @@ const emit = defineEmits<{
 // This control owns no candidate list, no keyboard navigation, no popup state
 // and no search keyword of its own: the official Select drives all of that and
 // the relation runtime owns the keyword and the selected value.
-const relationFieldRef = ref<{ close: () => void; focus: () => void } | null>(null);
+const relationFieldRef = ref<{ open: () => void; close: () => void; focus: () => void } | null>(null);
+
+function queryFromBarcode(code: string) {
+  emit('query', code);
+  relationFieldRef.value?.open();
+}
 
 const normalizedWidget = computed(() => String(props.field.widget || '').trim().toLowerCase());
 const relationValue = computed(() => resolveProfessionalMany2oneRecordValue(props.field));

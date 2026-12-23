@@ -18,6 +18,7 @@ const harness = `
 import { createApp, h, ref } from 'vue';
 import ProfessionalManyToManySelect from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue'))};
 import ProfessionalBaseFieldControl from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue'))};
+import One2ManyCellEditor from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/One2ManyCellEditor.vue'))};
 import NativeFormTreeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue'))};
 import CanonicalFormNodeRenderer from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue'))};
 import { buildCanonicalNativeFormBridge } from ${JSON.stringify(path.join(root, 'frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts'))};
@@ -148,6 +149,48 @@ createApp({
   }),
 }).mount('#native-color-relation');
 
+const sectionAdapter = {
+  busy: false,
+  one2manyCanInlineEdit: () => true,
+  one2manyColumnInputValue: (_column, value) => value,
+  one2manyColumnInputType: () => 'text',
+  one2manyColumnDisplayValue: (_column, value) => value,
+};
+createApp({
+  render: () => h('div', ['line_section', 'line_note', 'product'].map(kind => h(One2ManyCellEditor, {
+    key: kind,
+    fieldName: 'lines',
+    rowKey: kind,
+    rowDisplayType: kind,
+    controlId: kind,
+    errorId: kind + '-error',
+    validationTarget: kind,
+    adapter: sectionAdapter,
+    column: { name: 'name', label: kind, ttype: 'text', widget: 'section_and_note_text' },
+    value: 'Initial',
+    onUpdate: (value) => { document.documentElement.dataset.sectionUpdate = kind + ':' + value; },
+  }))),
+}).mount('#native-section-text');
+
+const barcodeValue = ref(null);
+const barcodeOptions = ref([]);
+createApp({
+  render: () => h(One2ManyCellEditor, {
+    fieldName: 'lines', rowKey: 'barcode', controlId: 'barcode', errorId: 'barcode-error',
+    validationTarget: 'barcode', adapter: sectionAdapter,
+    column: { name: 'product', label: '商品', ttype: 'many2one', widget: 'many2one_barcode' },
+    value: barcodeValue.value, relationOptions: barcodeOptions.value,
+    onSearch: (value) => {
+      document.documentElement.dataset.scanned = value;
+      barcodeOptions.value = value === 'A' ? [{ value: 19, label: 'Sample product' }] : [];
+    },
+    onUpdate: (value) => {
+      barcodeValue.value = value;
+      document.documentElement.dataset.barcodeSelection = String(value);
+    },
+  }),
+}).mount('#native-barcode');
+
 document.documentElement.dataset.stage = 'unsupported';
 let unsupported = '';
 try {
@@ -205,13 +248,47 @@ const server = http.createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><div id="native-color-relation"></div><script type="module" src="/app.mjs"></script></body></html>');
+  response.end('<!doctype html><html><body><div id="native"></div><div id="canonical"></div><div id="hidden"></div><div id="hidden-native"></div><div id="parent-hidden"></div><div id="native-color"></div><div id="native-color-relation"></div><div id="native-section-text"></div><div id="native-barcode"></div><script type="module" src="/app.mjs"></script></body></html>');
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const address = server.address();
 const browser = await launchChromium({ headless: true });
 try {
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 450;
+      canvas.height = 120;
+      const paint = canvas.getContext('2d');
+      const frame = () => {
+        paint.fillStyle = 'white';
+        paint.fillRect(0, 0, canvas.width, canvas.height);
+        paint.fillStyle = 'black';
+        let x = 55;
+        // Code 39 start, A, stop, with quiet zones and inter-character gaps.
+        for (const pattern of [0x094, 0x109, 0x094]) {
+          for (let index = 0; index < 9; index += 1) {
+            const width = pattern & (1 << (8 - index)) ? 15 : 5;
+            if (index % 2 === 0) paint.fillRect(x, 10, width, 100);
+            x += width;
+          }
+          x += 5;
+        }
+      };
+      frame();
+      const stream = canvas.captureStream(15);
+      const refresh = setInterval(() => {
+        if (stream.getVideoTracks()[0].readyState === 'ended') {
+          clearInterval(refresh);
+          document.documentElement.dataset.cameraStopped = 'true';
+        } else {
+          frame();
+        }
+      }, 70);
+      return stream;
+    };
+  });
   const businessRequests = [];
   const pageErrors = [];
   const consoleErrors = [];
@@ -262,6 +339,16 @@ try {
   assert.deepEqual(await relation.getByRole('columnheader').allTextContents(), ['名称', '颜色']);
   assert.deepEqual(await relation.locator('.native-color-picker__value').allInnerTexts(), ['无颜色', '绿色']);
   assert.equal(await relation.getByRole('button', { name: '无颜色' }).count(), 0);
+  assert.equal(await page.locator('input#line_section').inputValue(), 'Initial');
+  assert.equal(await page.locator('textarea#line_note').inputValue(), 'Initial');
+  assert.equal(await page.locator('textarea#product').inputValue(), 'Initial');
+  await page.locator('textarea#line_note').fill('Two lines');
+  assert.equal(await page.locator('html').getAttribute('data-section-update'), 'line_note:Two lines');
+  await page.getByRole('button', { name: '扫描条码' }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.scanned === 'A');
+  await page.getByText('Sample product', { exact: true }).click();
+  assert.equal(await page.locator('html').getAttribute('data-barcode-selection'), '19');
+  await page.waitForFunction(() => document.documentElement.dataset.cameraStopped === 'true');
   assert.deepEqual(businessRequests, []);
   console.log('[native-embedded-widget-browser] PASS paths=2 occurrences=2 canonical=1 self_hidden=0 parent_hidden=0 unsupported=fail_closed business_requests=0');
 } finally {

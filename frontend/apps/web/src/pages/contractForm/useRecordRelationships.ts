@@ -360,6 +360,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       }
       const listed = await listContractFormRecords({
         ...input, limit, search_term: search || undefined, silentErrors: true,
+        search_mode: search && descriptor?.widgetType === 'many2one_barcode' ? 'native_name' : undefined,
       });
       if (!ownsScope()) return [];
       if (!Array.isArray(listed?.records)) throw new Error('关系候选回执缺少记录列表');

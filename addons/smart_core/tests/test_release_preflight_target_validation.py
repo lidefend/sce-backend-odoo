@@ -27,6 +27,9 @@ def _install_stubs():
     odoo.SUPERUSER_ID = 1
     odoo.api = SimpleNamespace(Environment=lambda cr, uid, ctx: None)
     odoo.fields = SimpleNamespace(Datetime=SimpleNamespace(now=lambda: "2026-01-01 00:00:00"))
+    exceptions = sys.modules.setdefault("odoo.exceptions", types.ModuleType("odoo.exceptions"))
+    if not hasattr(exceptions, "AccessError"):
+        exceptions.AccessError = type("AccessError", (Exception,), {})
     sys.modules.setdefault("odoo.addons", types.ModuleType("odoo.addons"))
     modules_pkg = sys.modules.setdefault("odoo.modules", types.ModuleType("odoo.modules"))
     registry_mod = types.ModuleType("odoo.modules.registry")
@@ -130,6 +133,40 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         self.assertEqual(params["render_profile"], "create")
         self.assertNotIn("record_id", params)
 
+    def test_record_bound_badge_requires_a_matching_record_projection(self):
+        model = Mock()
+        model.get_view.return_value = {
+            "arch": '<form><button type="object" name="action_open_lines">'
+                    '<field name="line_count" widget="statinfo"/></button></form>',
+        }
+        model.with_context.return_value.search.return_value = [SimpleNamespace(id=17)]
+        class Environment(dict):
+            uid = 8
+            context = {"lang": "zh_CN"}
+        source_env = Environment({"test.native": model})
+        action = SimpleNamespace(
+            id=5, res_model="test.native", views=[(11, "form")],
+            domain="[('active', '=', True)]", context="{'active_test': False}",
+        )
+        page = {"page_key": "test.native"}
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        empty = {"pageInfo": {"viewType": "form"}}
+        badge = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [{
+            "type": "button", "action": {"badge": {"count_field": "line_count"}},
+        }]}}
+        from ast import literal_eval
+        with patch.dict(sys.modules, {
+            "odoo.tools.safe_eval": SimpleNamespace(safe_eval=lambda text, _scope: literal_eval(text)),
+        }):
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, badge]) as project:
+                self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
+                self.assertEqual(project.call_args.kwargs, {"record_id": 17})
+                model.with_context.assert_called_once_with({"lang": "zh_CN", "active_test": False})
+                model.with_context.return_value.search.assert_called_once_with([("active", "=", True)], limit=3)
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, empty]):
+                issues = service._native_action_widget_issues(source_env, action, page)
+                self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_NOT_DELIVERED"])
+
     def test_registered_widget_missing_from_the_delivered_contract_blocks_release(self):
         source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
             "arch": '<kanban><templates><field name="activity_ids" widget="kanban_activity"/></templates></kanban>',
@@ -145,6 +182,51 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         with patch.object(service, "_project_release_action_view", return_value=contract):
             issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
         self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_NOT_DELIVERED"])
+
+    def test_section_widget_requires_a_consumable_row_discriminator(self):
+        field = {
+            "fieldType": "one2many", "subview": {"tree": {
+                "columns_schema": [{"name": "name", "type": "text"}],
+                "column_occurrences": [{
+                    "name": "name", "widget": "section_and_note_text",
+                    "widget_source": "native_explicit",
+                    "native_locator": "/form[1]/field[1]/tree[1]/field[1]",
+                }],
+            }},
+        }
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [{
+            "fieldCode": "lines", "fieldDescriptor": field,
+        }]}}
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        self.assertFalse(service._projected_widget_facts(contract))
+        field["subview"]["tree"]["columns_schema"].append({"name": "display_type", "type": "selection"})
+        self.assertEqual(service._projected_widget_facts(contract), {
+            (("lines", "tree"), "/form[1]/field[1]/tree[1]/field[1]",
+             "field", "name", "section_and_note_text"): 1,
+        })
+
+    def test_activity_widget_requires_the_rendered_occurrence_and_currency_metadata(self):
+        amount = {
+            "name": "amount", "widget": "monetary", "native_locator": "amount-cell",
+            "field_type": "monetary", "currency_field": "currency_id",
+        }
+        status = {"name": "state", "widget": "badge", "native_locator": "state-cell"}
+        profile = {
+            "sourceAuthority": {"kind": "native_activity_view_projection"}, "actionCount": 0,
+            "fieldOccurrences": [amount, status],
+            "template": {"nodes": [
+                {"tag": "field", "native_locator": "amount-cell",
+                 "attributes": {"name": "amount", "widget": "monetary"}},
+                {"tag": "field", "native_locator": "state-cell",
+                 "attributes": {"name": "state", "widget": "badge", "invisible": "1"}},
+            ]},
+        }
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        self.assertEqual(service._activity_widget_facts(profile), {
+            ((), "", "field", "amount", "monetary"): 1,
+        })
+        del amount["currency_field"]
+        self.assertFalse(service._activity_widget_facts(profile))
 
     def test_subview_widget_cannot_be_satisfied_by_the_same_root_widget(self):
         xml = TARGET.ElementTree.fromstring(

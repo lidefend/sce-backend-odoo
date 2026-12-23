@@ -588,6 +588,7 @@ export interface ApiDataListRequest {
   group_page_size?: number;
   group_page_offsets?: Record<string, number>;
   search_term?: string;
+  search_mode?: 'native_name';
   limit?: number;
   offset?: number;
   order?: string;

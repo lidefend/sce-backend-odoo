@@ -114,7 +114,8 @@ class _KanbanPivotGraphParserMixin:
                     "widget_options": {"activityPreviewFields": dependencies},
                 }
             for node in root.xpath(
-                './/templates//field[@widget="label_selection" or @widget="many2one_avatar_employee" or @widget="many2one_avatar_user"]'
+                './/templates//field[@widget="label_selection" or @widget="many2one_avatar_employee"'
+                ' or @widget="many2one_avatar_user" or @widget="monetary" or @widget="many2many_tags"]'
             ):
                 name = node.get("name")
                 if name not in seen_fields:

@@ -66,6 +66,9 @@ native_widgets:
   analytic_distribution: {status: ready}
   many2many_binary: {status: ready}
   color_picker: {status: ready}
+  many2one_barcode:
+    status: fallback
+    reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
   many2one_avatar_user: {status: ready}
   many2one_avatar_employee: {status: ready}
   activity_exception:
@@ -89,6 +92,7 @@ native_widgets:
   subtasks_one2many:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  section_and_note_text: {status: ready}
   section_and_note_one2many:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK

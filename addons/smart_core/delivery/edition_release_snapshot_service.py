@@ -10,6 +10,7 @@ from typing import Any
 from xml.etree import ElementTree
 
 from odoo import SUPERUSER_ID, api, fields
+from odoo.exceptions import AccessError
 from odoo.modules.registry import Registry
 from odoo.addons.smart_core.core.source_authority import build_source_authority_contract
 from odoo.addons.smart_core.core.contract_runtime.semantic_resolver import (
@@ -1050,6 +1051,13 @@ class EditionReleaseSnapshotService:
                 issues.append(self._issue("SOURCE_ACTION_CONTRACT_UNRESOLVED", page, identity))
                 continue
             projected = self._projected_widget_facts(contract)
+            if view_type == "form":
+                record_badges = Counter({
+                    fact: registered[fact] for fact in registered - projected
+                    if fact[2] == "button_badge"
+                })
+                if record_badges:
+                    projected |= self._record_widget_badge_facts(source_env, action, model, record_badges)
             if any(key[-1] == "kanban_activity" for key in registered & projected):
                 if not self._kanban_activity_contract_ready(contract):
                     issues.append(self._issue(
@@ -1116,7 +1124,12 @@ class EditionReleaseSnapshotService:
         facts = Counter()
         seen = set()
         layout_type = _text(_dict(contract.get("pageInfo")).get("viewType"))
-        pending = [(_dict(contract.get("layoutContract")).get("containerTree"), ())]
+        layout = _dict(contract.get("layoutContract"))
+        if layout_type == "activity":
+            facts.update(EditionReleaseSnapshotService._activity_widget_facts(
+                _dict(layout.get("activityProfile")),
+            ))
+        pending = [(layout.get("containerTree"), ())]
         while pending:
             node, scope = pending.pop()
             if isinstance(node, list):
@@ -1145,15 +1158,17 @@ class EditionReleaseSnapshotService:
             name = _text(node.get("fieldCode"))
             if widget and node.get("type") == "widget" and config.get("widgetStatus") == "ready":
                 facts[scope, "", "embedded", widget, widget] += 1
-            elif (widget and provenance.get("widgetSource") == "native_explicit"
+            elif (widget and widget != "section_and_note_text"
+                    and provenance.get("widgetSource") == "native_explicit"
                     and provenance.get("resolutionStatus") in {"ready", "fallback"}
                     and field.get("widgetType") == widget):
                 position = locator if layout_type == "form" else ""
                 facts[scope, position, "field", name, widget] += 1
             if scope and node.get("type") == "field":
                 info = _dict(node.get("fieldInfo"))
-                if info.get("widget_source") == "native_explicit":
-                    facts[scope, locator, "field", _text(node.get("name")), _text(info.get("widget")).lower()] += 1
+                widget = _text(info.get("widget")).lower()
+                if info.get("widget_source") == "native_explicit" and widget != "section_and_note_text":
+                    facts[scope, locator, "field", _text(node.get("name")), widget] += 1
             subview = _dict(field.get("subview"))
             if field.get("fieldType") == "many2many":
                 # Only an explicit read-only color table is consumed by the
@@ -1165,16 +1180,86 @@ class EditionReleaseSnapshotService:
                         "field", color_tree["colorField"], "color_picker",
                     ] += 1
                 continue
-            for row in _list(_dict(subview.get("tree") or subview.get("list")).get("column_occurrences")):
+            tree = _dict(subview.get("tree") or subview.get("list"))
+            for row in _list(tree.get("column_occurrences")):
                 if isinstance(row, dict) and row.get("widget_source") == "native_explicit":
                     token = _text(row.get("widget")).lower()
+                    if token == "section_and_note_text" and not any(
+                        _dict(column).get("name") == "display_type"
+                        for column in _list(tree.get("columns_schema"))
+                    ):
+                        continue
                     column_locator = _text(row.get("native_locator"))
                     facts[(*scope, name, "tree"), column_locator, "field", _text(row.get("name")), token] += 1
             pending.append((_dict(subview.get("form")).get("layout"), (*scope, name, "form")))
         return facts
 
     @staticmethod
-    def _project_release_action_view(source_env, action, view_type):
+    def _activity_widget_facts(profile):
+        """Match rendered Activity template fields to their validated projection."""
+        facts = Counter()
+        if (_dict(profile.get("sourceAuthority")).get("kind") != "native_activity_view_projection"
+                or profile.get("actionCount") != 0):
+            return facts
+        fields = {
+            row.get("native_locator"): row
+            for row in _list(profile.get("fieldOccurrences")) if isinstance(row, dict)
+        }
+        pending = list(_list(_dict(profile.get("template")).get("nodes")))
+        seen = set()
+        while pending:
+            node = _dict(pending.pop())
+            locator = _text(node.get("native_locator"))
+            attrs = _dict(node.get("attributes"))
+            if not locator or locator in seen or any(
+                    attrs.get(key) in ("1", "True", "true", True)
+                    for key in ("invisible", "column_invisible")):
+                continue
+            seen.add(locator)
+            pending.extend(_list(node.get("children")))
+            if node.get("tag") != "field":
+                continue
+            field = _dict(fields.get(locator))
+            name, widget = _text(field.get("name")), _text(field.get("widget"))
+            if not name or attrs.get("name") != name or attrs.get("widget") != widget:
+                continue
+            if widget == "badge" or (
+                    widget == "monetary" and field.get("field_type") == "monetary" and field.get("currency_field")):
+                facts[(), "", "field", name, widget] += 1
+        return facts
+
+    def _record_widget_badge_facts(self, source_env, action, model, expected):
+        """Witness a record-bound button using the native action's records."""
+        from odoo.tools.safe_eval import safe_eval
+
+        evidence = Counter()
+        try:
+            action_context = dict(source_env.context)
+            scope = {"uid": source_env.uid, "context": action_context}
+            declared_context = safe_eval(action.context or "{}", scope)
+            if not isinstance(declared_context, dict):
+                return evidence
+            action_context.update(declared_context)
+            domain = safe_eval(action.domain or "[]", scope)
+            if not isinstance(domain, (list, tuple)):
+                return evidence
+            records = model.with_context(action_context).search(domain, limit=3)
+        except (AccessError, TypeError, ValueError, NameError):
+            return evidence
+        for record in records:
+            try:
+                contract = self._project_release_action_view(
+                    source_env, action, "form", record_id=record.id,
+                )
+            except (AccessError, ValueError):
+                continue
+            evidence |= self._projected_widget_facts(contract) & expected
+            if not expected - evidence:
+                break
+        return evidence
+
+    @staticmethod
+    def _project_release_action_view(source_env, action, view_type, *, record_id=None):
         from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from ..handlers.ui_contract_v2 import UiContractV2Handler
 
@@ -1188,10 +1273,12 @@ class EditionReleaseSnapshotService:
             "delivery_profile": "full",
             # A structural form preflight has no record. The native create
             # contract keeps the real form layout without reading record-bound guidance.
-            "render_profile": "create" if view_type == "form" else "readonly",
+            "render_profile": "create" if view_type == "form" and not record_id else "readonly",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
         }
+        if record_id:
+            params["record_id"] = record_id
         result = UiContractV2Handler(
             env=source_env, su_env=source_env, payload={"params": params}
         ).handle()
