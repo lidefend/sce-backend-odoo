@@ -42,6 +42,13 @@ const entries = [{ key: 'm', type: 'message' }, { key: 'a', type: 'audit' }, { k
 assert.deepEqual(visibleCollaborationTimeline(entries).map((entry) => entry.key), ['m', 't']);
 assert.equal(formatCollaborationTimelineMeta('plain'), 'plain');
 assert.match(formatCollaborationTimelineMeta('at 2026-08-25T08:30:00Z'), /2026/);
+const beijingTime = '2026/11/30 11:55';
+assert.equal(formatCollaborationTimelineMeta('2026-11-30T03:55:50+00:00', 'zh_CN', 'Asia/Shanghai'), beijingTime);
+assert.equal(formatCollaborationTimelineMeta('2026-11-30T03:55:50', 'zh_CN', 'Asia/Shanghai'), beijingTime);
+assert.equal(formatCollaborationTimelineMeta('2026-11-30T11:55:50+08:00', 'zh_CN', 'Asia/Shanghai'), beijingTime);
+assert.equal(formatCollaborationTimelineMeta('2026-11-30T16:05:00Z', 'zh_CN', 'Asia/Shanghai'), '2026/12/01 00:05');
+assert.equal(formatCollaborationTimelineMeta('2026-11-30', 'zh_CN', 'America/Los_Angeles'), '2026-11-30');
+assert.equal(formatCollaborationTimelineMeta('2026-11-30T03:55:50+00:00', 'en_US', 'UTC'), '11/30/2026, 03:55');
 assert.match(
   formatCollaborationTimelineMeta('at 2026-08-25T08:30:00Z', 'en_US'),
   /08\/25\/2026/,
@@ -240,6 +247,12 @@ assert.equal(canDeleteCollaborationMessage({ key: 'missing-delete', type: 'messa
 assert.equal(canDeleteCollaborationMessage({ key: 'wrong-delete', type: 'message', message: { id: 1, can_delete: true, delete_intent: 'mail.message.unlink' } } as never), false);
 assert.equal(canDeleteCollaborationMessage({ key: 'delete', type: 'message', message: { id: 1, can_delete: true, delete_intent: 'chatter.message.delete' } } as never), true);
 assert.deepEqual(parseActivityEntry({ key: 'missing-status', type: 'activity', title: '计划', activity: { id: 1, deadline: '2020-01-01' } } as never).status, 'unknown');
+const legacyDueDate = parseActivityEntry({
+  key: 'legacy-due-date', type: 'activity', at: '2026-11-30T00:00:00', at_kind: 'due',
+  activity: { deadline: '2026-11-30T00:00:00', status: 'pending' },
+} as never, 'zh_CN', 'America/Los_Angeles');
+assert.equal(legacyDueDate.deadlineLabel, '2026-11-30');
+assert.equal(legacyDueDate.atLabel, '2026-11-30');
 assert.deepEqual(parseActivityEntry({ key: 'overdue', type: 'activity', title: '计划', activity: { id: 1, status: 'overdue', status_label: '已逾期' } } as never).statusLabel, '已逾期');
 // The timeline authority gates a rebuildable projection by the current business
 // scope, so a readable record outside that scope answers NOT_FOUND. That is a

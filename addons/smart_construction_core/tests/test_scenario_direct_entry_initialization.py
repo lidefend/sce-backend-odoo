@@ -2129,6 +2129,7 @@ class TestScenarioDirectInitialization(
                 "model": "res.company",
                 "res_id": company.id,
                 "message_type": "notification",
+                "date": "2026-11-30 03:55:50",
                 "subtype_id": self.env.ref("mail.mt_note").id,
                 "tracking_value_ids": [(0, 0, {
                     "field_id": vat_field.id,
@@ -2150,6 +2151,7 @@ class TestScenarioDirectInitialization(
                 payload={"params": {"model": "res.company", "res_id": company.id, "scope": "activity"}},
             ).handle()
             tracking_entry = next(item for item in timeline["items"] if item["id"] == history.id)
+            self.assertEqual(tracking_entry["at"], "2026-11-30T03:55:50+00:00")
             self.assertEqual(tracking_entry["changes"], [{
                 "field": "vat",
                 "label": "统一社会信用代码",

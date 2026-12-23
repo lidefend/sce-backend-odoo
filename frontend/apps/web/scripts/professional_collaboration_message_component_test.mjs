@@ -18,7 +18,7 @@ const pairs = [
   ['服务端作者', '<b>正文：</b>不能作为 HTML 执行'],
 ];
 const entries = pairs.map(([author_name, body], i) => ({ key: `m${i}`, type: 'message', typeLabel: '备注',
-  title: '标题不得替代正文', meta: '元信息不得替代作者', body, at: '2026-10-28T03:40:21',
+  title: '标题不得替代正文', meta: '元信息不得替代作者', body, at: '2026-10-28T03:40:21+00:00',
   changes: i === 0 ? [{ field: 'name', label: '公司名称', old: '旧企业名称', new: '新企业名称' }] : [],
   message: {
     id: i + 1,
@@ -49,15 +49,20 @@ const harness = `
 import { ${browserMode ? 'createApp' : 'createSSRApp'}, h } from 'vue';
 ${browserMode ? '' : "import { renderToString } from 'vue/server-renderer';"}
 import Timeline from ${JSON.stringify(`${root}/frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue`)};
-import { formatCollaborationTimelineMeta } from ${JSON.stringify(`${root}/frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts`)};
-import { runtimeLocale } from ${JSON.stringify(`${root}/frontend/apps/web/src/utils/localizedDisplay.ts`)};
+import { provideRuntimeLocale } from ${JSON.stringify(`${root}/frontend/apps/web/src/app/runtimeLocale.ts`)};
+import { provideRuntimeTimeZone } from ${JSON.stringify(`${root}/frontend/apps/web/src/app/runtimeTimeZone.ts`)};
 const props = ${JSON.stringify(props)};
+const rootComponent = {
+  setup() {
+    provideRuntimeLocale(() => 'zh_CN');
+    provideRuntimeTimeZone(() => 'Asia/Shanghai');
+    return () => h(Timeline, props);
+  },
+};
 ${browserMode ? `window.replyKeys = []; window.openedAttachmentIds = [];
 props.onReply = entry => window.replyKeys.push(entry.key);
 props.onOpenAttachment = attachment => window.openedAttachmentIds.push(attachment.id);
-window.expectedTime = formatCollaborationTimelineMeta(props.entries[0].at, runtimeLocale() || 'zh-CN');
-createApp({render:()=>h(Timeline,props)}).mount('#app');` : `export const expectedTime = formatCollaborationTimelineMeta(props.entries[0].at, runtimeLocale() || 'zh-CN');
-export const render = () => renderToString(createSSRApp({render:()=>h(Timeline,props)}));`}
+createApp(rootComponent).mount('#app');` : `export const render = () => renderToString(createSSRApp(rootComponent));`}
 `;
 const output = await build({ stdin: { contents: harness, resolveDir: `${root}/frontend/apps/web`, loader: 'js' },
   bundle: true, write: false, platform: browserMode ? 'browser' : 'node', format: browserMode ? 'iife' : 'esm',
@@ -71,13 +76,14 @@ const output = await build({ stdin: { contents: harness, resolveDir: `${root}/fr
     return { contents: compileScript(descriptor, { id: args.path, inlineTemplate: true }).content, loader: 'ts', resolveDir: args.path.slice(0, args.path.lastIndexOf('/')) };
   }); } }], logLevel: 'error' });
 const code = output.outputFiles[0].text;
+const expectedTime = '2026/10/28 11:40';
 let checks = 0;
 const equal = (actual, expected) => { assert.deepEqual(actual, expected); checks++; };
 if (browserMode) {
   const { launchChromium } = await import('../../../../scripts/verify/playwright_runtime.mjs');
   const browser = await launchChromium();
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: 'en-US', timezoneId: 'America/Los_Angeles' });
     const errors = [];
     const requests = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -88,7 +94,6 @@ if (browserMode) {
     await page.locator('.native-chatter-message-body').first().waitFor({ state: 'attached' });
     equal(await page.locator('.native-chatter-message-author').allTextContents(), pairs.map(([author]) => author ?? ''));
     equal(await page.locator('.native-chatter-message-body').allTextContents(), pairs.map(([, body]) => body));
-    const expectedTime = await page.evaluate(() => window.expectedTime);
     equal(await page.locator('.native-chatter-message-time').allTextContents(), pairs.map(() => expectedTime));
     equal(await page.locator('.native-chatter-message-reply').count(), 5);
     equal(await page.locator('.native-chatter-message-delete').count(), 0);
@@ -111,7 +116,7 @@ if (browserMode) {
 } else {
   const file = `${root}/.runtime/fepc10-message-component.mjs`;
   fs.mkdirSync(`${root}/.runtime`, { recursive: true }); fs.writeFileSync(file, code);
-  const { render, expectedTime } = await import(file);
+  const { render } = await import(file);
   const html = await render();
   const escape = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const content = name => [...html.matchAll(new RegExp(`<span class="${name}">([\\s\\S]*?)</span>`, 'g'))].map(match => match[1]);
