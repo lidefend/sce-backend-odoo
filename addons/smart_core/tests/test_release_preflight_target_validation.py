@@ -6,7 +6,7 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -100,14 +100,14 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         })}
         action = SimpleNamespace(id=5, res_model="test.native", views=[(11, "tree"), (12, "form")])
         service = TARGET.EditionReleaseSnapshotService(env={})
-        tree_contract = {"layoutContract": {"containerTree": [{"widgetList": [{
+        tree_contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [{"widgetList": [{
             "fieldCode": "state",
             "componentConfig": {"nativeWidget": "activity_exception", "widgetProvenance": {
                 "widgetSource": "native_explicit", "resolutionStatus": "fallback",
             }},
             "fieldDescriptor": {"widgetType": "activity_exception"},
         }]}]}}
-        avatar = {"fieldCode": "owner", "componentConfig": {
+        avatar = {"fieldCode": "owner", "nativeLocator": "/form[1]/field[1]", "componentConfig": {
             "nativeWidget": "many2one_avatar_employee", "widgetProvenance": {
                 "widgetSource": "native_explicit", "resolutionStatus": "ready",
             },
@@ -135,6 +135,76 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
             issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
         self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_NOT_DELIVERED"])
 
+    def test_subview_widget_cannot_be_satisfied_by_the_same_root_widget(self):
+        xml = TARGET.ElementTree.fromstring(
+            '<form><field name="assignee" widget="many2one_avatar_employee"/>'
+            '<field name="line_ids"><tree><field name="assignee" widget="many2one_avatar_employee"/>'
+            '<field name="assignee" widget="many2one_avatar_employee"/></tree></field></form>'
+        )
+        root = {
+            "fieldCode": "assignee", "nativeLocator": "/form[1]/field[1]",
+            "componentConfig": {"nativeWidget": "many2one_avatar_employee", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "ready",
+            }},
+            "fieldDescriptor": {"widgetType": "many2one_avatar_employee"},
+        }
+        child = {
+            "fieldCode": "line_ids", "fieldDescriptor": {"subview": {"tree": {"column_occurrences": [{
+                "name": "assignee", "widget": "many2one_avatar_employee", "widget_source": "native_explicit",
+                "native_locator": "/form[1]/field[2]/tree[1]/field[1]",
+            }, {
+                "name": "assignee", "widget": "many2one_avatar_employee", "widget_source": "native_explicit",
+                "native_locator": "/form[1]/field[3]/tree[1]/field[2]",
+            }]}}},
+        }
+        service = TARGET.EditionReleaseSnapshotService
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {
+            "containerTree": [{"widgetList": [root, child]}],
+        }}
+        missing = service._effective_widget_facts(xml) - service._projected_widget_facts(contract)
+        self.assertEqual(dict(missing), {
+            (("line_ids", "tree"), "/form[1]/field[2]/tree[1]/field[2]",
+             "field", "assignee", "many2one_avatar_employee"): 1,
+        })
+
+    def test_kanban_activity_descriptor_without_collaboration_blocks_release(self):
+        source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
+            "arch": '<kanban><templates><field name="activity_ids" widget="kanban_activity"/></templates></kanban>',
+        })}
+        action = SimpleNamespace(id=5, res_model="test.native", views=[(11, "kanban")])
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        contract = {"layoutContract": {"containerTree": [{"widgetList": [{
+            "fieldCode": "activity_ids",
+            "componentConfig": {"nativeWidget": "kanban_activity", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "fallback",
+            }},
+            "fieldDescriptor": {"widgetType": "kanban_activity"},
+        }]}]}}
+        with patch.object(service, "_project_release_action_view", return_value=contract):
+            issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
+        self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_RUNTIME_MISSING"])
+
+    def test_legacy_snapshot_without_checkable_declared_scope_fails_closed(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with self.assertRaisesRegex(ValueError, "RELEASE_WIDGET_SCOPE_UNAVAILABLE"):
+            service.assert_release_native_widget_support(SimpleNamespace(meta_json={}, snapshot_json={}))
+
+    def test_rollback_keeps_active_snapshot_when_target_widget_check_fails(self):
+        current = SimpleNamespace(write=Mock())
+        target = SimpleNamespace(
+            active=True, state="superseded", product_key="test.native",
+            exists=lambda: True, write=Mock(),
+        )
+        model = SimpleNamespace(search=lambda *args, **kwargs: current, browse=lambda rid: target)
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with patch.object(service, "_model", return_value=model), patch.object(
+            service, "assert_release_native_widget_support", side_effect=ValueError("RELEASE_PREFLIGHT_BLOCKED"),
+        ):
+            with self.assertRaisesRegex(ValueError, "RELEASE_PREFLIGHT_BLOCKED"):
+                service.rollback_to_snapshot(product_key="test.native", target_snapshot_id=8)
+        current.write.assert_not_called()
+        target.write.assert_not_called()
+
     def test_native_widget_preflight_resolves_xmlid_only_page(self):
         action = SimpleNamespace(
             _name="ir.actions.act_window", id=9, type="ir.actions.act_window",
@@ -158,7 +228,12 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         source["ir.actions.actions"] = model
         source["ir.actions.act_window"] = model
         service = TARGET.EditionReleaseSnapshotService(source)
-        pages = [{"menu_xmlid": "test.native_menu", "action_xmlid": "test.native_action", "res_model": "test.native"}]
+        pages = [{"page_key": "native", "menu_xmlid": "test.native_menu", "action_xmlid": "test.native_action", "res_model": "test.native"}]
+        self.assertFalse(service._target_integrity_check(pages)["blocking"])
+        targets = service._widget_release_targets([], {"business_scene_composition": {
+            "scenarios": [{"active": True, "bindings": [{"menu_key": "test.native_menu"}]}],
+        }})
+        self.assertEqual([row["menu_xmlid"] for row in targets], ["test.native_menu"])
         with patch.object(
             service, "_native_action_widget_issues", return_value=[{"code": "SOURCE_ACTION_WIDGET_UNSUPPORTED"}],
         ) as widgets:
@@ -450,13 +525,14 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         )
         menu_model = SimpleNamespace(
             sudo=lambda: menu_model,
-            browse=lambda menu_id: SimpleNamespace(
-                exists=lambda: menu if menu_id == 7 else [],
-            ),
+            browse=lambda menu_id: menu if menu_id == 7 else SimpleNamespace(exists=lambda: False),
         )
+
+        menu.exists = lambda: menu
 
         class Env:
             cr = SimpleNamespace(dbname="product_db")
+            context = {}
 
             def __getitem__(self, model_name):
                 if model_name == "ir.ui.menu":
@@ -464,7 +540,7 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
                 raise KeyError(model_name)
 
             def ref(self, *args, **kwargs):
-                return None
+                return menu
 
         service = TARGET.EditionReleaseSnapshotService(env=Env())
         model = SnapshotModel()

@@ -185,6 +185,7 @@ const unsupported = decodeContractV2Snapshot(snapshot(widget({
     fieldType: 'char',
     widgetType: 'input',
     semanticType: 'unsupported_native_widget',
+    readonly: true,
   },
 })));
 assert.equal(

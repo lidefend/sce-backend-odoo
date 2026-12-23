@@ -100,6 +100,7 @@ Generated from repository source files. This report is informational during the 
 | 1643 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
+| 1612 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
@@ -108,7 +109,6 @@ Generated from repository source files. This report is informational during the 
 | 1555 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
-| 1521 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1512 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1102 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 1001 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
@@ -205,6 +205,7 @@ Generated from repository source files. This report is informational during the 
 | 1050 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1049 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 1026 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
+| 1023 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
@@ -228,15 +229,14 @@ Generated from repository source files. This report is informational during the 
 | 964 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
 | 963 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
+| 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
-| 947 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 941 | Python source | `scripts/release/test_production_release_contract.py` |
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
-| 938 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 930 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 926 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 926 | Python source | `scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py` |

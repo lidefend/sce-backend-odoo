@@ -687,7 +687,7 @@ export function decodeContractV2FieldDescriptor(
     ? undefined
     : decodeRelationActiveActions(raw.relationActiveActions, `${path}.relationActiveActions`, issues);
 
-  if (unsupportedControl && readonly === false) {
+  if (unsupportedControl && readonly !== true) {
     push(issues, `${path}.readonly`, 'FIELD_DESCRIPTOR_SEMANTIC_MISMATCH', 'Unsupported native controls must be readonly');
   }
   if (fieldType === 'monetary' || semanticType === 'money') {
@@ -767,7 +767,7 @@ export function decodeContractV2FieldDescriptor(
     componentKey: SEMANTIC_COMPONENT_REGISTRY[semanticType] || '',
     semanticType,
     ...(required !== undefined ? { required } : {}),
-    ...(unsupportedControl ? { readonly: true } : readonly !== undefined ? { readonly } : {}),
+    ...(readonly !== undefined ? { readonly } : {}),
     ...(invisible !== undefined ? { invisible } : {}),
     ...(relation ? { relation } : {}),
     ...(relationField ? { relationField } : {}),

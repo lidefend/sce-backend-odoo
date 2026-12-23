@@ -495,6 +495,22 @@ class P0ContractProducerDesignTest(unittest.TestCase):
             },
         }
 
+    def test_unsupported_monetary_widget_requires_readonly_and_keeps_currency(self) -> None:
+        amount = {
+            "schemaVersion": "1.0.0",
+            "fieldCode": "amount_total",
+            "label": "Total",
+            "fieldType": "monetary",
+            "widgetType": "monetary",
+            "semanticType": "unsupported_native_widget",
+            "currencyField": "currency_id",
+            "readonly": True,
+        }
+        validator = Draft202012Validator(self.descriptor_schema)
+        self.assertTrue(validator.is_valid(amount))
+        self.assertFalse(validator.is_valid({**amount, "readonly": False}))
+        self.assertFalse(validator.is_valid({key: value for key, value in amount.items() if key != "currencyField"}))
+
     def test_contract_reference_is_not_authorization_or_execution_evidence(self) -> None:
         self.assertEqual(self.design["status"], "contract_reference")
         self.assertNotIn("product_implementation_authorized", self.design)

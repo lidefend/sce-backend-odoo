@@ -17,6 +17,7 @@
     "addons/smart_core/tests/test_release_preflight_target_validation.py",
     "contracts/generated/contract_structure_fingerprint.json",
     "contracts/registry/semantic.yaml",
+    "docs/architecture/p0_contract_producer_01/contract_v2_field_descriptor.schema.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/frontend_productization/decision-authority-inventory-v1.json",
@@ -36,6 +37,7 @@
     "frontend/apps/web/src/pages/ListPage.vue",
     "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue",
     "frontend/apps/web/src/views/ActionView.vue",
+    "scripts/verify/test_contract_fidelity_plan_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
@@ -107,10 +109,10 @@
   "blockers": [
     "Existing full-product Widget gaps still require consumption support before full publication."
   ],
-  "next_exact_step": "Send systemic Widget validation and Maintenance acceptance to independent draft review. Keep existing full-product Widget gaps blocking publication until verified implementation.",
+  "next_exact_step": "Review the first-round exact-head checks and the unique installed product closure. After the phone branch is merged, refresh the assembly fingerprint and finish the installed unsupported-widget delivery.",
   "id": "NATIVE-ACCESS-01",
   "branch": "fix/native-access-01",
-  "status": "verification_pending",
+  "status": "active",
   "goal": ".agent/goals/NATIVE-ACCESS-01.yaml",
   "record": "docs/ops/iterations/NATIVE-ACCESS-01.md"
 }
