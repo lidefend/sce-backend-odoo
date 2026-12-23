@@ -1254,6 +1254,38 @@ class TestScenarioDirectInitialization(
                 self.assertEqual(csv_rows[0], list(expected.values()))
                 self.assertEqual(csv_rows[1][1:], list(samples.values()))
 
+    def _assert_partner_page_labels(self, field_names):
+        from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
+
+        matrix = ProductCapabilityContractFacts
+        labels = {
+            name: label for name, label in {
+                "is_company": "企业/组织", "website": "网站",
+                "street": "街道地址", "bank_ids": "账户",
+            }.items() if name in field_names
+        }
+        if not labels:
+            return
+        partner = self.env["res.partner"].sudo().with_context(lang="zh_CN")
+        partner.env.user.lang = "zh_CN"
+        if "is_company" in labels:
+            self.assertIs(partner.default_get(["is_company"])["is_company"], False)
+        for entry in ("customer", "supplier"):
+            menu = partner.env.ref(f"smart_construction_core.menu_sc_{entry}_partner")
+            contract = matrix._contract_for(self, partner.env, menu.action, menu, "form", render_profile="create")
+            nodes = matrix._contract_layout_nodes(contract)
+            actual = {
+                node["name"]: node["label"] for node in nodes
+                if node.get("type") == "field" and node.get("name") in labels
+            }
+            self.assertEqual(actual, labels, entry)
+            if "street" in labels:
+                native = matrix._native_view(partner.env, menu.action, "form")
+                nested_street = native._get_combined_arch().xpath(
+                    "//field[@name='child_ids']/form//field[@name='street']"
+                )
+                self.assertEqual([node.get("string") for node in nested_street], ["街道地址"], entry)
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -1329,6 +1361,7 @@ class TestScenarioDirectInitialization(
                     contact_declarations = [row for row in partner_fallbacks if row["field"] in contact_fields]
                     if {row["field"] for row in contact_declarations} == contact_fields:
                         self._assert_partner_native_field_delivery(contact_declarations)
+                    self._assert_partner_page_labels({row["field"] for row in partner_fallbacks})
                     partner_fixture.rollback()
             else:
                 self.assert_native_model_field_reconciliation(field_scope)

@@ -120,6 +120,60 @@
             }
           }
         },
+        "is_company": {
+          "native_fallback": {
+            "properties": {
+              "string": "Is a Company",
+              "store": true,
+              "readonly": false,
+              "required": false
+            },
+            "labels": {
+              "zh_CN": "是公司"
+            }
+          }
+        },
+        "website": {
+          "native_fallback": {
+            "properties": {
+              "string": "Website Link",
+              "store": true,
+              "readonly": false,
+              "required": false
+            },
+            "labels": {
+              "zh_CN": "网站链接"
+            }
+          }
+        },
+        "street": {
+          "native_fallback": {
+            "properties": {
+              "string": "Street",
+              "store": true,
+              "readonly": false,
+              "required": false
+            },
+            "labels": {
+              "zh_CN": "街道"
+            }
+          }
+        },
+        "bank_ids": {
+          "native_fallback": {
+            "properties": {
+              "string": "Banks",
+              "store": true,
+              "readonly": false,
+              "required": false,
+              "relation": "res.partner.bank",
+              "inverse_name": "partner_id"
+            },
+            "labels": {
+              "zh_CN": "银行"
+            }
+          }
+        },
         "child_ids": {
           "native_fallback": {
             "properties": {
