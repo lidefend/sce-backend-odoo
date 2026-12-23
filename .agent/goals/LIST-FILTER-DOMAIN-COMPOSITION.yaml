@@ -1,0 +1,8 @@
+schema_version: 1
+goal:
+  id: LIST-FILTER-DOMAIN-COMPOSITION
+  title: 列表原生筛选域组合
+  status: active
+  formal_product_layer: P0
+  layer_target: 通用列表请求与 Odoo 域求值
+  exclusions: [筛选产品交互调整, 权限扩张, 部署]

@@ -2833,13 +2833,18 @@ class TestScenarioDirectInitialization(
                     "context_raw": repr({"default_user_id": ordinary.id}),
                     "native_action_context_raw": "{'active_test': not user.active, 'default_user_id': uid}",
                 }, {})
-                records, meta = ApiDataHandler(managed_users.env).handle(params={
+                filter_env = managed_users.with_context(active_ids=[ordinary.id, admin.id]).env
+                records, meta = ApiDataHandler(filter_env).handle(params={
                     **request_context,
                     "op": "list",
                     "model": "res.users",
                     "fields": ["login"],
-                    "domain": [("id", "in", [ordinary.id, reviewer.id])],
-                    "domain_raw": repr([("login", "=", ordinary.login)]),
+                    "domain": [("id", "in", [ordinary.id, reviewer.id, admin.id])],
+                    "domain_raw": repr([("id", "!=", admin.id)]),
+                    "filter_domain_raw": [
+                        repr(["|", ("id", "=", ordinary.id), ("id", "=", admin.id)]),
+                        "[('id', 'in', active_ids)]",
+                    ],
                     "filter_context": [
                         "{'active_test': True, 'lang': user.lang}",
                         "{}",

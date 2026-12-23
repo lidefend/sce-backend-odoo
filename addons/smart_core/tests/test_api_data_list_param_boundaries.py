@@ -1149,6 +1149,45 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(result["error"]["code"], 400)
         self.assertEqual(result["error"]["message"], "domain_raw 无效")
 
+    def test_list_composes_raw_filter_domains_with_native_and(self):
+        model = MagicMock()
+        model._name = "x.model"
+        model._fields = {"id": types.SimpleNamespace(type="integer", groups="", store=True)}
+        model.with_context.return_value = model
+        model.search.return_value.read.return_value = [{"id": 1}]
+        self.handler.env = {"x.model": model}
+
+        structured = [("id", ">", 0)]
+        route = [("user_id", "=", 15)]
+        preset = ["|", ("state", "=", "active"), ("state", "=", "pending")]
+        saved = [("role_id", "in", [7, 8])]
+        combined = ["&", "&", "&", *structured, *route, *preset, *saved]
+        and_domains = Mock(return_value=combined)
+        self.handler._safe_eval_with_runtime = Mock(side_effect=[route, preset, [], saved])
+        with patch.dict(sys.modules):
+            _install_module("odoo.osv.expression", AND=and_domains)
+            result = self.handler._op_list("x.model", {
+                "fields": ["id"],
+                "domain": structured,
+                "domain_raw": "[('user_id', '=', 15)]",
+                "filter_domain_raw": [
+                    "['|', ('state', '=', 'active'), ('state', '=', 'pending')]",
+                    "[]",
+                    "[('role_id', 'in', active_ids)]",
+                ],
+            }, {}, False)
+        self.assertIsInstance(result, tuple)
+        and_domains.assert_called_once_with([structured, route, preset, [], saved])
+        self.assertEqual(model.search.call_args.args[0], combined)
+        self.assertTrue(result[1]["domain_raw_applied"])
+
+    def test_list_rejects_invalid_filter_domain_expressions(self):
+        for value in ("[]", [False], ["{'not': 'a domain'}"]):
+            with self.subTest(value=value):
+                result = self.handler._op_list("x.model", {"filter_domain_raw": value}, {}, False)
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["error"]["message"], "filter_domain_raw 无效")
+
     def test_list_rejects_invalid_context_raw(self):
         result = self.handler._op_list("x.model", {"context_raw": "bad expression"}, {}, False)
 
@@ -2154,7 +2193,7 @@ class TestNativeRelationSearch(unittest.TestCase):
         handler = self.module.ApiDataHandler()
         for conflict in (
             {"context_raw": "{}"}, {"filter_context": [{"active_test": False}]},
-            {"relation_context": {}}, {"group_by": "kind"}, {"domain_raw": "[]"},
+            {"relation_context": {}}, {"group_by": "kind"}, {"domain_raw": "[]"}, {"filter_domain_raw": ["[]"]},
         ):
             result = handler._op_list("x.target", {"relation_search": {}, **conflict}, {}, False)
             self.assertEqual(result["error"]["reason_code"], "RELATION_SEARCH_CONFLICT")

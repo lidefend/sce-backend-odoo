@@ -23,7 +23,7 @@ type ExecuteLoadDataRequestOptions = {
   groupPageOffsets: Record<string, number>;
   routeDomainRaw?: unknown;
   routeContextRaw?: unknown;
-  resolveEffectiveFilterDomainRaw: () => string;
+  resolveFilterDomainExpressions: () => string[];
   resolveEffectiveFilterDomain: () => unknown[];
   resolveRouteRequestContext: () => Dict;
   resolveFilterContextLayers: () => ApiDataListContextLayer[];
@@ -212,8 +212,7 @@ export function useActionViewLoadRequestRuntime() {
       requestedFields,
       activeDomain,
       effectiveFilterDomainRaw: String(options.routeDomainRaw || '').trim()
-        || readRouteQueryValue('domain_raw')
-        || options.resolveEffectiveFilterDomainRaw(),
+        || readRouteQueryValue('domain_raw'),
       activeGroupByField: options.activeGroupByField,
       listOffset: options.listOffset,
       groupWindowOffset: options.groupWindowOffset,
@@ -236,6 +235,11 @@ export function useActionViewLoadRequestRuntime() {
     }
     if (Array.isArray(v2PrimaryParams.domain) && !(Array.isArray(requestPayload.domain) && requestPayload.domain.length)) {
       requestPayload.domain = v2PrimaryParams.domain;
+    }
+    const domainRaw = String(requestPayload.domain_raw || '').trim();
+    const filterDomainRaw = options.resolveFilterDomainExpressions().filter((raw) => raw !== domainRaw);
+    if (filterDomainRaw.length) {
+      requestPayload.filter_domain_raw = filterDomainRaw;
     }
     Object.assign(requestPayload, resolveListContextPayload(
       v2PrimaryParams, requestContext, requestContextRaw, options.resolveFilterContextLayers(),

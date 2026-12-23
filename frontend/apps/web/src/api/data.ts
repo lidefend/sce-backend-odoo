@@ -76,6 +76,7 @@ export async function listRecordsRaw(params: {
   fields?: string[] | '*';
   domain?: unknown[];
   domain_raw?: string;
+  filter_domain_raw?: string[];
   need_total?: boolean;
   need_aggregates?: boolean;
   field_semantics?: Array<Record<string, unknown>>;
@@ -99,6 +100,7 @@ export async function listRecordsRaw(params: {
     fields: params.fields ?? ['id', 'name'],
     domain: params.domain ?? [],
     domain_raw: params.domain_raw ?? '',
+    filter_domain_raw: params.filter_domain_raw,
     need_total: params.need_total,
     need_aggregates: params.need_aggregates,
     field_semantics: params.field_semantics ?? [],

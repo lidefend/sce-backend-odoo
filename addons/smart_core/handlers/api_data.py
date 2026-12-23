@@ -2084,6 +2084,10 @@ class ApiDataHandler(BaseIntentHandler):
         if domain_error:
             return domain_error
         domain_raw = self._get_str(p, "domain_raw", "").strip()
+        filter_domain_raw = self._dig(p, "filter_domain_raw", [])
+        if not isinstance(filter_domain_raw, list) or any(not isinstance(raw, str) for raw in filter_domain_raw):
+            return self._err(400, "filter_domain_raw 无效")
+        filter_domains = [raw.strip() for raw in filter_domain_raw if raw.strip()]
         context_raw = self._get_str(p, "context_raw", "").strip()
         filter_context = self._dig(p, "filter_context", [])
         if not isinstance(filter_context, list):
@@ -2123,7 +2127,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
             from ..core.native_relation_search import RelationSearchError, prepare_relation_search
 
-            if sudo or relation_context is not None or context_raw or filter_context or domain_raw or group_by is not None:
+            if sudo or relation_context is not None or context_raw or filter_context or domain_raw or filter_domains or group_by is not None:
                 return self._err(400, "RELATION_SEARCH_CONFLICT", "RELATION_SEARCH_CONFLICT")
             try:
                 target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
@@ -2145,7 +2149,7 @@ class ApiDataHandler(BaseIntentHandler):
             )
             from ..core.project_context import record_in_business_scope
 
-            if context_raw or filter_context or sudo:
+            if context_raw or filter_context or filter_domains or sudo:
                 return self._err(400, "RELATION_CONTEXT_CONFLICT")
             try:
                 field_context, draft_candidate_domain = resolve_candidate_query(
@@ -2186,20 +2190,20 @@ class ApiDataHandler(BaseIntentHandler):
         if group_by is not None:
             ctx = {**ctx, "group_by": group_by}
 
-        if domain_raw:
-            parsed_domain = self._safe_eval_with_runtime(domain_raw)
-            if not isinstance(parsed_domain, list):
-                return self._err(400, "domain_raw 无效")
-            if not domain:
-                domain = parsed_domain
-            elif parsed_domain:
-                # 同时存在 domain 与 domain_raw 时，按 AND 语义合并，确保快捷筛选生效。
-                domain = parsed_domain + domain
-
+        domains = [domain]
+        for key, raw in [("domain_raw", domain_raw), *(("filter_domain_raw", raw) for raw in filter_domains)]:
+            if not raw:
+                continue
+            parsed = self._safe_eval_with_runtime(raw)
+            if not isinstance(parsed, list):
+                return self._err(400, f"{key} 无效")
+            domains.append(parsed)
         if draft_candidate_domain:
+            domains.append(draft_candidate_domain)
+        if len(domains) > 1:
             from odoo.osv.expression import AND
 
-            domain = AND([draft_candidate_domain, domain])
+            domain = AND(domains)
 
         env_model = self.env[model].with_context(ctx)
         if sudo:
@@ -2379,7 +2383,7 @@ class ApiDataHandler(BaseIntentHandler):
             "count": len(rows),
             "aggregates": bool(aggregates),
             "fields": read_fields,
-            "domain_raw_applied": bool(domain_raw),
+            "domain_raw_applied": bool(domain_raw or filter_domains),
             "context_raw_applied": raw_context_applied,
             "group_by": group_by,
             "group_by_field": primary_group_field or None,

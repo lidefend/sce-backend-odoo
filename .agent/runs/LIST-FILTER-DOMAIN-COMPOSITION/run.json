@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify list request transport, list handler domain boundaries and affected ORM."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The independent domain-composition candidate requires four exact-head gates when published."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "baseline_sha": "bf54962966f1e2dd8496eca8957b7ef73eb5ab38",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LIST-FILTER-DOMAIN-COMPOSITION.yaml",
+    ".agent/runs/LIST-FILTER-DOMAIN-COMPOSITION/run.json",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/list_filter_domain_composition.md",
+    "frontend/apps/web/scripts/action_view_context_policy_test.ts",
+    "frontend/apps/web/src/api/data.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadRequestRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewRequestContextRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewRequestRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/packages/schema/src/index.ts"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing worktree-scoped synthetic ORM and local static checks."
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Validate ordered native filter domains and prepare an independent review candidate.",
+  "id": "LIST-FILTER-DOMAIN-COMPOSITION",
+  "branch": "fix/list-filter-domain-composition",
+  "status": "active",
+  "goal": ".agent/goals/LIST-FILTER-DOMAIN-COMPOSITION.yaml",
+  "record": "docs/ops/iterations/list_filter_domain_composition.md"
+}
