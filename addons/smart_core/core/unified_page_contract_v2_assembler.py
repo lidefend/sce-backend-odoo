@@ -1511,6 +1511,8 @@ def _strict_field_descriptor(
             descriptor[key] = config[key]
         elif isinstance(legacy.get(key), bool):
             descriptor[key] = legacy[key]
+    if semantic_type == "unsupported_native_widget" or widget_type in {"activity_exception", "label_selection"}:
+        descriptor["readonly"] = True
     if field_type == "properties":
         # Odoo properties are a structured editor protocol. Until the shared
         # frontend declares one, keep the field out of the ordinary business
@@ -1576,6 +1578,9 @@ def _strict_field_descriptor(
             value = legacy.get(key)
         if isinstance(value, dict) and value:
             descriptor[key] = deepcopy(value)
+    if widget_type == "activity_exception":
+        # Odoo's native activity_exception declares this sibling dependency.
+        descriptor.setdefault("widgetOptions", {})["activityExceptionIconField"] = "activity_exception_icon"
     for key in ("filename", "surfaceRole", "help"):
         value = _text(config.get(key) or legacy.get(key))
         if value:
@@ -3803,7 +3808,11 @@ def _view_column_schema_by_name(ui: dict[str, Any], view_type: str) -> dict[str,
     for key in candidates:
         view = _dict(views.get(key))
         out: dict[str, dict[str, Any]] = {}
-        for row in _list(view.get("columnsSchema") or view.get("columns_schema")):
+        nested_view = _dict(view.get(key))
+        for row in _list(
+            view.get("columnsSchema") or view.get("columns_schema")
+            or nested_view.get("columnsSchema") or nested_view.get("columns_schema")
+        ):
             if not isinstance(row, dict):
                 continue
             name = _text(row.get("name") or row.get("field") or row.get("fieldCode"))

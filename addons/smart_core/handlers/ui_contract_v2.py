@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v309"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v310"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -3839,7 +3839,15 @@ class UiContractV2Handler(BaseIntentHandler):
             has_model = bool(model and model in self.env)
         except Exception:
             return
-        if view_type != "form" or not has_model:
+        if not has_model:
+            return
+        kanban = (source_contract.get("views") or {}).get("kanban") or {}
+        activity_card = view_type == "kanban" and any(
+            row.get("widget") == "kanban_activity"
+            for row in (kanban.get("kanban") or kanban).get("columns_schema") or []
+            if isinstance(row, dict)
+        )
+        if view_type != "form" and not activity_card:
             return
         try:
             model_obj = self.env[model]

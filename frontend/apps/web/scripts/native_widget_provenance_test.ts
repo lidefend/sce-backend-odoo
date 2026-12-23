@@ -192,7 +192,48 @@ assert.equal(
   'unsupported',
 );
 
+const unsupportedDate = {
+  semanticType: 'unsupported_native_widget',
+  fieldDescriptor: {
+    schemaVersion: '1.0.0',
+    fieldCode: 'amount',
+    label: 'Deadline',
+    fieldType: 'date',
+    widgetType: 'date',
+    semanticType: 'unsupported_native_widget',
+    readonly: true,
+    temporal: { kind: 'date', timezoneAuthority: 'not_applicable' },
+  },
+};
+const decodedUnsupportedDate = decodeContractV2Snapshot(snapshot(widget({
+  ...unsupportedDate,
+  componentConfig: {
+    ...unsupported.layoutContract.containerTree[0].widgetList[0].componentConfig,
+    fieldType: 'date',
+    widgetProvenance: {
+      ...unsupported.layoutContract.containerTree[0].widgetList[0].componentConfig.widgetProvenance,
+      resolvedWidgetType: 'date',
+    },
+  },
+})));
+assert.equal(decodedUnsupportedDate.layoutContract.containerTree[0].widgetList[0].fieldDescriptor?.readonly, true);
+
 for (const invalid of [
+  widget({
+    componentConfig: {
+      fieldType: 'char',
+      nativeWidget: 'future_editor',
+      widgetProvenance: {
+        nativeWidget: 'future_editor',
+        widgetSource: 'native_explicit',
+        declaredWidget: 'future_editor',
+        derivedWidgetType: '',
+        resolvedWidgetType: 'input',
+        resolutionStatus: 'ready',
+        reasonCode: '',
+      },
+    },
+  }),
   widget({
     componentConfig: {
       nativeWidget: 'future_editor',
@@ -227,6 +268,7 @@ for (const invalid of [
       fieldType: 'char',
       widgetType: 'input',
       semanticType: 'unsupported_native_widget',
+      readonly: true,
     },
   }),
   widget({

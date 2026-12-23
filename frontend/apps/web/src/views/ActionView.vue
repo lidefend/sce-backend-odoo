@@ -302,6 +302,8 @@
       :field-labels="kanbanFieldLabels"
       :field-selections="kanbanFieldSelections"
       :column-options="listColumnOptions"
+      :collaboration="actionContract?.snapshot.runtimeContract.collaboration"
+      :record-model="resolvedModelRef || model"
       :status-field="listProfile?.status_field || ''"
       :title-field="kanbanTitleField"
       :subtitle="vm.page.subtitle"

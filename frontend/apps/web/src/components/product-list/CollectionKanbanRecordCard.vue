@@ -27,12 +27,20 @@
     </div>
     <dl v-if="primaryFacts.length" class="collection-kanban-record-card__facts is-primary">
       <div v-for="fact in primaryFacts" :key="fact.key" class="collection-kanban-record-card__fact" :data-fact-key="fact.key">
-        <dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>
+        <dt>{{ fact.label }}</dt>
+        <dd>
+          <span v-if="fact.avatar" class="collection-kanban-record-card__avatar" aria-hidden="true">{{ fact.value.slice(0, 1).toUpperCase() }}</span>
+          {{ fact.value }}
+        </dd>
       </div>
     </dl>
     <dl v-if="secondaryFacts.length" class="collection-kanban-record-card__facts">
       <div v-for="fact in secondaryFacts" :key="fact.key" class="collection-kanban-record-card__fact" :data-fact-key="fact.key">
-        <dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>
+        <dt>{{ fact.label }}</dt>
+        <dd>
+          <span v-if="fact.avatar" class="collection-kanban-record-card__avatar" aria-hidden="true">{{ fact.value.slice(0, 1).toUpperCase() }}</span>
+          {{ fact.value }}
+        </dd>
       </div>
     </dl>
   </ScCard>
@@ -43,7 +51,7 @@ import { computed } from 'vue';
 import ScCard from '../design-system/ScCard.vue';
 import ScStatusBadge from '../design-system/ScStatusBadge.vue';
 
-export type CollectionKanbanFact = { key: string; label: string; value: string };
+export type CollectionKanbanFact = { key: string; label: string; value: string; avatar?: boolean };
 export type CollectionKanbanStatus = CollectionKanbanFact & { semantic?: 'default' | 'info' | 'success' | 'warning' | 'danger' };
 
 const props = withDefaults(defineProps<{

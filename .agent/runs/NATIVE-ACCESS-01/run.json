@@ -1,0 +1,116 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "97ab710e814627bb2eab5d74957b1ed2493b99a8",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-ACCESS-01.yaml",
+    ".agent/runs/NATIVE-ACCESS-01/run.json",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
+    "addons/smart_core/core/contract_runtime/native_widget_contract.py",
+    "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+    "addons/smart_core/core/contract_runtime/semantic_resolver.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/delivery/edition_release_snapshot_promotion_service.py",
+    "addons/smart_core/delivery/edition_release_snapshot_service.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_native_widget_contract_bridge.py",
+    "addons/smart_core/tests/test_release_preflight_target_validation.py",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "contracts/registry/semantic.yaml",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/NATIVE-ACCESS-01.md",
+    "frontend/apps/web/scripts/native_widget_provenance_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadRequestRuntime.ts",
+    "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/presentation/collectionKanbanPresentation.ts",
+    "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+    "frontend/apps/web/src/components/product-list/CollectionKanbanRecordCard.css",
+    "frontend/apps/web/src/components/product-list/CollectionKanbanRecordCard.vue",
+    "frontend/apps/web/src/components/product-list/CollectionRowCell.vue",
+    "frontend/apps/web/src/pages/KanbanPage.vue",
+    "frontend/apps/web/src/pages/ListPage.vue",
+    "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing offline Make lanes and an isolated native module audit carrier. No daily or production database access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify changed native widget projection, publication validation and unchanged production decoder against the affected native Action."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run existing exact-head checks for an independent platform changeset."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "native_widget": {
+      "target": "verify.native_widget.provenance.unit",
+      "inputs": [
+        "contracts/registry/semantic.yaml",
+        "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+        "addons/smart_core/core/contract_runtime/native_widget_contract.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/"
+      ],
+      "kind": "offline"
+    },
+    "web_consumer": {
+      "target": "verify.frontend.native_widget_provenance.unit",
+      "inputs": [
+        "contracts/registry/semantic.yaml",
+        "frontend/apps/web/src/app/contracts/v2/",
+        "frontend/apps/web/src/app/presentation/",
+        "frontend/apps/web/scripts/native_widget_provenance_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "publish_preflight": {
+      "target": "verify.daily.published_face.target.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/edition_release_snapshot_promotion_service.py",
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py",
+        "addons/smart_core/core/contract_runtime/semantic_resolver.py",
+        "contracts/registry/semantic.yaml"
+      ]
+    }
+  },
+  "blockers": [
+    "Existing full-product Widget gaps still require consumption support before full publication."
+  ],
+  "next_exact_step": "Send systemic Widget validation and Maintenance acceptance to independent draft review. Keep existing full-product Widget gaps blocking publication until verified implementation.",
+  "id": "NATIVE-ACCESS-01",
+  "branch": "fix/native-access-01",
+  "status": "verification_pending",
+  "goal": ".agent/goals/NATIVE-ACCESS-01.yaml",
+  "record": "docs/ops/iterations/NATIVE-ACCESS-01.md"
+}

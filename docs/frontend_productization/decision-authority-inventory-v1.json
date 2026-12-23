@@ -289,10 +289,10 @@
       "literal": "api.data.aggregate",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2278,
-        2317,
-        2366,
-        2495
+        2280,
+        2319,
+        2368,
+        2497
       ],
       "occurrences": 4,
       "classification": "contract-derived",
@@ -719,7 +719,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2014
+        2023
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -732,7 +732,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2014
+        2023
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -745,7 +745,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2014
+        2023
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -758,7 +758,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1703
+        1712
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -771,7 +771,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        2014
+        2023
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -785,7 +785,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1703
+        1712
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -799,7 +799,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1703
+        1712
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1298,6 +1298,19 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|overdue|frontend/apps/web/src/pages/KanbanPage.vue",
+      "rule": "R4_business_state_literal",
+      "literal": "overdue",
+      "path": "frontend/apps/web/src/pages/KanbanPage.vue",
+      "lines": [
+        188
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/handlers/chatter_activity_update.py:39",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|empty|frontend/apps/web/src/pages/ListPage.vue",
       "rule": "R4_business_state_literal",
       "literal": "empty",
@@ -1551,7 +1564,7 @@
       "literal": "available",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2117
+        2119
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1578,7 +1591,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1414
+        1416
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1605,7 +1618,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3486
+        3488
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1989,19 +2002,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 173,
-    "distinctDecisions": 137,
+    "totalFindings": 174,
+    "distinctDecisions": 138,
     "byRule": {
       "R2_intent_literal": 27,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 135
+      "R4_business_state_literal": 136
     },
     "byClassification": {
-      "contract-derived": 91,
+      "contract-derived": 92,
       "excluded-render-interaction": 82
     },
     "unclassified": 0,
-    "contractDerived": 91,
+    "contractDerived": 92,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 82

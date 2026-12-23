@@ -611,7 +611,8 @@ export function decodeContractV2FieldDescriptor(
     );
   }
   const fixedSemantic = FIXED_SEMANTIC_BY_FIELD_TYPE[fieldType];
-  if (fixedSemantic && semanticType !== fixedSemantic) {
+  const unsupportedControl = semanticType === 'unsupported_native_widget';
+  if (fixedSemantic && semanticType !== fixedSemantic && !unsupportedControl) {
     push(
       issues,
       `${path}.semanticType`,
@@ -686,10 +687,13 @@ export function decodeContractV2FieldDescriptor(
     ? undefined
     : decodeRelationActiveActions(raw.relationActiveActions, `${path}.relationActiveActions`, issues);
 
+  if (unsupportedControl && readonly === false) {
+    push(issues, `${path}.readonly`, 'FIELD_DESCRIPTOR_SEMANTIC_MISMATCH', 'Unsupported native controls must be readonly');
+  }
   if (fieldType === 'monetary' || semanticType === 'money') {
     if (
       !['monetary', 'float'].includes(fieldType)
-      || semanticType !== 'money'
+      || (semanticType !== 'money' && !unsupportedControl)
       || !currencyField
       || currencyField === fieldCode
     ) {
@@ -710,12 +714,12 @@ export function decodeContractV2FieldDescriptor(
     }
   }
   if (fieldType === 'date' || semanticType === 'date') {
-    if (fieldType !== 'date' || semanticType !== 'date' || temporal?.kind !== 'date') {
+    if (fieldType !== 'date' || (semanticType !== 'date' && !unsupportedControl) || temporal?.kind !== 'date') {
       push(issues, path, 'FIELD_DESCRIPTOR_CONDITIONAL_REQUIRED', 'date requires matching fieldType and temporal date');
     }
   }
   if (fieldType === 'datetime' || semanticType === 'datetime') {
-    if (fieldType !== 'datetime' || semanticType !== 'datetime' || temporal?.kind !== 'datetime') {
+    if (fieldType !== 'datetime' || (semanticType !== 'datetime' && !unsupportedControl) || temporal?.kind !== 'datetime') {
       push(issues, path, 'FIELD_DESCRIPTOR_CONDITIONAL_REQUIRED', 'datetime requires matching fieldType and temporal datetime');
     }
   }
@@ -763,7 +767,7 @@ export function decodeContractV2FieldDescriptor(
     componentKey: SEMANTIC_COMPONENT_REGISTRY[semanticType] || '',
     semanticType,
     ...(required !== undefined ? { required } : {}),
-    ...(readonly !== undefined ? { readonly } : {}),
+    ...(unsupportedControl ? { readonly: true } : readonly !== undefined ? { readonly } : {}),
     ...(invisible !== undefined ? { invisible } : {}),
     ...(relation ? { relation } : {}),
     ...(relationField ? { relationField } : {}),

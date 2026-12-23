@@ -92,6 +92,44 @@ class _KanbanPivotGraphParserMixin:
                 seen_fields.add(fname)
                 out["fields"].append(fname)
 
+            # Keep operational widget occurrences in the native templates. The
+            # same field may occur above the template as a plain load field.
+            template_widgets = {}
+            for node in root.xpath('.//templates//field[@widget="kanban_activity"]'):
+                name = node.get("name")
+                if name not in seen_fields:
+                    continue
+                dependencies = {
+                    role: code for role, code in (
+                        ("summary", "activity_summary"),
+                        ("state", "activity_state"),
+                        ("exception", "activity_exception_decoration"),
+                    ) if code in known_fields
+                }
+                template_widgets[name] = {
+                    "name": name,
+                    "widget": "kanban_activity",
+                    "widget_source": "native_explicit",
+                    "readonly": True,
+                    "widget_options": {"activityPreviewFields": dependencies},
+                }
+            for node in root.xpath(
+                './/templates//field[@widget="label_selection" or @widget="many2one_avatar_employee" or @widget="many2one_avatar_user"]'
+            ):
+                name = node.get("name")
+                if name not in seen_fields:
+                    continue
+                options = self._safe_eval_expr(node.get("options") or "{}")
+                template_widgets[name] = {
+                    "name": name,
+                    "widget": node.get("widget"),
+                    "widget_source": "native_explicit",
+                    "readonly": True,
+                    "widget_options": options if isinstance(options, dict) else {},
+                }
+            if template_widgets:
+                out["columns_schema"] = list(template_widgets.values())
+
             group_field = out["default_group_by"]
             if group_field and (not known_fields or group_field in known_fields):
                 out["collection_presentation"] = {

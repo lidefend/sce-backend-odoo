@@ -57,7 +57,7 @@ ORIGIN_PROJECTED = "projected"
 # ``display`` token would erase the fact that a selection field is a status, and
 # the status rule would become unreachable.
 SEMANTIC_WIDGET_HINTS = frozenset({
-    "monetary", "percentage", "percentpie", "float_time", "statusbar", "badge",
+    "monetary", "percentage", "percentpie", "float_time", "statusbar", "badge", "activity_exception", "kanban_activity", "label_selection",
     # Accounting-only display carriers: these native widgets put a computed
     # summary into an otherwise editable-typed field (binary/integer). Their
     # meaning is read-only display, so they must survive canonicalisation or

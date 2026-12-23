@@ -102,7 +102,11 @@ export function resolveListSemanticDependencyFields(fieldSemantics: Dict[], requ
   const visible = new Set(requestedFields);
   return fieldSemantics
     .filter((row) => visible.has(String(row.display_field || '').trim()))
-    .map((row) => String(row.currency_field || '').trim())
+    .flatMap((row) => {
+      const activity = row.activity_preview_fields as Dict | undefined;
+      return [row.currency_field, row.activity_exception_icon_field, activity?.summary, activity?.state, activity?.exception];
+    })
+    .map((field) => String(field || '').trim())
     .filter((field) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(field));
 }
 

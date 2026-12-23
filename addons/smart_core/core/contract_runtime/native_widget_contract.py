@@ -27,6 +27,7 @@ from .semantic_resolver import (
     is_field_semantic,
     is_node_semantic,
     resolve_native_view_widget,
+    resolve_native_widget,
 )
 
 
@@ -73,8 +74,8 @@ def project_native_field_widget_contract(
 ) -> dict[str, str]:
     """Return the contract projection for one parsed native widget occurrence.
 
-    The returned ``widgetType`` is the descriptor identity (the native token
-    when one was declared). ``canonicalWidgetType`` is the semantic derivation
+    The returned ``widgetType`` uses a known wire token. An unsupported
+    native token is carried separately with its fail-closed semantic. ``canonicalWidgetType`` is the semantic derivation
     input and is intentionally exposed for audit/tests; it is not added to the
     wire descriptor by itself.
     """
@@ -85,9 +86,13 @@ def project_native_field_widget_contract(
         normalized_field_type,
         _text(fallback_widget_type).lower(),
     )
-    widget_type = native or canonical
+    unsupported = bool(native and resolve_native_widget(native)["status"] == "unsupported")
+    widget_type = canonical if unsupported else native or canonical
 
-    semantic_type = FIXED_SEMANTIC_BY_FIELD_TYPE.get(normalized_field_type)
+    semantic_type = (
+        "unsupported_native_widget" if unsupported
+        else FIXED_SEMANTIC_BY_FIELD_TYPE.get(normalized_field_type)
+    )
     if not semantic_type:
         semantic_type = _text(declared_semantic).lower()
     if not semantic_type:

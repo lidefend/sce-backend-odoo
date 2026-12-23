@@ -6,9 +6,15 @@ import json
 from copy import deepcopy
 from typing import Any
 
+from xml.etree import ElementTree
+
 from odoo import SUPERUSER_ID, api, fields
 from odoo.modules.registry import Registry
 from odoo.addons.smart_core.core.source_authority import build_source_authority_contract
+from odoo.addons.smart_core.core.contract_runtime.semantic_resolver import (
+    resolve_native_view_widget,
+    resolve_native_widget,
+)
 try:
     from odoo.addons.smart_core.utils.extension_hooks import call_extension_hook_first
 except Exception:  # pragma: no cover - standalone boundary tests install minimal modules.
@@ -19,6 +25,7 @@ from .edition_release_snapshot_promotion_service import EditionReleaseSnapshotPr
 from .product_policy_service import ProductPolicyService
 from .product_scene_composition import compose_product_policy
 from .published_scene_surface_service import PublishedSceneSurfaceService
+from .scene_identity import native_delegate_scene_key
 
 
 FREEZE_SURFACE_CONTRACT_VERSION = "edition_freeze_surface_v1"
@@ -773,7 +780,7 @@ class EditionReleaseSnapshotService:
         ]
         checks.append(composition_check)
         checks.append(self._target_integrity_check(effective_pages))
-        checks.append(self._source_target_check(effective_pages))
+        checks.append(self._source_target_check(effective_pages, validate_widgets=True))
         return checks
 
     def _page_ref(self, page: dict[str, Any]) -> dict[str, Any]:
@@ -864,13 +871,19 @@ class EditionReleaseSnapshotService:
             )
         except Exception:
             configured = ""
-        return _text(configured) or context_source or "sc_demo"
+        execution_db = _text(getattr(getattr(self.env, "cr", None), "dbname", ""))
+        return _text(configured) or context_source or execution_db
 
-    def _source_target_check(self, pages: list[dict[str, Any]]) -> dict[str, Any]:
+    def _source_target_check(self, pages: list[dict[str, Any]], *, validate_widgets: bool = False) -> dict[str, Any]:
         action_pages = [
             page
             for page in pages
-            if isinstance(page, dict) and (_text(page.get("route")).startswith("/a/") or _to_int(page.get("action_id")) or _to_int(page.get("menu_id")))
+            if isinstance(page, dict) and (
+                _text(page.get("route")).startswith("/a/")
+                or _to_int(page.get("action_id"))
+                or _to_int(page.get("menu_id"))
+                or (validate_widgets and (_text(page.get("menu_xmlid")) or _text(page.get("action_xmlid"))))
+            )
         ]
         if not action_pages:
             return {
@@ -886,22 +899,26 @@ class EditionReleaseSnapshotService:
         current_db = _text(getattr(getattr(self.env, "cr", None), "dbname", ""))
         try:
             if source_db == current_db:
-                issues = self._source_target_issues(self.env, action_pages)
+                issues = self._source_target_issues(self.env, action_pages, validate_widgets=validate_widgets)
             else:
                 registry = Registry(source_db)
                 with registry.cursor() as cr:
                     source_env = api.Environment(cr, SUPERUSER_ID, {})
-                    issues = self._source_target_issues(source_env, action_pages)
+                    issues = self._source_target_issues(source_env, action_pages, validate_widgets=validate_widgets)
         except Exception as exc:
+            message = (
+                f"源库 {source_db} 无法验证生效视图"
+                if validate_widgets else f"源库 {source_db} 不可用，已跳过真实目标校验: {_text(exc)}"
+            )
             return {
                 "key": "source_action_targets",
                 "label": "源库动作目标",
-                "status": "warn",
-                "message": f"源库 {source_db} 不可用，已跳过真实目标校验: {_text(exc)}",
-                "blocking": False,
+                "status": "fail" if validate_widgets else "warn",
+                "message": message,
+                "blocking": validate_widgets,
                 "source_db": source_db,
-                "issue_count": 0,
-                "issues": [],
+                "issue_count": int(validate_widgets),
+                "issues": [{"code": "SOURCE_ACTION_CATALOG_UNAVAILABLE", "message": message}] if validate_widgets else [],
             }
         return {
             "key": "source_action_targets",
@@ -914,45 +931,172 @@ class EditionReleaseSnapshotService:
             "issues": issues[:20],
         }
 
-    def _source_target_issues(self, source_env, pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _source_target_issues(self, source_env, pages: list[dict[str, Any]], *, validate_widgets: bool = False) -> list[dict[str, Any]]:
         issues: list[dict[str, Any]] = []
         for page in pages:
             menu_id = _to_int(page.get("menu_id"))
             action_id = _to_int(page.get("action_id"))
             res_model = _text(page.get("res_model"))
-            if menu_id:
-                menu = source_env["ir.ui.menu"].sudo().browse(menu_id)
-                if not menu.exists():
+            menu_xmlid = _text(page.get("menu_xmlid"))
+            action_xmlid = _text(page.get("action_xmlid"))
+            menu_action_id = 0
+            if menu_id or (validate_widgets and menu_xmlid):
+                resolved_menu = source_env.ref(menu_xmlid, raise_if_not_found=False) if menu_xmlid else False
+                menu = source_env["ir.ui.menu"].sudo().browse(menu_id) if menu_id else resolved_menu
+                if not menu or not menu.exists() or menu._name != "ir.ui.menu":
                     issues.append(self._issue("SOURCE_MENU_NOT_FOUND", page, "源库菜单不存在"))
                     continue
-                menu_xmlid = _text(page.get("menu_xmlid"))
-                resolved_menu = source_env.ref(menu_xmlid, raise_if_not_found=False) if menu_xmlid else False
-                if not resolved_menu or resolved_menu._name != "ir.ui.menu" or resolved_menu.id != menu_id:
+                if not resolved_menu or resolved_menu._name != "ir.ui.menu" or resolved_menu.id != menu.id:
                     issues.append(self._issue("SOURCE_MENU_XMLID_MISMATCH", page, "菜单 XMLID 与源库记录不一致"))
-                menu_action_id = 0
-                try:
-                    menu_action_id = _to_int(menu.action.id)
-                except Exception:
-                    menu_action_id = 0
-                if action_id and action_id != menu_action_id:
-                    issues.append(self._issue("SOURCE_MENU_ACTION_MISMATCH", page, "源库菜单 action 与发布页不一致"))
+                menu_action_id = _to_int(getattr(menu.action, "id", 0))
+            resolved_action = (
+                source_env.ref(action_xmlid, raise_if_not_found=False)
+                if action_xmlid and (action_id or validate_widgets) else False
+            )
+            if resolved_action and resolved_action._name.startswith("ir.actions."):
+                if validate_widgets:
+                    action_id = action_id or resolved_action.id
+            elif action_xmlid and not action_id and validate_widgets:
+                issues.append(self._issue("SOURCE_ACTION_NOT_FOUND", page, "源库动作 XMLID 无法解析"))
+            if validate_widgets:
+                action_id = action_id or menu_action_id
+            if (menu_id or (validate_widgets and menu_xmlid)) and action_id and action_id != menu_action_id:
+                issues.append(self._issue("SOURCE_MENU_ACTION_MISMATCH", page, "源库菜单 action 与发布页不一致"))
             if action_id:
                 action = source_env["ir.actions.actions"].sudo().browse(action_id)
                 if not action.exists():
                     issues.append(self._issue("SOURCE_ACTION_NOT_FOUND", page, "源库 action 不存在"))
                     continue
-                action_xmlid = _text(page.get("action_xmlid"))
-                if action_xmlid:
-                    resolved_action = source_env.ref(action_xmlid, raise_if_not_found=False)
-                    if not resolved_action or not resolved_action._name.startswith("ir.actions.") or resolved_action.id != action_id:
-                        issues.append(self._issue("SOURCE_ACTION_XMLID_MISMATCH", page, "动作 XMLID 与源库记录不一致"))
+                if action_xmlid and (
+                    not resolved_action or not resolved_action._name.startswith("ir.actions.") or resolved_action.id != action_id
+                ):
+                    issues.append(self._issue("SOURCE_ACTION_XMLID_MISMATCH", page, "动作 XMLID 与源库记录不一致"))
                 action_type = _text(action.type)
                 concrete = source_env[action_type].sudo().browse(action_id) if action_type else action
                 if res_model and _text(getattr(concrete, "res_model", "")) != res_model:
                     issues.append(self._issue("SOURCE_ACTION_MODEL_MISMATCH", page, "动作模型与发布声明不一致"))
+                elif validate_widgets and action_type == "ir.actions.act_window":
+                    issues.extend(self._native_action_widget_issues(source_env, concrete, page))
             if res_model and res_model not in getattr(source_env.registry, "models", {}):
                 issues.append(self._issue("SOURCE_MODEL_NOT_FOUND", page, "源库模型不存在"))
         return issues
+
+    def _native_action_widget_issues(self, source_env, action, page):
+        """Compare effective native view widgets with the production wire contract."""
+        issues = []
+        model = source_env[action.res_model]
+        for view_id, view_type in action.views:
+            identity = f"{action.res_model} / {view_type}({view_id or 'default'})"
+            try:
+                view = model.get_view(view_id=view_id, view_type=view_type, action_id=action.id)
+                root = ElementTree.fromstring(view["arch"])
+            except Exception:
+                issues.append(self._issue("SOURCE_ACTION_VIEW_UNRESOLVED", page, identity))
+                continue
+            expected = self._effective_widget_facts(root)
+            if not expected:
+                continue
+            registered = set()
+            for kind, name, widget in sorted(expected):
+                resolve = resolve_native_view_widget if kind == "embedded" else resolve_native_widget
+                resolution = resolve(widget)
+                if resolution["status"] == "unsupported":
+                    issues.append(self._issue(
+                        "SOURCE_ACTION_WIDGET_UNSUPPORTED", page,
+                        f"{identity} / {name}: {widget} ({resolution['reasonCode']})",
+                    ))
+                else:
+                    registered.add((kind, name, widget))
+            if not registered:
+                continue
+            try:
+                contract = self._project_release_action_view(source_env, action, view_type)
+            except Exception:
+                contract = None
+            if not contract:
+                issues.append(self._issue("SOURCE_ACTION_CONTRACT_UNRESOLVED", page, identity))
+                continue
+            projected = self._projected_widget_facts(contract)
+            for kind, name, widget in sorted(registered - projected):
+                issues.append(self._issue(
+                    "SOURCE_ACTION_WIDGET_NOT_DELIVERED", page,
+                    f"{identity} / {name}: {widget} 对应控件未进入交付契约",
+                ))
+        return issues
+
+    @staticmethod
+    def _effective_widget_facts(root):
+        facts = set()
+        pending = [(root, False)]
+        while pending:
+            node, button_context = pending.pop()
+            if any(node.get(attribute) in {"1", "True", "true"}
+                   for attribute in ("invisible", "column_invisible")):
+                continue
+            pending.extend((child, button_context or node.tag == "button") for child in node)
+            name = _text(node.get("name"))
+            if node.tag == "field" and name and node.get("widget"):
+                widget = _text(node.get("widget")).lower()
+                kind = "button_badge" if button_context and widget == "statinfo" else "field"
+                facts.add((kind, name, widget))
+            if node.tag == "widget" and name:
+                facts.add(("embedded", name.lower(), name.lower()))
+        return facts
+
+    @staticmethod
+    def _projected_widget_facts(contract):
+        # Inspect the final descriptors and supported embedded nodes. The wire
+        # contract also transports raw XML attributes for provenance. Those
+        # attributes do not establish that a client has a usable control.
+        facts = set()
+        pending = [_dict(contract.get("layoutContract")).get("containerTree")]
+        while pending:
+            node = pending.pop()
+            if isinstance(node, list):
+                pending.extend(node)
+                continue
+            if not isinstance(node, dict):
+                continue
+            for key in ("children", "widgetList"):
+                pending.append(node.get(key))
+            if node.get("type") == "button":
+                badge = _dict(_dict(node.get("action")).get("badge"))
+                count_field = _text(badge.get("count_field"))
+                if count_field:
+                    facts.add(("button_badge", count_field, "statinfo"))
+            config = _dict(node.get("componentConfig"))
+            provenance = _dict(config.get("widgetProvenance"))
+            widget = _text(config.get("nativeWidget")).lower()
+            field = _dict(node.get("fieldDescriptor"))
+            if (widget and provenance.get("widgetSource") == "native_explicit"
+                    and provenance.get("resolutionStatus") in {"ready", "fallback"}
+                    and field.get("widgetType") == widget):
+                facts.add(("field", _text(node.get("fieldCode")), widget))
+            elif widget and node.get("type") == "widget" and config.get("widgetStatus") == "ready":
+                facts.add(("embedded", widget, widget))
+        return facts
+
+    @staticmethod
+    def _project_release_action_view(source_env, action, view_type):
+        from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from ..handlers.ui_contract_v2 import UiContractV2Handler
+
+        params = {
+            "source_type": "scene_contract",
+            "scene_key": native_delegate_scene_key(
+                action_id=action.id, action_xmlid=action.get_external_id().get(action.id, ""),
+            ),
+            "view_type": view_type,
+            "client_type": "web_pc",
+            "delivery_profile": "full",
+            "render_profile": "readonly",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+        result = UiContractV2Handler(
+            env=source_env, su_env=source_env, payload={"params": params}
+        ).handle()
+        return _dict(result.data) if result.ok else {}
 
     def _draft_delta(self, *, current_active, draft_pages: list[dict[str, Any]]) -> dict[str, Any]:
         active_meta = current_active.meta_json if current_active and isinstance(current_active.meta_json, dict) else {}
@@ -1242,6 +1386,20 @@ class EditionReleaseSnapshotService:
         if _text(product_key):
             domain.append(("product_key", "=", _text(product_key)))
         return [row.to_runtime_dict() for row in model.search(domain, order="product_key asc, version desc, id desc")]
+
+    def assert_release_native_widget_support(self, snapshot) -> None:
+        draft = _dict(_dict(snapshot.meta_json).get("release_draft"))
+        pages = [
+            row for row in _list(draft.get("pages"))
+            if isinstance(row, dict) and row.get("enabled")
+            and row.get("release_state") in {"released", "preview"}
+        ]
+        check = self._source_target_check(pages, validate_widgets=True)
+        if check.get("blocking"):
+            reasons = ", ".join(
+                _text(issue.get("message")) for issue in _list(check.get("issues"))
+            )
+            raise ValueError("RELEASE_PREFLIGHT_BLOCKED:" + (reasons or _text(check.get("message"))))
 
     def assert_frozen_release_integrity(self, snapshot):
         """Verify the frozen declaration independently of later draft edits."""

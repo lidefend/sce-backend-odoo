@@ -12,6 +12,16 @@
   >
     <ScIcon class="favorite-star" :name="favoriteActive ? 'star' : 'star-outline'" :size="16" />
   </ScIconButton>
+  <span
+    v-else-if="kind === 'activity-exception'"
+    data-semantic-component="CollectionRowCell"
+    class="collection-row-cell"
+  >
+    <span v-if="text" class="status-badge" :class="`tone-${tone}`" :title="`${label}：${text}`">
+      <ScIcon :name="activityIconName" :size="14" />
+      {{ text }}
+    </span>
+  </span>
   <span v-else-if="kind === 'status'" data-semantic-component="CollectionRowCell" class="collection-row-cell status-badge" :class="`tone-${tone}`">
     {{ text }}
   </span>
@@ -62,7 +72,7 @@ import ScButton from '../design-system/ScButton.vue';
 import { computed } from 'vue';
 import ScIconButton from '../design-system/ScIconButton.vue';
 
-export type CollectionRowCellKind = 'favorite' | 'status' | 'primary' | 'attachments' | 'attachment-count' | 'relation-tags' | 'text';
+export type CollectionRowCellKind = 'favorite' | 'activity-exception' | 'status' | 'primary' | 'attachments' | 'attachment-count' | 'relation-tags' | 'text';
 export type CollectionAttachmentLink = { name: string; url: string };
 export type CollectionRelationDisplayItem = { id: number; label: string };
 
@@ -71,6 +81,7 @@ const props = withDefaults(defineProps<{
   text: string;
   tone?: string;
   label?: string;
+  activityIcon?: string;
   favoriteActive?: boolean;
   favoriteHint?: string;
   favoriteWritable?: boolean;
@@ -80,12 +91,19 @@ const props = withDefaults(defineProps<{
 }>(), {
   tone: 'neutral',
   label: '',
+  activityIcon: '',
   favoriteActive: false,
   favoriteHint: '',
   favoriteWritable: false,
   secondaryText: '',
   links: () => [],
   relationItems: () => [],
+});
+
+const activityIconName = computed(() => {
+  if (props.activityIcon === 'fa-clock-o') return 'calendar';
+  if (props.activityIcon === 'fa-bell') return 'bell';
+  return 'help-circle';
 });
 
 const favoriteDescription = computed(() => (

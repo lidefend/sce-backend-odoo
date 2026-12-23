@@ -14,3 +14,13 @@
 .collection-kanban-record-card__fact dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .collection-kanban-record-card__fact { grid-template-columns: minmax(76px, .4fr) minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .collection-kanban-record-card { transition: none; } .collection-kanban-record-card:hover { transform: none; } }
+
+.collection-kanban-record-card__avatar {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5em;
+  block-size: 1.5em;
+  border-radius: 50%;
+  background: var(--sc-app-info-bg);
+  color: var(--sc-app-info-text);
+}

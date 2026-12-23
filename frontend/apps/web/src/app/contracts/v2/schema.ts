@@ -3,6 +3,7 @@ import { parseAnalysisGroupBy, validMetadata } from '../analysisFieldMetadata';
 import {
   NODE_SEMANTICS,
   SEMANTIC_FIELD_TYPES,
+  NATIVE_WIDGET_REGISTRY,
 } from '../../presentation/semantic_registry.generated';
 import { normalizeActionSemantics } from '@sc/schema';
 import type {
@@ -840,6 +841,14 @@ function decodeWidgetProvenance(
       path: `${path}.resolutionStatus`,
       message: 'explicit native Widget must publish a resolvable status',
     });
+  }
+  if (widgetSource === 'native_explicit' && nativeWidget) {
+    const token = nativeWidget.toLowerCase();
+    const registration = Object.hasOwn(NATIVE_WIDGET_REGISTRY, token)
+      ? NATIVE_WIDGET_REGISTRY[token] : { status: 'unsupported', reasonCode: 'NATIVE_WIDGET_UNRECOGNIZED' };
+    if (registration.status !== resolutionStatus || registration.reasonCode !== reasonCode) {
+      issues.push({ path, message: 'native Widget provenance must match the consumer registry' });
+    }
   }
   if (resolutionStatus === 'unsupported' && !reasonCode) {
     issues.push({ path: `${path}.reasonCode`, message: 'unsupported resolution requires a reason code' });

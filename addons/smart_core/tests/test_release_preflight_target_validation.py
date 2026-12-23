@@ -90,6 +90,95 @@ COMPOSITION = sys.modules[
 
 
 class TestReleasePreflightTargetValidation(unittest.TestCase):
+    def test_native_widget_preflight_checks_nondefault_views(self):
+        source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
+            "arch": {
+                "tree": '<tree><field name="state" widget="activity_exception"/></tree>',
+                "form": '<form><field name="owner" widget="many2one_avatar_employee"/>'
+                        '<field name="deadline" widget="future_editor"/></form>',
+            }[options["view_type"]],
+        })}
+        action = SimpleNamespace(id=5, res_model="test.native", views=[(11, "tree"), (12, "form")])
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        tree_contract = {"layoutContract": {"containerTree": [{"widgetList": [{
+            "fieldCode": "state",
+            "componentConfig": {"nativeWidget": "activity_exception", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "fallback",
+            }},
+            "fieldDescriptor": {"widgetType": "activity_exception"},
+        }]}]}}
+        avatar = {"fieldCode": "owner", "componentConfig": {
+            "nativeWidget": "many2one_avatar_employee", "widgetProvenance": {
+                "widgetSource": "native_explicit", "resolutionStatus": "ready",
+            },
+        }, "fieldDescriptor": {"widgetType": "many2one_avatar_employee"}}
+        tree_contract["layoutContract"]["containerTree"][0]["widgetList"].append(avatar)
+        with patch.object(service, "_project_release_action_view", return_value=tree_contract):
+            issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
+        self.assertEqual(len(issues), 1)
+        self.assertIn("future_editor", str(issues[0]))
+        self.assertIn("form(12)", str(issues[0]))
+
+    def test_registered_widget_missing_from_the_delivered_contract_blocks_release(self):
+        source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
+            "arch": '<kanban><templates><field name="activity_ids" widget="kanban_activity"/></templates></kanban>',
+        })}
+        action = SimpleNamespace(id=5, res_model="test.native", views=[(11, "kanban")])
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        contract = {"layoutContract": {"containerTree": [{"widgetList": [{
+            "fieldCode": "activity_ids",
+            "attributes": {"widget": "kanban_activity"},
+            "componentConfig": {},
+            "fieldDescriptor": {"widgetType": "one2many"},
+        }]}]}}
+        with patch.object(service, "_project_release_action_view", return_value=contract):
+            issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
+        self.assertEqual([issue["code"] for issue in issues], ["SOURCE_ACTION_WIDGET_NOT_DELIVERED"])
+
+    def test_native_widget_preflight_resolves_xmlid_only_page(self):
+        action = SimpleNamespace(
+            _name="ir.actions.act_window", id=9, type="ir.actions.act_window",
+            res_model="test.native", exists=lambda: True,
+        )
+        menu = SimpleNamespace(_name="ir.ui.menu", id=7, action=action, exists=lambda: True)
+        records = {
+            "test.native_menu": menu,
+            "test.native_action": action,
+        }
+
+        class Source(dict):
+            def ref(self, xmlid, raise_if_not_found=True):
+                return records.get(xmlid, False)
+
+        source = Source()
+        source.context = {}
+        source.cr = SimpleNamespace(dbname="source")
+        source.registry = SimpleNamespace(models={"test.native"})
+        model = SimpleNamespace(sudo=lambda: model, browse=lambda rid: action)
+        source["ir.actions.actions"] = model
+        source["ir.actions.act_window"] = model
+        service = TARGET.EditionReleaseSnapshotService(source)
+        pages = [{"menu_xmlid": "test.native_menu", "action_xmlid": "test.native_action", "res_model": "test.native"}]
+        with patch.object(
+            service, "_native_action_widget_issues", return_value=[{"code": "SOURCE_ACTION_WIDGET_UNSUPPORTED"}],
+        ) as widgets:
+            check = service._source_target_check(pages, validate_widgets=True)
+            self.assertTrue(check["blocking"])
+            widgets.assert_called_once_with(source, action, pages[0])
+
+    def test_release_rechecks_widgets_for_frozen_effective_pages(self):
+        page = {"page_key": "test.native", "enabled": True, "release_state": "released"}
+        retired = {"page_key": "retired.native", "enabled": True, "release_state": "retired"}
+        snapshot = SimpleNamespace(meta_json={"release_draft": {"pages": [page, retired]}})
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with patch.object(service, "_source_target_check", return_value={
+            "blocking": True,
+            "issues": [{"message": "test.native / form(12) / deadline: future_editor"}],
+        }) as check:
+            with self.assertRaisesRegex(ValueError, "RELEASE_PREFLIGHT_BLOCKED:.*future_editor"):
+                service.assert_release_native_widget_support(snapshot)
+            check.assert_called_once_with([page], validate_widgets=True)
+
     def test_legacy_snapshot_fingerprint_without_scene_composition_is_preserved(self):
         policy = {
             "product_key": "construction.standard",

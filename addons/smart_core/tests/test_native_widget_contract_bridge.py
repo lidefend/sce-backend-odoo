@@ -17,6 +17,7 @@ from core.contract_runtime.native_widget_contract import (  # noqa: E402
 )
 from core.unified_page_contract_v2_assembler import (  # noqa: E402
     _field_status,
+    _strict_field_descriptor,
     hydrate_final_layout_modifier_status,
     _assert_no_frontend_implementation_identity,
     _upgrade_contract_v2_field_descriptors,
@@ -109,6 +110,27 @@ class NativeWidgetContractBridgeTest(unittest.TestCase):
         self.assertEqual(activity["semanticType"], "activity_collection")
         self.assertEqual(activity["semanticType"], "activity_collection")
         self.assertNotIn("componentKey", activity)
+
+    def test_unknown_editor_keeps_identity_and_cannot_become_an_input(self) -> None:
+        descriptor = _strict_field_descriptor({
+            "fieldCode": "deadline",
+            "componentConfig": {"nativeWidget": "future_editor", "fieldType": "date"},
+            "fieldDescriptor": {"type": "date", "readonly": False},
+        })
+        self.assertEqual(descriptor["widgetType"], "date")
+        self.assertEqual(descriptor["semanticType"], "unsupported_native_widget")
+        self.assertTrue(descriptor["readonly"])
+
+    def test_native_activity_exception_keeps_readonly_status_and_icon_dependency(self) -> None:
+        descriptor = _strict_field_descriptor({
+            "fieldCode": "activity_exception_decoration",
+            "componentConfig": {"nativeWidget": "activity_exception", "fieldType": "selection"},
+            "fieldDescriptor": {"type": "selection", "readonly": False},
+        })
+        self.assertEqual(descriptor["widgetType"], "activity_exception")
+        self.assertEqual(descriptor["semanticType"], "status")
+        self.assertTrue(descriptor["readonly"])
+        self.assertEqual(descriptor["widgetOptions"]["activityExceptionIconField"], "activity_exception_icon")
 
     def test_presentation_variant_uses_canonical_control_when_no_rule_matches(self) -> None:
         phone = project_native_field_widget_contract(
