@@ -576,6 +576,7 @@ export interface ApiDataListRequest {
   fields?: string[] | '*';
   domain?: unknown[] | string;
   domain_raw?: string;
+  filter_domain_raw?: string[];
   need_total?: boolean;
   need_aggregates?: boolean;
   field_semantics?: Array<Record<string, unknown>>;

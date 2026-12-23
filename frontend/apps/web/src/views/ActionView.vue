@@ -2206,14 +2206,13 @@ function clearAllListConditions() {
 
 const {
   resolveEffectiveFilterDomain,
-  resolveEffectiveFilterDomainRaw,
+  resolveFilterDomainExpressions,
   resolveEffectiveRequestContext,
   resolveRouteRequestContext,
   resolveFilterContextLayers,
   mergeContext,
   mergeActiveFilterDomain,
 } = useActionViewRequestContextRuntime({
-  routeDomainRaw: () => String(routeQueryMap.value.domain_raw || '').trim(),
   routeContext: () => ({
     ...buildBusinessEntryRequestContext(routeQueryMap.value),
     ...resolveActionCollectionScopeContext(),
@@ -2955,7 +2954,6 @@ const {
 } = useActionViewLoadSuccessPhaseRuntime({
   applyLoadSuccess: applyLoadSuccess as (input: Record<string, unknown>) => Promise<void>,
   staticInput: {
-    resolveEffectiveFilterDomainRaw,
     pageText,
     restartLoadWithRouteSync: syncRouteStateAndReload,
     syncRouteListState,
@@ -3243,7 +3241,7 @@ const {
   staticInput: () => ({
     listProfile: listProfile.value,
     actionId: actionId.value,
-    resolveEffectiveFilterDomainRaw,
+    resolveFilterDomainExpressions,
     resolveEffectiveFilterDomain,
     resolveRouteRequestContext,
     resolveFilterContextLayers,

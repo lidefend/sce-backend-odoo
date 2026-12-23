@@ -118,10 +118,6 @@ export function resolveEffectiveFilterDomain(contractDomain: unknown, savedDomai
   return mergeSceneDomain(mergeSceneDomain(mergeSceneDomain(contractDomain, savedDomain), customDomain), groupDomain);
 }
 
-export function resolveEffectiveFilterDomainRaw(contractRaw: string, savedRaw: string): string {
-  return [contractRaw, savedRaw].filter(Boolean).join(' && ');
-}
-
 export function resolveEffectiveFilterContext(contractContext: Dict, savedContext: Dict): Dict {
   return { ...contractContext, ...savedContext };
 }

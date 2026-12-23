@@ -2577,6 +2577,68 @@ class TestScenarioDirectInitialization(
             self.assertEqual(rows[1][mobile_index], partner.mobile)
             self.assertNotIn("phone", exported["fields"])
 
+    def _assert_saved_list_domain_roundtrip(self, env, ordinary, reviewer, admin):
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.search_favorite_set import SearchFavoriteSetHandler
+
+        favorite_domain = [
+            "|",
+            "&", ["active", "=", False], ["email", "=", None],
+            "&", ["active", "=", True], ["id", "=", reviewer.id],
+        ]
+        saved = SearchFavoriteSetHandler(env=env).handle(payload={"params": {
+            "model": "res.users",
+            "name": "Synthetic active and inactive user filter",
+            "domain": favorite_domain,
+            "context": {"active_test": False},
+        }})
+        self.assertTrue(saved["ok"], saved)
+        favorite = env["ir.filters"].browse(saved["data"]["id"])
+        self.assertEqual(json.loads(favorite.domain), favorite_domain)
+        self.assertIn("false", favorite.domain)
+        self.assertIn("true", favorite.domain)
+        self.assertIn("null", favorite.domain)
+
+        list_handler = ApiDataHandler(env)
+        request = {
+            "op": "list",
+            "model": "res.users",
+            "fields": ["login"],
+            "domain": [("id", "in", [ordinary.id, reviewer.id, admin.id])],
+            "context": json.loads(favorite.context),
+        }
+        raw_fields = {
+            "domain_raw": lambda raw: raw,
+            "filter_domain_raw": lambda raw: [raw],
+        }
+        historical = env["ir.filters"].create({
+            "model_id": "res.users",
+            "name": "Synthetic historical user filter",
+            "user_id": env.uid,
+            "domain": "[('active', '=', False)]",
+        })
+        for field, carrier in raw_fields.items():
+            data, _ = list_handler.handle(params={**request, field: carrier(favorite.domain)})
+            self.assertCountEqual([row["id"] for row in data["records"]], [ordinary.id, reviewer.id])
+            data, _ = list_handler.handle(params={**request, field: carrier(historical.domain)})
+            self.assertEqual([row["id"] for row in data["records"]], ordinary.ids)
+            data, _ = list_handler.handle(params={
+                **request, field: carrier("[('id', 'in', active_ids)]"),
+            })
+            self.assertCountEqual([row["id"] for row in data["records"]], [ordinary.id, admin.id])
+
+            invalid_domains = (
+                repr(["|", ("id", "=", ordinary.id)]),
+                json.dumps([["partner_id", "any", ["|", ["id", "=", ordinary.partner_id.id]]]]),
+                json.dumps([["partner_id", "any", [["id", "="]]]]),
+            )
+            for raw in invalid_domains:
+                with self.subTest(field=field, domain=raw):
+                    result = list_handler.handle(params={**request, field: carrier(raw)})
+                    self.assertFalse(result["ok"], result)
+                    self.assertEqual(result["error"]["code"], 400)
+                    self.assertEqual(result["error"]["message"], f"{field} 无效")
+
     def _assert_enterprise_settings_system_user_flow(self):
         from odoo.addons.smart_core.delivery.native_config_menu_projection import (
             native_config_delivery_groups,
@@ -2833,13 +2895,18 @@ class TestScenarioDirectInitialization(
                     "context_raw": repr({"default_user_id": ordinary.id}),
                     "native_action_context_raw": "{'active_test': not user.active, 'default_user_id': uid}",
                 }, {})
-                records, meta = ApiDataHandler(managed_users.env).handle(params={
+                filter_env = managed_users.with_context(active_ids=[ordinary.id, admin.id]).env
+                records, meta = ApiDataHandler(filter_env).handle(params={
                     **request_context,
                     "op": "list",
                     "model": "res.users",
                     "fields": ["login"],
-                    "domain": [("id", "in", [ordinary.id, reviewer.id])],
-                    "domain_raw": repr([("login", "=", ordinary.login)]),
+                    "domain": [("id", "in", [ordinary.id, reviewer.id, admin.id])],
+                    "domain_raw": repr([("id", "!=", admin.id)]),
+                    "filter_domain_raw": [
+                        repr(["|", ("id", "=", ordinary.id), ("id", "=", admin.id)]),
+                        "[('id', 'in', active_ids)]",
+                    ],
                     "filter_context": [
                         "{'active_test': True, 'lang': user.lang}",
                         "{}",
@@ -2850,6 +2917,7 @@ class TestScenarioDirectInitialization(
                 self.assertEqual([row["id"] for row in records["records"]], ordinary.ids)
                 self.assertTrue(meta["context_raw_applied"])
                 self.assertTrue(meta["domain_raw_applied"])
+                self._assert_saved_list_domain_roundtrip(filter_env, ordinary, reviewer, admin)
                 inactive_fixture.rollback()
             role_action = target.action_sc_manage_business_roles()
             self.assertEqual(role_action["domain"], [("user_id", "=", ordinary.id)])

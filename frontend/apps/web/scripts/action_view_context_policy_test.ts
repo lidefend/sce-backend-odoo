@@ -44,14 +44,16 @@ const { executeLoadDataRequest } = useActionViewLoadRequestRuntime();
 const routeContextRaw = '{"default_user_id":15}';
 const sourceContextRaw = "{**({'active_test': user.active}), **({'default_user_id': 15})}";
 const filterContextRaw = "{'group_by': 'role_id'}";
-const filterDomainRaw = "[('state', '=', 'active')]";
+const presetDomainRaw = "[('state', '=', 'active')]";
+const savedDomainRaw = "[('role_id', 'in', active_ids)]";
+const routeDomainRaw = "[('user_id', '=', 15)]";
 const ref = <T>(value: T) => ({ value });
 const noFields = () => [] as string[];
 const contract = (params: Record<string, unknown>) =>
   ({ primaryDataSource: { params }, widgetsByFieldCode: new Map() } as Parameters<typeof executeLoadDataRequest>[0]['contract']);
 
-const filterChip = (key: string, context: Record<string, unknown>, contextRaw: string) =>
-  ({ key, context, contextRaw, domain: [], domainRaw: '' });
+const filterChip = (key: string, context: Record<string, unknown>, contextRaw: string, domainRaw = '') =>
+  ({ key, context, contextRaw, domain: [], domainRaw });
 
 function buildRequestContext(
   preset = filterChip('preset', {}, ''),
@@ -59,7 +61,6 @@ function buildRequestContext(
   group?: { field: string; context: Record<string, unknown>; contextRaw: string },
 ) {
   return useActionViewRequestContextRuntime({
-    routeDomainRaw: () => '',
     routeContext: () => ({ route_marker: true }),
     menuId: ref(null),
     activeField: ref(''),
@@ -78,6 +79,7 @@ function buildRequestContext(
 async function captureCollectionRequest(
   params: Record<string, unknown>,
   contextRuntime = buildRequestContext(),
+  routeDomain?: string,
 ) {
   let payload: Record<string, unknown> | undefined;
   await executeLoadDataRequest({
@@ -95,7 +97,8 @@ async function captureCollectionRequest(
     contractLimit: 40,
     groupPageOffsets: {},
     routeContextRaw,
-    resolveEffectiveFilterDomainRaw: () => filterDomainRaw,
+    routeDomainRaw: routeDomain,
+    resolveFilterDomainExpressions: contextRuntime.resolveFilterDomainExpressions,
     resolveEffectiveFilterDomain: () => [['role_id', '=', 2]],
     resolveRouteRequestContext: contextRuntime.resolveRouteRequestContext,
     resolveFilterContextLayers: contextRuntime.resolveFilterContextLayers,
@@ -145,7 +148,7 @@ async function captureCollectionRequest(
 }
 
 const structuredContext = { default_user_id: 15 };
-const activePreset = filterChip('preset', { preset_only: 7, winner: 'preset' }, "{'active_test': False}");
+const activePreset = filterChip('preset', { preset_only: 7, winner: 'preset' }, "{'active_test': False}", presetDomainRaw);
 const emptyFavorite = filterChip('saved', {}, '{}');
 const combinedRequest = await captureCollectionRequest(
   { context: structuredContext, context_raw: sourceContextRaw },
@@ -156,11 +159,12 @@ assert.deepEqual(combinedRequest.filter_context, [
   "{'active_test': False}",
 ]);
 
-const savedFavorite = filterChip('saved', { saved_only: 8, winner: 'saved' }, "{'saved_uid': uid}");
+const savedFavorite = filterChip('saved', { saved_only: 8, winner: 'saved' }, "{'saved_uid': uid}", savedDomainRaw);
 const group = { field: 'role_id', context: { grouping_only: 9 }, contextRaw: "{'winner': 'group', 'group_uid': uid}" };
 const dynamicRequest = await captureCollectionRequest(
   { context: structuredContext, context_raw: sourceContextRaw },
   buildRequestContext(activePreset, savedFavorite, group),
+  routeDomainRaw,
 );
 assert.deepEqual(dynamicRequest.context, { default_user_id: 15, route_marker: true });
 assert.equal(dynamicRequest.context_raw, sourceContextRaw);
@@ -173,7 +177,21 @@ assert.deepEqual(dynamicRequest.filter_context, [
   "{'winner': 'group', 'group_uid': uid}",
 ]);
 assert.deepEqual(dynamicRequest.domain, [['user_id', '=', 15], ['role_id', '=', 2]]);
-assert.equal(dynamicRequest.domain_raw, filterDomainRaw);
+assert.equal(dynamicRequest.domain_raw, routeDomainRaw);
+assert.deepEqual(dynamicRequest.filter_domain_raw, [presetDomainRaw, savedDomainRaw]);
+
+const contractDomainRequest = await captureCollectionRequest(
+  { domain_raw: presetDomainRaw },
+  buildRequestContext(activePreset, savedFavorite),
+);
+assert.equal(contractDomainRequest.domain_raw, presetDomainRaw);
+assert.deepEqual(contractDomainRequest.filter_domain_raw, [savedDomainRaw]);
+
+const duplicateFilterRequest = await captureCollectionRequest(
+  {},
+  buildRequestContext(activePreset, filterChip('saved', {}, '', presetDomainRaw)),
+);
+assert.deepEqual(duplicateFilterRequest.filter_domain_raw, [presetDomainRaw]);
 
 const deduplicatedRequest = await captureCollectionRequest({ context: structuredContext, context_raw: '' });
 assert.deepEqual(deduplicatedRequest.context, { default_user_id: 15, route_marker: true });

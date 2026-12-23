@@ -289,10 +289,10 @@
       "literal": "api.data.aggregate",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2280,
-        2319,
-        2368,
-        2497
+        2279,
+        2318,
+        2367,
+        2496
       ],
       "occurrences": 4,
       "classification": "contract-derived",
@@ -1605,7 +1605,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3490
+        3488
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

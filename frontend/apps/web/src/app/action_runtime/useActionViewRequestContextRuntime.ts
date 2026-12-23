@@ -6,7 +6,6 @@ import {
   mergeActiveFilter,
   resolveEffectiveFilterContext as resolveEffectiveFilterContextRuntime,
   resolveEffectiveFilterDomain as resolveEffectiveFilterDomainRuntime,
-  resolveEffectiveFilterDomainRaw as resolveEffectiveFilterDomainRawRuntime,
   resolveEffectiveRequestContext as resolveEffectiveRequestContextRuntime,
   resolveFilterContext,
   resolveFilterContextRaw,
@@ -33,7 +32,6 @@ type GroupByChip = {
 };
 
 type UseActionViewRequestContextRuntimeOptions = {
-  routeDomainRaw: () => string;
   routeContext?: () => Dict;
   menuId: Ref<number | null>;
   activeField: Ref<string>;
@@ -90,11 +88,11 @@ export function useActionViewRequestContextRuntime(options: UseActionViewRequest
     );
   }
 
-  function resolveEffectiveFilterDomainRaw() {
-    return [
-      options.routeDomainRaw(),
-      resolveEffectiveFilterDomainRawRuntime(resolveContractFilterDomainRaw(), resolveSavedFilterDomainRaw()),
-    ].map((item) => String(item || '').trim()).filter(Boolean).join(' && ');
+  function resolveFilterDomainExpressions(): string[] {
+    return [...new Set([
+      resolveContractFilterDomainRaw().trim(),
+      resolveSavedFilterDomainRaw().trim(),
+    ])].filter((raw) => raw && raw !== '[]');
   }
 
   function resolveEffectiveFilterContext() {
@@ -158,7 +156,7 @@ export function useActionViewRequestContextRuntime(options: UseActionViewRequest
     resolveSavedFilterContext,
     resolveSavedFilterContextRaw,
     resolveEffectiveFilterDomain,
-    resolveEffectiveFilterDomainRaw,
+    resolveFilterDomainExpressions,
     resolveEffectiveFilterContext,
     resolveGroupByContext,
     resolveGroupByContextRaw,
