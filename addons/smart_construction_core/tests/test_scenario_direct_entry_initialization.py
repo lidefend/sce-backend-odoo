@@ -2493,6 +2493,11 @@ class TestScenarioDirectInitialization(
                 form_arch, _ = Users._get_view(form.id, "form")
                 self.assertEqual(len(form_arch.xpath("//field[@name='login']")), 1)
                 self.assertFalse(form_arch.xpath("//field[@name='sc_runtime_source_login']"))
+                legacy_group_fields = Users.fields_get([
+                    "sc_user_role_group_ids", "sc_user_permission_group_ids",
+                ])
+                self.assertEqual(set(legacy_group_fields), {"sc_user_role_group_ids"})
+                self.assertTrue(legacy_group_fields["sc_user_role_group_ids"]["readonly"])
                 for field_name in ("sc_user_role_group_ids", "sc_user_permission_group_ids"):
                     with self.subTest(field=field_name):
                         with self.assertRaisesRegex(ValidationError, "企业角色授权"):
