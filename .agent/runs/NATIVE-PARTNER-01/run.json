@@ -6,7 +6,9 @@
     ".agent/goals/NATIVE-PARTNER-01.yaml",
     ".agent/runs/NATIVE-PARTNER-01/run.json",
     "docs/ops/iterations/NATIVE-PARTNER-01.md",
-    "addons/smart_construction_core/models/support/partner_business.py"
+    "addons/smart_construction_core/models/support/partner_business.py",
+    "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -46,7 +48,8 @@
       "inputs": [
         "addons/smart_construction_core/models/support/partner_business.py",
         "addons/smart_construction_core/data/supplier_type_data.xml",
-        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
       ],
       "kind": "runtime"
     }

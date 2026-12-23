@@ -306,10 +306,9 @@ class ResPartner(models.Model):
 
     @api.model
     def _sc_backfill_supplier_type_ids(self):
-        """[DEPRECATED] 回填供应商类型多对多字段，已弃用。
+        """由 supplier_type_data.xml 加载时回填旧供应商类型多对多字段。
 
-        自 v0.3.0 起，业务伙伴分类统一收敛到 category_id（业务分类）。
-        本方法保留仅为历史数据兼容，不再主动调用。
+        category_id 承载正式业务分类。这里维护安装和升级所需的历史兼容数据。
         """
         partners = self.sudo().with_context(active_test=False).search([("supplier_rank", ">", 0)])
         if not partners:
