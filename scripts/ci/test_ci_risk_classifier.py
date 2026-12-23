@@ -215,6 +215,31 @@ class Users(models.Model):
             ],
         )
 
+    def test_record_parameter_environment_and_alias(self):
+        original = """
+class ApprovalPolicy(models.Model):
+    _inherit = "sc.approval.policy"
+
+    def _start_submission_review(self, record, model_name, vals):
+        return record
+"""
+        for setup, expression, expected in (
+            ("", 'record.env["res.partner"].create(vals)', ["cross_model_write"]),
+            ("env = record.env", 'env["res.partner"].create(vals)', ["cross_model_write"]),
+            ("", "record.env[model_name].create(vals)", ["unresolved_model_write"]),
+            ("env = record.env", "env[model_name].create(vals)", ["unresolved_model_write"]),
+            ("env = record.env", 'env["sc.approval.policy"].create(vals)', []),
+            ("", "record.create(vals)", []),
+        ):
+            with self.subTest(expression=expression):
+                statements = [statement for statement in (setup, expression) if statement]
+                updated = original.replace(
+                    "        return record",
+                    "\n".join(f"        {statement}" for statement in (*statements, "return record")),
+                )
+                candidates = self.review.candidates_for_path(self.path, original, updated)
+                self.assertEqual([candidate["signal"] for candidate in candidates], expected)
+
     def test_requires_matching_task_evidence_for_the_exact_candidate_digest(self):
         class_source = """class Users(models.Model):
     _inherit = "res.users"

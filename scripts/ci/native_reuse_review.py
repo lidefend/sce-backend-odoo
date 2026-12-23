@@ -79,8 +79,11 @@ class _RiskCalls(ast.NodeVisitor):
     def _binding(self, node):
         if isinstance(node, ast.Name):
             return self.bindings.get(node.id)
-        if isinstance(node, ast.Attribute) and self._binding(node.value) is not None:
-            return _ENV if node.attr == "env" else _UNRESOLVED_MODEL
+        if isinstance(node, ast.Attribute):
+            if node.attr == "env":
+                return _ENV
+            if self._binding(node.value) is not None:
+                return _UNRESOLVED_MODEL
         if isinstance(node, ast.Subscript):
             base = self._binding(node.value)
             if base is _ENV:
