@@ -162,6 +162,10 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
                 self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
                 self.assertEqual(project.call_args.kwargs, {"render_profile": "readonly"})
                 model.with_context.assert_not_called()
+            with patch.object(service, "_project_release_action_view", side_effect=[empty, {}, badge]) as project:
+                self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
+                self.assertEqual(project.call_args.kwargs, {"render_profile": "readonly", "widget_layout_only": True})
+                model.with_context.assert_not_called()
             with patch.object(service, "_project_release_action_view", side_effect=[empty, empty, badge]) as project:
                 self.assertEqual(service._native_action_widget_issues(source_env, action, page), [])
                 self.assertEqual(project.call_args.kwargs, {"record_id": 17})

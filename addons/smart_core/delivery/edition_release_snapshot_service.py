@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from collections import Counter
 from copy import deepcopy
 from typing import Any
@@ -27,6 +28,8 @@ from .edition_release_snapshot_promotion_service import EditionReleaseSnapshotPr
 from .product_policy_service import ProductPolicyService
 from .product_scene_composition import compose_product_policy
 from .published_scene_surface_service import PublishedSceneSurfaceService
+
+_logger = logging.getLogger(__name__)
 from .scene_identity import native_delegate_scene_key
 
 
@@ -1285,6 +1288,13 @@ class EditionReleaseSnapshotService:
             )
         except (AccessError, ValueError):
             contract = {}
+        if not contract:
+            try:
+                contract = self._project_release_action_view(
+                    source_env, action, "form", render_profile="readonly", widget_layout_only=True,
+                )
+            except (AccessError, ValueError):
+                contract = {}
         evidence |= self._projected_widget_facts(contract) & expected
         if not expected - evidence:
             return evidence
@@ -1315,7 +1325,7 @@ class EditionReleaseSnapshotService:
 
     @staticmethod
     def _project_release_action_view(
-        source_env, action, view_type, *, record_id=None, render_profile=None,
+        source_env, action, view_type, *, record_id=None, render_profile=None, widget_layout_only=False,
     ):
         from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from ..handlers.ui_contract_v2 import UiContractV2Handler
@@ -1338,9 +1348,10 @@ class EditionReleaseSnapshotService:
         }
         if record_id:
             params["record_id"] = record_id
-        result = UiContractV2Handler(
+        handler = UiContractV2Handler(
             env=source_env, su_env=source_env, payload={"params": params}
-        ).handle()
+        )
+        result = handler.read_release_form_widget_layout() if widget_layout_only else handler.handle()
         return _dict(result.data) if result.ok else {}
 
     def _draft_delta(self, *, current_active, draft_pages: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1532,6 +1543,16 @@ class EditionReleaseSnapshotService:
             policy_override=policy_override,
         )
         if int(draft_contract.get("blocking_issue_count") or 0) > 0:
+            for check in _list(draft_contract.get("preflight_checks")):
+                if not _dict(check).get("blocking"):
+                    continue
+                for issue in _list(check.get("issues")):
+                    issue = _dict(issue)
+                    _logger.warning(
+                        "Release preflight blocked product=%s check=%s code=%s page=%s detail=%s",
+                        resolved_product_key, check.get("key"), issue.get("code"),
+                        issue.get("page_key"), issue.get("message"),
+                    )
             blocking = [
                 "%s[%s]" % (
                     _text(row.get("key")),
