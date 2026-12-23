@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "8c4092e104e17851558f9461bf785c61e37f9629",
+  "baseline_sha": "c933abb6b210ed1d0aeb3b4a2ff0ac10dde3f6f9",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/NATIVE-FIELD-05.yaml",
