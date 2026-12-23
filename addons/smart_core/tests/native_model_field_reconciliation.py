@@ -56,7 +56,7 @@ class NativeModelFieldReconciliationMixin:
             if fallback is not None:
                 properties = fallback["properties"]
                 model = model.with_context(lang="en_US")
-            elif removed_result:
+            elif declaration["change"] == "removed":
                 replacement = removed_result["replacement"]
                 self.assertNotIn(field_name, model._fields)
                 metadata = model.fields_get([field_name] + ([replacement] if replacement else []))

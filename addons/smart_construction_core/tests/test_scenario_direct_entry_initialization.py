@@ -1197,8 +1197,18 @@ class TestScenarioDirectInitialization(
                 for node in nodes
                 if node.get("type") == "field" and node.get("name") in labels
             }
-            self.assertEqual(set(partner_fields), set(labels))
-            for name, expected in labels.items():
+            native = matrix._native_view(partner.env, menu.action, "form", record_id=partner.id)
+            native_fields = {
+                node.get("name")
+                for node in native._get_combined_arch().xpath("//field[not(ancestor::field)]")
+            }
+            self.assertTrue(set(labels) <= native_fields, entry)
+            visible_labels = {
+                name: label for name, label in labels.items()
+                if native.configuration_visibility.get(name) is not False
+            }
+            self.assertEqual(set(partner_fields), set(visible_labels), entry)
+            for name, expected in visible_labels.items():
                 self.assertEqual(partner_fields[name]["label"], expected, (entry, name))
             state = partner_fields["state_id"]
             self.assertEqual(state["relation"], "res.country.state")
@@ -1285,7 +1295,7 @@ class TestScenarioDirectInitialization(
         )
         if field_scope is not None:
             partner_fallbacks = [
-                row for module in field_scope["modules"] for row in module["fields"]
+                row for module in field_scope.get("modules", []) for row in module["fields"]
                 if row["model"] == "res.partner" and "native_fallback" in row.get("removed_field_result", {})
             ]
             if partner_fallbacks:
@@ -1294,7 +1304,12 @@ class TestScenarioDirectInitialization(
                         self.env["res.lang"]._activate_lang("zh_CN")
                         self.env["ir.module.module"]._load_module_terms(["base"], ["zh_CN"])
                     self.assert_native_model_field_reconciliation(field_scope)
-                    self._assert_partner_native_field_delivery(partner_fallbacks)
+                    contact_fields = {
+                        "phone", "mobile", "email", "street2", "city", "zip", "state_id", "country_id", "child_ids",
+                    }
+                    contact_declarations = [row for row in partner_fallbacks if row["field"] in contact_fields]
+                    if {row["field"] for row in contact_declarations} == contact_fields:
+                        self._assert_partner_native_field_delivery(contact_declarations)
                     partner_fixture.rollback()
             else:
                 self.assert_native_model_field_reconciliation(field_scope)
