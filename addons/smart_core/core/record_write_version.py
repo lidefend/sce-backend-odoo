@@ -53,36 +53,92 @@ def record_version_policy():
     }
 
 
+def _version_storage(model, ancestors=()):
+    """Return the version-readable native storage plan, or None."""
+    if not model._auto or (model._log_access and "write_date" not in model._fields):
+        return None
+    delegated = []
+    for parent_name, link_name in sorted(model._inherits.items()):
+        link = model._fields.get(link_name)
+        if (
+            not link or not link.store or link.type != "many2one"
+            or link.comodel_name != parent_name or parent_name in ancestors
+        ):
+            return None
+        try:
+            parent = model.env[parent_name]
+        except KeyError:
+            return None
+        storage = _version_storage(parent, (*ancestors, parent_name))
+        if storage is None:
+            return None
+        delegated.append((parent_name, link_name, storage))
+    return delegated
+
+
+def _record_version_storage(model):
+    # The subject's audited row is the public scope and receipt authority.
+    if not model._log_access:
+        return None
+    return _version_storage(model, (model._name,))
+
+
 def supports_record_version(model):
-    return bool(
-        model._auto and model._log_access
-        and "write_date" in model._fields
+    return _record_version_storage(model) is not None
+
+
+def _read_native_row_revisions(record, delegated, *, lock):
+    from odoo.tools import SQL
+
+    links = [link for _, link, _ in delegated]
+    record.flush_recordset((["write_date"] if record._log_access else []) + links)
+    columns = SQL(", ").join([
+        SQL("xmin::text"),
+        SQL("write_date") if record._log_access else SQL("NULL"),
+        *(SQL.identifier(field) for field in links),
+    ])
+    statement = SQL(
+        "SELECT %s FROM %s WHERE id = %s", columns, SQL.identifier(record._table), record.id,
     )
+    if lock:
+        statement = SQL("%s FOR UPDATE NOWAIT", statement)
+    record.env.cr.execute(statement)
+    row = record.env.cr.fetchone()
+    if not row:
+        return []
+
+    transaction_id, write_date, *parent_ids = row
+    revisions = [[record._name, record.id, transaction_id, str(write_date)]]
+    for (model, _field, storage), parent_id in zip(delegated, parent_ids):
+        if not parent_id:
+            return []
+        parent = record.env[model].browse(parent_id)
+        parent_revisions = _read_native_row_revisions(parent, storage, lock=lock)
+        if not parent_revisions:
+            return []
+        revisions.extend(parent_revisions)
+    return revisions
 
 
 def read_row_version(record, scope, *, lock=False):
-    """Return the row revision bound to the authorized read/write scope.
+    """Bind the record and its native delegated storage to the authorized scope.
 
-    The row transaction ID distinguishes writes within the same wall-clock
-    second. Request handlers acquire the lock inside their mutation savepoint,
-    and only after native authorization and scope checks.
+    The transaction ID distinguishes writes within the same wall-clock second.
+    The handler acquires the locks inside its mutation savepoint after native
+    record authorization and scope checks.
     """
-    from odoo.tools import SQL
-
     record.ensure_one()
-    record.flush_recordset(["write_date"])
-    query = (
-        "SELECT xmin::text, write_date FROM %s WHERE id = %s FOR UPDATE NOWAIT"
-        if lock else "SELECT xmin::text, write_date FROM %s WHERE id = %s"
-    )
-    record.env.cr.execute(SQL(query, SQL.identifier(record._table), record.id))
-    row = record.env.cr.fetchone()
-    if not row:
+    storage = _record_version_storage(record)
+    if storage is None:
         return ""
-    transaction_id, write_date = row
-    identity = json.dumps([
-        record._name, record.id, transaction_id, str(write_date),
+    revisions = _read_native_row_revisions(record, storage, lock=lock)
+    if not revisions:
+        return ""
+    identity = [
+        *revisions[0],
         record.env.uid, record.env.company.id, sorted(record.env.companies.ids),
         scope.get("company_id"), scope.get("project_id"), scope.get("operation_strategy"),
-    ], separators=(",", ":"))
-    return TOKEN_PREFIX + sha256(identity.encode()).hexdigest()
+    ]
+    if len(revisions) > 1:
+        identity.append(revisions[1:])
+    return TOKEN_PREFIX + sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
