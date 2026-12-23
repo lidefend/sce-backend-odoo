@@ -1201,11 +1201,27 @@ class EditionReleaseSnapshotService:
                     if token == "open_move_widget":
                         continue
                     if token == "autosave_many2many_tags":
-                        descriptor = _dict(_dict(subview.get("fields")).get(row.get("name")))
+                        descriptor = _dict(row.get("fieldDescriptor")) or _dict(_dict(subview.get("fields")).get(row.get("name")))
                         relation = _dict(descriptor.get("relationEntry"))
+                        capabilities = _dict(tree.get("capabilities"))
+                        business_columns = {
+                            _text(column.get("name") if isinstance(column, dict) else column)
+                            for column in _list(tree.get("columns"))
+                        }
+                        modifiers = _dict(row.get("modifiers"))
+                        attrs = _dict(row.get("attributes"))
+                        readonly = modifiers.get("readonly", attrs.get("readonly", row.get("readonly")))
+                        if readonly is None:
+                            readonly = descriptor.get("readonly", False)
                         if (row.get("field_type") != "many2many"
                                 or field.get("fieldType") != "one2many"
-                                or _dict(tree.get("capabilities")).get("inline_edit") is not True
+                                or capabilities.get("inline_edit") is not True
+                                or capabilities.get("can_write") is not True
+                                or _dict(subview.get("policies")).get("inline_edit") is not True
+                                or _text(row.get("name")) not in business_columns
+                                or readonly in (True, 1, "1", "true", "True")
+                                or modifiers.get("invisible", attrs.get("invisible")) in (True, 1, "1", "true", "True")
+                                or modifiers.get("column_invisible", attrs.get("column_invisible")) in (True, 1, "1", "true", "True")
                                 or relation.get("can_read") is not True):
                             continue
                     if token == "section_and_note_text" and not any(
@@ -1661,6 +1677,8 @@ class EditionReleaseSnapshotService:
         targets = self._widget_release_targets(
             _list(draft.get("pages")) or self._draft_pages_from_policy(policy), policy,
         )
+        if not targets or self._target_integrity_check(targets)["blocking"]:
+            raise ValueError("RELEASE_WIDGET_SCOPE_UNAVAILABLE")
         check = self._source_target_check(targets, validate_widgets=True)
         if check.get("blocking"):
             reasons = ", ".join(

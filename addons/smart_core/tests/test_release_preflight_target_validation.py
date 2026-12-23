@@ -323,6 +323,21 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "RELEASE_WIDGET_SCOPE_UNAVAILABLE"):
             service.assert_release_native_widget_support(SimpleNamespace(meta_json={}, snapshot_json={}))
 
+    def test_rollback_rejects_policy_without_recoverable_targets_before_writing(self):
+        current = SimpleNamespace(write=Mock())
+        target = SimpleNamespace(
+            active=True, state="superseded", product_key="test.native",
+            exists=lambda: True, write=Mock(), id=8, meta_json={},
+            snapshot_json={"policy": {"product_key": "test.native"}},
+        )
+        model = SimpleNamespace(search=lambda *args, **kwargs: current, browse=lambda rid: target)
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        with patch.object(service, "_model", return_value=model):
+            with self.assertRaisesRegex(ValueError, "RELEASE_WIDGET_SCOPE_UNAVAILABLE"):
+                service.rollback_to_snapshot(product_key="test.native", target_snapshot_id=8)
+        current.write.assert_not_called()
+        target.write.assert_not_called()
+
     def test_rollback_keeps_active_snapshot_when_target_widget_check_fails(self):
         current = SimpleNamespace(write=Mock())
         target = SimpleNamespace(
@@ -338,6 +353,32 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
                 service.rollback_to_snapshot(product_key="test.native", target_snapshot_id=8)
         current.write.assert_not_called()
         target.write.assert_not_called()
+
+    def test_recoverable_scene_page_needs_no_native_action(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        page = {"page_key": "test.scene", "scene_key": "test.scene", "route": "/s/test.scene",
+                "enabled": True, "release_state": "released"}
+        service.assert_release_native_widget_support(SimpleNamespace(
+            meta_json={"release_draft": {"pages": [page]}}, snapshot_json={},
+        ))
+
+    def test_autosave_widget_requires_editable_consumable_business_column(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        row = {"name": "tags", "field_type": "many2many", "widget": "autosave_many2many_tags",
+               "widget_source": "native_explicit", "native_locator": "/tree[1]/field[1]",
+               "fieldDescriptor": {"relationEntry": {"can_read": True}}}
+        tree = {"capabilities": {"inline_edit": True, "can_write": True},
+                "columns": [{"name": "tags"}], "column_occurrences": [row]}
+        subview = {"tree": tree, "policies": {"inline_edit": True}}
+        contract = {"layoutContract": {"containerTree": [{
+            "fieldCode": "lines", "fieldDescriptor": {"fieldType": "one2many", "subview": subview},
+        }]}}
+        self.assertTrue(service._projected_widget_facts(contract))
+        tree["columns"] = []
+        self.assertFalse(service._projected_widget_facts(contract))
+        tree["columns"] = [{"name": "tags"}]
+        row["fieldDescriptor"]["relationEntry"]["can_read"] = False
+        self.assertFalse(service._projected_widget_facts(contract))
 
     def test_native_widget_preflight_resolves_xmlid_only_page(self):
         action = SimpleNamespace(
@@ -376,7 +417,8 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
             widgets.assert_called_once_with(source, action, pages[0])
 
     def test_release_rechecks_widgets_for_frozen_effective_pages(self):
-        page = {"page_key": "test.native", "enabled": True, "release_state": "released"}
+        page = {"page_key": "test.native", "enabled": True, "release_state": "released",
+                "route": "/s/test.native", "scene_key": "test.native"}
         retired = {"page_key": "retired.native", "enabled": True, "release_state": "retired"}
         snapshot = SimpleNamespace(meta_json={"release_draft": {"pages": [page, retired]}})
         service = TARGET.EditionReleaseSnapshotService(env={})

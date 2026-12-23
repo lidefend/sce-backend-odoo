@@ -1804,9 +1804,16 @@ class _TreeFormParserMixin:
             if not entry.get('tree'):
                 entry['tree'] = {'columns': ['display_name']}
             tree_contract = entry.get('tree') or {}
+            tree_capabilities = tree_contract.get('capabilities') or {}
             business_columns = self._business_x2many_tree_columns(
                 tree_contract.get('columns_schema') or tree_contract.get('columns') or [],
                 relation_fields,
+                allow_autosave_tags=(
+                    ftype == 'one2many'
+                    and tree_capabilities.get('inline_edit') is True
+                    and tree_capabilities.get('can_write') is True
+                    and entry.get('policies', {}).get('inline_edit', True)
+                ),
             )
             entry['tree']['columns'] = business_columns
             entry['tree']['column_policy'] = {
@@ -1818,7 +1825,6 @@ class _TreeFormParserMixin:
                 'policies',
                 {'inline_edit': True, 'can_create': True, 'can_unlink': True},
             )
-            tree_capabilities = tree_contract.get('capabilities') if isinstance(tree_contract, dict) else {}
             if isinstance(tree_capabilities, dict):
                 for policy_key, capability_key in (
                     ('inline_edit', 'inline_edit'),
@@ -1858,14 +1864,16 @@ class _TreeFormParserMixin:
                 field_meta['temporal'] = temporal
         return fields_map if isinstance(fields_map, dict) else {}
 
-    def _business_x2many_tree_columns(self, columns, relation_fields):
+    def _business_x2many_tree_columns(self, columns, relation_fields, *, allow_autosave_tags=False):
         out = []
         for col in columns or []:
             name = col.get('name') if isinstance(col, dict) else col
             name = str(name or '').strip()
             meta = (relation_fields or {}).get(name) or {}
             ttype = str(meta.get('type') or 'char')
-            if not self._is_business_edit_x2many_column(name, meta, ttype, col if isinstance(col, dict) else {}):
+            if not self._is_business_edit_x2many_column(
+                    name, meta, ttype, col if isinstance(col, dict) else {},
+                    allow_autosave_tags=allow_autosave_tags):
                 continue
             selection = meta.get('selection')
             temporal = project_declared_field_temporal(ttype)
@@ -1881,14 +1889,19 @@ class _TreeFormParserMixin:
             })
         return out
 
-    def _is_business_edit_x2many_column(self, name, meta, ttype, column_contract=None):
+    def _is_business_edit_x2many_column(self, name, meta, ttype, column_contract=None, *, allow_autosave_tags=False):
         if not name:
             return False
         column_contract = column_contract or {}
         modifiers = column_contract.get('modifiers') if isinstance(column_contract.get('modifiers'), dict) else {}
         if self._static_truthy_modifier(column_contract.get('invisible')) or self._static_truthy_modifier(modifiers.get('invisible')):
             return False
-        if column_contract.get('optional') == 'hide':
+        autosave_tags = (
+            allow_autosave_tags and ttype == 'many2many'
+            and column_contract.get('widget_source') == 'native_explicit'
+            and column_contract.get('widget') == 'autosave_many2many_tags'
+        )
+        if column_contract.get('optional') == 'hide' and not autosave_tags:
             return False
         if column_contract.get('column_invisible') is not None or modifiers.get('column_invisible') is not None:
             return False
@@ -1905,7 +1918,14 @@ class _TreeFormParserMixin:
         }
         if name in blocked_names:
             return False
-        if ttype in ('one2many', 'many2many', 'binary', 'html', 'properties'):
+        if ttype == 'many2many':
+            readonly = column_contract.get('readonly', meta.get('readonly'))
+            return (
+                autosave_tags
+                and bool(meta.get('relation'))
+                and not self._static_truthy_modifier(readonly)
+            )
+        if ttype in ('one2many', 'binary', 'html', 'properties'):
             return False
         return True
 

@@ -81,7 +81,7 @@ export function createOne2manyColumnOptionsRuntime(
   async function queryOne2manyColumnOptions(
     fieldName: string,
     rowKey: string,
-    column: { name: string; key?: string; nativeFieldDescriptor?: import('@sc/schema').FieldDescriptor },
+    column: { name: string; key?: string; widget?: string; nativeFieldDescriptor?: import('@sc/schema').FieldDescriptor },
     keyword = '',
   ): Promise<RelationOption[]> {
     const key = `${fieldName}:${rowKey}:${column.key || column.name}`;
@@ -169,7 +169,7 @@ export function createOne2manyColumnOptionsRuntime(
           order: relationOrder(descriptor),
           domain,
           search_term: search || undefined,
-          search_mode: search && descriptor?.widgetType === 'many2one_barcode' ? 'native_name' : undefined,
+          search_mode: search && column.widget === 'many2one_barcode' ? 'native_name' : undefined,
           context: effectiveContext,
           silentErrors: true,
         });

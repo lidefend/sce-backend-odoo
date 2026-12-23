@@ -17,6 +17,7 @@
     "addons/smart_core/delivery/edition_release_snapshot_service.py",
     "addons/smart_core/handlers/api_data.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
     "addons/smart_core/tests/test_native_widget_contract_bridge.py",
     "addons/smart_core/tests/test_release_preflight_target_validation.py",
     "contracts/generated/contract_structure_fingerprint.json",
@@ -33,7 +34,9 @@
     "frontend/apps/web/package.json",
     "frontend/apps/web/scripts/native_embedded_widget_browser_check.mjs",
     "frontend/apps/web/scripts/native_widget_provenance_test.ts",
+    "frontend/apps/web/scripts/professional_detail_collection_model_test.ts",
     "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+    "frontend/apps/web/scripts/relation_heading_component_test.mjs",
     "frontend/apps/web/src/api/data.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewLoadRequestRuntime.ts",
@@ -71,7 +74,9 @@
     "frontend/packages/schema/src/index.ts",
     "frontend/pnpm-lock.yaml",
     "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/frontend_professional_detail_collection_guard.py",
     "scripts/verify/test_contract_fidelity_plan_guard.py",
+    "scripts/verify/test_frontend_professional_detail_collection_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
@@ -141,9 +146,9 @@
     }
   },
   "blockers": [
-    "Installed construction.standard preflight has zero findings across 144 pages. Exact final-candidate product ORM, protected PR checks, and Maintenance browser journey remain pending."
+    "R3 requires the final candidate real accounting and Maintenance browser journeys, clean installed preflight, product ORM, and exact remote gates."
   ],
-  "next_exact_step": "Run exact final-candidate product ORM and isolated Maintenance browser acceptance, then verify all four remote gates on the original Draft PR.",
+  "next_exact_step": "Complete the R3 production journeys and verify the final Draft PR HEAD against every required gate.",
   "id": "NATIVE-ACCESS-01",
   "branch": "fix/native-access-01",
   "status": "active",

@@ -339,7 +339,8 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     queryOne2manyColumnOptions: dependencies.queryOne2manyColumnOptions,
     relationRuntimeGeneration: dependencies.relationRuntimeGeneration,
     setOne2manyRowField: (fieldName: string, rowKey: string, column: RelationFieldColumn, value: unknown) => {
-      if (!one2manyCanInlineEdit(fieldName) || autosaveTagsPending.value) return;
+      if (!one2manyCanInlineEdit(fieldName)) return;
+      if (autosaveTagsPending.value) return;
       delete validationFieldErrors.value[businessRowErrorKey(fieldName, rowKey, column.name)];
       if (!Object.keys(validationFieldErrors.value).length) validationErrors.value = [];
       const selectedRow = () => (visibleOne2manyRows(fieldName) as RelationFieldRow[]).find(row => row.key === rowKey);

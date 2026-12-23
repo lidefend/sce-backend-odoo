@@ -1492,6 +1492,29 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.assertEqual(schema["auxiliary"]["optional"], "hide")
         self.assertEqual(schema["source_id"]["invisible"]["field"], "state")
 
+    def test_x2many_business_columns_include_only_native_autosave_tags(self):
+        self.tree_form_parser._safe_relation_fields_for_subview = lambda _relation: {
+            "name": {"type": "char"},
+            "tags": {"type": "many2many", "relation": "test.tag"},
+            "other_tags": {"type": "many2many", "relation": "test.tag"},
+        }
+        root = _parse_test_xml("""
+            <form><field name="lines"><tree editable="bottom">
+                <field name="name"/>
+                <field name="tags" widget="autosave_many2many_tags" optional="hide"/>
+                <field name="other_tags" widget="many2many_tags"/>
+            </tree></field></form>
+        """)
+        result = self.tree_form_parser._collect_x2many_subviews_from_dom(
+            root, {"lines": {"type": "one2many", "relation": "test.line"}},
+        )
+        self.assertEqual([column["name"] for column in result["lines"]["tree"]["columns"]], ["name", "tags"])
+        root.find(".//tree").set("edit", "false")
+        result = self.tree_form_parser._collect_x2many_subviews_from_dom(
+            root, {"lines": {"type": "one2many", "relation": "test.line"}},
+        )
+        self.assertEqual([column["name"] for column in result["lines"]["tree"]["columns"]], ["name"])
+
     def test_duplicate_x2many_host_occurrence_fails_closed(self):
         self.tree_form_parser._safe_relation_fields_for_subview = lambda _relation: {
             "name": {"type": "char", "string": "Name"},
