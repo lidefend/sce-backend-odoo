@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Presentation guidance only; native views/actions own initialization entries."""
+"""Presentation guidance for the native enterprise settings entries."""
 from __future__ import annotations
 
 
@@ -8,8 +8,8 @@ def build(scene_key: str = "enterprise.setup", runtime: dict | None = None, cont
     return {
         "scene_key": scene_key,
         "guidance": {
-            "title": "企业初始化工作空间",
-            "message": "完善企业信息、组织架构、岗位、人员和业务权限，再选择启用业务场景。",
+            "title": "企业设置",
+            "message": "查看和维护企业信息，管理系统用户和业务角色。",
         },
         "runtime": {"role_code": runtime.get("role_code"), "company_id": runtime.get("company_id")},
     }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { resolveNativeSectionHeading } from '../src/pages/contractForm/nativeBusinessSection';
+import { nativeActionEntryHeading, nativeActionEntryHelp, resolveNativeSectionHeading } from '../src/pages/contractForm/nativeBusinessSection';
 import {
   collectNativeVisibleFieldNames,
   collectNativeVisibleSectionTitles,
@@ -22,6 +22,20 @@ import {
   resolveDesignerDraftOwnership,
   resolveDesignerDraftPolicy,
 } from './designer_draft_ownership.mjs';
+
+const entry = { kind: 'button', children: [], attributes: { class: 'btn sc-action-entry', help: '维护记录' } };
+const ordinaryButton = { kind: 'button', children: [], attributes: { help: '按钮说明' } };
+const entryGroup = {
+  kind: 'group',
+  title: '配置首页',
+  attributes: { 'data-sc-anchor': 'settings' },
+  children: [entry],
+};
+assert.equal(nativeActionEntryHelp(entry), '维护记录');
+assert.equal(nativeActionEntryHelp(ordinaryButton), '');
+assert.equal(nativeActionEntryHeading([entryGroup]), '配置首页');
+assert.equal(nativeActionEntryHeading([entryGroup, { kind: 'field', children: [], attributes: {} }]), '');
+assert.equal(nativeActionEntryHeading([{ ...entryGroup, children: [entry, ordinaryButton] }]), '');
 
 type Node = NativeLayoutLikeNode;
 

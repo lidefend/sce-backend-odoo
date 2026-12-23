@@ -30,7 +30,7 @@
         :is="isDetailCard(node) ? ScCard : 'section'"
         v-else-if="isContainerNode(node)"
         :bordered="isDetailCard(node) ? false : undefined"
-        :title="isDetailCard(node) && !isCollapsibleContainer(node) ? (semanticSectionTitle(node) || containerTitle(node) || undefined) : undefined"
+        :title="isDetailCard(node) && !isCollapsibleContainer(node) ? (displayContainerTitle(node) || undefined) : undefined"
         :body-class-name="isDetailCard(node) ? 'native-detail-card-body' : undefined"
         :data-detail-card="isDetailCard(node) ? 'native-section' : undefined"
         :class="containerClass(node)"
@@ -48,7 +48,7 @@
         @drop.prevent.stop="emitGroupFieldOrderDrop(node, $event, index)"
         @mouseup.self="emitGroupFieldOrderPointerDrop(node, index)"
       >
-        <header v-if="(!isDetailCard(node) || isCollapsibleContainer(node)) && (semanticSectionTitle(node) || containerTitle(node))" class="native-container-head">
+        <header v-if="(!isDetailCard(node) || isCollapsibleContainer(node)) && displayContainerTitle(node)" class="native-container-head">
           <ScInput
             v-if="fieldConfigEditable && isEditableGroupNode(node)"
             class="native-container-title-editor"
@@ -67,8 +67,8 @@
             appearance="context-action"
             :aria-expanded="String(!isContainerCollapsed(node, index))"
             @click="toggleContainerCollapsed(node, index)"
-          >{{ semanticSectionTitle(node) || containerTitle(node) }}</ScButton>
-          <h3 v-else>{{ semanticSectionTitle(node) || containerTitle(node) }}</h3>
+          >{{ displayContainerTitle(node) }}</ScButton>
+          <h3 v-else>{{ displayContainerTitle(node) }}</h3>
         </header>
         <div
           v-else-if="fieldOrderEditable && nodeType(node) === 'group'"
@@ -277,12 +277,16 @@
                 v-bind="nativeActionEvidenceAttributes(buttonNode)"
                 type="button"
                 class="native-action-btn"
-                size="small"
+                :class="{ 'native-action-btn--entry': nativeActionEntryHelp(buttonNode) }"
+                :size="nativeActionEntryHelp(buttonNode) ? 'medium' : 'small'"
+                :appearance="nativeActionEntryHelp(buttonNode) ? 'surface-tile' : 'default'"
+                :aria-label="nativeActionEntryHelp(buttonNode) ? buttonLabel(buttonNode) : undefined"
                 variant="secondary"
                 :disabled="nativeActionDisabled(buttonNode)"
                 :loading="nativeActionLoading(buttonNode)"
                 :loading-label="`${buttonLabel(buttonNode)}处理中`"
                 :title="nativeActionTitle(buttonNode)"
+                :aria-description="nativeActionEntryHelp(buttonNode) || undefined"
                 :aria-busy="nativeActionLoading(buttonNode) || undefined"
                 :data-action-loading="nativeActionLoading(buttonNode) || undefined"
                 @click.stop.prevent="emitNativeAction(buttonNode)"
@@ -290,7 +294,10 @@
                 <template v-for="icon in [buttonIcon(buttonNode)]" :key="icon">
                   <ScIcon v-if="icon" class="native-action-icon" :name="icon" :size="18" />
                 </template>
-                <span class="native-action-label">{{ buttonLabel(buttonNode) }}</span>
+                <span class="native-action-label">
+                  <span>{{ buttonLabel(buttonNode) }}</span>
+                  <span v-if="nativeActionEntryHelp(buttonNode)" class="native-action-help" aria-hidden="true">{{ nativeActionEntryHelp(buttonNode) }}</span>
+                </span>
               </ScButton>
               <NativeSmartAction
                 v-else
@@ -419,12 +426,16 @@
           v-bind="nativeActionEvidenceAttributes(node)"
           type="button"
           class="native-action-btn"
-          size="small"
+          :class="{ 'native-action-btn--entry': nativeActionEntryHelp(node) }"
+          :size="nativeActionEntryHelp(node) ? 'medium' : 'small'"
+          :appearance="nativeActionEntryHelp(node) ? 'surface-tile' : 'default'"
+          :aria-label="nativeActionEntryHelp(node) ? buttonLabel(node) : undefined"
           variant="secondary"
           :disabled="nativeActionDisabled(node)"
           :loading="nativeActionLoading(node)"
           :loading-label="`${buttonLabel(node)}处理中`"
           :title="nativeActionTitle(node)"
+          :aria-description="nativeActionEntryHelp(node) || undefined"
           :aria-busy="nativeActionLoading(node) || undefined"
           :data-action-loading="nativeActionLoading(node) || undefined"
           @click.stop.prevent="emitNativeAction(node)"
@@ -432,7 +443,10 @@
           <template v-for="icon in [buttonIcon(node)]" :key="icon">
             <ScIcon v-if="icon" class="native-action-icon" :name="icon" :size="18" />
           </template>
-          <span class="native-action-label">{{ buttonLabel(node) }}</span>
+          <span class="native-action-label">
+            <span>{{ buttonLabel(node) }}</span>
+            <span v-if="nativeActionEntryHelp(node)" class="native-action-help" aria-hidden="true">{{ nativeActionEntryHelp(node) }}</span>
+          </span>
         </ScButton>
         <NativeSmartAction
           v-else
@@ -452,7 +466,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, inject, ref, type ComputedRef } from 'vue';
 import { navigateToDeclaredNode, type NodeComponentPresentation } from '../../app/presentation/nodeComponentPresentation';
 import { contractGapError } from '../../app/contract/contractGap';
 import FormSection from './FormSection.vue';
@@ -471,7 +485,7 @@ import { canonicalFormActionIconClass } from '../../pages/contractForm/canonical
 import { nativeSectionNavigationRole } from '../../pages/contractForm/nativeSectionNavigation';
 import { assertNativePresentationConsumption, resolveNativeTextPresentation } from './nativeTextPresentation';
 import { isLayoutOnlyGroupContainer } from '../../pages/contractForm/nativeLayoutUtils';
-import { collectNativeBusinessSections, nativeBusinessSectionIdentity, resolveNativeSectionHeading } from '../../pages/contractForm/nativeBusinessSection';
+import { collectNativeBusinessSections, nativeActionEntryHelp, nativeBusinessSectionIdentity, resolveNativeSectionHeading } from '../../pages/contractForm/nativeBusinessSection';
 import type {
   FormSectionFieldAction,
   FormSectionFieldActionPayload,
@@ -772,6 +786,15 @@ function sectionContentKind(node: NativeFormLayoutNode) {
 
 function sectionSourceIdentity(node: NativeFormLayoutNode) {
   return String(node?.attributes?.sectionSourceIdentity || '').trim();
+}
+
+const actionEntryPageHeading = inject<ComputedRef<string>>('native-action-entry-page-heading');
+function displayContainerTitle(node: NativeFormLayoutNode): string {
+  const title = semanticSectionTitle(node) || containerTitle(node);
+  const entries = buttonChildren(node);
+  return title && title === actionEntryPageHeading?.value && entries.length > 0 && entries.every(nativeActionEntryHelp)
+    ? ''
+    : title;
 }
 
 function semanticSectionTitle(node: NativeFormLayoutNode) {
@@ -1098,7 +1121,8 @@ function isSmartActionGroup(node: NativeFormLayoutNode) {
 
 function nativeActionsClass(node: NativeFormLayoutNode) {
   const smart = isSmartActionGroup(node);
-  return ['native-actions', { 'native-actions--smart': smart }];
+  const entries = nativeActionEntryHelp(node) || buttonChildren(node).some(nativeActionEntryHelp);
+  return ['native-actions', { 'native-actions--smart': smart, 'native-actions--entries': entries }];
 }
 
 function nativeActionState(node: NativeFormLayoutNode) {
@@ -1133,6 +1157,7 @@ function buttonLabel(node: NativeFormLayoutNode) {
   const resolved = props.buttonLabelResolver?.(node);
   return String(resolved || node.displayLabel || action.displayLabel || node.label || node.string || node.name || '操作').trim();
 }
+
 
 function buttonIcon(node: NativeFormLayoutNode) {
   const actionIcon = String(nodeAction(node).icon || '').trim();
@@ -1376,6 +1401,55 @@ function handleNodeComponentAction(payload: Record<string, unknown>) {
   background: var(--sc-app-border);
   width: 100%;
   max-width: 100%;
+}
+
+.native-actions--entries {
+  gap: 12px;
+}
+
+.native-actions :deep(.native-action-btn--entry) {
+  flex: 1 1 220px;
+  max-inline-size: 440px;
+  min-inline-size: 0;
+  min-block-size: 78px;
+  block-size: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--sc-app-border);
+  border-radius: var(--sc-product-radius-panel);
+  background: var(--sc-app-panel);
+  text-align: start;
+  white-space: normal;
+}
+
+.native-actions :deep(.native-action-btn--entry:hover:not(:disabled)) {
+  border-color: var(--sc-app-accent);
+  background: var(--sc-app-accent-soft);
+}
+
+.native-actions :deep(.native-action-btn--entry .t-button__text) {
+  inline-size: 100%;
+}
+
+.native-actions :deep(.native-action-btn--entry .sc-btn__content) {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 12px;
+  inline-size: 100%;
+}
+
+.native-actions :deep(.native-action-btn--entry .native-action-label) {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.native-action-help {
+  color: var(--sc-app-text-secondary);
+  font-size: var(--sc-product-text-sm);
+  font-weight: 400;
 }
 
 .native-action-btn {
