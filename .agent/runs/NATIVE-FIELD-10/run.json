@@ -14,7 +14,9 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "addons/smart_core/core/record_write_version.py",
-    "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -58,7 +60,9 @@
         "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_core/core/record_write_version.py",
-        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "kind": "runtime"
     }

@@ -26,6 +26,8 @@ goal:
       - docs/engineering_convergence/split_plan_queue.md
       - addons/smart_core/core/record_write_version.py
       - addons/smart_core/tests/test_api_data_list_param_boundaries.py
+      - addons/smart_core/handlers/ui_contract_v2.py
+      - scripts/verify/unified_page_contract_v2_assembler_guard.py
   acceptance:
     - Mobile is saved and read through the native contact.
     - Old CSV phone columns receive explicit upgrade guidance and leave business data untouched.
