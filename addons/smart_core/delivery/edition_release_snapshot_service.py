@@ -1178,7 +1178,9 @@ class EditionReleaseSnapshotService:
             "view_type": view_type,
             "client_type": "web_pc",
             "delivery_profile": "full",
-            "render_profile": "readonly",
+            # A structural form preflight has no record. The native create
+            # contract keeps the real form layout without reading record-bound guidance.
+            "render_profile": "create" if view_type == "form" else "readonly",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
         }

@@ -100,7 +100,7 @@ Generated from repository source files. This report is informational during the 
 | 1643 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
-| 1612 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
+| 1614 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
@@ -204,8 +204,8 @@ Generated from repository source files. This report is informational during the 
 | 1062 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 1050 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1049 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
+| 1034 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 1026 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
-| 1023 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |

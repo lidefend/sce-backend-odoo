@@ -119,6 +119,17 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         self.assertIn("future_editor", str(issues[0]))
         self.assertIn("form(12)", str(issues[0]))
 
+    def test_form_preflight_uses_the_recordless_create_contract(self):
+        handler = Mock()
+        handler.return_value.handle.return_value = SimpleNamespace(ok=True, data={"pageInfo": {}})
+        mocked_module = SimpleNamespace(UiContractV2Handler=handler)
+        action = SimpleNamespace(id=5, get_external_id=lambda: {5: "test.native_action"})
+        with patch.dict(sys.modules, {"odoo.addons.smart_core.handlers.ui_contract_v2": mocked_module}):
+            TARGET.EditionReleaseSnapshotService._project_release_action_view({}, action, "form")
+        params = handler.call_args.kwargs["payload"]["params"]
+        self.assertEqual(params["render_profile"], "create")
+        self.assertNotIn("record_id", params)
+
     def test_registered_widget_missing_from_the_delivered_contract_blocks_release(self):
         source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
             "arch": '<kanban><templates><field name="activity_ids" widget="kanban_activity"/></templates></kanban>',
