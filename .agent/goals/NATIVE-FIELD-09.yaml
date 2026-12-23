@@ -1,0 +1,33 @@
+schema_version: 1
+goal:
+  id: NATIVE-FIELD-09
+  title: Restore ownership of employee work telephone
+  status: active
+  formal_product_layer: P1
+  layer_target: Industry employee profile and native HR record action
+  module: [smart_construction_core]
+  standard_vs_user_specific: industry_standard
+  objective: Use the native employee telephone under the original actor and current company.
+  why_here: Odoo owns employee contact fields and access. P1 owns the employee profile entry and the managed user input boundary.
+  why_not_elsewhere: [Existing P0 action and row-version mechanisms already support native employee records.]
+  blast_radius:
+    product_behavior: Employee profile, first-time employee creation and unsupported managed contact inputs
+    paths:
+      - addons/smart_construction_core/models/support/formal_user_management.py
+      - addons/smart_construction_core/models/support/runtime_user_management.py
+      - addons/smart_construction_core/views/support/runtime_user_management_views.xml
+      - addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py
+      - addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py
+      - .agent/active-runs.json
+      - .agent/goals/NATIVE-FIELD-09.yaml
+      - .agent/runs/NATIVE-FIELD-09/run.json
+      - docs/ops/iterations/NATIVE-FIELD-09.md
+      - docs/engineering_convergence/complexity_budget_report.md
+      - docs/engineering_convergence/split_plan_queue.md
+  acceptance:
+    - Preserve account contact values during employee creation and use native work address defaults.
+    - Route work telephone updates to the authorized current-company employee and reject stale versions.
+    - Use the sole product fact ORM and four existing required checks.
+  exclusions: [System user mobile cutover, stored data migration, additional contact fields]
+  rollback: Revert the independent PR.
+  run: .agent/runs/NATIVE-FIELD-09/run.json

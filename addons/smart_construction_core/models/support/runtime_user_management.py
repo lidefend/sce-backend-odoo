@@ -531,7 +531,13 @@ class ResUsers(models.Model):
             raise ValidationError(_("公司访问范围只能关联或移除已有公司，关系命令不合法。")) from error
 
     @api.model
+    def _sc_check_managed_contact_fields(self, fields):
+        if {"mobile", "work_phone", "mobile_phone", "work_email"}.intersection(fields):
+            raise ValidationError(_("系统用户入口不支持写入这些联系方式。工作电话请在当前公司的员工档案中维护。"))
+
+    @api.model
     def _sc_runtime_user_safe_vals(self, vals, existing_user=False):
+        self._sc_check_managed_contact_fields(vals)
         allowed_fields = {
             "login",
             "name",
@@ -580,7 +586,7 @@ class ResUsers(models.Model):
                 raise ValidationError(_("部门或岗位不存在。"))
             related.check_access_rights("read")
             related.check_access_rule("read")
-            if related.company_id and related.company_id.id != company_id:
+            if related.company_id and related.company_id != self.env.company:
                 raise ValidationError(_("部门或岗位必须属于人员所属公司。"))
 
         if not existing_user:
@@ -749,7 +755,8 @@ class ResUsers(models.Model):
     def load(self, fields, data):
         if not self._sc_runtime_user_management_allowed():
             return super().load(fields, data)
-        field_names = (fix_import_export_id_paths(path)[0] for path in fields if path)
+        field_names = {fix_import_export_id_paths(path)[0] for path in fields if path}
+        self._sc_check_managed_contact_fields(field_names)
         if any(
             name in _NONSTANDARD_USER_IMPORT_ROLE_FIELDS
             or name.startswith(("in_group_", "sel_groups_"))

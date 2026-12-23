@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "fd25a2edf01cb9a6663efea8b1e564fb448627c9",
+  "scope": [
+    "addons/smart_construction_core/models/support/formal_user_management.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-FIELD-09.yaml",
+    ".agent/runs/NATIVE-FIELD-09/run.json",
+    "docs/ops/iterations/NATIVE-FIELD-09.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing local.test isolation and the sole product fact closure"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Employee contact product fact closure and affected backend static checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four existing required checks on the exact candidate"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/formal_user_management.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Implement native employee phone editing and validate the existing product fact closure.",
+  "id": "NATIVE-FIELD-09",
+  "branch": "fix/native-field-09",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-FIELD-09.yaml",
+  "record": "docs/ops/iterations/NATIVE-FIELD-09.md",
+  "native_reuse": {}
+}
