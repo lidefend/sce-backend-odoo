@@ -1,7 +1,8 @@
 """Compile native domain values to a bounded, data-only expression protocol.
 
 Unlike modifiers, Python and/or return operands here (lists), not booleans.
-No calls, arbitrary attributes, subscripts, or executable client code are admitted.
+Only the declared string membership test on a context key reads request context.
+No arbitrary calls, attributes, subscripts, or executable client code are admitted.
 """
 import ast
 import math
@@ -39,6 +40,19 @@ def compile_relation_domain(raw):
             name = 'parent.' + node.attr
             dependencies.add(name)
             return {'kind': 'field', 'name': name}
+        if isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], ast.In):
+            lookup = node.left
+            options = node.comparators[0]
+            if (isinstance(lookup, ast.Call) and isinstance(lookup.func, ast.Attribute)
+                    and isinstance(lookup.func.value, ast.Name) and lookup.func.value.id == 'context'
+                    and lookup.func.attr == 'get' and len(lookup.args) == 1 and not lookup.keywords
+                    and isinstance(lookup.args[0], ast.Constant) and isinstance(lookup.args[0].value, str)
+                    and isinstance(options, (ast.List, ast.Tuple))
+                    and all(isinstance(item, ast.Constant) and isinstance(item.value, str) for item in options.elts)):
+                key = lookup.args[0].value
+                if key in {'__proto__', 'prototype', 'constructor'}:
+                    raise ValueError('unsupported_context_key')
+                return {'kind': 'context_string_in', 'key': key, 'items': [child(item) for item in options.elts]}
         if isinstance(node, ast.Dict):
             if any(not isinstance(key, ast.Constant) or not isinstance(key.value, str)
                    or key.value in {"__proto__", "prototype", "constructor"} for key in node.keys):

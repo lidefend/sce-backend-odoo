@@ -17,7 +17,7 @@ Generated from repository source files. This report is informational during the 
 | 7962 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7951 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7249 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 7093 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7094 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7090 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5293 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5273 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
@@ -320,7 +320,7 @@ Generated from repository source files. This report is informational during the 
 | 7962 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7951 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7249 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 7093 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7094 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7090 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 5293 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 5273 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |

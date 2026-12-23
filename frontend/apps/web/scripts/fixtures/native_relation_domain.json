@@ -361,5 +361,83 @@
         ]
       }
     }
+  },
+  "barcodeRaw": "context.get('default_move_type') in ('out_invoice', 'out_refund', 'out_receipt') and [('sale_ok', '=', True)] or [('purchase_ok', '=', True)]",
+  "barcodeExpression": {
+    "version": 1,
+    "raw": "context.get('default_move_type') in ('out_invoice', 'out_refund', 'out_receipt') and [('sale_ok', '=', True)] or [('purchase_ok', '=', True)]",
+    "dependencies": [],
+    "tree": {
+      "kind": "or",
+      "items": [
+        {
+          "kind": "and",
+          "items": [
+            {
+              "kind": "context_string_in",
+              "key": "default_move_type",
+              "items": [
+                {
+                  "kind": "literal",
+                  "value": "out_invoice"
+                },
+                {
+                  "kind": "literal",
+                  "value": "out_refund"
+                },
+                {
+                  "kind": "literal",
+                  "value": "out_receipt"
+                }
+              ]
+            },
+            {
+              "kind": "sequence",
+              "items": [
+                {
+                  "kind": "tuple",
+                  "items": [
+                    {
+                      "kind": "literal",
+                      "value": "sale_ok"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "="
+                    },
+                    {
+                      "kind": "literal",
+                      "value": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "sequence",
+          "items": [
+            {
+              "kind": "tuple",
+              "items": [
+                {
+                  "kind": "literal",
+                  "value": "purchase_ok"
+                },
+                {
+                  "kind": "literal",
+                  "value": "="
+                },
+                {
+                  "kind": "literal",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   }
 }

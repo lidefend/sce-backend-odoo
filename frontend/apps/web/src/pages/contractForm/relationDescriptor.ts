@@ -340,6 +340,7 @@ export function dynamicRelationDomainFromDescriptor(params: {
   resolveDependencyValue: (fieldName: string) => unknown;
   normalizeDependencyValue: (fieldName: string, value: unknown) => unknown;
   currentFieldValue: (fieldName: string) => unknown;
+  context?: Record<string, unknown>;
 }) {
   const raw = (params.descriptor as Record<string, unknown> | undefined)?.domain;
   const expression = (params.descriptor as Record<string, unknown> | undefined)?.domain_expression;
@@ -349,7 +350,7 @@ export function dynamicRelationDomainFromDescriptor(params: {
       if (value === undefined) throw contractGapError({ kind: 'contract_defect', missing: `relation.domain_dependency.${field}`,
         requiredDeclarationLayer: 'P0:smart_core:relation_domain' }, '关系筛选依赖未提供，无法加载可选内容');
       return params.normalizeDependencyValue(field, value);
-    });
+    }, params.context);
   const analysis = analyzeDynamicRelationDomain(params.descriptor);
   // A comodel list request cannot reapply its caller field's domain. Refuse
   // unsupported declarations before transport instead of widening the query.

@@ -212,6 +212,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     const readContext = resolveContractFormReadContext(v2ContractStore.value);
     return dynamicRelationDomainFromDescriptor({
       descriptor,
+      context: { ...readContext, ...draftDefaults, ...descriptor?.context },
       resolveDependencyValue: (fieldName) => {
         const current = resolveDynamicDomainDependencyValue(fieldName);
         return current === undefined || current === null || current === '' || current === false
