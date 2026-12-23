@@ -463,6 +463,16 @@ export function useNativeChatterRuntime(params: {
       }
     } catch (err) {
       if (!isCurrentRequest()) return;
+      if (isCollaborationAuthorityAbsence(err)) {
+        unavailable.value = true;
+        error.value = '';
+        activeTimelineScope.value = null;
+        for (const timelineScope of ['activity', 'todo', 'attachments', 'audit'] as const) {
+          requests.invalidate(`timeline:${timelineScope}`);
+          clearTimelineState(timelineScope);
+        }
+        return;
+      }
       if (preserveSelection) {
         state.loaded = false;
         state.total = null;
@@ -471,14 +481,6 @@ export function useNativeChatterRuntime(params: {
       if (continuation && isAttachmentContinuationConflict(err)) {
         clearTimelineState(scope);
         await loadTimeline(targetResId, targetModel, false, scope);
-      } else if (isCollaborationAuthorityAbsence(err)) {
-        unavailable.value = true;
-        error.value = '';
-        activeTimelineScope.value = null;
-        for (const timelineScope of ['activity', 'todo', 'attachments', 'audit'] as const) {
-          requests.invalidate(`timeline:${timelineScope}`);
-          clearTimelineState(timelineScope);
-        }
       } else {
         error.value = err instanceof Error ? err.message : '协作记录加载失败';
       }
@@ -818,8 +820,17 @@ export function useNativeChatterRuntime(params: {
         messageAttachmentFiles.value = [];
         replyTarget.value = null;
       }
+      const refreshAttachments = attachmentIds.length > 0 && Boolean(resolveTimelineSelection('attachments'));
+      if (refreshAttachments) {
+        requests.invalidate('timeline:attachments');
+        clearTimelineState('attachments');
+      }
       if (resolveTimelineSelection('activity')) {
-        await loadTimeline(recordId, model, false, 'activity', true);
+        const refreshes = [loadTimeline(recordId, model, false, 'activity', true)];
+        if (refreshAttachments && activeTimelineScope.value === 'attachments') {
+          refreshes.push(loadTimeline(recordId, model, false, 'attachments', true));
+        }
+        await Promise.all(refreshes);
       } else {
         await loadTimeline(recordId, model);
       }

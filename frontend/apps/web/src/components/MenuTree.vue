@@ -110,26 +110,6 @@ watchEffect(() => {
   background: transparent;
 }
 
-.sc-navigation-menu :deep([data-navigation-node='canonical']) {
-  --sc-navigation-node-indent: 56px;
-}
-
-.sc-navigation-menu :deep([data-navigation-depth='0']) {
-  --sc-navigation-node-indent: 8px;
-}
-
-.sc-navigation-menu :deep([data-navigation-depth='1']) {
-  --sc-navigation-node-indent: 20px;
-}
-
-.sc-navigation-menu :deep([data-navigation-depth='2']) {
-  --sc-navigation-node-indent: 32px;
-}
-
-.sc-navigation-menu :deep([data-navigation-depth='3']) {
-  --sc-navigation-node-indent: 44px;
-}
-
 .sc-navigation-menu:not(.sc-navigation-menu--collapsed) :deep([data-navigation-node='canonical'].t-menu__item),
 .sc-navigation-menu:not(.sc-navigation-menu--collapsed) :deep([data-navigation-node='canonical'] > .t-menu__item) {
   min-block-size: 36px;

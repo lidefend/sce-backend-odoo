@@ -409,6 +409,67 @@ function attachments(ids, offset, total) {
   };
 }
 
+for (const status of [403, 404, 503]) {
+  test(`a background activity refresh returning ${status} applies the correct scope policy`, async (t) => {
+    const { chatter, handlers, requests } = fixture(t, {
+      attachmentPaging: { declaration: () => anchorPolicy, scope: () => businessScope },
+    });
+    let posted = false;
+    handlers.postChatterMessage = () => { posted = true; };
+    handlers.fetchChatterTimeline = ({ scope }) => {
+      if (scope === 'activity' && posted) throw Object.assign(new Error('timeline request failed'), { status });
+      return scope === 'attachments' ? attachments(posted ? [] : [6], 0, posted ? 0 : 1)
+        : timelineResponse(scope, [{ key: 'todo' }]);
+    };
+    await chatter.selectTimelineScope('attachments');
+    await chatter.selectTimelineScope('todo');
+    draftMessage(chatter, 'plain message');
+    await chatter.send();
+
+    const lostAuthority = status === 403 || status === 404;
+    assert.equal(chatter.unavailable.value, lostAuthority);
+    assert.equal(chatter.activeTimelineScope.value, lostAuthority ? null : 'todo');
+    assert.deepEqual(chatter.timelineScopeCounts.value, lostAuthority ? {} : { todo: 1, attachments: 1 });
+    assert.deepEqual(chatter.timeline.value, lostAuthority ? [] : [{ key: 'todo' }]);
+
+    await chatter.selectTimelineScope('attachments');
+    const attachmentReads = requests('fetchChatterTimeline').filter(({ scope }) => scope === 'attachments');
+    assert.equal(attachmentReads.length, lostAuthority ? 2 : 1);
+    assert.deepEqual(chatter.timeline.value.map(({ id }) => id), lostAuthority ? [] : [6]);
+  });
+}
+
+for (const currentScope of ['attachments', 'todo']) {
+  test(`an attached message refreshes activity and refreshes attachments at the correct time from ${currentScope}`, async (t) => {
+    const { chatter, handlers, requests } = fixture(t, {
+      attachmentPaging: { declaration: () => anchorPolicy, scope: () => businessScope },
+    });
+    let posted = false;
+    handlers.postChatterMessage = () => { posted = true; };
+    handlers.fetchChatterTimeline = ({ scope }) => scope === 'attachments'
+      ? attachments(posted ? [30, 6] : [6], 0, posted ? 2 : 1)
+      : timelineResponse(scope, scope === 'activity' && posted ? [{ key: 'message' }, { key: 'first' }] : [{ key: 'first' }]);
+    await chatter.selectTimelineScope('activity');
+    await chatter.selectTimelineScope('attachments');
+    await chatter.selectTimelineScope(currentScope);
+    draftMessage(chatter, 'message with attachment');
+    chatter.selectMessageAttachment(file('new.txt'));
+    await chatter.send();
+
+    assert.deepEqual(requests('postChatterMessage')[0].attachment_ids, [30]);
+    assert.equal(chatter.activeTimelineScope.value, currentScope);
+    assert.equal(chatter.timelineScopeCounts.value.activity, 2);
+    const attachmentReads = () => requests('fetchChatterTimeline').filter(({ scope }) => scope === 'attachments');
+    assert.equal(attachmentReads().length, currentScope === 'attachments' ? 2 : 1);
+    assert.equal(chatter.timelineScopeCounts.value.attachments, currentScope === 'attachments' ? 2 : undefined);
+
+    await chatter.selectTimelineScope('attachments');
+    assert.equal(attachmentReads().length, 2);
+    assert.equal(chatter.timelineScopeCounts.value.attachments, 2);
+    assert.deepEqual(chatter.timeline.value.map(({ id }) => id), [30, 6]);
+  });
+}
+
 test('an attachment continuation carries its original anchor and a changed prefix reloads only once', async (t) => {
   const { chatter, handlers, requests } = fixture(t, {
     attachmentPaging: { declaration: () => anchorPolicy, scope: () => businessScope },

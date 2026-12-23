@@ -65,6 +65,9 @@
     "frontend/apps/web/src/components/product-list/ProductListHeader.vue": [
       "declarative_column_geometry"
     ],
+    "frontend/apps/web/src/components/product-shell/CanonicalNavigationMenuNode.vue": [
+      "render_tree_indentation"
+    ],
     "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue": [
       "contract_visual_color"
     ],
