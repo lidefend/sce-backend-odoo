@@ -709,6 +709,8 @@ class ResUsers(models.Model):
         # Preserve native self-service, whose field set and checks are server-owned.
         if (not self.env.su and self.ids == [self.env.uid]
                 and set(vals).issubset(self.SELF_WRITEABLE_FIELDS)):
+            if self.env.context.get("sc_runtime_user_management") and self._sc_runtime_user_management_allowed():
+                self._sc_check_managed_contact_fields(vals)
             return super().write(vals)
         cleaned_vals = dict(vals or {})
         role_spec = self._sc_extract_business_role_vals(

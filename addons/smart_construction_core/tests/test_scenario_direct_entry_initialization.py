@@ -194,6 +194,8 @@ class TestScenarioDirectInitialization(
                     in_b.write({field: "021-55550106"})
             with self.assertRaisesRegex(ValidationError, "不支持写入"):
                 in_b.load(["login", "mobile"], [[target.login, "13800138006"]])
+            with self.assertRaisesRegex(ValidationError, "不支持写入"):
+                in_b.env.user.write({"work_phone": "021-55550106"})
 
             self.assertTrue(in_b.action_sc_ensure_employee_profile())
             self.assertFalse(in_a.employee_id)
