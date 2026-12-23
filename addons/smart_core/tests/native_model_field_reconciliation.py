@@ -51,6 +51,18 @@ class NativeModelFieldReconciliationMixin:
             properties = declaration.get("properties") or {}
             self.assertIn(model_name, self.env)
             model = self.env[model_name]
+            if declaration["change"] == "removed":
+                removed_result = declaration["removed_field_result"]
+                replacement = removed_result["replacement"]
+                self.assertNotIn(field_name, model._fields)
+                metadata = model.fields_get([field_name] + ([replacement] if replacement else []))
+                self.assertNotIn(field_name, metadata)
+                if replacement:
+                    native = project_native_field_descriptor(replacement, metadata[replacement])
+                    descriptor = _strict_field_descriptor(_field_widget(native, layout_type="form"), model_name=model_name)
+                    self.assertEqual(descriptor["fieldCode"], replacement)
+                    self.assertEqual(descriptor["fieldType"], expected_type)
+                continue
             self.assertIn(field_name, model._fields)
             field = model._fields[field_name]
             self.assertEqual(field.type, expected_type)
@@ -71,7 +83,9 @@ class NativeModelFieldReconciliationMixin:
                     "column1",
                     "column2",
                 }:
-                    actual = getattr(field, key) or ""
+                    actual = getattr(field, key)
+                    if not actual:
+                        actual = None if expected is None else ""
                 elif key == "sc_ui_usage":
                     actual = metadata["sc_ui_usage"]
                     expected = field_presentation_usage(expected)

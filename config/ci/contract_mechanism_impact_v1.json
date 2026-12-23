@@ -3,6 +3,21 @@
   "baseline_sha": "8b566f6615883d5f8a5579d0c785791f78822edc",
   "authority": "Owner: unchanged contractualization logic preserves producer/consumer alignment; configuration and presentation have separate validation duties.",
   "inventory": "config/ci/contract_generation_mechanisms_v1.json",
+  "native_field_removals": {
+    "addons/smart_construction_core/models/support/runtime_user_management.py": {
+      "res.users": {
+        "sc_runtime_company_real_user": {
+          "replacement": null
+        },
+        "sc_runtime_source_login": {
+          "replacement": "login"
+        },
+        "sc_runtime_user_managed": {
+          "replacement": null
+        }
+      }
+    }
+  },
   "factors": {
     "generation_and_resolution": [
       "addons/smart_core/app_config_engine/**/*.py",

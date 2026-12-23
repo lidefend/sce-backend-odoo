@@ -19,7 +19,11 @@
     "addons/smart_construction_core/tests/test_system_permission_separation.py",
     "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
     "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_core/tests/native_model_field_reconciliation.py",
+    "config/ci/contract_mechanism_impact_v1.json",
     "docs/ops/iterations/NATIVE-USER-01.md",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
     "scripts/verify/local_dev_personnel_authorization_fixture.py",
     "scripts/verify/nav_pro_01_prepare_runtime.py"
   ],
@@ -60,7 +64,11 @@
       "target": "verify.product.fact_closure.orm",
       "inputs": [
         "addons/smart_construction_core",
-        "scripts/ci/product_fact_closure_evidence.py"
+        "scripts/ci/product_fact_closure_evidence.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_core/tests/native_model_field_reconciliation.py"
       ],
       "kind": "runtime"
     }

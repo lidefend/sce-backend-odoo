@@ -777,6 +777,23 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 'removed',
                 removed['modules'][0]['fields'][0]['change'],
             )
+            field = removed["modules"][0]["fields"][0]
+            policy = root / impact.POLICY
+            policy.parent.mkdir(parents=True, exist_ok=True)
+            policy.write_text(json.dumps({
+                "native_field_removals": {
+                    model_path: {field["model"]: {field["field"]: {"replacement": "name"}}}
+                }
+            }))
+            mapped = impact.native_model_field_scope(
+                [model_path, init_path], root=root, base=added_base, head="WORKTREE",
+            )
+            self.assertEqual("ready", mapped["mapping_status"], mapped)
+            self.assertEqual(
+                {"replacement": "name"},
+                mapped["modules"][0]["fields"][0]["removed_field_result"],
+            )
+
 
     def test_facts_are_inputs_not_mechanism_changes(self):
         paths = ['addons/smart_construction_core/views/core/project_views.xml',

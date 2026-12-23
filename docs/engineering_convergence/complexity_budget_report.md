@@ -99,8 +99,8 @@ Generated from repository source files. This report is informational during the 
 | 1650 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1642 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
+| 1614 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1602 | Python source | `scripts/ci/backend_suite_plan.py` |
-| 1595 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1590 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
@@ -132,10 +132,10 @@ Generated from repository source files. This report is informational during the 
 | 1390 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1384 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
+| 1371 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
-| 1354 | Python source | `scripts/ci/test_contract_mechanism_impact.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
