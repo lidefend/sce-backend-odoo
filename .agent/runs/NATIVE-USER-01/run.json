@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "72adbae61ea2dca271e5f7ce1c76bbc7ade39bec",
+  "baseline_sha": "ff489eb7bd9b935acdd3fc8781220a11f7766880",
   "scope": [
     "addons/smart_construction_core",
     "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
@@ -57,14 +57,14 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Remove duplicate account projections, then move project and role handling to existing owners.",
+  "next_exact_step": "Run the sole product fact closure against the exact clean product candidate and wait for PR #1334 checks.",
   "id": "NATIVE-USER-01",
   "branch": "refactor/native-user-01",
   "status": "active",
   "goal": ".agent/goals/NATIVE-USER-01.yaml",
   "record": "docs/ops/iterations/NATIVE-USER-01.md",
   "native_reuse": {
-    "candidate_digest": "cac1e0273383eda47c21b64f63b432e5ab37128493a25df8548348b4ab4da92b",
+    "candidate_digest": "f08c82e2f3b6c1df28a6b840ad367c5d9512e4e84357519494095a1a8d801038",
     "decision": "直接使用 Odoo 原生账号字段、原生 ORM 导入与原生权限执行，仅保留企业角色及受限维护的最小继承扩展。",
     "upstream": "Odoo 17 odoo/addons/base/models/res_users.py、addons/auth_signup/models/res_users.py、addons/base_import/models/base_import.py。",
     "gap": "原生 res.users 没有施工企业的受限维护边界和企业角色版本、审批、撤销来源。auth_signup 的原生导入流程跳过邀请。",

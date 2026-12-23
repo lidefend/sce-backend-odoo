@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections import Counter
+from copy import deepcopy
 import hashlib
 import json
 from pathlib import PurePosixPath
@@ -50,15 +50,146 @@ def _attributes(cls):
     return values
 
 
-def _record_model(node, aliases):
-    if isinstance(node, ast.Name):
-        return aliases.get(node.id)
-    if _call_name(node) in RECORDSET_METHODS:
-        return _record_model(node.func.value, aliases)
-    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute):
-        if node.value.attr == "env":
-            return _literal(node.slice, str)
+_ENV = object()
+_UNRESOLVED_ENV = object()
+_UNRESOLVED_MODEL = object()
+
+
+def _merge_binding(left, right):
+    if left == right:
+        return left
+    if left in (_ENV, _UNRESOLVED_ENV) or right in (_ENV, _UNRESOLVED_ENV):
+        return _UNRESOLVED_ENV
+    if left is not None or right is not None:
+        return _UNRESOLVED_MODEL
     return None
+
+
+class _RiskCalls(ast.NodeVisitor):
+    """Follow local model bindings through statements and merge uncertain branches."""
+
+    def __init__(self, model, method):
+        self.model = model
+        self.bindings = {}
+        arguments = (*method.args.posonlyargs, *method.args.args)
+        if arguments:
+            self.bindings[arguments[0].arg] = model
+        self.kinds = set()
+
+    def _binding(self, node):
+        if isinstance(node, ast.Name):
+            return self.bindings.get(node.id)
+        if isinstance(node, ast.Attribute):
+            if node.attr == "env":
+                return _ENV
+            if self._binding(node.value) is not None:
+                return _UNRESOLVED_MODEL
+        if isinstance(node, ast.Subscript):
+            base = self._binding(node.value)
+            if base is _ENV:
+                return _literal(node.slice, str) or _UNRESOLVED_MODEL
+            if base is _UNRESOLVED_ENV:
+                return _UNRESOLVED_MODEL
+            if base:
+                return base
+        if name := _call_name(node):
+            receiver = self._binding(node.func.value)
+            if name in RECORDSET_METHODS:
+                return receiver
+            if receiver is not None:
+                return _UNRESOLVED_MODEL
+        if isinstance(node, ast.IfExp):
+            return _merge_binding(self._binding(node.body), self._binding(node.orelse))
+        return None
+
+    def _bind(self, target, value):
+        if isinstance(target, ast.Name):
+            self.bindings[target.id] = value
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for item in target.elts:
+                self._bind(item, None)
+
+    def visit_Assign(self, node):
+        self.visit(node.value)
+        value = self._binding(node.value)
+        for target in node.targets:
+            self._bind(target, value)
+
+    def visit_AnnAssign(self, node):
+        if node.value is not None:
+            self.visit(node.value)
+            self._bind(node.target, self._binding(node.value))
+
+    def visit_If(self, node):
+        self.visit(node.test)
+        before = self.bindings.copy()
+        for statement in node.body:
+            self.visit(statement)
+        body = self.bindings
+        self.bindings = before
+        for statement in node.orelse:
+            self.visit(statement)
+        self._merge_with(body)
+
+    def visit_For(self, node):
+        self.visit(node.iter)
+        before = self.bindings.copy()
+        self._bind(node.target, self._binding(node.iter))
+        for statement in node.body:
+            self.visit(statement)
+        self._merge_with(before)
+        for statement in node.orelse:
+            self.visit(statement)
+
+    def _merge_with(self, other):
+        self.bindings = {
+            name: _merge_binding(self.bindings.get(name), other.get(name))
+            for name in self.bindings.keys() | other.keys()
+        }
+
+    def visit_Call(self, node):
+        name = _call_name(node)
+        if name == "sudo":
+            flag = _argument(node, "flag")
+            if flag is None or _literal(flag, bool) is True:
+                self.kinds.add("privileged_execution")
+            elif _literal(flag, bool) is not False:
+                self.kinds.add("unresolved_privilege")
+        elif name == "with_user":
+            user = _argument(node, "user")
+            if _literal(user, int) == 1 or (
+                isinstance(user, ast.Name) and user.id == "SUPERUSER_ID"
+            ):
+                self.kinds.add("privileged_execution")
+            elif not isinstance(user, ast.Constant):
+                self.kinds.add("unresolved_privilege")
+        elif name in MUTATIONS:
+            target = self._binding(node.func.value)
+            if target is _UNRESOLVED_MODEL:
+                self.kinds.add("unresolved_model_write")
+            elif isinstance(target, str) and target != self.model:
+                self.kinds.add("cross_model_write")
+        self.generic_visit(node)
+
+
+def _argument(node, name):
+    if node.args:
+        return node.args[0]
+    return next((keyword.value for keyword in node.keywords if keyword.arg == name), None)
+
+
+class _WithoutDocstrings(ast.NodeTransformer):
+    def visit_FunctionDef(self, node):
+        node.body = _method_statements(node)
+        return self.generic_visit(node)
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+    visit_ClassDef = visit_FunctionDef
+
+
+def _semantic_digest(*nodes):
+    syntax = [_symbol(_WithoutDocstrings().visit(deepcopy(node))) for node in nodes]
+    return hashlib.sha256(json.dumps(syntax).encode()).hexdigest()
 
 
 def _method_statements(method):
@@ -92,53 +223,32 @@ def _forward_only(method):
 
 
 def _method_signals(method, model, inherited):
-    signals = []
+    finder = _RiskCalls(model, method)
+    for statement in method.body:
+        finder.visit(statement)
     if inherited and method.name in LIFECYCLE and not _forward_only(method):
-        signature = json.dumps({
-            "arguments": _symbol(method.args),
-            "decorators": list(map(_symbol, method.decorator_list)),
-            "body": list(map(_symbol, _method_statements(method))),
-        })
-        signals.append(("lifecycle_override", signature))
-    nodes = list(ast.walk(ast.Module(body=method.body, type_ignores=[])))
-    aliases = {}
-    for node in nodes:
-        if isinstance(node, ast.Assign):
-            model_name = _record_model(node.value, aliases)
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    aliases[target.id] = model_name
-    for node in nodes:
-        name = _call_name(node)
-        if name == "sudo" and (
-            not node.args or _literal(node.args[0], bool) is not False
-        ) and not any(kw.arg == "flag" and _literal(kw.value, bool) is False for kw in node.keywords):
-            signals.append(("privileged_execution", _symbol(node)))
-        if name == "with_user" and node.args and (
-            _literal(node.args[0], int) == 1
-            or isinstance(node.args[0], ast.Name) and node.args[0].id == "SUPERUSER_ID"
-        ):
-            signals.append(("privileged_execution", _symbol(node)))
-        if name in MUTATIONS:
-            target_model = _record_model(node.func.value, aliases)
-            if target_model and target_model != model:
-                signals.append(("cross_model_write", f"{target_model}:{_symbol(node)}"))
-    return Counter(signals)
+        finder.kinds.add("lifecycle_override")
+    return finder.kinds
 
 
-def _mirrored_field(field_name, declaration, methods):
-    if not isinstance(declaration, ast.Call) or not isinstance(declaration.func, ast.Attribute):
-        return None
-    if not isinstance(declaration.func.value, ast.Name) or declaration.func.value.id != "fields":
-        return None
-    options = {item.arg: item.value for item in declaration.keywords}
+def _field_options(declaration):
+    if (
+        isinstance(declaration, ast.Call)
+        and isinstance(declaration.func, ast.Attribute)
+        and isinstance(declaration.func.value, ast.Name)
+        and declaration.func.value.id == "fields"
+    ):
+        return {item.arg: item.value for item in declaration.keywords}
+    return None
+
+
+def _mirrored_field(field_name, options, compute):
     related = _literal(options.get("related"), str)
     if related and "." not in related and related != field_name:
         return related
-    compute = _literal(options.get("compute"), str)
-    if compute not in methods:
+    if compute is None:
         return None
-    for node in ast.walk(methods[compute]):
+    for node in ast.walk(compute):
         if not isinstance(node, ast.Assign) or len(node.targets) != 1:
             continue
         target = node.targets[0]
@@ -178,25 +288,34 @@ def _signals(source):
         model = model or parents[0]
         methods = {item.name: item for item in cls.body if isinstance(item, ast.FunctionDef)}
         for name, method in methods.items():
-            found = _method_signals(method, model, bool(parents))
-            if found:
-                signals[(model, cls.name, name)] = found
+            signals[(model, cls.name, name)] = (
+                _method_signals(method, model, bool(parents)), _semantic_digest(method)
+            )
         if parents:
             for field, declaration in attributes.items():
-                if source_field := _mirrored_field(field, declaration, methods):
-                    signals[(model, cls.name, field)] = Counter({("field_alias", source_field): 1})
+                options = _field_options(declaration)
+                if options is None:
+                    continue
+                compute = methods.get(_literal(options.get("compute"), str))
+                nodes = [declaration]
+                if compute is not None:
+                    nodes.append(compute)
+                kinds = {"field_alias"} if _mirrored_field(field, options, compute) else set()
+                signals[(model, cls.name, field)] = (kinds, _semantic_digest(*nodes))
     return signals
 
 
 def candidates_for_path(path, before, after):
     previous = _signals(before)
-    for (model, cls, member), current in _signals(after).items():
-        added = current - previous.get((model, cls, member), Counter())
-        for kind in sorted({kind for kind, _ in added}):
-            details = sorted((detail, count) for (signal, detail), count in added.items() if signal == kind)
+    for (model, cls, member), current in sorted(_signals(after).items()):
+        previous_kinds, previous_digest = previous.get((model, cls, member), (set(), None))
+        kinds, digest = current
+        if kinds == previous_kinds and digest == previous_digest:
+            continue
+        for kind in sorted(kinds | previous_kinds):
             yield {
                 "path": path, "model": model, "class": cls, "member": member, "signal": kind,
-                "change_digest": hashlib.sha256(json.dumps(details).encode()).hexdigest(),
+                "change_digest": digest,
             }
 
 
