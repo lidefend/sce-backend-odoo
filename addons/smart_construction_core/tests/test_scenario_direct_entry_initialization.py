@@ -2206,7 +2206,8 @@ class TestScenarioDirectInitialization(
         names = ["login", "name", "email"]
         user = user.with_env(actor_env).with_context(lang="zh_CN", sc_runtime_user_management=True)
         self.assertEqual([user[name] for name in names], original)
-        self.assertEqual([user.partner_id.name, user.partner_id.email], original[1:])
+        partner = user.sudo().partner_id
+        self.assertEqual([partner.name, partner.email], original[1:])
         menu = user.env.ref("smart_construction_core.menu_sc_runtime_user_management")
         table = matrix._contract_for(self, user.env, menu.action, menu, "tree")
         matrix._assert_native_search_alignment(user.env, menu.action, table)
@@ -2234,7 +2235,6 @@ class TestScenarioDirectInitialization(
 
         with self.env.cr.savepoint() as sync_fixture:
             user.write({"name": "Contact name from system user", "email": "sync-user@example.test"})
-            partner = user.sudo().partner_id
             self.assertEqual((partner.name, partner.email), ("Contact name from system user", "sync-user@example.test"))
             partner.write({"name": "System user name from contact", "email": "sync-partner@example.test"})
             self.assertEqual((user.name, user.email), ("System user name from contact", "sync-partner@example.test"))

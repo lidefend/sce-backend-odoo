@@ -218,10 +218,7 @@
             "properties": {
               "string": "Name",
               "readonly": false,
-              "related": [
-                "partner_id",
-                "name"
-              ]
+              "related": "partner_id.name"
             },
             "labels": {
               "zh_CN": "名称"
@@ -233,10 +230,7 @@
             "properties": {
               "string": "Email",
               "readonly": false,
-              "related": [
-                "partner_id",
-                "email"
-              ]
+              "related": "partner_id.email"
             },
             "labels": {
               "zh_CN": "电子邮件"
