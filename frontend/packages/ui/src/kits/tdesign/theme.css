@@ -15,7 +15,7 @@
   --sc-font-mark-small: var(--td-font-mark-small);
   --sc-font-mark-medium: var(--td-font-mark-medium);
   --sc-font-headline-small: var(--td-font-headline-small);
-  --sc-field-help-control-size: 24px;
+  --sc-field-help-control-size: var(--td-comp-size-xs);
   --sc-calendar-tone-0: var(--sc-semantic-surface-panel-muted);
   --sc-calendar-tone-1: var(--sc-semantic-state-info-bg);
   --sc-calendar-tone-2: var(--sc-semantic-state-success-bg);

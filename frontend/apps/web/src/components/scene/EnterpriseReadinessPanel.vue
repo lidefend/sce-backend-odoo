@@ -32,32 +32,24 @@
       state="loading"
       :label="catalog?.presentation.loading_label || '正在加载企业初始化配置。'"
     />
-    <div
+    <ScInlineState
       v-else-if="catalogState === 'error'"
-      class="enterprise-initialization__error"
-      role="alert"
+      class="enterprise-initialization__status"
+      state="error"
+      :label="catalogError || catalog?.presentation.error_label || '企业初始化配置暂时无法加载，请稍后重试。'"
     >
-      <span>
-        {{
-          catalogError
-          || catalog?.presentation.error_label
-          || '企业初始化配置暂时无法加载，请稍后重试。'
-        }}
-      </span>
-      <ScButton type="button" size="small" variant="primary" @click="loadCatalog">
-        {{ catalog?.presentation.retry_label || '重试' }}
-      </ScButton>
-    </div>
-    <div
+      <template #actions>
+        <ScButton type="button" size="small" variant="primary" @click="loadCatalog">
+          {{ catalog?.presentation.retry_label || '重试' }}
+        </ScButton>
+      </template>
+    </ScInlineState>
+    <ScInlineState
       v-else-if="catalogState === 'forbidden'"
-      class="enterprise-initialization__forbidden"
-    >
-      {{
-        catalogError
-        || catalog?.presentation.forbidden_label
-        || '当前账号无权查看企业初始化配置。'
-      }}
-    </div>
+      class="enterprise-initialization__status"
+      state="info"
+      :label="catalogError || catalog?.presentation.forbidden_label || '当前账号无权查看企业初始化配置。'"
+    />
     <template v-else-if="catalog">
       <p
         v-if="catalog.presentation.blocking_notice"
@@ -296,16 +288,7 @@ const {
   padding-top: 16px;
   border-top: 1px solid var(--sc-app-border);
 }
-.enterprise-initialization__error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.enterprise-initialization__status {
   margin-top: 12px;
-  color: var(--sc-app-danger-text);
-}
-.enterprise-initialization__forbidden {
-  margin-top: 12px;
-  color: var(--sc-app-text-secondary);
 }
 </style>

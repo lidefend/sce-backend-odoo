@@ -50,7 +50,7 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
     def test_navigation_hierarchy_sources_have_machine_proven_completion(self) -> None:
         batch = "p0-navigation-hierarchy-composite-completion-v1"
         sources = INVENTORY.BATCH_BINDINGS[batch]
-        self.assertEqual(len(sources), 10)
+        self.assertEqual(len(sources), 11)
         for source in sources:
             self.assertEqual(self.by_source[source]["status"], "governed_composite")
             self.assertEqual(self.by_source[source]["targetBatch"], batch)
@@ -74,7 +74,7 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
     def test_dataset_editor_analysis_sources_have_machine_proven_completion(self) -> None:
         batch = "p0-dataset-editor-analysis-ownership-v1"
         sources = INVENTORY.BATCH_BINDINGS[batch]
-        self.assertEqual(len(sources), 7)
+        self.assertEqual(len(sources), 8)
         for source in sources:
             self.assertIn(source, self.by_source)
             self.assertEqual(self.by_source[source]["status"], "governed_composite")
@@ -96,8 +96,13 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
             ('components/role-home/WorkspaceHome.vue', '../product-page-patterns/ProductWorkspaceSurface.vue', '../Fake.vue'),
             ('components/role-home/WorkspaceHome.vue', ':aria-busy="loading || undefined"', ':aria-busy="false"'),
             ('components/business/MyWorkApprovalWorkspace.vue', ':aria-busy="busy || undefined"', ':aria-busy="false"'),
-            ('pages/contractForm/ContractFormActionBlocks.vue', ':disabled="busy || !item.action"', ':disabled="false"'),
             ('pages/contractForm/ContractFormActionBlocks.vue', ':disabled="busy || !action.enabled"', ':disabled="false"'),
+            ('pages/ContractPageRoute.vue', ':on-retry="reload"', ':on-retry="noop"'),
+            ('pages/ContractPageRoute.vue', ':contract-defect="routeError.contractDefect"', ':contract-defect="undefined"'),
+            ('pages/AnalysisPage.vue', ':label="error || labels.chartUnavailable"', ':label="null"'),
+            ('pages/AnalysisPivotControls.vue', '@submit.prevent="apply"', '@submit.prevent="noop"'),
+            ('components/product-shell/EnterpriseSidebarCatalog.vue', '@click="catalog.refresh"', '@click="noop"'),
+            ('components/scene/EnterpriseReadinessPanel.vue', 'variant="primary" @click="loadCatalog"', 'variant="primary" @click="noop"'),
         ]
         for suffix, before, after in cases:
             source = 'frontend/apps/web/src/' + suffix

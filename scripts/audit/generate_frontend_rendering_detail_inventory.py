@@ -143,7 +143,18 @@ BATCH_BINDINGS = {
     },
     "frontend/apps/web/src/pages/ContractPageRoute.vue": {
         "productformloadingskeleton": {"attrs": {"loading-label": "正在载入业务页面"}, "minimum": 1},
-        "scerrorstate": {"attrs": {"title": "业务页面加载失败"}, "minimum": 1},
+        "statuspanel": {
+            "import": "StatusPanel",
+            "import_path": "../components/StatusPanel.vue",
+            "attribute_groups": [{
+                "v-else-if": "routeError",
+                "variant": "error",
+                "title": "业务页面加载失败",
+                ":reason-code": "routeError.reasonCode",
+                ":contract-defect": "routeError.contractDefect",
+                ":on-retry": "reload",
+            }],
+        },
     },
     "frontend/apps/web/src/views/RouteErrorView.vue": {
         "scpage": {"attrs": {"data-state": "error"}, "minimum": 1},
@@ -174,6 +185,14 @@ BATCH_BINDINGS = {
     "p0-navigation-hierarchy-composite-completion-v1": {
         "frontend/apps/web/src/components/MenuTree.vue": {"tdesignmenu": {"attrs": {"data-semantic-component": "MenuTree", "data-semantic-driver": "tdesign-menu", ":data-state": "nodes.length ? 'ready' : 'empty'"}}},
         "frontend/apps/web/src/components/product-shell/CanonicalNavigationMenuNode.vue": {"tdesignmenuitem": {"attrs": {"data-navigation-node": "canonical"}}, "tdesignsubmenu": {"attrs": {"data-navigation-node": "canonical"}}},
+        "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue": {
+            "scinlinestate": {"attribute_groups": [
+                {"v-if": "canRead && catalog.state.value === 'loading'", "state": "loading"},
+                {"v-else-if": "catalogUnavailable", "state": "error"},
+            ]},
+            "scbutton": {"attrs": {"@click": "catalog.refresh"}},
+            "slot": {"attrs": {":menusearchnodes": "menuSearchNodes", ":hasnavigation": "nodes.length > 0"}},
+        },
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue": {"section": {"attrs": {"data-semantic-component": "HierarchicalWorksheet", ":data-load-state": "backgroundLoading ? 'loading' : 'ready'", ":aria-busy": "loading || undefined"}}},
         "frontend/apps/web/src/components/action/HierarchyBrowser.vue": {"section": {"attrs": {"data-semantic-component": "HierarchyBrowser", ":aria-busy": "loading || undefined"}}},
         "frontend/apps/web/src/components/action/HierarchyPlanner.vue": {"section": {"attrs": {"data-semantic-component": "HierarchyPlanner", ":aria-busy": "loading || undefined"}}},
@@ -207,7 +226,6 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/pages/contractForm/CanonicalActionBar.vue": {"nav": {"attrs": {"data-semantic-component": "CanonicalActionBar"}}},
         "frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue": {"section": {"attrs": {"data-semantic-component": "CanonicalFormNodeRenderer"}}},
         "frontend/apps/web/src/pages/contractForm/ContractFormActionBlocks.vue": {"scbutton": {"import": "ScButton", "attribute_groups": [
-            {"v-for": "item in workflowTransitions", ":disabled": "busy || !item.action", "@click": "item.action && $emit('run-action', item.action)"},
             {"v-for": "action in bodyActions", ":disabled": "busy || !action.enabled", "@click": "$emit('run-action', action)"},
         ]}},
         "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue": {"section": {"attrs": {"data-semantic-component": "ContractFormNativeCanvas", ":data-state": "mode"}}},
@@ -250,7 +268,29 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/page/blocks/BlockBoqImportPreview.vue": {"article": {"attrs": {"data-semantic-component": "BlockBoqImportPreview", ":data-state": "phase", "data-readonly": "true"}}},
         "frontend/apps/web/src/components/page/blocks/BlockChartDataset.vue": {"article": {"attrs": {"data-semantic-component": "BlockChartDataset", ":data-state": "phase", "data-readonly": "true"}}},
         "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue": {"article": {"attrs": {"data-semantic-component": "BlockRichTextOverview", ":data-state": "phase", ":data-editable": "canEdit ? 'true' : 'false'"}}},
-        "frontend/apps/web/src/pages/AnalysisPage.vue": {"section": {"attrs": {":data-analysis-view": "model.viewType", ":data-analysis-state": "model.ok ? 'ready' : 'unavailable'", ":data-analysis-reason": "model.reasonCode"}}},
+        "frontend/apps/web/src/pages/AnalysisPage.vue": {
+            "section": {"attribute_groups": [{
+                ":data-analysis-view": "viewType",
+                ":data-analysis-state": "model ? 'ready' : 'unavailable'",
+            }]},
+            "scinlinestate": {"attribute_groups": [
+                {"state": "error", ":label": "error || labels.chartUnavailable"},
+                {"v-if": "error", "state": "error", ":label": "error"},
+            ]},
+        },
+        "frontend/apps/web/src/pages/AnalysisPivotControls.vue": {
+            "scnativedisclosure": {"import": "ScNativeDisclosure", "attrs": {"data-analysis-pivot-controls": ""}},
+            "scnativeselect": {"import": "ScNativeSelect", "attribute_groups": [{
+                ":data-pivot-add-dimension": "axis", "@change": "addDimension(axis, $event)",
+            }]},
+            "sccheckbox": {"attribute_groups": [{
+                ":data-pivot-measure": "field.name", "@change": "selectMeasure(field.name, $event)",
+            }]},
+            "form": {"attrs": {"@submit.prevent": "apply"}},
+            "scbutton": {"attribute_groups": [{
+                "type": "submit", ":disabled": "!draftMeasures.length || (!axesChanged && !measuresChanged)",
+            }]},
+        },
     },
     "p0-residual-shared-scene-form-state-completion-v1": {
         "frontend/apps/web/src/components/FieldValue.vue": {
@@ -265,8 +305,18 @@ BATCH_BINDINGS = {
             "scinlinestate": {"states": {"success", "error"}, "minimum": 1},
         },
         "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue": {
-            "section": {"attrs": {"data-semantic-component": "EnterpriseReadinessPanel", ":data-state": "state"}},
-            "scinlinestate": {"states": {"loading", "empty", "error"}, "minimum": 3},
+            "section": {"attribute_groups": [{
+                "data-semantic-component": "EnterpriseInitializationPanel", ":data-state": "catalogState",
+            }]},
+            "scinlinestate": {"attribute_groups": [
+                {"v-if": "catalogState === 'loading'", "state": "loading"},
+                {"v-else-if": "catalogState === 'error'", "state": "error"},
+                {"v-else-if": "catalogState === 'forbidden'", "state": "info"},
+            ]},
+            "scbutton": {"attribute_groups": [
+                {"variant": "ghost", ":disabled": "busy", "@click": "loadCatalog"},
+                {"variant": "primary", "@click": "loadCatalog"},
+            ]},
         },
         "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue": {
             "section": {"attrs": {"data-semantic-component": "ScenarioActivationPanel", ":data-state": "state"}},
