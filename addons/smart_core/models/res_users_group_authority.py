@@ -2,7 +2,7 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 from ..security.group_assignment import (
-    GroupAuthorityGap, apply_commands, verified_roots, replace_roles,
+    GroupAuthorityGap, apply_commands, verified_roots,
     verified_sources, recorded_sources, source_union, replace_source,
     apply_native_source_commands,
 )
@@ -106,18 +106,6 @@ class ResUsersGroupAuthority(models.Model):
         self._sc_store_group_authority(roots, sources=sources)
         self._sc_bump_token_epoch()
         return True
-
-    def _sc_role_group_projection(self, assignable, commands, technical=()):
-        self.ensure_one()
-        try:
-            roots = self._sc_explicit_group_roots()
-            requested = apply_commands(roots & set(assignable), commands)
-            return replace_roles(roots, assignable, requested, technical)
-        except GroupAuthorityGap as error:
-            raise UserError(_(
-                '无法完成角色权限变更：授权来源未确认、已有投影发生变化或角色请求不合法。'
-                '请由权限管理员核对显式授权；当前授权保持不变。错误码：%s'
-            ) % str(error)) from error
 
     def _sc_check_authority_reconciliation(self):
         self.ensure_one()

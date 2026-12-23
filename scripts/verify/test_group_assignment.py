@@ -9,12 +9,6 @@ spec.loader.exec_module(m)
 
 
 class GroupAssignmentTests(unittest.TestCase):
-    def test_last_role_removes_exclusive_root(self):
-        self.assertEqual(m.replace_roles({1, 20}, {20}, set()), {1})
-
-    def test_other_role_and_explicit_capability_remain(self):
-        self.assertEqual(m.replace_roles({1, 20, 21, 90}, {20, 21}, {21}), {1, 21, 90})
-
     def test_unknown_origin_is_not_inferred(self):
         with self.assertRaises(m.GroupAuthorityGap):
             m.verified_roots(None, {1, 20, 90}, {1, 20, 90})
@@ -39,10 +33,6 @@ class GroupAssignmentTests(unittest.TestCase):
     def test_incremental_roles_preserve_unmentioned_roots(self):
         self.assertEqual(m.apply_commands({20, 21}, [(3, 20), (4, 22)]), {21, 22})
 
-    def test_undeclared_role_rejected(self):
-        with self.assertRaises(m.GroupAuthorityGap):
-            m.replace_roles({1, 20}, {20}, {99})
-
     def test_unsupported_commands_never_look_like_empty_selection(self):
         for commands in (None, False, "invalid", [(0, 0, {})], [(6, 0, [True])], [(6, 0, [-1])], [7]):
             with self.subTest(commands=commands), self.assertRaises(m.GroupAuthorityGap):
@@ -52,6 +42,15 @@ class GroupAssignmentTests(unittest.TestCase):
 class MultiSourceAuthorityTests(unittest.TestCase):
     def test_v1_migrates_without_inventing_sources(self):
         self.assertEqual(m.verified_sources({'version': 1, 'status': 'tracked', 'roots': [1, 20]}), {'native': {1, 20}})
+
+    def test_last_role_removes_its_exclusive_root(self):
+        sources = {'native': {1}, 'role:1': {20}}
+        result = m.replace_source(sources, 'role:1', [])
+        self.assertEqual(m.source_union(result), {1})
+
+    def test_managed_source_cannot_replace_native_authority(self):
+        with self.assertRaisesRegex(m.GroupAuthorityGap, 'GROUP_AUTHORITY_INVALID_SOURCE'):
+            m.replace_source({'native': {1}}, 'native', [99])
 
     def test_revoke_one_role_preserves_native_and_other_role_overlap(self):
         sources = {'native': {1, 20}, 'role:1': {20, 30}, 'role:2': {30, 40}}
@@ -70,6 +69,11 @@ class MultiSourceAuthorityTests(unittest.TestCase):
     def test_explicit_native_add_can_preserve_shared_root(self):
         result = m.apply_native_source_commands({'native': {1}, 'role:1': {20}}, [(4, 20)])
         self.assertEqual(m.source_union(m.replace_source(result, 'role:1', [])), {1, 20})
+
+    def test_native_incremental_unlink_preserves_other_sources_and_roots(self):
+        sources = {'native': {1, 20, 90}, 'role:1': {30}}
+        result = m.apply_native_source_commands(sources, [(3, 20)])
+        self.assertEqual(result, {'native': {1, 90}, 'role:1': {30}})
 
     def test_native_write_cannot_remove_managed_root(self):
         for commands in ([(6, 0, [1])], [(3, 20)], [(5,)]):

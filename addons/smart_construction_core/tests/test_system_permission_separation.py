@@ -1,4 +1,5 @@
 """AUTH-01 owning-layer regressions; all synthetic data rolls back with the case."""
+from odoo import Command
 from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
 from odoo.tests.common import tagged
 from odoo.exceptions import UserError, AccessError, ValidationError
@@ -122,28 +123,32 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
     def _group(self, suffix):
         return self.env.ref('smart_construction_core.group_sc_role_' + suffix)
 
-    def _subject(self, suffix, extra=None):
-        group = self._group(suffix)
-        self.assertTrue(group.sc_assignable_user_permission)
-        groups = self.internal | group
-        if extra:
-            groups |= self._group(extra)
-        return self.env['res.users'].with_context(no_reset_password=True).create({
+    def _subject(self, suffix, extra=None, *, managed_sources=False):
+        roles = (suffix, extra) if extra else (suffix,)
+        groups = self.internal
+        for role in roles:
+            group = self._group(role)
+            self.assertTrue(group.sc_assignable_user_permission)
+            if not managed_sources:
+                groups |= group
+        user = self.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Synthetic separation ' + suffix, 'login': 'auth01_separation_' + suffix,
             'company_id': self.env.company.id, 'company_ids': [(6, 0, self.env.company.ids)],
             'groups_id': [(6, 0, groups.ids)],
         })
+        if managed_sources:
+            for role in roles:
+                user._sc_replace_group_authority_source("fixture:role:" + role, self._group(role).ids)
+        return user
 
     def _managed(self, user):
         return user.with_user(self.manager).with_context(sc_runtime_user_management=True)
 
-    def _adjust_native_fixture_roles(self, user, commands):
-        assignable = self.env["res.groups"].search([("sc_assignable_user_permission", "=", True)])
-        roots = user._sc_role_group_projection(assignable.ids, commands, self.internal.ids)
-        user.write({"groups_id": [(6, 0, sorted(roots))]})
+    def _revoke_fixture_role(self, user, suffix):
+        user._sc_replace_group_authority_source("fixture:role:" + suffix, [])
 
     def _check_position_independence(self, suffix):
-        user = self._subject(suffix)
+        user = self._subject(suffix, managed_sources=True)
         before = set(user.groups_id.ids)
         self._managed(user).write({'sc_personnel_job_id': self.job_a.id})
         user.invalidate_recordset()
@@ -153,7 +158,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         user.invalidate_recordset()
         self.assertEqual(user.sc_personnel_job_id, self.job_b)
         self.assertEqual(set(user.groups_id.ids), before)
-        self._adjust_native_fixture_roles(user, [(6, 0, [])])
+        self._revoke_fixture_role(user, suffix)
         user.invalidate_recordset()
         self.assertEqual(user.sc_personnel_job_id, self.job_b, 'role change must not change position')
 
@@ -179,20 +184,20 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         self._check_position_independence('settlement_manager')
 
     def test_revoking_only_role_removes_its_exclusive_capability(self):
-        user = self._subject('partner_manager')
+        user = self._subject('partner_manager', managed_sources=True)
         capability = self.env.ref('smart_construction_core.group_sc_cap_contact_manager')
         self.assertIn(capability, user.groups_id)
-        self._adjust_native_fixture_roles(user, [(6, 0, [])])
+        self._revoke_fixture_role(user, 'partner_manager')
         user.invalidate_recordset()
         self.assertNotIn(self._group('partner_manager'), user.groups_id)
         self.assertNotIn(capability, user.groups_id, 'revoked role must not leave its sole capability source active')
 
     def test_revocation_preserves_other_role_without_retaining_manager(self):
-        user = self._subject('material_manager', extra='material_user')
+        user = self._subject('material_manager', extra='material_user', managed_sources=True)
         remaining = self._group('material_user')
         capability = self.env.ref('smart_construction_core.group_sc_cap_material_manager')
         self.assertIn(capability, user.groups_id)
-        self._adjust_native_fixture_roles(user, [(6, 0, remaining.ids)])
+        self._revoke_fixture_role(user, 'material_manager')
         user.invalidate_recordset()
         self.assertIn(remaining, user.groups_id)
         self.assertNotIn(self._group('material_manager'), user.groups_id)
@@ -210,7 +215,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
                          'distinct grant histories collapse to the same native membership')
 
     def test_revoked_role_cannot_blacklist_partner(self):
-        user = self._subject('partner_manager')
+        user = self._subject('partner_manager', managed_sources=True)
         partner = self.env['res.partner'].create({
             'name': 'Synthetic revoked-role blacklist target', 'company_id': self.env.company.id,
         })
@@ -221,7 +226,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         actor_partner.action_sc_remove_blacklist()
         self.assertFalse(partner.sc_blacklisted)
         epoch_before = user.token_version
-        self._adjust_native_fixture_roles(user, [(6, 0, [])])
+        self._revoke_fixture_role(user, 'partner_manager')
         user.invalidate_recordset()
         self.assertNotIn(self._group('partner_manager'), user.groups_id)
         self.assertGreater(user.token_version, epoch_before, 'role revocation must invalidate old token epoch')
@@ -231,11 +236,11 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
             partner.with_user(user).action_sc_add_blacklist()
 
     def test_explicit_capability_survives_role_revocation(self):
-        user = self._subject('partner_manager')
+        user = self._subject('partner_manager', managed_sources=True)
         capability = self.env.ref('smart_construction_core.group_sc_cap_contact_manager')
         # Explicitly grant a second source, even though membership already exists.
         user.write({'groups_id': [(4, capability.id)]})
-        self._adjust_native_fixture_roles(user, [(6, 0, [])])
+        self._revoke_fixture_role(user, 'partner_manager')
         user.invalidate_recordset()
         self.assertNotIn(self._group('partner_manager'), user.groups_id)
         self.assertIn(capability, user.groups_id)
@@ -245,7 +250,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         user._sc_store_group_authority(None, 'legacy fixture')
         before = set(user.groups_id.ids)
         with self.assertRaisesRegex(UserError, 'GROUP_AUTHORITY_ORIGIN_UNRESOLVED'):
-            self._adjust_native_fixture_roles(user, [(6, 0, [])])
+            self._revoke_fixture_role(user, 'partner_manager')
         self.assertEqual(set(user.groups_id.ids), before)
 
     def test_reverse_membership_write_invalidates_origin(self):
@@ -254,23 +259,28 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
         self.assertNotIn(capability, user.groups_id)
         capability.write({'users': [(4, user.id)]})
         with self.assertRaisesRegex(UserError, 'GROUP_AUTHORITY_ORIGIN_UNRESOLVED'):
-            self._adjust_native_fixture_roles(user, [(6, 0, [])])
+            self._revoke_fixture_role(user, 'partner_manager')
 
     def test_client_cannot_supply_authority_state(self):
         user = self._subject('partner_manager')
         with self.assertRaisesRegex(AccessError, 'GROUP_AUTHORITY_STATE_SERVER_OWNED'):
             user.write({'sc_group_authority_state': {'version': 1, 'status': 'tracked', 'roots': [], 'observed': []}})
 
-    def test_incremental_unlink_keeps_other_role(self):
-        user = self._subject('material_manager', extra='material_user')
-        self._adjust_native_fixture_roles(user, [(3, self._group('material_manager').id)])
-        self.assertIn(self._group('material_user'), user.groups_id)
+    def test_managed_role_revocation_keeps_independent_native_role(self):
+        user = self._subject('material_manager', managed_sources=True)
+        other_role = self._group('material_user')
+        user.write({'groups_id': [Command.link(other_role.id)]})
+        self._revoke_fixture_role(user, 'material_manager')
+        self.assertIn(other_role, user.groups_id)
         self.assertNotIn(self.env.ref('smart_construction_core.group_sc_cap_material_manager'), user.groups_id)
 
     def test_client_context_cannot_skip_token_revocation(self):
         user = self._subject('partner_manager')
         before = user.token_version
-        self._adjust_native_fixture_roles(user.with_context(sc_skip_token_epoch_bump=True), [(6, 0, [])])
+        user.with_context(sc_skip_token_epoch_bump=True).write({
+            "groups_id": [Command.set(self.internal.ids)],
+        })
+        self.assertNotIn(self._group('partner_manager'), user.groups_id)
         self.assertGreater(user.token_version, before)
 
     def test_client_cannot_rewrite_token_epoch(self):
