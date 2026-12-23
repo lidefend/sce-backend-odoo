@@ -134,7 +134,11 @@ class NativeWidgetContractBridgeTest(unittest.TestCase):
         )
         self.assertEqual(projection["widgetType"], "color_picker")
         self.assertEqual(projection["semanticType"], "number")
-        self.assertEqual(projection["resolutionStatus"], "ready")
+        rendered = _field_widget(
+            {"name": "color", "type": "integer", "widget": "color_picker", "widget_source": "native_explicit"},
+            layout_type="form",
+        )
+        self.assertEqual(rendered["componentConfig"]["widgetProvenance"]["resolutionStatus"], "ready")
 
     def test_unknown_editor_keeps_identity_and_cannot_become_an_input(self) -> None:
         descriptor = _strict_field_descriptor({
