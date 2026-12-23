@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5511`
+- Scanned files: `5512`
 - Files requiring split plan: `103`
 - Files above warning threshold: `189`
 
@@ -90,9 +90,9 @@ Generated from repository source files. This report is informational during the 
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
+| 1680 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1679 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1668 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
-| 1663 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1654 | Python source | `scripts/audit/test_approval_authority_audit.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1650 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
@@ -110,7 +110,7 @@ Generated from repository source files. This report is informational during the 
 | 1526 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1512 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1102 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
-| 983 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 1001 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 927 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
 | 801 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
@@ -204,6 +204,7 @@ Generated from repository source files. This report is informational during the 
 | 1062 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 1050 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1049 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
+| 1048 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 1026 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
@@ -223,14 +224,13 @@ Generated from repository source files. This report is informational during the 
 | 975 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 974 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
+| 972 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 969 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
-| 967 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 964 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
 | 961 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
-| 943 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 941 | Python source | `scripts/release/test_production_release_contract.py` |
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
@@ -392,8 +392,8 @@ Generated from repository source files. This report is informational during the 
 | 1730 | split_plan_required | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1684 | split_plan_required | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | split_plan_required | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
+| 1680 | split_plan_required | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1679 | split_plan_required | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
-| 1668 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 
 ## Interpretation
 

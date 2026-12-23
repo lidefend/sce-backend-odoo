@@ -99,16 +99,34 @@ jobs:
 
       - name: Classify change risk
         id: risk
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref || '' }}
         run: |
           set -euo pipefail
           python3 scripts/ci/ci_risk_classifier.py \
             --base "${BASE_SHA}" \
             --head "${CHECKOUT_SHA}" \
             --event "${GITHUB_EVENT_NAME}" \
-            --head-ref "${{ github.event.pull_request.head.ref || '' }}" \
+            --head-ref "${PR_HEAD_REF}" \
             --ref "${GITHUB_REF}" \
             --candidate-requested "${CANDIDATE_REQUESTED}" \
-            --github-output "${GITHUB_OUTPUT}"
+            --github-output "${GITHUB_OUTPUT}" | tee "${RUNNER_TEMP}/risk.json"
+          {
+            echo '#### Odoo native reuse review'
+            echo '```json'
+            jq -c '.native_reuse_review // {"status":"not_required"}' "${RUNNER_TEMP}/risk.json"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Require native reuse evidence for changed candidates
+        if: github.event_name == 'pull_request'
+        env:
+          NATIVE_REUSE_STATUS: ${{ steps.risk.outputs.native_reuse_review_status }}
+        run: |
+          case "${NATIVE_REUSE_STATUS}" in
+            not_required|ready_for_review) ;;
+            *) echo "NATIVE_REUSE_REVIEW_EVIDENCE_REQUIRED (see risk summary and AGENTS.md)" >&2; exit 1 ;;
+          esac
 
       - name: Block unmapped product responsibility
         env:

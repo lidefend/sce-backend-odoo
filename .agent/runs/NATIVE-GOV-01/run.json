@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "90c6a48d80f536376354a44f7edc0cfe7ecbc700",
+  "scope": [
+    "AGENTS.md",
+    ".github/workflows/professional_quality_gate.yml",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/native_reuse_review.py",
+    "scripts/ci/test_ci_risk_classifier.py",
+    "scripts/ci/backend_impact_plan.py",
+    "make/ci.mk",
+    ".agent/active-runs.json",
+    ".agent/runs/NATIVE-GOV-01/run.json",
+    ".agent/goals/NATIVE-GOV-01.yaml",
+    "docs/ops/iterations/NATIVE-GOV-01.md",
+    "scripts/ci/test_ci_risk_workflow_contract.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.ci.precise_selection.unit",
+      "reason": "Risk classifier, workflow contract and historical replay"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Existing required PR quality gate on the candidate head"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.ci.precise_selection.unit",
+      "inputs": [
+        "scripts/ci",
+        ".github/workflows/professional_quality_gate.yml",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the independent governance PR, read its exact-head checks and prepare NATIVE-USER-01 in a separate worktree.",
+  "id": "NATIVE-GOV-01",
+  "branch": "fix/native-gov-01",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-GOV-01.yaml",
+  "record": "docs/ops/iterations/NATIVE-GOV-01.md"
+}

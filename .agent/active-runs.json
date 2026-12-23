@@ -297,6 +297,7 @@
     "fix/native-delegate-nested-payload": ".agent/runs/NATIVE-DELEGATE-NESTED-PAYLOAD/run.json",
     "fix/native-delegate-scene-resolution": ".agent/runs/NATIVE-DELEGATE-SCENE-RESOLUTION/run.json",
     "fix/native-delegate-scene-resolution-20261210": ".agent/runs/NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210/run.json",
+    "fix/native-gov-01": ".agent/runs/NATIVE-GOV-01/run.json",
     "fix/native-intent-write-authority-20261130": ".agent/runs/NATIVE-INTENT-WRITE-AUTHORITY-20261130/run.json",
     "fix/native-relation-helper-declaration": ".agent/runs/NATIVE-RELATION-DECLARATION/run.json",
     "fix/native-relation-search-controls-20261211": ".agent/runs/NATIVE-RELATION-SEARCH-CONTROLS-20261211/run.json",

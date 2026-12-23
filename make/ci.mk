@@ -1005,6 +1005,7 @@ verify.ci.frontend_performance_control_checkout.unit: guard.prod.forbid
 	@python3 scripts/ci/test_frontend_performance_control_checkout.py
 
 verify.ci.workflow.contract: guard.prod.forbid verify.ci.orm_selection.unit verify.ci.path_ownership.unit verify.test.dependency_baseline.unit
+	@python3 -m unittest scripts.ci.test_ci_risk_classifier.NativeReuseReviewTests
 	@python3 -m py_compile scripts/ci/product_fact_closure_evidence.py scripts/ci/test_product_fact_closure_evidence.py
 	@PYTHONPATH=. python3 scripts/ci/test_product_fact_closure_evidence.py
 	@python3 -m py_compile scripts/ci/test_self_hosted_runner_cleanup.py

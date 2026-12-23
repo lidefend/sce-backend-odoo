@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-GOV-01",
+    "title": "Odoo native reuse review",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "Existing incremental CI planning and review evidence",
+    "module": [
+      "scripts/ci",
+      ".github/workflows"
+    ],
+    "standard_vs_user_specific": "platform_engineering_standard",
+    "objective": "Require native reuse decisions before product-layer classification",
+    "why_here": "P4 owns change analysis and verification",
+    "why_not_elsewhere": [
+      "The decision uses the existing PR and quality gate"
+    ],
+    "blast_radius": {
+      "paths": [
+        "AGENTS.md",
+        ".github/workflows/professional_quality_gate.yml",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/native_reuse_review.py",
+        "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/ci/backend_impact_plan.py",
+        "make/ci.mk",
+        ".agent/active-runs.json",
+        ".agent/runs/NATIVE-GOV-01/run.json",
+        ".agent/goals/NATIVE-GOV-01.yaml",
+        "docs/ops/iterations/NATIVE-GOV-01.md",
+        "scripts/ci/test_ci_risk_workflow_contract.py"
+      ],
+      "product_behavior": "Governance only"
+    },
+    "acceptance": [
+      "Replay PR #1329",
+      "Preserve harmless changes",
+      "Use existing CI lane"
+    ],
+    "exclusions": [
+      "Product sources",
+      "New ORM selectors",
+      "Upstream inventory"
+    ],
+    "rollback": "Revert the governance commit",
+    "run": ".agent/runs/NATIVE-GOV-01/run.json"
+  }
+}
