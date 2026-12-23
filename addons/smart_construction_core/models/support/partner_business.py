@@ -304,28 +304,11 @@ class ResPartner(models.Model):
         self.filtered("sc_blacklisted").write({"sc_blacklisted": False})
         return True
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        records = super().create(vals_list)
-        # [DEPRECATED] 供应商类型同步已禁用，字段统一收敛到 category_id（业务分类）
-        # if not self.env.context.get("sc_skip_supplier_type_sync"):
-        #     for record, vals in zip(records, vals_list):
-        #         record._sc_sync_supplier_type_fields(vals)
-        return records
-
-    def write(self, vals):
-        result = super().write(vals)
-        # [DEPRECATED] 供应商类型同步已禁用，字段统一收敛到 category_id（业务分类）
-        # if vals and not self.env.context.get("sc_skip_supplier_type_sync"):
-        #     self._sc_sync_supplier_type_fields(vals)
-        return result
-
     @api.model
     def _sc_backfill_supplier_type_ids(self):
-        """[DEPRECATED] 回填供应商类型多对多字段，已弃用。
+        """由 supplier_type_data.xml 在安装时回填旧供应商类型多对多字段。
 
-        自 v0.3.0 起，业务伙伴分类统一收敛到 category_id（业务分类）。
-        本方法保留仅为历史数据兼容，不再主动调用。
+        category_id 承载正式业务分类。这里仅维护历史兼容数据。
         """
         partners = self.sudo().with_context(active_test=False).search([("supplier_rank", ">", 0)])
         if not partners:
@@ -344,35 +327,6 @@ class ResPartner(models.Model):
                     {"sc_supplier_type_ids": [(4, supplier_type.id)]}
                 )
         return True
-
-    def _sc_sync_supplier_type_fields(self, vals):
-        """[DEPRECATED] 同步供应商类型单选与多选字段，已弃用。
-
-        自 v0.3.0 起，业务伙伴分类统一收敛到 category_id（业务分类）。
-        本方法保留仅为历史数据兼容，不再主动调用。
-        """
-        if not vals or self.env.context.get("sc_skip_supplier_type_sync"):
-            return
-        Type = self.env["sc.supplier.type"].sudo()
-        for partner in self:
-            if "sc_supplier_type_ids" in vals:
-                first_type = partner.sc_supplier_type_ids.sorted(lambda item: (item.sequence, item.id))[:1]
-                partner.with_context(sc_skip_supplier_type_sync=True).write(
-                    {"sc_supplier_type": first_type.code if first_type else False}
-                )
-                continue
-            if "sc_supplier_type" in vals and partner.sc_supplier_type:
-                type_rec = Type.search([("code", "=", partner.sc_supplier_type)], limit=1)
-                if type_rec and type_rec not in partner.sc_supplier_type_ids:
-                    partner.with_context(sc_skip_supplier_type_sync=True).write(
-                        {"sc_supplier_type_ids": [(4, type_rec.id)]}
-                    )
-
-
-
-
-
-
 
     def unlink(self):
         self._sc_raise_delete_blockers(action_label="删除往来单位")

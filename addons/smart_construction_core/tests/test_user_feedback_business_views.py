@@ -12,6 +12,66 @@ from odoo.tests.common import tagged
 from odoo.tools.convert import convert_file
 
 
+def assert_supplier_business_fields(case):
+    supplier = case.env["res.partner"].create(
+        {
+            "name": "Feedback Supplier",
+            "supplier_rank": 1,
+            "sc_supplier_type": "material",
+            "sc_account_name": "Feedback Supplier",
+            "sc_bank_name": "Feedback Bank",
+            "sc_bank_account": "100200300",
+            "vat": "91510000FEEDBACK",
+            "sc_region": "四川",
+        }
+    )
+    action = case.env.ref("smart_construction_core.action_sc_supplier_partner")
+    tree = case.env.ref("smart_construction_core.view_sc_supplier_partner_tree")
+    form = case.env.ref("smart_construction_core.view_sc_supplier_partner_form")
+    search = case.env.ref("smart_construction_core.view_sc_supplier_partner_search")
+
+    case.assertEqual(supplier.sc_supplier_type, "material")
+    case.assertEqual(supplier.sc_supplier_type_label, "材料供应商")
+    labor_type = case.env.ref("smart_construction_core.sc_supplier_type_labor")
+    equipment_type = case.env.ref("smart_construction_core.sc_supplier_type_equipment")
+    supplier.write({"sc_supplier_type_ids": [(6, 0, [labor_type.id, equipment_type.id])]})
+    case.assertEqual(supplier.sc_supplier_type, "material", "Deprecated single type is no longer synchronized")
+    case.assertEqual(supplier.sc_supplier_type_label, "劳务供应商、设备供应商")
+    case.assertEqual(supplier.sc_bank_account, "100200300")
+    case.assertNotIn("legacy_partner_id", supplier._fields)
+    case.assertNotIn("'active_test': False", action.context)
+    case.assertIn('name="category_id"', tree.arch_db)
+    case.assertNotIn('name="sc_supplier_type_label"', tree.arch_db)
+    case.assertIn('name="category_id"', form.arch_db)
+    case.assertNotIn('name="legacy_partner_id"', tree.arch_db)
+    case.assertNotIn('name="legacy_partner_source"', tree.arch_db)
+    case.assertNotIn('name="legacy_partner_name"', form.arch_db)
+    case.assertNotIn('name="legacy_deleted_flag"', search.arch_db)
+
+    category = case.env["res.partner.category"].create({"name": "Supplier lifecycle verification"})
+    first, second = case.env["res.partner"].create([
+        {
+            "name": "Batch supplier one",
+            "supplier_rank": 1,
+            "sc_supplier_type": "material",
+            "category_id": [(4, category.id)],
+        },
+        {
+            "name": "Batch supplier two",
+            "supplier_rank": 1,
+            "sc_supplier_type_ids": [(6, 0, labor_type.ids)],
+        },
+    ])
+    case.assertEqual(first.sc_supplier_type, "material")
+    case.assertFalse(first.sc_supplier_type_ids)
+    case.assertFalse(second.sc_supplier_type)
+    case.assertEqual(second.sc_supplier_type_ids, labor_type)
+    second.write({"sc_supplier_type": "equipment"})
+    case.assertEqual(second.sc_supplier_type, "equipment")
+    case.assertEqual(second.sc_supplier_type_ids, labor_type)
+    case.assertEqual(first.category_id, category)
+
+
 @tagged("post_install", "-at_install", "user_feedback")
 class TestUserFeedbackBusinessViews(BusinessTransactionCase):
     def setUp(self):
@@ -319,40 +379,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertEqual(settlement.line_ids.unit_price, 0)
 
     def test_supplier_business_fields_are_available(self):
-        supplier = self.env["res.partner"].create(
-            {
-                "name": "Feedback Supplier",
-                "supplier_rank": 1,
-                "sc_supplier_type": "material",
-                "sc_account_name": "Feedback Supplier",
-                "sc_bank_name": "Feedback Bank",
-                "sc_bank_account": "100200300",
-                "vat": "91510000FEEDBACK",
-                "sc_region": "四川",
-            }
-        )
-        action = self.env.ref("smart_construction_core.action_sc_supplier_partner")
-        tree = self.env.ref("smart_construction_core.view_sc_supplier_partner_tree")
-        form = self.env.ref("smart_construction_core.view_sc_supplier_partner_form")
-        search = self.env.ref("smart_construction_core.view_sc_supplier_partner_search")
-
-        self.assertEqual(supplier.sc_supplier_type, "material")
-        self.assertEqual(supplier.sc_supplier_type_label, "材料供应商")
-        labor_type = self.env.ref("smart_construction_core.sc_supplier_type_labor")
-        equipment_type = self.env.ref("smart_construction_core.sc_supplier_type_equipment")
-        supplier.write({"sc_supplier_type_ids": [(6, 0, [labor_type.id, equipment_type.id])]})
-        self.assertEqual(supplier.sc_supplier_type, "material", "Deprecated single type is no longer synchronized")
-        self.assertEqual(supplier.sc_supplier_type_label, "劳务供应商、设备供应商")
-        self.assertEqual(supplier.sc_bank_account, "100200300")
-        self.assertNotIn("legacy_partner_id", supplier._fields)
-        self.assertNotIn("'active_test': False", action.context)
-        self.assertIn('name="category_id"', tree.arch_db)
-        self.assertNotIn('name="sc_supplier_type_label"', tree.arch_db)
-        self.assertIn('name="category_id"', form.arch_db)
-        self.assertNotIn('name="legacy_partner_id"', tree.arch_db)
-        self.assertNotIn('name="legacy_partner_source"', tree.arch_db)
-        self.assertNotIn('name="legacy_partner_name"', form.arch_db)
-        self.assertNotIn('name="legacy_deleted_flag"', search.arch_db)
+        assert_supplier_business_fields(self)
 
     def test_customer_and_supplier_entries_expose_business_handling_fields(self):
         customer_action = self.env.ref("smart_construction_core.action_sc_customer_partner")

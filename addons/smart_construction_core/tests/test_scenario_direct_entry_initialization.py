@@ -1162,6 +1162,12 @@ class TestScenarioDirectInitialization(
             handling_capability_catalog,
         )
 
+        from .test_user_feedback_business_views import assert_supplier_business_fields
+
+        with self.env.cr.savepoint() as supplier_fixture:
+            assert_supplier_business_fields(self)
+            supplier_fixture.rollback()
+
         self._assert_employee_role_shortcut_action_identity()
         role_definitions, materialized_roles = (
             self._assert_product_default_role_materialization()
