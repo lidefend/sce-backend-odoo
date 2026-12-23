@@ -111,11 +111,17 @@ class ResUsers(models.Model):
             raise UserError(_("请先在当前公司建立员工档案。"))
         employee.check_access_rights("write")
         employee.check_access_rule("write")
-        action = self.env["ir.actions.actions"]._for_xml_id(
-            "smart_construction_core.action_sc_employee_work_phone"
-        )
-        action.update(res_id=employee.id, entry_intent="explicit_edit")
-        return action
+        view = self.env.ref("smart_construction_core.view_sc_employee_work_phone_form")
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("编辑工作电话"),
+            "res_model": employee._name,
+            "res_id": employee.id,
+            "view_mode": "form",
+            "views": [(view.id, "form")],
+            "target": "current",
+            "entry_intent": "explicit_edit",
+        }
 
     def _inverse_sc_personnel_department_id(self):
         for user in self:

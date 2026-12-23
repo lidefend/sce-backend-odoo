@@ -222,13 +222,18 @@ class TestScenarioDirectInitialization(
                     allowed_company_ids=[a.id],
                 ).write({"work_phone": "021-55550107"})
 
-            from .test_product_capability_contract_matrix import ProductCapabilityContractFacts
-
-            contract = ProductCapabilityContractFacts._contract_for(
-                self, in_b.env,
-                self.env.ref("smart_construction_core.action_sc_employee_work_phone"),
-                None, "form", record_id=employee_b.id, render_profile="edit",
-            )
+            delivered = UiContractV2Handler(
+                env=in_b.env, su_env=self.env, payload={"params": {
+                    "op": "model", "model": "hr.employee", "view_type": "form",
+                    "view_id": view.id, "record_id": employee_b.id, "render_profile": "edit",
+                    "delivery_profile": "full", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                }},
+            ).handle()
+            envelope = delivered.to_legacy_dict() if hasattr(delivered, "to_legacy_dict") else delivered
+            self.assertTrue(envelope.get("ok"), envelope.get("error"))
+            contract = envelope["data"]
             self.assertEqual(contract["dataContract"]["mainData"]["work_phone"], employee_b.work_phone)
             self.assertTrue(contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]["write"])
 
