@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from email.header import decode_header, make_header
 from email.utils import parseaddr
 from hashlib import sha256
@@ -345,7 +345,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
         download_allowed_models = allowed_file_download_models(self.env)
         items: List[Dict[str, Any]] = []
         for row in rows:
-            date_value = _to_iso(row.date)
+            date_value = _to_utc_iso(row.date)
             subtype_xmlid = _message_subtype_xmlid(row)
             changes = tracking_changes.get(row.id, [])
             type_label = (
@@ -440,7 +440,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                         if attachment.create_uid
                         else ""
                     ),
-                    "created_at": _to_iso(attachment.create_date),
+                    "created_at": _to_utc_iso(attachment.create_date),
                     **download_projection,
                     "can_delete": can_delete,
                     "delete_intent": (
@@ -534,14 +534,14 @@ class ChatterTimelineHandler(BaseIntentHandler):
         )
         rows = sorted(
             [*dated, *legacy],
-            key=lambda row: (_to_iso(row.create_date) or _to_iso(row.write_date) or "", row.id),
+            key=lambda row: (_to_utc_iso(row.create_date or row.write_date) or "", row.id),
             reverse=True,
         )[:limit]
         deletable_attachments = self._deletable_attachments(model, res_id, rows, self.env.user._is_admin())
         download_allowed_models = allowed_file_download_models(self.env)
         items: List[Dict[str, Any]] = []
         for row in rows:
-            date_value = _to_iso(row.create_date) or _to_iso(row.write_date)
+            date_value = _to_utc_iso(row.create_date or row.write_date)
             can_delete = row.id in deletable_attachments
             download_model, download_res_id = resolve_file_download_auth_subject(self.env, row)
             download_projection = _attachment_download_projection(
@@ -611,7 +611,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
         is_admin = self.env.user._is_admin()
         items: List[Dict[str, Any]] = []
         for row in rows:
-            deadline = _to_iso(row.date_deadline)
+            deadline = row.date_deadline.isoformat() if row.date_deadline else None
             status = _activity_status_projection(row.date_deadline)
             assignee = row.user_id.display_name or "Unknown"
             is_assignee = bool(row.user_id and row.user_id.id == self.env.user.id)
@@ -657,7 +657,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
         )
         items: List[Dict[str, Any]] = []
         for row in rows:
-            date_value = _to_iso(row.ts)
+            date_value = _to_utc_iso(row.ts)
             actor = (row.actor_uid.display_name if row.actor_uid else "") or row.actor_login or "系统"
             event = _audit_event_label(row.action, row.event_code)
             items.append(
@@ -682,7 +682,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
             )
         if not items:
             record = self.env[model].browse(res_id).exists()
-            created_at = _to_iso(getattr(record, "create_date", None)) if record else None
+            created_at = _to_utc_iso(getattr(record, "create_date", None)) if record else None
             creator = getattr(record, "create_uid", None) if record else None
             actor = str(getattr(creator, "display_name", "") or getattr(creator, "login", "") or "系统")
             if record and created_at:
@@ -775,6 +775,18 @@ def _to_iso(value: Any) -> Optional[str]:
         return datetime.fromisoformat(str(value).replace(" ", "T")).isoformat()
     except Exception:
         return str(value)
+
+
+def _to_utc_iso(value: Any) -> Optional[str]:
+    if not value:
+        return None
+    try:
+        instant = value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+    except (ValueError, TypeError):
+        return str(value)
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=timezone.utc)
+    return instant.astimezone(timezone.utc).isoformat()
 
 
 def _audit_event_label(action: Any, event_code: Any) -> str:

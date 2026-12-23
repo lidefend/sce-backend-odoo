@@ -18,7 +18,7 @@
               <span class="native-chatter-attachment-meta">
                 <span v-if="attachmentInfo(entry).typeLabel" class="native-chatter-attachment-type">{{ attachmentInfo(entry).typeLabel }}</span>
                 <span v-if="attachmentInfo(entry).sizeLabel" class="native-chatter-attachment-size">{{ attachmentInfo(entry).sizeLabel }}</span>
-                <span v-if="entry.at">{{ formatCollaborationTimelineMeta(entry.at) }}</span>
+                <span v-if="entry.at">{{ formatTimelineMeta(entry.at) }}</span>
               </span>
             </div>
             <ScButton
@@ -118,7 +118,7 @@
         <div class="native-chatter-generic-item">
           <span class="native-chatter-type">{{ entry.typeLabel }}</span>
           <span class="native-chatter-body">{{ entry.body || entry.title }}</span>
-          <span class="native-chatter-meta" :title="formatCollaborationTimelineMeta(entry.meta)">{{ formatCollaborationTimelineMeta(entry.meta) }}</span>
+          <span class="native-chatter-meta" :title="formatTimelineMeta(entry.meta)">{{ formatTimelineMeta(entry.meta) }}</span>
         </div>
         </template>
         </template>
@@ -140,11 +140,16 @@
 
 <script setup lang="ts">
 import type { ChatterAttachment, ChatterTimelineEntry } from '../../api/chatter';
+import { useRuntimeLocale } from '../../app/runtimeLocale';
+import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
 import ScButton from '../../components/design-system/ScButton.vue';
 import ScIcon from '../../components/design-system/ScIcon.vue';
 import ScInlineState from '../../components/design-system/ScInlineState.vue';
 import ScList, { type ScListItem } from '../../components/design-system/ScList.vue';
 import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadAttachment, canDownloadCollaborationAttachment, canReplyCollaborationMessage, formatCollaborationTimelineMeta, parseAttachmentEntry, parseMessageEntry, parseActivityEntry, type ParsedAttachmentInfo, type ParsedMessageInfo, type ParsedActivityInfo } from './professionalCollaborationModel';
+
+const locale = useRuntimeLocale();
+const timeZone = useRuntimeTimeZone();
 
 const props = withDefaults(defineProps<{
   entries: ChatterTimelineEntry[];
@@ -175,8 +180,9 @@ function isDeletingAttachment(entry: ChatterTimelineEntry) { const id = Number(e
 function isDeletingMessage(entry: ChatterTimelineEntry) { const id = Number(entry.message?.id || entry.id || 0); return Boolean(id && props.messageDeletingIds.includes(id)); }
 function entryFrom(item: ScListItem): ChatterTimelineEntry | null { return item as unknown as ChatterTimelineEntry; }
 function attachmentInfo(entry: ChatterTimelineEntry): ParsedAttachmentInfo { return parseAttachmentEntry(entry); }
-function messageInfo(entry: ChatterTimelineEntry): ParsedMessageInfo { return parseMessageEntry(entry); }
-function activityInfo(entry: ChatterTimelineEntry): ParsedActivityInfo { return parseActivityEntry(entry); }
+function formatTimelineMeta(value: string) { return formatCollaborationTimelineMeta(value, locale.value, timeZone.value); }
+function messageInfo(entry: ChatterTimelineEntry): ParsedMessageInfo { return parseMessageEntry(entry, locale.value, timeZone.value); }
+function activityInfo(entry: ChatterTimelineEntry): ParsedActivityInfo { return parseActivityEntry(entry, locale.value, timeZone.value); }
 function messageAttachment(entry: ChatterTimelineEntry, attachmentId: number): ChatterAttachment | undefined {
   return entry.message?.attachments?.find((attachment) => Number(attachment.id || 0) === Number(attachmentId));
 }

@@ -1,7 +1,7 @@
 import type { ChatterAttachment, ChatterTimelineEntry, CollaborationUserOption } from '../../api/chatter';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { ScIconName } from '../../components/design-system/scIcon';
-import { runtimeIntlLocale } from '../../utils/localizedDisplay';
+import { formatLocalizedTimestamp, formatTemporalFieldValue } from '../../utils/fieldSemantics';
 import type { NativeChatterAction } from './types';
 
 export type ProfessionalCollaborationCapability = 'comment' | 'attachment' | 'activity' | 'follower';
@@ -186,18 +186,10 @@ export function collaborationActionDeclaresField(
   ));
 }
 
-export function formatCollaborationTimelineMeta(value: string, locale = ''): string {
-  const resolvedLocale = runtimeIntlLocale(locale);
+export function formatCollaborationTimelineMeta(value: string, locale = '', timeZone?: string): string {
   return String(value || '').replace(
-    /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/g,
-    (raw) => {
-      const parsed = new Date(raw);
-      if (Number.isNaN(parsed.getTime())) return raw;
-      return new Intl.DateTimeFormat(resolvedLocale, {
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hour12: false,
-      }).format(parsed);
-    },
+    /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/gi,
+    (raw) => formatLocalizedTimestamp(raw, locale, timeZone),
   );
 }
 
@@ -338,7 +330,7 @@ function formatTrackingValue(value: string | null | undefined): string {
   return value == null || String(value).trim() === '' ? '空' : String(value);
 }
 
-export function parseMessageEntry(entry: ChatterTimelineEntry, locale = ''): ParsedMessageInfo {
+export function parseMessageEntry(entry: ChatterTimelineEntry, locale = '', timeZone?: string): ParsedMessageInfo {
   // Author and body are independent server fields; absent optional author stays blank.
   return {
     author: entry.message?.author_name ?? '',
@@ -362,7 +354,7 @@ export function parseMessageEntry(entry: ChatterTimelineEntry, locale = ''): Par
         icon: getFileIcon(attachment.mimetype),
       })),
     at: entry.at,
-    atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at, locale) : undefined,
+    atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at, locale, timeZone) : undefined,
     icon: 'chat',
   };
 }
@@ -383,10 +375,9 @@ export interface ParsedActivityInfo {
   statusLabel: string;
 }
 
-export function parseActivityEntry(entry: ChatterTimelineEntry, locale = ''): ParsedActivityInfo {
+export function parseActivityEntry(entry: ChatterTimelineEntry, locale = '', timeZone?: string): ParsedActivityInfo {
   const activity = entry.activity || {};
   const title = entry.title || entry.body || '待办活动';
-  const deadline = activity.deadline ? new Date(activity.deadline) : undefined;
   const status: ParsedActivityInfo['status'] = activity.status === 'pending' || activity.status === 'overdue'
     ? activity.status
     : 'unknown';
@@ -396,12 +387,14 @@ export function parseActivityEntry(entry: ChatterTimelineEntry, locale = ''): Pa
     title,
     assignee: activity.assignee_name,
     deadline: activity.deadline,
-    deadlineLabel: deadline ? formatCollaborationTimelineMeta(activity.deadline!, locale) : undefined,
+    deadlineLabel: activity.deadline ? formatTemporalFieldValue(activity.deadline, 'date') || activity.deadline : undefined,
     activityType: activity.activity_type,
     canComplete: Boolean(activity.can_complete),
     canCancel: Boolean(activity.can_cancel),
     at: entry.at,
-    atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at, locale) : undefined,
+    atLabel: entry.at && entry.at_kind === 'due'
+      ? formatTemporalFieldValue(entry.at, 'date') || entry.at
+      : entry.at ? formatCollaborationTimelineMeta(entry.at, locale, timeZone) : undefined,
     icon: 'calendar',
     status,
     statusLabel,

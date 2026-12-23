@@ -135,7 +135,9 @@ provide(sceneUiKitKey, {
   --sc-scene-field-gap: 15px;
 }
 
-.scene-ui-provider :where(button, [role='button'], input, select, textarea):focus-visible {
+.scene-ui-provider :where(button, [role='button'], input, select, textarea):focus-visible:not(
+  :where([data-focus-ring-owner='component'], [data-focus-ring-owner='component'] *)
+) {
   outline: 3px solid var(--sc-scene-focus);
   outline-offset: 2px;
 }

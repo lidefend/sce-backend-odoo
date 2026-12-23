@@ -151,6 +151,12 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
     def setUp(self):
         self.module = _load_handler()
 
+    def test_timeline_instants_use_explicit_utc(self):
+        self.assertEqual(self.module._to_utc_iso(datetime(2026, 11, 30, 3, 55, 50)), "2026-11-30T03:55:50+00:00")
+        self.assertEqual(self.module._to_utc_iso("2026-11-30T11:55:50+08:00"), "2026-11-30T03:55:50+00:00")
+        self.assertEqual(self.module._to_utc_iso("2026-11-30T03:55:50.125+00:00"), "2026-11-30T03:55:50.125000+00:00")
+        self.assertIsNone(self.module._to_utc_iso(None))
+
     def test_activity_status_projection_is_backend_authoritative(self):
         today = date(2026, 9, 2)
         self.assertEqual(
@@ -316,7 +322,7 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
                 "mimetype": "text/plain",
                 "file_size": 11,
                 "created_by_name": "Uploader",
-                "created_at": "2026-11-29T10:00:00",
+                "created_at": "2026-11-29T10:00:00+00:00",
                 "can_download": True,
                 "download_intent": "file.download",
                 "can_delete": False,

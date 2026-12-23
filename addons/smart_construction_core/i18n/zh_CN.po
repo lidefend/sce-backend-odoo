@@ -135,6 +135,7 @@ msgid "行业"
 msgstr "行业"
 
 #. module: smart_construction_core
+#: model:ir.model.fields,field_description:base.field_res_company__vat
 #: model:ir.model.fields,field_description:res.partner.vat
 msgid "统一社会信用代码"
 msgstr "统一社会信用代码"

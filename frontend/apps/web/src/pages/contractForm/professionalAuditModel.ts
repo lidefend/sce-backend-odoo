@@ -1,6 +1,6 @@
 import type { ChatterTimelineEntry } from '../../api/chatter';
 import type { CanonicalAuditEvent } from '../../app/presentation/canonicalFormRenderModel';
-import { runtimeIntlLocale } from '../../utils/localizedDisplay';
+import { formatLocalizedTimestamp } from '../../utils/fieldSemantics';
 
 export function normalizeProfessionalAuditEvent(entry: ChatterTimelineEntry): CanonicalAuditEvent | null {
   if (entry.type !== 'audit' || !entry.audit) return null;
@@ -26,12 +26,6 @@ export function resolveProfessionalAuditEvents(entries: readonly ChatterTimeline
   });
 }
 
-export function formatProfessionalAuditTime(value: string, locale = ''): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  const resolvedLocale = runtimeIntlLocale(locale);
-  return new Intl.DateTimeFormat(resolvedLocale, {
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-  }).format(parsed);
+export function formatProfessionalAuditTime(value: string, locale = '', timeZone?: string): string {
+  return formatLocalizedTimestamp(value, locale, timeZone);
 }

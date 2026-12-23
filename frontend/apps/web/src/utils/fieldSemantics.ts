@@ -228,6 +228,20 @@ export function formatTemporalFieldValue(
     : `${displayDate} ${displayHour}:${displayMinute}`;
 }
 
+export function formatLocalizedTimestamp(value: string, locale = '', timeZone?: string): string {
+  const match = value.match(TEMPORAL_PATTERN);
+  if (!match?.[2]) return value;
+  // Older Odoo responses carried UTC datetimes without an explicit offset.
+  const iso = value.replace(' ', 'T');
+  const instant = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`);
+  if (Number.isNaN(instant.getTime())) return value;
+  return new Intl.DateTimeFormat(runtimeIntlLocale(locale), {
+    timeZone,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(instant);
+}
+
 export function containsAttachmentReference(value: unknown): boolean {
   return ATTACHMENT_REFERENCE_PATTERN.test(String(value ?? ''));
 }

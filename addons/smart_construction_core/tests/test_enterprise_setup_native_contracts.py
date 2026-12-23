@@ -239,10 +239,7 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         company_form = _arch(_record(initialization, "view_sc_enterprise_company_form"))
         self.assertEqual(company_form.get("create"), "0")
         self.assertEqual(company_form.get("delete"), "0")
-        self.assertEqual(
-            company_form.find(".//field[@name='currency_id']").get("readonly"),
-            "1",
-        )
+        self.assertIsNone(company_form.find(".//field[@name='currency_id']"))
         for field_name in ("name", "phone", "email", "website", "country_id", "city"):
             self.assertIsNotNone(company_form.find(".//field[@name='%s']" % field_name))
 

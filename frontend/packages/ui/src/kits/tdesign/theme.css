@@ -15,6 +15,7 @@
   --sc-font-mark-small: var(--td-font-mark-small);
   --sc-font-mark-medium: var(--td-font-mark-medium);
   --sc-font-headline-small: var(--td-font-headline-small);
+  --sc-field-help-control-size: 24px;
   --sc-calendar-tone-0: var(--sc-semantic-surface-panel-muted);
   --sc-calendar-tone-1: var(--sc-semantic-state-info-bg);
   --sc-calendar-tone-2: var(--sc-semantic-state-success-bg);
@@ -329,6 +330,13 @@
 }
 .sc-btn[data-appearance='favorite-toggle'][aria-pressed='true'],
 .sc-icon-button[data-appearance='favorite-toggle'][aria-pressed='true'] { color: var(--sc-app-warning-text); }
+.sc-icon-button[data-appearance='field-help'] {
+  inline-size: var(--sc-field-help-control-size);
+  min-inline-size: var(--sc-field-help-control-size);
+  block-size: var(--sc-field-help-control-size);
+  min-block-size: var(--sc-field-help-control-size);
+  padding: 0;
+}
 .sc-btn[data-appearance='smart-action'] {
   min-height: var(--sc-component-button-smart-action-height);
   border: 0;

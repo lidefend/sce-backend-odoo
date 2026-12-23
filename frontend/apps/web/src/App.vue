@@ -47,6 +47,7 @@ import { tdesignGlobalConfig } from './styles/tdesignGlobalConfig';
 import { useThemeApplicationRuntime } from './styles/themeApplicationRuntime';
 import { resolveActivityCacheKey } from './app/activityPageCacheIdentity';
 import { provideRuntimeTimeZone } from './app/runtimeTimeZone';
+import { provideRuntimeLocale } from './app/runtimeLocale';
 
 const AppShell = defineAsyncComponent({
   loader: loadAppShell,
@@ -56,6 +57,7 @@ const AppShell = defineAsyncComponent({
 
 const session = useSessionStore();
 provideRuntimeTimeZone(() => session.user?.tz);
+provideRuntimeLocale(() => session.user?.lang);
 const pageIdentity = usePageIdentityRuntime();
 const retainedActivityActorId = ref(0);
 

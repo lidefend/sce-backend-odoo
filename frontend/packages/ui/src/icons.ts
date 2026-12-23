@@ -23,6 +23,7 @@ export {
   FileZipIcon as TDesignFileZipIcon,
   FolderIcon as TDesignFolderIcon,
   FolderOpenIcon as TDesignFolderOpenIcon,
+  HelpCircleIcon as TDesignHelpCircleIcon,
   HomeIcon as TDesignHomeIcon,
   LinkIcon as TDesignLinkIcon,
   ListNumberedIcon as TDesignListNumberedIcon,
