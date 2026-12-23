@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "4f7a85e6d7118fb1aa096cfece791870558ad87e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-FIELD-02.yaml",
+    ".agent/runs/NATIVE-FIELD-02/run.json",
+    "docs/ops/iterations/NATIVE-FIELD-02.md",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "config/ci/contract_mechanism_impact_v1.json",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/audit/native-field-01/NATIVE-FIELD-01-review.md",
+    "docs/audit/native-field-01/reviewed-fields.csv"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing local.test isolation and the sole product fact closure"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Installed field absence and surviving business facts"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Four existing required checks on the exact candidate"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Check the exact-head field absence mapping, sole product fact ORM and required remote checks.",
+  "id": "NATIVE-FIELD-02",
+  "branch": "refactor/native-field-02",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-FIELD-02.yaml",
+  "record": "docs/ops/iterations/NATIVE-FIELD-02.md",
+  "native_reuse": {
+    "decision": "退役无当前正向读取方的权限组显示镜像，沿用原生组及企业角色授权事实。",
+    "upstream": "Odoo 17 res.users.groups_id 及现有 sc.user.role.assignment。",
+    "gap": "旧字段没有需独立维护的行业事实，历史输入名仍需明确拒绝。",
+    "extension": "仅删除镜像声明与赋值，既有退出映射声明安装后缺失。",
+    "verification": "唯一产品事实闭环验证字段缺失、旧格式拒绝和正式角色生命周期。"
+  }
+}

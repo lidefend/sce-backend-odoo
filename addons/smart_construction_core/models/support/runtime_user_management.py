@@ -77,13 +77,6 @@ class ResUsers(models.Model):
         store=False,
         readonly=True,
     )
-    sc_user_permission_group_ids = fields.Many2many(
-        "res.groups",
-        string="用户权限组",
-        compute="_compute_sc_user_role_group_ids",
-        store=False,
-        readonly=True,
-    )
     sc_business_role_ids = fields.Many2many(
         "sc.business.role",
         string="企业业务角色",
@@ -318,7 +311,6 @@ class ResUsers(models.Model):
                 # Historical effective-role display only; never accepted as assignment provenance.
                 roles = user.groups_id & assignable
             user.sc_user_role_group_ids = roles
-            user.sc_user_permission_group_ids = roles
 
     @api.depends("sc_group_authority_state")
     def _compute_sc_business_role_ids(self):

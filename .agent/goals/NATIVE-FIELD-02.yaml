@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-FIELD-02",
+    "title": "Retire the unused user permission-group alias",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "Industry account fields and existing retirement verification",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "industry_standard",
+    "objective": "Remove one unused readonly group projection while keeping the supported business role flow",
+    "why_here": "The retired field and compatibility input rejection are declared in the P1 user model.",
+    "why_not_elsewhere": [
+      "Retirement uses existing field verification and no new product mechanism."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/NATIVE-FIELD-02.yaml",
+        ".agent/runs/NATIVE-FIELD-02/run.json",
+        "docs/ops/iterations/NATIVE-FIELD-02.md",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/audit/native-field-01/NATIVE-FIELD-01-review.md",
+        "docs/audit/native-field-01/reviewed-fields.csv"
+      ],
+      "product_behavior": "Remove a metadata alias with no current readers"
+    },
+    "acceptance": [
+      "Retired field absent",
+      "Retained readonly group field and deprecated input protection",
+      "One product fact ORM and four required PR checks"
+    ],
+    "exclusions": [
+      "Native fallback verification",
+      "Other field retirements",
+      "Database deployment"
+    ],
+    "rollback": "Revert the independent PR",
+    "run": ".agent/runs/NATIVE-FIELD-02/run.json"
+  }
+}
