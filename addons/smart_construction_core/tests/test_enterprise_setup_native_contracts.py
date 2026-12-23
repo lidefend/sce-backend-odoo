@@ -348,6 +348,15 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             self.assertIsNotNone(
                 employee_form.find(".//field[@name='%s']" % field_name)
             )
+        self.assertIsNone(employee_form.find(".//field[@name='phone']"))
+        self.assertIsNone(employee_form.find(".//field[@name='work_phone']"))
+        self.assertEqual(
+            employee_form.find(".//button[@name='action_sc_edit_employee_work_phone']").get("invisible"),
+            "not employee_id",
+        )
+        work_phone_form = _record(root, "view_sc_employee_work_phone_form")
+        self.assertEqual(_field_text(work_phone_form, "model"), "hr.employee")
+        self.assertIsNotNone(_arch(work_phone_form).find(".//field[@name='work_phone']"))
         for forbidden in (
             "company_ids",
             "sc_user_role_group_ids",

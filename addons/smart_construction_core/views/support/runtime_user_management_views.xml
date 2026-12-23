@@ -114,7 +114,9 @@
                         </group>
                         <group name="sc_employee_contact" string="工作联系方式">
                             <field name="email" string="工作邮箱" />
-                            <field name="phone" string="工作电话" />
+                            <button name="action_sc_edit_employee_work_phone" type="object" string="维护工作电话"
+                                    class="btn-secondary" invisible="not employee_id"
+                                    groups="smart_construction_core.group_sc_cap_business_config_admin" />
                             <field name="login" string="登录账号" readonly="1" />
                             <button name="action_sc_manage_business_roles" type="object" string="查看和调整企业角色"
                                     groups="smart_construction_core.group_sc_cap_business_config_admin"/>
@@ -135,6 +137,30 @@
                 </sheet>
             </form>
         </field>
+    </record>
+    <record id="view_sc_employee_work_phone_form" model="ir.ui.view">
+        <field name="name">hr.employee.sc.work.phone.form</field>
+        <field name="model">hr.employee</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form string="工作电话" create="0" delete="0">
+                <sheet>
+                    <group>
+                        <field name="name" string="姓名" readonly="1" />
+                        <field name="company_id" string="公司" readonly="1" />
+                        <field name="work_phone" string="工作电话" />
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_sc_employee_work_phone" model="ir.actions.act_window">
+        <field name="name">编辑工作电话</field>
+        <field name="res_model">hr.employee</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_sc_employee_work_phone_form" />
+        <field name="target">current</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]" />
     </record>
     <record id="view_sc_employee_search" model="ir.ui.view">
         <field name="name">res.users.sc.employee.search</field>
