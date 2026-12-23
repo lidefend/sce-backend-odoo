@@ -150,6 +150,7 @@ class TestScenarioDirectInitialization(
         from odoo.addons.smart_core.core.navigation_entry_target import normalize_odoo_action_result
         from odoo.addons.smart_core.core.record_write_version import TOKEN_FIELD
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.tests.platform_company_test_support import license_multi_company
         from .business_case import BusinessTransactionCase
 
         with self.env.cr.savepoint() as fixture:
@@ -160,6 +161,7 @@ class TestScenarioDirectInitialization(
             a, b = companies
             for company, suffix in zip(companies, ("a", "b")):
                 BusinessTransactionCase.register_business_company(company, tenant_key="work-phone-" + suffix)
+            license_multi_company(self.env, companies)
             a.partner_id.phone = "010-55550101"
             b.partner_id.phone = "021-55550102"
             internal = self.env.ref("base.group_user")
