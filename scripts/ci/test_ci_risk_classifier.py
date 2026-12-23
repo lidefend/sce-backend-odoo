@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import json
 import unittest
 import subprocess
 import sys
@@ -19,6 +20,261 @@ except ImportError:  # Direct script execution adds scripts/ci to sys.path.
 
 native_view_label_scope = ci_risk_classifier.native_view_label_scope
 classify = ci_risk_classifier.classify
+
+
+
+class NativeReuseReviewTests(unittest.TestCase):
+    path = "addons/industry/models/users.py"
+    review = ci_risk_classifier.native_reuse_review
+
+    def test_only_semantic_risks_are_reported(self):
+        before = """
+class Users(models.Model):
+    _inherit = "res.users"
+
+    def write(self, vals):
+        self.sudo().check()
+        return super().write(vals)
+"""
+        normal = before.replace("self.sudo().check()", """# existing internal check
+        self.sudo( ).check( )""").replace(
+            "def write(self, vals):", 'def write(self, vals):\n        """Clarified docstring."""'
+        ) + """
+    business_note = fields.Char()
+
+    def _display_business_note(self):
+        return self.business_note
+
+    def default_get(self, fields_list):
+        return super().default_get(fields_list)
+"""
+        self.assertEqual(list(self.review.candidates_for_path(self.path, before, normal)), [])
+        changed = before.replace(
+            "return super().write(vals)", """
+        teams = self.env["project.team"]
+        teams.sudo().write(vals)
+        return super().write(vals)"""
+        ) + """
+    login_copy = fields.Char(related="login")
+    computed_login = fields.Char(compute="_compute_login_copy")
+
+    def _compute_login_copy(self):
+        for user in self:
+            user.computed_login = (user.login or "").strip()
+"""
+        entries = list(self.review.candidates_for_path(self.path, before, changed))
+        self.assertCountEqual(
+            [(entry["member"], entry["signal"]) for entry in entries],
+            [
+                ("write", "lifecycle_override"), ("write", "cross_model_write"),
+                ("write", "privileged_execution"), ("login_copy", "field_alias"),
+                ("computed_login", "field_alias"),
+            ],
+        )
+
+    def test_real_pr_1329_replay_detects_lifecycle_changes_without_legacy_alias(self):
+        head = "496d155f760f3c29f77e8d2d1d79399a49fdfe33"
+        base = "7b92bb64282547bd9d61e24fb0e80f47ec9ec310"
+        root = ci_risk_classifier.ROOT
+        path = "addons/smart_construction_core/models/support/runtime_user_management.py"
+        report = self.review.assess(root, base, head, "fix/historical-1329", [path])
+        self.assertEqual(report["status"], "missing_evidence")
+        overrides = {
+            entry["member"] for entry in report["candidates"]
+            if entry["signal"] == "lifecycle_override"
+        }
+        self.assertEqual(overrides, {"create", "write", "load"})
+        self.assertFalse(any(
+            entry["member"] == "sc_runtime_source_login" for entry in report["candidates"]
+        ))
+
+    def test_real_invitation_changes_invalidate_existing_evidence(self):
+        root = ci_risk_classifier.ROOT
+        path = "addons/smart_construction_core/models/support/runtime_user_management.py"
+        base = "7b92bb64282547bd9d61e24fb0e80f47ec9ec310"
+        head = "496d155f760f3c29f77e8d2d1d79399a49fdfe33"
+        branch = "fix/historical-1329"
+        record = ".agent/runs/USERS/run.json"
+        original = self.review._blob(root, head, path)
+        blobs = {
+            ("base", path): self.review._blob(root, base, path),
+            ("head", path): original,
+            ("head", ".agent/active-runs.json"): json.dumps({"branches": {branch: record}}),
+        }
+        evidence = {
+            "decision": "Minimal extension", "upstream": "Odoo auth_signup",
+            "gap": "Native import skips invitations", "extension": "Queue invitations",
+            "verification": "Product fact closure",
+        }
+        with patch.object(self.review, "_git", return_value="base"), patch.object(
+            self.review, "_blob", side_effect=lambda _root, rev, file: blobs.get((rev, file), "")
+        ):
+            def review():
+                return self.review.assess(root, "base", "head", branch, [path])
+
+            initial = review()
+            evidence["candidate_digest"] = initial["candidate_digest"]
+            blobs[("head", record)] = json.dumps({"branch": branch, "native_reuse": evidence})
+            self.assertEqual(review()["status"], "ready_for_review")
+            for old, new in (
+                ("timedelta(days=1)", "timedelta(days=7)"),
+                ("force_send=False", "force_send=True"),
+                ('self.sudo().filtered("active")', "self.sudo()"),
+            ):
+                with self.subTest(change=new):
+                    self.assertIn(old, original)
+                    blobs[("head", path)] = original.replace(old, new)
+                    changed = review()
+                    self.assertEqual(changed["status"], "missing_evidence")
+                    self.assertNotEqual(changed["candidate_digest"], initial["candidate_digest"])
+            marker = "    def _sc_queue_import_invitations(self):"
+            self.assertIn(marker, original)
+            blobs[("head", path)] = original.replace(
+                marker, marker + '\n        """Document the native invitation flow."""\n        # Queue invitations.'
+            )
+            self.assertEqual(review()["status"], "ready_for_review")
+
+    def test_changed_existing_risk_and_field_compute_are_reviewed(self):
+        before = """
+class Users(models.Model):
+    _inherit = "res.users"
+    alias = fields.Char(compute="_compute_alias", store=False)
+
+    def _compute_alias(self):
+        for user in self:
+            user.alias = user.login
+
+    def _existing_risk(self):
+        self.sudo().check()
+        return False
+"""
+        for old, new, member, signal in (
+            ("store=False", "store=True", "alias", "field_alias"),
+            ("user.alias = user.login", "user.alias = user.login.upper()", "alias", "field_alias"),
+            ("return False", "return True", "_existing_risk", "privileged_execution"),
+        ):
+            with self.subTest(member=member, change=new):
+                candidates = list(self.review.candidates_for_path(
+                    self.path, before, before.replace(old, new),
+                ))
+                self.assertEqual([(row["member"], row["signal"]) for row in candidates], [(member, signal)])
+
+    def test_model_binding_order_env_aliases_and_uncertain_calls(self):
+        source = """
+class Users(models.Model):
+    _inherit = "res.users"
+
+    def _writes_before_rebinding(self, vals):
+        records = self.env["res.partner"]
+        records.write(vals)
+        records = self
+
+    def _through_env_alias(self, vals):
+        env = self.env
+        records = env["res.partner"]
+        records.write(vals)
+
+    def _native_write_after_rebinding(self, vals):
+        records = self.env["res.partner"]
+        records = self
+        records.write(vals)
+
+    def _chooses_superuser(self):
+        self.with_user(user=SUPERUSER_ID).check()
+
+    def _chooses_known_user(self):
+        self.with_user(user=27).check()
+
+    def _chooses_unknown_user(self, operator):
+        self.with_user(user=operator).check()
+
+    def _chooses_model_at_runtime(self, model_name, vals):
+        env = self.env
+        env[model_name].write(vals)
+
+    def _writes_related_recordset(self, vals):
+        self.partner_id.write(vals)
+
+    def _chooses_model_in_branch(self, use_partner, vals):
+        records = self
+        if use_partner:
+            records = self.env["res.partner"]
+        records.write(vals)
+"""
+        candidates = list(self.review.candidates_for_path(self.path, "", source))
+        self.assertCountEqual(
+            [(row["member"], row["signal"]) for row in candidates],
+            [
+                ("_writes_before_rebinding", "cross_model_write"),
+                ("_through_env_alias", "cross_model_write"),
+                ("_chooses_superuser", "privileged_execution"),
+                ("_chooses_unknown_user", "unresolved_privilege"),
+                ("_chooses_model_at_runtime", "unresolved_model_write"),
+                ("_chooses_model_in_branch", "unresolved_model_write"),
+                ("_writes_related_recordset", "unresolved_model_write"),
+            ],
+        )
+
+    def test_record_parameter_environment_and_alias(self):
+        original = """
+class ApprovalPolicy(models.Model):
+    _inherit = "sc.approval.policy"
+
+    def _start_submission_review(self, record, model_name, vals):
+        return record
+"""
+        for setup, expression, expected in (
+            ("", 'record.env["res.partner"].create(vals)', ["cross_model_write"]),
+            ("env = record.env", 'env["res.partner"].create(vals)', ["cross_model_write"]),
+            ("", "record.env[model_name].create(vals)", ["unresolved_model_write"]),
+            ("env = record.env", "env[model_name].create(vals)", ["unresolved_model_write"]),
+            ("env = record.env", 'env["sc.approval.policy"].create(vals)', []),
+            ("", "record.create(vals)", []),
+        ):
+            with self.subTest(expression=expression):
+                statements = [statement for statement in (setup, expression) if statement]
+                updated = original.replace(
+                    "        return record",
+                    "\n".join(f"        {statement}" for statement in (*statements, "return record")),
+                )
+                candidates = self.review.candidates_for_path(self.path, original, updated)
+                self.assertEqual([candidate["signal"] for candidate in candidates], expected)
+
+    def test_requires_matching_task_evidence_for_the_exact_candidate_digest(self):
+        class_source = """class Users(models.Model):
+    _inherit = "res.users"
+    def create(self, vals):
+        return super().create(self._prepare_values(vals))
+"""
+        branch = "fix/users"
+        record = ".agent/runs/USERS/run.json"
+        blobs = {
+            ("ancestor", self.path): "",
+            ("head", self.path): class_source,
+            ("head", ".agent/active-runs.json"): json.dumps({"branches": {branch: record}}),
+        }
+        with patch.object(self.review, "_git", return_value="ancestor"), patch.object(
+            self.review, "_blob", side_effect=lambda _root, rev, path: blobs.get((rev, path), "")
+        ):
+            def review():
+                return self.review.assess(Path("."), "base", "head", branch, [self.path])
+
+            report = review()
+            self.assertEqual(report["status"], "missing_evidence")
+            blobs[("head", record)] = json.dumps({
+                "branch": branch,
+                "native_reuse": {
+                    "candidate_digest": report["candidate_digest"],
+                    "decision": "Minimal Odoo extension",
+                    "upstream": "Odoo res.users.create",
+                    "gap": "Industry-only values",
+                    "extension": "Prepare industry values before delegating",
+                    "verification": "Existing product fact closure",
+                },
+            })
+            self.assertEqual(review()["status"], "ready_for_review")
+            blobs[("head", self.path)] = class_source.replace("_prepare_values", "_other_values")
+            self.assertEqual(review()["status"], "missing_evidence")
 
 
 class CIRiskClassifierTests(unittest.TestCase):

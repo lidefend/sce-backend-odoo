@@ -1492,12 +1492,29 @@ class ParallelQualityExecutionTest(unittest.TestCase):
                     break
                 invocations += 1
                 body = text[index:index + 700]
-                self.assertIn(
-                    '--head-ref "${{ github.event.pull_request.head.ref || \'\' }}"',
-                    body,
-                    f"{path.name} classifier invocation {invocations}",
-                )
+                head_ref_expression = "${{ github.event.pull_request.head.ref || '' }}"
+                if path.name == "professional_quality_gate.yml" and invocations == 1:
+                    self.assertIn('--head-ref "${PR_HEAD_REF}"', body)
+                    steps = self.jobs()["professional_authorization"]["steps"]
+                    classifier = next(step for step in steps if step.get("id") == "risk")
+                    self.assertEqual(classifier["env"]["PR_HEAD_REF"], head_ref_expression)
+                else:
+                    self.assertIn(
+                        f'--head-ref "{head_ref_expression}"',
+                        body, f"{path.name} classifier invocation {invocations}",
+                    )
                 offset = index + len(marker)
+
+    def test_native_reuse_evidence_blocks_the_existing_pr_authorization(self):
+        steps = self.jobs()["professional_authorization"]["steps"]
+        index = next(i for i, step in enumerate(steps) if step.get("id") == "risk")
+        gate = steps[index + 1]
+        self.assertEqual(gate["if"], "github.event_name == 'pull_request'")
+        self.assertEqual(
+            gate["env"]["NATIVE_REUSE_STATUS"], "${{ steps.risk.outputs.native_reuse_review_status }}"
+        )
+        self.assertIn("not_required|ready_for_review", gate["run"])
+        self.assertIn("exit 1", gate["run"])
 
     def test_independent_work_is_parallel_and_protected_name_is_unique(self):
         jobs = self.jobs()
