@@ -72,7 +72,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify R1 with current reviewer aggregation, approved scene entry and independently validated work-item action provenance.",
+  "next_exact_step": "Verify R2 uses native current approval steps and one consistent origin per card. Repeat browser acceptance after the independent cold-install fix.",
   "id": "PAYMENT-WORK-01",
   "branch": "fix/payment-work-01",
   "status": "active",

@@ -61,18 +61,35 @@ class CurrentWorkItemService:
             return workspace
         review_env = self.env(context={**self.env.context, "allowed_company_ids": [company_id]})
         payment_reviews = None
+        projected_reviews = set()
         reviews = review_env["tier.review"].sudo().search([
             ("reviewer_ids", "in", self.env.uid), ("status", "in", ["waiting", "pending"]),
         ], order="id desc", limit=80)
         for review in reviews:
             identity = (review.model, review.res_id)
-            origin = {"source": "tier.review", "id": review.id}
+            if identity in projected_reviews:
+                continue
             try:
-                if not authorize_review_origin(review_env, origin, model=review.model, record_id=review.res_id):
+                if not authorize_review_origin(
+                    review_env, {"source": "tier.review", "id": review.id},
+                    model=review.model, record_id=review.res_id,
+                ):
                     continue
                 record = review_env[review.model].browse(review.res_id)
                 if not record_in_business_scope(review_env[review.model], record.id, self.params, self.context)[0]:
                     continue
+                user = review_env.user
+                sequences = record._get_sequences_to_approve(user)
+                # Discovery is ordered by review ID for the worklist. The
+                # card's origin belongs to an executable step on the document.
+                current = record.review_ids.filtered(
+                    lambda row: row.status in ("waiting", "pending")
+                    and row.sequence in sequences
+                    and user in row._sc_current_eligible_reviewers()
+                ).sorted(lambda row: (row.sequence, row.id))[:1]
+                if not current:
+                    continue
+                origin = {"source": "tier.review", "id": current.id}
                 label, business_type = str(record.display_name), str(record._description)
                 if identity in existing:
                     for item in todo["items"]:
@@ -89,6 +106,7 @@ class CurrentWorkItemService:
                                     button["source_action_key"] = source_key
                                 action["params"] = {**params, "button": button,
                                                     "meta": {"work_item_origin": dict(origin)}}
+                    projected_reviews.add(identity)
                     continue
                 if review.model == PaymentRequestWorkItemService.MODEL:
                     if payment_reviews is None:
@@ -110,7 +128,7 @@ class CurrentWorkItemService:
                     "actions": [], "target": target,
                     "source_authority": "assigned tier.review + current record ACL/rules/can_review",
                 })
-                existing.add(identity)
+                projected_reviews.add(identity)
             except AccessError:
                 continue
         todo["count"] = len(todo["items"])

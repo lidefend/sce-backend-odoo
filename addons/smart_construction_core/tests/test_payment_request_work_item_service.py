@@ -367,6 +367,58 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
                     self.assertEqual(denied["target"]["scene_key"], "")
                     self.assertEqual(denied["target"]["route"], "")
 
+    def test_current_work_projects_one_origin_from_native_approval_sequences(self):
+        reviewer_env = self.env(user=self.executive)
+        payment = self.submitted.with_env(reviewer_env)
+        later = payment.review_ids.sudo()
+        self.assertEqual(len(later), 1)
+        later.definition_id.write({"approve_sequence": True})
+        later.write({"sequence": 20, "status": "waiting"})
+        current = later.copy({
+            "sequence": 10, "status": "pending", "reviewer_ids": [(6, 0, later.reviewer_ids.ids)],
+        })
+        self.assertGreater(current.id, later.id)
+        self.assertEqual(payment._get_sequences_to_approve(reviewer_env.user), [10])
+
+        service = PaymentRequestWorkItemService(reviewer_env)
+        scene = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        authority = {
+            "principal_scope": {"company_id": self.company.id},
+            "primary_actions": [{
+                **service._record_target_context(),
+                "model": service.MODEL, "scene_key": scene, "view_modes": ["tree", "form"],
+                "allowed_operation": "read", "route": f"/s/{scene}",
+            }],
+        }
+        origin = {"source": "tier.review", "id": current.id}
+
+        def assert_single_origin():
+            workspace = CurrentWorkItemService(reviewer_env).build()
+            todo = next(section for section in workspace["sections"] if section["key"] == "todo")
+            items = [item for item in todo["items"] if item["key"] == f"payment.request:{payment.id}"]
+            self.assertEqual(len(items), 1)
+            item = items[0]
+            self.assertEqual(item["target"]["work_item_origin"], origin)
+            self.assertEqual(
+                item["target"]["route"],
+                f"/s/{scene}?record_id={payment.id}&work_item_source=tier.review&work_item_id={current.id}",
+            )
+            for action in item["actions"]:
+                self.assertEqual(action["params"]["meta"], {"work_item_origin": origin})
+            return item
+
+        with patch.object(
+            type(self.env["sc.product.policy"]), "_published_route_snapshot",
+            return_value=(authority, index_published_scene_targets(authority)),
+        ):
+            self.assertTrue(assert_single_origin()["actions"])
+            with patch.object(PaymentRequestWorkItemService, "_allowed_actions", return_value=[]):
+                self.assertFalse(assert_single_origin()["actions"])
+
+            later.definition_id.write({"approve_sequence": False})
+            self.assertEqual(sorted(payment._get_sequences_to_approve(reviewer_env.user)), [10, 20])
+            self.assertTrue(assert_single_origin()["actions"])
+
     def test_work_item_actions_do_not_resolve_handoff_roles(self):
         service = PaymentRequestWorkItemService(self.env(user=self.finance))
         handler = service._action_handler
