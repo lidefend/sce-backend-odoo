@@ -74,7 +74,7 @@ Generated from repository source files. This report is informational during the 
 | 1912 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1861 | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
-| 1847 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
+| 1849 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1841 | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1838 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
@@ -150,6 +150,7 @@ Generated from repository source files. This report is informational during the 
 | 1306 | TypeScript source | `frontend/apps/web/src/app/releaseOperatorActionContract.ts` |
 | 1301 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1294 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/types.ts` |
+| 1287 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 1287 | TypeScript source | `frontend/apps/web/src/api/platformCapabilityExplorer.ts` |
 | 1284 | Python source | `scripts/ops/daily_candidate_data_continuity.py` |
 | 1283 | Python source | `addons/smart_construction_core/models/support/scene_orchestration.py` |
@@ -158,7 +159,6 @@ Generated from repository source files. This report is informational during the 
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
 | 1253 | Python source | `addons/smart_construction_core/models/support/tender.py` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
-| 1231 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 1226 | Python source | `addons/smart_construction_core/models/core/payment_execution.py` |
 | 1220 | Python source | `scripts/verify/test_frontend_product_page_header_guard.py` |
 | 1219 | Python source | `scripts/ci/backend_test_receipt.py` |
@@ -166,8 +166,8 @@ Generated from repository source files. This report is informational during the 
 | 1218 | Python source | `scripts/ops/daily_candidate_clone_upgrade_executor.py` |
 | 1217 | Vue source | `frontend/apps/web/src/views/MenuConfigView.vue` |
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
+| 1206 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
 | 1202 | Python source | `addons/smart_core/tests/test_business_config_surface.py` |
-| 1202 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
 | 1199 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 1199 | JavaScript source | `scripts/verify/frontend_form_system_audit.mjs` |
 | 1194 | Python source | `addons/smart_core/tests/test_business_config_change_set.py` |
@@ -261,7 +261,7 @@ Generated from repository source files. This report is informational during the 
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
 | 866 | Python source | `addons/smart_core/core/system_init_payload_builder.py` |
 | 864 | Python source | `scripts/release/release_candidate.py` |
-| 859 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
+| 862 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
 | 858 | Python source | `addons/smart_core/tests/test_relation_entry_contract.py` |
 | 857 | Python source | `scripts/dev/local_test_runner.py` |
@@ -377,7 +377,7 @@ Generated from repository source files. This report is informational during the 
 | 1912 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1861 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
-| 1847 | split_plan_required | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
+| 1849 | split_plan_required | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1841 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1838 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |

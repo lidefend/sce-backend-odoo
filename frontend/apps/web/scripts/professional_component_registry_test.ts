@@ -1,3 +1,5 @@
+import { applyReadonlyFieldValues } from '../src/pages/contractForm/nativeLayoutUtils';
+import { normalizeContractFieldValue } from '../src/pages/contractForm/valueUtils';
 import { strict as assert } from 'node:assert';
 import {
   componentKeyForSemantic,
@@ -24,7 +26,7 @@ import {
   rendererSupportsContractVersion,
 } from '../src/app/presentation/rendererProtocolVersion';
 import { RENDERER_CAPABILITY_PROVIDERS } from '../src/app/presentation/semantic_registry.generated';
-import { readNativeTaxTotals } from '../src/app/presentation/nativeTaxTotals';
+import { readNativeTaxTotals, resolveNativeTaxTotalsPresentation, updateNativeTaxGroup } from '../src/app/presentation/nativeTaxTotals';
 import {
   detailAmountBindingConfig,
   optionalDetailCollectionConfig,
@@ -532,6 +534,44 @@ const nativeTotals = {
 assert.equal(readNativeTaxTotals(null), null);
 assert.equal(readNativeTaxTotals(nativeTotals)?.formatted_amount_total, '$226.01');
 assert.throws(() => readNativeTaxTotals({ ...nativeTotals, groups_by_subtotal: {} }), { name: 'ContractGapError' });
+const originalGroup = nativeTotals.groups_by_subtotal.Untaxed[0];
+for (const invalid of [
+  { ...nativeTotals, groups_by_subtotal: { ...nativeTotals.groups_by_subtotal, Hidden: [{ ...originalGroup, tax_group_id: 7 }] } },
+  { ...nativeTotals, groups_by_subtotal: { Untaxed: [originalGroup, originalGroup] } },
+  { ...nativeTotals, subtotals: [...nativeTotals.subtotals, ...nativeTotals.subtotals] },
+  { ...nativeTotals, subtotals: [...nativeTotals.subtotals, { name: 'Second', formatted_amount: '$200.00' }],
+    groups_by_subtotal: { ...nativeTotals.groups_by_subtotal, Second: [originalGroup] } },
+  { ...nativeTotals, amount_total: '226' },
+  { ...nativeTotals, amount_untaxed: Infinity },
+]) {
+  assert.throws(() => readNativeTaxTotals(invalid), { name: 'ContractGapError' });
+}
+assert.ok(readNativeTaxTotals({ ...nativeTotals, subtotals: [], groups_by_subtotal: {} }));
+assert.ok(readNativeTaxTotals({ ...nativeTotals, display_rounding: true }));
+const taxDescriptor = { fieldType: 'binary', semanticType: 'tax_totals' } as Parameters<typeof normalizeContractFieldValue>[0]['descriptor'];
+const taxDraft = updateNativeTaxGroup(readNativeTaxTotals(nativeTotals)!, 'Untaxed', originalGroup.tax_group_id, 27);
+assert.equal(resolveNativeTaxTotalsPresentation(taxDraft).pending, true);
+assert.equal(resolveNativeTaxTotalsPresentation(taxDraft).totalLabel, null);
+const requestTotals = normalizeContractFieldValue({
+  name: 'totals', value: taxDraft, descriptor: taxDescriptor, originalValue: nativeTotals,
+  buildOne2manyValue: () => { throw new Error('not a relation'); },
+});
+assert.equal(readNativeTaxTotals(requestTotals)?.groups_by_subtotal.Untaxed[0].tax_group_amount, 27);
+assert.equal(Object.hasOwn(requestTotals as object, 'pendingNativeTaxTotals'), false);
+const serverTotals = { ...nativeTotals, formatted_amount_total: '$227.00' };
+assert.equal(resolveNativeTaxTotalsPresentation(serverTotals).pending, false);
+assert.equal(resolveNativeTaxTotalsPresentation(serverTotals).totalLabel, '$227.00');
+const readonlyTaxSchema = { key: 'totals', name: 'totals', readonly: true, type: 'binary', descriptor: taxDescriptor };
+const staleSnapshot = () => ({ found: true, value: { ...nativeTotals, formatted_amount_total: '¥113' } });
+const freshOnchange = { ...nativeTotals, formatted_amount_total: '¥339' };
+for (const liveValue of [freshOnchange, null, false, taxDraft]) {
+  const [field] = applyReadonlyFieldValues(
+    [readonlyTaxSchema as Parameters<typeof applyReadonlyFieldValues>[0][number]], staleSnapshot, { totals: liveValue },
+  );
+  assert.equal(field.value, liveValue);
+}
+
+
 
 const registeredRenderers: ReadonlySet<string> = new Set<string>(PROFESSIONAL_COMPONENT_RENDERERS);
 const everyFieldType = [

@@ -1064,7 +1064,7 @@ class EditionReleaseSnapshotService:
                 if record_badges:
                     projected |= self._record_widget_badge_facts(source_env, action, model, record_badges)
             tax_totals_fields = {
-                key[3] for key in registered & projected if key[-1] == "account-tax-totals-field"
+                key[3] for key in registered & projected if not key[0] and key[-1] == "account-tax-totals-field"
             }
             if tax_totals_fields and not self._native_tax_totals_records_ready(source_env, action, model, tax_totals_fields):
                 issues.append(self._issue(
@@ -1205,14 +1205,16 @@ class EditionReleaseSnapshotService:
             widget = _text(config.get("nativeWidget")).lower()
             field = _dict(node.get("fieldDescriptor"))
             name = _text(node.get("fieldCode"))
-            if widget and node.get("type") == "widget" and config.get("widgetStatus") == "ready":
+            if (widget and widget != "account-tax-totals-field"
+                    and node.get("type") == "widget" and config.get("widgetStatus") == "ready"):
                 facts[scope, "", "embedded", widget, widget] += 1
             elif (widget and widget not in ("section_and_note_text", "open_move_widget", "autosave_many2many_tags")
                     and provenance.get("widgetSource") == "native_explicit"
                     and provenance.get("resolutionStatus") in {"ready", "fallback"}
                     and field.get("widgetType") == widget
                     and (widget != "account-tax-totals-field" or (
-                        field.get("fieldType") == "binary"
+                        not scope and layout_type == "form"
+                        and field.get("fieldType") == "binary"
                         and field.get("semanticType") == "tax_totals"
                     ))):
                 position = locator if layout_type == "form" else ""
@@ -1221,7 +1223,7 @@ class EditionReleaseSnapshotService:
                 info = _dict(node.get("fieldInfo"))
                 widget = _text(info.get("widget")).lower()
                 if info.get("widget_source") == "native_explicit" and widget not in (
-                        "section_and_note_text", "open_move_widget", "autosave_many2many_tags"):
+                        "section_and_note_text", "open_move_widget", "autosave_many2many_tags", "account-tax-totals-field"):
                     facts[scope, locator, "field", _text(node.get("name")), widget] += 1
             subview = _dict(field.get("subview"))
             if field.get("fieldType") == "many2many":
@@ -1238,7 +1240,7 @@ class EditionReleaseSnapshotService:
             for row in _list(tree.get("column_occurrences")):
                 if isinstance(row, dict) and row.get("widget_source") == "native_explicit":
                     token = _text(row.get("widget")).lower()
-                    if token == "open_move_widget":
+                    if token in ("open_move_widget", "account-tax-totals-field"):
                         continue
                     if token == "autosave_many2many_tags":
                         descriptor = _dict(row.get("fieldDescriptor")) or _dict(_dict(subview.get("fields")).get(row.get("name")))

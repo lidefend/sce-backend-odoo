@@ -28,8 +28,9 @@ def _install_stubs():
     odoo.api = SimpleNamespace(Environment=lambda cr, uid, ctx: None)
     odoo.fields = SimpleNamespace(Datetime=SimpleNamespace(now=lambda: "2026-01-01 00:00:00"))
     exceptions = sys.modules.setdefault("odoo.exceptions", types.ModuleType("odoo.exceptions"))
-    if not hasattr(exceptions, "AccessError"):
-        exceptions.AccessError = type("AccessError", (Exception,), {})
+    for name in ("AccessError", "MissingError", "ValidationError"):
+        if not hasattr(exceptions, name):
+            setattr(exceptions, name, type(name, (Exception,), {}))
     sys.modules.setdefault("odoo.addons", types.ModuleType("odoo.addons"))
     modules_pkg = sys.modules.setdefault("odoo.modules", types.ModuleType("odoo.modules"))
     registry_mod = types.ModuleType("odoo.modules.registry")
@@ -120,10 +121,65 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
                   "groups_by_subtotal": {"Untaxed": [row]}}
         self.assertTrue(valid_native_tax_totals(False))
         self.assertTrue(valid_native_tax_totals(totals))
+        self.assertTrue(valid_native_tax_totals({**totals, "subtotals": [], "groups_by_subtotal": {}}))
         for invalid in ["226", {"formatted_amount_total": "¥226"},
                         {**totals, "groups_by_subtotal": {}},
+                        {**totals, "groups_by_subtotal": {"Untaxed": [row], "Hidden": [{**row, "tax_group_id": 7}]}},
+                        {**totals, "groups_by_subtotal": {"Untaxed": [row, row]}},
+                        {**totals, "subtotals": totals["subtotals"] * 2},
+                        {**totals, "subtotals": [*totals["subtotals"], {"name": "Second", "formatted_amount": "¥200"}],
+                         "groups_by_subtotal": {"Untaxed": [row], "Second": [row]}},
+                        {**totals, "amount_total": "226"},
+                        {**totals, "amount_untaxed": float("inf")},
                         {**totals, "groups_by_subtotal": {"Untaxed": [{**row, "tax_group_amount": "26"}]}}]:
             self.assertFalse(valid_native_tax_totals(invalid))
+
+    def test_native_tax_totals_reject_invalid_payload_before_orm_mutation(self):
+        from odoo.addons.smart_core.core.native_operation_proxy import NativeOperationProxy
+        from odoo.exceptions import ValidationError
+
+        model = Mock(_fields={
+            "totals": SimpleNamespace(type="binary", inverse="_inverse_tax_totals"),
+            "attachment": SimpleNamespace(type="binary", inverse=None),
+        })
+        proxy = NativeOperationProxy({})
+        invalid = {"subtotals": [], "groups_by_subtotal": {"Hidden": []},
+                   "formatted_amount_untaxed": "¥200", "formatted_amount_total": "¥226"}
+        for mutate in (proxy.create, proxy.write):
+            with self.assertRaises(ValidationError):
+                mutate(model, {"totals": invalid})
+        model.create.assert_not_called()
+        model.write.assert_not_called()
+        proxy.write(model, {"totals": False, "attachment": "YQ=="})
+        model.write.assert_called_once_with({"totals": False, "attachment": "YQ=="})
+
+    def test_native_tax_totals_in_embedded_tree_and_form_block_empty_database(self):
+        widget = "account-tax-totals-field"
+        source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
+            "arch": f'<form><field name="lines"><tree><field name="totals" widget="{widget}"/></tree>'
+                    f'<form><field name="totals" widget="{widget}"/></form></field></form>',
+        })}
+        action = SimpleNamespace(id=5, res_model="test.native", views=[(12, "form")])
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [{
+            "fieldCode": "lines", "fieldDescriptor": {"fieldType": "one2many", "subview": {
+                "tree": {"columns": [], "column_occurrences": [{
+                    "name": "totals", "widget": widget, "widget_source": "native_explicit",
+                    "native_locator": "/form[1]/field[1]/tree[1]/field[1]",
+                }]},
+                "form": {"layout": [{
+                    "type": "field", "name": "totals", "fieldInfo": {"widget": widget, "widget_source": "native_explicit"},
+                    "native_locator": "/form[1]/field[1]/form[1]/field[1]",
+                }]},
+            }},
+        }]}}
+        with patch.object(service, "_project_release_action_view", return_value=contract), patch.object(
+            service, "_native_tax_totals_records_ready", return_value=True
+        ) as sample_records:
+            issues = service._native_action_widget_issues(source_env, action, {"page_key": "test.native"})
+        self.assertEqual(len(issues), 2)
+        self.assertTrue(all(issue["code"] == "SOURCE_ACTION_WIDGET_NOT_DELIVERED" for issue in issues))
+        sample_records.assert_not_called()
 
     def test_native_widget_preflight_checks_nondefault_views(self):
         source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {

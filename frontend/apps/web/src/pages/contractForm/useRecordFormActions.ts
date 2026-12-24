@@ -660,12 +660,15 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         } else if (!versionedBaseline) {
           dirtyFieldSet.clear();
         }
-        const needsAuthoritativeRead = refreshScene || (versionedBaseline
+        const needsTaxTotalsRead = !versionedBaseline && submittedFields.some(
+          (name) => formFields.value[name]?.semanticType === 'tax_totals',
+        );
+        const needsAuthoritativeRead = refreshScene || needsTaxTotalsRead || (versionedBaseline
           ? receipt?.kind !== 'available'
           : submittedFields.some((name) => fieldType(formFields.value[name]) === 'one2many'));
         const projectedRevision = recordReadRevision?.value;
         try {
-          if (restricted && !refreshScene) await reload();
+          if ((restricted || needsTaxTotalsRead) && !refreshScene) await reload();
           await applyProjectionRefreshPolicy(appliedRefreshPolicy, () => saveOperationOwnsSurface(operation));
         } catch {
           if (saveOperationOwnsSurface(operation)) {

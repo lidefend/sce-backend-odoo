@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: NATIVE-ACCESS-02
+  title: Deliver native Odoo tax totals consistently
+  status: active
+  formal_product_layer: P0
+  layer_target: Native field presentation, native operation input, and publication preflight
+  module: [smart_core, web]
+  standard_vs_user_specific: platform_standard
+  objective: Complete PR 1351 review corrections on the effective Odoo accounting form.
+  why_here: Odoo owns accounting calculations and stored values. The platform controls what the contract displays and sends.
+  why_not_elsewhere: [Industry models and upstream views do not own platform serialization and rendering.]
+  blast_radius:
+    product_behavior: Native tax summary edits, readback, and release validation.
+  acceptance:
+    - Use current server amounts and show a pending state before authoritative readback.
+    - Reject malformed tax group structures and unsupported embedded tax widgets.
+    - Recheck native invoice and vendor bill before independent review.
+  exclusions: [Industry model changes, upstream view modifications, client accounting calculation, new embedded editor]
+  rollback: Revert the isolated PR changes.
+  run: .agent/runs/NATIVE-ACCESS-02/run.json

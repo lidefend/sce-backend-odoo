@@ -775,10 +775,14 @@ export function schemaInputValueFromRaw(fieldType: string, raw: unknown) {
 export function applyReadonlyFieldValues(
   schemas: FormSectionFieldSchema[],
   resolveFieldValue: ReadonlyFieldValueResolver,
+  formValues: Record<string, unknown> = {},
 ): FormSectionFieldSchema[] {
   return schemas.map((field) => {
     if (!field.readonly) return field;
-    const resolved = resolveFieldValue(field.name);
+    const taxSummary = field.descriptor?.semanticType === 'tax_totals';
+    const resolved = taxSummary && Object.hasOwn(formValues, field.name)
+      ? { found: true, value: formValues[field.name] }
+      : resolveFieldValue(field.name);
     if (!resolved.found) return field;
     return {
       ...field,
