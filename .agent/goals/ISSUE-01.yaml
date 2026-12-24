@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: ISSUE-01
+  title: 建立产品使用验收问题管理机制
+  status: active
+  formal_product_layer: P4
+  layer_target: GitHub Issue 与 PR 协作模板
+  module: [repository-governance]
+  standard_vs_user_specific: repository_standard
+  objective: 用 GitHub Issues 登记企业实际使用反馈，跟踪人工复验。
+  why_here: 问题登记和关闭规则属于交付协作。
+  why_not_elsewhere: [产品代码、权限和发布门禁不承载协作状态。]
+  blast_radius:
+    paths: [.github/ISSUE_TEMPLATE, .github/pull_request_template.md, docs/ops/product_usage_acceptance_issues.md]
+  acceptance:
+    - 中文产品使用验收反馈表单可用，既有工程模板原样保留。
+    - 仓库标签、人工验收关闭规则与 PR 引用方式一致。
+    - Issue 115 长期任务控制台独立保留。
+  exclusions: [产品变更, 权限变更, CI 门禁变更, 自动化机器人, GitHub Projects]
+  rollback: 回退模板文档提交，保留已登记问题和标签。
+  run: .agent/runs/ISSUE-01/run.json
