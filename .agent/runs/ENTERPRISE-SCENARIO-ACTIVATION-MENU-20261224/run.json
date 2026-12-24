@@ -14,6 +14,7 @@
     "addons/smart_construction_scene/handlers/scenario_activation.py",
     "addons/smart_construction_scene/services/business_scene_enablement.py",
     "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
     "docs/ops/iterations/enterprise_scenario_activation_menu_20261224.md",
     "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
     "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
@@ -22,7 +23,8 @@
     "frontend/apps/web/src/composables/useScenarioActivation.ts",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
-    "scripts/verify/frontend_page_contract_boundary_guard.py"
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -76,12 +78,29 @@
     "ci_local_iteration": {
       "target": "ci.local.iteration",
       "status": "passed",
+      "execution_receipt": ".runtime/frontend-dev-validation/executions/20261224T101532Z-2219535-273199201/receipt.json",
+      "execution_receipt_sha256": "a1520d5aec6ca09b9193588af9e5a395116d1267943aeabf77b735f80c343963",
+      "executed_target_count": 7,
+      "test_count": 97,
+      "unmapped_path_count": 0,
+      "product_fact_scope_sha256": "f47281de0322866ea6f7d669ffbab80159bb4dca078c9ab27db86e4383806895"
+    },
+    "ci_local_iteration_before_cache_repin": {
+      "target": "ci.local.iteration",
+      "status": "passed",
       "execution_receipt": ".runtime/frontend-dev-validation/executions/20261224T100550Z-2182695-571986769/receipt.json",
       "execution_receipt_sha256": "529fd560e5e13db35f32aa0415cc1db8c073bd8237fa8228060b452e57222766",
       "executed_target_count": 14,
       "test_count": 169,
       "unmapped_path_count": 0,
       "product_fact_scope_sha256": "f47281de0322866ea6f7d669ffbab80159bb4dca078c9ab27db86e4383806895"
+    },
+    "failure_history": {
+      "classification": "baseline_evidence_defect",
+      "pitfall": "PIT-009",
+      "check": "make pr.publish",
+      "reason": "business_scene_enablement.py changed without re-pinning the existing assembled contract cache identity",
+      "recovery": "Bumped the existing assembled contract cache version to v322 and re-pinned its recorded input digest; verify.unified_page_contract.v2.assembler passed 69 tests."
     }
   },
   "blockers": [],

@@ -85,6 +85,10 @@ Implemented:
 - The catalog contract version is `scenario_activation_catalog.v6`; menus are
   ordered by their published sequence and carry the declared sequence in the
   contract.
+- Because `business_scene_enablement.py` is already an assembled contract cache
+  input, the existing P0 cache identity is bumped from `v321` to `v322` and its
+  recorded input digest is re-pinned. This invalidates stale assembled contracts
+  without introducing another cache or reconciliation mechanism.
 
 Verified:
 
@@ -99,6 +103,8 @@ Verified:
 - `make verify.product.menu.monotonic.unit verify.product.menu.native_inventory.unit`:
   passed.
 - `make verify.contract.structure_lock`: passed.
+- `make verify.unified_page_contract.v2.assembler`: passed with 69 tests and
+  `sources=4` after applying PIT-009's existing cache re-pin.
 - `make verify.product.fact_closure.orm`: independently passed in this
   worktree with the single mandated test:
   `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`;
@@ -109,6 +115,14 @@ Verified:
   `f47281de0322866ea6f7d669ffbab80159bb4dca078c9ab27db86e4383806895`.
   Receipt:
   `.runtime/frontend-dev-validation/executions/20261224T100550Z-2182695-571986769/receipt.json`.
+- After the P0 cache re-pin, `make ci.local.iteration`: passed with 7 affected
+  targets, 97 non-zero tests and zero unmapped paths. Receipt:
+  `.runtime/frontend-dev-validation/executions/20261224T101532Z-2219535-273199201/receipt.json`.
 
 The real-browser acceptance journey on a clean or deployed target remains the
 final product-acceptance step after this candidate is integrated.
+
+An intermediate `make pr.publish` preflight failed before any remote mutation
+because the changed assembly input had not yet been re-pinned. The failure was
+classified as a baseline/evidence defect under PIT-009 and fixed in the owning
+cache identity; no product assertion was weakened.
