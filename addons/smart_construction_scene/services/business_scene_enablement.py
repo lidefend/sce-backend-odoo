@@ -137,19 +137,24 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             actions.append({"key": "disable", "label": "停用", "enabled": False})
         elif can_manage and released:
             actions.append({"key": "enable", "label": "启用", "enabled": True})
-        center_key = str(
+        scene_center_key = str(
             scene.get("owner_center")
             or ""
         ).strip()
-        center = centers.get(center_key) or {}
+        center = centers.get(scene_center_key) or {}
         center_label = str(
             center.get("name")
             or scene.get("owner_center_name")
-            or center_key
+            or scene_center_key
         ).strip()
         scenario_sequence = _int_or(scene.get("sequence"), 10)
         center_sequence = _int_or(center.get("sequence"), 999)
         menu_entries = []
+        center_selected = (
+            choices.get(center_key(scene_center_key), True)
+            if company_selection is not None
+            else True
+        )
         if company_selection is not None:
             for menu in released:
                 location = index[menu]
@@ -158,11 +163,16 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 menu_enabled = choices.get(menu_key(key, menu), True)
                 placement = next(item for item in _scenario_locations(location) if item["scenario_key"] == key)
                 effective_enabled = is_enabled and placement.get("company_center_enabled", True) and menu_enabled
-                status = "已停用"
                 if effective_enabled:
                     status = "已生效"
-                elif menu_enabled:
-                    status = "已配置开启，当前未生效"
+                elif not selected:
+                    status = "所属业务场景已停用"
+                elif not center_selected:
+                    status = "所属业务中心已停用"
+                elif not menu_enabled:
+                    status = "本企业已停用"
+                else:
+                    status = "已配置启用，当前未生效"
                 menu_entries.append({
                     "menu_xmlid": menu,
                     "enablement_scope": MENU_SCOPE,
@@ -170,24 +180,35 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                     "configured_enabled": menu_enabled,
                     "effective_enabled": effective_enabled,
                     "status_label": status,
+                    "sequence": _int_or(placement.get("sequence"), 10),
                     "actions": ([{
                         "key": "disable" if menu_enabled else "enable",
                         "label": "停用菜单" if menu_enabled else "启用菜单",
                         "enabled": not menu_enabled,
                     }] if can_manage else []),
                 })
-        status = "未启用"
-        if is_enabled:
+            menu_entries.sort(key=lambda menu: (
+                menu["sequence"],
+                menu["label"],
+                menu["menu_xmlid"],
+            ))
+        if not released:
+            status = "已保存启用，产品未发布" if selected else "产品未发布，不可启用"
+        elif not selected:
+            status = "本企业已停用"
+        elif not center_selected and company_selection is not None:
+            status = "已配置启用，所属业务中心已停用"
+        elif is_enabled:
             status = "企业已启用"
-        elif selected and released:
-            status = "已配置开启，当前未生效"
+        else:
+            status = "已配置启用，当前未生效"
         rows.append({"scene_key": key, "name": scene.get("name") or key,
                      "enablement_scope": BUSINESS_SCOPE, "product_released": bool(released),
                      "tenant_enabled": is_enabled, "configured_enabled": selected,
                      "menus": menu_entries, "released_menu_count": len(released),
                      "status_label": status,
                      "release_label": "已发布" if released else "未发布",
-                     "center_key": center_key,
+                     "center_key": scene_center_key,
                      "center_label": center_label,
                      "center_sequence": center_sequence,
                      "scenario_sequence": scenario_sequence,

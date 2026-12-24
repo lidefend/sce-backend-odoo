@@ -27,7 +27,7 @@ from odoo.addons.smart_construction_scene.services.tenant_scene_activation impor
 
 _logger = logging.getLogger(__name__)
 
-CATALOG_VERSION = "scenario_activation_catalog.v5"
+CATALOG_VERSION = "scenario_activation_catalog.v6"
 CENTER_ACTIVATION_VERSION = "scenario_center_activation.v2"
 PRODUCT_CONFIGURATION_CENTER_KEY = "construction.center.product_configuration"
 BUSINESS_CENTER_KEYS = (
@@ -92,6 +92,11 @@ def _actor_fact(env) -> dict:
         "name": str(getattr(user, "name", "") or "").strip(),
         "can_manage_enterprise_configuration": can_manage,
         "platform_admin": platform_admin,
+        "read_only_notice": (
+            ""
+            if can_manage
+            else "当前账号仅可查看本企业业务场景配置。"
+        ),
         "source": "res.users + smart_construction_core.group_sc_cap_business_config_admin",
     }
 
@@ -111,7 +116,7 @@ def _target_scope(env, company_id: int) -> dict:
             "mode": "not_role_scoped",
             "target_role_key": "",
             "reason_code": "SCENARIO_ENABLEMENT_COMPANY_SCOPED",
-            "meaning": "enablement exposes an eligible scenario for this company; user permission is evaluated separately",
+            "meaning": "本页只决定当前企业启用哪些业务；用户能否办理由企业角色授权决定，可操作哪些数据由数据权限决定。",
         },
         "is_global_product_release": False,
         "source": "res.company + ir.config_parameter",
@@ -158,6 +163,12 @@ def _business_center_catalog(surface, business_scenarios, choices):
         if not released:
             state = "blocked"
             state_label = "产品未就绪"
+        elif not selected:
+            state = "not_enabled"
+            state_label = "已停用"
+        elif not scene_rows:
+            state = "selected"
+            state_label = "已启用，暂无场景"
         elif enabled_scene_count == len(scene_rows):
             state = "enabled"
             state_label = "已启用"
@@ -165,8 +176,8 @@ def _business_center_catalog(surface, business_scenarios, choices):
             state = "partial"
             state_label = "部分启用"
         else:
-            state = "not_enabled"
-            state_label = "未启用"
+            state = "selected"
+            state_label = "已启用，当前无生效场景"
         rows.append({
             "key": center_key,
             "name": str(center.get("name") or center_key).strip(),
@@ -330,7 +341,8 @@ def _catalog(env, company_id=0, *, include_menus=True):
             "title": "业务中心、场景和菜单",
             "description": (
                 "请确认企业准备使用的业务中心。"
-                "未选择的中心及其场景不会生效。"
+                "停用业务中心后，其下场景和菜单暂不生效，但下级单独设置会保留；"
+                "重新启用后按已保存的下级设置恢复。本页不改变角色授权和数据权限。"
             ),
             "selection_label": "已选择业务中心",
             "selection_count_label": "个业务中心",

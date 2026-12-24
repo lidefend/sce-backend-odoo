@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e416ef1228967734fc9592fe9cc9486477beacb3",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-SCENARIO-ACTIVATION-MENU-20261224.yaml",
+    ".agent/runs/ENTERPRISE-SCENARIO-ACTIVATION-MENU-20261224/run.json",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/migrations/17.0.0.199/pre-migrate.py",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_construction_core/views/support/product_scenario_views.xml",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "docs/ops/iterations/enterprise_scenario_activation_menu_20261224.md",
+    "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_page_contract_boundary_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing governed local frontend tests and product fact closure tools; no persistent database write authorized"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.workspace_scenario_lifecycle.unit",
+      "reason": "Verify the real panel and composable against the server-declared catalog, direct switches, rollback, refresh, and company isolation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact P1 candidate and its generated contract projections against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated separately after mainline integration; this batch is ordinary product iteration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the P1 catalog contract and the published menu target must be verified with the backend fact closure."
+    }
+  },
+  "checks": {
+    "frontend_lifecycle": {
+      "kind": "offline",
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs"
+      ]
+    },
+    "product_fact_closure": {
+      "kind": "offline",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml"
+      ]
+    }
+  },
+  "supplemental_validations": {
+    "ci_local_iteration": {
+      "target": "ci.local.iteration",
+      "status": "passed",
+      "execution_receipt": ".runtime/frontend-dev-validation/executions/20261224T100550Z-2182695-571986769/receipt.json",
+      "execution_receipt_sha256": "529fd560e5e13db35f32aa0415cc1db8c073bd8237fa8228060b452e57222766",
+      "executed_target_count": 14,
+      "test_count": 169,
+      "unmapped_path_count": 0,
+      "product_fact_scope_sha256": "f47281de0322866ea6f7d669ffbab80159bb4dca078c9ab27db86e4383806895"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the clean candidate, publish the exact-head PR through the governed entry, integrate the required checks, then perform the managed browser acceptance journey.",
+  "id": "ENTERPRISE-SCENARIO-ACTIVATION-MENU-20261224",
+  "branch": "fix/enterprise-scenario-activation-menu-20261224",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-SCENARIO-ACTIVATION-MENU-20261224.yaml",
+  "record": "docs/ops/iterations/enterprise_scenario_activation_menu_20261224.md"
+}

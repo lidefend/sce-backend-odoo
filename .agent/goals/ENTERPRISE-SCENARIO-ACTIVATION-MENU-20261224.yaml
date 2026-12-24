@@ -1,0 +1,44 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-SCENARIO-ACTIVATION-MENU-20261224
+  status: active
+  title: Expose enterprise scenario activation from the published business-scene menu
+  formal_product_layer: P1
+  layer_target: enterprise business-scene navigation and direct activation
+  module:
+    - smart_construction_core
+    - smart_construction_scene
+    - frontend
+  standard_vs_user_specific: construction_industry_standard_product
+  objective: >-
+    Make the published Business Scenarios menu open the current company's
+    published-navigation tree and allow direct center, scenario, and menu
+    activation while preserving product-definition maintenance separately.
+  why_here: >-
+    The page is a P1 construction-product configuration surface. The existing
+    scene catalog, company activation service, and frontend panel already own
+    the required company-scoped facts and mutations.
+  why_not_elsewhere:
+    - Product scenario definition records remain maintenance facts and must not
+      become a second company-switch store.
+    - smart_core must not acquire construction-specific product navigation copy.
+    - Role grants and data permissions remain in their existing authorities.
+  blast_radius:
+    - The published Business Scenarios menu target.
+    - The existing ScenarioActivationPanel presentation and direct-switch
+      interaction.
+    - Contract projections required to keep the published menu target aligned.
+  exclusions:
+    - New enablement models or config-parameter namespaces.
+    - Role authorization, ACL, record-rule, or data-scope changes.
+    - Product scenario definition CRUD removal.
+    - Product behavior outside the enterprise business-scenario configuration.
+  acceptance:
+    - The original menu opens the current company's published center/scenario/menu tree.
+    - Center, scenario, and menu rows expose direct switches without opening a detail form.
+    - Disabled children remain visible and retain their own switch state.
+    - Effective state and blocking reasons remain distinct from the stored company choice.
+    - Successful writes refresh navigation; failures restore or expose a read-only recovery state.
+    - Product definitions, other companies, roles, and data permissions are unchanged.
+  run: .agent/runs/ENTERPRISE-SCENARIO-ACTIVATION-MENU-20261224/run.json
+  record: docs/ops/iterations/enterprise_scenario_activation_menu_20261224.md
