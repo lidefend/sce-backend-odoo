@@ -36,6 +36,7 @@ export type ProfessionalComponentReadiness = SemanticRegistryReadiness;
  */
 export const PROFESSIONAL_COMPONENT_RENDERERS = Object.freeze([
   'FormSectionField',
+  'NativeTaxTotals',
   'ProfessionalBaseFieldControl',
   'ProfessionalBusinessValueControl',
   'ProfessionalRelationFieldControl',

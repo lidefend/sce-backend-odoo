@@ -61,8 +61,12 @@
           :data-component-supported-contract-version="detailFactField(item).componentSupportedContractVersion || undefined"
           :data-native-locator="detailFactField(item).nativeLocator || undefined"
           :data-source-position="detailFactField(item).sourcePosition ?? undefined">
+        <NativeTaxTotals
+          v-if="usesNativeTaxTotals(detailFactField(item))"
+          :value="detailFactField(item).value" readonly
+        />
         <NativeWeightedRelationDisplay
-          v-if="usesNativeWeightedRelation(detailFactField(item))"
+          v-else-if="usesNativeWeightedRelation(detailFactField(item))"
           :declaration="detailFactField(item).widgetSemantics" :value="detailFactField(item).value"
           :context="relationAdapter?.readContext"
         />
@@ -210,6 +214,11 @@
                 role="alert"
                 :data-field-fail-closed="String(field.componentRenderer || '')"
               >{{ failClosedRendererText(field) }}</div>
+              <NativeTaxTotals
+                v-else-if="usesNativeTaxTotals(field)"
+                :value="field.value" :readonly="field.readonly"
+                @update:value="emitTaxTotalsChange(field, $event)"
+              />
               <NativeWeightedRelationDisplay
                 v-else-if="usesNativeWeightedRelation(field)"
                 :declaration="field.widgetSemantics" :value="field.value" :context="relationAdapter?.readContext"
@@ -455,6 +464,7 @@ import ScIconButton from '../design-system/ScIconButton.vue';
 import ScInput from '../design-system/ScInput.vue';
 import ScRelationField from '../design-system/ScRelationField.vue';
 import ScRadioGroup, { type ScRadioOption } from '../design-system/ScRadioGroup.vue';
+import NativeTaxTotals from '../professional-fields/NativeTaxTotals.vue';
 import NativeWeightedRelationDisplay from './NativeWeightedRelationDisplay.vue';
 import ProfessionalBaseFieldControl from '../professional-fields/ProfessionalBaseFieldControl.vue';
 import ProfessionalBusinessValueControl from '../professional-fields/ProfessionalBusinessValueControl.vue';
@@ -759,6 +769,10 @@ function usesProfessionalBaseField(field: FormSectionFieldSchema) {
   const candidate = isProfessionalBaseFieldCandidate(String(field.type || ''), fieldWidget(field));
   if (!candidate) return false;
   return !field.componentRenderer || field.componentRenderer === 'ProfessionalBaseFieldControl';
+}
+
+function usesNativeTaxTotals(field: FormSectionFieldSchema) {
+  return field.componentRenderer === 'NativeTaxTotals' || field.widget === 'account-tax-totals-field';
 }
 
 function usesNativeWeightedRelation(field: FormSectionFieldSchema) {
@@ -1066,6 +1080,11 @@ function isFieldMarkedHidden(field: FormSectionFieldSchema) {
 
 function emitFieldChange(field: FormSectionFieldSchema, value: string | number | boolean | null) {
   emit('field-change', toContractFormDriverFieldChange(field, value));
+}
+
+function emitTaxTotalsChange(field: FormSectionFieldSchema, value: Record<string, unknown>) {
+  if (field.readonly) return;
+  emit('field-change', { ...toContractFormDriverFieldChange(field, null), nativeTaxTotals: value });
 }
 
 function emitBinaryFieldChange(field: FormSectionFieldSchema, file: File | null) {

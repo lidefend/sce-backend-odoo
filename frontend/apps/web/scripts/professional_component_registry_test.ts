@@ -24,6 +24,7 @@ import {
   rendererSupportsContractVersion,
 } from '../src/app/presentation/rendererProtocolVersion';
 import { RENDERER_CAPABILITY_PROVIDERS } from '../src/app/presentation/semantic_registry.generated';
+import { readNativeTaxTotals } from '../src/app/presentation/nativeTaxTotals';
 import {
   detailAmountBindingConfig,
   optionalDetailCollectionConfig,
@@ -513,7 +514,25 @@ assert.throws(() => resolveProfessionalComponent({
   renderProfile: 'edit',
 }), /PROFESSIONAL_COMPONENT_UNREGISTERED:sc\.unsupported\.native_widget/);
 
-assert.equal(professionalComponentRegistrations.length, 28);
+assert.equal(professionalComponentRegistrations.length, 29);
+assert.equal(resolveProfessionalComponent({
+  componentKey: 'sc.display.tax_totals',
+  fieldType: 'binary',
+  presentationMode: 'task',
+  renderProfile: 'edit',
+}).renderer, 'NativeTaxTotals');
+const nativeTotals = {
+  formatted_amount_untaxed: '$200.00', formatted_amount_total: '$226.01',
+  subtotals: [{ name: 'Untaxed', formatted_amount: '$200.00' }],
+  groups_by_subtotal: {
+    Untaxed: [{ tax_group_id: 1, tax_group_name: 'VAT', tax_group_amount: 26,
+      formatted_tax_group_amount: '$26.00', formatted_tax_group_base_amount: '$200.00' }],
+  },
+};
+assert.equal(readNativeTaxTotals(null), null);
+assert.equal(readNativeTaxTotals(nativeTotals)?.formatted_amount_total, '$226.01');
+assert.throws(() => readNativeTaxTotals({ ...nativeTotals, groups_by_subtotal: {} }), { name: 'ContractGapError' });
+
 const registeredRenderers: ReadonlySet<string> = new Set<string>(PROFESSIONAL_COMPONENT_RENDERERS);
 const everyFieldType = [
   'char', 'text', 'html', 'integer', 'float', 'monetary', 'date', 'datetime', 'boolean',

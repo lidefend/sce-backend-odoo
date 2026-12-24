@@ -711,7 +711,7 @@
         "TDesignInputNumber"
       ],
       "officialComponent": "input-number",
-      "productionConsumerCount": 1,
+      "productionConsumerCount": 2,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "fce90c03696a4dd3809e5ad4172ee52b1e57afd8d6ac02c378692fabe51641db",
+  "inputDigest": "61f68137658492efd3fac91f0afa98ac4e72bbbb00a1ee168802ed73570af9ec",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

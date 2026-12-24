@@ -1103,9 +1103,11 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                     },
                     "views": {"form": {"layout": [
                         {"type": "field", "name": "name", "attributes": {"on_change": "1"}},
-                        {"type": "field", "name": "z_form_value", "children": [
-                            {"type": "field", "name": "unrelated", "attributes": {"on_change": "1"}},
-                        ]},
+                        {"type": "notebook", "children": [], "tabs": [{"type": "page", "children": [
+                            {"type": "field", "name": "z_form_value", "attributes": {"on_change": "1"}, "children": [
+                                {"type": "field", "name": "unrelated", "attributes": {"on_change": "1"}},
+                            ]},
+                        ]}]},
                     ]}},
                 }, {}
 
@@ -1123,7 +1125,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             data["field_requirements"],
             {"x.document": ["name", "z_form_value"]},
         )
-        self.assertEqual(data["onchange_fields"], ["name"])
+        self.assertEqual(data["onchange_fields"], ["name", "z_form_value"])
         self.assertEqual(
             data["record_snapshot_dependency_fields"],
             ["z_interaction"],

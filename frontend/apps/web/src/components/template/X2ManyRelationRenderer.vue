@@ -64,7 +64,7 @@
         <span v-if="!field.hideLabel" class="o2m-title" data-detail-collection-title>{{ field.label }}</span>
         <span v-if="one2manyRows.length" class="o2m-count" data-detail-collection-count>共 {{ one2manyRows.length }} 条</span>
       </header>
-      <div v-if="one2manyRows.length" class="o2m-readonly-table">
+      <div v-if="one2manyRows.length && !adapter.isOne2manyHydrating(field.name)" class="o2m-readonly-table">
         <div class="o2m-table-scroll" data-detail-collection-content="desktop-table">
           <ScTable
             :data="o2mTableData"
@@ -129,7 +129,7 @@
           </ScTable>
         </div>
       </div>
-      <div v-if="one2manyRows.length" class="o2m-readonly-list" data-detail-collection-content="mobile-cards">
+      <div v-if="one2manyRows.length && !adapter.isOne2manyHydrating(field.name)" class="o2m-readonly-list" data-detail-collection-content="mobile-cards">
         <article
           v-for="(row, rowIndex) in paginatedOne2manyRows"
           :key="row.key"

@@ -17,6 +17,7 @@ type_directed_renderer: FormSectionField
 
 renderers:
   - FormSectionField
+  - NativeTaxTotals
   - ProfessionalBaseFieldControl
   - ProfessionalBusinessValueControl
   - ProfessionalRelationFieldControl
@@ -35,6 +36,7 @@ implementations:
   binary: {component_key: sc.input.binary, renderer: FormSectionField}
   reference: {component_key: sc.display.text, renderer: FormSectionField}
   readable_value: {component_key: sc.display.text, renderer: FormSectionField}
+  tax_totals: {component_key: sc.display.tax_totals, renderer: NativeTaxTotals}
   date: {component_key: sc.input.date, renderer: FormSectionField}
   datetime: {component_key: sc.input.datetime, renderer: FormSectionField}
   duration: {component_key: sc.value.duration, renderer: ProfessionalBusinessValueControl}

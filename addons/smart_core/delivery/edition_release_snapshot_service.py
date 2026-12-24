@@ -1063,6 +1063,14 @@ class EditionReleaseSnapshotService:
                 })
                 if record_badges:
                     projected |= self._record_widget_badge_facts(source_env, action, model, record_badges)
+            tax_totals_fields = {
+                key[3] for key in registered & projected if key[-1] == "account-tax-totals-field"
+            }
+            if tax_totals_fields and not self._native_tax_totals_records_ready(source_env, action, model, tax_totals_fields):
+                issues.append(self._issue(
+                    "SOURCE_ACTION_WIDGET_RUNTIME_MISSING", page,
+                    f"{identity} / account-tax-totals-field 缺少可消费的税额数据",
+                ))
             if any(key[-1] == "kanban_activity" for key in registered & projected):
                 if not self._kanban_activity_contract_ready(contract):
                     issues.append(self._issue(
@@ -1075,6 +1083,34 @@ class EditionReleaseSnapshotService:
                     f"{identity} / {locator or '/'.join(scope) or name}: {name} {widget} 缺少 {count} 处控件投影",
                 ))
         return issues
+
+    @staticmethod
+    def _native_tax_totals_records_ready(source_env, action, model, fields):
+        from odoo.tools.safe_eval import safe_eval
+        from ..core.native_tax_totals import valid_native_tax_totals
+
+        try:
+            context = dict(source_env.context)
+            scope = {
+                "uid": source_env.uid, "context": context,
+                "active_id": False, "active_ids": [], "active_model": action.res_model,
+            }
+            declared_context = safe_eval(action.context or "{}", scope)
+            if not isinstance(declared_context, dict):
+                return False
+            context.update(declared_context)
+            domain = safe_eval(action.domain or "[]", scope)
+            if not isinstance(domain, (list, tuple)):
+                return False
+            # A clean installation may have no invoices. Verify the declaration
+            # independently and sample the action's readable records when present.
+            records = model.with_context(context, bin_size=False).search(domain, limit=3)
+            return all(
+                name in row and valid_native_tax_totals(row[name])
+                for row in records.read(sorted(fields)) for name in fields
+            )
+        except (AccessError, TypeError, ValueError, NameError, SyntaxError):
+            return False
 
     @staticmethod
     def _kanban_activity_contract_ready(contract):
@@ -1174,7 +1210,11 @@ class EditionReleaseSnapshotService:
             elif (widget and widget not in ("section_and_note_text", "open_move_widget", "autosave_many2many_tags")
                     and provenance.get("widgetSource") == "native_explicit"
                     and provenance.get("resolutionStatus") in {"ready", "fallback"}
-                    and field.get("widgetType") == widget):
+                    and field.get("widgetType") == widget
+                    and (widget != "account-tax-totals-field" or (
+                        field.get("fieldType") == "binary"
+                        and field.get("semanticType") == "tax_totals"
+                    ))):
                 position = locator if layout_type == "form" else ""
                 facts[scope, position, "field", name, widget] += 1
             if scope and node.get("type") == "field":

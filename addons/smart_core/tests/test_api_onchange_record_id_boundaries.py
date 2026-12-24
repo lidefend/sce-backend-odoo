@@ -150,6 +150,17 @@ def _load_handler():
 
 
 class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
+    def test_native_child_many2many_read_values_use_onchange_commands(self):
+        from odoo.addons.smart_core.core.native_onchange_spec import _native_child_onchange_value
+
+        relation = _Field("many2many")
+        commands = [(4, 5, 0)]
+        command = types.SimpleNamespace(set=lambda ids: (6, 0, ids))
+        with patch.object(sys.modules["odoo"], "Command", command, create=True):
+            self.assertEqual(_native_child_onchange_value(relation, [5, 6]), [(6, 0, [5, 6])])
+            self.assertIs(_native_child_onchange_value(relation, commands), commands)
+            self.assertEqual(_native_child_onchange_value(_Field("many2one"), [5, "Label"]), [5, "Label"])
+
     def setUp(self):
         self.module = _load_handler()
 

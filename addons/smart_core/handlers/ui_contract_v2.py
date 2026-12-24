@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v317"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v320"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -4820,7 +4820,8 @@ class UiContractV2Handler(BaseIntentHandler):
                 if attributes.get("on_change") in ("1", 1, True) and node.get("name"):
                     yield node["name"]
                 continue  # Relational children use their own form model and event scope.
-            yield from UiContractV2Handler._native_form_onchange_fields(node.get("children") or [])
+            for key in ("children", "tabs", "pages"):
+                yield from UiContractV2Handler._native_form_onchange_fields(node.get(key) or [])
 
     @staticmethod
     def _refresh_native_form_projection(source: dict[str, Any]) -> None:

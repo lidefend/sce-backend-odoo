@@ -93,6 +93,38 @@ COMPOSITION = sys.modules[
 
 
 class TestReleasePreflightTargetValidation(unittest.TestCase):
+    def test_tax_totals_must_project_a_structured_native_consumer(self):
+        field = {
+            "fieldCode": "totals", "nativeLocator": "/form[1]/field[1]",
+            "componentConfig": {
+                "nativeWidget": "account-tax-totals-field",
+                "widgetProvenance": {"widgetSource": "native_explicit", "resolutionStatus": "ready"},
+            },
+            "fieldDescriptor": {
+                "fieldType": "binary", "widgetType": "account-tax-totals-field",
+                "semanticType": "readable_value",
+            },
+        }
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [field]}}
+        self.assertFalse(TARGET.EditionReleaseSnapshotService._projected_widget_facts(contract))
+        field["fieldDescriptor"]["semanticType"] = "tax_totals"
+        self.assertEqual(list(TARGET.EditionReleaseSnapshotService._projected_widget_facts(contract).values()), [1])
+
+    def test_native_tax_totals_require_authoritative_formatted_amounts(self):
+        from odoo.addons.smart_core.core.native_tax_totals import valid_native_tax_totals
+
+        row = {"tax_group_id": 3, "tax_group_name": "VAT", "tax_group_amount": 26,
+               "formatted_tax_group_amount": "¥26", "formatted_tax_group_base_amount": "¥200"}
+        totals = {"formatted_amount_untaxed": "¥200", "formatted_amount_total": "¥226",
+                  "subtotals": [{"name": "Untaxed", "formatted_amount": "¥200"}],
+                  "groups_by_subtotal": {"Untaxed": [row]}}
+        self.assertTrue(valid_native_tax_totals(False))
+        self.assertTrue(valid_native_tax_totals(totals))
+        for invalid in ["226", {"formatted_amount_total": "¥226"},
+                        {**totals, "groups_by_subtotal": {}},
+                        {**totals, "groups_by_subtotal": {"Untaxed": [{**row, "tax_group_amount": "26"}]}}]:
+            self.assertFalse(valid_native_tax_totals(invalid))
+
     def test_native_widget_preflight_checks_nondefault_views(self):
         source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
             "arch": {

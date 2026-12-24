@@ -36,6 +36,7 @@ export const SEMANTIC_REGISTRY_ROWS: readonly SemanticRegistryRow[] = [
   {componentKey: 'sc.input.binary', semanticType: 'binary', supportedFieldTypes: ['binary'], readiness: 'ready', renderer: 'FormSectionField', rendererVersion: '1.0.0', supportedContractVersion: '>=2.0.0 <2.8.0', requiredCapabilities: []},
   {componentKey: 'sc.display.text', semanticType: 'reference', supportedFieldTypes: ['many2one_reference', 'reference'], readiness: 'ready', renderer: 'FormSectionField', rendererVersion: '1.0.0', supportedContractVersion: '>=2.0.0 <2.8.0', requiredCapabilities: []},
   {componentKey: 'sc.display.text', semanticType: 'readable_value', supportedFieldTypes: ['*'], readiness: 'ready', renderer: 'FormSectionField', rendererVersion: '1.0.0', supportedContractVersion: '>=2.0.0 <2.8.0', requiredCapabilities: []},
+  {componentKey: 'sc.display.tax_totals', semanticType: 'tax_totals', supportedFieldTypes: ['binary'], readiness: 'ready', renderer: 'NativeTaxTotals', rendererVersion: '1.0.0', supportedContractVersion: '>=2.0.0 <2.8.0', requiredCapabilities: []},
   {componentKey: 'sc.input.date', semanticType: 'date', supportedFieldTypes: ['date'], readiness: 'ready', renderer: 'FormSectionField', rendererVersion: '1.0.0', supportedContractVersion: '>=2.0.0 <2.8.0', requiredCapabilities: []},
   {componentKey: 'sc.input.datetime', semanticType: 'datetime', supportedFieldTypes: ['datetime'], readiness: 'ready', renderer: 'FormSectionField', rendererVersion: '1.0.0', supportedContractVersion: '>=2.0.0 <2.8.0', requiredCapabilities: []},
   {componentKey: 'sc.value.duration', semanticType: 'duration', supportedFieldTypes: ['float', 'integer'], readiness: 'ready', renderer: 'ProfessionalBusinessValueControl', rendererVersion: '1.0.0', supportedContractVersion: '>=2.0.0 <2.8.0', requiredCapabilities: []},
@@ -86,6 +87,7 @@ export const SEMANTIC_COMPONENT_REGISTRY: Readonly<Record<string, string>> = Obj
   'status': 'sc.display.status',
   'support_action': 'sc.auth.support_action',
   'tag_collection': 'sc.select.tags',
+  'tax_totals': 'sc.display.tax_totals',
   'text': 'sc.input.text',
   'unsupported_native_widget': 'sc.unsupported.native_widget',
 });
@@ -118,6 +120,7 @@ export const SEMANTIC_FIELD_TYPES: Readonly<Record<string, readonly string[]>> =
   'status': Object.freeze(['selection', 'char', 'many2one']),
   'support_action': Object.freeze(['action']),
   'tag_collection': Object.freeze(['many2many']),
+  'tax_totals': Object.freeze(['binary']),
   'text': Object.freeze(['char']),
   'unsupported_native_widget': Object.freeze(['*']),
 });

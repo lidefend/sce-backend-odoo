@@ -134,6 +134,7 @@ export type FormSectionFieldChange = {
   descriptor?: FieldDescriptor;
   fileName?: string;
   technicalCompanion?: boolean;
+  nativeTaxTotals?: Record<string, unknown>;
 };
 
 export type FormSectionFieldAction = {

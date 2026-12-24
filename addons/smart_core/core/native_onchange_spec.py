@@ -250,6 +250,17 @@ def _native_related_child_binding(parent, child, relation_field):
     }
 
 
+def _native_child_onchange_value(field, value):
+    # Relational reads return IDs, while Odoo's onchange prefetch indexes
+    # command tuples for a nested relation in the authorized fields spec.
+    if (field.type == "many2many" and isinstance(value, list) and value
+            and all(type(record_id) is int and record_id > 0 for record_id in value)):
+        from odoo import Command
+
+        return [Command.set(value)]
+    return value
+
+
 def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, *, initialize, view):
     """Run child ORM semantics with the authorized parent view and inverse."""
     keys = {'field', 'fields', 'values'} if initialize else {'field', 'fields', 'values', 'changed_fields', 'record_id'}
@@ -348,7 +359,10 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
         if initialize:
             values = {**child.default_get(names), **values}
     child_values = {
-        **values,
+        **{
+            name: _native_child_onchange_value(child._fields[name], value)
+            for name, value in values.items()
+        },
         inverse: owner_id if related_binding else parent_draft,
     }
     return child, child.onchange(child_values, changed, {n: allowed[n] for n in names})

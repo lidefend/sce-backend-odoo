@@ -473,7 +473,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         applyIncomingFormFieldValue({
           fieldName: name,
           descriptor,
-          incoming: name in defaults ? defaults[name] : '',
+          incoming: name in defaults ? defaults[name] : descriptor?.semanticType === 'tax_totals' ? null : '',
           target: hydrationTarget,
         });
       });

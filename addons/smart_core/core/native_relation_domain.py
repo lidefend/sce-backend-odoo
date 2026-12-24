@@ -82,6 +82,19 @@ def compile_native_context(raw, namespace):
                 return ast.copy_location(ast.parse(repr(namespace.get(node.id)), mode="eval").body, node)
             return node
 
+        def visit_Compare(self, node):
+            node = self.generic_visit(node)
+            if len(node.ops) != 1 or not isinstance(node.ops[0], ast.In):
+                return node
+            values = node.comparators[0]
+            if (isinstance(node.left, ast.Constant)
+                    and isinstance(values, (ast.List, ast.Tuple)) and len(values.elts) <= 512
+                    and all(isinstance(item, ast.Constant) and isinstance(item.value, str) for item in values.elts)):
+                return ast.copy_location(
+                    ast.Constant(node.left.value in [item.value for item in values.elts]), node,
+                )
+            return node
+
         def visit_Call(self, node):
             if (isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name)
                     and node.func.value.id == "context" and node.func.attr == "get"
