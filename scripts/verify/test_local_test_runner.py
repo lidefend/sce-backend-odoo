@@ -288,8 +288,18 @@ class LocalTestRunnerTest(unittest.TestCase):
             [
                 'SC_CONFIGURATION_FACT_SCOPE={"scope":"configuration"}',
                 'SC_NATIVE_FIELD_SCOPE={"scope":"field"}',
+                'SC_PRODUCT_FACT_RELEASE_MODE=iteration',
             ],
         )
+
+    def test_orm_execution_metrics_use_the_attempt_database(self):
+        log = """INFO unrelated odoo.service.server: 3 post-tests in 999.99s, 999 queries
+INFO attempt odoo.addons.smart_core.handlers.ui_contract_v2_authority: contractSlo {}
+INFO attempt odoo.service.server: 1 post-tests in 123.45s, 9876 queries"""
+        self.assertEqual(runner.orm_execution_metrics(log, "attempt"), {
+            "contract_generations": 1, "post_test_count": 1,
+            "post_test_seconds": 123.45, "post_test_sql_queries": 9876,
+        })
 
     def test_large_scope_roundtrips_without_changing_receipt_identity(self):
         raw = json.dumps({"arch": "有效视图" * 40000})

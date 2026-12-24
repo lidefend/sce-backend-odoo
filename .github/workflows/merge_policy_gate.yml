@@ -84,10 +84,11 @@ jobs:
     needs: classify
     if: needs.classify.result == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: ${{ github.event_name == 'pull_request' && needs.classify.outputs.candidate_requested != 'true' && 25 || 120 }}
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD_SHA: ${{ needs.classify.outputs.head }}
+      CANDIDATE_REQUESTED: ${{ needs.classify.outputs.candidate_requested }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -116,9 +117,17 @@ jobs:
           echo "EXPECTED_HEAD_BRANCH=${expected_head_branch}" >> "$GITHUB_ENV"
           echo "PRODUCER_EVENT=${producer_event}" >> "$GITHUB_ENV"
           required=(public_guard.yml professional_quality_gate.yml frontend_release_gate.yml)
-          missing_grace_attempts="${MISSING_DEPENDENCY_GRACE_ATTEMPTS:-90}"
+          if [ "${GITHUB_EVENT_NAME}" = pull_request ] && [ "${CANDIDATE_REQUESTED}" != true ]; then
+            wait_seconds=1380
+            default_missing_grace=12
+          else
+            wait_seconds=6900
+            default_missing_grace=45
+          fi
+          missing_grace_attempts="${MISSING_DEPENDENCY_GRACE_ATTEMPTS:-$default_missing_grace}"
           missing_streak=0
-          for attempt in $(seq 1 1020); do
+          deadline=$((SECONDS + wait_seconds))
+          while [ "$SECONDS" -lt "$deadline" ]; do
             pending=0
             missing=()
             for workflow in "${required[@]}"; do
@@ -164,7 +173,7 @@ jobs:
             fi
             sleep 20
           done
-          echo "timed out waiting for exact-head fact workflows" >&2
+          echo "::error::Timed out waiting for exact-head fact workflows head=${HEAD_SHA} event=${PRODUCER_EVENT} branch=${EXPECTED_HEAD_BRANCH} after ${wait_seconds}s" >&2
           exit 1
 
       - name: Publish fact workflow summary

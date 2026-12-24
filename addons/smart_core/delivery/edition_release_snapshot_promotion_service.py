@@ -74,6 +74,7 @@ class EditionReleaseSnapshotPromotionService:
         replace_active: bool = False,
         state_reason: str = "",
         promotion_note: str = "",
+        _deferred_widget_targets: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         rec = self._load(snapshot_id)
         current_state = _text(rec.state) or "candidate"
@@ -96,7 +97,16 @@ class EditionReleaseSnapshotPromotionService:
         if target == "released":
             from .edition_release_snapshot_service import EditionReleaseSnapshotService
 
-            EditionReleaseSnapshotService(self.env).assert_release_native_widget_support(rec)
+            release_service = EditionReleaseSnapshotService(self.env)
+            if _deferred_widget_targets is None:
+                release_service.assert_release_native_widget_support(rec)
+            else:
+                check = release_service.assert_release_native_widget_support(rec, additional_targets=_deferred_widget_targets)
+                meta = dict(rec.meta_json)
+                draft = dict(meta["release_draft"])
+                checks = [*draft["preflight_checks"], check]
+                meta.update(release_draft={**draft, "preflight_checks": checks}, preflight_checks=checks)
+                rec.write({"meta_json": meta})
             conflicts = self._active_released_conflicts(rec)
             if conflicts and not replace_active:
                 raise ValueError("ACTIVE_RELEASED_SNAPSHOT_CONFLICT")

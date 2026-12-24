@@ -739,6 +739,7 @@ class EditionReleaseSnapshotService:
         pages: list[dict[str, Any]],
         active_snapshot_id: int,
         policy: dict[str, Any] | None = None,
+        deferred_widget_targets: list[dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         effective_pages = [row for row in pages if bool(row.get("enabled")) and _text(row.get("release_state")) in {"released", "preview"}]
         preview_pages = [row for row in effective_pages if _text(row.get("release_state")) == "preview"]
@@ -785,9 +786,11 @@ class EditionReleaseSnapshotService:
         ]
         checks.append(composition_check)
         checks.append(self._target_integrity_check(effective_pages))
-        checks.append(self._source_target_check(
-            self._widget_release_targets(pages, _dict(policy)), validate_widgets=True,
-        ))
+        widget_targets = self._widget_release_targets(pages, _dict(policy))
+        if deferred_widget_targets is None:
+            checks.append(self._source_target_check(widget_targets, validate_widgets=True))
+        else:
+            deferred_widget_targets.extend(widget_targets)
         return checks
 
     @staticmethod
@@ -1411,6 +1414,7 @@ class EditionReleaseSnapshotService:
         *,
         product_key: str,
         policy_override: dict | None = None,
+        _deferred_widget_targets: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         policy_rec = None
         if self._model_registered("sc.product.policy"):
@@ -1443,6 +1447,7 @@ class EditionReleaseSnapshotService:
             pages=pages,
             active_snapshot_id=int(active.id) if active else 0,
             policy=policy,
+            deferred_widget_targets=_deferred_widget_targets,
         )
         return {
             "policy_id": int(policy_rec.id) if policy_rec else 0,
@@ -1554,9 +1559,13 @@ class EditionReleaseSnapshotService:
         policy_rec = None
         if self._model_registered("sc.product.policy"):
             policy_rec = self.env["sc.product.policy"].sudo().search([("product_key", "=", resolved_product_key), ("active", "=", True)], limit=1)
+        # Immediate release validates the draft and frozen targets together at
+        # the final promotion boundary. A standalone freeze still validates now.
+        deferred_widget_targets = [] if replace_active else None
         draft_contract = self.build_policy_draft_contract(
             product_key=resolved_product_key,
             policy_override=policy_override,
+            _deferred_widget_targets=deferred_widget_targets,
         )
         if int(draft_contract.get("blocking_issue_count") or 0) > 0:
             for check in _list(draft_contract.get("preflight_checks")):
@@ -1641,24 +1650,26 @@ class EditionReleaseSnapshotService:
             "note": _text(note) or "frozen from edition delivery surface",
             "is_active": False,
         }
-        if target:
-            target.write(values)
-            rec = target
-        else:
-            rec = model.create(values)
-        self.promotion_service.promote_to_approved(
-            int(rec.id),
-            state_reason="freeze_surface_approved",
-            promotion_note="approved by freeze service",
-        )
-        if replace_active:
-            return self.promotion_service.promote_to_released(
+        with self.env.cr.savepoint():
+            if target:
+                target.write(values)
+                rec = target
+            else:
+                rec = model.create(values)
+            self.promotion_service.promote_to_approved(
                 int(rec.id),
-                replace_active=True,
-                state_reason="freeze_surface_released",
-                promotion_note="released by freeze service",
+                state_reason="freeze_surface_approved",
+                promotion_note="approved by freeze service",
             )
-        return rec.to_runtime_dict()
+            if replace_active:
+                return self.promotion_service.promote_to_released(
+                    int(rec.id),
+                    replace_active=True,
+                    _deferred_widget_targets=deferred_widget_targets,
+                    state_reason="freeze_surface_released",
+                    promotion_note="released by freeze service",
+                )
+            return rec.to_runtime_dict()
 
     def list_snapshots(self, *, product_key: str | None = None) -> list[dict[str, Any]]:
         model = self._model()
@@ -1669,7 +1680,7 @@ class EditionReleaseSnapshotService:
             domain.append(("product_key", "=", _text(product_key)))
         return [row.to_runtime_dict() for row in model.search(domain, order="product_key asc, version desc, id desc")]
 
-    def assert_release_native_widget_support(self, snapshot) -> None:
+    def assert_release_native_widget_support(self, snapshot, *, additional_targets=()) -> dict[str, Any]:
         draft = _dict(_dict(snapshot.meta_json).get("release_draft"))
         policy = _dict(_dict(getattr(snapshot, "snapshot_json", {})).get("policy"))
         if not policy and not _list(draft.get("pages")):
@@ -1679,12 +1690,16 @@ class EditionReleaseSnapshotService:
         )
         if not targets or self._target_integrity_check(targets)["blocking"]:
             raise ValueError("RELEASE_WIDGET_SCOPE_UNAVAILABLE")
-        check = self._source_target_check(targets, validate_widgets=True)
+        # Full target rows include action/menu identities and model expectations.
+        # An equal request name or an equal contract hash is not a reuse key.
+        checked_targets = list({_stable_json(page): page for page in (*targets, *additional_targets)}.values())
+        check = self._source_target_check(checked_targets, validate_widgets=True)
         if check.get("blocking"):
             reasons = ", ".join(
                 _text(issue.get("message")) for issue in _list(check.get("issues"))
             )
             raise ValueError("RELEASE_PREFLIGHT_BLOCKED:" + (reasons or _text(check.get("message"))))
+        return check
 
     def assert_frozen_release_integrity(self, snapshot):
         """Verify the frozen declaration independently of later draft edits."""

@@ -1,0 +1,20 @@
+schema_version: 1
+goal:
+  id: CI-PERF-01
+  title: Restore fast product fact verification
+  status: active
+  formal_product_layer: P4
+  layer_target: CI product fact verification and release preflight execution
+  module: [smart_core, smart_construction_core, ci]
+  standard_vs_user_specific: platform_standard
+  objective: Remove redundant release validation from ordinary iterations and measure the remaining cost.
+  why_here: Release verification and lifecycle are platform responsibilities.
+  why_not_elsewhere: [The product assertions still use installed facts and generated contracts.]
+  blast_radius:
+    product_behavior: Product ORM verification and timing of native release preflight, with real release coverage preserved.
+  acceptance:
+    - Preserve installed facts and complete native release verification.
+    - Distinguish ordinary iteration from full release evidence and measure both.
+  exclusions: [PR 1351 code, production deployment, new business features]
+  rollback: Revert the independent change set.
+  run: .agent/runs/CI-PERF-01/run.json

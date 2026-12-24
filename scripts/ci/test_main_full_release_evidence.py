@@ -104,6 +104,7 @@ class Fixture:
                 'installed_module': fact_identity['module'],
                 'obligations': fact_identity['obligations'],
                 'published_snapshot_checked': False,
+                'release_verification': 'release',
                 'result': 'matched',
                 'roles': 19,
                 'scenario_entries': 1,
