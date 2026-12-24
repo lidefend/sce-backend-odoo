@@ -29,6 +29,11 @@
       ],
       "fixture_required": true
     },
+    "payment-request-approval": {
+      "profiles": ["test"],
+      "operations": ["isolated-write"],
+      "fixture_required": true
+    },
     "full-product-audit": {
       "profiles": [
         "local",

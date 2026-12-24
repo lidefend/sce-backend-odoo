@@ -219,6 +219,19 @@ def resolve_targets(authority):
             },
         ),
     }
+    approval_xmlid = "smart_construction_acceptance_fixture.fe_journey_payment_request_approval_a"
+    approval = env.ref(approval_xmlid)
+    reviewer = env.ref("smart_construction_acceptance_fixture.fe_user_finance_reviewer")
+    review = approval.review_ids.filtered(
+        lambda row: reviewer in row.reviewer_ids and row.status in ("waiting", "pending")
+    )
+    if len(review) == 1:
+        payload["payment_approval"] = {
+            **target(PAYMENT_REQUEST_MENU_XMLID, approval_xmlid, declared_action_xmlid=PAYMENT_REQUEST_ACTION_XMLID),
+            "reviewer_login": reviewer.login,
+            "reviewer_id": int(reviewer.id),
+            "review_id": int(review.id),
+        }
     payload["companies"] = {
         "a": int(env.ref("smart_construction_acceptance_fixture.fe_company_a").id),
         "b": int(env.ref("smart_construction_acceptance_fixture.fe_company_b").id),

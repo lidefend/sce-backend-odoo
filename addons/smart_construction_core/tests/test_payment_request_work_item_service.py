@@ -5,12 +5,16 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 from odoo.tests.common import tagged
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+from odoo.addons.smart_core.delivery.runtime_route_authority import index_published_scene_targets
+from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from .business_case import BusinessTransactionCase
 
 from odoo.addons.smart_construction_core.services.payment_request_work_item_service import (
     PaymentRequestWorkItemService,
 )
 from odoo.addons.smart_construction_core.handlers.my_work_summary import MyWorkSummaryHandler
+from odoo.addons.smart_construction_core.services.review_work_item_service import CurrentWorkItemService
 
 
 class _ReadyPaymentRecord:
@@ -244,9 +248,176 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         )
         self.assertEqual(
             draft["target"]["route"],
-            "/r/payment.request/%s?action_id=%s&menu_id=%s" % (self.draft.id, action.id, menu.id),
+            "/s/entry.smart_construction_core.menu_sc_user_payment_apply?record_id=%s" % self.draft.id,
         )
         self.assertNotIn("model", draft["record"])
+
+    def test_payment_detail_requires_one_published_readable_form_for_the_native_pair(self):
+        env = self.env(user=self.finance)
+        service = PaymentRequestWorkItemService(env)
+        native = service._record_target_context()
+        scene = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        row = {
+            **native, "model": service.MODEL, "scene_key": scene, "view_modes": ["list", "form"],
+            "allowed_operation": "read", "route": "/a/123?menu_id=456",
+        }
+        authority_path = "odoo.addons.smart_construction_core.services.payment_request_work_item_service.build_runtime_route_authority"
+        cases = (
+            ("published", [row], scene),
+            ("unpublished", [], ""),
+            ("denied", [{**row, "allowed": False}], ""),
+            ("write only", [{**row, "allowed_operation": "write"}], ""),
+            ("list only", [{**row, "view_modes": ["list"]}], ""),
+            ("missing scene", [{**row, "scene_key": ""}], ""),
+            ("unresolved required query", [{**row, "context_requirements": {"required_query": ["project_id"]}}], ""),
+            ("wrong carrier", [{**row, "menu_id": native["menu_id"] + 1}], ""),
+            ("wrong action", [{**row, "action_id": native["action_id"] + 1}], ""),
+            ("two published scenes", [row, {**row, "scene_key": "entry.payment.alternative"}], ""),
+            ("scene shared by a different native pair", [row, {**row, "action_id": native["action_id"] + 1}], ""),
+        )
+        for description, rows, expected in cases:
+            with self.subTest(description=description), patch(
+                authority_path, return_value={"primary_actions": rows},
+            ) as authority:
+                service = PaymentRequestWorkItemService(env)
+                target = service.detail_target(self.draft)
+                self.assertEqual(target["scene_key"], expected)
+                expected_route = f"/s/{expected}?record_id={self.draft.id}" if expected else ""
+                self.assertEqual(target["route"], expected_route)
+                self.assertEqual(target["action_id"], native["action_id"])
+                self.assertEqual(target["menu_id"], native["menu_id"])
+                self.assertEqual(target["record_id"], self.draft.id)
+                authority.assert_called_once_with(env)
+
+    def test_current_work_keeps_published_payment_detail_and_independent_review_origin(self):
+        service = PaymentRequestWorkItemService(self.env(user=self.finance))
+        scene = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        published = {
+            **service._record_target_context(),
+            "model": service.MODEL, "scene_key": scene, "view_modes": ["tree", "form"],
+            "allowed_operation": "read", "route": f"/s/{scene}",
+        }
+        policy_type = type(self.env["sc.product.policy"])
+
+        def published_snapshot(rows):
+            authority = {"primary_actions": rows, "principal_scope": {"company_id": self.company.id}}
+            return patch.object(policy_type, "_published_route_snapshot",
+                                return_value=(authority, index_published_scene_targets(authority)))
+
+        def todo_item(env, record):
+            workspace = CurrentWorkItemService(env).build()
+            section = next(section for section in workspace["sections"] if section["key"] == "todo")
+            items = [item for item in section["items"] if item["key"] == f"payment.request:{record.id}"]
+            self.assertEqual(len(items), 1)
+            return items[0]
+
+        with published_snapshot([published]):
+            ordinary = todo_item(self.env(user=self.finance), self.draft)["target"]
+            self.assertEqual(ordinary["scene_key"], scene)
+            self.assertEqual(ordinary["route"], f"/s/{scene}?record_id={self.draft.id}")
+            self.assertNotIn("work_item_origin", ordinary)
+
+        reviewer_env = self.env(user=self.executive)
+        review = self.submitted.review_ids.filtered(
+            lambda row: self.executive in row.reviewer_ids and row.status in ("waiting", "pending")
+        )
+        self.assertEqual(len(review), 1)
+        origin = {"source": "tier.review", "id": review.id}
+        with published_snapshot([published]):
+            overlaid = todo_item(reviewer_env, self.submitted)
+            self.assertEqual(overlaid["target"]["scene_key"], scene)
+            self.assertEqual(
+                overlaid["target"]["route"],
+                f"/s/{scene}?record_id={self.submitted.id}&work_item_source=tier.review&work_item_id={review.id}",
+            )
+            self.assertEqual(overlaid["target"]["work_item_origin"], origin)
+            self.assertTrue(overlaid["actions"], "the payment card must carry its existing approval actions")
+            for action in overlaid["actions"]:
+                self.assertEqual(action["params"]["meta"], {"work_item_origin": origin})
+
+            with patch.object(PaymentRequestWorkItemService, "_allowed_actions", return_value=[]):
+                independent = todo_item(reviewer_env, self.submitted)
+                self.assertFalse(independent["actions"])
+                self.assertEqual(independent["target"], overlaid["target"])
+
+            request = {
+                "source_type": "scene_contract", "scene_key": scene, "record_id": self.submitted.id,
+                "view_type": "form", "render_profile": "readonly", "work_item_origin": origin,
+                "delivery_profile": "full", "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            }
+            handler = UiContractV2Handler(reviewer_env, su_env=reviewer_env["ir.model"].sudo().env)
+            result = handler.handle(request)
+            self.assertTrue(result.ok, result.to_legacy_dict())
+            self.assertEqual(result.data["dataContract"]["mainData"]["id"], self.submitted.id)
+            self.assertTrue(any(
+                row.get("sourceChannel") == "assigned_work_item_action"
+                for row in result.data["actionContract"]["actionRuleList"]
+            ))
+
+        with published_snapshot([{**published, "allowed": False}]):
+            for ordinary_actions in (True, False):
+                with self.subTest(ordinary_actions=ordinary_actions):
+                    if ordinary_actions:
+                        denied = todo_item(reviewer_env, self.submitted)
+                    else:
+                        with patch.object(PaymentRequestWorkItemService, "_allowed_actions", return_value=[]):
+                            denied = todo_item(reviewer_env, self.submitted)
+                    self.assertEqual(denied["target"]["work_item_origin"], origin)
+                    self.assertEqual(denied["target"]["scene_key"], "")
+                    self.assertEqual(denied["target"]["route"], "")
+
+    def test_current_work_projects_one_origin_from_native_approval_sequences(self):
+        reviewer_env = self.env(user=self.executive)
+        payment = self.submitted.with_env(reviewer_env)
+        later = payment.review_ids.sudo()
+        self.assertEqual(len(later), 1)
+        later.definition_id.write({"approve_sequence": True})
+        later.write({"sequence": 20, "status": "waiting"})
+        current = later.copy({
+            "sequence": 10, "status": "pending", "reviewer_ids": [(6, 0, later.reviewer_ids.ids)],
+        })
+        self.assertGreater(current.id, later.id)
+        self.assertEqual(payment._get_sequences_to_approve(reviewer_env.user), [10])
+
+        service = PaymentRequestWorkItemService(reviewer_env)
+        scene = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        authority = {
+            "principal_scope": {"company_id": self.company.id},
+            "primary_actions": [{
+                **service._record_target_context(),
+                "model": service.MODEL, "scene_key": scene, "view_modes": ["tree", "form"],
+                "allowed_operation": "read", "route": f"/s/{scene}",
+            }],
+        }
+        origin = {"source": "tier.review", "id": current.id}
+
+        def assert_single_origin():
+            workspace = CurrentWorkItemService(reviewer_env).build()
+            todo = next(section for section in workspace["sections"] if section["key"] == "todo")
+            items = [item for item in todo["items"] if item["key"] == f"payment.request:{payment.id}"]
+            self.assertEqual(len(items), 1)
+            item = items[0]
+            self.assertEqual(item["target"]["work_item_origin"], origin)
+            self.assertEqual(
+                item["target"]["route"],
+                f"/s/{scene}?record_id={payment.id}&work_item_source=tier.review&work_item_id={current.id}",
+            )
+            for action in item["actions"]:
+                self.assertEqual(action["params"]["meta"], {"work_item_origin": origin})
+            return item
+
+        with patch.object(
+            type(self.env["sc.product.policy"]), "_published_route_snapshot",
+            return_value=(authority, index_published_scene_targets(authority)),
+        ):
+            self.assertTrue(assert_single_origin()["actions"])
+            with patch.object(PaymentRequestWorkItemService, "_allowed_actions", return_value=[]):
+                self.assertFalse(assert_single_origin()["actions"])
+
+            later.definition_id.write({"approve_sequence": False})
+            self.assertEqual(sorted(payment._get_sequences_to_approve(reviewer_env.user)), [10, 20])
+            self.assertTrue(assert_single_origin()["actions"])
 
     def test_work_item_actions_do_not_resolve_handoff_roles(self):
         service = PaymentRequestWorkItemService(self.env(user=self.finance))

@@ -119,12 +119,12 @@ import { prepareProductMyWorkAction, type ProductMyWorkAction, type ProductMyWor
 import { createContextRequestOwner, currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../../app/contextEpoch';
 import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
 import { useSessionStore } from '../../stores/session';
-import { buildPagePath } from '../../app/contracts/v2/pageEntry';
 import {
   formatProductMyWorkFact,
   partitionProductMyWorkFacts,
   productMyWorkIdentityDisplay,
   productMyWorkSearchMatches,
+  resolveProductMyWorkDetail,
 } from '../../app/presentation/productMyWorkPresentation';
 import { statusBadgeSemantic } from '../../app/presentation/businessValuePresentation';
 import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
@@ -256,11 +256,13 @@ function overflowActions(item: ProductMyWorkItem) {
 }
 
 function openItem(item: ProductMyWorkItem) {
-  const sceneKey = String(item.scene_key || item.target.scene_key || '').trim();
-  if (!sceneKey) return;
-  void router.push(buildPagePath(sceneKey, {
-    record_id: Number(item.target.record_id || 0) || undefined,
-  }));
+  const detail = resolveProductMyWorkDetail(item);
+  if (!detail) {
+    feedback.value = '当前事项的详情入口不可用。';
+    feedbackError.value = true;
+    return;
+  }
+  void router.push(detail.route);
 }
 
 async function beginAction(item: ProductMyWorkItem, action: ProductMyWorkAction) {

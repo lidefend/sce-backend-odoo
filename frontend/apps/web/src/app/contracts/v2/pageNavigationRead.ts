@@ -1,7 +1,7 @@
 import type { RouteLocationNormalized } from 'vue-router';
 import { currentContextEpoch, isCurrentContextEpoch } from '../../contextEpoch';
 import { loadSceneContractV2, type ContractV2LoadOptions, type ContractV2LoadResult } from './client';
-import { normalizeScenePageViewType, resolveScenePageKey } from './pageEntry';
+import { normalizeScenePageViewType, resolveScenePageKey, workItemActionOrigin } from './pageEntry';
 
 type SceneRoute = Pick<RouteLocationNormalized, 'meta' | 'params' | 'query'>;
 
@@ -29,6 +29,7 @@ export function sceneNavigationOptions(query: SceneRoute['query'], sceneKey: str
   return {
     context,
     recordId: Number(text('record_id')) || undefined,
+    workItemOrigin: workItemActionOrigin(query),
     initializeCreate,
     renderProfile: text('render_profile') as ContractV2LoadOptions['renderProfile'],
     viewType: normalizeScenePageViewType(query.view_mode) || undefined,

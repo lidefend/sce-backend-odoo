@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "81ca3c07162194824ad09e23f478ed393fe06484",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PAYMENT-WORK-01.yaml",
+    ".agent/runs/PAYMENT-WORK-01/run.json",
+    "addons/smart_construction_core/services/payment_request_work_item_service.py",
+    "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
+    "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+    "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+    "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
+    "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+    "addons/smart_construction_core/services/review_work_item_service.py",
+    "frontend/apps/web/src/api/myWork.ts",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
+    "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+    "frontend/apps/web/src/pages/contractForm/relationActionOrigin.ts",
+    "config/frontend/acceptance_tool_matrix_v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.state_dashboard.unit verify.payment.work_projection.orm verify.frontend.payment_request.diagnostic",
+      "reason": "Exercise affected frontend boundaries and actual installed payment work navigation in isolated environments."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Read four required exact-head checks and owned product ORM."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "frontend": {
+      "target": "verify.frontend.state_dashboard.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk",
+        "frontend/apps/web/src/api/myWork.ts",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/pages/contractForm/relationActionOrigin.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Local full cold install, J10, reviewer detail and approval write passed at 09ba59463dcefad8f34b10293f840c0543d32a5a. Validate the same product and diagnostic assertions at the exact published candidate through remote J10 and required PR CI.",
+  "id": "PAYMENT-WORK-01",
+  "branch": "fix/payment-work-01",
+  "status": "active",
+  "goal": ".agent/goals/PAYMENT-WORK-01.yaml",
+  "record": ".agent/runs/PAYMENT-WORK-01/run.json"
+}

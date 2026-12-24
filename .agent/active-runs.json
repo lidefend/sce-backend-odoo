@@ -339,6 +339,7 @@
     "fix/payment-list-create": ".agent/runs/PAYMENT-LIST-CREATE/run.json",
     "fix/payment-request-chain-alignment-20261013": ".agent/runs/PAYMENT-REQUEST-CHAIN-ALIGNMENT/run.json",
     "fix/payment-state-authority-20261216": ".agent/runs/PAYMENT-STATE-AUTHORITY-20261216/run.json",
+    "fix/payment-work-01": ".agent/runs/PAYMENT-WORK-01/run.json",
     "fix/platform-admin-surface-closure-20261018": ".agent/runs/PLATFORM-ADMIN-SURFACE-CLOSURE-20261018/run.json",
     "fix/platform-capability-explorer-import-20261130": ".agent/runs/PLATFORM-CAPABILITY-EXPLORER-IMPORT-20261130/run.json",
     "fix/platform-capability-separation-01": ".agent/runs/PLATFORM-CAPABILITY-SEPARATION-01/run.json",
