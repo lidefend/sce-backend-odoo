@@ -1116,7 +1116,7 @@ async function verifyAssignedPaymentDetail(page) {
     await dialog.getByRole('button', { name: /^(确认审批|确认审批通过|确认)$/ }).click();
   }
   const decision = await decisionResponse;
-  const actionOrigin = decision.request().postDataJSON().params.meta?.work_item_origin;
+  const actionOrigin = decision.request().postDataJSON().meta?.work_item_origin;
   check(actionOrigin?.source === origin.source && actionOrigin.id === origin.id,
     'approval action did not use the same origin as the payment detail');
   successfulIntentData(decision.status(), await decision.json(), 'assigned payment approval');
