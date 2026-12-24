@@ -189,9 +189,12 @@ derivation:
       reason: list_activity 表达活动集合，由平台活动集合语义组件承接，不执行 Odoo 嵌入 widget。
     - semantic: boolean
       when: {field_types: [boolean]}
+    - semantic: tax_totals
+      when: {widgets: [account-tax-totals-field], field_types: [binary]}
+      reason: 原生会计税额组件消费 Odoo 提供的结构化汇总。
     - semantic: readable_value
-      when: {widgets: [account-tax-totals-field, payment, statinfo]}
-      reason: 会计只读摘要/统计载体（tax_totals、支付挂件、statinfo）是可读展示，不是可编辑的二进制或数字控件。
+      when: {widgets: [payment, statinfo]}
+      reason: 支付和统计挂件由只读详情展示。
     - semantic: relation
       when: {field_types: [many2one]}
     - semantic: relation
@@ -254,6 +257,7 @@ semantics:
   datetime: {category: temporal, applies_to: field, field_types: [datetime]}
   duration: {category: temporal, applies_to: field, field_types: [float, integer]}
   money: {category: business, applies_to: field, field_types: [monetary, float]}
+  tax_totals: {category: business, applies_to: field, field_types: [binary]}
   percentage: {category: business, applies_to: field, field_types: [float, integer]}
   status: {category: business, applies_to: field, field_types: [selection, char, many2one]}
   relation: {category: relation, applies_to: field, field_types: [many2one]}

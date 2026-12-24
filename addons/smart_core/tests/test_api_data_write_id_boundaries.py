@@ -153,6 +153,56 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertFalse(result["data"]["dry_run"])
         self.assertEqual(_Record.write_calls, [{"name": "A"}])
 
+    def test_dedicated_mutations_classify_empty_invoice_totals_before_orm(self):
+        tax_field = types.SimpleNamespace(type="binary", inverse="_inverse_tax_totals")
+
+        class InvoiceRecord(_Record):
+            _fields = {"tax_totals": tax_field}
+
+            def __iter__(self):
+                return iter([self])
+
+            def is_invoice(self, include_receipts=False):
+                return True
+
+        class InvoiceModel(_Model):
+            _fields = InvoiceRecord._fields
+
+            def __init__(self):
+                self.record = InvoiceRecord(9)
+                self.record.write_calls = []
+                self.create_calls = []
+
+            def default_get(self, fields):
+                return {"move_type": "out_invoice"}
+
+            def get_invoice_types(self, include_receipts=False):
+                return ["out_invoice"]
+
+            def browse(self, record_id):
+                return self.record
+
+            def create(self, vals):
+                self.create_calls.append(vals)
+                return self.record
+
+        model = InvoiceModel()
+        for value in (False, None):
+            for intent, handler_type, params in (
+                ("api.data.create", self.module.ApiDataCreateHandler, {}),
+                ("api.data.write", self.module.ApiDataWriteHandler, {"id": 9}),
+            ):
+                with self.subTest(intent=intent, value=value):
+                    handler = handler_type(env={"account.move": model}, params={
+                        "model": "account.move", "vals": {"tax_totals": value}, **params,
+                    })
+                    result = handler.handle(payload={"intent": intent})
+                    self.assertFalse(result["ok"])
+                    self.assertEqual(result["code"], 422)
+                    self.assertEqual(result["error"]["reason_code"], "USER_ERROR")
+        self.assertEqual(model.create_calls, [])
+        self.assertEqual(model.record.write_calls, [])
+
     def test_write_rejects_invalid_project_id(self):
         self.module.selected_record_context_id_from_context = lambda params, context: 3
         handler = self.module.ApiDataWriteHandler(

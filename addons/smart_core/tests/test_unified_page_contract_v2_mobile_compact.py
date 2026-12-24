@@ -443,6 +443,15 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             },
         )
 
+    def test_native_relation_context_binds_request_membership_before_compiling(self):
+        from odoo.addons.smart_core.core.native_relation_context import evaluate_field_context
+
+        raw = ("{'mode': (context.get('document', 'entry') in ('invoice', 'receipt') and 'customer')"
+               " or (context.get('document', 'entry') in ('bill', 'refund') and 'supplier') or False}")
+        for context, expected in (({"document": "invoice"}, "customer"),
+                                  ({"document": "bill"}, "supplier"), ({}, False)):
+            self.assertEqual(evaluate_field_context(raw, {"context": context}), {"mode": expected})
+
     def test_native_relation_domain_wire_and_rejection(self):
         from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
         fixture = json.loads((REPO_ROOT / "frontend/apps/web/scripts/fixtures/native_relation_domain.json").read_text())

@@ -97,7 +97,7 @@ export function useRecordFormFieldSchemas(context: {
     nodes:nodes as NativeLayoutLikeNode[],
     mapNode:(node,index)=>nativeLayoutNodeToFieldNode(node as NativeFormLayoutNode,index),
     buildSchemas:buildSectionFieldSchemas,
-    applyReadonlyValues:(schemas)=>applyReadonlyFieldValues(schemas,v2FieldValue).map((field)=>{
+    applyReadonlyValues:(schemas)=>applyReadonlyFieldValues(schemas,v2FieldValue,context.formData).map((field)=>{
       const type=String(field.type||'').trim().toLowerCase();
       if (field.readonly && type==='binary') {
         const filenameField=String((field.descriptor as Record<string,unknown>|undefined)?.filename||'').trim();

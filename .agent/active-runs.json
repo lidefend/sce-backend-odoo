@@ -295,6 +295,7 @@
     "fix/menu-upgrade-cache-visibility-20261129": ".agent/runs/MENU-UPGRADE-CACHE-VISIBILITY-20261129/run.json",
     "fix/mobile-row-entry-delivery-20261212": ".agent/runs/MOBILE-ROW-ENTRY-DELIVERY-20261212/run.json",
     "fix/my-work-fact-layer-convergence-20261104": ".agent/runs/MY-WORK-FACT-LAYER-CONVERGENCE-20261104/run.json",
+    "fix/native-account-tax-totals": ".agent/runs/NATIVE-ACCESS-02/run.json",
     "fix/native-create-default-authority-20261201": ".agent/runs/NATIVE-CREATE-DEFAULT-AUTHORITY-20261201/run.json",
     "fix/native-delegate-nested-payload": ".agent/runs/NATIVE-DELEGATE-NESTED-PAYLOAD/run.json",
     "fix/native-delegate-scene-resolution": ".agent/runs/NATIVE-DELEGATE-SCENE-RESOLUTION/run.json",

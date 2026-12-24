@@ -50,7 +50,7 @@ class V27RegistryLintTests(unittest.TestCase):
     def test_real_repository_is_clean(self):
         errors, summary = lint.run()
         self.assertEqual([], errors)
-        self.assertEqual(29, summary["semantics"])
+        self.assertEqual(30, summary["semantics"])
         self.assertEqual(6, summary["node_semantics"])
         self.assertEqual(0, summary["backend_component_identity_facts"])
 
@@ -127,7 +127,7 @@ class V27RegistryLintTests(unittest.TestCase):
         )
         errors, summary = lint.run(self.tree.root)
         self.assertEqual([], errors)
-        self.assertEqual(28, summary["field_implementations"])
+        self.assertEqual(29, summary["field_implementations"])
 
 
 if __name__ == "__main__":

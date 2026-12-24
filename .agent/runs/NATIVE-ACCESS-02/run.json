@@ -1,0 +1,115 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "49e364eb91a5f0376207231ac9f79965269b7786",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-ACCESS-02.yaml",
+    ".agent/runs/NATIVE-ACCESS-02/run.json",
+    "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+    "addons/smart_core/core/native_onchange_spec.py",
+    "addons/smart_core/core/native_operation_proxy.py",
+    "addons/smart_core/core/native_relation_domain.py",
+    "addons/smart_core/core/native_tax_totals.py",
+    "addons/smart_core/delivery/edition_release_snapshot_service.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/handlers/api_data_write.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "addons/smart_core/tests/test_contract_runtime_semantic_resolver.py",
+    "addons/smart_core/tests/test_release_preflight_target_validation.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "contracts/registry/semantic.yaml",
+    "docs/architecture/p0_contract_producer_01/contract_v2_field_descriptor.schema.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/scripts/professional_component_registry_test.ts",
+    "frontend/apps/web/src/app/presentation/implementation_registry.yaml",
+    "frontend/apps/web/src/app/presentation/nativeTaxTotals.ts",
+    "frontend/apps/web/src/app/presentation/professionalComponentRegistry.ts",
+    "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+    "frontend/apps/web/src/components/professional-fields/NativeTaxTotals.vue",
+    "frontend/apps/web/src/components/template/FormSection.vue",
+    "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+    "frontend/apps/web/src/components/template/formSection.types.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormFieldSchemas.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "frontend/apps/web/src/pages/contractForm/valueUtils.ts",
+    "scripts/verify/test_semantic_registry_lint.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.published_face.target.unit and make verify.frontend.professional_component_registry.unit",
+      "reason": "Affected nonzero tax widget, projection and preflight assertions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run the four required gates and product ORM against the exact head of draft PR 1351."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "preflight": {
+      "target": "verify.daily.published_face.target.unit",
+      "inputs": [
+        "addons/smart_core/core/native_tax_totals.py",
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py",
+        "make/guards.mk",
+        "addons/smart_core/core/native_operation_proxy.py",
+        "contracts/registry/semantic.yaml"
+      ],
+      "kind": "offline"
+    },
+    "frontend": {
+      "target": "verify.frontend.professional_component_registry.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/",
+        "frontend/apps/web/src/pages/contractForm/",
+        "frontend/apps/web/src/components/professional-fields/NativeTaxTotals.vue",
+        "frontend/apps/web/scripts/professional_component_registry_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk",
+        "contracts/registry/semantic.yaml"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify current-head CI after integrating CI-PERF-01, then submit the draft for independent final review.",
+  "id": "NATIVE-ACCESS-02",
+  "branch": "fix/native-account-tax-totals",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-ACCESS-02.yaml",
+  "record": ".agent/runs/NATIVE-ACCESS-02/run.json"
+}

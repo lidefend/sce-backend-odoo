@@ -29,7 +29,7 @@ class SemanticResolutionTest(unittest.TestCase):
         ({"type": "float"}, "percentage", "percentage"),
         ({"type": "float"}, "float_time", "duration"),
         ({"type": "selection"}, "statusbar", "status"),
-        ({"type": "binary"}, "account-tax-totals-field", "readable_value"),
+        ({"type": "binary"}, "account-tax-totals-field", "tax_totals"),
         ({"type": "many2one", "relation": "res.currency"}, "select", "relation"),
         ({"type": "many2many", "relation": "x.related"}, "table", "relation_collection"),
         ({"type": "many2many", "relation": "res.users"}, "many2many_tags", "tag_collection"),

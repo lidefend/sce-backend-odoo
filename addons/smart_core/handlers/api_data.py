@@ -39,6 +39,7 @@ from odoo.http import request
 from ..core.base_handler import BaseIntentHandler
 from ..core.intent_operation_policy import ExecutionPolicyParameterError
 from ..core.native_operation_proxy import NativeOperationProxy
+from ..core.native_tax_totals import EmptyInvoiceTaxTotalsError
 from ..core.collection_field_action import FIELD_ACTION_PARAM, mutation_policy, supports_field_action
 from ..core.record_write_version import (
     FIELD_NOT_PROJECTED,
@@ -1853,7 +1854,7 @@ class ApiDataHandler(BaseIntentHandler):
         if isinstance(error, MissingError):
             _logger.warning("%s MissingError on %s: %s", op, model, error)
             return self._business_failure(404, "记录不存在", REASON_NOT_FOUND)
-        if isinstance(error, ValidationError):
+        if isinstance(error, (ValidationError, EmptyInvoiceTaxTotalsError)):
             _logger.info("%s ValidationError on %s: %s", op, model, error)
             return self._business_failure(
                 422,
@@ -2720,7 +2721,7 @@ class ApiDataHandler(BaseIntentHandler):
             # normal business response instead of re-raising.
             with self._mutation_savepoint():
                 rec = NativeOperationProxy(self.env).create(env_model, safe_vals)
-        except (AccessError, AccessDenied, MissingError, UserError) as e:
+        except (AccessError, AccessDenied, MissingError, UserError, EmptyInvoiceTaxTotalsError) as e:
             return self._mutation_exception_response(model, "create", e)
         except Exception as e:
             if p.get("op") == "relation_quick_create" and getattr(e, "pgcode", None) in {"40001", "40P01", "55P03"}:
@@ -2734,7 +2735,7 @@ class ApiDataHandler(BaseIntentHandler):
                         with self._mutation_savepoint():
                             rec = NativeOperationProxy(self.env).create(env_model, retry_vals)
                         safe_vals = retry_vals
-                    except (AccessError, AccessDenied, MissingError, UserError) as retry_error:
+                    except (AccessError, AccessDenied, MissingError, UserError, EmptyInvoiceTaxTotalsError) as retry_error:
                         return self._mutation_exception_response(model, "create", retry_error)
                     except Exception as retry_error:
                         if p.get("op") == "relation_quick_create" and getattr(retry_error, "pgcode", None) in {"40001", "40P01", "55P03"}:
@@ -2837,7 +2838,7 @@ class ApiDataHandler(BaseIntentHandler):
                     if not version or version == if_match:
                         raise RuntimeError("Versioned write did not produce a new row revision")
                     data["record_version"] = version
-        except (AccessError, AccessDenied, MissingError, UserError) as e:
+        except (AccessError, AccessDenied, MissingError, UserError, EmptyInvoiceTaxTotalsError) as e:
             return self._mutation_exception_response(model, "write", e)
         except Exception as e:
             # Both an active writer and a row changed since the Odoo transaction

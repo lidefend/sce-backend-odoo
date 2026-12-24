@@ -1,3 +1,4 @@
+import { nativeTaxTotalsRequestValue } from '../../app/presentation/nativeTaxTotals';
 import type { FieldDescriptor } from '@sc/schema';
 import { buildX2ManyCommands } from '../../app/x2manyCommands';
 import { fieldType, fromDatetimeInputValue, toDateInputValue } from './fieldUtils';
@@ -84,6 +85,7 @@ export function normalizeContractFieldValue(params: {
   buildOne2manyValue: (name: string, mode: 'write' | 'onchange') => unknown;
 }) {
   const ttype = fieldType(params.descriptor);
+  if (params.descriptor?.semanticType === 'tax_totals') return nativeTaxTotalsRequestValue(params.value);
   if (ttype === 'boolean') return Boolean(params.value);
   if (ttype === 'integer') {
     // An untouched numeric is `null`, not `false`: the payload builder omits it

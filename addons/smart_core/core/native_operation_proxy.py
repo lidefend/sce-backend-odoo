@@ -11,6 +11,7 @@ from typing import Any, Iterable
 from odoo.exceptions import MissingError
 
 from .intent_operation_policy import access_mode_for_operation
+from .native_tax_totals import validate_native_tax_total_inputs
 
 
 SOURCE_KIND = "odoo_native_operation_proxy"
@@ -97,7 +98,9 @@ class NativeOperationProxy:
     ):
         if check_model:
             self.require_model_access(model, "create")
-        return None if dry_run else model.create(dict(values or {}))
+        native_values = dict(values or {})
+        validate_native_tax_total_inputs(model, native_values, creating=True)
+        return None if dry_run else model.create(native_values)
 
     def write(
         self,
@@ -110,8 +113,10 @@ class NativeOperationProxy:
         if check_model:
             self.require_model_access(records, "write")
         self.require_record_access(records, "write")
+        native_values = dict(values or {})
+        validate_native_tax_total_inputs(records, native_values)
         if not dry_run:
-            records.write(dict(values or {}))
+            records.write(native_values)
         return records
 
     def unlink(

@@ -28,7 +28,8 @@ DERIVATION_RULES = (
     {"semantic": 'choice', "widgets": ('account_type_selection',), "reason": 'account_type_selection 只表达选择项，由平台远程选择组件承接，不执行 Odoo 嵌入 widget。'},
     {"semantic": 'activity_collection', "widgets": ('list_activity', 'kanban_activity',), "reason": 'list_activity 表达活动集合，由平台活动集合语义组件承接，不执行 Odoo 嵌入 widget。'},
     {"semantic": 'boolean', "field_types": ('boolean',)},
-    {"semantic": 'readable_value', "widgets": ('account-tax-totals-field', 'payment', 'statinfo',), "reason": '会计只读摘要/统计载体（tax_totals、支付挂件、statinfo）是可读展示，不是可编辑的二进制或数字控件。'},
+    {"semantic": 'tax_totals', "field_types": ('binary',), "widgets": ('account-tax-totals-field',), "reason": '原生会计税额组件消费 Odoo 提供的结构化汇总。'},
+    {"semantic": 'readable_value', "widgets": ('payment', 'statinfo',), "reason": '支付和统计挂件由只读详情展示。'},
     {"semantic": 'relation', "field_types": ('many2one',)},
     {"semantic": 'relation', "widget_suffix": 'many2one'},
     {"semantic": 'relation_collection', "field_types": ('many2many',), "widgets_exclude": ('many2many_tags',)},
@@ -81,6 +82,7 @@ FIELD_SEMANTICS = {
     'status': {'category': 'business', 'appliesTo': 'field', 'fieldTypes': ('selection', 'char', 'many2one')},
     'support_action': {'category': 'auth', 'appliesTo': 'field', 'fieldTypes': ('action',)},
     'tag_collection': {'category': 'relation', 'appliesTo': 'field', 'fieldTypes': ('many2many',)},
+    'tax_totals': {'category': 'business', 'appliesTo': 'field', 'fieldTypes': ('binary',)},
     'text': {'category': 'basic', 'appliesTo': 'field', 'fieldTypes': ('char',)},
     'unsupported_native_widget': {'category': 'behavioral', 'appliesTo': 'field', 'fieldTypes': ('*',)},
 }

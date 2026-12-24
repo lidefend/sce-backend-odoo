@@ -149,6 +149,7 @@
         "secret_confirmation",
         "status",
         "tag_collection",
+        "tax_totals",
         "text",
         "unsupported_native_widget",
         "payment_settlement_detail_collection"

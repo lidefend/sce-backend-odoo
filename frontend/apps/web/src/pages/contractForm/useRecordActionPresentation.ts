@@ -221,6 +221,10 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     // all the way to the draft mutation, so a read-only position cannot borrow
     // the writability of a sibling position of the same field.
     const occurrenceKey = String(payload.occurrenceKey || '').trim();
+    if (payload.nativeTaxTotals && payload.widget === 'account-tax-totals-field') {
+      setTextField(payload.name, payload.nativeTaxTotals, occurrenceKey);
+      return;
+    }
     if (payload.technicalCompanion) {
       setTechnicalCompanionTextField(payload.name, String(payload.value ?? ''));
       return;
