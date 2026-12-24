@@ -1,0 +1,23 @@
+schema_version: 1
+goal:
+  id: COLD-INSTALL-PREFLIGHT-01
+  title: Restore clean construction.standard installation
+  status: active
+  formal_product_layer: P0
+  layer_target: Native draft relation contract assembly during construction.standard installation.
+  module: [smart_core, smart_construction_core]
+  standard_vs_user_specific: platform_standard
+  why_here: Relation contract assembly owns the projection of native draft candidate dependencies.
+  why_not_elsewhere: [The fixture and the release preflight consume the existing native relation contract.]
+  blast_radius:
+    product_behavior: Native widget preflight during initial publication.
+  objective: Restore clean installation of construction.standard with native widget preflight enabled.
+  acceptance:
+    - Identify the failed native Action, model, view, and original contract error.
+    - Preserve widget validation and verify draft relation policy with and without a native general journal.
+    - Verify a fresh acceptance-fixture installation and the four exact-head PR gates.
+  exclusions:
+    - Payment work item changes and J10 assertions.
+    - Changes outside the owning preflight or contract layer.
+  rollback: Revert the scoped fix and restore the preceding release-preflight behavior.
+  run: .agent/runs/COLD-INSTALL-PREFLIGHT-01/run.json
