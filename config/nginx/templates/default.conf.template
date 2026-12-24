@@ -55,6 +55,15 @@ map $sc_proxy_upstream $sc_entry_tenant_strip {
   "~-nginx-1:80$"      0;
 }
 
+# A host TLS terminator may send the original scheme to this internal entry.
+# Preserve only the two protocol literals; never forward an arbitrary client
+# header value or mistake the host-to-container HTTP hop for the browser scheme.
+map $http_x_forwarded_proto $sc_forwarded_proto {
+  default  $scheme;
+  "~^https$" https;
+  "~^http$"  http;
+}
+
 server {
   listen 80;
   server_name _;
@@ -177,7 +186,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     proxy_set_header X-Odoo-DB         "";
@@ -206,7 +215,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     proxy_set_header X-Odoo-DB         "";
@@ -240,7 +249,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     proxy_set_header X-Odoo-DB         "";
@@ -269,7 +278,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     proxy_set_header X-Odoo-DB         "";
@@ -302,7 +311,7 @@ server {
 
     proxy_set_header Host              $http_host;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     proxy_set_header X-Odoo-DB         "";
@@ -333,7 +342,7 @@ server {
 
     proxy_set_header Host              $http_host;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     proxy_set_header X-Odoo-DB         "";
@@ -367,7 +376,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {
@@ -390,7 +399,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {
@@ -413,7 +422,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {
@@ -436,7 +445,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {
@@ -459,7 +468,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {
@@ -482,7 +491,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {
@@ -505,7 +514,7 @@ server {
     proxy_set_header Host              $http_host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {
@@ -529,7 +538,7 @@ server {
 
     proxy_set_header Host              $http_host;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;
     proxy_set_header X-Forwarded-Host  $http_host;
     proxy_set_header X-Forwarded-Port  $server_port;
     if ($sc_path_ns = "") {

@@ -1286,6 +1286,9 @@ DAILY_RUNTIME_ENTRY_DECLARATION ?= config/ops/daily_runtime_entry.v1.json
 DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST ?=
 DAILY_RUNTIME_ENTRY_FLAGS ?= --entry "$(DAILY_RUNTIME_ENTRY_DECLARATION)" $(if $(DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST),--expect-entry-digest "$(DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST)")
 DAILY_RUNTIME_ENTRY_VERIFY_REPORT ?= .runtime/final-acceptance/daily-deployed/entry-verify.json
+DAILY_RUNTIME_ENTRY_HTTPS_REPORT ?= .runtime/final-acceptance/daily-deployed/entry-https-install.json
+DAILY_RUNTIME_ENTRY_HTTPS_MODE ?= verify
+DAILY_ENTRY_HTTPS_CONFIRM ?=
 DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID ?= daily-dev
 DAILY_RUNTIME_NAMESPACE_PROJECTION ?=
 DAILY_RUNTIME_NAMESPACE_PROJECTION_REPORT ?= .runtime/final-acceptance/daily-deployed/platform-namespace-projection.json
@@ -1329,6 +1332,7 @@ verify.daily.runtime.database.duty: guard.prod.forbid verify.daily.runtime.duty.
 .PHONY: verify.daily.runtime.entry
 verify.daily.runtime.entry: guard.prod.forbid
 	@python3 -m py_compile scripts/verify/daily_runtime_entry_guard.py scripts/ops/test_daily_runtime_entry.py
+	@bash -n deploy/daily-entry/install_https.sh scripts/ops/install_daily_entry_https.sh
 	@python3 -m unittest scripts.ops.test_daily_runtime_entry
 	@python3 scripts/verify/daily_runtime_entry_guard.py
 
@@ -1491,6 +1495,7 @@ daily.runtime.namespace.route_entry: guard.prod.forbid verify.daily.runtime.name
 # actually publishes exactly that face.  It is read-only against the host.
 .PHONY: daily.runtime.entry.verify
 daily.runtime.entry.verify: guard.prod.forbid verify.daily.runtime.entry
+ifeq ($(DAILY_RUNTIME_ENTRY_HTTPS_MODE),verify)
 	@python3 -m py_compile scripts/ops/daily_runtime_entry_verify.py
 	@python3 scripts/ops/daily_runtime_entry_verify.py \
 		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
@@ -1498,6 +1503,18 @@ daily.runtime.entry.verify: guard.prod.forbid verify.daily.runtime.entry
 		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
 		--expected-sha "$(DAILY_RUNTIME_EXPECTED_SHA)" \
 		--report "$(DAILY_RUNTIME_ENTRY_VERIFY_REPORT)"
+else ifeq ($(DAILY_RUNTIME_ENTRY_HTTPS_MODE),plan)
+	@DAILY_RUNTIME_SSH_HOST="$(DAILY_RUNTIME_SSH_HOST)" \
+		bash scripts/ops/install_daily_entry_https.sh plan
+else ifeq ($(DAILY_RUNTIME_ENTRY_HTTPS_MODE),install)
+	@mkdir -p "$(dir $(DAILY_RUNTIME_ENTRY_HTTPS_REPORT))"
+	@DAILY_RUNTIME_SSH_HOST="$(DAILY_RUNTIME_SSH_HOST)" \
+		DAILY_ENTRY_HTTPS_CONFIRM="$(DAILY_ENTRY_HTTPS_CONFIRM)" \
+		bash scripts/ops/install_daily_entry_https.sh apply | \
+		tee "$(DAILY_RUNTIME_ENTRY_HTTPS_REPORT)"
+else
+	@echo "invalid DAILY_RUNTIME_ENTRY_HTTPS_MODE=$(DAILY_RUNTIME_ENTRY_HTTPS_MODE); expected verify, plan or install" >&2; exit 2
+endif
 
 daily.runtime.database.duty.plan: guard.prod.forbid verify.daily.runtime.database.duty
 	@python3 scripts/ops/daily_runtime_database_duty.py \

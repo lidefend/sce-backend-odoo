@@ -373,6 +373,39 @@ def validate_entry(entry, declaration):
         if str(public.get("bind_host") or "") != "0.0.0.0":
             failures.append("the single public entry must bind 0.0.0.0")
 
+    https = entry.get("https_entry") or {}
+    public_url_match = re.fullmatch(
+        r"http://([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{1,5})",
+        str(public.get("url") or ""),
+    )
+    public_host = public_url_match.group(1) if public_url_match else ""
+    if not public_url_match:
+        failures.append("entry.public_entry.url must declare the direct HTTP IP entry")
+    elif int(public_url_match.group(2)) != public.get("port"):
+        failures.append("entry.public_entry.url port must equal public_entry.port")
+    if str(https.get("canonical_url") or "") != (
+        "https://%s" % public_host if public_host else ""
+    ):
+        failures.append("entry.https_entry.canonical_url must be the HTTPS form of public_entry host")
+    if str(https.get("host") or "") != public_host:
+        failures.append("entry.https_entry.host must equal the public entry host")
+    if https.get("port") != 443:
+        failures.append("entry.https_entry.port must be 443")
+    expected_upstream = "http://127.0.0.1:%s" % public.get("port")
+    if str(https.get("upstream") or "") != expected_upstream:
+        failures.append("entry.https_entry.upstream must target the serving face on loopback")
+    certificate = https.get("certificate") or {}
+    expected_certificate_name = (
+        "daily-entry-%s" % public_host.replace(".", "-") if public_host else ""
+    )
+    if str(certificate.get("name") or "") != expected_certificate_name:
+        failures.append("entry.https_entry.certificate.name must identify the public IP certificate")
+    if str(certificate.get("profile") or "") != "shortlived":
+        failures.append("entry.https_entry.certificate.profile must be shortlived for an IP certificate")
+    webroot = str(certificate.get("webroot") or "")
+    if not webroot.startswith("/") or webroot.endswith("/"):
+        failures.append("entry.https_entry.certificate.webroot must be one absolute directory")
+
     # A bind host is deployment authority, not a stack default.  Resolve it from
     # the reviewed duty declaration here so an omitted routing field can never
     # become an unnoticed 0.0.0.0 publication in the rendered compose file.

@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5522`
+- Scanned files: `5523`
 - Files requiring split plan: `104`
 - Files above warning threshold: `189`
 
@@ -26,7 +26,7 @@ Generated from repository source files. This report is informational during the 
 | 4892 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4378 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
-| 4272 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
+| 4305 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4082 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3972 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
@@ -329,7 +329,7 @@ Generated from repository source files. This report is informational during the 
 | 4892 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4643 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4378 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
-| 4272 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
+| 4305 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4082 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3972 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |

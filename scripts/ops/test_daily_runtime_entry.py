@@ -40,6 +40,24 @@ class DailyRuntimeEntryTest(unittest.TestCase):
         entry_doc["public_entry"]["port"] = 18082
         self.assertTrue(entry.validate_entry(entry_doc, declaration))
 
+    def test_https_entry_must_use_the_public_ip_certificate(self):
+        entry_doc, declaration = shipped()
+        entry_doc["https_entry"]["canonical_url"] = "http://1.95.85.92"
+        failures = entry.validate_entry(entry_doc, declaration)
+        self.assertTrue(any("https_entry.canonical_url" in item for item in failures), failures)
+
+    def test_https_entry_must_proxy_to_the_declared_serving_port_on_loopback(self):
+        entry_doc, declaration = shipped()
+        entry_doc["https_entry"]["upstream"] = "http://1.95.85.92:18081"
+        failures = entry.validate_entry(entry_doc, declaration)
+        self.assertTrue(any("https_entry.upstream" in item for item in failures), failures)
+
+    def test_https_entry_must_use_the_short_lived_profile_for_an_ip(self):
+        entry_doc, declaration = shipped()
+        entry_doc["https_entry"]["certificate"]["profile"] = "default"
+        failures = entry.validate_entry(entry_doc, declaration)
+        self.assertTrue(any("certificate.profile" in item for item in failures), failures)
+
     def test_a_second_public_face_is_refused(self):
         entry_doc, declaration = shipped()
         entry_doc["exposure"][1]["public"] = True
@@ -268,6 +286,16 @@ class DailyRuntimeEntryTest(unittest.TestCase):
             "proxy_cookie_path / $sc_entry_cookie_path;\n"
         )
         self.assertFalse(verifier.rendered_cookie_scope_once(conf))
+
+    def test_host_tls_protocol_is_preserved_across_the_internal_http_hop(self):
+        template = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn("map $http_x_forwarded_proto $sc_forwarded_proto {", template)
+        self.assertIn('"~^https$" https;', template)
+        self.assertIn(
+            "proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;",
+            template,
+        )
+        self.assertNotIn("proxy_set_header X-Forwarded-Proto $scheme;", template)
 
     def test_mutating_a_route_database_does_not_change_the_declaration_digest(self):
         entry_doc, _ = shipped()
