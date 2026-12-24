@@ -535,21 +535,19 @@ class TestScenarioDirectInitialization(
                 self.assertFalse(root[model].with_user(selected).check_access_rights("read", False))
                 self.assertTrue(root[model].with_user(unchanged).check_access_rights("read", False))
             buyer_role = roles.with_user(actor).create({
-                "name": "Purchase order reader", "code": "purchase_order_reader_proof",
-                "company_id": company.id,
+                "name": "Purchase order reader", "company_id": company.id,
+                "draft_company_scope_mode": "role_company",
+                "draft_operation_strategy_scope": "direct",
+                "initial_capability_group_ids": [(6, 0, root.ref(
+                    "smart_construction_core.group_sc_cap_purchase_read",
+                ).ids)],
+                "initial_user_ids": [(6, 0, selected.ids)],
             })
-            buyer_version = root["sc.business.role.version"].with_user(actor).create({
-                "role_id": buyer_role.id,
-                "capability_group_line_ids": [(0, 0, {
-                    "group_xmlid": "smart_construction_core.group_sc_cap_purchase_read",
-                })],
-            })
-            buyer_version.action_publish()
-            purchase_assignment = root["sc.user.role.assignment"].with_user(actor).create({
-                "role_id": buyer_role.id, "user_id": selected.id,
-            })
-            purchase_assignment.action_activate()
-            self.assertEqual(purchase_assignment.state, "active")
+            self.assertTrue(buyer_role.code.startswith("role_"))
+            self.assertEqual(buyer_role.current_version_id.company_scope_mode, "role_company")
+            self.assertEqual(buyer_role.current_version_id.operation_strategy_scope, "direct")
+            self.assertEqual(buyer_role.assignment_ids.user_id, selected)
+            self.assertEqual(buyer_role.assignment_ids.state, "active")
             Orders = root["purchase.order"]
             order = Orders.create({
                 "partner_id": company.partner_id.id, "company_id": company.id,

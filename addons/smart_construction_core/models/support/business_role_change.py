@@ -47,6 +47,10 @@ class BusinessRoleChange(models.Model):
     failed_count = fields.Integer('失败数', readonly=True, copy=False)
     batch_limit = fields.Integer('每批上限', compute='_compute_batch_limit')
     impact_text = fields.Text('有效权限变化预览', readonly=True, copy=False)
+    approval_progress_text = fields.Char('审批进度', compute='_compute_approval_progress_text')
+    next_step_text = fields.Char('操作提示', compute='_compute_next_step_text')
+
+
     result_text = fields.Text('执行及回读结果', readonly=True, copy=False)
     preview_snapshot = fields.Json('受控预览依据', readonly=True, copy=False, groups='base.group_system')
     submission_key = fields.Char(readonly=True, copy=False, index=True, groups='base.group_system')
@@ -64,6 +68,40 @@ class BusinessRoleChange(models.Model):
     queue_state = fields.Selection([('none', '未提交后台'), ('queued', '等待办理'), ('dispatched', '已办理或进入审批'),
                                     ('failed', '办理失败'), ('cancelled', '已取消')],
                                    string='后台办理状态', default='none', required=True, readonly=True, copy=False)
+
+    @api.depends('state', 'role_id', 'assignment_ids', 'publication_scope', 'publication_version_id')
+    def _compute_next_step_text(self):
+        for change in self:
+            text = False
+            if change.state == 'draft':
+                if not change.role_id:
+                    text = _('请先选择角色。编辑业务权限请进入企业业务角色。')
+                elif not change.assignment_ids and (
+                    not change.publication_version_id or change.publication_scope == 'selected'
+                ):
+                    text = _('请选择人员，再预览权限变化。')
+                else:
+                    text = _('预览权限变化后，再确认生效范围。')
+            change.next_step_text = text
+
+    def action_open_role(self):
+        self.ensure_one()
+        self.role_id._check_management()
+        return self.role_id._workflow_action()
+
+    @api.depends('validation_status', 'review_ids', 'queue_state')
+    def _compute_approval_progress_text(self):
+        labels = {
+            'waiting': _('等待审批'),
+            'pending': _('审批进行中'),
+            'validated': _('审批已通过'),
+            'rejected': _('审批已驳回'),
+        }
+        for change in self:
+            change.approval_progress_text = (
+                _('已提交，等待后台处理') if change.queue_state == 'queued'
+                else labels.get(change.validation_status, False) if change.review_ids else False
+            )
 
     def _compute_batch_limit(self):
         for batch in self:

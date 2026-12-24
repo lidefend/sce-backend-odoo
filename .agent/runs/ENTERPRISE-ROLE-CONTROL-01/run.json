@@ -13,7 +13,9 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "addons/smart_construction_core/security/ir.model.access.csv",
-    "addons/smart_construction_core/services/product_default_roles.py"
+    "addons/smart_construction_core/services/product_default_roles.py",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/services/scenario_surface_projection.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -48,11 +50,13 @@
         "addons/smart_construction_core/tests/test_business_role.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/security/ir.model.access.csv",
-        "addons/smart_construction_core/services/product_default_roles.py"
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/services/scenario_surface_projection.py"
       ]
     }
   },
-  "next_exact_step": "复核采购查看的存量升级与同公司、跨公司、写入边界，再推进 #1358 新建角色体验与 #1359 菜单收敛。",
+  "next_exact_step": "在隔离企业复核一次保存和审批前后真实业务办理，确认上下文入口与产品导航，再对精确候选执行产品事实验证。",
   "id": "ENTERPRISE-ROLE-CONTROL-01",
   "branch": "fix/1360-enterprise-role-control",
   "goal": ".agent/goals/ENTERPRISE-ROLE-CONTROL-01.yaml",
@@ -66,12 +70,12 @@
     }
   },
   "native_reuse": {
-    "candidate_digest": "d6fdd8b7363664ebff891ebbfb3e9962dcaf3f74d4c998991c32b609fda97c5d",
+    "candidate_digest": "0bdde5b87ad6e82e2d4a1480ffc69ff150d29dec343f830da654f69fc73a8dfd",
     "decision": "reuse native groups, the existing role snapshot and tier validation",
     "upstream": "Odoo res.groups implied_ids, native ACL and company rules; existing tier.validation, source reconciliation and reviewed authorization batches.",
     "gap": "A native default-role template also acted as an immutable privilege source; the role detail could apply migration before displaying a preview. Purchase readers were missing the order and order-line native read ACLs.",
-    "extension": "Keep historical versions and defaults unchanged. The next tenant-authored version uses native selectable groups and an internal user baseline. Extend the existing approval record to preview the draft and apply it within the approved transaction. Complete purchase viewing with two product-owned native ACL rows. Existing snapshots accept only those exact additive read rows, leaving the group graph, other ACL drift checks and company isolation in place.",
-    "verification": "The sole installed-fact ORM case verified. Isolated real user logins verified selected removal, overlap baseline, future-only approval and persisted project changes after approval for all users. The installed-fact case covers actual order and line reads, cross-company refusal and denial of all mutations."
+    "extension": "Keep historical versions and defaults unchanged. The next tenant-authored version uses native selectable groups and an internal user baseline. Extend the existing approval record to preview the draft and apply it within the approved transaction. Complete purchase viewing with two product-owned native ACL rows. Existing snapshots accept only those exact additive read rows, leaving the group graph, other ACL drift checks and company isolation in place. Initialize permissions and data scope from the existing native create form and route selected people through the same grant and approval pipeline used by the existing assignment wizard. Keep technical routes available but omit them from the product scenario navigation.",
+    "verification": "The sole installed-fact ORM case verified. Isolated real user logins verified selected removal, overlap baseline, future-only approval and persisted project changes after approval for all users. The installed-fact case covers actual order and line reads, cross-company refusal and denial of all mutations. Verify single-save role creation and authorization, closed approval boundaries, and contextual role routes without visible standalone menus."
   },
   "verification_observations": {
     "installed_facts": {

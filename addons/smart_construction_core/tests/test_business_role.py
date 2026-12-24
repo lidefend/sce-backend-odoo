@@ -1993,6 +1993,33 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(batch.review_ids.ids, review_ids)
             self.assertEqual(self.env['sc.business.role.change'].search_count([('role_id', '=', role.id)]), 1)
 
+    def test_single_save_creates_role_and_requests_initial_user_approval(self):
+        person = self._subject('single_save_initial_user')
+        policy, reviewer = self._approval_policy()
+        policy.sequence = 1
+        created = self.Roles.create({
+            'name': 'Single-save purchasing role',
+            'company_id': self.company.id,
+            'draft_company_scope_mode': 'role_company',
+            'draft_operation_strategy_scope': 'joint',
+            'initial_capability_group_ids': [(6, 0, self.env.ref(
+                'smart_construction_core.group_sc_cap_purchase_read',
+            ).ids)],
+            'initial_user_ids': [(6, 0, person.ids)],
+        })
+        self.assertTrue(created.code.startswith('role_'))
+        self.assertEqual(created.current_version_id.company_scope_mode, 'role_company')
+        self.assertEqual(created.current_version_id.operation_strategy_scope, 'joint')
+        self.assertEqual(created.assignment_ids.user_id, person)
+        self.assertEqual(created.assignment_ids.state, 'draft')
+        self.assertFalse(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
+        action = created.action_open_role_changes()
+        batch = self.env[action['res_model']].browse(action['res_id'])
+        self.assertIn(batch.validation_status, ('waiting', 'pending'))
+        batch.with_user(reviewer).validate_tier()
+        self.assertEqual(created.assignment_ids.state, 'active')
+        self.assertTrue(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
+
     def test_new_role_rights_can_apply_only_to_future_users_after_approval(self):
         role = self._role()
         previous = self._version(role)
