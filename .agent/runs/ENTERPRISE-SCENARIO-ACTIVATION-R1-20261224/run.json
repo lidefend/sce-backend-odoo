@@ -8,6 +8,7 @@
     ".agent/goals/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224.yaml",
     ".agent/runs/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224/run.json",
     "AGENTS.md",
+    "addons/smart_construction_acceptance_fixture/tests/test_business_scene_lifecycle.py",
     "addons/smart_construction_scene/handlers/scenario_activation.py",
     "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
     "addons/smart_construction_scene/services/business_scene_enablement.py",
@@ -78,6 +79,7 @@
         "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
         "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
         "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+        "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
         "frontend/apps/web/src/composables/useScenarioActivation.ts",
         "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
         "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs"
@@ -94,7 +96,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Review and commit the fact-layer rule and contract-driven navigation gate, then run isolated clean-environment browser acceptance from the committed exact candidate; do not add another source for the same fact.",
+  "next_exact_step": "Commit R2-01 through R2-04 after the exact-HEAD affected targets pass, then run isolated clean-environment browser acceptance and obtain independent review; do not merge before both complete.",
   "status": "active",
   "goal": ".agent/goals/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224.yaml",
   "record": "docs/ops/iterations/enterprise_scenario_activation_r1_20261224.md"

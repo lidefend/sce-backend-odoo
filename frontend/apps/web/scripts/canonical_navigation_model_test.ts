@@ -350,4 +350,64 @@ for (const scene of publishedSurface.scenarios) {
 }
 assert.equal(crossCenterBindings, 11);
 
+const laborScene = publishedSurface.scenarios.find(scene => scene.key === 'resource.labor');
+assert.ok(laborScene, 'published cross-center labor scenario must exist');
+const laborBindings = [...new Map(
+  laborScene.bindings.map(binding => [binding.center_key, binding]),
+).values()];
+const projectBinding = laborBindings.find(binding => binding.center_key === 'construction.center.project');
+const supplyChainBinding = laborBindings.find(binding => binding.center_key === 'construction.center.supply_chain');
+assert.ok(projectBinding);
+assert.ok(supplyChainBinding);
+const authorizedProjectOperation = {
+  ...leaf,
+  source: { key: leaf.key, meta: { menu_xmlid: projectBinding.menu_key } },
+};
+const projectScenarioGroup = {
+  ...workbench,
+  key: `group:scenario.${projectBinding.center_key}.${laborScene.key}`,
+  label: laborScene.name,
+  children: [authorizedProjectOperation],
+};
+const projectCenter = {
+  ...workbench,
+  key: `group:${projectBinding.center_key}`,
+  label: projectBinding.center_name,
+  children: [projectScenarioGroup],
+};
+const supplyChainCatalog = [{
+  center: {
+    key: supplyChainBinding.center_key,
+    name: supplyChainBinding.center_name,
+    sequence: 1,
+  },
+  scenarios: [{
+    row: { scene_key: laborScene.key, name: laborScene.name, scenario_sequence: laborScene.sequence },
+    placement: {
+      released_menu_count: 1,
+      menus: [{
+        ...projectMenu,
+        menu_xmlid: supplyChainBinding.menu_key,
+      }],
+    },
+  }],
+}];
+const centerScopedResult = addEnterpriseScenesToBusinessSidebar(
+  [{ ...businessRoot, children: [projectCenter] }, configurationRoot],
+  supplyChainCatalog,
+);
+const supplyChainCenter = centerScopedResult[0].children.find(
+  node => node.key === `group:${supplyChainBinding.center_key}`,
+);
+assert.ok(
+  supplyChainCenter,
+  'a scene authorized in another center must not suppress this center',
+);
+const missingLabor = supplyChainCenter.children.find(
+  node => node.key === `group:scenario.${supplyChainBinding.center_key}.${laborScene.key}`,
+);
+assert.ok(missingLabor);
+assert.equal(missingLabor.state, 'disabled');
+assert.equal(missingLabor.source.meta?.badge_label, '待授权');
+
 console.log('[canonical_navigation_model_test] PASS canonical routes and presentation-only enterprise scenes');

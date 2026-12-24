@@ -57,14 +57,13 @@ def company_delivery_selection(env, company_id, surface, index):
     keys.update(
         menu_key(placement["scenario_key"], menu)
         for menu, location in index.items()
-        if not location.get("direct_platform_exempt")
         for placement in _scenario_locations(location)
     )
     choices = read_tenant_enablements(env, company_id, keys) if company_id else {}
     scoped_index = {}
     for menu, location in index.items():
         placements = _scenario_locations(location)
-        if placements and not location.get("direct_platform_exempt"):
+        if placements:
             scoped_index[menu] = {**location, "scenario_locations": [
                 {
                     **placement,
@@ -145,8 +144,6 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
         placements = {}
         for menu in menus:
             location = index[menu]
-            if location.get("direct_platform_exempt"):
-                continue
             placement = next(
                 item
                 for item in _scenario_locations(location)
@@ -181,7 +178,15 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             bucket["_released_menu_count"] += 1
             menu_enabled = choices.get(menu_key(key, menu), True)
             center_enabled = choices.get(center_key(placement_center_key), True)
-            effective_enabled = bool(is_enabled and center_enabled and menu_enabled)
+            effective_enabled = scenario_placement_enabled(
+                location,
+                {
+                    **placement,
+                    "company_center_enabled": center_enabled,
+                    "company_menu_enabled": menu_enabled,
+                },
+                {key: bool(selected)},
+            )
             if company_selection is None:
                 effective_enabled = bool(selected)
             if effective_enabled:
@@ -238,16 +243,16 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             effective_menu_count = bucket.pop("_effective_menu_count")
             if not released:
                 placement_status = "产品未发布，当前不可生效"
-            elif not selected:
-                placement_status = "所属业务场景已停用"
-            elif not choices.get(center_key(bucket["center_key"]), True) and company_selection is not None:
-                placement_status = "所属业务中心已停用"
             elif effective_menu_count == len(bucket["menus"]) and effective_menu_count:
                 placement_status = "本中心已生效"
             elif effective_menu_count:
                 placement_status = (
                     f"本中心 {effective_menu_count}/{len(bucket['menus'])} 个菜单生效"
                 )
+            elif not selected:
+                placement_status = "所属业务场景已停用"
+            elif not choices.get(center_key(bucket["center_key"]), True) and company_selection is not None:
+                placement_status = "所属业务中心已停用"
             elif bucket["menus"] and all(
                 not menu["configured_enabled"]
                 for menu in bucket["menus"]
@@ -405,12 +410,31 @@ def enabled_scenario_locations(location, enabled):
     rows = [
         candidate
         for candidate in _scenario_locations(location)
-        if candidate.get("scenario_active", True)
-        and candidate.get("company_center_enabled", True)
-        and candidate.get("company_menu_enabled", True)
-        and enabled.get(candidate.get("scenario_key")) is True
+        if scenario_placement_enabled(location, candidate, enabled)
     ]
     return sorted(rows, key=_location_sort_key)
+
+
+def scenario_placement_enabled(
+    location,
+    placement,
+    enabled,
+    *,
+    route_exemption=False,
+):
+    """Resolve one placement under enterprise scope and optional direct-route exemption."""
+    if not isinstance(location, dict) or not isinstance(placement, dict):
+        return False
+    if not placement.get("scenario_active", True):
+        return False
+    if not placement.get("company_center_enabled", True):
+        return False
+    if not placement.get("company_menu_enabled", True):
+        return False
+    if route_exemption and location.get("direct_platform_exempt"):
+        return True
+    scenario_key = str(placement.get("scenario_key") or "").strip()
+    return bool(scenario_key and enabled.get(scenario_key) is True)
 
 
 def effective_business_scene_keys(surface, index, enabled):
@@ -429,11 +453,21 @@ def effective_business_scene_keys(surface, index, enabled):
 def location_business_enabled(location, enabled):
     if not location or location["location"] == "missing":
         return False
-    if location.get("direct_platform_exempt"):
-        return True
     scenario_locations = _scenario_locations(location)
     if scenario_locations:
+        if location.get("direct_platform_exempt"):
+            return any(
+                scenario_placement_enabled(
+                    location,
+                    candidate,
+                    enabled,
+                    route_exemption=True,
+                )
+                for candidate in scenario_locations
+            )
         return bool(enabled_scenario_locations(location, enabled))
+    if location.get("direct_platform_exempt"):
+        return True
     return location["location"] in ("exempt", "horizontal", "platform")
 
 
@@ -448,14 +482,13 @@ def scenario_center_enablement(surface_index, enabled):
     for location in (surface_index or {}).values():
         for candidate in _scenario_locations(location):
             center_key = str(candidate.get("center_key") or "").strip()
-            scenario_key = str(candidate.get("scenario_key") or "").strip()
-            if not center_key or not scenario_key:
+            if center_key:
+                states.setdefault(center_key, False)
+        for candidate in enabled_scenario_locations(location, enabled):
+            center_key = str(candidate.get("center_key") or "").strip()
+            if not center_key:
                 continue
-            states[center_key] = bool(states.get(center_key)) or bool(
-                candidate.get("scenario_active", True)
-                and candidate.get("company_center_enabled", True)
-                and enabled.get(scenario_key) is True
-            )
+            states[center_key] = True
     return states
 
 
@@ -478,18 +511,30 @@ def scenario_composition_selection(surface_index, enabled, *, company_id=0, menu
         if menu_id <= 0:
             continue
         enabled_locations = enabled_scenario_locations(location, enabled)
+        scoped_locations = [
+            candidate
+            for candidate in candidates
+            if scenario_placement_enabled(
+                location,
+                candidate,
+                enabled,
+                route_exemption=True,
+            )
+        ]
         if enabled_locations:
             selected = dict(enabled_locations[0])
-        elif location.get("direct_platform_exempt"):
-            selected = dict(candidates[0]) if candidates else {
-                "location": "exempt",
-                "scenario_active": False,
-            }
+        elif location.get("direct_platform_exempt") and scoped_locations:
+            selected = dict(scoped_locations[0])
+        elif location.get("direct_platform_exempt") and not candidates:
+            selected = {"location": "exempt", "scenario_active": False}
         elif candidates:
             selected = {}
         else:
             continue
-        if not enabled_locations and location.get("direct_platform_exempt"):
+        if (
+            location.get("direct_platform_exempt")
+            and selected.get("location") in ("scenario", "exempt")
+        ):
             selected["direct_exempt"] = True
             selected["direct_platform_kind"] = str(
                 location.get("direct_platform_kind") or ""

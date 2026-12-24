@@ -68,3 +68,61 @@ target.
   `.runtime/test-baseline/1798114780660281970/receipt.json`.
 - `make verify.frontend.workspace_scenario_lifecycle.unit`: PASS. Receipt:
   `.runtime/agent-runs/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224/frontend_lifecycle.json`.
+
+## Independent R2 review
+
+The independent review of PR #1365 at `3c8fb332b` identified four remaining
+defects:
+
+- Workbench `workbench_direct` exemptions were skipped before catalog placement
+  construction, so three published workbench scenes disappeared from the tree
+  and counts.
+- Catalog, route, center and workspace consumers did not consistently apply
+  the same effective-placement decision.
+- Sidebar authorization was global by scene key instead of scoped by center.
+- Two test fixtures still referenced the retired `tenant_enabled` field or
+  restored workbench scenes by their old owner center.
+
+### R2 correction
+
+- One existing `scenario_placement_enabled` decision now owns placement scope
+  for catalog, center, navigation, workspace and diagnosis consumers.
+- Direct route exemption only affects the existing route-authority boundary;
+  it no longer removes a menu from the catalog or bypasses company center/menu
+  scope.
+- The formal workbench declarations now remain in the published tree and
+  contribute to the workbench center while preserving all six
+  `sc_scenario_exempt` installation facts.
+- Sidebar authorization is indexed by `center_key + scene_key`, so an entry
+  authorized in one center cannot suppress the missing-entry state in another.
+- Regression fixtures now model formal direct declarations instead of marking
+  all bound scenario menus as non-exempt.
+- Acceptance assertions use `configured_enabled` and `effective_enabled`, and
+  restore scenes by published placement instead of the historical owner
+  center.
+- `AGENTS.md` now prohibits free-form `local.test.test` module/tag execution by
+  Codex; daily validation must use `make ci.local.iteration` or a registered
+  `verify.*` target with an explicit assertion-to-selector mapping.
+
+### R2 evidence
+
+- `python3 addons/smart_construction_scene/tests/test_tenant_scene_activation.py`:
+  115 tests PASS.
+- `make verify.frontend.navigation_shell.unit`: PASS, including the
+  `resource.labor` authorization in project center and missing prompt in supply
+  chain center case.
+- `make verify.frontend.typecheck.strict`: PASS.
+- `make verify.daily_dev.acceptance_fixture.unit`: 40 tests PASS.
+- `make ci.local.iteration`: PASS for the exact affected plan, 10 required
+  targets, receipt
+  `.runtime/frontend-dev-validation/executions/20261224T140930Z-2641559-38856883/receipt.json`.
+- `make verify.product.fact_closure.orm`: required test 1/1 PASS. Receipt:
+  `.runtime/test-baseline/1798121413518874035/receipt.json`.
+- The changed `business_scene_enablement.py` is an existing assembled-contract
+  input. Per PIT-009, the existing cache version was advanced from `v323` to
+  `v324` and its input digest re-pinned; `make
+  verify.unified_page_contract.v2.assembler` passes.
+- The changed Odoo journey test was syntax-checked but could not reach its
+  R2-04 section: D-01's native-handling projection fails earlier on the
+  unchanged `NATIVE_HANDLING_BUTTON_REQUIRES_ACTION` path. No rerun through a
+  broad test tag is allowed or counted as evidence.
