@@ -530,11 +530,8 @@ class BusinessRole(models.Model):
         self._check_management()
         batches = self.env['sc.business.role.change'].search([
             ('role_id', '=', self.id),
-            ('operation', '=', 'grant'),
             ('state', 'in', ['draft', 'preview', 'failed']),
         ])
-        if not batches:
-            return self.action_open_role_assignments()
         return self.env['sc.user.role.assignment']._role_change_action(
             batches, single=len(batches) == 1,
         )
@@ -1517,13 +1514,6 @@ class UserRoleAssignment(models.Model):
                     continue
                 if existing and existing._sc_has_pending_grant():
                     continue
-                if (
-                    existing.state == "revoked"
-                    and existing.version_id != role.current_version_id
-                ):
-                    raise ValidationError(
-                        _("已撤销的角色版本已经变化，请通过企业角色分配重新办理。")
-                    )
                 assignment = existing or self.create({
                     "role_id": role.id,
                     "user_id": user.id,
@@ -1553,6 +1543,7 @@ class UserRoleAssignment(models.Model):
             ("assignment_ids", "in", [self.id]),
             ("operation", "=", "grant"),
             ("state", "=", "preview"),
+            ("target_version_id", "=", self.role_id.current_version_id.id),
         ])
         return any(
             change.queue_state == "queued"
@@ -1656,18 +1647,20 @@ class UserRoleAssignment(models.Model):
             raise UserError(_('授权历史必须保留审计记录。'))
         return super().unlink()
 
-    def _source(self):
+    def _source(self, version=None):
         self.ensure_one()
-        return 'business_role_assignment:%s:version:%s' % (self.id, self.version_id.id)
+        version = self.version_id if version is None else version
+        return 'business_role_assignment:%s:version:%s' % (self.id, version.id)
 
-    def _check_target(self):
+    def _check_target(self, version=None):
         self.ensure_one()
+        version = self.version_id if version is None else version
         self.user_id._sc_check_runtime_user_management_targets()
         if self.role_id.state != 'enabled':
             raise UserError(_('停用角色不能授权。'))
-        if self.version_id.role_id != self.role_id or self.version_id.state != 'published':
+        if version.role_id != self.role_id or version.state != 'published':
             raise UserError(_('角色授权版本无效或尚未发布。'))
-        self.version_id._sc_enterprise_assignment_groups()
+        version._sc_enterprise_assignment_groups()
         if self.company_id.id not in self.user_id._sc_authorized_company_ids():
             raise AccessError(_('用户没有该公司的平台许可及原生成员授权。'))
 
@@ -1736,10 +1729,15 @@ class UserRoleAssignment(models.Model):
             return True
         if len(pending) > AUTHORITY_BATCH_LIMIT:
             return pending._prepare_change_batches(operation)
-        existing = self.env['sc.business.role.change'].search([
+        domain = [
             ('role_id', '=', self.role_id.id), ('operation', '=', operation),
             ('state', '=', 'preview'), ('preview_by', '=', self.env.uid),
-        ]).filtered(lambda batch: set(batch.assignment_ids.ids) == set(pending.ids))[:1]
+        ]
+        if operation == 'grant':
+            domain.append(('target_version_id', '=', self.role_id.current_version_id.id))
+        existing = self.env['sc.business.role.change'].search(domain).filtered(
+            lambda batch: batch.validation_status != 'rejected' and set(batch.assignment_ids.ids) == set(pending.ids)
+        )[:1]
         if existing:
             return self._role_change_action(existing, single=True)
         batch = self.env['sc.business.role.change'].create({
@@ -1768,11 +1766,12 @@ class UserRoleAssignment(models.Model):
             for assignment in self:
                 if assignment.state == 'active':
                     continue
-                assignment._check_target()
-                assignment.user_id._sc_replace_group_authority_source(assignment._source(), assignment.version_id._grant_roots())
+                version = assignment.role_id.current_version_id
+                assignment._check_target(version)
+                assignment.user_id._sc_replace_group_authority_source(assignment._source(version), version._grant_roots())
                 assignment.user_id._sc_explicit_group_roots()
-                super(UserRoleAssignment, assignment).write({'state': 'active'})
-                assignment.role_id._event('activate', assignment.version_id, assignment)
+                super(UserRoleAssignment, assignment).write({'version_id': version.id, 'state': 'active'})
+                assignment.role_id._event('activate', version, assignment)
         self.env.registry.clear_cache()
         return True
 

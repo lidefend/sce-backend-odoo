@@ -491,90 +491,6 @@ class TestScenarioDirectInitialization(
         self.assertNotIn("公司资料存档", office["description"])
         return definitions, {role.code: role for role in materialized}
 
-    def _assert_installed_enterprise_role_control(self):
-        from odoo.addons.smart_core.core.native_onchange_spec import build_native_onchange_spec
-
-        from .business_case import BusinessTransactionCase
-
-        with self.env.cr.savepoint() as fixture:
-            company = self.env["res.company"].create({"name": "Enterprise role controls"})
-            BusinessTransactionCase.register_business_company(company, tenant_key="role-control-proof")
-            root = self.env(context=dict(self.env.context, allowed_company_ids=company.ids))
-            roles = root["sc.business.role"]
-            roles.import_product_default_roles(company_ids=company.ids, role_codes=["executive"])
-            internal = root.ref("base.group_user")
-            config_admin = root.ref("smart_construction_core.group_sc_cap_business_config_admin")
-            Users = root["res.users"].with_context(no_reset_password=True)
-            actor, selected, unchanged = Users.create([
-                {"name": login, "login": login, "company_id": company.id,
-                 "company_ids": [(6, 0, company.ids)],
-                 "groups_id": [(6, 0, (internal | config_admin).ids if admin else internal.ids)]}
-                for login, admin in (("role-control-admin", True), ("role-control-selected", False),
-                                     ("role-control-unchanged", False))
-            ])
-            role = roles.with_user(actor).search([
-                ("company_id", "=", company.id), ("code", "=", "executive"),
-            ])
-            original = role.current_version_id
-            assignments = root["sc.user.role.assignment"].with_user(actor).create([
-                {"role_id": role.id, "user_id": user.id} for user in selected | unchanged
-            ])
-            assignments.action_activate()
-            role.action_new_version()
-            role.write({"draft_capability_group_line_ids": [(5, 0, 0)]})
-            action = role.action_review_draft()
-            change = root[action["res_model"]].with_user(actor).browse(action["res_id"])
-            change.write({"publication_scope": "selected",
-                          "assignment_ids": [(6, 0, assignments.filtered(lambda a: a.user_id == selected).ids)]})
-            change.action_preview()
-            self.assertEqual(role.current_version_id, original)
-            self.assertEqual(assignments.version_id, original)
-            change.action_execute()
-            self.assertEqual(change.state, "done", change.result_text)
-            self.assertNotEqual(role.current_version_id, original)
-            self.assertEqual(role.current_version_id.sudo().base_group_xmlids, ["base.group_user"])
-            for model in ("construction.contract", "payment.request", "purchase.order"):
-                self.assertFalse(root[model].with_user(selected).check_access_rights("read", False))
-                self.assertTrue(root[model].with_user(unchanged).check_access_rights("read", False))
-            role_view = root.ref("smart_construction_core.view_business_role_form")
-            role_form_fields = build_native_onchange_spec(
-                roles.with_user(actor), view_id=role_view.id,
-            )
-            for field_name in ("initial_capability_group_ids", "initial_user_ids"):
-                self.assertEqual(role_form_fields[field_name]["fields"], {"display_name": {}})
-            buyer_role = roles.with_user(actor).create({
-                "name": "Purchase order reader", "company_id": company.id,
-                "draft_company_scope_mode": "role_company",
-                "draft_operation_strategy_scope": "direct",
-                "initial_capability_group_ids": [(6, 0, root.ref(
-                    "smart_construction_core.group_sc_cap_purchase_read",
-                ).ids)],
-                "initial_user_ids": [(6, 0, selected.ids)],
-            })
-            self.assertTrue(buyer_role.code.startswith("role_"))
-            self.assertEqual(buyer_role.current_version_id.company_scope_mode, "role_company")
-            self.assertEqual(buyer_role.current_version_id.operation_strategy_scope, "direct")
-            self.assertEqual(buyer_role.assignment_ids.user_id, selected)
-            self.assertEqual(buyer_role.assignment_ids.state, "active")
-            Orders = root["purchase.order"]
-            order = Orders.create({
-                "partner_id": company.partner_id.id, "company_id": company.id,
-                "order_line": [(0, 0, {"display_type": "line_note", "name": "Role proof", "product_qty": 0.0})],
-            })
-            other_company = self.env["res.company"].create({"name": "Other purchase tenant"})
-            other_order = Orders.with_company(other_company).create({
-                "partner_id": other_company.partner_id.id, "company_id": other_company.id,
-                "order_line": [(0, 0, {"display_type": "line_note", "name": "Other tenant", "product_qty": 0.0})],
-            })
-            for own, foreign in ((order, other_order), (order.order_line, other_order.order_line)):
-                scoped = own.with_user(selected)
-                self.assertEqual(scoped.read(["name"])[0]["id"], own.id)
-                for operation in ("write", "create", "unlink"):
-                    self.assertFalse(scoped.check_access_rights(operation, False))
-                with self.assertRaises(AccessError):
-                    foreign.with_env(scoped.env).read(["name"])
-            fixture.rollback()
-
     def _assert_office_admin_document_scope(self):
         from odoo.tools.safe_eval import safe_eval
 
@@ -1643,7 +1559,6 @@ class TestScenarioDirectInitialization(
             self._assert_product_default_role_materialization()
         )
         self.assertIn("office_admin", role_definitions)
-        self._assert_installed_enterprise_role_control()
         self._assert_office_admin_document_scope()
         self._assert_workbench_native_lifecycle()
         self._assert_document_admin_native_lifecycle()

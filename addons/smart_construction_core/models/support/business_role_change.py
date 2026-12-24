@@ -6,7 +6,10 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.security.group_assignment import (
     GroupAuthorityGap, verified_sources, replace_source, source_union,
 )
-from .business_role import _admin, UserRoleAssignment, AUTHORITY_BATCH_LIMIT, _reject_context_defaults
+from .business_role import (
+    _admin, _reject_context_defaults, AUTHORITY_BATCH_LIMIT, COMPANY_SCOPE_MODES,
+    OPERATION_STRATEGY_SCOPES, UserRoleAssignment,
+)
 
 # Product execution bound: a confirmed request is one independently atomic batch.
 CHANGE_BATCH_LIMIT = AUTHORITY_BATCH_LIMIT
@@ -169,19 +172,10 @@ class BusinessRoleChange(models.Model):
             raise UserError(_('角色职责已变化，请重新打开保存确认。'))
         before = self.role_id.current_version_id.sudo().authority_snapshot or {}
         after = version._resolve_authority()
-        before_groups = set(before.get('capability_group_xmlids') or [])
-        after_groups = set(after.get('capability_group_xmlids') or [])
-        before_facts = before.get('capability_group_facts') or {}
-        after_facts = after.get('capability_group_facts') or {}
-        additions = '、'.join(after_facts[key]['label'] for key in sorted(after_groups - before_groups))
-        removals = '、'.join(before_facts[key]['label'] for key in sorted(before_groups - after_groups))
-        summary = _('角色职责新增：%(added)s\n角色职责移除：%(removed)s\n当前已授权 %(count)s 人。',
-                    added=additions or _('无'), removed=removals or _('无'),
-                    count=self.role_id.active_user_count)
         super(BusinessRoleChange, self.sudo()).write({
             'publication_version_id': version.id,
             'publication_scope': 'all',
-            'impact_text': summary,
+            'impact_text': '\n'.join(self._publication_differences(before, after)),
         })
 
     def _publication_assignments(self):
@@ -223,7 +217,10 @@ class BusinessRoleChange(models.Model):
         if assignments:
             assignments._check_management()
             assignments.user_id._sc_lock_group_authority()
-        target = self.role_id.current_version_id if self.operation == 'migrate' else self.env['sc.business.role.version']
+        target = (
+            self.role_id.current_version_id if self.operation in ('grant', 'migrate')
+            else self.env['sc.business.role.version']
+        )
         if publication:
             if publication != self.role_id.draft_version_id or publication.state != 'draft':
                 raise UserError(_('角色职责已变化，请重新打开保存确认。'))
@@ -240,9 +237,7 @@ class BusinessRoleChange(models.Model):
             if self.operation == 'grant':
                 if assignment.state == 'active':
                     raise UserError(_('该用户已获得此角色授权。'))
-                assignment._check_target()
-                target = assignment.version_id
-                mapping = deepcopy(target.sudo().authority_snapshot)
+                assignment._check_target(target)
             elif assignment.state != 'active':
                 raise UserError(_('预览只接受当前有效的用户授权。'))
             user = assignment.user_id
@@ -279,7 +274,7 @@ class BusinessRoleChange(models.Model):
                     raise UserError(_('预览后权限组关系发生变化，请新建预览。'))
             new_sources = replace_source(sources, assignment._source(), [])
             if target:
-                new_key = 'business_role_assignment:%s:version:%s' % (assignment.id, target.id)
+                new_key = assignment._source(target)
                 new_sources = replace_source(new_sources, new_key, target_roots)
             scope_overrides = {**prior_versions, assignment.id: target}
             before_scope = user._sc_business_role_effective_scope(prior_versions)
@@ -416,6 +411,44 @@ class BusinessRoleChange(models.Model):
                             permission=row['before_business_facts'][xmlid]['label'],
                             sources='、'.join(sorted(retained_by)))
 
+    def _publication_differences(self, before, after):
+        scope_labels = dict(COMPANY_SCOPE_MODES)
+        strategy_labels = dict(OPERATION_STRATEGY_SCOPES)
+
+        def capabilities(snapshot):
+            return {
+                key: fact['label']
+                for fact_set in ('handling_capability_facts', 'capability_group_facts')
+                for key, fact in (snapshot.get(fact_set) or {}).items()
+            }
+
+        previous, proposed = capabilities(before), capabilities(after)
+        scope_values = {
+            'role_company': {_('角色所属公司')},
+            'authorized_companies': {_('角色所属公司'), _('其他已授权公司')},
+        }
+        strategy_values = {
+            'direct': {_('公司直营')},
+            'joint': {_('联营项目')},
+            'all': {_('公司直营'), _('联营项目')},
+        }
+        return [
+            _('角色职责新增：%s') % ('、'.join(proposed[key] for key in sorted(proposed.keys() - previous.keys())) or _('无')),
+            _('角色职责移除：%s') % ('、'.join(previous[key] for key in sorted(previous.keys() - proposed.keys())) or _('无')),
+            self._scope_transition(_('角色公司范围'), 'company_scope_mode', before, after, scope_labels, scope_values),
+            self._scope_transition(_('角色经营方式范围'), 'operation_strategy_scope', before, after, strategy_labels, strategy_values),
+        ]
+
+    def _scope_transition(self, label, key, before, after, labels, values):
+        previous, proposed = before.get(key), after.get(key)
+        before_values = values.get(previous, set())
+        after_values = values.get(proposed, set())
+        return _('%(label)s：%(previous)s → %(proposed)s（新增：%(added)s，移除：%(removed)s）',
+                 label=label, previous=_(labels[previous]) if previous in labels else _('未配置'),
+                 proposed=_(labels[proposed]) if proposed in labels else _('未配置'),
+                 added='、'.join(sorted(after_values - before_values)) or _('无'),
+                 removed='、'.join(sorted(before_values - after_values)) or _('无'))
+
     def _impact_text(self, plan):
         labels = {'read': _('查看'), 'create': _('新建'), 'write': _('修改'), 'unlink': _('删除')}
         strategy_labels = {'direct': _('仅公司直营'), 'joint': _('仅联营项目'), 'all': _('直营与联营')}
@@ -424,8 +457,16 @@ class BusinessRoleChange(models.Model):
             company.id: company.name
             for company in self.env['res.company'].sudo().search([])
         }
-        lines = [_('以下变化已合并该用户的其他角色及独立授权。'),
-                 _('可办理范围仍以公司、项目及业务约束为准。')]
+        lines = []
+        if self.publication_version_id:
+            previous = self.env['sc.business.role.version'].sudo().browse(plan['role_previous_version'])
+            lines.extend(self._publication_differences(previous.authority_snapshot or {}, plan['mapping']))
+            scope_label = dict(self._fields['publication_scope']._description_selection(self.env))[plan['publication_scope']]
+            lines.append(_('生效范围：%s') % scope_label)
+        lines.append(_('受影响的现有人员：%s 人') % len(plan['users']))
+        if plan['users']:
+            lines.extend([_('以下变化已合并该用户的其他角色及独立授权。'),
+                          _('可办理范围仍以公司、项目及业务约束为准。')])
         for row in plan['users']:
             user = self.env['res.users'].browse(row['user_id'])
             lines.append(user.name)
@@ -434,38 +475,7 @@ class BusinessRoleChange(models.Model):
             retained = list(self._retained_capability_sources(row))
             if retained:
                 lines.append(_('  仍然有效的业务权限：%s') % '；'.join(retained))
-            scope_delta = row.get('data_scope_delta') or {}
-            lines.append(_('  公司数据范围新增：%s') % (
-                '、'.join(
-                    company_labels.get(company_id, str(company_id))
-                    for company_id in scope_delta.get('company_ids_added', [])
-                ) or _('无')
-            ))
-            lines.append(_('  经营方式范围新增：%s') % (
-                '、'.join(
-                    strategy_labels.get(strategy, strategy)
-                    for strategy in scope_delta.get(
-                        'operation_strategies_added',
-                        [],
-                    )
-                ) or _('无')
-            ))
-            company_scope_changes = [
-                '%s（%s）' % (
-                    company_labels.get(int(company_id), company_id),
-                    '、'.join(
-                        strategy_labels.get(strategy, strategy)
-                        for strategy in strategies
-                    ),
-                )
-                for company_id, strategies in scope_delta.get(
-                    'company_operation_strategies_added',
-                    {},
-                ).items()
-            ]
-            lines.append(_('  公司经营方式范围新增：%s') % (
-                '；'.join(company_scope_changes) or _('无')
-            ))
+            lines.extend(self._user_scope_differences(row, company_labels, strategy_labels))
             if not row['model_permission_delta']:
                 lines.append(_('  最终业务数据操作权限无增减；仅变更授权依据。'))
             for delta in row['model_permission_delta']:
@@ -474,6 +484,39 @@ class BusinessRoleChange(models.Model):
                     '、'.join(labels[x] for x in delta['added']) or _('无'), _('撤销'),
                     '、'.join(labels[x] for x in delta['removed']) or _('无')))
         return '\n'.join(lines)
+
+    def _user_scope_differences(self, row, company_labels, strategy_labels):
+        scope_delta = row['data_scope_delta']
+        before = row['before_data_scope']['company_operation_strategies']
+        after = row['after_data_scope']['company_operation_strategies']
+        removed_by_company = {
+            company: sorted(set(strategies) - set(after.get(company, [])))
+            for company, strategies in before.items()
+        }
+        changes = (
+            (_('公司数据范围新增'), scope_delta['company_ids_added'], company_labels),
+            (_('公司数据范围移除'), scope_delta['company_ids_removed'], company_labels),
+            (_('经营方式范围新增'), scope_delta['operation_strategies_added'], strategy_labels),
+            (_('经营方式范围移除'), scope_delta['operation_strategies_removed'], strategy_labels),
+        )
+        lines = [
+            _('  %(label)s：%(values)s', label=label,
+              values='、'.join(labels.get(value, str(value)) for value in values) or _('无'))
+            for label, values, labels in changes
+        ]
+        for label, scopes in (
+            (_('公司经营方式范围新增'), scope_delta['company_operation_strategies_added']),
+            (_('公司经营方式范围移除'), removed_by_company),
+        ):
+            companies = [
+                '%s（%s）' % (
+                    company_labels.get(int(company), company),
+                    '、'.join(strategy_labels.get(strategy, strategy) for strategy in strategies),
+                )
+                for company, strategies in scopes.items() if strategies
+            ]
+            lines.append(_('  %(label)s：%(values)s', label=label, values='；'.join(companies) or _('无')))
+        return lines
 
     def action_preview(self):
         if len(self) > 1:

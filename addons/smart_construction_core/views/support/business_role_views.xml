@@ -15,7 +15,7 @@
             <button name="action_assign_users" type="object" string="分配人员" invisible="state != 'enabled' or configuration_state != 'effective'" class="oe_highlight"/>
             <button name="action_update_assigned_users" type="object" string="预览已授权人员变更" invisible="pending_user_count == 0" class="oe_highlight"/>
             <button name="action_open_role_assignments" type="object" string="查看授权人员" invisible="active_user_count == 0 and pending_initial_user_count == 0"/>
-            <button name="action_open_role_changes" type="object" string="查看授权进度" invisible="not pending_initial_user_count"/>
+            <button name="action_open_role_changes" type="object" string="查看授权进度" invisible="not id"/>
             <button name="action_reset_product_default" type="object" string="恢复产品默认职责" invisible="source_kind != 'product_default'" confirm="将从产品默认数据恢复角色名称、职责说明和默认业务职责；已有人员的授权不会被静默改写。"/>
             <button name="action_disable" type="object" string="停用角色" invisible="state != 'enabled'"/>
             <button name="action_enable" type="object" string="启用角色" invisible="state != 'disabled'"/>
@@ -177,7 +177,7 @@
             <button name="action_schedule" type="object" string="确认批量办理" confirm="按每批预览的用户及权限变化提交后台办理；各批独立处理并遵循企业审批配置。" context="{'execution_scope': 'recordset'}"/>
         </header>
             <field name="name"/><field name="role_id"/><field name="company_id"/><field name="operation"/>
-            <field name="affected_count"/><field name="executed_count"/><field name="failed_count"/><field name="state"/><field name="queue_state"/>
+            <field name="affected_count"/><field name="executed_count"/><field name="failed_count"/><field name="state"/><field name="approval_progress_text"/>
         </tree></field>
     </record>
     <record id="view_business_role_change_form" model="ir.ui.view">
