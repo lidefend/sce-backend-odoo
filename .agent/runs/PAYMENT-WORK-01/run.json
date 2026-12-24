@@ -73,7 +73,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify the exact synchronized head by cold installation, J10 navigation, actual assigned approval in the isolated release diagnostic, four focused ORM cases, and required PR CI.",
+  "next_exact_step": "Local full cold install, J10, reviewer detail and approval write passed at 09ba59463dcefad8f34b10293f840c0543d32a5a. Validate the same product and diagnostic assertions at the exact published candidate through remote J10 and required PR CI.",
   "id": "PAYMENT-WORK-01",
   "branch": "fix/payment-work-01",
   "status": "active",
