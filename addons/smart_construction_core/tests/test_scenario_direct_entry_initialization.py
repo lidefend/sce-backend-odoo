@@ -492,6 +492,8 @@ class TestScenarioDirectInitialization(
         return definitions, {role.code: role for role in materialized}
 
     def _assert_installed_enterprise_role_control(self):
+        from odoo.addons.smart_core.core.native_onchange_spec import build_native_onchange_spec
+
         from .business_case import BusinessTransactionCase
 
         with self.env.cr.savepoint() as fixture:
@@ -534,6 +536,12 @@ class TestScenarioDirectInitialization(
             for model in ("construction.contract", "payment.request", "purchase.order"):
                 self.assertFalse(root[model].with_user(selected).check_access_rights("read", False))
                 self.assertTrue(root[model].with_user(unchanged).check_access_rights("read", False))
+            role_view = root.ref("smart_construction_core.view_business_role_form")
+            role_form_fields = build_native_onchange_spec(
+                roles.with_user(actor), view_id=role_view.id,
+            )
+            for field_name in ("initial_capability_group_ids", "initial_user_ids"):
+                self.assertEqual(role_form_fields[field_name]["fields"], {"display_name": {}})
             buyer_role = roles.with_user(actor).create({
                 "name": "Purchase order reader", "company_id": company.id,
                 "draft_company_scope_mode": "role_company",
