@@ -27,12 +27,17 @@ const require = createRequire(import.meta.url);
 const axeModule = require(require.resolve('@axe-core/playwright', { paths: [path.resolve('frontend/apps/web/node_modules')] }));
 const AxeBuilder = axeModule.default || axeModule;
 const NATIVE_PAYMENT_CREATE = process.env.SC_ACCEPTANCE_NATIVE_PAYMENT_CREATE === '1';
+const PAYMENT_REQUEST_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC === '1';
+const EXECUTE_PAYMENT_APPROVAL = PAYMENT_REQUEST_DIAGNOSTIC && process.env.PAYMENT_REQUEST_DIAGNOSTIC === '1'
+  && process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+  && String(process.env.GITHUB_REF || '').startsWith('refs/heads/release/');
 if (NATIVE_PAYMENT_CREATE && (process.env.GITHUB_ACTIONS !== 'true'
   || process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || process.env.GITHUB_REF === 'refs/heads/main')) {
   throw new Error('native payment write journey requires an isolated candidate workflow dispatch');
 }
-const acceptance = resolveAcceptanceEnvironment(NATIVE_PAYMENT_CREATE ? {
-  tool: 'native-payment-create', operation: 'isolated-write',
+const writeTool = NATIVE_PAYMENT_CREATE ? 'native-payment-create' : EXECUTE_PAYMENT_APPROVAL ? 'payment-request-approval' : '';
+const acceptance = resolveAcceptanceEnvironment(writeTool ? {
+  tool: writeTool, operation: 'isolated-write',
   env: { ...process.env, SC_ACCEPTANCE_PROFILE: 'test' },
 } : { tool: 'delivery-hardening', operation: 'read' });
 const BASE_URL = acceptance.baseUrl;
@@ -75,7 +80,6 @@ if (PAYMENT_PHASE_DIAGNOSTIC && (PERF_ONLY || NATIVE_PAYMENT_CREATE)) {
   throw new Error('payment phase diagnostics require unseeded, non-qualification samples');
 }
 const SKIP_PERF = process.env.DELIVERY_HARDENING_SKIP_PERF === '1';
-const PAYMENT_REQUEST_DIAGNOSTIC = process.env.DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC === '1';
 const PERF_BASELINE_CAPTURE = process.env.DELIVERY_HARDENING_BASELINE_CAPTURE === '1';
 const PERF_BUDGET_PATH = process.env.DELIVERY_HARDENING_BUDGET_JSON
   || 'config/frontend/release_performance_budgets_v1.json';
@@ -1094,6 +1098,35 @@ async function verifyAssignedPaymentDetail(page) {
   const approve = page.getByRole('button', { name: /^(审批|审批通过)$/ });
   await approve.waitFor({ state: 'visible', timeout: 15000 });
   check(await approve.count() === 1, 'assigned payment must expose one allowed approval action');
+  if (!EXECUTE_PAYMENT_APPROVAL) return;
+
+  const decisionResponse = page.waitForResponse((result) => {
+    if (!result.url().includes('/api/v1/intent')) return false;
+    try {
+      const body = result.request().postDataJSON();
+      return body?.intent === 'execute_button' && body.params?.model === target.model
+        && Number(body.params?.res_id) === target.record_id && body.params?.button?.name === 'action_approval_decision';
+    } catch {
+      return false;
+    }
+  }, { timeout: 45000 });
+  await approve.click();
+  const dialog = page.getByRole('dialog');
+  if (await dialog.count()) {
+    await dialog.getByRole('button', { name: /^(确认审批|确认审批通过|确认)$/ }).click();
+  }
+  const decision = await decisionResponse;
+  const actionOrigin = decision.request().postDataJSON().params.meta?.work_item_origin;
+  check(actionOrigin?.source === origin.source && actionOrigin.id === origin.id,
+    'approval action did not use the same origin as the payment detail');
+  successfulIntentData(decision.status(), await decision.json(), 'assigned payment approval');
+  const read = await intentRequestFromPage(page, 'api.data', {
+    op: 'list', model: 'tier.review', fields: ['id', 'status', 'done_by'],
+    domain: [['id', '=', target.review_id], ['model', '=', target.model], ['res_id', '=', target.record_id]], limit: 1,
+  });
+  const review = successfulIntentData(read.status, read.body, 'read back the payment approval').records?.[0];
+  check(target.reviewer_id > 0 && review?.id === target.review_id && review.status === 'approved'
+    && review.done_by?.[0] === target.reviewer_id, 'the assigned reviewer was not recorded as the approver');
 }
 
 async function verifyNarrowWorkKeyboard(page, journeyIdentity) {
@@ -1305,7 +1338,11 @@ async function main() {
           schema_version: 'frontend-payment-request-diagnostic/v1',
           git_sha: process.env.GIT_SHA || '',
           result: 'PASS',
-          journeys: { J10: 'PASS', payment_approval_detail: 'PASS' },
+          journeys: {
+            J10: 'PASS',
+            payment_approval_detail: 'PASS',
+            payment_approval_action: EXECUTE_PAYMENT_APPROVAL ? 'PASS' : 'NOT_RUN',
+          },
           route: recordRoute(TARGETS.payment_request),
           action_id: TARGETS.payment_request.action_id,
           menu_id: TARGETS.payment_request.menu_id,

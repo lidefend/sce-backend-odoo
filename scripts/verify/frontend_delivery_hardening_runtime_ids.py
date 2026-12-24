@@ -229,6 +229,7 @@ def resolve_targets(authority):
         payload["payment_approval"] = {
             **target(PAYMENT_REQUEST_MENU_XMLID, approval_xmlid, declared_action_xmlid=PAYMENT_REQUEST_ACTION_XMLID),
             "reviewer_login": reviewer.login,
+            "reviewer_id": int(reviewer.id),
             "review_id": int(review.id),
         }
     payload["companies"] = {

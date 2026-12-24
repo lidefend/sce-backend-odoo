@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "701af4d2a48b9f50e75cdf75409a8f105f6a717e",
+  "baseline_sha": "81ca3c07162194824ad09e23f478ed393fe06484",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/PAYMENT-WORK-01.yaml",
@@ -18,7 +18,8 @@
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
     "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
-    "frontend/apps/web/src/pages/contractForm/relationActionOrigin.ts"
+    "frontend/apps/web/src/pages/contractForm/relationActionOrigin.ts",
+    "config/frontend/acceptance_tool_matrix_v1.json"
   ],
   "environment": {
     "kind": "offline",
@@ -72,7 +73,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify R2 uses native current approval steps and one consistent origin per card. Repeat browser acceptance after the independent cold-install fix.",
+  "next_exact_step": "Verify the exact synchronized head by cold installation, J10 navigation, actual assigned approval in the isolated release diagnostic, four focused ORM cases, and required PR CI.",
   "id": "PAYMENT-WORK-01",
   "branch": "fix/payment-work-01",
   "status": "active",
