@@ -74,6 +74,21 @@ export default defineComponent({
     }, props.label);
   },
 });`;
+const switchStub = `
+import { defineComponent, h } from 'vue';
+export default defineComponent({
+  name: 'ScSwitch', inheritAttrs: false,
+  props: { modelValue: Boolean, disabled: Boolean },
+  emits: ['update:modelValue'],
+  setup(props, { attrs, emit }) {
+    return () => h('test-switch', {
+      ...attrs,
+      checked: props.modelValue,
+      disabled: props.disabled,
+      onClick: () => { if (!props.disabled) emit('update:modelValue', !props.modelValue); },
+    });
+  },
+});`;
 
 await build({
   entryPoints: [harnessEntry],
@@ -99,6 +114,9 @@ await build({
         }
         if (args.path.endsWith('/ScCheckbox.vue')) {
           return { contents: checkboxStub, loader: 'js', resolveDir: path.dirname(args.path) };
+        }
+        if (args.path.endsWith('/ScSwitch.vue')) {
+          return { contents: switchStub, loader: 'js', resolveDir: path.dirname(args.path) };
         }
         const { descriptor } = parse(fs.readFileSync(args.path, 'utf8'), { filename: args.path });
         return {
@@ -543,20 +561,27 @@ function scenarioCatalog(companyId, allowed) {
     enablement_scope: 'business.v1', status_label: '配置状态', release_label: '已发布',
     center_key: 'project', center_label: '项目中心', center_sequence: 1, scenario_sequence: 1, released_menu_count: 1,
     menus: [{ menu_xmlid: 'test.project.operation', enablement_scope: 'business.menu.v1',
+      sequence: 1,
       label: '办理单据', configured_enabled: true, effective_enabled: false,
-      status_label: '当前未生效', actions: [] }],
-    actions: [], product_qualification: { status: 'qualified', label: '成立', reason_code: 'PRODUCT_QUALIFIED', evidence: {} },
+      status_label: '当前未生效', actions: [{ key: 'disable', label: '停用菜单', enabled: false }] }],
+    actions: [{ key: tenant_enabled ? 'disable' : 'enable', label: tenant_enabled ? '停用' : '启用',
+      enabled: !tenant_enabled }],
+    product_qualification: { status: 'qualified', label: '成立', reason_code: 'PRODUCT_QUALIFIED', evidence: {} },
     enablement_blockers: [], enable_allowed: true,
   });
   return {
-    contract_version: 'scenario_activation_catalog.v5', published_page_count: 2,
+    contract_version: 'scenario_activation_catalog.v6', published_page_count: 2,
     published_snapshot: { snapshot_id: 1, version: 'v1', fingerprint: 'v1', applied: true },
     catalog_status: 'ready', catalog_blockers: [],
     catalog_presentation: { title: '场景', summary: '企业场景', empty_label: '暂无场景' },
     catalog_cardinality: { published_page_count: 2, scenario_bound_page_count: 2,
       unscenarioized_published_page_count: 0, center_count: 1, business_scenario_count: 2,
       actionable_business_scenario_count: 0 },
-    company_id: companyId, actor: { user_id: 9, can_manage_enterprise_configuration: allowed },
+    company_id: companyId, actor: {
+      user_id: 9,
+      can_manage_enterprise_configuration: allowed,
+      read_only_notice: allowed ? '' : '当前账号仅可查看本企业业务场景配置。',
+    },
     target_scope: { company_id: companyId, is_global_product_release: false,
       target_role_scope: { mode: 'not_role_scoped' } },
     business_scenarios: [scene('project.initiation', '项目立项', true), scene('project.stopped', '已停用场景样例', false)],
@@ -657,14 +682,26 @@ await waitFor(
   () => textOf(scopeRoot).includes('项目中心'),
   'the business scope selection panel',
 );
-const saveSelection = all(scopeRoot).find(
-  node => node.type === 'test-button' && textOf(node) === '保存',
-);
-assert.ok(saveSelection);
+const switches = all(scopeRoot).filter(node => node.type === 'test-switch');
 assert.equal(
-  saveSelection.props.disabled,
+  switches.some(node => node.props['aria-label'] === '切换业务中心：项目中心'),
+  true,
+  'the business center is controlled by a row-level switch',
+);
+assert.equal(
+  switches.some(node => node.props['aria-label'] === '切换业务场景：项目立项'),
+  true,
+  'a business scenario is controlled directly in the tree',
+);
+assert.equal(
+  switches.some(node => node.props['aria-label'] === '切换业务菜单：办理单据'),
+  true,
+  'a concrete menu entry is controlled directly in the tree',
+);
+assert.equal(
+  all(scopeRoot).some(node => node.type === 'test-button' && textOf(node) === '保存'),
   false,
-  'saving the default selection must remain available before explicit confirmation',
+  'direct switches do not require a separate detail edit or save step',
 );
 scopeApp.unmount();
-console.log('[enterprise_business_scope_component_test] PASS unchanged default selection can be explicitly confirmed');
+console.log('[enterprise_business_scope_component_test] PASS center, scenario and menu switches render directly in the published tree');

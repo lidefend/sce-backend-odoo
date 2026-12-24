@@ -11,6 +11,7 @@ export type ScenarioActor = {
   name: string;
   can_manage_enterprise_configuration: boolean;
   platform_admin: boolean;
+  read_only_notice: string;
   source: string;
 };
 export type ScenarioTargetScope = {
@@ -47,6 +48,7 @@ export type ScenarioMenu = {
   menu_xmlid: string;
   enablement_scope: string;
   label: string;
+  sequence: number;
   configured_enabled: boolean;
   effective_enabled: boolean;
   status_label: string;
@@ -76,7 +78,7 @@ export type ScenarioBusinessCenter = {
   scene_count: number;
   enabled_scene_count: number;
   configured_enabled: boolean;
-  status: 'enabled' | 'partial' | 'not_enabled' | 'blocked';
+  status: 'enabled' | 'partial' | 'selected' | 'not_enabled' | 'blocked';
   status_label: string;
   recommended: boolean;
   enable_allowed: boolean;
@@ -172,7 +174,7 @@ function validAction(action: ScenarioAction): boolean {
 }
 
 function requireCatalog(value: Catalog): Catalog {
-  if (!value || value.contract_version !== 'scenario_activation_catalog.v5'
+  if (!value || value.contract_version !== 'scenario_activation_catalog.v6'
     || !Number.isInteger(value.published_page_count) || value.published_page_count < 0
     || !value.published_snapshot
     || !Number.isInteger(value.published_snapshot.snapshot_id)
@@ -203,6 +205,8 @@ function requireCatalog(value: Catalog): Catalog {
     || !Number.isInteger(value.company_id) || value.company_id <= 0
     || !value.actor || !Number.isInteger(value.actor.user_id) || value.actor.user_id <= 0
     || typeof value.actor.can_manage_enterprise_configuration !== 'boolean'
+    || typeof value.actor.read_only_notice !== 'string'
+    || (!value.actor.can_manage_enterprise_configuration && !value.actor.read_only_notice.trim())
     || !value.target_scope || value.target_scope.company_id !== value.company_id
     || value.target_scope.is_global_product_release !== false
     || typeof value.target_scope.target_role_scope?.mode !== 'string'
@@ -219,6 +223,7 @@ function requireCatalog(value: Catalog): Catalog {
       || !Array.isArray(row.actions) || !row.actions.every(validAction)
       || !Array.isArray(row.menus) || row.menus.some(menu => !menu || typeof menu.menu_xmlid !== 'string'
         || !menu.menu_xmlid || menu.enablement_scope !== 'business.menu.v1' || typeof menu.label !== 'string' || !menu.label
+        || !Number.isInteger(menu.sequence) || menu.sequence <= 0
         || typeof menu.configured_enabled !== 'boolean' || typeof menu.effective_enabled !== 'boolean'
         || typeof menu.status_label !== 'string' || !menu.status_label
         || !Array.isArray(menu.actions) || !menu.actions.every(validAction))
@@ -242,7 +247,7 @@ function requireCatalog(value: Catalog): Catalog {
       || !Number.isInteger(center.enabled_scene_count)
       || center.enabled_scene_count < 0 || center.enabled_scene_count > center.scene_count
       || typeof center.configured_enabled !== 'boolean'
-      || !['enabled', 'partial', 'not_enabled', 'blocked'].includes(center.status)
+      || !['enabled', 'partial', 'selected', 'not_enabled', 'blocked'].includes(center.status)
       || typeof center.status_label !== 'string' || !center.status_label
       || typeof center.recommended !== 'boolean'
       || typeof center.enable_allowed !== 'boolean')
@@ -485,9 +490,12 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
 
   async function applyCenters() {
     if (busy.value || refreshRequired || state.value !== 'ready' || session.initStatus !== 'ready'
-      || !centerActivation.value || !current(catalogKey, catalogEpoch)) return;
+      || !centerActivation.value || !current(catalogKey, catalogEpoch)) return false;
     const centers = businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key));
-    if (centers.some(center => !center.enable_allowed)) return;
+    if (centers.some(center => !center.enable_allowed)) return false;
+    const authoritativeSelection = businessCenters.value
+      .filter(center => center.configured_enabled)
+      .map(center => center.key);
     const expected = {
       companyId,
       centerKeys: centers.map(center => center.key),
@@ -506,7 +514,7 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
         intent: centerActivation.value.intent,
         params: { company_id: companyId, center_keys: expected.centerKeys },
       });
-      if (!current(key, epoch) || operation !== mutation) return;
+      if (!current(key, epoch) || operation !== mutation) return false;
       refreshRequired = true;
       verifiedReadback = requireScenarioCenterReadback(response, expected);
       centerReadback.value = verifiedReadback;
@@ -515,8 +523,17 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
         refreshRequired = false;
         await load();
       }
+      return state.value === 'ready';
     } catch (error) {
-      if (!current(key, epoch) || operation !== mutation) return;
+      if (!current(key, epoch) || operation !== mutation) return false;
+      if (!verifiedReadback && !refreshRequired) {
+        selectedCenterKeys.value = authoritativeSelection;
+        state.value = 'ready';
+        errorMessage.value = `业务中心启用失败，已恢复原状态：${
+          error instanceof Error ? error.message : '业务中心启用失败'
+        }`;
+        return false;
+      }
       centerReadback.value = verifiedReadback;
       state.value = 'error';
       const message = error instanceof Error ? error.message : '业务中心启用失败';
@@ -525,9 +542,24 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
         : refreshRequired
           ? `业务中心写入结果尚未确认，请点击刷新只读恢复：${message}`
           : message;
+      return false;
     } finally {
       if (operation === mutation) busy.value = false;
     }
+  }
+
+  async function setCenterEnabled(centerKey: string, enabled: boolean) {
+    if (busy.value || state.value !== 'ready') return false;
+    const center = businessCenters.value.find(row => row.key === centerKey);
+    if (!center || !center.enable_allowed
+      || selectedCenterKeys.value.includes(centerKey) === enabled) return false;
+    const selected = new Set(selectedCenterKeys.value);
+    if (enabled) selected.add(centerKey);
+    else selected.delete(centerKey);
+    selectedCenterKeys.value = [...selected];
+    centerReadback.value = null;
+    errorMessage.value = '';
+    return applyCenters();
   }
 
   async function execute(row: BusinessScenario, action: ScenarioAction, menu?: ScenarioMenu) {
@@ -542,6 +574,16 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     readback.value = null;
     centerReadback.value = null;
     let verifiedReadback: ScenarioReadback | null = null;
+    const prior = {
+      rows: rows.value,
+      businessCenters: businessCenters.value,
+      centerActivation: centerActivation.value,
+      selectedCenterKeys: selectedCenterKeys.value,
+      catalogCardinality: catalogCardinality.value,
+      catalogPresentation: catalogPresentation.value,
+      catalogStatus: catalogStatus.value,
+      catalogBlockers: catalogBlockers.value,
+    };
     try {
       const expected = { companyId, sceneKey: row.scene_key, menuXmlid: menu?.menu_xmlid,
         enablementScope: menu?.enablement_scope ?? row.enablement_scope, targetState: action.enabled };
@@ -560,6 +602,21 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
       }
     } catch (error) {
       if (!current(key, epoch) || operation !== mutation) return;
+      if (!verifiedReadback && !refreshRequired) {
+        rows.value = prior.rows;
+        businessCenters.value = prior.businessCenters;
+        centerActivation.value = prior.centerActivation;
+        selectedCenterKeys.value = prior.selectedCenterKeys;
+        catalogCardinality.value = prior.catalogCardinality;
+        catalogPresentation.value = prior.catalogPresentation;
+        catalogStatus.value = prior.catalogStatus;
+        catalogBlockers.value = prior.catalogBlockers;
+        state.value = 'ready';
+        errorMessage.value = `场景操作失败，已恢复原状态：${
+          error instanceof Error ? error.message : '场景操作失败'
+        }`;
+        return;
+      }
       rows.value = [];
       businessCenters.value = [];
       centerActivation.value = null;
@@ -658,6 +715,6 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     rows, businessCenters, centerActivation, selectedCenterKeys, catalogCardinality,
     catalogPresentation, catalogStatus, catalogBlockers, actor, targetScope,
     readback, centerReadback, state, errorMessage, busy,
-    load, refresh, execute, toggleCenter, applyCenters,
+    load, refresh, execute, toggleCenter, applyCenters, setCenterEnabled,
   };
 }

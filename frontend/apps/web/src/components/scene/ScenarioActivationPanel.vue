@@ -8,9 +8,22 @@
           <span v-if="actor.platform_admin">· 平台管理员</span>
         </p>
         <p v-if="catalogPresentation" class="scenario-activation-panel__scope">{{ catalogPresentation.summary }}</p>
+        <p v-if="targetScope?.target_role_scope?.meaning" class="scenario-activation-panel__scope">
+          {{ targetScope.target_role_scope.meaning }}
+        </p>
       </div>
       <ScButton size="small" variant="ghost" type="button" :disabled="busy" @click="refresh">刷新</ScButton>
     </header>
+    <ScInlineState
+      v-if="errorMessage && state !== 'error'"
+      state="error"
+      :label="errorMessage"
+    />
+    <ScInlineState
+      v-if="actor && !actor.can_manage_enterprise_configuration && actor.read_only_notice"
+      state="info"
+      :label="actor.read_only_notice"
+    />
     <ScInlineState
       v-if="readback"
       state="success"
@@ -33,7 +46,7 @@
               <p>{{ centerActivation?.description }}</p>
             </div>
             <span class="scenario-activation-panel__selection-count">
-              {{ centerActivation?.selection_label }}：{{ selectedCenters.length }}
+              {{ centerActivation?.selection_label }}：{{ selectedCenterKeys.length }}
               {{ centerActivation?.selection_count_label }}
             </span>
           </header>
@@ -46,13 +59,17 @@
               :data-center-status="group.center.status"
             >
               <div class="scenario-activation-panel__node-heading">
-                <ScCheckbox
-                  :checked="selectedCenterKeys.includes(group.center.key)"
+                <ScSwitch
+                  :model-value="selectedCenterKeys.includes(group.center.key)"
                   :disabled="busy || !actor?.can_manage_enterprise_configuration || !group.center.enable_allowed"
-                  :label="group.center.name"
-                  @update:checked="toggleCenter(group.center.key)"
+                  :aria-label="`切换业务中心：${group.center.name}`"
+                  @update:model-value="setCenterEnabled(group.center.key, $event)"
                 />
+                <strong>{{ group.center.name }}</strong>
                 <span>{{ group.center.status_label }}</span>
+                <span class="scenario-activation-panel__node-count">
+                  {{ group.center.enabled_scene_count }}/{{ group.center.scene_count }} 个场景生效
+                </span>
               </div>
               <ScDisclosure
                 v-if="group.scenarios.length"
@@ -69,19 +86,14 @@
                     :data-scenario-key="row.scene_key"
                   >
                     <div class="scenario-activation-panel__node-heading">
+                      <ScSwitch
+                        :model-value="row.configured_enabled"
+                        :disabled="scenarioSwitchDisabled(row, !row.configured_enabled)"
+                        :aria-label="`切换业务场景：${row.name}`"
+                        @update:model-value="toggleScenario(row, $event)"
+                      />
                       <strong>{{ row.name }}</strong>
                       <span>{{ row.status_label }}</span>
-                      <ScButton
-                        v-for="action in row.actions"
-                        :key="action.key"
-                        size="small"
-                        variant="ghost"
-                        type="button"
-                        :disabled="busy || centerSelectionDirty"
-                        @click="execute(row, action)"
-                      >
-                        {{ action.label }}
-                      </ScButton>
                     </div>
                     <p v-if="row.enablement_blockers.length" class="scenario-activation-panel__blockers">
                       {{ row.product_qualification.label }} · {{ qualificationVersion(row) }}
@@ -100,19 +112,14 @@
                           class="scenario-activation-panel__node-heading"
                           :data-scenario-menu-key="menu.menu_xmlid"
                         >
+                          <ScSwitch
+                            :model-value="menu.configured_enabled"
+                            :disabled="menuSwitchDisabled(row, menu, !menu.configured_enabled)"
+                            :aria-label="`切换业务菜单：${menu.label}`"
+                            @update:model-value="toggleMenu(row, menu, $event)"
+                          />
                           <span>{{ menu.label }}</span>
                           <span>{{ menu.status_label }}</span>
-                          <ScButton
-                            v-for="action in menu.actions"
-                            :key="action.key"
-                            size="small"
-                            variant="ghost"
-                            type="button"
-                            :disabled="busy || centerSelectionDirty"
-                            @click="execute(row, action, menu)"
-                          >
-                            {{ action.label }}
-                          </ScButton>
                         </li>
                       </ul>
                     </ScDisclosure>
@@ -121,16 +128,6 @@
               </ScDisclosure>
             </li>
           </ul>
-          <div v-if="actor?.can_manage_enterprise_configuration" class="scenario-activation-panel__center-actions">
-            <ScButton
-              variant="primary"
-              type="button"
-              :disabled="busy || (!centerSelectionDirty && centerActivation?.selection_confirmed !== false)"
-              @click="applyCenters"
-            >
-              {{ centerActivation?.apply_label }}
-            </ScButton>
-          </div>
         </section>
       </template>
     </template>
@@ -140,13 +137,15 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
-import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScDisclosure from '../design-system/ScDisclosure.vue';
 import ScInlineState from '../design-system/ScInlineState.vue';
+import ScSwitch from '../design-system/ScSwitch.vue';
 import {
   groupScenariosByCenter,
   useScenarioActivation,
   type BusinessScenario,
+  type ScenarioAction,
+  type ScenarioMenu,
 } from '../../composables/useScenarioActivation';
 
 const {
@@ -160,8 +159,7 @@ const {
   busy,
   refresh,
   execute,
-  toggleCenter,
-  applyCenters,
+  setCenterEnabled,
 } = useScenarioActivation();
 
 const expandedCenters = reactive(new Set<string>());
@@ -172,13 +170,7 @@ function rememberExpansion(branches: Set<string>, key: string, open: boolean) {
   else branches.delete(key);
 }
 
-const selectedCenters = computed(() => businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key)));
 const scenarioGroups = computed(() => groupScenariosByCenter(rows.value, businessCenters.value));
-const centerSelectionDirty = computed(() => {
-  const active = businessCenters.value.filter(center => center.configured_enabled);
-  return active.length !== selectedCenterKeys.value.length
-    || active.some(center => !selectedCenterKeys.value.includes(center.key));
-});
 
 const catalogEmptyLabel = computed(() => {
   if (!rows.value.length) {
@@ -193,6 +185,32 @@ function qualificationVersion(row: BusinessScenario) {
   const products = Array.isArray(evidence.products) ? evidence.products : [];
   const standard = products.find((item) => item.product_key === 'construction.standard');
   return typeof standard?.version === 'string' && standard.version ? standard.version : '未返回';
+}
+
+function actionFor(actions: ScenarioAction[], enabled: boolean) {
+  return actions.find(action => action.enabled === enabled);
+}
+
+function scenarioSwitchDisabled(row: BusinessScenario, targetEnabled: boolean) {
+  return busy.value
+    || !actor.value?.can_manage_enterprise_configuration
+    || !actionFor(row.actions, targetEnabled);
+}
+
+function menuSwitchDisabled(row: BusinessScenario, menu: ScenarioMenu, targetEnabled: boolean) {
+  return busy.value
+    || !actor.value?.can_manage_enterprise_configuration
+    || !actionFor(menu.actions, targetEnabled);
+}
+
+async function toggleScenario(row: BusinessScenario, enabled: boolean) {
+  const action = actionFor(row.actions, enabled);
+  if (action) await execute(row, action);
+}
+
+async function toggleMenu(row: BusinessScenario, menu: ScenarioMenu, enabled: boolean) {
+  const action = actionFor(menu.actions, enabled);
+  if (action) await execute(row, action, menu);
 }
 </script>
 
@@ -259,7 +277,12 @@ function qualificationVersion(row: BusinessScenario) {
   gap: 8px 14px;
   min-height: 28px;
 }
-.scenario-activation-panel__node-heading > span:nth-child(2) {
+.scenario-activation-panel__node-heading > span:not(.scenario-activation-panel__node-count):not(.scenario-activation-panel__reason) {
+  color: var(--sc-app-text-secondary);
+  font-size: 12px;
+}
+.scenario-activation-panel__node-count {
+  margin-left: auto;
   color: var(--sc-app-text-secondary);
   font-size: 12px;
 }
