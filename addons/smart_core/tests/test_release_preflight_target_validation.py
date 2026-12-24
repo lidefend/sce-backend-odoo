@@ -6,7 +6,7 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -120,6 +120,7 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
                   "subtotals": [{"name": "Untaxed", "formatted_amount": "¥200"}],
                   "groups_by_subtotal": {"Untaxed": [row]}}
         self.assertTrue(valid_native_tax_totals(False))
+        self.assertTrue(valid_native_tax_totals(None))
         self.assertTrue(valid_native_tax_totals(totals))
         self.assertTrue(valid_native_tax_totals({**totals, "subtotals": [], "groups_by_subtotal": {}}))
         for invalid in ["226", {"formatted_amount_total": "¥226"},
@@ -136,22 +137,62 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
 
     def test_native_tax_totals_reject_invalid_payload_before_orm_mutation(self):
         from odoo.addons.smart_core.core.native_operation_proxy import NativeOperationProxy
+        from odoo.addons.smart_core.core.native_tax_totals import EmptyInvoiceTaxTotalsError
         from odoo.exceptions import ValidationError
 
-        model = Mock(_fields={
+        fields = {
             "totals": SimpleNamespace(type="binary", inverse="_inverse_tax_totals"),
             "attachment": SimpleNamespace(type="binary", inverse=None),
-        })
+        }
+        model = Mock(_fields=fields)
+        model.get_invoice_types.return_value = ["out_invoice", "in_invoice", "out_receipt"]
+        model.default_get.return_value = {"move_type": "out_receipt"}
+        invoice = Mock()
+        invoice.is_invoice.return_value = True
+        entry = Mock()
+        entry.is_invoice.return_value = False
+        records = MagicMock(_fields=fields)
+        records.get_invoice_types.return_value = model.get_invoice_types.return_value
+        records.__iter__.return_value = [entry, invoice]
         proxy = NativeOperationProxy({})
-        invalid = {"subtotals": [], "groups_by_subtotal": {"Hidden": []},
-                   "formatted_amount_untaxed": "¥200", "formatted_amount_total": "¥226"}
-        for mutate in (proxy.create, proxy.write):
-            with self.assertRaises(ValidationError):
-                mutate(model, {"totals": invalid})
+        no_tax = {"subtotals": [], "groups_by_subtotal": {},
+                  "formatted_amount_untaxed": "¥200", "formatted_amount_total": "¥200"}
+        hidden_tax = {**no_tax, "groups_by_subtotal": {"Hidden": []}}
+
+        for value, error in ((None, EmptyInvoiceTaxTotalsError), (False, EmptyInvoiceTaxTotalsError),
+                             (hidden_tax, ValidationError)):
+            for operation, target, values in (
+                (proxy.create, model, {"move_type": "out_invoice", "totals": value}),
+                (proxy.create, model, {"totals": value}),
+                (proxy.write, records, {"totals": value}),
+                (proxy.write, records, {"move_type": "in_invoice", "totals": value}),
+            ):
+                with self.subTest(operation=operation.__name__, values=values):
+                    with self.assertRaises(error):
+                        operation(target, values)
         model.create.assert_not_called()
-        model.write.assert_not_called()
-        proxy.write(model, {"totals": False, "attachment": "YQ=="})
-        model.write.assert_called_once_with({"totals": False, "attachment": "YQ=="})
+        records.write.assert_not_called()
+
+        for value in (None, False):
+            records.__iter__.return_value = [entry]
+            proxy.write(records, {"totals": value, "attachment": value})
+            records.write.assert_called_with({"totals": value, "attachment": value})
+            proxy.create(model, {"move_type": "entry", "totals": value})
+            model.create.assert_called_with({"move_type": "entry", "totals": value})
+            proxy.write(records, {"move_type": "entry", "totals": value})
+            records.write.assert_called_with({"move_type": "entry", "totals": value})
+
+        records.__iter__.return_value = [invoice]
+        proxy.write(records, {"totals": no_tax})
+        records.write.assert_called_with({"totals": no_tax})
+        proxy.create(model, {"move_type": "out_invoice", "totals": no_tax})
+        model.create.assert_called_with({"move_type": "out_invoice", "totals": no_tax})
+        model.default_get.reset_mock()
+        proxy.create(model, {"attachment": False})
+        model.create.assert_called_with({"attachment": False})
+        model.default_get.assert_not_called()
+        proxy.write(records, {"attachment": None})
+        records.write.assert_called_with({"attachment": None})
 
     def test_native_tax_totals_in_embedded_tree_and_form_block_empty_database(self):
         widget = "account-tax-totals-field"

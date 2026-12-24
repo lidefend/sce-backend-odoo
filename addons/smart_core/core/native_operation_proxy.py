@@ -99,7 +99,7 @@ class NativeOperationProxy:
         if check_model:
             self.require_model_access(model, "create")
         native_values = dict(values or {})
-        validate_native_tax_total_inputs(model, native_values)
+        validate_native_tax_total_inputs(model, native_values, creating=True)
         return None if dry_run else model.create(native_values)
 
     def write(

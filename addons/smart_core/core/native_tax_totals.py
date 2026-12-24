@@ -2,6 +2,10 @@
 MAX_SAFE_TAX_GROUP_ID = 2**53 - 1
 
 
+class EmptyInvoiceTaxTotalsError(ValueError):
+    """An explicit empty value cannot be passed to the native invoice inverse."""
+
+
 def valid_native_tax_totals(value):
     if value is None or value is False:
         return True
@@ -62,13 +66,27 @@ def _valid_group(group):
     )
 
 
-def validate_native_tax_total_inputs(model, values):
+def _uses_invoice_tax_inverse(model, values, *, creating):
+    if "move_type" in values:
+        move_type = values["move_type"]
+    elif creating:
+        move_type = model.default_get(["move_type"]).get("move_type")
+    else:
+        return any(move.is_invoice(include_receipts=True) for move in model)
+    return move_type in model.get_invoice_types(include_receipts=True)
+
+
+def validate_native_tax_total_inputs(model, values, *, creating=False):
     fields = getattr(model, "_fields", {})
     for name, value in values.items():
         field = fields.get(name)
-        # Odoo's writable computed Binary field owns this native inverse.
-        if (getattr(field, "type", None) == "binary" and getattr(field, "inverse", None) == "_inverse_tax_totals"
-                and not valid_native_tax_totals(value)):
+        if getattr(field, "type", None) != "binary" or getattr(field, "inverse", None) != "_inverse_tax_totals":
+            continue
+        if value is None or value is False:
+            # Journal entries skip the part of the inverse that indexes the totals.
+            if _uses_invoice_tax_inverse(model, values, creating=creating):
+                raise EmptyInvoiceTaxTotalsError("发票和账单的税额汇总不能提交空值。")
+        elif not valid_native_tax_totals(value):
             from odoo.exceptions import ValidationError
 
             raise ValidationError("原生税额汇总包含无效金额或税组，请重新加载后再试。")

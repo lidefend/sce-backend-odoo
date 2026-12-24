@@ -28,6 +28,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool, parse_positive_int
 from ..core.native_operation_proxy import NativeOperationProxy
+from ..core.native_tax_totals import EmptyInvoiceTaxTotalsError
 from ..utils.idempotency import (
     apply_idempotency_identity,
     build_idempotency_conflict_response,
@@ -373,6 +374,8 @@ class _ApiDataMutationHandler(BaseIntentHandler):
                     if current and current != if_match:
                         return self._err(409, "Record changed", REASON_CONFLICT)
                 native_operation.write(rec, safe_vals, dry_run=dry_run)
+            except EmptyInvoiceTaxTotalsError as exc:
+                return self._err(422, str(exc), REASON_USER_ERROR)
             except AccessError as ae:
                 _logger.warning("api.data.write AccessError on %s: %s", model, ae)
                 return self._err(403, "无写入权限", REASON_PERMISSION_DENIED)
@@ -516,6 +519,8 @@ class _ApiDataMutationHandler(BaseIntentHandler):
 
             try:
                 rec = native_operation.create(env_model, safe_vals, dry_run=dry_run)
+            except EmptyInvoiceTaxTotalsError as exc:
+                return self._err(422, str(exc), REASON_USER_ERROR)
             except AccessError as ae:
                 _logger.warning("api.data.create AccessError on %s: %s", model, ae)
                 return self._err(403, "无创建权限", REASON_PERMISSION_DENIED)
