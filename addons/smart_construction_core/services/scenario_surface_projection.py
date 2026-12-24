@@ -1459,7 +1459,7 @@ def project_authorized_nav_with_env(
     not silently disappear. Center ownership comes from scenario composition;
     policy grouping is the explicit fallback for unconfigured entries.
     """
-    from ..core_extension_policy_maps import ROLE_MANAGEMENT_CONTEXTUAL_MENUS
+    from odoo.addons.smart_construction_core.core_extension_policy_maps import ROLE_MANAGEMENT_CONTEXTUAL_MENUS
 
     leaves = [
         leaf for leaf in flatten_authorized_nav_leaves(nav, route_authority=route_authority)
