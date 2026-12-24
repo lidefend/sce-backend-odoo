@@ -7724,6 +7724,12 @@
                 "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 表单配置",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "business_config",
+                "route": "/admin/business-config",
+                "root_menu_xmlid": "smart_construction_core.menu_sc_root"
+              },
               "sequence": 10
             },
             {
@@ -7874,6 +7880,11 @@
                 "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 菜单配置",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "menu_config",
+                "route": "/admin/menu-config"
+              },
               "sequence": 40
             },
             {
@@ -7973,6 +7984,12 @@
                 "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 系统参数",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "system_parameters",
+                "route": "/admin/system-parameters",
+                "delivery_scope": "configuration"
+              },
               "sequence": 50
             },
             {
@@ -8321,6 +8338,12 @@
                 "tree"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 业务场景",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "enterprise_business_scope",
+                "route": "/admin/enterprise-initialization/business-scope",
+                "delivery_scope": "configuration"
+              },
               "sequence": 30
             }
           ]
@@ -12665,6 +12688,12 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "business_config",
+            "route": "/admin/business-config",
+            "root_menu_xmlid": "smart_construction_core.menu_sc_root"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,
@@ -12764,6 +12793,11 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "menu_config",
+            "route": "/admin/menu-config"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,
@@ -12830,6 +12864,12 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "system_parameters",
+            "route": "/admin/system-parameters",
+            "delivery_scope": "configuration"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,
@@ -13061,6 +13101,12 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "enterprise_business_scope",
+            "route": "/admin/enterprise-initialization/business-scope",
+            "delivery_scope": "configuration"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,
@@ -20001,6 +20047,12 @@
                 "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 表单配置",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "business_config",
+                "route": "/admin/business-config",
+                "root_menu_xmlid": "smart_construction_core.menu_sc_root"
+              },
               "sequence": 10
             },
             {
@@ -20151,6 +20203,11 @@
                 "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 菜单配置",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "menu_config",
+                "route": "/admin/menu-config"
+              },
               "sequence": 40
             },
             {
@@ -20250,6 +20307,12 @@
                 "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 系统参数",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "system_parameters",
+                "route": "/admin/system-parameters",
+                "delivery_scope": "configuration"
+              },
               "sequence": 50
             },
             {
@@ -20598,6 +20661,12 @@
                 "tree"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 业务场景",
+              "entry_target": {
+                "type": "admin_surface",
+                "surface": "enterprise_business_scope",
+                "route": "/admin/enterprise-initialization/business-scope",
+                "delivery_scope": "configuration"
+              },
               "sequence": 30
             }
           ]
@@ -24942,6 +25011,12 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "business_config",
+            "route": "/admin/business-config",
+            "root_menu_xmlid": "smart_construction_core.menu_sc_root"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,
@@ -25041,6 +25116,11 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "menu_config",
+            "route": "/admin/menu-config"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,
@@ -25107,6 +25187,12 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "system_parameters",
+            "route": "/admin/system-parameters",
+            "delivery_scope": "configuration"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,
@@ -25338,6 +25424,12 @@
           "enabled": true,
           "entry_intent": "handling",
           "entry_intent_label": "办理",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "enterprise_business_scope",
+            "route": "/admin/enterprise-initialization/business-scope",
+            "delivery_scope": "configuration"
+          },
           "entry_target_policy": "keep_list_form",
           "group_key": "construction.center.product_configuration",
           "group_sequence": 110,

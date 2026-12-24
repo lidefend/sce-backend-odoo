@@ -334,6 +334,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['construction.center.unknown'],
             },
         })
@@ -347,30 +348,43 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             facts('D-12')['company_enabled_scenes']['observed'],
             0,
         )
+        from odoo.addons.smart_construction_core.services.scenario_surface_projection import runtime_menu_scope
+        workbench_scene_keys = {
+            placement["scenario_key"]
+            for location in runtime_menu_scope(self.env)[0].values()
+            for placement in (
+                location.get("scenario_locations")
+                if isinstance(location.get("scenario_locations"), list)
+                else []
+            )
+            if placement.get("center_key") == "workspace.home.workbench"
+        }
+        self.assertTrue(workbench_scene_keys)
         for scene in all_scenes:
-            if scene.get("owner_center") == "workspace.home.workbench":
+            if scene.get("key") in workbench_scene_keys:
                 write_tenant_enablement(self.env, company.id, business_key(scene["key"]), True)
         center_result = center_activation.run(payload={
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['workspace.home.workbench'],
             },
         })
         self.assertTrue(center_result['ok'], center_result)
         center_data = center_result['data']
-        self.assertEqual(center_data['contract_version'], 'scenario_center_activation.v2')
+        self.assertEqual(center_data['contract_version'], 'scenario_center_activation.v3')
         self.assertEqual(center_data['center_keys'], ['workspace.home.workbench'])
         self.assertEqual(
             center_data['scene_keys'],
-            ['work.my_queue', 'workspace.home'],
+            ['reporting.project_portfolio', 'work.my_queue', 'workspace.home'],
         )
-        self.assertEqual(center_data['enabled_scene_count'], 2)
+        self.assertEqual(center_data['enabled_scene_count'], 3)
         self.assertTrue(center_data['readback']['write_committed'])
         self.assertFalse(center_data['readback']['access_granted'])
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
-            2,
+            3,
         )
         center_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',
@@ -385,8 +399,6 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertTrue(
             center_catalog['center_activation']['selection_confirmed'],
         )
-        from odoo.addons.smart_construction_core.services.scenario_surface_projection import runtime_menu_scope
-
         runtime_index = runtime_menu_scope(actor)[0]
         protected = [
             (key, placement["scenario_key"])
@@ -398,14 +410,37 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         protected = [(key, scene) for key, scene in protected if scene in configured_rows]
         self.assertTrue(protected)
         for menu_xmlid, scene_key in protected:
-            self.assertNotIn(menu_xmlid, [menu["menu_xmlid"] for menu in configured_rows[scene_key]["menus"]])
-        menu_xmlid, scene_key = protected[0]
-        rejected = activation.run(payload={'intent': 'scenario.activation.set', 'params': {
+            self.assertIn(menu_xmlid, [
+                menu["menu_xmlid"]
+                for placement in configured_rows[scene_key]["placements"]
+                for menu in placement["menus"]
+            ])
+        menu_xmlid, scene_key = next(
+            (menu_xmlid, scene_key)
+            for menu_xmlid, scene_key in protected
+            if any(
+                placement["center_key"] == "workspace.home.workbench"
+                and any(
+                    menu["menu_xmlid"] == menu_xmlid
+                    for menu in placement["menus"]
+                )
+                for placement in configured_rows[scene_key]["placements"]
+            )
+        )
+        disabled = activation.run(payload={'intent': 'scenario.activation.set', 'params': {
             'company_id': company.id, 'scene_key': scene_key, 'enablement_scope': 'business.menu.v1',
             'menu_xmlid': menu_xmlid, 'enabled': False,
         }})
-        self.assertFalse(rejected['ok'])
-        self.assertEqual(rejected['error']['code'], 404)
+        self.assertTrue(disabled['ok'], disabled)
+        self.assertFalse(disabled['data']['catalog_readback']['configured_enabled'])
+        self.assertFalse(disabled['data']['catalog_readback']['effective_enabled'])
+        enabled_again = activation.run(payload={'intent': 'scenario.activation.set', 'params': {
+            'company_id': company.id, 'scene_key': scene_key, 'enablement_scope': 'business.menu.v1',
+            'menu_xmlid': menu_xmlid, 'enabled': True,
+        }})
+        self.assertTrue(enabled_again['ok'], enabled_again)
+        self.assertTrue(enabled_again['data']['catalog_readback']['configured_enabled'])
+        self.assertTrue(enabled_again['data']['catalog_readback']['effective_enabled'])
         project_center = next(
             center for center in center_catalog["business_centers"]
             if center["key"] == "construction.center.project"
@@ -414,6 +449,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['construction.center.project'],
             },
         })
@@ -422,26 +458,31 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['workspace.home.workbench'],
             },
         })
         self.assertTrue(replacement['ok'], replacement)
         self.assertEqual(
             replacement['data']['scene_keys'],
-            ['work.my_queue', 'workspace.home'],
+            ['reporting.project_portfolio', 'work.my_queue', 'workspace.home'],
         )
         reread = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',
             'params': {'company_id': company.id},
         })['data']
         self.assertFalse(any(
-            row['tenant_enabled']
+            row['effective_enabled']
             for row in reread['business_scenarios']
             if row['scene_key'] in project_center['scene_keys']
         ))
         cleared = center_activation.run(payload={
             'intent': 'scenario.activation.centers.set',
-            'params': {'company_id': company.id, 'center_keys': []},
+            'params': {
+                'company_id': company.id,
+                'update_mode': 'bulk',
+                'center_keys': [],
+            },
         })
         self.assertTrue(cleared['ok'], cleared)
         self.assertEqual(cleared['data']['center_keys'], [])

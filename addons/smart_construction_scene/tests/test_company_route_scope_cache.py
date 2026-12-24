@@ -1027,10 +1027,15 @@ class TestCompanyRouteScopeCache(TransactionCase):
         self.assertEqual(denied_contract.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
         self.assertNotIn(project_pair, published_pairs(published_route_authority(env)))
         configured_centers = ScenarioCenterActivationSetHandler(env)
-        closed = configured_centers.handle({"company_id": company_a.id, "center_keys": []})
+        closed = configured_centers.handle({
+            "company_id": company_a.id,
+            "update_mode": "bulk",
+            "center_keys": [],
+        })
         self.assertTrue(closed["ok"], closed)
         opened = configured_centers.handle({
             "company_id": company_a.id,
+            "update_mode": "bulk",
             "center_keys": ["construction.center.project"],
         })
         self.assertTrue(opened["ok"], opened)

@@ -812,7 +812,7 @@
       "literal": "allowed",
       "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
       "lines": [
-        49
+        80
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -825,7 +825,7 @@
       "literal": "disabled",
       "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
       "lines": [
-        45
+        77
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -838,7 +838,7 @@
       "literal": "enabled",
       "path": "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
       "lines": [
-        49
+        80
       ],
       "occurrences": 1,
       "classification": "contract-derived",

@@ -9,7 +9,7 @@ export interface NavigationProjectionState {
       scene_key: string;
       name: string;
       product_released: boolean;
-      tenant_enabled: boolean;
+      effective_enabled: boolean;
       role_assigned: boolean;
       workspace_candidate: boolean;
     }>;
@@ -51,7 +51,7 @@ export const navigationProjectionActions = {
           scene_key: string;
           name: string;
           product_released: boolean;
-          tenant_enabled: boolean;
+          effective_enabled: boolean;
           role_assigned: boolean;
           workspace_candidate: boolean;
         }>;

@@ -1,0 +1,104 @@
+{
+  "schema_version": 2,
+  "id": "ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224",
+  "branch": "fix/enterprise-scenario-activation-r1-20261224",
+  "baseline_sha": "f266e28d960bdeaf76abb17dc05d6dc6369561d1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224.yaml",
+    ".agent/runs/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224/run.json",
+    "AGENTS.md",
+    "addons/smart_construction_acceptance_fixture/tests/test_business_scene_lifecycle.py",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/models/enterprise_initialization_diagnosis.py",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_scene/tests/test_admin_close_01_platform_to_enterprise.py",
+    "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/services/product_menu_source.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "config/product_menu_contract_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/ops/iterations/enterprise_scenario_activation_r1_20261224.md",
+    "docs/product/product_menu_contract_v1.md",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/admin_close_01_management_browser.mjs",
+    "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+    "frontend/apps/web/scripts/standard_bootstrap_inventory.mjs",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+    "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "frontend/apps/web/src/stores/navigationProjectionActions.ts",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/test_product_center_policy.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing governed local tests plus disposable clean environment for browser acceptance; no persistent database write authorized"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify affected scenario contract, panel, sidebar projection, product fact closure and assembled-contract cache identity."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact R1 candidate against current main before any merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Ordinary product iteration; release qualification is evaluated separately."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The activation catalog and targeted center response are consumed directly by the Vue panel and sidebar projection."
+    }
+  },
+  "checks": {
+    "frontend_lifecycle": {
+      "kind": "offline",
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+        "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+        "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+        "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs"
+      ]
+    },
+    "product_fact_closure": {
+      "kind": "offline",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_core/views/support/product_scenario_views.xml"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit R2-01 through R2-04 after the exact-HEAD affected targets pass, then run isolated clean-environment browser acceptance and obtain independent review; do not merge before both complete.",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224.yaml",
+  "record": "docs/ops/iterations/enterprise_scenario_activation_r1_20261224.md"
+}

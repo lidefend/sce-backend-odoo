@@ -22,6 +22,7 @@ from odoo.addons.smart_core.core.contract_version_negotiation import (
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from ..services.scenario_product_declarations import (
     DIRECT_CONFIGURATION_MENU_XMLIDS,
+    DIRECT_NAVIGATION_MENU_XMLIDS,
     DIRECT_PLATFORM_MENU_XMLIDS,
     DIRECT_WORKSPACE_MENU_XMLIDS,
 )
@@ -30,6 +31,7 @@ from ..services.scenario_surface_projection import (
     _apply_scene_target_projection,
     project_authorized_nav_with_env,
     load_maintained_runtime_surface,
+    load_runtime_surface,
     runtime_menu_scope,
 )
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
@@ -4019,6 +4021,92 @@ class TestScenarioDirectInitialization(
         self.assertEqual(leaf["route"], "/admin/business-config")
         self.assertEqual(leaf["entry_target"]["type"], "admin_surface")
         self.assertEqual(leaf["entry_target"]["surface"], "business_config")
+
+    def test_installed_catalog_delivers_and_toggles_every_direct_business_menu(self):
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
+            ScenarioActivationSetHandler,
+            _catalog,
+        )
+        from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+            BUSINESS_SCOPE,
+            company_delivery_selection,
+            scenario_composition_selection,
+        )
+
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
+            EditionReleaseSnapshotService,
+        )
+
+        self.env["ir.config_parameter"].sudo().set_param(
+            "smart_core.platform_release_db",
+            self.env.cr.dbname,
+        )
+        EditionReleaseSnapshotService(self.env).freeze_release_surface(
+            product_key="construction.standard",
+            version="enterprise-scenario-activation-installed",
+            replace_active=True,
+        )
+        surface = load_runtime_surface(self.env)
+        index = runtime_menu_scope(self.env, surface)[0]
+        business_scenes = {
+            row["key"]
+            for row in surface.get("scenarios") or []
+            if (row.get("enablement_scope") or BUSINESS_SCOPE) == BUSINESS_SCOPE
+        }
+        expected = {
+            (menu, placement["scenario_key"])
+            for menu, location in index.items()
+            for placement in location.get("scenario_locations") or []
+            if placement.get("scenario_key") in business_scenes
+        }
+        catalog = _catalog(self.env, company_id=self.env.company.id)
+        actual_rows = {
+            (menu["menu_xmlid"], row["scene_key"]): menu
+            for row in catalog["business_scenarios"]
+            for placement in row["placements"]
+            for menu in placement["menus"]
+        }
+        self.assertEqual(len(expected), 127)
+        self.assertEqual(set(actual_rows), expected)
+        direct_pairs = sorted(
+            pair for pair in expected
+            if pair[0] in DIRECT_NAVIGATION_MENU_XMLIDS
+        )
+        self.assertEqual(len(direct_pairs), 8)
+
+        handler = ScenarioActivationSetHandler(self.env)
+        for menu_xmlid, scene_key in direct_pairs:
+            self.assertEqual(
+                actual_rows[(menu_xmlid, scene_key)]["label"],
+                self.env.ref(menu_xmlid).name,
+            )
+            for enabled in (False, True):
+                result = handler.run(payload={
+                    "intent": "scenario.activation.set",
+                    "params": {
+                        "company_id": self.env.company.id,
+                        "scene_key": scene_key,
+                        "enablement_scope": "business.menu.v1",
+                        "menu_xmlid": menu_xmlid,
+                        "enabled": enabled,
+                    },
+                })
+                self.assertTrue(result["ok"], (menu_xmlid, result))
+                self.assertEqual(
+                    result["data"]["catalog_readback"]["configured_enabled"],
+                    enabled,
+                )
+
+        enabled, _choices, scoped_index = company_delivery_selection(
+            self.env,
+            self.env.company.id,
+            surface,
+            index,
+        )
+        composition = scenario_composition_selection(scoped_index, enabled)
+        for menu_xmlid, _scene_key in direct_pairs:
+            selected = composition["selected_by_menu"][str(index[menu_xmlid]["menu_id"])]
+            self.assertNotIn("direct_exempt", selected, menu_xmlid)
 
     def test_fresh_install_declares_configuration_entries(self):
         # A fresh Odoo admin has no industry configuration roles. Native menu

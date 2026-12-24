@@ -165,7 +165,10 @@ def _runtime_model(name, env):
     menus = {}
     for number, (key, location) in enumerate(index.items(), 1):
         menu = types.SimpleNamespace(id=number, action=types.SimpleNamespace(id=number),
-                                     sc_scenario_exempt=location["location"] != "scenario",
+                                     sc_scenario_exempt=(
+                                         key in direct_kinds
+                                         or location["location"] != "scenario"
+                                     ),
                                      sc_direct_platform_kind=direct_kinds.get(key, False), parent_id=False, sc_product_center_id=False)
         menu.get_external_id = lambda number=number, key=key: {number: key}
         menus[key] = menu
@@ -260,15 +263,18 @@ class TestActualPublicationConsumers(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid publication"):
                 product_menu_source.load_menu_release_states()
 
-    def _handlers_and_env(self, scenes=None, can_manage=False):
+    def _handlers_and_env(self, scenes=None, can_manage=False, params=None):
         base = types.ModuleType("odoo.addons.smart_core.core.base_handler")
         base.BaseIntentHandler = type("BaseIntentHandler", (), {})
         with patch.dict(sys.modules, {base.__name__: base}):
             handlers = _load("nav01_scenario_activation_handler", SCENE_DIR / "handlers/scenario_activation.py")
-        params = {}
+        params = {} if params is None else params
 
         class Env(ContextEnv):
             company = types.SimpleNamespace(id=1)
+            cr = types.SimpleNamespace(
+                savepoint=lambda: contextlib.nullcontext(),
+            )
             user = types.SimpleNamespace(
                 company_ids=types.SimpleNamespace(ids=[1]),
                 has_group=lambda group: can_manage,
@@ -304,9 +310,13 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 runtime = _runtime_model(name, self)
                 if runtime is not None:
                     return runtime
+                if name == "res.company":
+                    company = types.SimpleNamespace(id=1)
+                    company.exists = lambda: company
+                    return types.SimpleNamespace(browse=lambda company_id: company)
                 if name == "ir.config_parameter":
                     model = types.SimpleNamespace(
-                        get_param=lambda key, default="0": params.get(key, default),
+                        get_param=lambda key, default="": params.get(key, default),
                         search_read=_search_config_parameters(params.get),
                         set_param=lambda key, value: params.__setitem__(key, value),
                     )
@@ -319,21 +329,87 @@ class TestActualPublicationConsumers(unittest.TestCase):
 
         return handlers, Env()
 
+    def _assert_catalog_status_matches_without_menu_details(self, surface, env):
+        index = scenario_surface.build_menu_index(surface)
+        selection = business_enablement.company_delivery_selection(
+            env,
+            1,
+            surface,
+            index,
+        )
+        menu_labels = {}
+        for menu, location in index.items():
+            if location.get("location") != "scenario":
+                continue
+            native_menu = env.ref(menu, raise_if_not_found=False)
+            menu_labels[menu] = getattr(native_menu, "name", "") or menu
+        detailed = business_enablement.business_catalog(
+            surface,
+            {},
+            {},
+            company_selection=selection,
+            menu_labels=menu_labels,
+        )
+        compact = business_enablement.business_catalog(
+            surface,
+            {},
+            {},
+            company_selection=selection,
+        )
+
+        def projection(rows):
+            return [(
+                row["scene_key"],
+                row["configured_enabled"],
+                row["effective_enabled"],
+                row["status_label"],
+                [(
+                    placement["center_key"],
+                    placement["released_menu_count"],
+                    placement["effective_menu_count"],
+                    placement["effective_enabled"],
+                    placement["status_label"],
+                ) for placement in row["placements"]],
+            ) for row in rows]
+
+        self.assertEqual(projection(detailed), projection(compact))
+        for detailed_row, compact_row in zip(detailed, compact):
+            for detailed_placement, compact_placement in zip(
+                detailed_row["placements"],
+                compact_row["placements"],
+            ):
+                self.assertEqual(
+                    len(detailed_placement["menus"]),
+                    detailed_placement["released_menu_count"],
+                )
+                self.assertEqual(compact_placement["menus"], [])
+                self.assertNotIn("/0 ", compact_placement["status_label"])
+        return detailed, compact
+
     def test_catalog_handler_uses_actual_publication(self):
         handlers, env = self._handlers_and_env()
-        result = handlers._catalog(env, company_id=1)
-        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v6")
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+        with patch.object(
+            scenario_surface,
+            "load_runtime_surface",
+            return_value=surface,
+        ):
+            result = handlers._catalog(env, company_id=1)
+        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v7")
         self.assertEqual(result["catalog_status"], "ready")
         self.assertEqual(result["published_page_count"], len(self.expected))
         cardinality = result["catalog_cardinality"]
         self.assertEqual(
             cardinality["center_count"],
-            len(product_menu_source.center_identity_contract()["centers"]),
+            len(result["business_centers"]),
         )
         self.assertEqual(
             result["catalog_presentation"]["summary"],
             f"已发布产品页面 {len(self.expected)} 项"
             f" · 可选业务中心 {len(result['business_centers'])} 个"
+            f" · 已生效业务场景 {cardinality['effective_business_scenario_count']}"
+            f"/{len(result['business_scenarios'])} 个"
             " · 页面均已纳入办理场景",
         )
         self.assertEqual(cardinality["published_page_count"], len(self.expected))
@@ -344,6 +420,10 @@ class TestActualPublicationConsumers(unittest.TestCase):
         self.assertEqual(
             cardinality["actionable_business_scenario_count"],
             len([row for row in result["business_scenarios"] if row["actions"]]),
+        )
+        self.assertEqual(
+            cardinality["effective_business_scenario_count"],
+            len([row for row in result["business_scenarios"] if row["effective_enabled"]]),
         )
         centers = result["business_centers"]
         self.assertEqual(
@@ -367,9 +447,9 @@ class TestActualPublicationConsumers(unittest.TestCase):
         )
         self.assertEqual(
             centers[0]["scene_keys"],
-            ["workspace.home", "work.my_queue"],
+            ["workspace.home", "work.my_queue", "reporting.project_portfolio"],
         )
-        self.assertEqual(centers[0]["scene_count"], 2)
+        self.assertEqual(centers[0]["scene_count"], 3)
         self.assertTrue(centers[0]["recommended"])
         self.assertTrue(
             result["center_activation"]["apply_label"].strip(),
@@ -394,31 +474,39 @@ class TestActualPublicationConsumers(unittest.TestCase):
         )
         self.assertEqual(
             sum(center["scene_count"] for center in centers),
-            len({
-                scene_key
-                for center in centers
-                for scene_key in center["scene_keys"]
-            }),
+            sum(len(row["placements"]) for row in result["business_scenarios"]),
         )
         center_by_key = {center["key"]: center for center in centers}
         for row in result["business_scenarios"]:
-            self.assertIn(row["center_key"], center_by_key)
-            self.assertIn(row["scene_key"], center_by_key[row["center_key"]]["scene_keys"])
-            self.assertEqual(row["center_label"], center_by_key[row["center_key"]]["name"])
-            self.assertGreater(row["center_sequence"], 0)
             self.assertGreater(row["scenario_sequence"], 0)
+            if len(row["placements"]) > 1:
+                self.assertTrue(row["cross_center"])
+            self.assertEqual(bool(row["cross_center_label"]), row["cross_center"])
+            for placement in row["placements"]:
+                self.assertIn(placement["center_key"], center_by_key)
+                self.assertIn(row["scene_key"], center_by_key[placement["center_key"]]["scene_keys"])
+                self.assertEqual(
+                    placement["center_label"],
+                    center_by_key[placement["center_key"]]["name"],
+                )
+                self.assertGreater(placement["center_sequence"], 0)
+                self.assertEqual(
+                    placement["effective_enabled"],
+                    placement["effective_menu_count"] > 0,
+                )
         self.assertEqual(
-            [(row["center_sequence"], row["scenario_sequence"], row["scene_key"])
+            [(row["placements"][0]["center_sequence"], row["scenario_sequence"], row["scene_key"])
              for row in result["business_scenarios"]],
             sorted(
-                (row["center_sequence"], row["scenario_sequence"], row["scene_key"])
+                (row["placements"][0]["center_sequence"], row["scenario_sequence"], row["scene_key"])
                 for row in result["business_scenarios"]
             ),
         )
         self.assertEqual(
             {
-                (row["center_key"], row["scene_key"])
+                (placement["center_key"], row["scene_key"])
                 for row in result["business_scenarios"]
+                for placement in row["placements"]
             },
             {
                 (center["key"], scene_key)
@@ -426,6 +514,496 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 for scene_key in center["scene_keys"]
             },
         )
+        owners = {
+            row["key"]: row.get("owner_center")
+            for row in surface["scenarios"]
+        }
+        cross_rows = [
+            row for row in result["business_scenarios"]
+            if row["cross_center"]
+        ]
+        self.assertEqual(len(cross_rows), 6)
+        self.assertEqual(
+            sum(
+                placement["released_menu_count"]
+                for row in cross_rows
+                for placement in row["placements"]
+                if placement["center_key"] != owners[row["scene_key"]]
+            ),
+            11,
+        )
+        labor = next(
+            row for row in result["business_scenarios"]
+            if row["scene_key"] == "resource.labor"
+        )
+        self.assertEqual(
+            [placement["center_key"] for placement in labor["placements"]],
+            ["construction.center.project", "construction.center.supply_chain"],
+        )
+        self.assertEqual(
+            [
+                placement["released_menu_count"]
+                for placement in labor["placements"]
+            ],
+            [3, 3],
+        )
+        self.assertIn("2 个业务中心", labor["cross_center_label"])
+
+    def test_formal_workbench_direct_entries_keep_catalog_and_company_state(self):
+        params = {}
+        handlers, env = self._handlers_and_env(can_manage=True, params=params)
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+        expected_business_scene_keys = _business_scenario_keys(surface)
+        business_menu_pairs = {
+            (binding["menu_key"], scene["key"])
+            for scene in surface["scenarios"]
+            if (scene.get("enablement_scope") or business_enablement.BUSINESS_SCOPE)
+            == business_enablement.BUSINESS_SCOPE
+            for binding in scene.get("bindings") or []
+        }
+        direct_kinds = {
+            row["menu_xmlid"]: row["kind"]
+            for row in surface["direct_platform_pages"]
+        }
+        direct_business_menus = {
+            pair for pair in business_menu_pairs
+            if pair[0] in direct_kinds
+        }
+        self.assertEqual(len(business_menu_pairs), 127)
+        self.assertEqual(len(direct_business_menus), 8)
+        with patch.object(
+            scenario_surface,
+            "load_runtime_surface",
+            return_value=surface,
+        ):
+            catalog = handlers._catalog(env, company_id=1)
+            business_rows = catalog["business_scenarios"]
+            self.assertEqual(len(business_rows), len(expected_business_scene_keys))
+            self.assertEqual(
+                {row["scene_key"] for row in business_rows},
+                expected_business_scene_keys,
+            )
+            self.assertTrue(all(row["effective_enabled"] for row in business_rows))
+            self.assertEqual(sum(row["cross_center"] for row in business_rows), 6)
+            self.assertEqual(
+                {
+                    (menu["menu_xmlid"], row["scene_key"])
+                    for row in business_rows
+                    for placement in row["placements"]
+                    for menu in placement["menus"]
+                },
+                business_menu_pairs,
+            )
+            workbench_rows = [
+                row
+                for row in business_rows
+                if any(
+                    placement["center_key"] == "workspace.home.workbench"
+                    for placement in row["placements"]
+                )
+            ]
+            self.assertEqual(
+                {row["scene_key"] for row in workbench_rows},
+                {"workspace.home", "work.my_queue", "reporting.project_portfolio"},
+            )
+            self.assertTrue(all(row["effective_enabled"] for row in workbench_rows))
+            workbench_center = next(
+                row
+                for row in catalog["business_centers"]
+                if row["key"] == "workspace.home.workbench"
+            )
+            self.assertTrue(workbench_center["enable_allowed"])
+            self.assertEqual(workbench_center["enabled_scene_count"], 3)
+
+            center_handler = handlers.ScenarioCenterActivationSetHandler()
+            center_handler.env = env
+            cleared = center_handler.handle({
+                "company_id": 1,
+                "update_mode": "bulk",
+                "center_keys": [],
+            })
+            self.assertTrue(cleared["ok"], cleared)
+            self.assertEqual(cleared["data"]["scene_keys"], [])
+            self.assertEqual(cleared["data"]["enabled_scene_count"], 0)
+            effective, _choices, _scoped_index = (
+                business_enablement.company_delivery_selection(
+                    env,
+                    1,
+                    surface,
+                    scenario_surface.runtime_menu_scope(env, surface)[0],
+                )
+            )
+            self.assertFalse(any(effective.values()))
+            restored = center_handler.handle({
+                "company_id": 1,
+                "update_mode": "center",
+                "center_key": "workspace.home.workbench",
+                "enabled": True,
+            })
+            self.assertTrue(restored["ok"], restored)
+            self.assertEqual(
+                restored["data"]["scene_keys"],
+                ["reporting.project_portfolio", "work.my_queue", "workspace.home"],
+            )
+            effective, _choices, _scoped_index = (
+                business_enablement.company_delivery_selection(
+                    env,
+                    1,
+                    surface,
+                    scenario_surface.runtime_menu_scope(env, surface)[0],
+                )
+            )
+            self.assertEqual(
+                {
+                    scene
+                    for scene, enabled in effective.items()
+                    if enabled
+                },
+                {"reporting.project_portfolio", "work.my_queue", "workspace.home"},
+            )
+            menu_handler = handlers.ScenarioActivationSetHandler()
+            menu_handler.env = env
+            for menu_xmlid, scene_key in sorted(direct_business_menus):
+                for enabled in (False, True):
+                    result = menu_handler.handle({
+                        "company_id": 1,
+                        "scene_key": scene_key,
+                        "enablement_scope": business_enablement.MENU_SCOPE,
+                        "menu_xmlid": menu_xmlid,
+                        "enabled": enabled,
+                    })
+                    self.assertTrue(result["ok"], (scene_key, menu_xmlid, result))
+                    self.assertEqual(
+                        result["data"]["catalog_readback"]["configured_enabled"],
+                        enabled,
+                    )
+            workspace_home = next(
+                row
+                for row in handlers._catalog(env, company_id=1)["business_scenarios"]
+                if row["scene_key"] == "workspace.home"
+            )
+            self.assertTrue(workspace_home["effective_enabled"])
+
+    def test_center_enablement_uses_only_effective_placements_in_that_center(self):
+        params = {}
+        handlers, env = self._handlers_and_env(can_manage=True, params=params)
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+        scene_key = "resource.labor"
+        index = scenario_surface.build_menu_index(surface)
+        project_menus = [
+            menu
+            for menu, location in index.items()
+            if any(
+                placement.get("center_key") == "construction.center.project"
+                for placement in location.get("scenario_locations") or []
+            )
+        ]
+        self.assertTrue(project_menus)
+        for menu in project_menus:
+            for placement in index[menu]["scenario_locations"]:
+                if placement.get("center_key") != "construction.center.project":
+                    continue
+                params[tenant_scene_activation.enablement_param_key(
+                    1,
+                    business_enablement.menu_key(
+                        placement["scenario_key"],
+                        menu,
+                    ),
+                )] = "0"
+        with patch.object(
+            scenario_surface,
+            "load_runtime_surface",
+            return_value=surface,
+        ):
+            catalog = handlers._catalog(env, company_id=1)
+        labor = next(
+            row for row in catalog["business_scenarios"]
+            if row["scene_key"] == scene_key
+        )
+        project = next(
+            placement for placement in labor["placements"]
+            if placement["center_key"] == "construction.center.project"
+        )
+        supply_chain = next(
+            placement for placement in labor["placements"]
+            if placement["center_key"] == "construction.center.supply_chain"
+        )
+        self.assertFalse(project["effective_enabled"])
+        self.assertTrue(supply_chain["effective_enabled"])
+        effective, _choices, scoped_index = (
+            business_enablement.company_delivery_selection(
+                env,
+                1,
+                surface,
+                scenario_surface.build_menu_index(surface),
+            )
+        )
+        centers = business_enablement.scenario_center_enablement(
+            scoped_index,
+            effective,
+        )
+        self.assertFalse(centers.get("construction.center.project"))
+        self.assertTrue(centers.get("construction.center.supply_chain"))
+
+    def test_catalog_status_does_not_depend_on_menu_detail_projection(self):
+        params = {}
+        handlers, env = self._handlers_and_env(can_manage=True, params=params)
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+
+        detailed, _compact = self._assert_catalog_status_matches_without_menu_details(
+            surface,
+            env,
+        )
+        self.assertEqual(
+            sum(len(row["placements"]) for row in detailed),
+            48,
+        )
+
+        labor = next(
+            row for row in detailed
+            if row["scene_key"] == "resource.labor"
+        )
+        project = next(
+            placement for placement in labor["placements"]
+            if placement["center_key"] == "construction.center.project"
+        )
+        self.assertGreater(project["released_menu_count"], 1)
+        disabled_menu = project["menus"][0]["menu_xmlid"]
+        params[tenant_scene_activation.enablement_param_key(
+            1,
+            business_enablement.menu_key("resource.labor", disabled_menu),
+        )] = "0"
+
+        detailed, _compact = self._assert_catalog_status_matches_without_menu_details(
+            surface,
+            env,
+        )
+        project = next(
+            placement
+            for row in detailed
+            if row["scene_key"] == "resource.labor"
+            for placement in row["placements"]
+            if placement["center_key"] == "construction.center.project"
+        )
+        self.assertGreater(project["effective_menu_count"], 0)
+        self.assertLess(
+            project["effective_menu_count"],
+            project["released_menu_count"],
+        )
+        self.assertEqual(
+            project["status_label"],
+            f"本中心 {project['effective_menu_count']}/"
+            f"{project['released_menu_count']} 个菜单生效",
+        )
+
+    def test_all_disabled_menus_are_not_counted_as_effective_anywhere(self):
+        params = {}
+        handlers, env = self._handlers_and_env(can_manage=True, params=params)
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+        scene_key = "project.planning"
+        with patch.object(
+            scenario_surface,
+            "load_runtime_surface",
+            return_value=surface,
+        ):
+            baseline = handlers._catalog(env, company_id=1)
+            scene = next(
+                row for row in baseline["business_scenarios"]
+                if row["scene_key"] == scene_key
+            )
+            menus = [
+                menu["menu_xmlid"]
+                for placement in scene["placements"]
+                for menu in placement["menus"]
+            ]
+            self.assertGreaterEqual(len(menus), 2)
+            for menu_xmlid in menus:
+                params[tenant_scene_activation.enablement_param_key(
+                    1,
+                    business_enablement.menu_key(scene_key, menu_xmlid),
+                )] = "0"
+
+            refreshed = handlers._catalog(env, company_id=1)
+            disabled = next(
+                row for row in refreshed["business_scenarios"]
+                if row["scene_key"] == scene_key
+            )
+            self.assertTrue(disabled["configured_enabled"])
+            self.assertFalse(disabled["effective_enabled"])
+            self.assertEqual(disabled["status_label"], "已配置启用，全部菜单已停用")
+            self.assertTrue(all(
+                not placement["effective_enabled"]
+                and placement["effective_menu_count"] == 0
+                for placement in disabled["placements"]
+            ))
+            self._assert_catalog_status_matches_without_menu_details(surface, env)
+            baseline_center = next(
+                row for row in baseline["business_centers"]
+                if row["key"] == "construction.center.project"
+            )
+            refreshed_center = next(
+                row for row in refreshed["business_centers"]
+                if row["key"] == "construction.center.project"
+            )
+            self.assertEqual(
+                refreshed_center["enabled_scene_count"],
+                baseline_center["enabled_scene_count"] - 1,
+            )
+            self.assertEqual(
+                refreshed["catalog_cardinality"]["effective_business_scenario_count"],
+                baseline["catalog_cardinality"]["effective_business_scenario_count"] - 1,
+            )
+            index = scenario_surface.build_menu_index(surface)
+            effective, _choices, scoped_index = business_enablement.company_delivery_selection(
+                env,
+                1,
+                surface,
+                index,
+            )
+            self.assertFalse(effective[scene_key])
+            self.assertTrue(all(
+                not business_enablement.enabled_scenario_locations(
+                    scoped_index[menu_xmlid],
+                    effective,
+                )
+                for menu_xmlid in menus
+            ))
+
+    def test_scene_write_readback_reports_effective_state_after_all_menus_disabled(self):
+        params = {}
+        handlers, env = self._handlers_and_env(can_manage=True, params=params)
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+        scene_key = "project.planning"
+        with patch.object(
+            scenario_surface,
+            "load_runtime_surface",
+            return_value=surface,
+        ):
+            catalog = handlers._catalog(env, company_id=1)
+            scene = next(
+                row for row in catalog["business_scenarios"]
+                if row["scene_key"] == scene_key
+            )
+            menus = [
+                menu["menu_xmlid"]
+                for placement in scene["placements"]
+                for menu in placement["menus"]
+            ]
+            params[tenant_scene_activation.enablement_param_key(
+                1,
+                business_enablement.business_key(scene_key),
+            )] = "0"
+            for menu_xmlid in menus:
+                params[tenant_scene_activation.enablement_param_key(
+                    1,
+                    business_enablement.menu_key(scene_key, menu_xmlid),
+                )] = "0"
+            handler = handlers.ScenarioActivationSetHandler()
+            handler.env, handler.params = env, {}
+            before = handlers._catalog(env, company_id=1)
+            enabled = handler.handle({
+                "company_id": 1,
+                "scene_key": scene_key,
+                "enablement_scope": business_enablement.BUSINESS_SCOPE,
+                "enabled": True,
+            })
+            self.assertTrue(enabled["ok"], enabled)
+            self.assertTrue(enabled["data"]["catalog_readback"]["configured_enabled"])
+            self.assertFalse(enabled["data"]["catalog_readback"]["effective_enabled"])
+            self.assertEqual(
+                enabled["data"]["catalog_readback"]["effective_business_scene_count"],
+                before["catalog_cardinality"]["effective_business_scenario_count"],
+            )
+
+            enabled_menu = handler.handle({
+                "company_id": 1,
+                "scene_key": scene_key,
+                "menu_xmlid": menus[0],
+                "enablement_scope": business_enablement.MENU_SCOPE,
+                "enabled": True,
+            })
+            self.assertTrue(enabled_menu["ok"], enabled_menu)
+            self.assertTrue(enabled_menu["data"]["catalog_readback"]["configured_enabled"])
+            self.assertTrue(enabled_menu["data"]["catalog_readback"]["effective_enabled"])
+            self.assertEqual(
+                enabled_menu["data"]["catalog_readback"]["effective_business_scene_count"],
+                before["catalog_cardinality"]["effective_business_scenario_count"] + 1,
+            )
+
+    def test_center_row_update_cannot_overwrite_another_center_choice(self):
+        params = {}
+        handlers, env = self._handlers_and_env(can_manage=True, params=params)
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+        project_key = "construction.center.project"
+        finance_key = "construction.center.finance"
+        handler = handlers.ScenarioCenterActivationSetHandler()
+        handler.env, handler.params = env, {}
+        with patch.object(
+            scenario_surface,
+            "load_runtime_surface",
+            return_value=surface,
+        ):
+            project_closed = handler.handle({
+                "company_id": 1,
+                "update_mode": "center",
+                "center_key": project_key,
+                "enabled": False,
+            })
+            self.assertTrue(project_closed["ok"], project_closed)
+            self.assertEqual(project_closed["data"]["update_mode"], "center")
+            self.assertEqual(
+                project_closed["data"]["affected_center_keys"],
+                [project_key],
+            )
+            self.assertNotIn(
+                business_enablement.center_key(finance_key),
+                {
+                    key[len("sc.scene.tenant.enablement.1."):]
+                    for key in params
+                    if key.startswith("sc.scene.tenant.enablement.1.")
+                },
+            )
+
+            finance_closed = handler.handle({
+                "company_id": 1,
+                "update_mode": "center",
+                "center_key": finance_key,
+                "enabled": False,
+            })
+            self.assertTrue(finance_closed["ok"], finance_closed)
+            project_storage = tenant_scene_activation.enablement_param_key(
+                1,
+                business_enablement.center_key(project_key),
+            )
+            finance_storage = tenant_scene_activation.enablement_param_key(
+                1,
+                business_enablement.center_key(finance_key),
+            )
+            self.assertEqual(params[project_storage], "0")
+            self.assertEqual(params[finance_storage], "0")
+            self.assertNotIn(project_key, finance_closed["data"]["affected_center_keys"])
+            self.assertTrue(any(
+                update["center_key"] == finance_key
+                and update["configured_enabled"] is False
+                for update in finance_closed["data"]["center_updates"]
+            ))
+
+            bulk = handler.handle({
+                "company_id": 1,
+                "update_mode": "bulk",
+                "center_keys": [project_key],
+            })
+            self.assertTrue(bulk["ok"], bulk)
+            self.assertEqual(bulk["data"]["update_mode"], "bulk")
+            self.assertEqual(bulk["data"]["center_keys"], [project_key])
+            self.assertEqual(params[project_storage], "1")
+            self.assertEqual(params[finance_storage], "0")
 
     def test_activation_request_group_gate_allows_admin_and_rejects_ordinary_user(self):
         handlers, env = self._handlers_and_env()
@@ -509,7 +1087,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
 
                     model = types.SimpleNamespace(
                         set_param=set_param,
-                        get_param=lambda key, default="0": params.get(key, default),
+                        get_param=lambda key, default="": params.get(key, default),
                         search_read=_search_config_parameters(params.get),
                     )
                     return types.SimpleNamespace(sudo=lambda: model)
@@ -524,7 +1102,8 @@ class TestActualPublicationConsumers(unittest.TestCase):
             row = next(item for item in catalog["business_scenarios"]
                        if item["scene_key"] == scene_key)
             self.assertNotIn(storage_key, params)
-            self.assertTrue(row["tenant_enabled"])
+            self.assertTrue(row["configured_enabled"])
+            self.assertTrue(row["effective_enabled"])
             self.assertTrue(row["product_released"])
             self.assertEqual(row["status_label"], "企业已启用")
             self.assertEqual(row["actions"], [
@@ -550,7 +1129,8 @@ class TestActualPublicationConsumers(unittest.TestCase):
             reread = handlers._catalog(env, company_id=1)
             reread_row = next(item for item in reread["business_scenarios"]
                               if item["scene_key"] == scene_key)
-            self.assertFalse(reread_row["tenant_enabled"])
+            self.assertFalse(reread_row["configured_enabled"])
+            self.assertFalse(reread_row["effective_enabled"])
             self.assertEqual(reread_row["status_label"], "产品未发布，不可启用")
             self.assertEqual(reread_row["actions"], [])
 
@@ -568,7 +1148,8 @@ class TestActualPublicationConsumers(unittest.TestCase):
             reactivated = handlers._catalog(env, company_id=1)
             reactivated_row = next(item for item in reactivated["business_scenarios"]
                                    if item["scene_key"] == scene_key)
-            self.assertFalse(reactivated_row["tenant_enabled"])
+            self.assertFalse(reactivated_row["configured_enabled"])
+            self.assertFalse(reactivated_row["effective_enabled"])
             self.assertEqual(reactivated_row["actions"], [
                 {"key": "enable", "label": "启用", "enabled": True},
             ])
@@ -599,7 +1180,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 if name == "ir.config_parameter":
                     model = types.SimpleNamespace(
                         set_param=lambda key, value: params.__setitem__(key, value),
-                        get_param=lambda key, default="0": params.get(key, default),
+                        get_param=lambda key, default="": params.get(key, default),
                         search_read=_search_config_parameters(params.get),
                     )
                     return types.SimpleNamespace(sudo=lambda: model)
@@ -621,6 +1202,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             params[scene_storage] = "0"
             project_result = handler.handle({
                 "company_id": 1,
+                "update_mode": "bulk",
                 "center_keys": [project_center["key"]],
             })
             self.assertTrue(project_result["ok"], project_result)
@@ -630,6 +1212,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
 
             workspace_result = handler.handle({
                 "company_id": 1,
+                "update_mode": "bulk",
                 "center_keys": [workspace_center["key"]],
             })
             self.assertTrue(workspace_result["ok"], workspace_result)
@@ -637,13 +1220,18 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 params[tenant_scene_activation.enablement_param_key(1, business_enablement.center_key(project_center["key"]))],
                 "0",
             )
-            restored = handler.handle({"company_id": 1, "center_keys": [project_center["key"]]})
+            restored = handler.handle({
+                "company_id": 1,
+                "update_mode": "bulk",
+                "center_keys": [project_center["key"]],
+            })
             self.assertTrue(restored["ok"], restored)
             self.assertEqual(restored["data"]["scene_keys"], project_result["data"]["scene_keys"])
             self.assertEqual(params[scene_storage], "0")
 
             empty_result = handler.handle({
                 "company_id": 1,
+                "update_mode": "bulk",
                 "center_keys": [],
             })
             self.assertTrue(empty_result["ok"], empty_result)
@@ -652,7 +1240,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertEqual(empty_result["data"]["enabled_scene_count"], 0)
             reread = handlers._catalog(env, company_id=1)
             self.assertFalse(any(
-                row["tenant_enabled"] for row in reread["business_scenarios"]
+                row["effective_enabled"] for row in reread["business_scenarios"]
             ))
 
     def test_workspace_handler_uses_actual_publication(self):
@@ -660,7 +1248,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
         handler = handlers.WorkspaceScenarioProjectionGetHandler()
         handler.env, handler.params = env, {}
         result = handler.handle()["data"]
-        self.assertEqual(result["contract_version"], "workspace_scenario_projection.v2")
+        self.assertEqual(result["contract_version"], "workspace_scenario_projection.v3")
         surface = scenario_surface.load_surface()
         expected_keys = _business_scenario_keys(surface)
         expected_count = len(expected_keys)
@@ -1399,7 +1987,7 @@ class TestAuthorizedWorkspaceProjection(unittest.TestCase):
                 if runtime is not None:
                     return runtime
                 if name == "ir.config_parameter":
-                    def get_param(key, default="0"):
+                    def get_param(key, default=""):
                         queries.append(key)
                         rest = key[len("sc.scene.tenant.enablement."):]
                         scene_key = rest.split(".", 1)[1] if "." in rest else rest
@@ -1733,6 +2321,45 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             ]
         )
 
+    def test_enabled_direct_entry_remains_eligible_for_formal_navigation(self):
+        location = {
+            "location": "scenario",
+            "scenario_key": "admin.organization",
+            "scenario_active": True,
+            "center_key": "construction.center.administration",
+            "scenario_locations": [{
+                "location": "scenario",
+                "menu_id": 1,
+                "scenario_key": "admin.organization",
+                "scenario_active": True,
+                "company_center_enabled": True,
+                "company_menu_enabled": True,
+                "scenario_sequence": 10,
+                "sequence": 10,
+                "intent": "view",
+                "center_key": "construction.center.administration",
+            }],
+            "menu_id": 1,
+            "direct_platform_exempt": True,
+            "direct_platform_kind": "workbench_direct",
+        }
+        source = {"primary_actions": [{
+            "menu_id": 1,
+            "action_id": 11,
+            "menu_xmlid": "test.workbench",
+        }]}
+        result = business_enablement.filter_business_authority(
+            source,
+            surface_index={"test.workbench": location},
+            enabled={"admin.organization": True},
+            entries=[],
+            menu_xmlids_by_id={1: "test.workbench"},
+            company_id=9,
+        )
+        selected = result["scenario_composition"]["selected_by_menu"]["1"]
+        self.assertNotIn("direct_exempt", selected)
+        self.assertTrue(scenario_surface._scenario_navigation_eligible(selected))
+
     def test_unselected_shared_menu_is_denied_without_losing_composition(self):
         location = {
             "location": "scenario",
@@ -1907,10 +2534,10 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             "config.enterprise_initialization",
             {row["scene_key"] for row in rows},
         )
-        self.assertFalse(any(row["tenant_enabled"] for row in rows))
+        self.assertFalse(any(row["effective_enabled"] for row in rows))
         key = next(row["scene_key"] for row in rows if row["product_released"])
         rows = business_enablement.business_catalog(surface, release, {business_enablement.business_key(key): True})
-        self.assertEqual([row["scene_key"] for row in rows if row["tenant_enabled"]], [key])
+        self.assertEqual([row["scene_key"] for row in rows if row["effective_enabled"]], [key])
         published = {**surface, "runtime_scope": "published_release"}
         with patch.object(
             scenario_surface,
@@ -2001,7 +2628,7 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
                 if name == "ir.config_parameter":
                     def set_param(key, value):
                         params[key] = value
-                    def get_param(key, default="0"):
+                    def get_param(key, default=""):
                         return params.get(key, default)
                     return types.SimpleNamespace(
                         sudo=lambda: types.SimpleNamespace(
@@ -2012,7 +2639,18 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
                 raise AssertionError(name)
         handler = handlers.ScenarioActivationSetHandler()
         handler.env, handler.params = Env(), {}
-        catalog = {"business_scenarios": [{"scene_key": "project.management", "product_released": True}]}
+        catalog = {
+            "business_scenarios": [{
+                "scene_key": "project.management",
+                "product_released": True,
+                "configured_enabled": True,
+                "effective_enabled": True,
+                "placements": [],
+            }],
+            "catalog_cardinality": {
+                "effective_business_scenario_count": 1,
+            },
+        }
         with patch.object(handlers, "_catalog", return_value=catalog):
             for enabled in (True, False):
                 result = handler.handle({"scene_key": "project.management", "enablement_scope": "business.v1", "enabled": enabled})
@@ -2086,7 +2724,8 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             surface, {}, stored, can_manage=True,
         )
         row = rows[0]
-        self.assertTrue(row["tenant_enabled"])
+        self.assertTrue(row["configured_enabled"])
+        self.assertFalse(row["effective_enabled"])
         self.assertFalse(row["product_released"])
         self.assertEqual(row["status_label"], "已保存启用，产品未发布")
         self.assertEqual(row["release_label"], "未发布")
@@ -2158,24 +2797,24 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             },
         )[0]
         self.assertEqual(
-            [menu["label"] for menu in row["menus"]],
+            [menu["label"] for menu in row["placements"][0]["menus"]],
             ["第一菜单", "第二菜单"],
         )
         self.assertEqual(
-            [menu["sequence"] for menu in row["menus"]],
+            [menu["sequence"] for menu in row["placements"][0]["menus"]],
             [10, 20],
         )
         self.assertTrue(row["configured_enabled"])
-        self.assertFalse(row["tenant_enabled"])
+        self.assertFalse(row["effective_enabled"])
         self.assertEqual(
             row["status_label"],
-            "已配置启用，所属业务中心已停用",
+            "已配置启用，全部所属业务中心已停用",
         )
         self.assertTrue(all(
             menu["configured_enabled"]
             and not menu["effective_enabled"]
             and menu["status_label"] == "所属业务中心已停用"
-            for menu in row["menus"]
+            for menu in row["placements"][0]["menus"]
         ))
 
     def test_inactive_false_selection_has_no_enable_action(self):
@@ -2193,7 +2832,8 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             {business_enablement.business_key("test.scene"): False},
             can_manage=True,
         )
-        self.assertFalse(rows[0]["tenant_enabled"])
+        self.assertFalse(rows[0]["configured_enabled"])
+        self.assertFalse(rows[0]["effective_enabled"])
         self.assertFalse(rows[0]["product_released"])
         self.assertEqual(rows[0]["actions"], [])
 
@@ -2217,8 +2857,9 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
                 unavailable = business_enablement.business_catalog(
                     inactive, {"test.menu": "released"}, stored, can_manage=True,
                 )[0]
-                self.assertIs(available["tenant_enabled"], enabled)
-                self.assertIs(unavailable["tenant_enabled"], enabled)
+                self.assertIs(available["effective_enabled"], enabled)
+                self.assertIs(unavailable["configured_enabled"], enabled)
+                self.assertIs(unavailable["effective_enabled"], False)
                 self.assertEqual(stored, {business_enablement.business_key("test.scene"): enabled})
                 self.assertNotIn("enable", [action["key"] for action in unavailable["actions"]])
 
@@ -2233,7 +2874,8 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             {business_enablement.business_key("test.scene"): True},
             can_manage=True,
         )[0]
-        self.assertTrue(row["tenant_enabled"])
+        self.assertTrue(row["configured_enabled"])
+        self.assertFalse(row["effective_enabled"])
         self.assertFalse(row["product_released"])
         self.assertEqual(row["released_menu_count"], 0)
         self.assertEqual(row["actions"], [
@@ -2255,7 +2897,8 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             {business_enablement.business_key("test.scene"): True},
             can_manage=False,
         )[0]
-        self.assertTrue(row["tenant_enabled"])
+        self.assertTrue(row["configured_enabled"])
+        self.assertFalse(row["effective_enabled"])
         self.assertEqual(row["status_label"], "已保存启用，产品未发布")
         self.assertEqual(row["actions"], [])
 

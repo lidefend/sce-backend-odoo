@@ -261,6 +261,30 @@ class ProductCenterPolicyTest(unittest.TestCase):
             )
         )
 
+    def test_native_action_context_is_the_only_source_for_admin_surface_entry(self):
+        facts = SOURCE.native_facts()
+        action = facts[
+            "smart_construction_core.action_sc_product_scenario_business_scope"
+        ]
+        expected = SOURCE.build_web_surface_entry_target(action.get("context"))
+        _contract, publication = SOURCE.project(SOURCE.load_source())
+        rows = [
+            menu
+            for product in publication["products"]
+            for group in product.get("menu_groups") or []
+            for menu in group.get("menus") or []
+            if menu.get("menu_xmlid")
+            == "smart_construction_core.menu_sc_product_scenario_business_config"
+        ]
+        self.assertTrue(rows, "published Business Scenarios menu must exist")
+        self.assertEqual(
+            {
+                tuple(sorted((row.get("entry_target") or {}).items()))
+                for row in rows
+            },
+            {tuple(sorted(expected.items()))},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

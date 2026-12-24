@@ -33,7 +33,10 @@ const catalogUnavailable = computed(() => props.canRead && (catalog.state.value 
 const nodes = computed(() => {
   if (!props.canRead || catalog.state.value !== 'ready' || catalog.catalogStatus.value !== 'ready'
     || !catalog.actor.value?.can_manage_enterprise_configuration) return props.navigation;
-  const enabled = catalog.rows.value.filter(row => row.tenant_enabled);
+  // Configured scenes remain visible to the administrator even when every
+  // placement is ineffective; the presentation marks them as disabled and
+  // never manufactures an authorized menu route.
+  const enabled = catalog.rows.value.filter(row => row.configured_enabled);
   return addEnterpriseScenesToBusinessSidebar(props.navigation, groupScenariosByCenter(enabled, catalog.businessCenters.value));
 });
 const menuSearchNodes = computed(() => filterCanonicalNavigationByText(nodes.value, props.search));

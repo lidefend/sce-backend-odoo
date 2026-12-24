@@ -54,20 +54,30 @@ export type ScenarioMenu = {
   status_label: string;
   actions: ScenarioAction[];
 };
+export type ScenarioCenterPlacement = {
+  center_key: string;
+  center_label: string;
+  center_sequence: number;
+  menus: ScenarioMenu[];
+  released_menu_count: number;
+  effective_menu_count: number;
+  effective_enabled: boolean;
+  status_label: string;
+};
 export type BusinessScenario = {
   scene_key: string; name: string; enablement_scope: string;
   status_label: string; release_label: string;
   product_qualification: ScenarioProductQualification;
   enablement_blockers: string[];
   enable_allowed: boolean;
-  center_key: string;
-  center_label: string;
-  center_sequence: number;
   scenario_sequence: number;
   configured_enabled: boolean;
-  tenant_enabled: boolean;
+  effective_enabled: boolean;
   released_menu_count?: number;
-  menus: ScenarioMenu[];
+  placements: ScenarioCenterPlacement[];
+  center_keys: string[];
+  cross_center: boolean;
+  cross_center_label: string;
   actions: ScenarioAction[];
 };
 export type ScenarioBusinessCenter = {
@@ -94,9 +104,13 @@ export type ScenarioCenterActivation = {
   selection_confirmed: boolean;
   recommended_center_keys: string[];
 };
+export type ScenarioCenterItem = {
+  row: BusinessScenario;
+  placement: ScenarioCenterPlacement;
+};
 export type ScenarioCenterGroup = {
   center: ScenarioBusinessCenter;
-  scenarios: BusinessScenario[];
+  scenarios: ScenarioCenterItem[];
 };
 export type ScenarioCatalogCardinality = {
   published_page_count: number;
@@ -104,6 +118,9 @@ export type ScenarioCatalogCardinality = {
   unscenarioized_published_page_count: number;
   center_count: number;
   business_scenario_count: number;
+  configured_business_scenario_count: number;
+  effective_business_scenario_count: number;
+  placement_scenario_count: number;
   actionable_business_scenario_count: number;
 };
 export type ScenarioCatalogPresentation = {
@@ -118,6 +135,14 @@ export type ScenarioReadback = {
   enablement_scope: string;
   enabled: boolean;
   target_scope: ScenarioTargetScope;
+  catalog_readback: {
+    company_id: number;
+    scene_key: string;
+    menu_xmlid?: string;
+    configured_enabled: boolean;
+    effective_enabled: boolean;
+    effective_business_scene_count: number;
+  } | null;
   readback: {
     enabled: boolean;
     company_id: number;
@@ -135,13 +160,25 @@ export type ScenarioReadback = {
 export type ScenarioCenterReadback = {
   contract_version: string;
   company_id: number;
+  update_mode: 'center' | 'bulk';
   center_keys: string[];
+  affected_center_keys: string[];
+  center_updates: Array<{
+    center_key: string;
+    configured_enabled: boolean;
+    scene_count: number;
+    enabled_scene_count: number;
+  }>;
   scene_keys: string[];
   enabled_scene_count: number;
   readback: {
     company_id: number;
+    update_mode: 'center' | 'bulk';
     center_keys: string[];
+    affected_center_keys: string[];
+    center_updates: ScenarioCenterReadback['center_updates'];
     scene_keys: string[];
+    enabled_scene_count: number;
     source: string;
     write_committed: boolean;
     access_granted: boolean;
@@ -173,8 +210,36 @@ function validAction(action: ScenarioAction): boolean {
     && typeof action.label === 'string' && action.label && typeof action.enabled === 'boolean');
 }
 
+function validMenu(menu: ScenarioMenu): boolean {
+  return Boolean(menu && typeof menu.menu_xmlid === 'string' && menu.menu_xmlid
+    && menu.enablement_scope === 'business.menu.v1'
+    && typeof menu.label === 'string' && menu.label
+    && Number.isInteger(menu.sequence) && menu.sequence > 0
+    && typeof menu.configured_enabled === 'boolean'
+    && typeof menu.effective_enabled === 'boolean'
+    && typeof menu.status_label === 'string' && menu.status_label
+    && Array.isArray(menu.actions) && menu.actions.every(validAction));
+}
+
+function validPlacement(placement: ScenarioCenterPlacement): boolean {
+  return Boolean(placement
+    && typeof placement.center_key === 'string' && placement.center_key
+    && typeof placement.center_label === 'string' && placement.center_label
+    && Number.isInteger(placement.center_sequence) && placement.center_sequence > 0
+    && Array.isArray(placement.menus) && placement.menus.every(validMenu)
+    && Number.isInteger(placement.released_menu_count) && placement.released_menu_count >= 0
+    && placement.released_menu_count === placement.menus.length
+    && Number.isInteger(placement.effective_menu_count) && placement.effective_menu_count >= 0
+    && placement.effective_menu_count <= placement.released_menu_count
+    && placement.effective_menu_count
+      === placement.menus.filter(menu => menu.effective_enabled).length
+    && typeof placement.effective_enabled === 'boolean'
+    && placement.effective_enabled === (placement.effective_menu_count > 0)
+    && typeof placement.status_label === 'string' && placement.status_label);
+}
+
 function requireCatalog(value: Catalog): Catalog {
-  if (!value || value.contract_version !== 'scenario_activation_catalog.v6'
+  if (!value || value.contract_version !== 'scenario_activation_catalog.v7'
     || !Number.isInteger(value.published_page_count) || value.published_page_count < 0
     || !value.published_snapshot
     || !Number.isInteger(value.published_snapshot.snapshot_id)
@@ -200,6 +265,14 @@ function requireCatalog(value: Catalog): Catalog {
     || value.catalog_cardinality.center_count < 0
     || !Number.isInteger(value.catalog_cardinality.business_scenario_count)
     || value.catalog_cardinality.business_scenario_count !== value.business_scenarios.length
+    || !Number.isInteger(value.catalog_cardinality.configured_business_scenario_count)
+    || value.catalog_cardinality.configured_business_scenario_count < 0
+    || value.catalog_cardinality.configured_business_scenario_count > value.catalog_cardinality.business_scenario_count
+    || !Number.isInteger(value.catalog_cardinality.effective_business_scenario_count)
+    || value.catalog_cardinality.effective_business_scenario_count < 0
+    || value.catalog_cardinality.effective_business_scenario_count > value.catalog_cardinality.business_scenario_count
+    || !Number.isInteger(value.catalog_cardinality.placement_scenario_count)
+    || value.catalog_cardinality.placement_scenario_count < value.catalog_cardinality.business_scenario_count
     || !Number.isInteger(value.catalog_cardinality.actionable_business_scenario_count)
     || value.catalog_cardinality.actionable_business_scenario_count < 0
     || !Number.isInteger(value.company_id) || value.company_id <= 0
@@ -213,21 +286,21 @@ function requireCatalog(value: Catalog): Catalog {
     || !Array.isArray(value.business_scenarios)
     || value.business_scenarios.some(row => !row || ['scene_key', 'name', 'enablement_scope', 'status_label', 'release_label']
       .some(key => typeof row[key as keyof BusinessScenario] !== 'string' || !row[key as keyof BusinessScenario])
-      || ['center_key', 'center_label'].some(
-        key => typeof row[key as keyof BusinessScenario] !== 'string'
-          || !row[key as keyof BusinessScenario],
-      )
-      || !Number.isInteger(row.center_sequence) || row.center_sequence <= 0
       || !Number.isInteger(row.scenario_sequence) || row.scenario_sequence <= 0
-      || typeof row.configured_enabled !== 'boolean' || typeof row.tenant_enabled !== 'boolean'
+      || typeof row.configured_enabled !== 'boolean' || typeof row.effective_enabled !== 'boolean'
       || !Array.isArray(row.actions) || !row.actions.every(validAction)
-      || !Array.isArray(row.menus) || row.menus.some(menu => !menu || typeof menu.menu_xmlid !== 'string'
-        || !menu.menu_xmlid || menu.enablement_scope !== 'business.menu.v1' || typeof menu.label !== 'string' || !menu.label
-        || !Number.isInteger(menu.sequence) || menu.sequence <= 0
-        || typeof menu.configured_enabled !== 'boolean' || typeof menu.effective_enabled !== 'boolean'
-        || typeof menu.status_label !== 'string' || !menu.status_label
-        || !Array.isArray(menu.actions) || !menu.actions.every(validAction))
-      || new Set(row.menus.map(menu => menu.menu_xmlid)).size !== row.menus.length
+      || !Array.isArray(row.placements) || !row.placements.length
+      || !row.placements.every(validPlacement)
+      || row.effective_enabled !== row.placements.some(placement => placement.effective_enabled)
+      || new Set(row.placements.map(placement => placement.center_key)).size !== row.placements.length
+      || !Array.isArray(row.center_keys) || row.center_keys.length !== row.placements.length
+      || [...row.center_keys].sort().join('\n') !== row.placements.map(placement => placement.center_key).sort().join('\n')
+      || typeof row.cross_center !== 'boolean'
+      || (row.placements.length > 1 && !row.cross_center)
+      || typeof row.cross_center_label !== 'string'
+      || (row.cross_center ? !row.cross_center_label.trim() : Boolean(row.cross_center_label))
+      || new Set(row.placements.flatMap(placement => placement.menus.map(menu => menu.menu_xmlid))).size
+        !== row.placements.flatMap(placement => placement.menus).length
       || !row.product_qualification || typeof row.product_qualification.status !== 'string'
       || typeof row.product_qualification.label !== 'string' || !row.product_qualification.label
       || typeof row.product_qualification.reason_code !== 'string'
@@ -257,17 +330,34 @@ function requireCatalog(value: Catalog): Catalog {
     ))
     || new Set(value.business_scenarios.map(row => row.scene_key)).size !== value.business_scenarios.length
     || value.business_centers.reduce((count, center) => count + center.scene_count, 0)
-      !== value.business_scenarios.length
-    || value.business_scenarios.some(row => !value.business_centers.some(
-      center => center.key === row.center_key && center.scene_keys.includes(row.scene_key),
-    ))
+      !== value.business_scenarios.reduce((count, row) => count + row.placements.length, 0)
+    || value.business_scenarios.some(row => row.placements.some(placement => (
+      !value.business_centers.some(
+        center => center.key === placement.center_key && center.scene_keys.includes(row.scene_key),
+      )
+    )))
     || value.business_centers.some(center => center.scene_keys.some(
       key => !value.business_scenarios.some(
-        row => row.scene_key === key && row.center_key === center.key,
+        row => row.scene_key === key
+          && row.placements.some(placement => placement.center_key === center.key),
       ),
     ))
+    || value.business_centers.some(center => (
+      center.enabled_scene_count !== value.business_scenarios.reduce(
+        (count, row) => count + row.placements.filter(placement => (
+          placement.center_key === center.key && placement.effective_enabled
+        )).length,
+        0,
+      )
+    ))
+    || value.catalog_cardinality.placement_scenario_count
+      !== value.business_centers.reduce((count, center) => count + center.scene_count, 0)
+    || value.catalog_cardinality.configured_business_scenario_count
+      !== value.business_scenarios.filter(row => row.configured_enabled).length
+    || value.catalog_cardinality.effective_business_scenario_count
+      !== value.business_scenarios.filter(row => row.effective_enabled).length
     || !value.center_activation
-    || value.center_activation.contract_version !== 'scenario_center_activation.v2'
+    || value.center_activation.contract_version !== 'scenario_center_activation.v3'
     || ['title', 'description', 'selection_label', 'selection_count_label',
       'apply_label', 'intent'].some(
       key => typeof value.center_activation[key as keyof ScenarioCenterActivation] !== 'string'
@@ -290,51 +380,97 @@ export function groupScenariosByCenter(
 ): ScenarioCenterGroup[] {
   const centerByKey = new Map(centers.map(center => [center.key, center]));
   for (const row of rows) {
-    if (!centerByKey.has(row.center_key)) {
-      throw contractGapError({
-        kind: 'contract_defect',
-        missing: `business_scenarios.${row.scene_key}.center_key`,
-        requiredDeclarationLayer: 'P1:smart_construction_scene:scenario.activation.catalog.get',
-      }, `业务场景 ${row.name} 的所属业务中心未声明`);
+    for (const placement of row.placements) {
+      if (!centerByKey.has(placement.center_key)) {
+        throw contractGapError({
+          kind: 'contract_defect',
+          missing: `business_scenarios.${row.scene_key}.placements.${placement.center_key}`,
+          requiredDeclarationLayer: 'P1:smart_construction_scene:scenario.activation.catalog.get',
+        }, `业务场景 ${row.name} 的发布中心 ${placement.center_label} 未声明`);
+      }
     }
   }
   return centers
-    .filter(center => rows.some(row => row.center_key === center.key))
+    .filter(center => rows.some(row => row.placements.some(placement => placement.center_key === center.key)))
     .slice()
     .sort((left, right) => left.sequence - right.sequence || left.name.localeCompare(right.name))
     .map(center => ({
       center,
       scenarios: rows
-        .filter(row => row.center_key === center.key)
+        .flatMap(row => row.placements
+          .filter(placement => placement.center_key === center.key)
+          .map(placement => ({ row, placement })))
         .slice()
         .sort((left, right) => (
-          left.scenario_sequence - right.scenario_sequence
-          || left.name.localeCompare(right.name)
-          || left.scene_key.localeCompare(right.scene_key)
+          left.row.scenario_sequence - right.row.scenario_sequence
+          || left.row.name.localeCompare(right.row.name)
+          || left.row.scene_key.localeCompare(right.row.scene_key)
         )),
     }));
 }
 
 export function requireScenarioCenterReadback(
   value: ScenarioCenterReadback,
-  expected: { companyId: number; centerKeys: string[]; allowedSceneKeys: string[] },
+  expected: {
+    companyId: number;
+    updateMode: 'center' | 'bulk';
+    knownCenterKeys: string[];
+    allowedSceneKeys: string[];
+    centerKeys?: string[];
+    centerKey?: string;
+    targetEnabled?: boolean;
+  },
 ): ScenarioCenterReadback {
-  const expectedCenters = [...expected.centerKeys].sort();
   const sceneKeys = value?.scene_keys;
   const allowedScenes = new Set(expected.allowedSceneKeys);
+  const knownCenters = new Set(expected.knownCenterKeys);
   const readback = value?.readback;
+  const selectedCenters = new Set(value?.center_keys || []);
+  const expectedAffected = expected.updateMode === 'center'
+    ? [expected.centerKey || '']
+    : [...expected.knownCenterKeys].sort();
+  const updatesMatch = Array.isArray(value?.center_updates)
+    && value.center_updates.length === expectedAffected.length
+    && value.center_updates.every(update => update
+      && knownCenters.has(update.center_key)
+      && update.configured_enabled === selectedCenters.has(update.center_key)
+      && Number.isInteger(update.scene_count) && update.scene_count >= 0
+      && Number.isInteger(update.enabled_scene_count)
+      && update.enabled_scene_count >= 0
+      && update.enabled_scene_count <= update.scene_count);
+  const affectedMatches = [...(value?.affected_center_keys || [])].sort().join('\n')
+    === [...expectedAffected].sort().join('\n');
+  const modeMatches = expected.updateMode === 'center'
+    ? Boolean(expected.centerKey)
+      && selectedCenters.has(expected.centerKey!) === expected.targetEnabled
+      && value?.center_updates?.some(update => (
+        update.center_key === expected.centerKey
+        && update.configured_enabled === expected.targetEnabled
+      ))
+    : [...selectedCenters].sort().join('\n')
+      === [...(expected.centerKeys || [])].sort().join('\n');
   const valid = value
-    && value.contract_version === 'scenario_center_activation.v2'
+    && value.contract_version === 'scenario_center_activation.v3'
     && value.company_id === expected.companyId
-    && [...(value.center_keys || [])].sort().join('\n') === expectedCenters.join('\n')
+    && value.update_mode === expected.updateMode
+    && Array.isArray(value.center_keys)
+    && new Set(value.center_keys).size === value.center_keys.length
+    && value.center_keys.every(key => knownCenters.has(key))
+    && affectedMatches && updatesMatch && modeMatches
     && Array.isArray(sceneKeys) && new Set(sceneKeys).size === sceneKeys.length
     && sceneKeys.every(key => allowedScenes.has(key))
     && value.enabled_scene_count === sceneKeys.length
     && readback
     && readback.company_id === expected.companyId
-    && [...(readback.center_keys || [])].sort().join('\n') === expectedCenters.join('\n')
+    && readback.update_mode === value.update_mode
+    && [...(readback.center_keys || [])].sort().join('\n')
+      === [...value.center_keys].sort().join('\n')
+    && [...(readback.affected_center_keys || [])].sort().join('\n')
+      === [...value.affected_center_keys].sort().join('\n')
+    && JSON.stringify(readback.center_updates) === JSON.stringify(value.center_updates)
     && Array.isArray(readback.scene_keys)
     && [...readback.scene_keys].sort().join('\n') === [...sceneKeys].sort().join('\n')
+    && readback.enabled_scene_count === sceneKeys.length
     && readback.source === 'ir.config_parameter'
     && readback.write_committed === true
     && readback.access_granted === false;
@@ -359,6 +495,9 @@ export function requireScenarioReadback(
   },
 ): ScenarioReadback {
   const readback = value?.readback;
+  const catalogReadback = value?.catalog_readback;
+  const businessScope = expected.enablementScope === 'business.v1'
+    || expected.enablementScope === 'business.menu.v1';
   const valid = value
     && value.scene_key === expected.sceneKey
     && value.menu_xmlid === expected.menuXmlid
@@ -384,7 +523,17 @@ export function requireScenarioReadback(
     && readback.storage_key.trim().length > 0
     && readback.write_committed === true
     && readback.access_granted === false;
-  if (!valid) {
+  const catalogValid = !businessScope || Boolean(
+    catalogReadback
+    && catalogReadback.company_id === expected.companyId
+    && catalogReadback.scene_key === expected.sceneKey
+    && catalogReadback.menu_xmlid === expected.menuXmlid
+    && catalogReadback.configured_enabled === expected.targetState
+    && typeof catalogReadback.effective_enabled === 'boolean'
+    && Number.isInteger(catalogReadback.effective_business_scene_count)
+    && catalogReadback.effective_business_scene_count >= 0,
+  );
+  if (!valid || !catalogValid) {
     throw contractGapError({
       kind: 'contract_defect',
       missing: 'scenario.activation.set.readback',
@@ -488,19 +637,13 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     errorMessage.value = '';
   }
 
-  async function applyCenters() {
+  async function commitCenterUpdate(
+    params: Record<string, unknown>,
+    expected: Parameters<typeof requireScenarioCenterReadback>[1],
+    fallbackSelection: string[],
+  ) {
     if (busy.value || refreshRequired || state.value !== 'ready' || session.initStatus !== 'ready'
       || !centerActivation.value || !current(catalogKey, catalogEpoch)) return false;
-    const centers = businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key));
-    if (centers.some(center => !center.enable_allowed)) return false;
-    const authoritativeSelection = businessCenters.value
-      .filter(center => center.configured_enabled)
-      .map(center => center.key);
-    const expected = {
-      companyId,
-      centerKeys: centers.map(center => center.key),
-      allowedSceneKeys: centers.flatMap(center => center.scene_keys),
-    };
     const key = contextKey();
     const epoch = currentContextEpoch();
     const operation = ++mutation;
@@ -512,12 +655,13 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     try {
       const response = await intentRequest<ScenarioCenterReadback>({
         intent: centerActivation.value.intent,
-        params: { company_id: companyId, center_keys: expected.centerKeys },
+        params,
       });
       if (!current(key, epoch) || operation !== mutation) return false;
       refreshRequired = true;
       verifiedReadback = requireScenarioCenterReadback(response, expected);
       centerReadback.value = verifiedReadback;
+      selectedCenterKeys.value = verifiedReadback.center_keys;
       await session.loadAppInit({ force: true });
       if (current(key, epoch) && operation === mutation) {
         refreshRequired = false;
@@ -527,7 +671,7 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     } catch (error) {
       if (!current(key, epoch) || operation !== mutation) return false;
       if (!verifiedReadback && !refreshRequired) {
-        selectedCenterKeys.value = authoritativeSelection;
+        selectedCenterKeys.value = fallbackSelection;
         state.value = 'ready';
         errorMessage.value = `业务中心启用失败，已恢复原状态：${
           error instanceof Error ? error.message : '业务中心启用失败'
@@ -548,24 +692,67 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     }
   }
 
+  async function applyCenters() {
+    if (busy.value || state.value !== 'ready') return false;
+    const centers = businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key));
+    if (centers.some(center => !center.enable_allowed)) return false;
+    const authoritativeSelection = businessCenters.value
+      .filter(center => center.configured_enabled)
+      .map(center => center.key);
+    return commitCenterUpdate(
+      {
+        company_id: companyId,
+        update_mode: 'bulk',
+        center_keys: centers.map(center => center.key),
+      },
+      {
+        companyId,
+        updateMode: 'bulk',
+        centerKeys: centers.map(center => center.key),
+        knownCenterKeys: businessCenters.value.map(center => center.key),
+        allowedSceneKeys: rows.value.map(row => row.scene_key),
+      },
+      authoritativeSelection,
+    );
+  }
+
   async function setCenterEnabled(centerKey: string, enabled: boolean) {
     if (busy.value || state.value !== 'ready') return false;
     const center = businessCenters.value.find(row => row.key === centerKey);
-    if (!center || !center.enable_allowed
-      || selectedCenterKeys.value.includes(centerKey) === enabled) return false;
+    if (!center || selectedCenterKeys.value.includes(centerKey) === enabled
+      || (enabled && !center.enable_allowed)) return false;
+    const priorSelection = selectedCenterKeys.value.slice();
     const selected = new Set(selectedCenterKeys.value);
     if (enabled) selected.add(centerKey);
     else selected.delete(centerKey);
     selectedCenterKeys.value = [...selected];
     centerReadback.value = null;
     errorMessage.value = '';
-    return applyCenters();
+    return commitCenterUpdate(
+      {
+        company_id: companyId,
+        update_mode: 'center',
+        center_key: centerKey,
+        enabled,
+      },
+      {
+        companyId,
+        updateMode: 'center',
+        centerKey,
+        targetEnabled: enabled,
+        knownCenterKeys: businessCenters.value.map(center => center.key),
+        allowedSceneKeys: rows.value.map(row => row.scene_key),
+      },
+      priorSelection,
+    );
   }
 
   async function execute(row: BusinessScenario, action: ScenarioAction, menu?: ScenarioMenu) {
     if (busy.value || refreshRequired || state.value !== 'ready' || session.initStatus !== 'ready'
       || !current(catalogKey, catalogEpoch) || !rows.value.includes(row)
-      || (menu ? !row.menus.includes(menu) || !menu.actions.includes(action) : !row.actions.includes(action))) return;
+      || (menu
+        ? !row.placements.some(placement => placement.menus.includes(menu)) || !menu.actions.includes(action)
+        : !row.actions.includes(action))) return;
     const key = contextKey();
     const epoch = currentContextEpoch();
     const operation = ++mutation;

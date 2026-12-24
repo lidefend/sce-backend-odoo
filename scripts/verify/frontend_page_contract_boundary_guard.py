@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import importlib.util
 import json
 import re
 import sys
@@ -28,6 +29,23 @@ CONFIGURATION_FACT_FILES = (
 PRODUCT_SCENARIO_VIEWS = ROOT / "addons/smart_construction_core/views/support/product_scenario_views.xml"
 PRODUCT_MENU_COMPLETION = ROOT / "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
 PRODUCT_SCENARIO_MENU_MIGRATION = ROOT / "addons/smart_construction_core/migrations/17.0.0.199/pre-migrate.py"
+FORMAL_PRODUCT_MENU_POLICY = ROOT / "scripts/verify/baselines/formal_business_product_menu_policy_v1.json"
+NAVIGATION_ENTRY_TARGET = ROOT / "addons/smart_core/core/navigation_entry_target.py"
+SCENARIO_BUSINESS_MENU_XMLID = (
+    "smart_construction_core.menu_sc_product_scenario_business_config"
+)
+
+_navigation_entry_target_spec = importlib.util.spec_from_file_location(
+    "sce_page_contract_navigation_entry_target",
+    NAVIGATION_ENTRY_TARGET,
+)
+_navigation_entry_target = importlib.util.module_from_spec(
+    _navigation_entry_target_spec
+)
+_navigation_entry_target_spec.loader.exec_module(_navigation_entry_target)
+build_web_surface_entry_target = (
+    _navigation_entry_target.build_web_surface_entry_target
+)
 
 PRODUCT_ROUTE_NAME = re.compile(r"\bname\s*:\s*['\"](?:action|model-form|record|scene)['\"]")
 LEGACY_PRODUCT_PATH = re.compile(r"['\"`]/(?:a|f|r)/")
@@ -54,6 +72,18 @@ def _check_forbidden(text: str, tokens: list[str], scope: str, errors: list[str]
     for token in tokens:
         if token in text:
             errors.append(f"{scope}: forbidden token present: {token}")
+
+
+def _field_text(record: ET.Element, field_name: str) -> str:
+    field = next(
+        (
+            item
+            for item in record.findall("field")
+            if item.get("name") == field_name
+        ),
+        None,
+    )
+    return str((field.text if field is not None else "") or "").strip()
 
 
 def _check_scene_page_recovery(text: str, scope: str, errors: list[str]) -> None:
@@ -221,18 +251,30 @@ def _check_product_scenario_menu_target(errors: list[str]) -> None:
     )
     if company_action is None or company_action.get("model") != "ir.actions.act_window":
         errors.append("the company business-scope action declaration is missing")
+        native_scope_target = None
     else:
-        context = next(
-            (
-                field.text or ""
-                for field in company_action.findall("field")
-                if field.get("name") == "context"
-            ),
-            "",
-        )
-        if "'sc_web_surface': 'enterprise_business_scope'" not in context:
+        try:
+            projected_target = build_web_surface_entry_target(
+                _field_text(company_action, "context")
+            )
+        except ValueError as exc:
             errors.append(
-                "the Business Scenarios menu action must declare enterprise_business_scope"
+                "the company business-scope action context cannot be projected: "
+                f"{exc}"
+            )
+            native_scope_target = None
+        else:
+            native_scope_target = (
+                projected_target
+                if projected_target.get("type") == "admin_surface"
+                and projected_target.get("surface")
+                and projected_target.get("route")
+                else None
+            )
+        if native_scope_target is None:
+            errors.append(
+                "the Business Scenarios menu action must declare a resolvable "
+                "sc_web_surface from the shared navigation projection"
             )
     if definition_action is None:
         errors.append("the independent product scenario-definition action is missing")
@@ -278,6 +320,86 @@ def _check_product_scenario_menu_target(errors: list[str]) -> None:
                 f"{scope}: published Business Scenarios menu still targets {action or '<empty>'}"
             )
 
+    policy_text = _read(FORMAL_PRODUCT_MENU_POLICY)
+    try:
+        policy = json.loads(policy_text)
+    except (TypeError, ValueError) as exc:
+        errors.append(f"formal product menu policy is unreadable: {exc}")
+        return
+    published_rows = [
+        menu
+        for product in policy.get("products") or []
+        if isinstance(product, dict)
+        for group in product.get("menu_groups") or []
+        if isinstance(group, dict)
+        for menu in group.get("menus") or []
+        if isinstance(menu, dict)
+        and menu.get("menu_xmlid") == SCENARIO_BUSINESS_MENU_XMLID
+    ]
+    if not published_rows:
+        errors.append(
+            "formal product menu policy does not publish the Business Scenarios menu"
+        )
+        return
+    if native_scope_target is None:
+        return
+    for row in published_rows:
+        target = row.get("entry_target")
+        if target != native_scope_target:
+            errors.append(
+                "formal product menu policy must preserve the native Business "
+                "Scenarios action projection without maintaining a second value: "
+                f"expected {native_scope_target!r}, got {target!r}"
+            )
+
+
+def _check_contract_driven_scenario_browser_navigation(errors: list[str]) -> None:
+    """Browser navigation must consume published menu and route identities."""
+    for root in (
+        ROOT / "scripts/dev",
+        ROOT / "scripts/verify",
+        ROOT / "frontend/apps/web/scripts",
+    ):
+        for path in sorted(root.rglob("*.mjs")):
+            if not any(
+                marker in path.name
+                for marker in ("browser", "probe", "journey")
+            ):
+                continue
+            script = _read(path)
+            if SCENARIO_BUSINESS_MENU_XMLID not in script:
+                continue
+            scope = path.relative_to(ROOT).as_posix()
+            for token in (
+                "targetByMenuXmlid(",
+                "releasedEntryMatchesUrl(",
+                "data-navigation-menu-id=",
+                "data-navigation-action-id=",
+                "data-navigation-key=",
+                ".navigation-node__label",
+            ):
+                if token not in script:
+                    errors.append(
+                        f"{scope}: Business Scenarios browser navigation must "
+                        f"consume `{token}` from the published contract"
+                    )
+            for pattern, description in (
+                (
+                    re.compile(r"getByText\(\s*['\"]业务场景['\"]"),
+                    "visible label lookup",
+                ),
+                (
+                    re.compile(r"data-navigation-label\s*=\s*['\"]业务场景['\"]"),
+                    "label-derived navigation selector",
+                ),
+            ):
+                if pattern.search(script):
+                    errors.append(
+                        f"{scope}: Business Scenarios browser navigation uses "
+                        f"{description}; use published menu_id, action_id, key "
+                        "and route identities"
+                    )
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -287,6 +409,7 @@ def main() -> int:
     scanned: list[str] = []
     _check_configuration_fact_boundaries(errors)
     _check_product_scenario_menu_target(errors)
+    _check_contract_driven_scenario_browser_navigation(errors)
     _check_single_product_page_ingress(errors)
 
     view_files = sorted(VIEWS_DIR.glob("*.vue"))

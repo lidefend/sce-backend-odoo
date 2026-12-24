@@ -269,10 +269,12 @@ const projectMenu = { menu_xmlid: 'test.project', enablement_scope: 'business.me
   configured_enabled: true, effective_enabled: true, status_label: '已生效', actions: [] };
 const catalog = [
   { center: { key: 'workspace.home.workbench', name: '工作台', sequence: 1 }, scenarios: [
-    { scene_key: 'workspace.home', name: '角色首页', scenario_sequence: 1, menus: [] },
+    { row: { scene_key: 'workspace.home', name: '角色首页', scenario_sequence: 1 },
+      placement: { menus: [], released_menu_count: 0 } },
   ] },
   { center: { key: 'construction.center.project', name: '项目中心', sequence: 2 }, scenarios: [
-    { scene_key: 'project.initiation', name: '项目立项与启用', scenario_sequence: 1, menus: [projectMenu], released_menu_count: 1 },
+    { row: { scene_key: 'project.initiation', name: '项目立项与启用', scenario_sequence: 1 },
+      placement: { menus: [projectMenu], released_menu_count: 1 } },
   ] },
 ];
 const sidebar = addEnterpriseScenesToBusinessSidebar(original, catalog);
@@ -295,8 +297,14 @@ assert.equal(catalogOnly[0].label, '业务场景');
 assert.equal(catalogOnly[0].children[1].children[0].route, null);
 assert.equal(addEnterpriseScenesToBusinessSidebar(configOnlyModel.nodes, catalog)[0].children.length, 2);
 for (const [releasedCount, badge] of [[1, '暂无生效菜单'], [2, '暂无办理入口']] as const) {
-  const inactive = { ...catalog[1].scenarios[0], released_menu_count: releasedCount,
-    menus: [{ ...projectMenu, configured_enabled: false, effective_enabled: false }] };
+  const inactive = {
+    row: { ...catalog[1].scenarios[0].row },
+    placement: {
+      ...catalog[1].scenarios[0].placement,
+      released_menu_count: releasedCount,
+      menus: [{ ...projectMenu, configured_enabled: false, effective_enabled: false }],
+    },
+  };
   const result = addEnterpriseScenesToBusinessSidebar(original, [{ ...catalog[1], scenarios: [inactive] }]);
   assert.equal(result[0].children.find(node => node.label === '项目中心')?.children[0].source.meta?.badge_label, badge);
 }
@@ -317,24 +325,89 @@ for (const scene of publishedSurface.scenarios) {
       label: scene.name, children: [operation] };
     const handlingCenter = { ...workbench, key: `group:${binding.center_key}`, label: binding.center_name, children: [scenarioGroup] };
     const authorizedNavigation = [{ ...businessRoot, children: [handlingCenter] }, configurationRoot];
-    const ownerCatalog = [{
-      center: { key: scene.owner_center, name: scene.owner_center_name, sequence: 1 },
-      scenarios: [{ scene_key: scene.key, name: scene.name, scenario_sequence: scene.sequence,
-        menus: [{ ...projectMenu, menu_xmlid: binding.menu_key }] }],
+    const placedCatalog = [{
+      center: { key: binding.center_key, name: binding.center_name, sequence: 1 },
+      scenarios: [{
+        row: { scene_key: scene.key, name: scene.name, scenario_sequence: scene.sequence },
+        placement: {
+          released_menu_count: 1,
+          menus: [{ ...projectMenu, menu_xmlid: binding.menu_key }],
+        },
+      }],
     }];
-    const result = addEnterpriseScenesToBusinessSidebar(authorizedNavigation, ownerCatalog);
+    const result = addEnterpriseScenesToBusinessSidebar(authorizedNavigation, placedCatalog);
     assert.deepEqual(result[0].children, [handlingCenter], binding.menu_key);
     assert.equal(result[0].children[0].children[0].children[0], operation, binding.menu_key);
     const blockedGroup = { ...scenarioGroup, children: [{ ...operation, state: 'disabled' as const }] };
     const blockedCenter = { ...handlingCenter, children: [blockedGroup] };
-    assert.equal(addEnterpriseScenesToBusinessSidebar([{ ...businessRoot, children: [blockedCenter] }], ownerCatalog)
+    assert.equal(addEnterpriseScenesToBusinessSidebar([{ ...businessRoot, children: [blockedCenter] }], placedCatalog)
       [0].children[0].children[0].source.meta?.badge_label, '待授权', binding.menu_key);
     const directOperation = { ...operation, source: { key: leaf.key, meta: { menu_xmlid: binding.menu_key } } };
     const directCenter = { ...handlingCenter, children: [directOperation] };
-    assert.deepEqual(addEnterpriseScenesToBusinessSidebar([{ ...businessRoot, children: [directCenter] }], ownerCatalog)
+    assert.deepEqual(addEnterpriseScenesToBusinessSidebar([{ ...businessRoot, children: [directCenter] }], placedCatalog)
       [0].children, [directCenter], binding.menu_key);
   }
 }
 assert.equal(crossCenterBindings, 11);
+
+const laborScene = publishedSurface.scenarios.find(scene => scene.key === 'resource.labor');
+assert.ok(laborScene, 'published cross-center labor scenario must exist');
+const laborBindings = [...new Map(
+  laborScene.bindings.map(binding => [binding.center_key, binding]),
+).values()];
+const projectBinding = laborBindings.find(binding => binding.center_key === 'construction.center.project');
+const supplyChainBinding = laborBindings.find(binding => binding.center_key === 'construction.center.supply_chain');
+assert.ok(projectBinding);
+assert.ok(supplyChainBinding);
+const authorizedProjectOperation = {
+  ...leaf,
+  source: { key: leaf.key, meta: { menu_xmlid: projectBinding.menu_key } },
+};
+const projectScenarioGroup = {
+  ...workbench,
+  key: `group:scenario.${projectBinding.center_key}.${laborScene.key}`,
+  label: laborScene.name,
+  children: [authorizedProjectOperation],
+};
+const projectCenter = {
+  ...workbench,
+  key: `group:${projectBinding.center_key}`,
+  label: projectBinding.center_name,
+  children: [projectScenarioGroup],
+};
+const supplyChainCatalog = [{
+  center: {
+    key: supplyChainBinding.center_key,
+    name: supplyChainBinding.center_name,
+    sequence: 1,
+  },
+  scenarios: [{
+    row: { scene_key: laborScene.key, name: laborScene.name, scenario_sequence: laborScene.sequence },
+    placement: {
+      released_menu_count: 1,
+      menus: [{
+        ...projectMenu,
+        menu_xmlid: supplyChainBinding.menu_key,
+      }],
+    },
+  }],
+}];
+const centerScopedResult = addEnterpriseScenesToBusinessSidebar(
+  [{ ...businessRoot, children: [projectCenter] }, configurationRoot],
+  supplyChainCatalog,
+);
+const supplyChainCenter = centerScopedResult[0].children.find(
+  node => node.key === `group:${supplyChainBinding.center_key}`,
+);
+assert.ok(
+  supplyChainCenter,
+  'a scene authorized in another center must not suppress this center',
+);
+const missingLabor = supplyChainCenter.children.find(
+  node => node.key === `group:scenario.${supplyChainBinding.center_key}.${laborScene.key}`,
+);
+assert.ok(missingLabor);
+assert.equal(missingLabor.state, 'disabled');
+assert.equal(missingLabor.source.meta?.badge_label, '待授权');
 
 console.log('[canonical_navigation_model_test] PASS canonical routes and presentation-only enterprise scenes');

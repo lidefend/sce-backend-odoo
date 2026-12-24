@@ -885,6 +885,12 @@
         {
           "name": "表单配置",
           "delivery": "RELEASED_FOUNDATION",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "business_config",
+            "route": "/admin/business-config",
+            "root_menu_xmlid": "smart_construction_core.menu_sc_root"
+          },
           "release_state": "released"
         },
         {
@@ -900,6 +906,11 @@
         {
           "name": "菜单配置",
           "delivery": "RELEASED_FOUNDATION",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "menu_config",
+            "route": "/admin/menu-config"
+          },
           "release_state": "released"
         },
         {
@@ -910,6 +921,12 @@
         {
           "name": "系统参数",
           "delivery": "RELEASED_FOUNDATION",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "system_parameters",
+            "route": "/admin/system-parameters",
+            "delivery_scope": "configuration"
+          },
           "release_state": "released"
         },
         {
@@ -945,6 +962,12 @@
         {
           "name": "业务场景",
           "delivery": "RELEASED_FOUNDATION",
+          "entry_target": {
+            "type": "admin_surface",
+            "surface": "enterprise_business_scope",
+            "route": "/admin/enterprise-initialization/business-scope",
+            "delivery_scope": "configuration"
+          },
           "release_state": "released"
         }
       ]

@@ -27,8 +27,8 @@ from odoo.addons.smart_construction_scene.services.tenant_scene_activation impor
 
 _logger = logging.getLogger(__name__)
 
-CATALOG_VERSION = "scenario_activation_catalog.v6"
-CENTER_ACTIVATION_VERSION = "scenario_center_activation.v2"
+CATALOG_VERSION = "scenario_activation_catalog.v7"
+CENTER_ACTIVATION_VERSION = "scenario_center_activation.v3"
 PRODUCT_CONFIGURATION_CENTER_KEY = "construction.center.product_configuration"
 BUSINESS_CENTER_KEYS = (
     "workspace.home.workbench",
@@ -124,40 +124,66 @@ def _target_scope(env, company_id: int) -> dict:
 
 
 def _business_center_catalog(surface, business_scenarios, choices):
-    rows_by_key = {
-        str(row.get("scene_key") or "").strip(): row
-        for row in business_scenarios
-        if isinstance(row, dict) and str(row.get("scene_key") or "").strip()
-    }
-    scenes_by_owner = {}
-    for scene in surface.get("scenarios") or []:
+    centers = {}
+    for center in surface.get("centers") or []:
+        if not isinstance(center, dict):
+            continue
+        key = str(center.get("key") or "").strip()
+        if key:
+            centers[key] = {
+                "key": key,
+                "name": str(center.get("name") or key).strip(),
+                "sequence": int(center.get("sequence") or 999),
+            }
+    placements_by_center = {}
+    for scene in business_scenarios:
         if not isinstance(scene, dict):
             continue
-        scene_key = str(scene.get("key") or "").strip()
-        owner_center = str(
-            scene.get("owner_center", "")
-        ).strip()
-        if scene_key and owner_center:
-            scenes_by_owner.setdefault(owner_center, []).append(scene_key)
+        for placement in scene.get("placements") or []:
+            if not isinstance(placement, dict):
+                continue
+            key = str(placement.get("center_key") or "").strip()
+            if not key:
+                continue
+            centers.setdefault(key, {
+                "key": key,
+                "name": str(placement.get("center_label") or key).strip(),
+                "sequence": int(placement.get("center_sequence") or 999),
+            })
+            placements_by_center.setdefault(key, []).append((scene, placement))
+    ordered_keys = sorted(
+        (key for key in centers if placements_by_center.get(key)),
+        key=lambda key: (
+            centers[key]["sequence"],
+            0 if key in BUSINESS_CENTER_KEYS else 1,
+            BUSINESS_CENTER_KEYS.index(key) if key in BUSINESS_CENTER_KEYS else 0,
+            key,
+        ),
+    )
     rows = []
-    for sequence, center_key in enumerate(BUSINESS_CENTER_KEYS, start=1):
-        center = next(
-            (
-                row for row in (surface.get("centers") or [])
-                if isinstance(row, dict) and str(row.get("key") or "").strip() == center_key
+    for center_key in ordered_keys:
+        center = centers[center_key]
+        entries = sorted(
+            placements_by_center.get(center_key, []),
+            key=lambda item: (
+                int(item[0].get("scenario_sequence") or 10),
+                str(item[0].get("scene_key") or ""),
             ),
-            {},
         )
-        scene_keys = [
-            str(scene_key or "").strip()
-            for scene_key in scenes_by_owner.get(center_key, [])
-            if str(scene_key or "").strip() in rows_by_key
-        ]
-        scene_rows = [rows_by_key[scene_key] for scene_key in scene_keys]
-        enabled_scene_count = sum(bool(row.get("tenant_enabled")) for row in scene_rows)
+        scene_keys = list(dict.fromkeys(
+            str(scene.get("scene_key") or "").strip()
+            for scene, _placement in entries
+            if str(scene.get("scene_key") or "").strip()
+        ))
+        enabled_scene_count = sum(
+            bool(placement.get("effective_enabled"))
+            for _scene, placement in entries
+        )
         released = any(
-            bool(row.get("product_released")) and bool(row.get("enable_allowed"))
-            for row in scene_rows
+            bool(scene.get("product_released"))
+            and bool(scene.get("enable_allowed"))
+            and int(placement.get("released_menu_count") or 0) > 0
+            for scene, placement in entries
         )
         selected = released and choices.get(center_decision_key(center_key), True)
         if not released:
@@ -166,10 +192,10 @@ def _business_center_catalog(surface, business_scenarios, choices):
         elif not selected:
             state = "not_enabled"
             state_label = "已停用"
-        elif not scene_rows:
+        elif not entries:
             state = "selected"
             state_label = "已启用，暂无场景"
-        elif enabled_scene_count == len(scene_rows):
+        elif enabled_scene_count == len(entries):
             state = "enabled"
             state_label = "已启用"
         elif enabled_scene_count:
@@ -180,8 +206,8 @@ def _business_center_catalog(surface, business_scenarios, choices):
             state_label = "已启用，当前无生效场景"
         rows.append({
             "key": center_key,
-            "name": str(center.get("name") or center_key).strip(),
-            "sequence": int(center.get("sequence") or sequence),
+            "name": center["name"],
+            "sequence": center["sequence"],
             "scene_keys": scene_keys,
             "scene_count": len(scene_keys),
             "enabled_scene_count": enabled_scene_count,
@@ -217,7 +243,7 @@ def _catalog(env, company_id=0, *, include_menus=True):
     can_manage = bool(env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"))
     menu_labels = {}
     for menu, location in (index.items() if include_menus else ()):
-        if location.get("location") != "scenario" or location.get("direct_platform_exempt"):
+        if location.get("location") != "scenario":
             continue
         native_menu = env.ref(menu, raise_if_not_found=False)
         menu_labels[menu] = getattr(native_menu, "name", "") or menu
@@ -292,21 +318,24 @@ def _catalog(env, company_id=0, *, include_menus=True):
     if not business_scenarios:
         blockers.append("SCENARIO_COMPOSITION_EMPTY")
     business_centers = _business_center_catalog(surface, business_scenarios, choices)
-    center_count = len(surface.get("centers") or [])
     business_center_count = len(business_centers)
+    center_count = business_center_count
     unassigned_page_count = len(published_menu_keys - scenario_menu_keys)
+    effective_scene_count = len([
+        row for row in business_scenarios
+        if row.get("effective_enabled")
+    ])
     if not published_menu_keys:
         catalog_summary = "当前没有已发布的正式产品页面"
-    elif unassigned_page_count:
-        catalog_summary = (
-            f"已发布产品页面 {len(published_menu_keys)} 项 · 可选业务中心 {business_center_count} 个"
-            f" · {unassigned_page_count} 个页面尚未纳入办理场景"
-        )
     else:
         catalog_summary = (
             f"已发布产品页面 {len(published_menu_keys)} 项 · 可选业务中心 {business_center_count} 个"
-            " · 页面均已纳入办理场景"
+            f" · 已生效业务场景 {effective_scene_count}/{len(business_scenarios)} 个"
         )
+        if unassigned_page_count:
+            catalog_summary += f" · {unassigned_page_count} 个页面尚未纳入办理场景"
+        else:
+            catalog_summary += " · 页面均已纳入办理场景"
     blocker_text = " · ".join(blockers) if blockers else "当前没有可启停业务场景"
     return {
         "contract_version": CATALOG_VERSION,
@@ -330,6 +359,15 @@ def _catalog(env, company_id=0, *, include_menus=True):
             "unscenarioized_published_page_count": unassigned_page_count,
             "center_count": center_count,
             "business_scenario_count": len(business_scenarios),
+            "configured_business_scenario_count": len([
+                row for row in business_scenarios
+                if row.get("configured_enabled")
+            ]),
+            "effective_business_scenario_count": effective_scene_count,
+            "placement_scenario_count": sum(
+                int(center.get("scene_count") or 0)
+                for center in business_centers
+            ),
             "actionable_business_scenario_count": len(
                 [row for row in business_scenarios if row.get("actions")]
             ),
@@ -431,8 +469,10 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
         if scope not in ("scene_entry.v1", BUSINESS_SCOPE, MENU_SCOPE):
             return {"ok": False, "error": {"code": 400, "message": "invalid enablement_scope"}}
         target_menu = {}
+        catalog = None
         if scope in (BUSINESS_SCOPE, MENU_SCOPE):
-            candidates = _catalog(env, company_id)["business_scenarios"]
+            catalog = _catalog(env, company_id)
+            candidates = catalog["business_scenarios"]
             candidate = next((row for row in candidates if row["scene_key"] == scene_key), None)
             if candidate is None:
                 return {"ok": False, "error": {"code": 404, "message": "unknown business scenario"}}
@@ -444,7 +484,11 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
                 if not isinstance(target_xmlid, str) or not target_xmlid.strip():
                     return {"ok": False, "error": {"code": 400, "message": "menu_xmlid must be a nonempty string"}}
                 target_xmlid = target_xmlid.strip()
-                if not any(row["menu_xmlid"] == target_xmlid for row in candidate["menus"]):
+                if not any(
+                    menu["menu_xmlid"] == target_xmlid
+                    for placement in candidate["placements"]
+                    for menu in placement["menus"]
+                ):
                     return {"ok": False, "error": {"code": 404, "message": "menu is not published in this scenario"}}
                 stored_key = menu_key(scene_key, target_xmlid)
                 target_menu = {"menu_xmlid": target_xmlid}
@@ -494,6 +538,35 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
                     },
                 },
             }
+        catalog_readback = None
+        if scope in (BUSINESS_SCOPE, MENU_SCOPE):
+            reread = _catalog(env, company_id)
+            reread_row = next(
+                row for row in reread["business_scenarios"]
+                if row["scene_key"] == scene_key
+            )
+            if scope == MENU_SCOPE:
+                reread_menu = next(
+                    menu
+                    for placement in reread_row["placements"]
+                    for menu in placement["menus"]
+                    if menu["menu_xmlid"] == target_menu["menu_xmlid"]
+                )
+                configured_enabled = reread_menu["configured_enabled"]
+                effective_enabled = reread_menu["effective_enabled"]
+            else:
+                configured_enabled = reread_row["configured_enabled"]
+                effective_enabled = reread_row["effective_enabled"]
+            catalog_readback = {
+                "company_id": int(company.id),
+                "scene_key": scene_key,
+                **target_menu,
+                "configured_enabled": configured_enabled,
+                "effective_enabled": effective_enabled,
+                "effective_business_scene_count": reread["catalog_cardinality"][
+                    "effective_business_scenario_count"
+                ],
+            }
         return {
             "ok": True,
             "data": {
@@ -504,6 +577,7 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
                 "enabled": enabled,
                 "actor": _actor_fact(env),
                 "target_scope": _target_scope(env, company.id),
+                "catalog_readback": catalog_readback,
                 "readback": {
                     **target_menu,
                     "enabled": persisted_enabled,
@@ -546,53 +620,132 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
         params = params if params is not None else self.params
         if not isinstance(params, dict):
             return {"ok": False, "error": {"code": 400, "message": "invalid center activation parameters"}}
-        center_keys = params.get("center_keys")
-        if (
-            not isinstance(center_keys, list)
-            or any(not isinstance(key, str) or not key.strip() for key in center_keys)
-        ):
-            return {"ok": False, "error": {"code": 400, "message": "center_keys must be a string list"}}
-        center_keys = list(dict.fromkeys(key.strip() for key in center_keys))
+        update_mode = params.get("update_mode")
+        if update_mode not in ("center", "bulk"):
+            return {
+                "ok": False,
+                "error": {"code": 400, "message": "update_mode must be center or bulk"},
+            }
+        target_center_key = ""
+        target_enabled = None
+        requested_center_keys = []
+        if update_mode == "center":
+            target_center_key = params.get("center_key")
+            target_enabled = params.get("enabled")
+            if not isinstance(target_center_key, str) or not target_center_key.strip():
+                return {
+                    "ok": False,
+                    "error": {"code": 400, "message": "center_key must be a nonempty string"},
+                }
+            target_center_key = target_center_key.strip()
+            if not isinstance(target_enabled, bool):
+                return {
+                    "ok": False,
+                    "error": {"code": 400, "message": "enabled must be a boolean"},
+                }
+        else:
+            center_keys = params.get("center_keys")
+            if (
+                not isinstance(center_keys, list)
+                or any(not isinstance(key, str) or not key.strip() for key in center_keys)
+            ):
+                return {
+                    "ok": False,
+                    "error": {"code": 400, "message": "center_keys must be a string list"},
+                }
+            requested_center_keys = list(dict.fromkeys(key.strip() for key in center_keys))
         company_id, error = _resolve_request_company(self.env, params)
         if error:
             return {"ok": False, "error": error}
         env = bind_company_context(self.env, company_id)
-        catalog = _catalog(env, company_id=company_id, include_menus=False)
+        catalog = _catalog(env, company_id=company_id)
         centers = {
             center["key"]: center
             for center in ((catalog.get("business_centers") or []))
             if isinstance(center, dict)
         }
-        unknown = sorted(set(center_keys) - set(centers))
+        affected_center_keys = (
+            [target_center_key]
+            if update_mode == "center"
+            else sorted(centers)
+        )
+        validation_center_keys = (
+            [target_center_key]
+            if update_mode == "center"
+            else requested_center_keys
+        )
+        unknown = sorted(set(validation_center_keys) - set(centers))
         if unknown:
             return {"ok": False, "error": {"code": 400, "message": "unknown business center", "details": unknown}}
-        selected = [centers[key] for key in center_keys]
-        blocked = [
-            center["key"]
-            for center in selected
-            if not center.get("enable_allowed") or not center.get("scene_keys")
-        ]
+        blocked = []
+        if update_mode == "center":
+            target = centers[target_center_key]
+            if target_enabled and (
+                not target.get("enable_allowed")
+                or not target.get("scene_keys")
+            ):
+                blocked = [target_center_key]
+        else:
+            blocked = [
+                centers[key]["key"]
+                for key in requested_center_keys
+                if not centers[key].get("enable_allowed")
+                or not centers[key].get("scene_keys")
+            ]
         if blocked:
             return {"ok": False, "error": {"code": 409, "message": "business center not released", "details": blocked}}
         from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
 
-        target_centers = set(center_keys)
         try:
             with env.cr.savepoint():
-                for key, center in centers.items():
-                    enabled = key in target_centers
+                if update_mode == "center":
                     write_tenant_enablement(
                         env,
                         company_id,
-                        center_decision_key(key),
-                        enabled,
+                        center_decision_key(target_center_key),
+                        target_enabled,
                     )
-                delivered = _catalog(env, company_id, include_menus=False)
-                if {row["key"] for row in delivered["business_centers"] if row["configured_enabled"]} != target_centers:
+                else:
+                    target_centers = set(requested_center_keys)
+                    for key in centers:
+                        write_tenant_enablement(
+                            env,
+                            company_id,
+                            center_decision_key(key),
+                            key in target_centers,
+                        )
+                delivered = _catalog(env, company_id)
+                selected_center_keys = {
+                    row["key"]
+                    for row in delivered["business_centers"]
+                    if row["configured_enabled"]
+                }
+                if (
+                    update_mode == "center"
+                    and (target_center_key in selected_center_keys) is not target_enabled
+                ):
                     raise RuntimeError("business center enablement readback mismatch")
+                if (
+                    update_mode == "bulk"
+                    and selected_center_keys != set(requested_center_keys)
+                ):
+                    raise RuntimeError("business center enablement readback mismatch")
+                delivered_centers = {
+                    row["key"]: row
+                    for row in delivered["business_centers"]
+                }
+                center_updates = [
+                    {
+                        "center_key": key,
+                        "configured_enabled": delivered_centers[key]["configured_enabled"],
+                        "scene_count": delivered_centers[key]["scene_count"],
+                        "enabled_scene_count": delivered_centers[key]["enabled_scene_count"],
+                    }
+                    for key in affected_center_keys
+                ]
                 scene_keys = sorted(
                     row["scene_key"] for row in delivered["business_scenarios"]
-                    if row["tenant_enabled"] and row["center_key"] in target_centers
+                    if row["effective_enabled"]
                 )
         except Exception:
             _logger.exception("Business center selection could not be saved")
@@ -608,15 +761,22 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
             "data": {
                 "contract_version": CENTER_ACTIVATION_VERSION,
                 "company_id": company_id,
-                "center_keys": center_keys,
+                "update_mode": update_mode,
+                "center_keys": sorted(selected_center_keys),
+                "affected_center_keys": affected_center_keys,
+                "center_updates": center_updates,
                 "scene_keys": scene_keys,
                 "enabled_scene_count": len(scene_keys),
                 "actor": _actor_fact(env),
                 "target_scope": _target_scope(env, company_id),
                 "readback": {
                     "company_id": company_id,
-                    "center_keys": center_keys,
+                    "update_mode": update_mode,
+                    "center_keys": sorted(selected_center_keys),
+                    "affected_center_keys": affected_center_keys,
+                    "center_updates": center_updates,
                     "scene_keys": scene_keys,
+                    "enabled_scene_count": len(scene_keys),
                     "source": ENABLEMENT_STORAGE_SOURCE,
                     "write_committed": True,
                     "access_granted": False,
@@ -695,14 +855,14 @@ class WorkspaceScenarioProjectionGetHandler(BaseIntentHandler):
                 "role_assigned": role_assigned,
                 "workspace_candidate": bool(
                     row["product_released"]
-                    and row["tenant_enabled"]
+                    and row["effective_enabled"]
                     and role_assigned
                 ),
             })
         return {
             "ok": True,
             "data": {
-                "contract_version": "workspace_scenario_projection.v2",
+                "contract_version": "workspace_scenario_projection.v3",
                 "rows": projected_rows,
                 "row_count": len(projected_rows),
                 "workspace_candidate_count": len([

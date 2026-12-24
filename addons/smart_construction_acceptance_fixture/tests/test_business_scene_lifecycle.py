@@ -286,7 +286,8 @@ class TestBusinessSceneLifecycle(TransactionCase):
             rows = _catalog(self.env, self.company_a.id)['business_scenarios']
             row = next(row for row in rows if row['scene_key'] == replacement.code)
             self.assertEqual(row['name'], 'Renamed payment')
-            self.assertTrue(row['tenant_enabled'])
+            self.assertTrue(row['configured_enabled'])
+            self.assertTrue(row['effective_enabled'])
             replacement.active = False
             with self.assertRaisesRegex(
                 ValueError,
@@ -298,7 +299,8 @@ class TestBusinessSceneLifecycle(TransactionCase):
             publish_scenarios(self.env)
             row = next(row for row in _catalog(self.env, self.company_a.id)['business_scenarios']
                        if row['scene_key'] == replacement.code)
-            self.assertTrue(row['tenant_enabled'])
+            self.assertTrue(row['configured_enabled'])
+            self.assertTrue(row['effective_enabled'])
             entry.unlink()
             with self.assertRaisesRegex(
                 ValueError,
