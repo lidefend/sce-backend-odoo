@@ -1076,7 +1076,14 @@ async function verifyAssignedPaymentDetail(page) {
   const target = TARGETS.payment_approval;
   check(target?.review_id > 0 && target.reviewer_login, 'missing assigned payment-review fixture');
   await login(page, target.reviewer_login);
-  await page.getByRole('button', { name: '我的工作', exact: true }).click();
+  const myWork = await releasedNavigationTargetFor(page, 'smart_construction_core.menu_sc_my_work');
+  check(myWork?.scene_key === 'my_work.workspace' && myWork.route, 'assigned reviewer has no published My Work scene');
+  const myWorkUrl = new URL(myWork.route, BASE_URL);
+  check(myWorkUrl.origin === new URL(BASE_URL).origin && myWorkUrl.pathname === MY_WORK_FINAL_PATH,
+    'assigned reviewer My Work route differs from the published workspace');
+  await page.goto(myWorkUrl.href, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.locator('.product-work').waitFor({ state: 'visible', timeout: 45000 });
+  await page.locator('.count-card[data-section-key="todo"]').click();
   const card = page.locator('.work-section[data-section-key="todo"] .work-card'
     + `[data-work-item-key="${target.model}:${target.record_id}"]`);
   await card.waitFor({ state: 'visible', timeout: 45000 });
@@ -1323,6 +1330,7 @@ async function main() {
       const keyboardPage = await context.newPage();
       try {
         await verifyNarrowWorkKeyboard(keyboardPage, journeyIdentity);
+        console.log('[verify.frontend.payment_request.diagnostic] J10 PASS');
       } finally {
         await keyboardPage.close();
       }
