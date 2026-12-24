@@ -15,6 +15,17 @@
     "root_path_redirect_status": 308,
     "root_path_redirect_location": "/t/demo/"
   },
+  "https_entry": {
+    "canonical_url": "https://1.95.85.92",
+    "host": "1.95.85.92",
+    "port": 443,
+    "upstream": "http://127.0.0.1:18081",
+    "certificate": {
+      "name": "daily-entry-1-95-85-92",
+      "profile": "shortlived",
+      "webroot": "/www/wwwroot/1.95.85.92"
+    }
+  },
   "network": {
     "name": "sc-daily-entry",
     "driver": "bridge"

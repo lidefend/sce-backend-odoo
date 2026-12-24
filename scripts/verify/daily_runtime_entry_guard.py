@@ -27,6 +27,8 @@ DECLARATION = ROOT / "config/ops/daily_runtime_database_duties.v1.json"
 TEMPLATE = ROOT / "config/nginx/templates/default.conf.template"
 STACK = ROOT / "config/ops/daily_runtime_duty_stack.yml"
 ENV_TEMPLATE = ROOT / "config/ops/daily_runtime_duty_stack.env"
+HTTPS_INSTALLER = ROOT / "deploy/daily-entry/install_https.sh"
+HTTPS_WRAPPER = ROOT / "scripts/ops/install_daily_entry_https.sh"
 
 
 def _read(path: Path, errors: list[str]) -> str:
@@ -48,6 +50,8 @@ def probe() -> list[str]:
     template = _read(TEMPLATE, errors)
     stack = _read(STACK, errors)
     env_template = _read(ENV_TEMPLATE, errors)
+    https_installer = _read(HTTPS_INSTALLER, errors)
+    https_wrapper = _read(HTTPS_WRAPPER, errors)
 
     if template:
         for token in (
@@ -68,6 +72,9 @@ def probe() -> list[str]:
             "proxy_pass http://$sc_entry_upstream;",
             "proxy_pass http://$sc_proxy_upstream;",
             "resolver 127.0.0.11 valid=10s ipv6=off;",
+            'map $http_x_forwarded_proto $sc_forwarded_proto {',
+            '"~^https$" https;',
+            "proxy_set_header X-Forwarded-Proto $sc_forwarded_proto;",
         ):
             if token not in template:
                 errors.append(f"config/nginx/templates/default.conf.template: missing `{token}`")
@@ -77,6 +84,11 @@ def probe() -> list[str]:
                     "config/nginx/templates/default.conf.template: the database selector must stay "
                     f"retired (`{retired}`)"
                 )
+        if "proxy_set_header X-Forwarded-Proto $scheme;" in template:
+            errors.append(
+                "config/nginx/templates/default.conf.template: preserve the host TLS scheme "
+                "instead of replacing it with the container hop scheme"
+            )
 
     if stack:
         for token in (
@@ -125,6 +137,69 @@ def probe() -> list[str]:
                 errors.append(
                     "config/ops/daily_runtime_duty_stack.env: the database selector must stay "
                     f"retired (`{retired.rstrip('=')}`)"
+                )
+
+    https = entry.get("https_entry") or {}
+    certificate = https.get("certificate") or {}
+    public_ip = str(https.get("host") or "")
+    expected_installer_tokens = (
+        'readonly public_ip="%s"' % public_ip,
+        'readonly upstream_url="%s"' % str(https.get("upstream") or ""),
+        'readonly cert_name="%s"' % str(certificate.get("name") or ""),
+        'readonly cert_profile="%s"' % str(certificate.get("profile") or ""),
+        'readonly cert_webroot="%s"' % str(certificate.get("webroot") or ""),
+        '--preferred-profile "${cert_profile}"',
+        '--ip-address "${public_ip}"',
+        '--webroot-path "${cert_webroot}"',
+        "certbot_major",
+        '-ge 5',
+        "systemctl enable --now",
+        "openssl x509",
+        "-checkip",
+        'proxy_set_header X-Forwarded-Proto https;',
+        '-verify_ip "${public_ip}"',
+        "-verify_return_error",
+        '-connect-to "${public_ip}:443:127.0.0.1:443"',
+        '/etc/letsencrypt/renewal-hooks/deploy/reload-daily-entry-nginx',
+    )
+    if https_installer:
+        for token in expected_installer_tokens:
+            if token not in https_installer:
+                errors.append(f"{HTTPS_INSTALLER.relative_to(ROOT).as_posix()}: missing `{token}`")
+        for token in (
+            "INSTALL_DAILY_ENTRY_HTTPS",
+            "DAILY_ENTRY_HTTPS_CONFIRM",
+            "apply requires root",
+            "another vhost already owns",
+            "daily-entry-acme-temp",
+            "remove_temporary_acme_allow",
+            "ufw allow 443/tcp",
+        ):
+            if token not in https_installer:
+                errors.append(f"{HTTPS_INSTALLER.relative_to(ROOT).as_posix()}: missing `{token}`")
+        for forbidden in (
+            "nginx -s stop",
+            "systemctl stop nginx",
+            "rm -rf /www",
+            "return 301 https://",
+            "ufw allow 80/tcp",
+        ):
+            if forbidden in https_installer:
+                errors.append(
+                    f"{HTTPS_INSTALLER.relative_to(ROOT).as_posix()}: forbidden host mutation `{forbidden}`"
+                )
+
+    if https_wrapper:
+        for token in (
+            "DAILY_ENTRY_HTTPS_CONFIRM",
+            "INSTALL_DAILY_ENTRY_HTTPS",
+            "DAILY_RUNTIME_SSH_HOST:-sc-root",
+            "deploy/daily-entry/install_https.sh",
+            "BatchMode=yes",
+        ):
+            if token not in https_wrapper:
+                errors.append(
+                    f"{HTTPS_WRAPPER.relative_to(ROOT).as_posix()}: missing `{token}`"
                 )
     return errors
 

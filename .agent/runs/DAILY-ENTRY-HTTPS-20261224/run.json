@@ -1,0 +1,84 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1b915cdf698c5f0120b44fe6290c7e71fd77e5ed",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-ENTRY-HTTPS-20261224.yaml",
+    ".agent/runs/DAILY-ENTRY-HTTPS-20261224/run.json",
+    "config/ci/path_ownership_v1.json",
+    "config/nginx/templates/default.conf.template",
+    "config/ops/daily_runtime_entry.v1.json",
+    "deploy/daily-entry/install_https.sh",
+    "docs/ops/iterations/daily_entry_https_20261224.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "make/codex.mk",
+    "scripts/ops/install_daily_entry_https.sh",
+    "scripts/ops/test_daily_runtime_entry.py",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/verify/daily_runtime_entry_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing root SSH authority to daily host 1.95.85.92; existing BT Nginx and daily ports 443/18081; no database access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.entry",
+      "reason": "Validate the daily-entry declaration, rendered proxy protocol preservation, bounded P4 installer, and refusal cases."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise P4 PR HEAD against the current GitHub main base before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is an infrastructure entry repair, not a product release; the scheduled product release lane remains governed independently."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract is changed; the existing backend-to-frontend handoff contract remains unchanged."
+    }
+  },
+  "checks": {
+    "daily_entry_contract": {
+      "kind": "offline",
+      "target": "verify.daily.runtime.entry",
+      "inputs": [
+        "config/ops/daily_runtime_entry.v1.json",
+        "config/nginx/templates/default.conf.template",
+        "deploy/daily-entry/install_https.sh",
+        "scripts/ops/install_daily_entry_https.sh",
+        "scripts/ops/test_daily_runtime_entry.py",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/verify/daily_runtime_entry_guard.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/final-acceptance/daily-deployed/entry-https-install.json"
+      }
+    },
+    "path_owner": {
+      "kind": "offline",
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json"
+      ],
+      "readback": {
+        "artifact": ".runtime/final-acceptance/daily-deployed/entry-https-install.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Push the exact candidate and validate the required checks on its protected GitHub PR.",
+  "id": "DAILY-ENTRY-HTTPS-20261224",
+  "branch": "fix/daily-entry-https-20261224",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-ENTRY-HTTPS-20261224.yaml",
+  "record": "docs/ops/iterations/daily_entry_https_20261224.md"
+}

@@ -1422,9 +1422,12 @@
     {
       "id": "daily_runtime_deployment",
       "patterns": [
+        "config/ops/daily_runtime_entry.v1.json",
         "config/ops/daily_runtime_duty_stack.yml",
         "config/ops/daily_runtime_duty_stack.env",
         "config/nginx/templates/default.conf.template",
+        "deploy/daily-entry/install_https.sh",
+        "scripts/ops/install_daily_entry_https.sh",
         "scripts/ops/daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_entry.py",

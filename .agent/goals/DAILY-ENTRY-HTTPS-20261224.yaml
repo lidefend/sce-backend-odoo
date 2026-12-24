@@ -1,0 +1,38 @@
+schema_version: 1
+goal:
+  id: DAILY-ENTRY-HTTPS-20261224
+  status: active
+  title: Expose the daily development entry through verified HTTPS
+  formal_product_layer: P4
+  layer_target: daily runtime public entry TLS termination and certificate renewal
+  module:
+    - ops-delivery-tooling
+    - daily-entry-gateway
+  standard_vs_user_specific: platform generic operations
+  objective: >-
+    Expose the existing daily development entry through a browser-trusted HTTPS
+    endpoint without changing Odoo business behavior, tenant data, databases,
+    frontend code, or the unrelated site on host port 80.
+  why_here: >-
+    The defect is at the host entry boundary. The application already serves
+    HTTP successfully and has no TLS listener or certificate lifecycle.
+  why_not_elsewhere:
+    - Odoo business and customer modules do not own public certificate issuance.
+    - The frontend must not compensate for an untrusted transport endpoint.
+    - Tenant databases and credentials are unrelated to transport termination.
+  blast_radius:
+    - One host-level HTTPS listener for 1.95.85.92 on TCP 443.
+    - The listener proxies only to the declared daily entry at 127.0.0.1:18081.
+    - The original HTTP entry and port-80 host site remain available for compatibility.
+  exclusions:
+    - Odoo module, contract, permission, workflow, or database changes.
+    - Frontend changes.
+    - Changes to unrelated host port-80 site content or TLS.
+    - Deployment of a new application version.
+  acceptance:
+    - https://1.95.85.92 presents a publicly trusted short-lived IP certificate.
+    - The certificate contains 1.95.85.92 and is renewed without manual action.
+    - The HTTPS listener forwards the namespace path to the existing daily entry.
+    - A normal TLS client reaches the practice login page without disabling verification.
+  run: .agent/runs/DAILY-ENTRY-HTTPS-20261224/run.json
+  record: docs/ops/iterations/daily_entry_https_20261224.md
