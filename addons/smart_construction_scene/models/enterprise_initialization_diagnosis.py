@@ -13,7 +13,6 @@ from odoo.addons.smart_construction_core.services.enterprise_initialization_diag
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
     BUSINESS_SCOPE,
     company_delivery_selection,
-    effective_business_scene_keys,
 )
 from odoo.addons.smart_core.core.native_action_view_set import (
     ACTION_VIEW_RENDERER_CAPABILITIES,
@@ -52,11 +51,11 @@ class ScEnterpriseInitializationDiagnosis(models.AbstractModel):
             published_surface,
             index,
         )
-        enabled_keys = effective_business_scene_keys(
-            published_surface,
-            scoped_index,
-            company_enabled,
-        )
+        enabled_keys = {
+            scene_key
+            for scene_key, enabled in company_enabled.items()
+            if enabled
+        }
         scope = {
             "installed_surface": installed_surface,
             "published_surface": published_surface,

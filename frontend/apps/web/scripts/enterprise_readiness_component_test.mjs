@@ -556,27 +556,55 @@ session.recordContext = {
 };
 fs.rmSync(temporary, { recursive: true, force: true });
 function scenarioCatalog(companyId, allowed) {
-  const scene = (scene_key, name, tenant_enabled) => ({
-    scene_key, name, tenant_enabled, configured_enabled: tenant_enabled,
+  const placement = (center_key, center_label, center_sequence, menu_xmlid, configured_enabled, effective_enabled) => ({
+    center_key,
+    center_label,
+    center_sequence,
+    menus: [{
+        menu_xmlid,
+        enablement_scope: 'business.menu.v1',
+        sequence: 1,
+        label: '办理单据',
+        configured_enabled,
+        effective_enabled,
+        status_label: effective_enabled ? '已生效' : '所属业务中心已停用',
+        actions: [{ key: effective_enabled ? 'disable' : 'enable', label: effective_enabled ? '停用菜单' : '启用菜单',
+          enabled: !effective_enabled }],
+      }],
+    released_menu_count: 1,
+    effective_menu_count: effective_enabled ? 1 : 0,
+    effective_enabled,
+    status_label: effective_enabled ? '本中心已生效' : '所属业务中心已停用',
+  });
+  const scene = (scene_key, name, configured_enabled, effective_enabled, placements, crossCenter = false) => ({
+    scene_key, name, configured_enabled, effective_enabled,
     enablement_scope: 'business.v1', status_label: '配置状态', release_label: '已发布',
-    center_key: 'project', center_label: '项目中心', center_sequence: 1, scenario_sequence: 1, released_menu_count: 1,
-    menus: [{ menu_xmlid: 'test.project.operation', enablement_scope: 'business.menu.v1',
-      sequence: 1,
-      label: '办理单据', configured_enabled: true, effective_enabled: false,
-      status_label: '当前未生效', actions: [{ key: 'disable', label: '停用菜单', enabled: false }] }],
-    actions: [{ key: tenant_enabled ? 'disable' : 'enable', label: tenant_enabled ? '停用' : '启用',
-      enabled: !tenant_enabled }],
+    scenario_sequence: 1, released_menu_count: placements.length,
+    placements,
+    center_keys: placements.map(item => item.center_key),
+    cross_center: crossCenter,
+    cross_center_label: crossCenter ? '场景开关同时影响 2 个业务中心：项目中心、财务中心' : '',
+    actions: [{ key: configured_enabled ? 'disable' : 'enable', label: configured_enabled ? '停用' : '启用',
+      enabled: !configured_enabled }],
     product_qualification: { status: 'qualified', label: '成立', reason_code: 'PRODUCT_QUALIFIED', evidence: {} },
     enablement_blockers: [], enable_allowed: true,
   });
+  const initiation = scene('project.initiation', '项目立项', true, false, [
+    placement('project', '项目中心', 1, 'test.project.operation', false, false),
+    placement('finance', '财务中心', 2, 'test.finance.operation', false, false),
+  ], true);
+  const stopped = scene('project.stopped', '已停用场景样例', false, false, [
+    placement('project', '项目中心', 1, 'test.project.operation', false, false),
+  ]);
   return {
-    contract_version: 'scenario_activation_catalog.v6', published_page_count: 2,
+    contract_version: 'scenario_activation_catalog.v7', published_page_count: 2,
     published_snapshot: { snapshot_id: 1, version: 'v1', fingerprint: 'v1', applied: true },
     catalog_status: 'ready', catalog_blockers: [],
     catalog_presentation: { title: '场景', summary: '企业场景', empty_label: '暂无场景' },
     catalog_cardinality: { published_page_count: 2, scenario_bound_page_count: 2,
-      unscenarioized_published_page_count: 0, center_count: 1, business_scenario_count: 2,
-      actionable_business_scenario_count: 0 },
+      unscenarioized_published_page_count: 0, center_count: 2, business_scenario_count: 2,
+      configured_business_scenario_count: 1, effective_business_scenario_count: 0,
+      placement_scenario_count: 3, actionable_business_scenario_count: 2 },
     company_id: companyId, actor: {
       user_id: 9,
       can_manage_enterprise_configuration: allowed,
@@ -584,11 +612,18 @@ function scenarioCatalog(companyId, allowed) {
     },
     target_scope: { company_id: companyId, is_global_product_release: false,
       target_role_scope: { mode: 'not_role_scoped' } },
-    business_scenarios: [scene('project.initiation', '项目立项', true), scene('project.stopped', '已停用场景样例', false)],
-    business_centers: [{ key: 'project', name: '项目中心', sequence: 1,
-      scene_keys: ['project.initiation', 'project.stopped'], scene_count: 2, enabled_scene_count: 1,
-      configured_enabled: true, status: 'partial', status_label: '部分启用', recommended: false, enable_allowed: true }],
-    center_activation: { contract_version: 'scenario_center_activation.v2', title: '场景', description: '业务场景',
+    business_scenarios: [initiation, stopped],
+    business_centers: [
+      { key: 'project', name: '项目中心', sequence: 1,
+        scene_keys: ['project.initiation', 'project.stopped'], scene_count: 2, enabled_scene_count: 0,
+        configured_enabled: true, status: 'selected', status_label: '已启用，当前无生效场景',
+        recommended: false, enable_allowed: true },
+      { key: 'finance', name: '财务中心', sequence: 2,
+        scene_keys: ['project.initiation'], scene_count: 1, enabled_scene_count: 0,
+        configured_enabled: false, status: 'not_enabled', status_label: '已停用',
+        recommended: false, enable_allowed: true },
+    ],
+    center_activation: { contract_version: 'scenario_center_activation.v3', title: '场景', description: '业务场景',
       selection_label: '请选择', selection_count_label: '业务中心', apply_label: '保存',
       intent: 'scenario.activation.centers.set', selection_confirmed: false, recommended_center_keys: [] },
   };
@@ -697,6 +732,11 @@ assert.equal(
   switches.some(node => node.props['aria-label'] === '切换业务菜单：办理单据'),
   true,
   'a concrete menu entry is controlled directly in the tree',
+);
+assert.match(
+  textOf(scopeRoot),
+  /场景开关同时影响 2 个业务中心：项目中心、财务中心/,
+  'a cross-center scene declares the centers affected by its shared switch',
 );
 assert.equal(
   all(scopeRoot).some(node => node.type === 'test-button' && textOf(node) === '保存'),

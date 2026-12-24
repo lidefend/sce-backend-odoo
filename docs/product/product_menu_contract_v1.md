@@ -2,8 +2,9 @@
 
 ## 状态与边界
 
-本文件说明已经锁定的产品目标菜单。机器可读的唯一事实是
-[`config/product_menu_contract_v1.json`](../../config/product_menu_contract_v1.json)。
+本文件说明已经锁定的产品目标菜单。唯一维护源是正式 XML 产品事实；
+[`config/product_menu_contract_v1.json`](../../config/product_menu_contract_v1.json)
+与正式产品菜单策略都是既有生成链产生的传输投影，禁止手工维护第二份值。
 
 本菜单首先是 P1 施工行业标准产品的演进目标。种子客户只用于验证优先级、
 可配置性与交付闭环；客户专属名称、可见性、顺序、角色偏好和数据基线不得写入

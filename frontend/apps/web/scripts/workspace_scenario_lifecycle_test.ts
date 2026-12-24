@@ -46,8 +46,8 @@ globalThis.fetch = ((_url: unknown, init: { body?: string }) => new Promise((res
 })) as typeof fetch;
 
 function projection(key: string) {
-  return { contract_version: 'workspace_scenario_projection.v1', rows: [{
-    scene_key: key, name: key, product_released: true, tenant_enabled: true,
+  return { contract_version: 'workspace_scenario_projection.v3', rows: [{
+    scene_key: key, name: key, product_released: true, effective_enabled: true,
     role_assigned: true, workspace_candidate: true,
   }], workspace_candidate_count: 1 };
 }
@@ -642,6 +642,13 @@ const validReadback = (enabled: boolean, sceneKey = 'project.management') => ({
       meaning: 'company scoped',
     },
   },
+  catalog_readback: {
+    company_id: 1,
+    scene_key: sceneKey,
+    configured_enabled: enabled,
+    effective_enabled: enabled,
+    effective_business_scene_count: enabled ? 1 : 0,
+  },
   readback: {
     enabled,
     company_id: 1,
@@ -681,7 +688,7 @@ session.recordContext = { ...session.recordContext, company_id: 1 } as NonNullab
 const managementScope = effectScope();
 const management = managementScope.run(() => useScenarioActivation())!;
 const catalogResponse = (company = 1, actions = true) => ({
-  contract_version: 'scenario_activation_catalog.v6',
+  contract_version: 'scenario_activation_catalog.v7',
   published_page_count: 132,
   published_snapshot: {
     snapshot_id: 9,
@@ -702,6 +709,9 @@ const catalogResponse = (company = 1, actions = true) => ({
     unscenarioized_published_page_count: 0,
     center_count: 11,
     business_scenario_count: 1,
+    configured_business_scenario_count: 1,
+    effective_business_scenario_count: 0,
+    placement_scenario_count: 1,
     actionable_business_scenario_count: actions ? 1 : 0,
   },
   company_id: company,
@@ -729,11 +739,30 @@ const catalogResponse = (company = 1, actions = true) => ({
   },
   business_scenarios: [{
     scene_key: 'project.management', name: '项目管理', enablement_scope: 'business.v1',
-    status_label: '未启用', release_label: '已发布',
-    configured_enabled: true, tenant_enabled: false, menus: [],
-    center_key: 'construction.center.project',
-    center_label: '项目中心',
-    center_sequence: 2,
+    status_label: '已配置启用，全部所属业务中心已停用', release_label: '已发布',
+    configured_enabled: true, effective_enabled: false,
+    placements: [{
+      center_key: 'construction.center.project',
+      center_label: '项目中心',
+      center_sequence: 2,
+      menus: [{
+        menu_xmlid: 'test.project.management',
+        enablement_scope: 'business.menu.v1',
+        label: '项目台账',
+        sequence: 1,
+        configured_enabled: true,
+        effective_enabled: false,
+        status_label: '所属业务中心已停用',
+        actions: [{ key: 'disable', label: '停用菜单', enabled: false }],
+      }],
+      released_menu_count: 1,
+      effective_menu_count: 0,
+      effective_enabled: false,
+      status_label: '所属业务中心已停用',
+    }],
+    center_keys: ['construction.center.project'],
+    cross_center: false,
+    cross_center_label: '',
     scenario_sequence: 20,
     product_qualification: {
       status: 'qualified',
@@ -762,7 +791,7 @@ const catalogResponse = (company = 1, actions = true) => ({
     enable_allowed: true,
   }],
   center_activation: {
-    contract_version: 'scenario_center_activation.v2',
+    contract_version: 'scenario_center_activation.v3',
     title: '最后一步：选择企业业务中心',
     description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，原有场景和菜单设置继续生效。',
     selection_label: '已选择业务中心',
@@ -780,7 +809,18 @@ const centerStateCatalog = (enabled: boolean) => ({
   business_scenarios: catalogResponse().business_scenarios.map(row => ({
     ...row,
     status_label: enabled ? '企业已启用' : '未启用',
-    tenant_enabled: enabled,
+    effective_enabled: enabled,
+    placements: row.placements.map(placement => ({
+      ...placement,
+      menus: placement.menus.map(menu => ({
+        ...menu,
+        effective_enabled: enabled,
+        status_label: enabled ? '已生效' : '所属业务中心已停用',
+      })),
+      effective_menu_count: enabled ? placement.released_menu_count : 0,
+      effective_enabled: enabled && placement.released_menu_count > 0,
+      status_label: enabled ? '本中心已生效' : '本中心暂无生效菜单',
+    })),
     actions: enabled
       ? [{ key: 'disable', label: '停用', enabled: false }]
       : [{ key: 'enable', label: '启用', enabled: true }],
@@ -795,6 +835,10 @@ const centerStateCatalog = (enabled: boolean) => ({
   center_activation: {
     ...catalogResponse().center_activation,
     selection_confirmed: true,
+  },
+  catalog_cardinality: {
+    ...catalogResponse().catalog_cardinality,
+    effective_business_scenario_count: enabled ? 1 : 0,
   },
 });
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -815,36 +859,126 @@ assert.equal(management.businessCenters.value[0].status, 'not_enabled');
 assert.deepEqual(
   groupScenariosByCenter(management.rows.value, management.businessCenters.value).map(group => [
     group.center.key,
-    group.scenarios.map(row => row.scene_key),
+    group.scenarios.map(item => item.row.scene_key),
   ]),
   [['construction.center.project', ['project.management']]],
 );
-const validCenterReadback = (centerKeys: string[], sceneKeys: string[]) => ({
-  contract_version: 'scenario_center_activation.v2',
+const financeCenter = {
+  ...management.businessCenters.value[0],
+  key: 'construction.center.finance',
+  name: '财务中心',
+  sequence: 3,
+};
+const crossPlacement = management.rows.value[0].placements[0];
+const crossScene = {
+  ...management.rows.value[0],
+  placements: [
+    crossPlacement,
+    {
+      ...crossPlacement,
+      center_key: 'construction.center.finance',
+      center_label: '财务中心',
+      center_sequence: 3,
+      menus: crossPlacement.menus.map(menu => ({
+        ...menu,
+        menu_xmlid: 'test.finance.management',
+      })),
+    },
+  ],
+  center_keys: ['construction.center.project', 'construction.center.finance'],
+  cross_center: true,
+  cross_center_label: '场景开关同时影响 2 个业务中心：项目中心、财务中心',
+};
+assert.deepEqual(
+  groupScenariosByCenter([crossScene], [management.businessCenters.value[0], financeCenter])
+    .map(group => [
+      group.center.key,
+      group.scenarios.map(item => [
+        item.row.scene_key,
+        item.placement.menus.map(menu => menu.menu_xmlid),
+      ]),
+    ]),
+  [
+    ['construction.center.project', [['project.management', ['test.project.management']]]],
+    ['construction.center.finance', [['project.management', ['test.finance.management']]]],
+  ],
+  'a cross-center scene appears at each published placement without duplicating its scene fact',
+);
+type CenterUpdate = {
+  center_key: string;
+  configured_enabled: boolean;
+  scene_count: number;
+  enabled_scene_count: number;
+};
+const validCenterReadback = (
+  updateMode: 'center' | 'bulk',
+  centerKeys: string[],
+  affectedCenterKeys: string[],
+  centerUpdates: CenterUpdate[],
+  sceneKeys: string[],
+) => ({
+  contract_version: 'scenario_center_activation.v3',
   company_id: 1,
+  update_mode: updateMode,
   center_keys: centerKeys,
+  affected_center_keys: affectedCenterKeys,
+  center_updates: centerUpdates,
   scene_keys: sceneKeys,
   enabled_scene_count: sceneKeys.length,
   readback: {
     company_id: 1,
+    update_mode: updateMode,
     center_keys: centerKeys,
+    affected_center_keys: affectedCenterKeys,
+    center_updates: centerUpdates,
     scene_keys: sceneKeys,
+    enabled_scene_count: sceneKeys.length,
     source: 'ir.config_parameter',
     write_committed: true,
     access_granted: false,
   },
 });
+const projectUpdate = (enabled: boolean): CenterUpdate => ({
+  center_key: 'construction.center.project',
+  configured_enabled: enabled,
+  scene_count: 1,
+  enabled_scene_count: enabled ? 1 : 0,
+});
 assert.equal(
   requireScenarioCenterReadback(
-    validCenterReadback(['construction.center.project'], ['project.management']),
-    { companyId: 1, centerKeys: ['construction.center.project'], allowedSceneKeys: ['project.management'] },
+    validCenterReadback(
+      'bulk',
+      ['construction.center.project'],
+      ['construction.center.project'],
+      [projectUpdate(true)],
+      ['project.management'],
+    ),
+    {
+      companyId: 1,
+      updateMode: 'bulk',
+      centerKeys: ['construction.center.project'],
+      knownCenterKeys: ['construction.center.project'],
+      allowedSceneKeys: ['project.management'],
+    },
   ).enabled_scene_count,
   1,
 );
 assert.throws(
   () => requireScenarioCenterReadback(
-    validCenterReadback(['construction.center.project'], ['wrong.scene']),
-    { companyId: 1, centerKeys: ['construction.center.project'], allowedSceneKeys: ['project.management'] },
+    validCenterReadback(
+      'bulk',
+      ['construction.center.project'],
+      ['construction.center.project'],
+      [projectUpdate(true)],
+      ['wrong.scene'],
+    ),
+    {
+      companyId: 1,
+      updateMode: 'bulk',
+      centerKeys: ['construction.center.project'],
+      knownCenterKeys: ['construction.center.project'],
+      allowedSceneKeys: ['project.management'],
+    },
   ),
   /回读.*不一致/,
 );
@@ -865,10 +999,18 @@ assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.proj
 assert.equal(centerApplyRequest.request.intent, 'scenario.activation.centers.set');
 assert.deepEqual(centerApplyRequest.request.params, {
   company_id: 1,
-  center_keys: ['construction.center.project'],
+  update_mode: 'center',
+  center_key: 'construction.center.project',
+  enabled: true,
 });
 centerApplyRequest.request.settle(
-  validCenterReadback(['construction.center.project'], ['project.management']),
+  validCenterReadback(
+    'center',
+    ['construction.center.project'],
+    ['construction.center.project'],
+    [projectUpdate(true)],
+    ['project.management'],
+  ),
 );
 await flush();
 assert.equal(management.centerReadback.value?.enabled_scene_count, 1);
@@ -887,8 +1029,18 @@ session.loadAppInit = async () => {
   await nextTick();
 };
 const clearRequest = await nextRequest(() => management.applyCenters());
-assert.deepEqual(clearRequest.request.params, { company_id: 1, center_keys: [] });
-clearRequest.request.settle(validCenterReadback([], []));
+assert.deepEqual(clearRequest.request.params, {
+  company_id: 1,
+  update_mode: 'bulk',
+  center_keys: [],
+});
+clearRequest.request.settle(validCenterReadback(
+  'bulk',
+  [],
+  ['construction.center.project'],
+  [projectUpdate(false)],
+  [],
+));
 await flush();
 assert.equal(management.centerReadback.value?.enabled_scene_count, 0);
 assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
@@ -1118,6 +1270,9 @@ pending.at(-1)!.settle({
     unscenarioized_published_page_count: 0,
     center_count: 0,
     business_scenario_count: 0,
+    configured_business_scenario_count: 0,
+    effective_business_scenario_count: 0,
+    placement_scenario_count: 0,
     actionable_business_scenario_count: 0,
   },
   business_scenarios: [],
@@ -1165,7 +1320,7 @@ const unavailableScope = effectScope();
 const unavailable = unavailableScope.run(() => useScenarioActivation())!;
 await flush();
 const unavailableCatalog = (disabled: boolean) => ({
-  contract_version: 'scenario_activation_catalog.v6',
+  contract_version: 'scenario_activation_catalog.v7',
   published_page_count: 1,
   published_snapshot: {
     snapshot_id: 9,
@@ -1186,6 +1341,9 @@ const unavailableCatalog = (disabled: boolean) => ({
     unscenarioized_published_page_count: 0,
     center_count: 1,
     business_scenario_count: 1,
+    configured_business_scenario_count: disabled ? 0 : 1,
+    effective_business_scenario_count: 0,
+    placement_scenario_count: 1,
     actionable_business_scenario_count: disabled ? 0 : 1,
   },
   company_id: 1,
@@ -1215,14 +1373,24 @@ const unavailableCatalog = (disabled: boolean) => ({
     scene_key: 'project.management',
     name: '项目管理',
     enablement_scope: 'business.v1',
-    center_key: 'construction.center.project',
-    center_label: '项目中心',
-    center_sequence: 2,
     scenario_sequence: 20,
     product_released: false,
-    tenant_enabled: !disabled,
-    configured_enabled: !disabled, menus: [],
-    status_label: disabled ? '未启用' : '企业已启用',
+    configured_enabled: !disabled,
+    effective_enabled: false,
+    placements: [{
+      center_key: 'construction.center.project',
+      center_label: '项目中心',
+      center_sequence: 2,
+      menus: [],
+      released_menu_count: 0,
+      effective_menu_count: 0,
+      effective_enabled: false,
+      status_label: '产品未发布，当前不可生效',
+    }],
+    center_keys: ['construction.center.project'],
+    cross_center: false,
+    cross_center_label: '',
+    status_label: disabled ? '产品未发布，不可启用' : '已保存启用，产品未发布',
     release_label: '未发布',
     product_qualification: {
       status: 'not_qualified',
@@ -1240,7 +1408,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     sequence: 2,
     scene_keys: ['project.management'],
     scene_count: 1,
-    enabled_scene_count: disabled ? 0 : 1,
+    enabled_scene_count: 0,
     configured_enabled: false,
     status: 'blocked',
     status_label: disabled ? '未启用' : '部分启用',
@@ -1248,7 +1416,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     enable_allowed: false,
   }],
   center_activation: {
-    contract_version: 'scenario_center_activation.v2',
+    contract_version: 'scenario_center_activation.v3',
     title: '最后一步：选择企业业务中心',
     description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，原有场景和菜单设置继续生效。',
     selection_label: '已选择业务中心',
@@ -1264,7 +1432,7 @@ const unavailableCatalog = (disabled: boolean) => ({
 pending.at(-1)!.settle(unavailableCatalog(false));
 await flush();
 assert.equal(unavailable.state.value, 'ready');
-assert.equal(unavailable.rows.value[0].status_label, '企业已启用');
+assert.equal(unavailable.rows.value[0].status_label, '已保存启用，产品未发布');
 assert.equal(unavailable.rows.value[0].enable_allowed, false);
 assert.deepEqual(unavailable.rows.value[0].enablement_blockers, ['PRODUCT_NOT_RELEASED']);
 assert.deepEqual(unavailable.rows.value[0].actions, [
@@ -1299,8 +1467,9 @@ pending.at(-1)!.settle(unavailableCatalog(true));
 await unavailableMutation.result;
 assert.equal(unavailable.readback.value?.readback.enabled, false);
 assert.equal(unavailable.state.value, 'ready');
-assert.equal(unavailable.rows.value[0].tenant_enabled, false);
-assert.equal(unavailable.rows.value[0].status_label, '未启用');
+assert.equal(unavailable.rows.value[0].effective_enabled, false);
+assert.equal(unavailable.rows.value[0].configured_enabled, false);
+assert.equal(unavailable.rows.value[0].status_label, '产品未发布，不可启用');
 assert.deepEqual(unavailable.rows.value[0].actions, []);
 assert.equal(
   unavailable.rows.value[0].actions.some(action => action.key === 'disable'),

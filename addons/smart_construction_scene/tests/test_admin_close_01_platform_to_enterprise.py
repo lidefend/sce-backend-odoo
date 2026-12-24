@@ -251,7 +251,7 @@ class TestAdminClose01PlatformToEnterprise(TransactionCase):
             if row.get("scene_key") == scene_keys[0]
         )
         self.assertTrue(project_row["product_released"])
-        self.assertTrue(project_row["tenant_enabled"])
+        self.assertTrue(project_row["effective_enabled"])
         self.assertEqual(
             project_row["product_qualification"]["status"], "qualified"
         )

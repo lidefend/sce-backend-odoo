@@ -75,14 +75,17 @@ def company_delivery_selection(env, company_id, surface, index):
             ]}
         else:
             scoped_index[menu] = location
-    effective = {
-        scene: (
-            bool(definition.get("active", True))
-            and choices.get(business_key(scene), True)
-            and choices.get(center_key(definition.get("owner_center")), True)
-        )
+    scene_selection = {
+        scene: bool(definition.get("active", True))
+        and choices.get(business_key(scene), True)
         for scene, definition in scenes.items()
     }
+    effective_keys = effective_business_scene_keys(
+        surface,
+        scoped_index,
+        scene_selection,
+    )
+    effective = {scene: scene in effective_keys for scene in scenes}
     return effective, choices, scoped_index
 
 
@@ -128,6 +131,7 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             released = [menu for menu in menus if release_states.get(menu) == "released"]
         is_enabled = enabled.get(key, False)
         selected = choices.get(business_key(key), bool(scene.get("active", True))) if company_selection is not None else is_enabled
+        released = list(menus) if scene.get("active", True) and runtime_scope == "published_release" else released
         if not scene.get("active", True):
             released = []
         if company_selection is not None and not released:
@@ -137,43 +141,64 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             actions.append({"key": "disable", "label": "停用", "enabled": False})
         elif can_manage and released:
             actions.append({"key": "enable", "label": "启用", "enabled": True})
-        scene_center_key = str(
-            scene.get("owner_center")
-            or ""
-        ).strip()
-        center = centers.get(scene_center_key) or {}
-        center_label = str(
-            center.get("name")
-            or scene.get("owner_center_name")
-            or scene_center_key
-        ).strip()
         scenario_sequence = _int_or(scene.get("sequence"), 10)
-        center_sequence = _int_or(center.get("sequence"), 999)
-        menu_entries = []
-        center_selected = (
-            choices.get(center_key(scene_center_key), True)
-            if company_selection is not None
-            else True
-        )
-        if company_selection is not None:
-            for menu in released:
-                location = index[menu]
-                if location.get("direct_platform_exempt") or menu not in (menu_labels or {}):
-                    continue
-                menu_enabled = choices.get(menu_key(key, menu), True)
-                placement = next(item for item in _scenario_locations(location) if item["scenario_key"] == key)
-                effective_enabled = is_enabled and placement.get("company_center_enabled", True) and menu_enabled
-                if effective_enabled:
-                    status = "已生效"
-                elif not selected:
-                    status = "所属业务场景已停用"
-                elif not center_selected:
-                    status = "所属业务中心已停用"
-                elif not menu_enabled:
-                    status = "本企业已停用"
-                else:
-                    status = "已配置启用，当前未生效"
-                menu_entries.append({
+        placements = {}
+        for menu in menus:
+            location = index[menu]
+            if location.get("direct_platform_exempt"):
+                continue
+            placement = next(
+                item
+                for item in _scenario_locations(location)
+                if item["scenario_key"] == key
+            )
+            placement_center_key = str(
+                placement.get("center_key")
+                or scene.get("owner_center")
+                or ""
+            ).strip()
+            center = centers.get(placement_center_key) or {}
+            placement_center_label = str(
+                center.get("name")
+                or placement.get("center_name")
+                or scene.get("owner_center_name")
+                or placement_center_key
+            ).strip()
+            placement_center_sequence = _int_or(
+                center.get("sequence"),
+                _int_or(placement.get("center_sequence"), 999),
+            )
+            bucket = placements.setdefault(placement_center_key, {
+                "center_key": placement_center_key,
+                "center_label": placement_center_label,
+                "center_sequence": placement_center_sequence,
+                "_released_menu_count": 0,
+                "_effective_menu_count": 0,
+                "menus": [],
+            })
+            if menu not in released:
+                continue
+            bucket["_released_menu_count"] += 1
+            menu_enabled = choices.get(menu_key(key, menu), True)
+            center_enabled = choices.get(center_key(placement_center_key), True)
+            effective_enabled = bool(is_enabled and center_enabled and menu_enabled)
+            if company_selection is None:
+                effective_enabled = bool(selected)
+            if effective_enabled:
+                bucket["_effective_menu_count"] += 1
+            if company_selection is None or menu not in (menu_labels or {}):
+                continue
+            if effective_enabled:
+                status = "已生效"
+            elif not selected:
+                status = "所属业务场景已停用"
+            elif not center_enabled:
+                status = "所属业务中心已停用"
+            elif not menu_enabled:
+                status = "本企业已停用"
+            else:
+                status = "已配置启用，当前未生效"
+            bucket["menus"].append({
                     "menu_xmlid": menu,
                     "enablement_scope": MENU_SCOPE,
                     "label": menu_labels[menu],
@@ -187,34 +212,129 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                         "enabled": not menu_enabled,
                     }] if can_manage else []),
                 })
-            menu_entries.sort(key=lambda menu: (
+        if not placements:
+            fallback_center_key = str(scene.get("owner_center") or "").strip()
+            fallback_center = centers.get(fallback_center_key) or {}
+            placements[fallback_center_key] = {
+                "center_key": fallback_center_key,
+                "center_label": str(
+                    fallback_center.get("name")
+                    or scene.get("owner_center_name")
+                    or fallback_center_key
+                ).strip(),
+                "center_sequence": _int_or(fallback_center.get("sequence"), 999),
+                "_released_menu_count": 0,
+                "_effective_menu_count": 0,
+                "menus": [],
+            }
+        placement_rows = []
+        for bucket in placements.values():
+            bucket["menus"].sort(key=lambda menu: (
                 menu["sequence"],
                 menu["label"],
                 menu["menu_xmlid"],
             ))
+            released_menu_count = bucket.pop("_released_menu_count")
+            effective_menu_count = bucket.pop("_effective_menu_count")
+            if not released:
+                placement_status = "产品未发布，当前不可生效"
+            elif not selected:
+                placement_status = "所属业务场景已停用"
+            elif not choices.get(center_key(bucket["center_key"]), True) and company_selection is not None:
+                placement_status = "所属业务中心已停用"
+            elif effective_menu_count == len(bucket["menus"]) and effective_menu_count:
+                placement_status = "本中心已生效"
+            elif effective_menu_count:
+                placement_status = (
+                    f"本中心 {effective_menu_count}/{len(bucket['menus'])} 个菜单生效"
+                )
+            elif bucket["menus"] and all(
+                not menu["configured_enabled"]
+                for menu in bucket["menus"]
+            ):
+                placement_status = "本中心菜单均已停用"
+            else:
+                placement_status = "本中心暂无生效菜单"
+            placement_rows.append({
+                **bucket,
+                "released_menu_count": released_menu_count,
+                "effective_menu_count": effective_menu_count,
+                "effective_enabled": effective_menu_count > 0,
+                "status_label": placement_status,
+            })
+        placement_rows.sort(key=lambda row: (
+            row["center_sequence"],
+            row["center_key"],
+        ))
+        effective_enabled = any(
+            row["effective_enabled"]
+            for row in placement_rows
+        )
+        placement_center_keys = [
+            row["center_key"]
+            for row in placement_rows
+        ]
+        center_choices = [
+            choices.get(center_key(center), True)
+            for center in placement_center_keys
+        ] if company_selection is not None else [True]
+        all_menus_disabled = bool(placement_rows) and all(
+            menu["configured_enabled"] is False
+            for row in placement_rows
+            for menu in row["menus"]
+        )
         if not released:
             status = "已保存启用，产品未发布" if selected else "产品未发布，不可启用"
         elif not selected:
             status = "本企业已停用"
-        elif not center_selected and company_selection is not None:
-            status = "已配置启用，所属业务中心已停用"
-        elif is_enabled:
+        elif effective_enabled:
             status = "企业已启用"
+        elif center_choices and all(not enabled for enabled in center_choices):
+            status = "已配置启用，全部所属业务中心已停用"
+        elif all_menus_disabled:
+            status = "已配置启用，全部菜单已停用"
         else:
             status = "已配置启用，当前未生效"
+        owner_center = str(scene.get("owner_center") or "").strip()
+        cross_center = len(placement_rows) > 1 or any(
+            center_key != owner_center
+            for center_key in placement_center_keys
+            if owner_center
+        )
+        if len(placement_rows) > 1:
+            cross_center_label = (
+                "场景开关同时影响 "
+                f"{len(placement_rows)} 个业务中心："
+                + "、".join(row["center_label"] for row in placement_rows)
+            )
+        elif cross_center:
+            owner_label = str(
+                scene.get("owner_center_name")
+                or owner_center
+            ).strip()
+            cross_center_label = (
+                f"已按实际导航归属到 {placement_rows[0]['center_label']}"
+                f"（原维护中心：{owner_label}）；场景开关影响该入口"
+            )
+        else:
+            cross_center_label = ""
         rows.append({"scene_key": key, "name": scene.get("name") or key,
                      "enablement_scope": BUSINESS_SCOPE, "product_released": bool(released),
-                     "tenant_enabled": is_enabled, "configured_enabled": selected,
-                     "menus": menu_entries, "released_menu_count": len(released),
+                     "configured_enabled": selected, "effective_enabled": effective_enabled,
+                     "placements": placement_rows,
+                     "center_keys": placement_center_keys,
+                     "cross_center": cross_center,
+                     "cross_center_label": cross_center_label,
+                     "released_menu_count": sum(
+                         row["released_menu_count"]
+                         for row in placement_rows
+                     ),
                      "status_label": status,
                      "release_label": "已发布" if released else "未发布",
-                     "center_key": scene_center_key,
-                     "center_label": center_label,
-                     "center_sequence": center_sequence,
                      "scenario_sequence": scenario_sequence,
                      "actions": actions})
     rows.sort(key=lambda row: (
-        row["center_sequence"],
+        row["placements"][0]["center_sequence"] if row["placements"] else 999,
         row["scenario_sequence"],
         row["scene_key"],
     ))

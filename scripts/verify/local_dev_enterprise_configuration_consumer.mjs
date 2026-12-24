@@ -163,11 +163,12 @@ async function catalogBodyFrom(response) {
 async function toggleScenario(page, catalog, sceneKey) {
   const before = (catalog.business_scenarios || []).find((row) => row.scene_key === sceneKey);
   assert.ok(before, `scenario ${sceneKey} must be in the business catalog`);
-  const action = before.actions[0];
+  const targetEnabled = !before.configured_enabled;
+  const action = before.actions.find((item) => item.enabled === targetEnabled);
   assert.ok(action, `scenario ${sceneKey} must expose an action`);
   const panel = page.locator('#enterprise-scenario-activation[data-state="ready"]');
   await panel.waitFor({ timeout: 30000 });
-  const row = panel.locator(`li[data-scenario-key="${sceneKey}"]`);
+  const row = panel.locator(`li[data-scenario-key="${sceneKey}"]`).first();
 
   const setResponsePromise = page.waitForResponse((response) => (
     response.url().includes('/api/v1/intent')
@@ -177,12 +178,14 @@ async function toggleScenario(page, catalog, sceneKey) {
     response.url().includes('/api/v1/intent')
     && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
   ), { timeout: 30000 });
-  await row.getByRole('button', { name: action.label, exact: true }).click();
+  await row.getByRole('switch', { name: `切换业务场景：${before.name}`, exact: true }).click();
   const setBody = await (await setResponsePromise).json();
   assert.equal(setBody?.ok, true, JSON.stringify(setBody?.error || {}));
   const readback = setBody?.data?.data ?? setBody?.data;
   assert.equal(readback.scene_key, sceneKey);
   assert.equal(readback.enabled, action.enabled);
+  assert.equal(readback.catalog_readback.configured_enabled, targetEnabled);
+  assert.equal(typeof readback.catalog_readback.effective_enabled, 'boolean');
   assert.equal(readback.target_scope.company_id, COMPANY_ID);
   assert.equal(readback.readback.company_id, COMPANY_ID);
   assert.equal(readback.readback.requested_scene_key, sceneKey);
@@ -193,7 +196,8 @@ async function toggleScenario(page, catalog, sceneKey) {
   assert.equal(refreshed.company_id, COMPANY_ID);
   const refreshedRow = (refreshed.business_scenarios || []).find((row) => row.scene_key === sceneKey);
   assert.ok(refreshedRow, `scenario ${sceneKey} must remain in the refreshed business catalog`);
-  assert.equal(refreshedRow.tenant_enabled, action.enabled);
+  assert.equal(refreshedRow.configured_enabled, targetEnabled);
+  assert.equal(refreshedRow.effective_enabled, readback.catalog_readback.effective_enabled);
   await panel.waitFor({ timeout: 30000 });
   assert.equal(await panel.getAttribute('data-state'), 'ready');
   return { before, action, readback, refreshed };
@@ -422,8 +426,8 @@ try {
       const first = await toggleScenario(page, catalog, selected);
       catalog = first.refreshed;
       const restored = await toggleScenario(page, catalog, selected);
-      assert.equal(restored.action.enabled, first.before.tenant_enabled);
-      assert.equal(restored.readback.readback.enabled, first.before.tenant_enabled);
+      assert.equal(restored.action.enabled, first.before.configured_enabled);
+      assert.equal(restored.readback.catalog_readback.configured_enabled, first.before.configured_enabled);
       report.scenario_catalog.selection_readback = first.readback;
       report.scenario_catalog.restore_readback = restored.readback;
     }

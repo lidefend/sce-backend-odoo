@@ -38,6 +38,19 @@ _scene_identity_spec = importlib.util.spec_from_file_location(
 _scene_identity = importlib.util.module_from_spec(_scene_identity_spec)
 _scene_identity_spec.loader.exec_module(_scene_identity)
 native_delegate_scene_key = _scene_identity.native_delegate_scene_key
+_navigation_target_path = (
+    Path(__file__).resolve().parents[2]
+    / "smart_core"
+    / "core"
+    / "navigation_entry_target.py"
+)
+_navigation_target_spec = importlib.util.spec_from_file_location(
+    "sce_platform_navigation_entry_target",
+    _navigation_target_path,
+)
+_navigation_target = importlib.util.module_from_spec(_navigation_target_spec)
+_navigation_target_spec.loader.exec_module(_navigation_target)
+build_web_surface_entry_target = _navigation_target.build_web_surface_entry_target
 
 
 @lru_cache(maxsize=1)
@@ -283,7 +296,7 @@ def native_facts(module_root=None, _visiting=None, _loaded=None, _facts=None):
                     if key in node.attrib:
                         row["parent_id" if key == "parent" else key] = qualified(node.get(key))
             for field in node.findall("field"):
-                if field.get("name") not in ("name", "sequence", "active", "parent_id", "action", "res_model", "view_mode"):
+                if field.get("name") not in ("name", "sequence", "active", "parent_id", "action", "res_model", "view_mode", "context"):
                     continue
                 if field.get("ref"):
                     row[field.get("name")] = qualified(field.get("ref"))
@@ -291,6 +304,8 @@ def native_facts(module_root=None, _visiting=None, _loaded=None, _facts=None):
                     row[field.get("name")] = field.text.strip()
                 elif field.get("eval") in ("False", "True"):
                     row[field.get("name")] = field.get("eval")
+                elif field.get("name") == "context":
+                    row["context"] = field.get("eval") or ""
                 else:
                     match = re.fullmatch(r"'ir\.actions\.act_window,%d' % ref\('([a-zA-Z0-9_.]+)'\)", field.get("eval", ""))
                     if field.get("name") == "action" and match:
@@ -375,7 +390,19 @@ def resolve_native_source(raw, facts=None):
         else:
             action_id = native["action"]
             action = facts[action_id]
-            binding.update(action_xmlid=action_id, model=action["res_model"], view_modes=[mode.strip() for mode in action["view_mode"].split(",") if mode.strip()])
+            declared_target = {}
+            if action.get("context"):
+                candidate = build_web_surface_entry_target(action.get("context"))
+                if candidate.get("type") == "admin_surface" and candidate.get("route"):
+                    declared_target = candidate
+            binding.update(
+                action_xmlid=action_id,
+                model=action["res_model"],
+                view_modes=[mode.strip() for mode in action["view_mode"].split(",") if mode.strip()],
+            )
+            if declared_target:
+                binding["entry_target"] = declared_target
+                leaf["entry_target"] = declared_target
         if group_id:
             if group_id not in groups:
                 groups[group_id] = {"name":facts[group_id]["name"], "children":[]}
@@ -386,7 +413,7 @@ def resolve_native_source(raw, facts=None):
     return source
 
 
-def _menu_row(center: dict, label: str, menu_xmlid: str, action_xmlid: str, model: str, path: tuple[str, ...], *, maturity: str, source_kind: str = "p1_locked_menu_surface_projection") -> dict:
+def _menu_row(center: dict, label: str, menu_xmlid: str, action_xmlid: str, model: str, path: tuple[str, ...], *, maturity: str, source_kind: str = "p1_locked_menu_surface_projection", entry_target: dict | None = None) -> dict:
     center_name = center["name"]
     center_key = center["center_key"]
     capability_key = "construction.menu.%s" % menu_xmlid.replace(".", "_")
@@ -395,7 +422,7 @@ def _menu_row(center: dict, label: str, menu_xmlid: str, action_xmlid: str, mode
         action_xmlid=action_xmlid,
     )
     domain_label = path[-2] if len(path) > 1 else center_name
-    return {
+    row = {
         "access_level": "public", "action_xmlid": action_xmlid,
         "business_entry_contract_version": "business_entry_disposition.v1",
         "capability_key": capability_key, "capability_maturity": maturity,
@@ -421,6 +448,9 @@ def _menu_row(center: dict, label: str, menu_xmlid: str, action_xmlid: str, mode
         "title": label, "view_modes": ["tree", "form"],
         "visible_menu_path": " / ".join(("智慧施工管理平台", center_name, *path)),
     }
+    if entry_target:
+        row["entry_target"] = entry_target
+    return row
 
 
 def _scene_entry_row(center: dict, label: str, menu_xmlid: str, scene_key: str, path: tuple[str, ...], *, maturity: str) -> dict:
@@ -463,7 +493,7 @@ def _scene_entry_row(center: dict, label: str, menu_xmlid: str, scene_key: str, 
 
 
 def _capability_from_menu(row: dict) -> dict:
-    keys = ("access_level", "capability_key", "capability_maturity", "center_key", "identity_kind", "business_capability", "identity_contract_version", "qualification_authority", "provider_authority", "control_object", "disposition_policy", "enabled", "entry_intent", "entry_intent_label", "entry_target_policy", "group_key", "group_sequence", "group_label", "integration_target", "label", "menu_xmlid", "product_domain", "product_domain_label", "product_key", "release_state", "res_model", "source_kind", "target_scene_key", "visible_menu_path")
+    keys = ("access_level", "capability_key", "capability_maturity", "center_key", "identity_kind", "business_capability", "identity_contract_version", "qualification_authority", "provider_authority", "control_object", "disposition_policy", "enabled", "entry_intent", "entry_intent_label", "entry_target", "entry_target_policy", "group_key", "group_sequence", "group_label", "integration_target", "label", "menu_xmlid", "product_domain", "product_domain_label", "product_key", "release_state", "res_model", "source_kind", "target_scene_key", "visible_menu_path")
     capability = {key: row[key] for key in keys if key in row}
     capability["entry_kind"] = "user_visible_menu_page"
     capability["target_page_key"] = row["page_key"]
@@ -498,7 +528,7 @@ def project(source):
                 else:
                     if not binding.get("action_xmlid") or not binding.get("model"):
                         raise ValueError("native entry must declare action and model")
-                    row = _menu_row(center, leaf["name"], menu_xmlid, binding["action_xmlid"], binding["model"], path, maturity=leaf["delivery"], source_kind=binding["source_kind"])
+                    row = _menu_row(center, leaf["name"], menu_xmlid, binding["action_xmlid"], binding["model"], path, maturity=leaf["delivery"], source_kind=binding["source_kind"], entry_target=binding.get("entry_target"))
                 if "sequence" in binding:
                     row["sequence"] = binding["sequence"]
                 if "view_modes" in binding:

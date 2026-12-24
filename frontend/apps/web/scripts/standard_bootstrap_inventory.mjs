@@ -139,10 +139,13 @@ try {
       const catalog = observed.contracts.find(row => row.intent === 'scenario.activation.catalog.get')?.payload?.data;
       assert.ok(Array.isArray(catalog?.business_scenarios) && catalog.business_scenarios.length > 0,
         'real business catalog delivered');
-      assert.equal(await catalogPanel.locator('li').count(), catalog.business_scenarios.length);
+      assert.equal(
+        await catalogPanel.locator('[data-scenario-key]').count(),
+        catalog.business_scenarios.reduce((count, row) => count + row.placements.length, 0),
+      );
       for (const row of catalog.business_scenarios) {
         assert.ok(row.actions.length, 'native-authorized administrator can manage each released scene');
-        await catalogPanel.getByText(row.name, { exact: true }).waitFor();
+        await catalogPanel.getByText(row.name, { exact: true }).first().waitFor();
       }
       observed.managementRecovery = { visibleEntries: (configCenter.entries?.length || 0) + (configCenter.scenarios?.length || 0),
         scope: 'native_configuration_and_existing_setup_first_hop', initializationEntry: 'enterprise.setup',
@@ -156,24 +159,42 @@ try {
         const card = () => catalogPanel.locator('li').filter({ hasText: selected.name });
         const currentCatalog = () => observed.contracts.filter(row => row.intent === 'scenario.activation.catalog.get').at(-1).payload.data;
         const toggle = async () => {
+          const current = currentCatalog().business_scenarios.find(row => row.scene_key === selected.scene_key);
+          const targetEnabled = !current.configured_enabled;
+          assert.ok(current.actions.some(action => action.enabled === targetEnabled), 'server declares the target scene action');
           const offset = observed.contracts.length;
-          await card().getByRole('button', { name: /^(启用|停用)$/ }).click();
+          const setResponse = page.waitForResponse(response => (
+            response.url().includes('/api/v1/intent')
+            && intentBody(response.request()).intent === 'scenario.activation.set'
+          ));
+          const catalogResponse = page.waitForResponse(response => (
+            response.url().includes('/api/v1/intent')
+            && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
+          ));
+          await card().getByRole('switch', { name: `切换业务场景：${selected.name}`, exact: true }).click();
+          await Promise.all([setResponse, catalogResponse]);
           await page.waitForFunction(() => document.querySelector('#enterprise-scenario-activation')?.getAttribute('data-state') === 'ready'
             && !document.querySelector('#enterprise-scenario-activation button:disabled'));
           const result = observed.contracts.slice(offset).find(row => row.intent === 'scenario.activation.set');
           assert.ok(result?.payload?.ok, 'real HTTP activation succeeds');
           assert.ok(observed.contracts.slice(offset).some(row => row.intent === 'system.init' && row.payload.ok), 'navigation refreshed after write');
         };
-        observed.activationJourney = { baseline: selected.tenant_enabled, restored: false };
+        observed.activationJourney = { baseline: selected.configured_enabled, restored: false };
         try {
           await toggle();
-          assert.equal(currentCatalog().business_scenarios.find(row => row.scene_key === selected.scene_key).tenant_enabled, !selected.tenant_enabled);
+          assert.equal(
+            currentCatalog().business_scenarios.find(row => row.scene_key === selected.scene_key).configured_enabled,
+            !selected.configured_enabled,
+          );
           await page.screenshot({ path: path.join(out, `${role}-scenario-toggled.png`) });
         } finally {
           await page.reload();
           await catalogPanel.waitFor();
-          if (currentCatalog().business_scenarios.find(row => row.scene_key === selected.scene_key).tenant_enabled !== selected.tenant_enabled) await toggle();
-          assert.equal(currentCatalog().business_scenarios.find(row => row.scene_key === selected.scene_key).tenant_enabled, selected.tenant_enabled);
+          if (currentCatalog().business_scenarios.find(row => row.scene_key === selected.scene_key).configured_enabled !== selected.configured_enabled) await toggle();
+          assert.equal(
+            currentCatalog().business_scenarios.find(row => row.scene_key === selected.scene_key).configured_enabled,
+            selected.configured_enabled,
+          );
           observed.activationJourney.restored = true;
           activationScope = null;
         }

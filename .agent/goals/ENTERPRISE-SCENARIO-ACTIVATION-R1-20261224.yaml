@@ -1,0 +1,45 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224
+  status: active
+  title: Correct enterprise scenario activation tree, effective state and targeted center writes
+  formal_product_layer: P1
+  layer_target: enterprise business-scene navigation, effective state and targeted activation
+  module:
+    - smart_construction_scene
+    - frontend
+  standard_vs_user_specific: construction_industry_standard_product
+  objective: >-
+    Complete independent review R1-01 through R1-03 on the enterprise scenario
+    activation page without adding a parallel directory, storage mechanism or
+    permission system.
+  why_here: >-
+    The published navigation placements, company enablement decisions and
+    effective business scope are construction-product facts. The existing
+    scene services and frontend consumer already own them.
+  why_not_elsewhere:
+    - Product scenario definitions remain product composition authority.
+    - Role authorization and data permissions remain separate authorities.
+    - Smart Core may only re-pin its existing assembled-contract cache when an
+      already declared input changes.
+  blast_radius:
+    - Enterprise scenario catalog and center readback.
+    - Enterprise scenario activation panel, composable and sidebar grouping.
+    - Existing scenario and center activation intent contracts.
+    - Existing assembled-contract cache identity because its declared input
+      changes.
+  exclusions:
+    - New enablement models, intents, storage keys or reconciliation loops.
+    - Role, ACL, record-rule or data-permission changes.
+    - Reverting the already merged PR #1364.
+    - Deployment or persistent database migration.
+  acceptance:
+    - The configuration tree uses each published menu placement center.
+    - Six scenarios and eleven cross-center menus match the published navigation.
+    - A scene with every menu disabled is not counted as effective.
+    - Catalog, center statistics, operation readback and navigation use one effective-state decision.
+    - A row-level center switch writes only that center and cannot overwrite concurrent choices.
+    - Explicit bulk center selection remains available.
+    - Real browser acceptance verifies enable, disable, sidebar change, re-enable, child preservation and company isolation.
+  run: .agent/runs/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224/run.json
+  record: docs/ops/iterations/enterprise_scenario_activation_r1_20261224.md

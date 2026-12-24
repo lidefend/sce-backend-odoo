@@ -1,12 +1,23 @@
 import type { CanonicalNavigationNode } from '@sc/schema';
-import type { BusinessScenario, ScenarioBusinessCenter } from '../composables/useScenarioActivation';
+import type {
+  BusinessScenario,
+  ScenarioBusinessCenter,
+  ScenarioCenterPlacement,
+  ScenarioMenu,
+} from '../composables/useScenarioActivation';
 import { businessNavigationRootKey } from './canonicalNavigation';
 import { roleHomeScenePathSegment } from './sceneEntryContract';
 
-type SidebarScenario = Pick<BusinessScenario, 'scene_key' | 'name' | 'scenario_sequence' | 'menus' | 'released_menu_count'>;
-type EnterpriseSceneGroup = {
+type SidebarScenario = Pick<BusinessScenario, 'scene_key' | 'name' | 'scenario_sequence'> & {
+  menus: ScenarioMenu[];
+  released_menu_count: number;
+};
+export type EnterpriseSceneGroup = {
   center: Pick<ScenarioBusinessCenter, 'key' | 'name' | 'sequence'>;
-  scenarios: SidebarScenario[];
+  scenarios: Array<{
+    row: Pick<BusinessScenario, 'scene_key' | 'name' | 'scenario_sequence'>;
+    placement: Pick<ScenarioCenterPlacement, 'menus' | 'released_menu_count'>;
+  }>;
 };
 
 const pending = {
@@ -80,10 +91,17 @@ export function addEnterpriseScenesToBusinessSidebar(
   const root = existingRoot ?? displayNode(businessNavigationRootKey, '业务场景', 0, []);
   const existingCenters = new Map(root.children.map(node => [node.key, node]));
   const centers = groups.flatMap(({ center, scenarios }) => {
+    const sidebarScenarios: SidebarScenario[] = scenarios.map(({ row, placement }) => ({
+      scene_key: row.scene_key,
+      name: row.name,
+      scenario_sequence: row.scenario_sequence,
+      menus: placement.menus,
+      released_menu_count: placement.released_menu_count,
+    }));
     const centerKey = `group:${center.key}`;
     const existingCenter = existingCenters.get(centerKey);
     existingCenters.delete(centerKey);
-    const missing = scenarios.filter(scene => !hasAuthorizedEntry(scene));
+    const missing = sidebarScenarios.filter(scene => !hasAuthorizedEntry(scene));
     if (!missing.length) return existingCenter ? [existingCenter] : [];
 
     const centerNode = existingCenter ?? displayNode(centerKey, center.name, center.sequence, parentsOf(root));

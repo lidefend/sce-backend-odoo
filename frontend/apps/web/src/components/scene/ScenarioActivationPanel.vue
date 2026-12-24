@@ -61,7 +61,8 @@
               <div class="scenario-activation-panel__node-heading">
                 <ScSwitch
                   :model-value="selectedCenterKeys.includes(group.center.key)"
-                  :disabled="busy || !actor?.can_manage_enterprise_configuration || !group.center.enable_allowed"
+                  :disabled="busy || !actor?.can_manage_enterprise_configuration
+                    || (!group.center.configured_enabled && !group.center.enable_allowed)"
                   :aria-label="`切换业务中心：${group.center.name}`"
                   @update:model-value="setCenterEnabled(group.center.key, $event)"
                 />
@@ -80,43 +81,52 @@
               >
                 <ul class="scenario-activation-panel__tree">
                   <li
-                    v-for="row in group.scenarios"
-                    :key="row.scene_key"
+                    v-for="item in group.scenarios"
+                    :key="`${group.center.key}:${item.row.scene_key}`"
                     class="scenario-activation-panel__node"
-                    :data-scenario-key="row.scene_key"
+                    :data-scenario-key="item.row.scene_key"
+                    :data-scenario-center-key="group.center.key"
                   >
                     <div class="scenario-activation-panel__node-heading">
                       <ScSwitch
-                        :model-value="row.configured_enabled"
-                        :disabled="scenarioSwitchDisabled(row, !row.configured_enabled)"
-                        :aria-label="`切换业务场景：${row.name}`"
-                        @update:model-value="toggleScenario(row, $event)"
+                        :model-value="item.row.configured_enabled"
+                        :disabled="scenarioSwitchDisabled(item.row, !item.row.configured_enabled)"
+                        :aria-label="`切换业务场景：${item.row.name}`"
+                        @update:model-value="toggleScenario(item.row, $event)"
                       />
-                      <strong>{{ row.name }}</strong>
-                      <span>{{ row.status_label }}</span>
+                      <strong>{{ item.row.name }}</strong>
+                      <span>{{ item.placement.status_label }}</span>
+                      <span v-if="item.row.cross_center">{{ item.row.status_label }}</span>
                     </div>
-                    <p v-if="row.enablement_blockers.length" class="scenario-activation-panel__blockers">
-                      {{ row.product_qualification.label }} · {{ qualificationVersion(row) }}
+                    <p v-if="item.row.cross_center" class="scenario-activation-panel__cross-center">
+                      {{ item.row.cross_center_label }}
+                    </p>
+                    <p v-if="item.row.enablement_blockers.length" class="scenario-activation-panel__blockers">
+                      {{ item.row.product_qualification.label }} · {{ qualificationVersion(item.row) }}
                     </p>
                     <ScDisclosure
-                      v-if="row.menus.length"
+                      v-if="item.placement.menus.length"
                       class="scenario-activation-panel__branch"
-                      :open="expandedScenarios.has(row.scene_key)"
-                      :title="`${row.menus.length} 个菜单`"
-                      @update:open="rememberExpansion(expandedScenarios, row.scene_key, $event)"
+                      :open="expandedScenarios.has(scenarioPlacementKey(group.center.key, item.row.scene_key))"
+                      :title="`${item.placement.menus.length} 个菜单 · ${item.placement.effective_menu_count} 个生效`"
+                      @update:open="rememberExpansion(
+                        expandedScenarios,
+                        scenarioPlacementKey(group.center.key, item.row.scene_key),
+                        $event,
+                      )"
                     >
                       <ul class="scenario-activation-panel__tree">
                         <li
-                          v-for="menu in row.menus"
+                          v-for="menu in item.placement.menus"
                           :key="menu.menu_xmlid"
                           class="scenario-activation-panel__node-heading"
                           :data-scenario-menu-key="menu.menu_xmlid"
                         >
                           <ScSwitch
                             :model-value="menu.configured_enabled"
-                            :disabled="menuSwitchDisabled(row, menu, !menu.configured_enabled)"
+                            :disabled="menuSwitchDisabled(item.row, menu, !menu.configured_enabled)"
                             :aria-label="`切换业务菜单：${menu.label}`"
-                            @update:model-value="toggleMenu(row, menu, $event)"
+                            @update:model-value="toggleMenu(item.row, menu, $event)"
                           />
                           <span>{{ menu.label }}</span>
                           <span>{{ menu.status_label }}</span>
@@ -168,6 +178,10 @@ const expandedScenarios = reactive(new Set<string>());
 function rememberExpansion(branches: Set<string>, key: string, open: boolean) {
   if (open) branches.add(key);
   else branches.delete(key);
+}
+
+function scenarioPlacementKey(centerKey: string, sceneKey: string) {
+  return `${centerKey}:${sceneKey}`;
 }
 
 const scenarioGroups = computed(() => groupScenariosByCenter(rows.value, businessCenters.value));
@@ -297,6 +311,11 @@ async function toggleMenu(row: BusinessScenario, menu: ScenarioMenu, enabled: bo
 .scenario-activation-panel__blockers {
   margin: 6px 0;
   color: var(--sc-app-danger-text);
+  font-size: 12px;
+}
+.scenario-activation-panel__cross-center {
+  margin: 6px 0;
+  color: var(--sc-app-text-secondary);
   font-size: 12px;
 }
 </style>

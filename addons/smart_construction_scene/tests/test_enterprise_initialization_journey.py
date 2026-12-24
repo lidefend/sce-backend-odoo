@@ -334,6 +334,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['construction.center.unknown'],
             },
         })
@@ -354,23 +355,24 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['workspace.home.workbench'],
             },
         })
         self.assertTrue(center_result['ok'], center_result)
         center_data = center_result['data']
-        self.assertEqual(center_data['contract_version'], 'scenario_center_activation.v2')
+        self.assertEqual(center_data['contract_version'], 'scenario_center_activation.v3')
         self.assertEqual(center_data['center_keys'], ['workspace.home.workbench'])
         self.assertEqual(
             center_data['scene_keys'],
-            ['work.my_queue', 'workspace.home'],
+            ['reporting.project_portfolio', 'work.my_queue', 'workspace.home'],
         )
-        self.assertEqual(center_data['enabled_scene_count'], 2)
+        self.assertEqual(center_data['enabled_scene_count'], 3)
         self.assertTrue(center_data['readback']['write_committed'])
         self.assertFalse(center_data['readback']['access_granted'])
         self.assertEqual(
             facts('D-12')['company_enabled_scenes']['observed'],
-            2,
+            3,
         )
         center_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',
@@ -398,7 +400,11 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         protected = [(key, scene) for key, scene in protected if scene in configured_rows]
         self.assertTrue(protected)
         for menu_xmlid, scene_key in protected:
-            self.assertNotIn(menu_xmlid, [menu["menu_xmlid"] for menu in configured_rows[scene_key]["menus"]])
+            self.assertNotIn(menu_xmlid, [
+                menu["menu_xmlid"]
+                for placement in configured_rows[scene_key]["placements"]
+                for menu in placement["menus"]
+            ])
         menu_xmlid, scene_key = protected[0]
         rejected = activation.run(payload={'intent': 'scenario.activation.set', 'params': {
             'company_id': company.id, 'scene_key': scene_key, 'enablement_scope': 'business.menu.v1',
@@ -414,6 +420,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['construction.center.project'],
             },
         })
@@ -422,26 +429,31 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.centers.set',
             'params': {
                 'company_id': company.id,
+                'update_mode': 'bulk',
                 'center_keys': ['workspace.home.workbench'],
             },
         })
         self.assertTrue(replacement['ok'], replacement)
         self.assertEqual(
             replacement['data']['scene_keys'],
-            ['work.my_queue', 'workspace.home'],
+            ['reporting.project_portfolio', 'work.my_queue', 'workspace.home'],
         )
         reread = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',
             'params': {'company_id': company.id},
         })['data']
         self.assertFalse(any(
-            row['tenant_enabled']
+            row['effective_enabled']
             for row in reread['business_scenarios']
             if row['scene_key'] in project_center['scene_keys']
         ))
         cleared = center_activation.run(payload={
             'intent': 'scenario.activation.centers.set',
-            'params': {'company_id': company.id, 'center_keys': []},
+            'params': {
+                'company_id': company.id,
+                'update_mode': 'bulk',
+                'center_keys': [],
+            },
         })
         self.assertTrue(cleared['ok'], cleared)
         self.assertEqual(cleared['data']['center_keys'], [])

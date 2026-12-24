@@ -122,10 +122,12 @@ function checkActivationReadback(payload, expected, label) {
 }
 
 async function executeScenarioAction(configPage, scenario, actionKey) {
-  const actionLabel = actionKey === 'enable' ? '启用' : '停用';
   const panel = configPage.locator('#enterprise-scenario-activation[data-state="ready"]');
-  const row = panel.locator('li').filter({ hasText: scenario.name }).first();
-  const button = row.getByRole('button', { name: actionLabel, exact: true });
+  const row = panel.locator(`li[data-scenario-key="${scenario.scene_key}"]`).first();
+  const switchControl = row.getByRole('switch', {
+    name: `切换业务场景：${scenario.name}`,
+    exact: true,
+  });
   const writeResponse = configPage.waitForResponse((response) => (
     response.url().includes('/api/v1/intent')
     && intentOf(response.request()) === 'scenario.activation.set'
@@ -136,7 +138,7 @@ async function executeScenarioAction(configPage, scenario, actionKey) {
     && intentOf(response.request()) === 'scenario.activation.catalog.get'
     && response.status() === 200
   ));
-  await button.click();
+  await switchControl.click();
   const payload = intentData(await (await writeResponse).json());
   checkActivationReadback(payload, {
     companyId: Number(scenario.company_id),
@@ -165,7 +167,7 @@ async function restoreScenarioState(configPage, restoration) {
     row => row.scene_key === restoration.sceneKey,
   );
   if (!scenario) throw new Error(`restore scenario missing: ${restoration.sceneKey}`);
-  if (scenario.tenant_enabled === restoration.initialEnabled) return;
+  if (scenario.configured_enabled === restoration.initialEnabled) return;
   scenario.company_id = catalog.company_id;
   const result = await executeScenarioAction(
     configPage,
@@ -175,7 +177,7 @@ async function restoreScenarioState(configPage, restoration) {
   const restored = (result.refreshed.business_scenarios || []).find(
     row => row.scene_key === restoration.sceneKey,
   );
-  if (restored?.tenant_enabled !== restoration.initialEnabled) {
+  if (restored?.configured_enabled !== restoration.initialEnabled) {
     throw new Error('restore scenario readback mismatch');
   }
 }
@@ -367,15 +369,15 @@ try {
     positiveScenario.company_id = activation.company_id;
     restorationTarget = {
       sceneKey: positiveScenario.scene_key,
-      initialEnabled: positiveScenario.tenant_enabled === true,
+      initialEnabled: positiveScenario.configured_enabled === true,
     };
     restorationPage = configPage;
-    if (positiveScenario.tenant_enabled) {
+    if (positiveScenario.configured_enabled) {
       await executeScenarioAction(configPage, positiveScenario, 'disable');
-      positiveScenario.tenant_enabled = false;
+      positiveScenario.configured_enabled = false;
     }
     const enabled = await executeScenarioAction(configPage, positiveScenario, 'enable');
-    positiveScenario.tenant_enabled = true;
+    positiveScenario.configured_enabled = true;
     report.api.enterprise_activation.enable_readback = enabled.payload;
   }
   await configPage.screenshot({
@@ -489,7 +491,7 @@ try {
     const afterDisable = (disabled.refreshed.business_scenarios || []).find(
       (scenario) => scenario.scene_key === positiveScenario.scene_key,
     );
-    check(afterDisable?.tenant_enabled === false, 'enterprise disable is read back as disabled');
+    check(afterDisable?.configured_enabled === false, 'enterprise disable is read back as disabled');
     const afterDisableStartupResponse = businessPage.waitForResponse((response) => (
       response.url().includes('/api/v1/intent')
       && intentOf(response.request()) === 'system.init'
