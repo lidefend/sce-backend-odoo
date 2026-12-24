@@ -16,7 +16,9 @@
     "addons/smart_construction_core/services/product_default_roles.py",
     "addons/smart_construction_core/core_extension_policy_maps.py",
     "addons/smart_construction_core/services/scenario_surface_projection.py",
-    "scripts/verify/scenario_center_projection_guard.py"
+    "scripts/verify/scenario_center_projection_guard.py",
+    "frontend/apps/web/src/components/template/contractFormValidationRules.ts",
+    "frontend/apps/web/scripts/adopted_form_engine_decision_test.ts"
   ],
   "environment": {
     "kind": "runtime",
@@ -64,9 +66,17 @@
         "addons/smart_construction_core/services/scenario_surface_projection.py",
         "scripts/verify/scenario_center_projection_guard.py"
       ]
+    },
+    "relation_validation": {
+      "kind": "offline",
+      "target": "verify.frontend.adopted_form_engine_decision.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/template/contractFormValidationRules.ts",
+        "frontend/apps/web/scripts/adopted_form_engine_decision_test.ts"
+      ]
     }
   },
-  "next_exact_step": "在隔离企业复核一次保存和审批前后真实业务办理，确认上下文入口与产品导航，再对精确候选执行产品事实验证。",
+  "next_exact_step": "复核浏览器新建角色、原生审批前后的权限及导航，完成精确候选产品验证后提交独立评审。",
   "id": "ENTERPRISE-ROLE-CONTROL-01",
   "branch": "fix/1360-enterprise-role-control",
   "goal": ".agent/goals/ENTERPRISE-ROLE-CONTROL-01.yaml",

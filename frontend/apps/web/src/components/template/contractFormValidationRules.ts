@@ -13,6 +13,7 @@
  * here belongs to a position the user can edit, and the page-level error
  * resolution decides where to send them.
  */
+import { normalizeRelationIds } from '../../pages/contractForm/fieldUtils';
 import { isRequiredFieldEmptyByType } from '../../pages/contractForm/valueUtils';
 import type { FormSectionFieldSchema } from './formSection.types';
 
@@ -23,6 +24,9 @@ export type ContractFormFieldRule = {
 
 /** The draft value an adopted control is currently showing. */
 export function adoptedValidationValue(field: FormSectionFieldSchema): unknown {
+  if (field.type === 'many2many') {
+    return normalizeRelationIds(field.relationValue ?? field.value ?? field.inputValue);
+  }
   return field.inputValue === undefined ? field.value : field.inputValue;
 }
 

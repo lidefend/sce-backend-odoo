@@ -357,6 +357,18 @@ check(secondAttempt, true, 'the corrected form may be written');
 check(gate.writes, 1, 'exactly one write follows one successful validation');
 check(gate.writes, 1, 'a second gate call is not a second write for the same attempt');
 
+const requiredTags = { name: 'groups', type: 'many2many', required: true };
+const selectedTags = new AdoptedSurface({ groups: '93' }, [
+  { ...requiredTags, value: [93], relationValue: [93] },
+]);
+const clearedTags = new AdoptedSurface({ groups: '93' }, [
+  { ...requiredTags, value: [93], relationValue: [[6, 0, []]] },
+]);
+checkDeep(await selectedTags.validateSection(), [], 'selected IDs satisfy a required tag field');
+checkDeep(await clearedTags.validateSection(), ['groups'], 'cleared tag IDs remain empty regardless of display text');
+selectedTags.unmount();
+clearedTags.unmount();
+
 // ---------------------------------------------------------------------------
 // Part 2 — an unreadable engine result and a missing engine both fail closed
 // ---------------------------------------------------------------------------
