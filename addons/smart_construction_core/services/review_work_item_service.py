@@ -40,6 +40,14 @@ def authorize_review_origin(env, origin, *, model, record_id, method_name=None):
     return True
 
 
+def _payment_review_target(target, origin):
+    route = target["route"]
+    if route:
+        query = urlencode({"work_item_source": origin["source"], "work_item_id": origin["id"]})
+        route = f"{route}&{query}"
+    return {**target, "route": route, "work_item_origin": origin}
+
+
 class CurrentWorkItemService:
     def __init__(self, env, *, params=None, context=None):
         self.env, self.params, self.context = env, params or {}, context or {}
@@ -52,29 +60,43 @@ class CurrentWorkItemService:
         if company_id not in self.env.companies.ids:
             return workspace
         review_env = self.env(context={**self.env.context, "allowed_company_ids": [company_id]})
+        payment_reviews = None
+        projected_reviews = set()
         reviews = review_env["tier.review"].sudo().search([
             ("reviewer_ids", "in", self.env.uid), ("status", "in", ["waiting", "pending"]),
         ], order="id desc", limit=80)
         for review in reviews:
             identity = (review.model, review.res_id)
-            origin = {"source": "tier.review", "id": review.id}
+            if identity in projected_reviews:
+                continue
             try:
-                if not authorize_review_origin(review_env, origin, model=review.model, record_id=review.res_id):
+                if not authorize_review_origin(
+                    review_env, {"source": "tier.review", "id": review.id},
+                    model=review.model, record_id=review.res_id,
+                ):
                     continue
                 record = review_env[review.model].browse(review.res_id)
                 if not record_in_business_scope(review_env[review.model], record.id, self.params, self.context)[0]:
                     continue
+                user = review_env.user
+                sequences = record._get_sequences_to_approve(user)
+                # Discovery is ordered by review ID for the worklist. The
+                # card's origin belongs to an executable step on the document.
+                current = record.review_ids.filtered(
+                    lambda row: row.status in ("waiting", "pending")
+                    and row.sequence in sequences
+                    and user in row._sc_current_eligible_reviewers()
+                ).sorted(lambda row: (row.sequence, row.id))[:1]
+                if not current:
+                    continue
+                origin = {"source": "tier.review", "id": current.id}
                 label, business_type = str(record.display_name), str(record._description)
-                target = {"model": review.model, "record_id": record.id, "work_item_origin": origin,
-                          "route": "/r/%s/%s?%s" % (review.model, record.id, urlencode({"work_item_source": origin["source"], "work_item_id": origin["id"]}))}
                 if identity in existing:
-                    # Existing payment cards must carry the same assigned-review
-                    # authority as detail navigation, without requiring menu access.
                     for item in todo["items"]:
-                        item_target = item.get("target") or {}
-                        if (item_target.get("model"), item_target.get("record_id")) != identity:
+                        item_target = item["target"]
+                        if (item_target["model"], item_target["record_id"]) != identity:
                             continue
-                        item["target"] = target
+                        item["target"] = _payment_review_target(item_target, origin)
                         for action in item.get("actions") or []:
                             if action.get("intent") == "execute_button":
                                 params = dict(action.get("params") or {})
@@ -84,7 +106,20 @@ class CurrentWorkItemService:
                                     button["source_action_key"] = source_key
                                 action["params"] = {**params, "button": button,
                                                     "meta": {"work_item_origin": dict(origin)}}
+                    projected_reviews.add(identity)
                     continue
+                if review.model == PaymentRequestWorkItemService.MODEL:
+                    if payment_reviews is None:
+                        payment_reviews = PaymentRequestWorkItemService(review_env)
+                    target = _payment_review_target(payment_reviews.detail_target(record), origin)
+                else:
+                    target = {
+                        "model": review.model, "record_id": record.id, "work_item_origin": origin,
+                        "route": "/r/%s/%s?%s" % (
+                            review.model, record.id,
+                            urlencode({"work_item_source": origin["source"], "work_item_id": origin["id"]}),
+                        ),
+                    }
                 todo["items"].append({
                     "key": "%s:%s" % identity, "section": "todo", "business_type": business_type,
                     "record": {"label": label}, "state": {"key": "pending", "label": "待我审批"},
@@ -93,7 +128,7 @@ class CurrentWorkItemService:
                     "actions": [], "target": target,
                     "source_authority": "assigned tier.review + current record ACL/rules/can_review",
                 })
-                existing.add(identity)
+                projected_reviews.add(identity)
             except AccessError:
                 continue
         todo["count"] = len(todo["items"])

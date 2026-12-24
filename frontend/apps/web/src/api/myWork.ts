@@ -148,6 +148,7 @@ export type ProductMyWorkItem = {
     scene_key?: string;
     model: string;
     record_id: number;
+    work_item_origin?: NativeRecordActionEntry['work_item_origin'];
     action_ref?: string;
     action_xmlid?: string;
     menu_xmlid?: string;
@@ -200,7 +201,9 @@ export async function prepareProductMyWorkAction(
       requiredDeclarationLayer: 'P0/P1: work item action projection' }, '工作项缺少对应记录的动作身份');
   }
   const source = action.params.meta as NativeRecordActionEntry | undefined;
-  let sceneKey = String(source?.scene_key || item.target.scene_key || item.scene_key || '').trim();
+  let sceneKey = source?.work_item_origin
+    ? ''
+    : String(source?.scene_key || item.target.scene_key || item.scene_key || '').trim();
   if (!sceneKey && source?.action_id && source.menu_id && !source.work_item_origin) {
     const keys = new Set(routeAuthorityEntries(routeAuthority).filter(entry =>
       entry.model === model && entry.action_id === Number(source.action_id)

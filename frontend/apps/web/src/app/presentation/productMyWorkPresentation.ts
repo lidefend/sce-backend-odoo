@@ -1,8 +1,9 @@
-import type { ProductMyWorkFact } from '../../api/myWork';
+import type { ProductMyWorkFact, ProductMyWorkItem } from '../../api/myWork';
 import {
   formatMonetaryDisplayValue,
   normalizeDeclaredDigits,
 } from './businessValuePresentation';
+import { buildPagePath } from '../contracts/v2/pageEntry';
 import { contractGapError } from '../contract/contractGap';
 import { FIELD_VALUE_EMPTY_TEXT, formatTemporalFieldValue } from '../../utils/fieldSemantics';
 import { runtimeIntlLocale } from '../../utils/localizedDisplay';
@@ -12,6 +13,27 @@ export type ProductMyWorkFactPresentation = {
   fact: ProductMyWorkFact;
   display: string;
 };
+
+export function resolveProductMyWorkDetail(item: Pick<ProductMyWorkItem, 'scene_key' | 'target'>) {
+  const targetScene = typeof item.target?.scene_key === 'string' ? item.target.scene_key.trim() : '';
+  const itemScene = typeof item.scene_key === 'string' ? item.scene_key.trim() : '';
+  const sceneKey = targetScene || itemScene;
+  if (!/^[a-zA-Z0-9_][a-zA-Z0-9_.:-]*$/.test(sceneKey)) return null;
+  if (targetScene && itemScene && targetScene !== itemScene) return null;
+
+  const rawId: unknown = item.target?.record_id;
+  const recordId = typeof rawId === 'string' && /^\d+$/.test(rawId.trim())
+    ? Number(rawId)
+    : rawId;
+  if (typeof recordId !== 'number' || !Number.isSafeInteger(recordId) || recordId <= 0) return null;
+  const origin = item.target.work_item_origin;
+  if (origin && (origin.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0)) return null;
+  const query = {
+    record_id: recordId,
+    ...(origin ? { work_item_source: origin.source, work_item_id: origin.id } : {}),
+  };
+  return { recordId, route: buildPagePath(sceneKey, query) };
+}
 
 function normalizedDigits(value: unknown) {
   const digits = normalizeDeclaredDigits([20, Number(value)]);
