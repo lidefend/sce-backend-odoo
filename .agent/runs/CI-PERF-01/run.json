@@ -17,6 +17,7 @@
     "scripts/ci/product_fact_closure_evidence.py",
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ci/test_merge_policy_gate.py",
     "scripts/ci/test_product_fact_closure_evidence.py",
     "scripts/dev/local_test_runner.py",
     "scripts/dev/product_test_template_archive.py",

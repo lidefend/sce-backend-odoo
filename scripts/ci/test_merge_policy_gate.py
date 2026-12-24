@@ -42,7 +42,10 @@ class MergePolicyGateContractTests(unittest.TestCase):
         self.assertIn("professional_quality_gate.yml", wait_job)
         self.assertIn("frontend_release_gate.yml", wait_job)
         self.assertIn("sleep 20", wait_job)
-        self.assertIn("timeout-minutes: 360", wait_job)
+        self.assertIn("github.event_name == 'pull_request' && 25 || 120", wait_job)
+        self.assertIn("wait_seconds=1380", wait_job)
+        self.assertIn("wait_seconds=6900", wait_job)
+        self.assertIn('while [ "$SECONDS" -lt "$deadline" ]', wait_job)
 
     def test_daily_merge_is_not_bound_to_formal_candidate_lane(self) -> None:
         self.assertIn("Publish lane summary", self.workflow)
