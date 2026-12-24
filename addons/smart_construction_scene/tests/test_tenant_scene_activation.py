@@ -543,6 +543,15 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertTrue(cleared["ok"], cleared)
             self.assertEqual(cleared["data"]["scene_keys"], [])
             self.assertEqual(cleared["data"]["enabled_scene_count"], 0)
+            effective, _choices, _scoped_index = (
+                business_enablement.company_delivery_selection(
+                    env,
+                    1,
+                    surface,
+                    scenario_surface.runtime_menu_scope(env, surface)[0],
+                )
+            )
+            self.assertFalse(any(effective.values()))
             restored = center_handler.handle({
                 "company_id": 1,
                 "update_mode": "center",
@@ -553,6 +562,22 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertEqual(
                 restored["data"]["scene_keys"],
                 ["reporting.project_portfolio", "work.my_queue", "workspace.home"],
+            )
+            effective, _choices, _scoped_index = (
+                business_enablement.company_delivery_selection(
+                    env,
+                    1,
+                    surface,
+                    scenario_surface.runtime_menu_scope(env, surface)[0],
+                )
+            )
+            self.assertEqual(
+                {
+                    scene
+                    for scene, enabled in effective.items()
+                    if enabled
+                },
+                {"reporting.project_portfolio", "work.my_queue", "workspace.home"},
             )
             direct_menu = "smart_construction_core.menu_sc_workspace_home"
             params[tenant_scene_activation.enablement_param_key(
