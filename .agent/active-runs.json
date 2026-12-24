@@ -135,6 +135,7 @@
     "fix/ci-backend-coverage-skip-detection": ".agent/runs/CI-HISTORY-EVIDENCE-01/run.json",
     "fix/ci-backend-sharding-cache-20261017": ".agent/runs/CI-REMOTE-EFFICIENCY-20261017/run.json",
     "fix/ci-execution-alignment-20261105": ".agent/runs/CI-EXECUTION-ALIGNMENT-20261105/run.json",
+    "fix/ci-perf-01": ".agent/runs/CI-PERF-01/run.json",
     "fix/ci-schedule-baseline-20261118": ".agent/runs/CI-SCHEDULE-BASELINE-20261118/run.json",
     "fix/ci-schedule-deps-nav-20261106": ".agent/runs/CI-SCHEDULE-DEPS-NAV-20261106/run.json",
     "fix/clear-dangling-run-binding-20261118": ".agent/runs/FE-RUN-BINDING-INVARIANT-REPAIR-20261118/run.json",

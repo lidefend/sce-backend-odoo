@@ -110,6 +110,9 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertIn('--head-repository "$GITHUB_REPOSITORY"', wait_job)
         self.assertIn("--workflow-dispatch-producer push", wait_job)
         self.assertIn("MISSING_DEPENDENCY_GRACE_ATTEMPTS", wait_job)
+        self.assertIn("wait_seconds=1380", wait_job)
+        self.assertIn("wait_seconds=6900", wait_job)
+        self.assertNotIn("1020", wait_job)
         self.assertNotIn('test "$count" = 1', aggregate)
         self.assertNotIn("continue-on-error:", aggregate)
 

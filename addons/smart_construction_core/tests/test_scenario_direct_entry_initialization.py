@@ -1850,6 +1850,7 @@ class TestScenarioDirectInitialization(
                     "roles": len(roles),
                     "centers": len(record.menu_groups),
                     "published_snapshot_checked": bool(snapshot),
+                    "release_verification": self._release_verification_mode(),
                     "enterprise_settings_checks": (
                         enterprise_settings_checks
                     ),
@@ -1864,6 +1865,46 @@ class TestScenarioDirectInitialization(
                 sort_keys=True,
             )
         )
+
+    @staticmethod
+    def _release_verification_mode():
+        mode = os.environ.get("SC_PRODUCT_FACT_RELEASE_MODE", "iteration")
+        if mode not in {"iteration", "release"}:
+            raise ValueError("Invalid product fact release verification mode")
+        return mode
+
+    def _install_scope_snapshot_fixture(self, release_service):
+        """Materialize the installed composition for readback in this savepoint."""
+        product = "construction.standard"
+        version = "synthetic-initialization-fact-closure"
+        if self._release_verification_mode() == "release":
+            release_service.freeze_release_surface(
+                product_key=product,
+                version=version,
+                note="Rolled-back product fact closure",
+                replace_active=True,
+            )
+            return
+
+        # Exercise the real snapshot reader with the installed policy. This
+        # test fixture is rolled back and never represents release eligibility.
+        payload = release_service.build_freeze_surface(product_key=product)
+        policy = payload["policy"]
+        payload["policy_sha256"] = hashlib.sha256(json.dumps(
+            policy, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+        snapshots = self.env["sc.edition.release.snapshot"].sudo()
+        snapshots.search([("product_key", "=", product), ("is_active", "=", True)]).write({"is_active": False})
+        snapshots.create({
+            "product_key": product,
+            "base_product_key": payload["identity"]["base_product_key"],
+            "edition_key": payload["identity"]["edition_key"],
+            "version": version,
+            "state": "released",
+            "is_active": True,
+            "released_at": release_service.now(),
+            "snapshot_json": payload,
+        })
 
     def _assert_enterprise_initialization_convergence(self):
         from ..services.enterprise_initialization_diagnosis import (
@@ -2281,14 +2322,7 @@ class TestScenarioDirectInitialization(
             from odoo.addons.smart_core.delivery.edition_release_snapshot_service import (
                 EditionReleaseSnapshotService,
             )
-            EditionReleaseSnapshotService(
-                self.env
-            ).freeze_release_surface(
-                product_key="construction.standard",
-                version="synthetic-initialization-fact-closure",
-                note="Rolled-back product fact closure",
-                replace_active=True,
-            )
+            self._install_scope_snapshot_fixture(EditionReleaseSnapshotService(self.env))
             initial_scope = diagnosis_model._company_delivery_scope(
                 company
             )

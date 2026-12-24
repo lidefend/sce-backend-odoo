@@ -26,6 +26,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.dev.local_test_inputs import fingerprint as test_surface_fingerprint
+from scripts.dev import product_test_template_archive as template_archive
 from scripts.test.product_fact_scope_transport import decode_scope, encode_scope
 
 ORDER_DRIVER = ROOT / 'scripts/test/odoo_ordered_tests.py'
@@ -90,11 +91,19 @@ def attempt_identity(database: str, root: Path = ROOT) -> dict:
     )
 
 
+def product_fact_release_mode():
+    mode = os.environ.get('SC_PRODUCT_FACT_RELEASE_MODE', 'iteration')
+    if mode not in {'iteration', 'release'}:
+        raise ValueError('invalid product fact release verification mode')
+    return mode
+
+
 def selected_test_scope_environment():
     """Return only exact, JSON-scoped environment inputs passed to the carrier."""
     return [
         'SC_CONFIGURATION_FACT_SCOPE=' + encode_scope(os.environ.get('SC_CONFIGURATION_FACT_SCOPE', '')),
         'SC_NATIVE_FIELD_SCOPE=' + encode_scope(os.environ.get('SC_NATIVE_FIELD_SCOPE', '')),
+        'SC_PRODUCT_FACT_RELEASE_MODE=' + product_fact_release_mode(),
     ]
 
 
@@ -280,6 +289,20 @@ def outcome(log: str, module: str, database: str) -> list[str]:
     if not any(x.startswith(module + '.tests.') for x in starts):
         raise ValueError('requested module executed no tests')
     return sorted(starts)
+
+
+def orm_execution_metrics(log, database):
+    """Read Odoo's own post-test counters for the exact execution database."""
+    summary = re.findall(
+        rf"INFO {re.escape(database)} odoo\.service\.server: "
+        r"(\d+) post-tests in (\d+(?:\.\d+)?)s, (\d+) queries",
+        log,
+    )
+    metrics = {"contract_generations": log.count("contractSlo {")}
+    if len(summary) == 1:
+        count, seconds, queries = summary[0]
+        metrics.update(post_test_count=int(count), post_test_seconds=float(seconds), post_test_sql_queries=int(queries))
+    return metrics
 
 
 def source_fingerprint(env):
@@ -559,6 +582,7 @@ def main(argv=None):
     ap.add_argument('--order', choices=['forward','reverse','random'], default='forward')
     ap.add_argument('--reuse-database', action='store_true')
     args = ap.parse_args(argv)
+    started = time.monotonic()
     try:
         if not ORDER_DRIVER.is_file() or ORDER_DRIVER.is_symlink():
             raise ValueError('ordered test driver missing or unsafe')
@@ -635,6 +659,7 @@ def main(argv=None):
                 # their containers and network, while named volumes keep the template.
                 teardown.callback(command, dc + ['down'], env)
             command(dc + ['up', '-d', '--wait', 'db', 'redis'], env)
+            prerequisites_ready = time.monotonic()
             if args.action == 'up':
                 return 0
             # Exact disposable target only. DB and volume names cannot be overridden.
@@ -661,12 +686,32 @@ def main(argv=None):
             head_before = command(['git','rev-parse','HEAD'],env).stdout.strip()
             schema_sha = schema_fingerprint(env)
             upgrade_schema_sha = upgrade_schema_fingerprint(env)
-            template_key = hashlib.sha256(json.dumps({
-                'schema': schema_sha,
-                'profile': profile_sha,
-                'image': image_id,
-                'template_module': template_module,
-            }, sort_keys=True).encode()).hexdigest()
+            shared_archive = (
+                template_archive.archive_directory()
+                if args.reuse_database and (module, template_module) == (
+                    'smart_construction_core', 'smart_construction_scene'
+                )
+                else None
+            )
+            shared_identity = None
+            pg = dc + ['exec', '-T', 'db']
+            if shared_archive is not None:
+                postgresql_container = command(dc + ['ps', '-q', 'db'], runtime_env).stdout.strip()
+                postgres_image = command(
+                    ['docker', 'inspect', postgresql_container, '--format', '{{.Image}}'], runtime_env,
+                ).stdout.strip()
+                shared_identity = template_archive.archive_identity(
+                    schema=schema_sha, odoo_image=image_id, postgres_image=postgres_image,
+                    profile=values, template_module=template_module,
+                )
+            template_key_inputs = {
+                'schema': schema_sha, 'profile': profile_sha, 'image': image_id, 'template_module': template_module,
+            }
+            if shared_identity is not None:
+                template_key_inputs['portable_template'] = shared_identity
+            template_key = hashlib.sha256(json.dumps(template_key_inputs, sort_keys=True).encode()).hexdigest()
+            archive_restored = False
+            archive_exported = False
             template_reused = False
             template_decision = "rebuild:template_reuse_disabled"
             template_ready = False
@@ -680,6 +725,15 @@ def main(argv=None):
                     template_database,
                     template_database=template_database,
                 )
+                if not template_exists and shared_archive is not None:
+                    archive_restored = template_archive.restore_template(
+                        shared_archive, shared_identity, pg, runtime_env, template_database,
+                        lambda: module_is_installed(dc, runtime_env, module, template_database),
+                        command=command,
+                    )
+                    if archive_restored:
+                        set_template_database_comment(dc, runtime_env, template_database, template_key)
+                        template_exists = True
                 database_comment = (
                     template_database_comment(dc, runtime_env, template_database)
                     if template_exists
@@ -697,6 +751,8 @@ def main(argv=None):
                     requested_module_installed=requested_module_installed,
                 )
                 template_ready = template_decision == "reuse"
+            if archive_restored:
+                template_decision = "reuse:verified_ci_archive"
             emit_environment_plan(
                 environment=environment_name,
                 template_module=template_module,
@@ -717,6 +773,12 @@ python3 -m pip install -q -r /mnt/config/requirements-test.txt
 python3 -c 'import os; assert os.environ["DB_NAME"]=="__ATTEMPT_DATABASE__" and os.environ["SC_ENVIRONMENT"]=="test" and os.environ["SC_ALLOW_DEMO_DATA"]=="0"'
 exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db_password="$DB_PASSWORD" -d __ATTEMPT_DATABASE__ --db-filter='^__ATTEMPT_DATABASE__$' --data-dir=/tmp/sc-test-data --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,/mnt/demo-addons,/mnt/addons_external/oca_server_ux -i "$SC_TEST_MODULE" --without-demo=all --no-http --workers=0 --max-cron-threads=0 --stop-after-init --log-level=test
 '''
+                    if shared_archive is not None:
+                        # The archive identity binds the immutable runtime image;
+                        # test-only pip dependencies belong to the test carrier.
+                        prepare_script = prepare_script.replace(
+                            'python3 -m pip install -q -r /mnt/config/requirements-test.txt\n', '',
+                        )
                     prepare_script = prepare_script.replace(
                         '__ATTEMPT_DATABASE__',
                         database,
@@ -768,6 +830,10 @@ exec python3 /usr/bin/odoo --db_host=db --db_port=5432 --db_user="$DB_USER" --db
                         'template_module': template_module,
                         'template_database': template_database,
                     }, indent=2) + '\n')
+                if shared_archive is not None and not archive_restored:
+                    archive_exported = template_archive.export_template(
+                        shared_archive, shared_identity, pg, runtime_env, template_database, values,
+                    )
                 command(dc + ['exec', '-T', 'db', 'createdb', '-U', 'sc_test_odoo', '-T', template_database, database], runtime_env)
                 template_reused = True
             carrier = identity['COMPOSE_PROJECT_NAME'] + '-attempt-' + output.name
@@ -790,6 +856,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 for part in ('-e', value)
             ]
             run = dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(ORDER_DRIVER) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(SCOPE_TRANSPORT) + ':/tmp/product_fact_scope_transport.py:ro', '-v', str(ROOT / 'config') + ':/mnt/config:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
+            template_ready_at = time.monotonic()
             process_status = 1
             cleanup = 'not_run'
             try:
@@ -801,6 +868,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
             except OSError:
                 process_status = 127
             finally:
+                execution_finished = time.monotonic()
                 try:
                     cleanup = cleanup_carrier(
                         carrier,
@@ -842,6 +910,15 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 upgrade_schema_fingerprint=upgrade_schema_sha,
                 template_module=template_module, template_database=template_database,
                 template_decision=template_decision,
+                template_archive_restored=archive_restored,
+                template_archive_exported=archive_exported,
+                orm_metrics={
+                    **orm_execution_metrics(text, database),
+                    'prerequisite_seconds': round(prerequisites_ready - started, 3),
+                    'template_and_clone_seconds': round(template_ready_at - prerequisites_ready, 3),
+                    'odoo_carrier_seconds': round(execution_finished - template_ready_at, 3),
+                    'cleanup_and_evidence_seconds': round(time.monotonic() - execution_finished, 3),
+                },
                 upgrade_rehearsal=rehearsal, cases=cases, count=len(cases), status='passed' if cases else 'failed', log=str(log.relative_to(ROOT)),
                 log_sha256=hashlib.sha256(log.read_bytes()).hexdigest(), process_status=process_status, guard_status=guard.returncode)
             (output / 'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')

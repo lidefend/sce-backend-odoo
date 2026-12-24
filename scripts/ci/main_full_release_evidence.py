@@ -224,6 +224,7 @@ def verify_product_fact_closure(members, *, head):
         expected_head=head,
         expected_configuration_scope=None,
         expected_native_field_scope=None,
+        expected_release_mode="release",
         require_clean_head=True,
     )
 
