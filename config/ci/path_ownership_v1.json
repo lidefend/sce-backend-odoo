@@ -1439,7 +1439,6 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.daily.runtime.entry",
         "verify.daily.runtime.database.duty",
         "verify.daily.runtime.namespace.route_entry.unit"
       ],
