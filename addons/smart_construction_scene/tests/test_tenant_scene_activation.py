@@ -329,6 +329,63 @@ class TestActualPublicationConsumers(unittest.TestCase):
 
         return handlers, Env()
 
+    def _assert_catalog_status_matches_without_menu_details(self, surface, env):
+        index = scenario_surface.build_menu_index(surface)
+        selection = business_enablement.company_delivery_selection(
+            env,
+            1,
+            surface,
+            index,
+        )
+        menu_labels = {}
+        for menu, location in index.items():
+            if location.get("location") != "scenario":
+                continue
+            native_menu = env.ref(menu, raise_if_not_found=False)
+            menu_labels[menu] = getattr(native_menu, "name", "") or menu
+        detailed = business_enablement.business_catalog(
+            surface,
+            {},
+            {},
+            company_selection=selection,
+            menu_labels=menu_labels,
+        )
+        compact = business_enablement.business_catalog(
+            surface,
+            {},
+            {},
+            company_selection=selection,
+        )
+
+        def projection(rows):
+            return [(
+                row["scene_key"],
+                row["configured_enabled"],
+                row["effective_enabled"],
+                row["status_label"],
+                [(
+                    placement["center_key"],
+                    placement["released_menu_count"],
+                    placement["effective_menu_count"],
+                    placement["effective_enabled"],
+                    placement["status_label"],
+                ) for placement in row["placements"]],
+            ) for row in rows]
+
+        self.assertEqual(projection(detailed), projection(compact))
+        for detailed_row, compact_row in zip(detailed, compact):
+            for detailed_placement, compact_placement in zip(
+                detailed_row["placements"],
+                compact_row["placements"],
+            ):
+                self.assertEqual(
+                    len(detailed_placement["menus"]),
+                    detailed_placement["released_menu_count"],
+                )
+                self.assertEqual(compact_placement["menus"], [])
+                self.assertNotIn("/0 ", compact_placement["status_label"])
+        return detailed, compact
+
     def test_catalog_handler_uses_actual_publication(self):
         handlers, env = self._handlers_and_env()
         surface = copy.deepcopy(scenario_surface.load_surface())
@@ -690,6 +747,58 @@ class TestActualPublicationConsumers(unittest.TestCase):
         self.assertFalse(centers.get("construction.center.project"))
         self.assertTrue(centers.get("construction.center.supply_chain"))
 
+    def test_catalog_status_does_not_depend_on_menu_detail_projection(self):
+        params = {}
+        handlers, env = self._handlers_and_env(can_manage=True, params=params)
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+
+        detailed, _compact = self._assert_catalog_status_matches_without_menu_details(
+            surface,
+            env,
+        )
+        self.assertEqual(
+            sum(len(row["placements"]) for row in detailed),
+            48,
+        )
+
+        labor = next(
+            row for row in detailed
+            if row["scene_key"] == "resource.labor"
+        )
+        project = next(
+            placement for placement in labor["placements"]
+            if placement["center_key"] == "construction.center.project"
+        )
+        self.assertGreater(project["released_menu_count"], 1)
+        disabled_menu = project["menus"][0]["menu_xmlid"]
+        params[tenant_scene_activation.enablement_param_key(
+            1,
+            business_enablement.menu_key("resource.labor", disabled_menu),
+        )] = "0"
+
+        detailed, _compact = self._assert_catalog_status_matches_without_menu_details(
+            surface,
+            env,
+        )
+        project = next(
+            placement
+            for row in detailed
+            if row["scene_key"] == "resource.labor"
+            for placement in row["placements"]
+            if placement["center_key"] == "construction.center.project"
+        )
+        self.assertGreater(project["effective_menu_count"], 0)
+        self.assertLess(
+            project["effective_menu_count"],
+            project["released_menu_count"],
+        )
+        self.assertEqual(
+            project["status_label"],
+            f"本中心 {project['effective_menu_count']}/"
+            f"{project['released_menu_count']} 个菜单生效",
+        )
+
     def test_all_disabled_menus_are_not_counted_as_effective_anywhere(self):
         params = {}
         handlers, env = self._handlers_and_env(can_manage=True, params=params)
@@ -731,6 +840,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 and placement["effective_menu_count"] == 0
                 for placement in disabled["placements"]
             ))
+            self._assert_catalog_status_matches_without_menu_details(surface, env)
             baseline_center = next(
                 row for row in baseline["business_centers"]
                 if row["key"] == "construction.center.project"

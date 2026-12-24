@@ -228,8 +228,11 @@ function validPlacement(placement: ScenarioCenterPlacement): boolean {
     && Number.isInteger(placement.center_sequence) && placement.center_sequence > 0
     && Array.isArray(placement.menus) && placement.menus.every(validMenu)
     && Number.isInteger(placement.released_menu_count) && placement.released_menu_count >= 0
+    && placement.released_menu_count === placement.menus.length
     && Number.isInteger(placement.effective_menu_count) && placement.effective_menu_count >= 0
     && placement.effective_menu_count <= placement.released_menu_count
+    && placement.effective_menu_count
+      === placement.menus.filter(menu => menu.effective_enabled).length
     && typeof placement.effective_enabled === 'boolean'
     && placement.effective_enabled === (placement.effective_menu_count > 0)
     && typeof placement.status_label === 'string' && placement.status_label);

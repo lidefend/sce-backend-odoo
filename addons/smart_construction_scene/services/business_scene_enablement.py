@@ -171,12 +171,15 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 "center_sequence": placement_center_sequence,
                 "_released_menu_count": 0,
                 "_effective_menu_count": 0,
+                "_configured_menu_count": 0,
                 "menus": [],
             })
             if menu not in released:
                 continue
             bucket["_released_menu_count"] += 1
             menu_enabled = choices.get(menu_key(key, menu), True)
+            if menu_enabled:
+                bucket["_configured_menu_count"] += 1
             center_enabled = choices.get(center_key(placement_center_key), True)
             effective_enabled = scenario_placement_enabled(
                 location,
@@ -230,9 +233,11 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 "center_sequence": _int_or(fallback_center.get("sequence"), 999),
                 "_released_menu_count": 0,
                 "_effective_menu_count": 0,
+                "_configured_menu_count": 0,
                 "menus": [],
             }
         placement_rows = []
+        configured_menu_count_by_center = {}
         for bucket in placements.values():
             bucket["menus"].sort(key=lambda menu: (
                 menu["sequence"],
@@ -241,22 +246,22 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             ))
             released_menu_count = bucket.pop("_released_menu_count")
             effective_menu_count = bucket.pop("_effective_menu_count")
+            configured_menu_count_by_center[bucket["center_key"]] = bucket.pop(
+                "_configured_menu_count"
+            )
             if not released:
                 placement_status = "产品未发布，当前不可生效"
-            elif effective_menu_count == len(bucket["menus"]) and effective_menu_count:
+            elif effective_menu_count == released_menu_count and effective_menu_count:
                 placement_status = "本中心已生效"
             elif effective_menu_count:
                 placement_status = (
-                    f"本中心 {effective_menu_count}/{len(bucket['menus'])} 个菜单生效"
+                    f"本中心 {effective_menu_count}/{released_menu_count} 个菜单生效"
                 )
             elif not selected:
                 placement_status = "所属业务场景已停用"
             elif not choices.get(center_key(bucket["center_key"]), True) and company_selection is not None:
                 placement_status = "所属业务中心已停用"
-            elif bucket["menus"] and all(
-                not menu["configured_enabled"]
-                for menu in bucket["menus"]
-            ):
+            elif configured_menu_count_by_center[bucket["center_key"]] == 0:
                 placement_status = "本中心菜单均已停用"
             else:
                 placement_status = "本中心暂无生效菜单"
@@ -284,9 +289,8 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             for center in placement_center_keys
         ] if company_selection is not None else [True]
         all_menus_disabled = bool(placement_rows) and all(
-            menu["configured_enabled"] is False
+            configured_menu_count_by_center.get(row["center_key"], 0) == 0
             for row in placement_rows
-            for menu in row["menus"]
         )
         if not released:
             status = "已保存启用，产品未发布" if selected else "产品未发布，不可启用"

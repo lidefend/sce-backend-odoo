@@ -842,7 +842,44 @@ const centerStateCatalog = (enabled: boolean) => ({
   },
 });
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
-pending.at(-1)!.settle(catalogResponse());
+const managementCatalogRequest = pending.at(-1)!;
+async function assertCatalogContractRejected(catalog: unknown, label: string) {
+  const scope = effectScope();
+  const probe = scope.run(() => useScenarioActivation())!;
+  await flush();
+  assert.equal(pending.at(-1)?.intent, 'scenario.activation.catalog.get', label);
+  pending.at(-1)!.settle(catalog);
+  await flush();
+  assert.equal(probe.state.value, 'error', label);
+  assert.match(probe.errorMessage.value, /业务场景目录契约不完整/, label);
+  assert.deepEqual(probe.rows.value, [], label);
+  scope.stop();
+}
+
+const missingMenuDetailCatalog = catalogResponse();
+const missingMenusPlacement = missingMenuDetailCatalog.business_scenarios[0].placements[0];
+missingMenusPlacement.menus = [];
+missingMenusPlacement.effective_menu_count = 0;
+missingMenusPlacement.effective_enabled = false;
+missingMenusPlacement.status_label = '本中心菜单均已停用';
+missingMenuDetailCatalog.business_scenarios[0].effective_enabled = false;
+missingMenuDetailCatalog.business_scenarios[0].status_label = '已配置启用，全部菜单已停用';
+await assertCatalogContractRejected(
+  missingMenuDetailCatalog,
+  'released menu count cannot exceed returned menu details',
+);
+
+const inconsistentEffectiveMenuCount = centerStateCatalog(true);
+inconsistentEffectiveMenuCount.business_scenarios[0].placements[0].menus[0].effective_enabled = false;
+inconsistentEffectiveMenuCount.business_scenarios[0].placements[0].menus[0].status_label =
+  '已配置启用，当前未生效';
+await assertCatalogContractRejected(
+  inconsistentEffectiveMenuCount,
+  'effective menu count must equal effective menu details',
+);
+console.log('[business_scenario_catalog_contract_test] PASS cases=2 consumer=actual');
+
+managementCatalogRequest.settle(catalogResponse());
 await flush();
 assert.equal(management.rows.value[0].enablement_scope, 'business.v1');
 assert.equal(management.actor.value?.login, 'config.admin');

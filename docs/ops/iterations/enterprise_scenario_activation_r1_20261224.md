@@ -164,3 +164,39 @@ defects and required an installed-state and browser closure:
 - `make ci.local.iteration`: PASS for the exact affected plan, 6 required
   targets, receipt
   `.runtime/frontend-dev-validation/executions/20261224T152024Z-2759095-688656154/receipt.json`.
+
+## Independent R4 review
+
+The third independent review at `dc410a03e` left two local S2 defects:
+
+- `business_catalog()` still derived placement denominators and the
+  "all menus disabled" reason from the optional `menus` projection. Workspace
+  consumers omit that projection, producing `1/0` placement labels and a
+  different scenario status from the configuration catalog for the same
+  company facts.
+- The frontend complete-catalog guard accepted a placement whose declared
+  released/effective counts disagreed with its returned menu details.
+
+### R4 correction
+
+- The shared catalog state calculation counts configured-enabled menus
+  independently of whether menu details are requested.
+- Placement denominators use `released_menu_count`; partial-effective and
+  all-menus-disabled reasons no longer depend on `len(placement.menus)`.
+- Catalogs with and without menu details now return identical scenario and
+  placement state, counts and reasons for the same configuration.
+- The complete frontend catalog requires
+  `released_menu_count === menus.length` and
+  `effective_menu_count === effective menu details`; the workspace contract
+  remains free to omit menu details.
+- The changed `business_scene_enablement.py` is an existing assembled-contract
+  input, so the cache version advances from `v325` to `v326` and its digest is
+  re-pinned.
+
+### R4 evidence
+
+- `make verify.frontend.workspace_scenario_lifecycle.unit`: PASS; backend
+  scenario activation 117 tests pass, and the actual frontend catalog consumer
+  rejects missing menu details and inconsistent effective counts.
+- `make ci.local.iteration`: PASS for the affected plan, including strict
+  typecheck, contract assembly guard and the unique product-fact ORM closure.
