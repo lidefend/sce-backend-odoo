@@ -174,6 +174,11 @@ def probe() -> list[str]:
             "daily-entry-acme-temp",
             "remove_temporary_acme_allow",
             "ufw allow 443/tcp",
+            "daily-entry-https.log",
+            "daily-entry-https.error.log",
+            "error_log ${https_error_log} info;",
+            "log_format daily_entry_https_tls escape=json",
+            "logrotate -d",
         ):
             if token not in https_installer:
                 errors.append(f"{HTTPS_INSTALLER.relative_to(ROOT).as_posix()}: missing `{token}`")

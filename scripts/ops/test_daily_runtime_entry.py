@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENTRY = ROOT / "config/ops/daily_runtime_entry.v1.json"
 DECLARATION = ROOT / "config/ops/daily_runtime_database_duties.v1.json"
 TEMPLATE = ROOT / "config/nginx/templates/default.conf.template"
+HTTPS_INSTALLER = ROOT / "deploy/daily-entry/install_https.sh"
 
 
 def shipped():
@@ -296,6 +297,22 @@ class DailyRuntimeEntryTest(unittest.TestCase):
             template,
         )
         self.assertNotIn("proxy_set_header X-Forwarded-Proto $scheme;", template)
+
+    def test_https_installer_records_successful_and_failed_tls_outcomes(self):
+        installer = HTTPS_INSTALLER.read_text(encoding="utf-8")
+        for token in (
+            "log_format daily_entry_https_tls escape=json",
+            '"sni":"\\$ssl_server_name"',
+            '"tls_version":"\\$ssl_protocol"',
+            '"cipher":"\\$ssl_cipher"',
+            '"uri":"\\$uri"',
+            '"user_agent":"\\$http_user_agent"',
+            "access_log ${https_access_log} daily_entry_https_tls;",
+            "error_log ${https_error_log} info;",
+            "/etc/logrotate.d/daily-entry-https",
+            "rotate 14",
+        ):
+            self.assertIn(token, installer)
 
     def test_mutating_a_route_database_does_not_change_the_declaration_digest(self):
         entry_doc, _ = shipped()

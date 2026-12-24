@@ -1,0 +1,38 @@
+schema_version: 1
+goal:
+  id: DAILY-ENTRY-TLS-DIAGNOSTICS-20261224
+  status: active
+  title: Capture host-level TLS evidence for the daily HTTPS entry
+  formal_product_layer: P4
+  layer_target: daily runtime TLS termination observability
+  module:
+    - ops-delivery-tooling
+    - daily-entry-gateway
+  standard_vs_user_specific: platform generic operations
+  objective: >-
+    Add bounded host-level request and TLS error logging for the daily HTTPS
+    entry so a cloud-browser reproduction can be classified between failure to
+    reach this host, TLS termination failure, and application/upstream failure.
+  why_here: >-
+    The current cloud-browser error occurs before the application and the host
+    entry previously had no dedicated HTTPS access or error log.
+  why_not_elsewhere:
+    - Odoo and frontend logs cannot observe a connection that fails before HTTP.
+    - Customer data and product contracts are unrelated to transport diagnosis.
+    - The temporary ACME port-80 firewall flow must remain unchanged.
+  blast_radius:
+    - One bounded access log and one info-level error log for the existing
+      daily-entry HTTPS virtual server.
+    - No change to certificate selection, routing, authentication, or product code.
+  exclusions:
+    - Closing issue #1356.
+    - Changing the public URL or certificate without evidence.
+    - Database, Odoo, frontend, or customer-tenant changes.
+  acceptance:
+    - HTTPS requests record timestamp, connection identity, host, SNI, method,
+      URI, status, TLS version/cipher, request time, upstream, and user agent.
+    - TLS handshake failures are written to a dedicated error log at info level.
+    - The installer remains idempotent and the host Nginx configuration validates.
+    - A cloud-browser reproduction can be correlated to these host records.
+  run: .agent/runs/DAILY-ENTRY-TLS-DIAGNOSTICS-20261224/run.json
+  record: docs/ops/iterations/daily_entry_tls_diagnostics_20261224.md

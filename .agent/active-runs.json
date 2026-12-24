@@ -156,6 +156,7 @@
     "fix/contract-polymorphic-reference-01-20261127": ".agent/runs/CONTRACT-POLYMORPHIC-REFERENCE-01/run.json",
     "fix/daily-acceptance-demo-profile-20261019": ".agent/runs/ACCEPTANCE-EVIDENCE-LAYER-REUSE-20261019/run.json",
     "fix/daily-entry-https-20261224": ".agent/runs/DAILY-ENTRY-HTTPS-20261224/run.json",
+    "fix/daily-entry-tls-diagnostics-20261224": ".agent/runs/DAILY-ENTRY-TLS-DIAGNOSTICS-20261224/run.json",
     "fix/daily-entry-cookie-session-scope-20261019": ".agent/runs/DAILY-ENTRY-COOKIE-SESSION-SCOPE-20261019/run.json",
     "fix/daily-entry-cookie-verifier-20261205": ".agent/runs/DAILY-ENTRY-COOKIE-VERIFIER-01-20261205/run.json",
     "fix/daily-entry-registry-closure-20261018": ".agent/runs/DAILY-ENTRY-REGISTRY-CLOSURE-20261018/run.json",
