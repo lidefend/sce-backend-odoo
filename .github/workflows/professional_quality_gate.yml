@@ -256,6 +256,7 @@ jobs:
       CANDIDATE_REQUESTED: ${{ needs.professional_authorization.outputs.candidate_requested }}
       MAINLINE_RELEASE: ${{ needs.professional_authorization.outputs.mainline_release }}
       PRODUCT_FACT_CLOSURE_REQUIRED: ${{ needs.professional_authorization.outputs.product_fact_closure_required }}
+      RUN_PRODUCT_FACT_CLOSURE: ${{ needs.professional_authorization.outputs.mainline_release == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true' || needs.professional_authorization.outputs.product_fact_closure_required == 'true' }}
     steps:
       - name: Checkout exact candidate
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -424,14 +425,16 @@ jobs:
 
       - name: Identify exact product template archive
         id: product_template_archive_key
-        if: env.MAINLINE_RELEASE == 'true' || env.PRODUCT_FACT_CLOSURE_REQUIRED == 'true'
+        if: env.RUN_PRODUCT_FACT_CLOSURE == 'true'
+        env:
+          SC_PRODUCT_TEMPLATE_ARCHIVE: '1'
         run: |
           set -euo pipefail
-          image="$(docker image inspect odoo17-odoo:latest --format '{{.Id}}')"
           docker pull postgres:15
-          postgres="$(docker image inspect postgres:15 --format '{{.Id}}')"
-          key="$(printf '%s\n' "$image" "$postgres" "${{ hashFiles('addons/**', 'demo_addons/**', 'addons_external/**', 'config/requirements-test.txt', 'scripts/dev/product_test_template_archive.py', 'scripts/dev/local_test_runner.py') }}" | sha256sum | cut -d ' ' -f 1)"
-          echo "key=sce-product-fact-template-v1-${RUNNER_ARCH}-${key}" >> "$GITHUB_OUTPUT"
+          base="$(docker compose --env-file "${OWNED_LOGIC_ENV_FILE}" config --format json | jq -er '.services.odoo.build.args.ODOO_BASE_IMAGE')"
+          python3 scripts/ci/prepare_product_template_identity.py \
+            --profile "${LOCAL_TEST_ENV_FILE}" --odoo-image odoo17-odoo:latest \
+            --postgres-image postgres:15 --odoo-base-image "$base" >> "$GITHUB_OUTPUT"
 
       - name: Restore exact product template archive
         id: product_template_archive
@@ -441,9 +444,21 @@ jobs:
           path: ${{ runner.temp }}/sce-product-fact-template
           key: ${{ steps.product_template_archive_key.outputs.key }}
 
+      - name: Restore template scoped to the owned PR
+        id: product_template_pr_archive
+        if: >-
+          github.event_name == 'pull_request' && github.actor == github.repository_owner &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          steps.product_template_archive_key.outcome == 'success' &&
+          steps.product_template_archive.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/sce-product-fact-template
+          key: pr-${{ github.event.pull_request.number }}-${{ steps.product_template_archive_key.outputs.key }}
+
       - name: Execute product fact closure
         id: product_fact_closure
-        if: env.MAINLINE_RELEASE == 'true' || env.PRODUCT_FACT_CLOSURE_REQUIRED == 'true'
+        if: env.RUN_PRODUCT_FACT_CLOSURE == 'true'
         env:
           SC_PRODUCT_TEMPLATE_ARCHIVE: '1'
         run: |
@@ -471,7 +486,7 @@ jobs:
               ("configuration_fact_scope", "SC_CONFIGURATION_FACT_SCOPE", "configuration-scope.json"),
               ("native_field_scope", "SC_NATIVE_FIELD_SCOPE", "native-field-scope.json"),
           ):
-              scope = closure.get(key)
+              scope = None if execution_env["SC_PRODUCT_FACT_RELEASE_MODE"] == "release" else closure.get(key)
               raw = json.dumps(scope, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
               execution_env[name] = encode_scope(raw)
               if scope is not None:
@@ -511,6 +526,18 @@ jobs:
         with:
           path: ${{ runner.temp }}/sce-product-fact-template
           key: ${{ steps.product_template_archive_key.outputs.key }}
+
+      - name: Save synthetic template scoped to the owned PR
+        if: >-
+          github.event_name == 'pull_request' && github.actor == github.repository_owner &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          steps.product_fact_closure.outputs.archive_exported == 'true' &&
+          steps.product_template_archive.outputs.cache-hit != 'true' &&
+          steps.product_template_pr_archive.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/sce-product-fact-template
+          key: pr-${{ github.event.pull_request.number }}-${{ steps.product_template_archive_key.outputs.key }}
 
       - name: Upload product-fact closure evidence
         if: steps.product_fact_closure.outcome == 'success'

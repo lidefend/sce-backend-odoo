@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import yaml
@@ -603,14 +604,9 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertLess(closure, upload)
         self.assertLess(upload, cleanup)
         closure_step = owned_steps[closure]
-        self.assertIn(
-            "env.MAINLINE_RELEASE == 'true'",
-            closure_step.get("if"),
-        )
-        self.assertIn(
-            "env.PRODUCT_FACT_CLOSURE_REQUIRED == 'true'",
-            closure_step.get("if"),
-        )
+        self.assertEqual(closure_step["if"], "env.RUN_PRODUCT_FACT_CLOSURE == 'true'")
+        identify = next(step for step in owned_steps if step.get("name") == "Identify exact product template archive")
+        self.assertEqual(identify["if"], closure_step["if"])
         self.assertIn(
             '["make", "--no-print-directory", "verify.product.fact_closure.orm"]',
             closure_step["run"],
@@ -625,6 +621,46 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             for step in workflow["jobs"]["professional_quality_checks"]["steps"]
         ]
         self.assertNotIn("Execute product fact closure", quality_names)
+
+    def test_formal_candidate_requires_full_orm_even_without_backend_impact(self) -> None:
+        workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))
+        owned = workflow["jobs"]["owned_logic_checks"]
+        admission = owned["env"]["RUN_PRODUCT_FACT_CLOSURE"]
+        conditions = admission.removeprefix("${{ ").removesuffix(" }}").split(" || ")
+        self.assertCountEqual(conditions, [
+            f"needs.professional_authorization.outputs.{name} == 'true'"
+            for name in ("mainline_release", "candidate_requested", "product_fact_closure_required")
+        ])
+        producer = next(step["run"] for step in owned["steps"] if step.get("name") == "Execute product fact closure")
+        python = producer.split("<<'PY' | tee", 1)[1].split("\n", 1)[1].split("\nPY\n", 1)[0]
+        candidate_cases = (
+            ("release branch workflow_dispatch", {}, "workflow_dispatch"),
+            ("frontend-only candidate", {}, "pull_request"),
+            ("identical BASE and HEAD", {"native_field_scope": {"fields": []}}, "workflow_dispatch"),
+        )
+        for scenario, closure, event in candidate_cases:
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                evidence = Path(directory)
+                plan = evidence / "plan.json"
+                plan.write_text(json.dumps({"product_fact_closure": closure}))
+                authorization = {
+                    "mainline_release": "false",
+                    "candidate_requested": "true",
+                    "product_fact_closure_required": "false",
+                }
+                self.assertTrue(any(
+                    authorization[condition.split(".")[-1].split(" ")[0]] == "true"
+                    for condition in conditions
+                ))
+                environment = {key.upper(): value for key, value in authorization.items()}
+                environment["GITHUB_EVENT_NAME"] = event
+                with patch.dict(os.environ, environment, clear=True), patch.object(
+                    sys, "argv", ["-", str(plan), str(evidence)],
+                ), patch.object(subprocess, "run") as execute:
+                    exec(compile(python, "professional_quality_gate.yml", "exec"), {})
+                execute.assert_called_once()
+                self.assertEqual(execute.call_args.kwargs["env"]["SC_PRODUCT_FACT_RELEASE_MODE"], "release")
+                self.assertFalse((evidence / "native-field-scope.json").exists())
 
     def test_professional_gate_prepares_bubblewrap_for_real_sandbox_contract(self) -> None:
         """The workflow contract executes the formal executor's real bwrap tests."""

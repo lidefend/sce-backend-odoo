@@ -14,6 +14,7 @@
     "config/ci/path_ownership_v1.json",
     "make/dev.mk",
     "scripts/ci/main_full_release_evidence.py",
+    "scripts/ci/prepare_product_template_identity.py",
     "scripts/ci/product_fact_closure_evidence.py",
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/ci/test_main_full_release_evidence.py",
@@ -69,7 +70,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Separate the iteration fixture from real publication and verify the native target union at promotion.",
+  "next_exact_step": "Verify stable installation identity across hosted runners and full release ORM selection for formal candidates.",
   "id": "CI-PERF-01",
   "branch": "fix/ci-perf-01",
   "status": "active",

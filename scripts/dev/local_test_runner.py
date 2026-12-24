@@ -352,6 +352,11 @@ def schema_fingerprint(env, *, include_migrations=False):
     return digest.hexdigest()
 
 
+def product_template_installation_sources(env):
+    paths = command(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], env).stdout.split('\0')
+    return template_archive.installation_source_fingerprint(ROOT, sorted(set(paths) - {''}))
+
+
 def upgrade_schema_fingerprint(env):
     return schema_fingerprint(env, include_migrations=True)
 
@@ -700,10 +705,20 @@ def main(argv=None):
                 postgres_image = command(
                     ['docker', 'inspect', postgresql_container, '--format', '{{.Image}}'], runtime_env,
                 ).stdout.strip()
-                shared_identity = template_archive.archive_identity(
-                    schema=schema_sha, odoo_image=image_id, postgres_image=postgres_image,
-                    profile=values, template_module=template_module,
+                base_image = config['services']['odoo']['build']['args']['ODOO_BASE_IMAGE']
+                installation_sources = product_template_installation_sources(env)
+                odoo_runtime = template_archive.installation_witness(
+                    shared_archive, odoo_image_id=image_id, postgres_image_id=postgres_image,
+                    base_image=base_image, source_sha256=installation_sources,
                 )
+                if odoo_runtime is None:
+                    shared_archive = None
+                else:
+                    shared_identity = template_archive.archive_identity(
+                        schema=installation_sources, odoo_runtime=odoo_runtime,
+                        postgres_image=postgres_image, base_image=base_image,
+                        profile=values, template_module=template_module,
+                    )
             template_key_inputs = {
                 'schema': schema_sha, 'profile': profile_sha, 'image': image_id, 'template_module': template_module,
             }
@@ -910,6 +925,7 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 upgrade_schema_fingerprint=upgrade_schema_sha,
                 template_module=template_module, template_database=template_database,
                 template_decision=template_decision,
+                template_archive_identity=shared_identity,
                 template_archive_restored=archive_restored,
                 template_archive_exported=archive_exported,
                 orm_metrics={

@@ -84,10 +84,11 @@ jobs:
     needs: classify
     if: needs.classify.result == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 25 || 120 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && needs.classify.outputs.candidate_requested != 'true' && 25 || 120 }}
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD_SHA: ${{ needs.classify.outputs.head }}
+      CANDIDATE_REQUESTED: ${{ needs.classify.outputs.candidate_requested }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -116,7 +117,7 @@ jobs:
           echo "EXPECTED_HEAD_BRANCH=${expected_head_branch}" >> "$GITHUB_ENV"
           echo "PRODUCER_EVENT=${producer_event}" >> "$GITHUB_ENV"
           required=(public_guard.yml professional_quality_gate.yml frontend_release_gate.yml)
-          if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
+          if [ "${GITHUB_EVENT_NAME}" = pull_request ] && [ "${CANDIDATE_REQUESTED}" != true ]; then
             wait_seconds=1380
             default_missing_grace=12
           else
