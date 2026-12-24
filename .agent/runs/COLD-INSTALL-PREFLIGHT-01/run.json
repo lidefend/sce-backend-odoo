@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "701af4d2a48b9f50e75cdf75409a8f105f6a717e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COLD-INSTALL-PREFLIGHT-01.yaml",
+    ".agent/runs/COLD-INSTALL-PREFLIGHT-01/run.json",
+    "addons/smart_construction_acceptance_fixture/tests/test_data_space_creation.py",
+    "addons/smart_core/core/native_relation_context.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/COLD-INSTALL-PREFLIGHT-01.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "governed local acceptance fixture and GitHub exact-head PR gates"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the corrected release preflight and install a fresh acceptance-fixture database."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Verify the exact candidate through all four required PR gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "release_preflight": {
+      "target": "verify.daily.published_face.target.unit",
+      "inputs": [
+        "addons/smart_core/delivery/edition_release_snapshot_service.py",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py"
+      ],
+      "kind": "offline"
+    },
+    "relation_candidates": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify a cold acceptance fixture installation with the original preflight, then publish the independently validated candidate.",
+  "id": "COLD-INSTALL-PREFLIGHT-01",
+  "branch": "fix/cold-install-release-preflight",
+  "status": "active",
+  "goal": ".agent/goals/COLD-INSTALL-PREFLIGHT-01.yaml",
+  "record": "docs/ops/iterations/COLD-INSTALL-PREFLIGHT-01.md"
+}

@@ -3,8 +3,12 @@ import os
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import TransactionCase, tagged
+
+from odoo.addons.smart_core.core.native_relation_context import (
+    candidate_dependency_status, resolve_candidate_domain,
+)
 
 from ..tools.frontend_productization_fixture import (
     DATA_SPACE_TENANT_KEY, MODULE, _activity_journal, _activity_move,
@@ -36,6 +40,33 @@ class TestAcceptanceFixtureDataSpace(TransactionCase):
         with self.assertRaisesRegex(RuntimeError, 'journal ownership mismatch'):
             _activity_journal(self.env, company)
         self.assertEqual(journal.company_id, foreign)
+
+    def test_native_journal_entry_relation_defaults_follow_company_setup(self):
+        company = self.env["res.company"].create({"name": "Journal entry default check"})
+        moves = self.env["account.move"].with_company(company).with_context(default_move_type="entry")
+        domain = "[('company_id', 'in', [company_id])]"
+
+        self.assertEqual(
+            candidate_dependency_status(moves, 0, "journal_id", "{}", domain),
+            ("requires_saved_parent", None),
+        )
+        with self.assertRaises(UserError):
+            resolve_candidate_domain(moves, "journal_id", domain)
+
+        self.env["account.journal"].with_company(company).create({
+            "name": "Journal entry default check",
+            "code": "NRC",
+            "type": "general",
+            "company_id": company.id,
+        })
+        self.assertEqual(
+            candidate_dependency_status(moves, 0, "journal_id", "{}", domain),
+            ("independent", {"draft_defaults": {"company_id": company.id}}),
+        )
+        self.assertEqual(
+            resolve_candidate_domain(moves, "journal_id", domain),
+            [["company_id", "in", [company.id]]],
+        )
 
     def test_activity_existing_foreign_move_is_not_migrated(self):
         company = _company(self.env, 'TARGETMOVE')
