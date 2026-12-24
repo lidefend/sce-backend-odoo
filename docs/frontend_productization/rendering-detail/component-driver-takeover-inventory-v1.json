@@ -136,7 +136,7 @@
         "TDesignAlert"
       ],
       "officialComponent": "alert",
-      "productionConsumerCount": 135,
+      "productionConsumerCount": 137,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 531,
+      "productionConsumerCount": 528,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -336,7 +336,7 @@
         "TDesignCheckbox"
       ],
       "officialComponent": "checkbox",
-      "productionConsumerCount": 22,
+      "productionConsumerCount": 21,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -830,7 +830,7 @@
         "TDesignLoading"
       ],
       "officialComponent": "loading",
-      "productionConsumerCount": 129,
+      "productionConsumerCount": 131,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1224,7 +1224,7 @@
         "TDesignSwitch"
       ],
       "officialComponent": "switch",
-      "productionConsumerCount": 0,
+      "productionConsumerCount": 3,
       "requiredForCurrentProduct": false,
       "requirementDecision": "Contract V2 exposes persisted boolean form values, represented by checkbox; it has no immediate-setting toggle semantic.",
       "status": "not_required"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "466be8b7bc5798492ae7b82d6ad2c02277890df7001e67d77881a982074aaad5",
+  "inputDigest": "ead3b7663525a2b6322746a89dae813c3e76ae5337ce93faa6d6b28808d67d81",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

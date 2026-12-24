@@ -21,6 +21,9 @@ readonly nginx_config="/www/server/nginx/conf/nginx.conf"
 readonly nginx_vhost_dir="/www/server/panel/vhost/nginx"
 readonly nginx_vhost="${nginx_vhost_dir}/0.daily-entry-https.conf"
 readonly nginx_port80_vhost="${nginx_vhost_dir}/${public_ip}.conf"
+readonly https_access_log="/www/wwwlogs/daily-entry-https.log"
+readonly https_error_log="/www/wwwlogs/daily-entry-https.error.log"
+readonly logrotate_config="/etc/logrotate.d/daily-entry-https"
 readonly renewal_hook="/etc/letsencrypt/renewal-hooks/deploy/reload-daily-entry-nginx"
 readonly renewal_script="/usr/local/sbin/renew-daily-entry-https-certificate"
 readonly renewal_service="daily-entry-https-certificate.service"
@@ -213,6 +216,11 @@ print(json.dumps({
         "timer": renewal_timer,
         "hook": "/etc/letsencrypt/renewal-hooks/deploy/reload-daily-entry-nginx",
     },
+    "observability": {
+        "access_log": "/www/wwwlogs/daily-entry-https.log",
+        "error_log": "/www/wwwlogs/daily-entry-https.error.log",
+        "logrotate": "/etc/logrotate.d/daily-entry-https",
+    },
     "verified_https": verified == "yes",
 }, ensure_ascii=False, sort_keys=True))
 PY
@@ -223,6 +231,7 @@ require_command openssl
 require_command curl
 require_command iptables
 require_command flock
+require_command logrotate
 
 temporary_acme_rule_open="no"
 tmp_vhost=""
@@ -230,10 +239,11 @@ tmp_hook=""
 tmp_service=""
 tmp_timer=""
 tmp_renewal_script=""
+tmp_logrotate=""
 
 cleanup_remote_artifacts() {
   rm -f "${tmp_vhost:-}" "${tmp_hook:-}" "${tmp_service:-}" \
-    "${tmp_timer:-}" "${tmp_renewal_script:-}"
+    "${tmp_timer:-}" "${tmp_renewal_script:-}" "${tmp_logrotate:-}"
   if [ "${temporary_acme_rule_open}" = "yes" ]; then
     close_temporary_acme_allow
   fi
@@ -386,6 +396,9 @@ tmp_vhost="$(mktemp "${nginx_vhost_dir}/.daily-entry-https.XXXXXX")"
 cat >"${tmp_vhost}" <<EOF
 # Managed by sce-backend-odoo deploy/daily-entry/install_https.sh.
 # The existing server_name ${public_ip} block on port 80 remains untouched.
+log_format daily_entry_https_tls escape=json
+  '{"time":"\$time_iso8601","connection":"\$connection","connection_requests":"\$connection_requests","remote_addr":"\$remote_addr","host":"\$host","sni":"\$ssl_server_name","method":"\$request_method","uri":"\$uri","protocol":"\$server_protocol","status":\$status,"tls_version":"\$ssl_protocol","cipher":"\$ssl_cipher","session_reused":"\$ssl_session_reused","request_time":\$request_time,"upstream_addr":"\$upstream_addr","upstream_status":"\$upstream_status","user_agent":"\$http_user_agent"}';
+
 map \$http_upgrade \$daily_entry_https_connection_upgrade {
   default upgrade;
   '' close;
@@ -394,6 +407,8 @@ map \$http_upgrade \$daily_entry_https_connection_upgrade {
 server {
   listen 443 ssl;
   server_name ${public_ip};
+  access_log ${https_access_log} daily_entry_https_tls;
+  error_log ${https_error_log} info;
 
   ssl_certificate ${cert_live}/fullchain.pem;
   ssl_certificate_key ${cert_live}/privkey.pem;
@@ -429,6 +444,30 @@ if ! nginx_validate; then
     rm -f "${nginx_vhost}"
   fi
   echo "[daily-entry-https] nginx rejected the candidate configuration; prior state restored" >&2
+  exit 2
+fi
+
+tmp_logrotate="$(mktemp /etc/logrotate.d/.daily-entry-https.XXXXXX)"
+cat >"${tmp_logrotate}" <<EOF
+${https_access_log}
+${https_error_log} {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 www www
+    sharedscripts
+    postrotate
+        ${nginx_binary} -c ${nginx_config} -s reopen
+    endscript
+}
+EOF
+chmod 0644 "${tmp_logrotate}"
+mv -f "${tmp_logrotate}" "${logrotate_config}"
+if ! logrotate -d "${logrotate_config}" >/dev/null 2>&1; then
+  echo "[daily-entry-https] logrotate rejected ${logrotate_config}" >&2
   exit 2
 fi
 

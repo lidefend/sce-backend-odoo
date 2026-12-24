@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5523`
+- Scanned files: `5524`
 - Files requiring split plan: `104`
 - Files above warning threshold: `190`
 
@@ -37,7 +37,7 @@ Generated from repository source files. This report is informational during the 
 | 3424 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3183 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3168 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
-| 3051 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
+| 3120 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3049 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
@@ -341,7 +341,7 @@ Generated from repository source files. This report is informational during the 
 | 3424 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3183 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3168 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
-| 3051 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
+| 3120 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3049 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2808 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |

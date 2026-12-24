@@ -25,6 +25,9 @@ CONFIGURATION_FACT_FILES = (
     ROOT / "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
     ROOT / "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
 )
+PRODUCT_SCENARIO_VIEWS = ROOT / "addons/smart_construction_core/views/support/product_scenario_views.xml"
+PRODUCT_MENU_COMPLETION = ROOT / "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
+PRODUCT_SCENARIO_MENU_MIGRATION = ROOT / "addons/smart_construction_core/migrations/17.0.0.199/pre-migrate.py"
 
 PRODUCT_ROUTE_NAME = re.compile(r"\bname\s*:\s*['\"](?:action|model-form|record|scene)['\"]")
 LEGACY_PRODUCT_PATH = re.compile(r"['\"`]/(?:a|f|r)/")
@@ -170,6 +173,112 @@ def _check_configuration_fact_boundaries(errors: list[str]) -> None:
             )
 
 
+def _check_product_scenario_menu_target(errors: list[str]) -> None:
+    """The published menu opens company activation, not product definitions."""
+    scenario_views = _read(PRODUCT_SCENARIO_VIEWS)
+    menu_completion = _read(PRODUCT_MENU_COMPLETION)
+    menu_migration = _read(PRODUCT_SCENARIO_MENU_MIGRATION)
+    if not scenario_views or not menu_completion or not menu_migration:
+        errors.append("product scenario menu configuration is unreadable")
+        return
+    for token in (
+        "menu_sc_product_scenario_business_config",
+        "SET noupdate = false",
+    ):
+        if token not in menu_migration:
+            errors.append(
+                f"the one-time protected-menu migration is missing `{token}`"
+            )
+    if (
+        "reconcile_business_scope_menu_target" in scenario_views
+        or "reconcile_business_scope_menu_target" in menu_completion
+    ):
+        errors.append(
+            "do not add a parallel runtime action-reconciliation mechanism"
+        )
+    try:
+        scenario_root = ET.fromstring(scenario_views)
+        completion_root = ET.fromstring(menu_completion)
+    except ET.ParseError as exc:
+        errors.append(f"product scenario menu XML is invalid: {exc}")
+        return
+
+    company_action = next(
+        (
+            record
+            for record in scenario_root.iter("record")
+            if record.get("id") == "action_sc_product_scenario_business_scope"
+        ),
+        None,
+    )
+    definition_action = next(
+        (
+            record
+            for record in scenario_root.iter("record")
+            if record.get("id") == "action_sc_product_scenario"
+        ),
+        None,
+    )
+    if company_action is None or company_action.get("model") != "ir.actions.act_window":
+        errors.append("the company business-scope action declaration is missing")
+    else:
+        context = next(
+            (
+                field.text or ""
+                for field in company_action.findall("field")
+                if field.get("name") == "context"
+            ),
+            "",
+        )
+        if "'sc_web_surface': 'enterprise_business_scope'" not in context:
+            errors.append(
+                "the Business Scenarios menu action must declare enterprise_business_scope"
+            )
+    if definition_action is None:
+        errors.append("the independent product scenario-definition action is missing")
+    else:
+        model = next(
+            (
+                field.text or ""
+                for field in definition_action.findall("field")
+                if field.get("name") == "res_model"
+            ),
+            "",
+        )
+        view_mode = next(
+            (
+                field.text or ""
+                for field in definition_action.findall("field")
+                if field.get("name") == "view_mode"
+            ),
+            "",
+        )
+        if model != "sc.product.scenario" or view_mode != "tree,form":
+            errors.append(
+                "product scenario-definition maintenance must remain an independent model action"
+            )
+
+    for scope, root in (
+        (PRODUCT_SCENARIO_VIEWS.relative_to(ROOT).as_posix(), scenario_root),
+        (PRODUCT_MENU_COMPLETION.relative_to(ROOT).as_posix(), completion_root),
+    ):
+        menu = next(
+            (
+                node
+                for node in root.iter("menuitem")
+                if node.get("id") == "menu_sc_product_scenario_business_config"
+            ),
+            None,
+        )
+        if menu is None:
+            continue
+        action = str(menu.get("action") or "")
+        if not action.endswith("action_sc_product_scenario_business_scope"):
+            errors.append(
+                f"{scope}: published Business Scenarios menu still targets {action or '<empty>'}"
+            )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check-only", action="store_true", help="Validate without regenerating reports")
@@ -177,6 +286,7 @@ def main() -> int:
     errors: list[str] = []
     scanned: list[str] = []
     _check_configuration_fact_boundaries(errors)
+    _check_product_scenario_menu_target(errors)
     _check_single_product_page_ingress(errors)
 
     view_files = sorted(VIEWS_DIR.glob("*.vue"))

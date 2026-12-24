@@ -8276,7 +8276,7 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_product_scenario",
+              "action_xmlid": "smart_construction_core.action_sc_product_scenario_business_scope",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_product_scenario_business_config",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -8318,8 +8318,7 @@
               "target_scene_key": "entry.smart_construction_core.menu_sc_product_scenario_business_config",
               "title": "业务场景",
               "view_modes": [
-                "tree",
-                "form"
+                "tree"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 业务场景",
               "sequence": 30
@@ -20554,7 +20553,7 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "smart_construction_core.action_sc_product_scenario",
+              "action_xmlid": "smart_construction_core.action_sc_product_scenario_business_scope",
               "business_entry_contract_version": "business_entry_disposition.v1",
               "capability_key": "construction.menu.smart_construction_core_menu_sc_product_scenario_business_config",
               "capability_maturity": "RELEASED_FOUNDATION",
@@ -20596,8 +20595,7 @@
               "target_scene_key": "entry.smart_construction_core.menu_sc_product_scenario_business_config",
               "title": "业务场景",
               "view_modes": [
-                "tree",
-                "form"
+                "tree"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 业务场景",
               "sequence": 30

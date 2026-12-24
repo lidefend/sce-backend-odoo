@@ -681,7 +681,7 @@ session.recordContext = { ...session.recordContext, company_id: 1 } as NonNullab
 const managementScope = effectScope();
 const management = managementScope.run(() => useScenarioActivation())!;
 const catalogResponse = (company = 1, actions = true) => ({
-  contract_version: 'scenario_activation_catalog.v5',
+  contract_version: 'scenario_activation_catalog.v6',
   published_page_count: 132,
   published_snapshot: {
     snapshot_id: 9,
@@ -711,6 +711,7 @@ const catalogResponse = (company = 1, actions = true) => ({
     name: 'Config Admin',
     can_manage_enterprise_configuration: true,
     platform_admin: false,
+    read_only_notice: '',
     source: 'res.users',
   },
   target_scope: {
@@ -818,9 +819,6 @@ assert.deepEqual(
   ]),
   [['construction.center.project', ['project.management']]],
 );
-management.toggleCenter('construction.center.project');
-assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.project']);
-
 const validCenterReadback = (centerKeys: string[], sceneKeys: string[]) => ({
   contract_version: 'scenario_center_activation.v2',
   company_id: 1,
@@ -860,7 +858,10 @@ session.loadAppInit = async () => {
   session.initStatus = 'ready';
   await nextTick();
 };
-const centerApplyRequest = await nextRequest(() => management.applyCenters());
+const centerApplyRequest = await nextRequest(
+  () => management.setCenterEnabled('construction.center.project', true),
+);
+assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.project']);
 assert.equal(centerApplyRequest.request.intent, 'scenario.activation.centers.set');
 assert.deepEqual(centerApplyRequest.request.params, {
   company_id: 1,
@@ -899,6 +900,14 @@ assert.deepEqual(
   [],
   'a cleared center must remain unchecked after the authoritative reread',
 );
+const failedCenter = await nextRequest(
+  () => management.setCenterEnabled('construction.center.project', true),
+);
+failedCenter.request.fail(new Error('center denied'));
+await failedCenter.result;
+assert.equal(management.state.value, 'ready');
+assert.deepEqual(management.selectedCenterKeys.value, [], 'a failed center write restores the prior switch state');
+assert.match(management.errorMessage.value, /业务中心启用失败，已恢复原状态.*center denied/);
 
 // The client never constructs an action absent from the server contract.
 const beforeInvented = pending.length;
@@ -936,8 +945,9 @@ const failedRow = management.rows.value[0];
 const failedMutation = await nextRequest(() => management.execute(failedRow, failedRow.actions[0]));
 failedMutation.request.fail(new Error('mutation denied'));
 await failedMutation.result;
-assert.equal(management.state.value, 'error');
-assert.deepEqual(management.rows.value, []);
+assert.equal(management.state.value, 'ready');
+assert.equal(management.rows.value.length, 1, 'an unconfirmed write restores the authoritative row');
+assert.match(management.errorMessage.value, /失败，已恢复原状态.*mutation denied/);
 assert.equal(bootstraps, 1);
 
 // The old legacy catalog is a contract gap, never silently an empty success.
@@ -1155,7 +1165,7 @@ const unavailableScope = effectScope();
 const unavailable = unavailableScope.run(() => useScenarioActivation())!;
 await flush();
 const unavailableCatalog = (disabled: boolean) => ({
-  contract_version: 'scenario_activation_catalog.v5',
+  contract_version: 'scenario_activation_catalog.v6',
   published_page_count: 1,
   published_snapshot: {
     snapshot_id: 9,
@@ -1185,6 +1195,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     name: 'Config Admin',
     can_manage_enterprise_configuration: true,
     platform_admin: false,
+    read_only_notice: '',
     source: 'res.users',
   },
   target_scope: {

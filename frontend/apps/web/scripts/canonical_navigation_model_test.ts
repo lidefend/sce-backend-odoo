@@ -265,7 +265,7 @@ const workbench = { ...businessRoot.children[0], key: 'group:workspace.home.work
 businessRoot.children = [workbench];
 const configurationRoot = { ...model.nodes[0], key: 'group:config', label: '产品配置' };
 const original = [businessRoot, configurationRoot];
-const projectMenu = { menu_xmlid: 'test.project', enablement_scope: 'business.menu.v1', label: '项目立项',
+const projectMenu = { menu_xmlid: 'test.project', enablement_scope: 'business.menu.v1', label: '项目立项', sequence: 1,
   configured_enabled: true, effective_enabled: true, status_label: '已生效', actions: [] };
 const catalog = [
   { center: { key: 'workspace.home.workbench', name: '工作台', sequence: 1 }, scenarios: [

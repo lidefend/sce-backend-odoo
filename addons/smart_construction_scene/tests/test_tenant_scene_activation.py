@@ -322,7 +322,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
     def test_catalog_handler_uses_actual_publication(self):
         handlers, env = self._handlers_and_env()
         result = handlers._catalog(env, company_id=1)
-        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v5")
+        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v6")
         self.assertEqual(result["catalog_status"], "ready")
         self.assertEqual(result["published_page_count"], len(self.expected))
         cardinality = result["catalog_cardinality"]
@@ -551,7 +551,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             reread_row = next(item for item in reread["business_scenarios"]
                               if item["scene_key"] == scene_key)
             self.assertFalse(reread_row["tenant_enabled"])
-            self.assertEqual(reread_row["status_label"], "未启用")
+            self.assertEqual(reread_row["status_label"], "产品未发布，不可启用")
             self.assertEqual(reread_row["actions"], [])
 
             rejected = handler.handle({
@@ -2088,7 +2088,7 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
         row = rows[0]
         self.assertTrue(row["tenant_enabled"])
         self.assertFalse(row["product_released"])
-        self.assertEqual(row["status_label"], "企业已启用")
+        self.assertEqual(row["status_label"], "已保存启用，产品未发布")
         self.assertEqual(row["release_label"], "未发布")
         self.assertEqual(row["actions"], [
             {"key": "disable", "label": "停用", "enabled": False},
@@ -2108,6 +2108,75 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             filtered["denied_actions"][0]["reason_code"],
             "BUSINESS_SCENARIO_NOT_ENABLED",
         )
+
+    def test_company_catalog_orders_menus_and_explains_parent_blocking(self):
+        surface = {
+            "runtime_scope": "published_release",
+            "centers": [{"key": "center", "name": "业务中心", "sequence": 1}],
+            "scenarios": [{
+                "key": "test.scene",
+                "name": "测试场景",
+                "active": True,
+                "enablement_scope": "business.v1",
+                "owner_center": "center",
+                "bindings": [
+                    {
+                        "menu_key": "test.menu.second",
+                        "intent": "handle",
+                        "sequence": 20,
+                        "center_key": "center",
+                        "center_name": "业务中心",
+                        "center_sequence": 1,
+                    },
+                    {
+                        "menu_key": "test.menu.first",
+                        "intent": "handle",
+                        "sequence": 10,
+                        "center_key": "center",
+                        "center_name": "业务中心",
+                        "center_sequence": 1,
+                    },
+                ],
+            }],
+        }
+        index = scenario_surface.build_menu_index(surface)
+        choices = {
+            business_enablement.center_key("center"): False,
+            business_enablement.business_key("test.scene"): True,
+            business_enablement.menu_key("test.scene", "test.menu.first"): True,
+            business_enablement.menu_key("test.scene", "test.menu.second"): True,
+        }
+        row = business_enablement.business_catalog(
+            surface,
+            {},
+            {},
+            can_manage=True,
+            company_selection=({"test.scene": False}, choices, index),
+            menu_labels={
+                "test.menu.first": "第一菜单",
+                "test.menu.second": "第二菜单",
+            },
+        )[0]
+        self.assertEqual(
+            [menu["label"] for menu in row["menus"]],
+            ["第一菜单", "第二菜单"],
+        )
+        self.assertEqual(
+            [menu["sequence"] for menu in row["menus"]],
+            [10, 20],
+        )
+        self.assertTrue(row["configured_enabled"])
+        self.assertFalse(row["tenant_enabled"])
+        self.assertEqual(
+            row["status_label"],
+            "已配置启用，所属业务中心已停用",
+        )
+        self.assertTrue(all(
+            menu["configured_enabled"]
+            and not menu["effective_enabled"]
+            and menu["status_label"] == "所属业务中心已停用"
+            for menu in row["menus"]
+        ))
 
     def test_inactive_false_selection_has_no_enable_action(self):
         surface = {
@@ -2187,7 +2256,7 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             can_manage=False,
         )[0]
         self.assertTrue(row["tenant_enabled"])
-        self.assertEqual(row["status_label"], "企业已启用")
+        self.assertEqual(row["status_label"], "已保存启用，产品未发布")
         self.assertEqual(row["actions"], [])
 
     def test_management_actions_follow_native_rights_and_release_state(self):
