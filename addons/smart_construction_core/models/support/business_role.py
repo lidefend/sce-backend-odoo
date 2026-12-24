@@ -7,7 +7,6 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, verified_sources
 from ...services import capability_registry
 from ...services.handling_capability_catalog import (
-    handling_capabilities_for_groups,
     resolve_handling_capabilities,
 )
 from ...services.product_default_roles import (
@@ -15,12 +14,14 @@ from ...services.product_default_roles import (
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
     load_product_default_roles,
     is_install_reconcilable_authority,
+    is_purchase_read_acl_completion,
     product_default_role,
     product_default_authority_snapshot,
 )
 
 AUTHORITY_BATCH_LIMIT = 50
 ENTERPRISE_SOURCE = "enterprise"
+ENTERPRISE_ROLE_BASE_GROUPS = ["base.group_user"]
 ROLE_SOURCES = [
     (ENTERPRISE_SOURCE, "企业自定义"),
     (PRODUCT_DEFAULT_SOURCE, "产品默认"),
@@ -293,48 +294,13 @@ class BusinessRole(models.Model):
         self.ensure_one()
         self._check_management()
         current = self.current_version_id
-        capability_group_xmlids = list(
-            current.sudo().authority_snapshot.get('capability_group_xmlids') or []
-        ) if current else []
-        base_group_xmlids = list(current.sudo().base_group_xmlids or []) if current else []
-        if self.source_kind == PRODUCT_DEFAULT_SOURCE and not base_group_xmlids:
-            definition = product_default_role(
-                current.source_key or self.source_key or self.code,
-                self.env,
-            )
-            capability_group_xmlids = list(
-                definition.get('capability_group_xmlids') or []
-            )
-            base_group_xmlids = list(
-                definition.get('identity_group_xmlids') or []
-            )
-        handling_capability_keys = list(
-            current.sudo().authority_snapshot.get('handling_capability_keys') or []
-        ) if current else []
-        if not handling_capability_keys:
-            handling_capability_keys = handling_capabilities_for_groups(
-                self.env,
-                capability_group_xmlids,
-            )
+        snapshot = current.sudo().authority_snapshot or {}
         draft = self.version_ids.filtered(
             lambda version: version.state == 'draft'
         ).sorted('number', reverse=True)[:1]
-        if draft:
-            version = draft
-            if (
-                self.source_kind == PRODUCT_DEFAULT_SOURCE
-                and not version.capability_group_line_ids
-                and not version.sudo().base_group_xmlids
-            ):
-                super(BusinessRoleVersion, version.sudo()).write({
-                    'capability_line_ids': [
-                        (0, 0, {'capability_key': key})
-                        for key in handling_capability_keys
-                    ],
-                    'base_group_xmlids': base_group_xmlids,
-                })
-        else:
-            version = self.env['sc.business.role.version'].create({
+        version = draft
+        if not version:
+            version_values = {
                 'role_id': self.id,
                 'company_scope_mode': (
                     current.company_scope_mode if current else 'role_company'
@@ -342,25 +308,64 @@ class BusinessRole(models.Model):
                 'operation_strategy_scope': (
                     current.operation_strategy_scope if current else 'all'
                 ),
-                'capability_line_ids': [
-                    (0, 0, {'capability_key': key})
-                    for key in handling_capability_keys
-                ],
-            })
-            if base_group_xmlids:
-                super(BusinessRoleVersion, version.sudo()).write({
-                    'base_group_xmlids': base_group_xmlids,
-                })
+            }
+            if self.source_kind == PRODUCT_DEFAULT_SOURCE:
+                group_xmlids = snapshot.get('capability_group_xmlids') or []
+                if current and current.sudo().base_group_xmlids != ENTERPRISE_ROLE_BASE_GROUPS:
+                    roots = self.env['res.groups'].sudo().browse(current._grant_roots())
+                    group_xmlids = (roots | roots.trans_implied_ids).get_external_id().values()
+                allowed = capability_registry.selectable_capability_group_xmlids(self.env)
+                version_values['capability_group_line_ids'] = [
+                    (0, 0, {'group_xmlid': xmlid})
+                    for xmlid in sorted(set(group_xmlids) & allowed)
+                ]
+            else:
+                handling_keys = snapshot.get('handling_capability_keys') or []
+                if handling_keys:
+                    version_values['capability_line_ids'] = [
+                        (0, 0, {'capability_key': key}) for key in handling_keys
+                    ]
+                elif current:
+                    version_values['capability_group_line_ids'] = [
+                        (0, 0, {'group_xmlid': xmlid})
+                        for xmlid in current.capability_group_line_ids.mapped('group_xmlid')
+                    ]
+            version = self.env['sc.business.role.version'].create(version_values)
+        version._prepare_default_role_draft()
         super(BusinessRole, self).write({'draft_version_id': version.id})
         return self._workflow_action(_('%s：配置业务职责') % self.name)
 
+    def action_review_draft(self):
+        self.ensure_one()
+        self._check_management()
+        version = self.draft_version_id.exists()
+        if not version:
+            raise UserError(_('当前没有待保存的角色业务权限。'))
+        version._check_edit()
+        Change = self.env['sc.business.role.change']
+        change = Change.search([
+            ('publication_version_id', '=', version.id),
+            ('state', 'in', ['draft', 'preview']),
+            ('create_uid', '=', self.env.uid),
+        ], limit=1)
+        if not change:
+            change = Change.create({
+                'name': _('%s：业务权限变更') % self.name,
+                'role_id': self.id, 'operation': 'migrate',
+            })
+            change._bind_publication(version)
+        return self.env['sc.user.role.assignment']._role_change_action(change, single=True)
+
     def action_publish_draft(self):
+        return self.action_review_draft()
+
+    def _publish_confirmed_draft(self):
         self.ensure_one()
         self._check_management()
         draft = self.draft_version_id.exists()
         if not draft or draft.state != 'draft':
             raise UserError(_('当前没有待保存的角色职责调整。'))
-        draft.action_publish()
+        draft._publish_authority()
         super(BusinessRole, self).write({'draft_version_id': False})
         return self._workflow_action(_('%s：业务职责已生效') % self.name)
 
@@ -373,8 +378,16 @@ class BusinessRole(models.Model):
             return self._workflow_action(self.name)
         if draft.state != 'draft':
             raise UserError(_('当前调整已经生效，不能作为未保存调整取消。'))
+        changes = self.env['sc.business.role.change'].sudo().search([
+            ('publication_version_id', '=', draft.id),
+        ])
+        if any(change.state == 'preview' for change in changes):
+            raise UserError(_('请先取消待确认或审批中的权限变更。'))
         super(BusinessRole, self).write({'draft_version_id': False})
-        draft.unlink()
+        if changes:
+            super(BusinessRoleVersion, draft.sudo()).write({'state': 'discarded'})
+        else:
+            draft.unlink()
         return self._workflow_action(_('%s：已取消未保存的职责调整') % self.name)
 
     def action_assign_users(self):
@@ -426,7 +439,7 @@ class BusinessRole(models.Model):
         ).sorted('id')
         if not candidates:
             raise UserError(_('所有已授权人员都在使用当前角色职责，无需更新。'))
-        return candidates._route_authority_change('migrate')
+        return candidates._prepare_change_batches('migrate')
 
     @api.model
     def import_product_default_roles(self, company_ids=None, role_codes=None, reset=False):
@@ -624,7 +637,7 @@ class BusinessRoleVersion(models.Model):
     source_key = fields.Char(readonly=True, copy=False)
     source_digest = fields.Char(readonly=True, copy=False, index=True)
     number = fields.Integer('版本号', required=True, readonly=True, copy=False)
-    state = fields.Selection([('draft', '草稿'), ('published', '已发布')], default='draft', required=True, readonly=True, copy=False)
+    state = fields.Selection([('draft', '草稿'), ('published', '已发布'), ('discarded', '已取消')], default='draft', required=True, readonly=True, copy=False)
     description = fields.Text('变更说明')
     company_scope_mode = fields.Selection(
         COMPANY_SCOPE_MODES,
@@ -843,9 +856,8 @@ class BusinessRoleVersion(models.Model):
                 declared_identity_groups = set(
                     definition.get('identity_group_xmlids') or []
                 )
-                invalid_base = sorted(
-                    set(base_group_xmlids) - declared_identity_groups
-                )
+                allowed_base = declared_identity_groups | set(ENTERPRISE_ROLE_BASE_GROUPS)
+                invalid_base = sorted(set(base_group_xmlids) - allowed_base)
                 if invalid_base:
                     raise ValidationError(
                         _('产品默认角色的内部基础组发生漂移：%s')
@@ -989,7 +1001,9 @@ class BusinessRoleVersion(models.Model):
                 ]
                 for row in access.sorted('id')
             ]
-            if current_acl != snapshot.get('acl'):
+            if current_acl != snapshot.get('acl') and not is_purchase_read_acl_completion(
+                self.env, snapshot.get('acl'), current_acl,
+            ):
                 raise ValidationError(_('产品默认角色版本的 ACL 事实发生漂移。'))
         return deepcopy(snapshot)
 
@@ -1014,11 +1028,17 @@ class BusinessRoleVersion(models.Model):
                 current_cmp.pop(field, None)
         if 'base_group_xmlids' not in snapshot_cmp:
             current_cmp.pop('base_group_xmlids', None)
+        if (
+            'acl' in snapshot_cmp
+            and current_cmp.get('acl') != snapshot_cmp['acl']
+            and is_purchase_read_acl_completion(self.env, snapshot_cmp['acl'], current_cmp.get('acl'))
+        ):
+            current_cmp['acl'] = snapshot_cmp['acl']
         if current_cmp != snapshot_cmp:
             raise UserError(_('能力映射与发布快照不一致，禁止静默改变历史版本授权。'))
         return current['roots']
 
-    def _sc_enterprise_assignment_groups(self):
+    def _sc_enterprise_assignment_groups(self, *, preview_roots=None):
         """Return groups an enterprise role assignment is allowed to grant."""
         self.ensure_one()
         role = self.role_id
@@ -1027,14 +1047,44 @@ class BusinessRoleVersion(models.Model):
             and (role.source_key or role.code) in CONTROLLED_PRODUCT_ROLE_CODES
         ):
             raise AccessError(_('受控产品身份不能通过普通企业角色分配授予。'))
-        roots = self.env['res.groups'].sudo().browse(self._grant_roots()).exists()
+        group_ids = self._grant_roots() if preview_roots is None else preview_roots
+        roots = self.env['res.groups'].sudo().browse(group_ids).exists()
         groups = roots | roots.trans_implied_ids
         controlled = _controlled_assignment_groups(self.env)
         if groups & controlled:
             raise AccessError(_('企业角色分配不能授予平台、技术或受控体验身份。'))
         return groups
 
+    def _prepare_default_role_draft(self):
+        self.ensure_one()
+        if (
+            self.role_id.source_kind != PRODUCT_DEFAULT_SOURCE
+            or self.source_kind == PRODUCT_DEFAULT_SOURCE
+            or self.sudo().base_group_xmlids == ENTERPRISE_ROLE_BASE_GROUPS
+        ):
+            return
+        handling_keys = self.capability_line_ids.mapped('capability_key')
+        values = {'base_group_xmlids': ENTERPRISE_ROLE_BASE_GROUPS}
+        if handling_keys:
+            selected = resolve_handling_capabilities(
+                self.env, handling_keys,
+            )['native_capability_group_xmlids']
+            values.update(
+                capability_line_ids=[(5, 0, 0)],
+                capability_group_line_ids=[
+                    (5, 0, 0),
+                    *[(0, 0, {'group_xmlid': xmlid}) for xmlid in sorted(set(selected))],
+                ],
+            )
+        super(BusinessRoleVersion, self.sudo()).write(values)
+
     def action_publish(self):
+        if any(version == version.role_id.draft_version_id for version in self):
+            self.ensure_one()
+            return self.role_id.action_review_draft()
+        return self._publish_authority()
+
+    def _publish_authority(self):
         self._check_edit()
         # Atomic even when invoked by another server action which catches errors.
         with self.env.cr.savepoint():
@@ -1042,6 +1092,12 @@ class BusinessRoleVersion(models.Model):
                 role = version.role_id
                 if role.state != 'enabled':
                     raise UserError(_('停用角色不能发布版本。'))
+                version._prepare_default_role_draft()
+                if (
+                    role.source_kind == PRODUCT_DEFAULT_SOURCE
+                    and version.capability_line_ids
+                ):
+                    raise ValidationError(_('默认角色请直接选择业务权限。'))
                 snapshot = version._resolve_authority()
                 super(BusinessRoleVersion, version.sudo()).write({
                     'state': 'published', 'authority_snapshot': snapshot,

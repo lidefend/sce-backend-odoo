@@ -1,0 +1,13 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-ROLE-CONTROL-01
+  status: active
+  title: 企业角色减权与授权确认
+  formal_product_layer: P1
+  layer_target: 企业角色业务权限与现有审批入口
+  module: [smart_construction_core]
+  standard_vs_user_specific: 施工产品通用企业角色
+  objective: "处理 #1360，企业可以收回独有业务权限，已有人员授权须明确确认。"
+  why_here: 施工产品定义默认业务职责及企业角色操作流程，Odoo 继续执行原生组、ACL 和记录规则。
+  blast_radius: [企业角色草稿, 人员授权预览, 企业角色视图]
+  exclusions: [客户定制, 平台权限引擎, 生产部署]

@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "161a317edf230aab61f459ee903b9fbdefa63116",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-ROLE-CONTROL-01.yaml",
+    ".agent/runs/ENTERPRISE-ROLE-CONTROL-01/run.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/services/product_default_roles.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "本地隔离企业，使用真实 Odoo 组授权模型与普通用户验收"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "验证企业角色安装事实与契约一致性"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head PR CI",
+      "reason": "验证候选授权行为及关联门禁"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "主线发布资格",
+      "reason": "本批不部署"
+    }
+  },
+  "status": "active",
+  "checks": {
+    "installed_facts": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/services/product_default_roles.py"
+      ]
+    }
+  },
+  "next_exact_step": "复核采购查看的存量升级与同公司、跨公司、写入边界，再推进 #1358 新建角色体验与 #1359 菜单收敛。",
+  "id": "ENTERPRISE-ROLE-CONTROL-01",
+  "branch": "fix/1360-enterprise-role-control",
+  "goal": ".agent/goals/ENTERPRISE-ROLE-CONTROL-01.yaml",
+  "record": ".agent/runs/ENTERPRISE-ROLE-CONTROL-01/run.json",
+  "blockers": [],
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract is changed; the existing backend-to-frontend handoff contract remains unchanged."
+    }
+  },
+  "native_reuse": {
+    "candidate_digest": "d6fdd8b7363664ebff891ebbfb3e9962dcaf3f74d4c998991c32b609fda97c5d",
+    "decision": "reuse native groups, the existing role snapshot and tier validation",
+    "upstream": "Odoo res.groups implied_ids, native ACL and company rules; existing tier.validation, source reconciliation and reviewed authorization batches.",
+    "gap": "A native default-role template also acted as an immutable privilege source; the role detail could apply migration before displaying a preview. Purchase readers were missing the order and order-line native read ACLs.",
+    "extension": "Keep historical versions and defaults unchanged. The next tenant-authored version uses native selectable groups and an internal user baseline. Extend the existing approval record to preview the draft and apply it within the approved transaction. Complete purchase viewing with two product-owned native ACL rows. Existing snapshots accept only those exact additive read rows, leaving the group graph, other ACL drift checks and company isolation in place.",
+    "verification": "The sole installed-fact ORM case verified. Isolated real user logins verified selected removal, overlap baseline, future-only approval and persisted project changes after approval for all users. The installed-fact case covers actual order and line reads, cross-company refusal and denial of all mutations."
+  },
+  "verification_observations": {
+    "installed_facts": {
+      "status": "passed",
+      "test_count": 1,
+      "log": ".runtime/issue-1360/product-fact-unified.log"
+    },
+    "isolated_role_authority": {
+      "status": "passed",
+      "test_count": 3,
+      "log": ".runtime/issue-1360/acceptance-summary.json"
+    },
+    "remote_integration": {
+      "status": "not_run"
+    }
+  }
+}

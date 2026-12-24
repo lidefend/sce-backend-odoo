@@ -228,7 +228,12 @@ class TestBusinessRole(BusinessTransactionCase):
             next_version = self._version(role)
             next_version.action_publish()
 
-            role.with_user(self.admin).action_update_assigned_users()
+            action = role.with_user(self.admin).action_update_assigned_users()
+            batch = self.env[action['res_model']].with_user(self.admin).browse(action['res_id'])
+            self.assertEqual(batch.state, 'draft')
+            self.assertEqual(assignment.version_id, version)
+            batch.action_preview()
+            batch.action_execute()
 
             assignment.invalidate_recordset()
             user.invalidate_recordset(['sc_group_authority_state'])
@@ -1073,55 +1078,78 @@ class TestBusinessRole(BusinessTransactionCase):
         )
         self.assertEqual(version.capability_line_ids.mapped('capability_key'), [selected['key']])
 
-    def test_default_role_adjustment_updates_assigned_users(self):
+    def test_default_role_adjustment_updates_only_confirmed_users(self):
         self.env['sc.business.role'].import_product_default_roles(
-            company_ids=[self.company.id],
+            company_ids=self.company.ids, role_codes=['executive'],
         )
-        role = self.env['sc.business.role'].search([
-            ("company_id", "=", self.company.id),
-            ("code", "=", "project_member"),
-        ], limit=1)
-        self.assertTrue(role.current_capabilities_text.strip())
-        user = self._subject('default_role_workflow_subject')
-        assignment = self._assignment(role, user)
-        assignment.action_activate()
+        role = self.Roles.search([
+            ('company_id', '=', self.company.id), ('code', '=', 'executive'),
+        ])
+        previous = role.current_version_id
+        people = [self._subject('executive_role_' + tag) for tag in ('selected', 'unselected', 'overlap')]
+        assignments = self.env['sc.user.role.assignment'].browse(
+            [self._assignment(role, person).id for person in people],
+        ).with_user(self.admin)
+        assignments.action_activate()
 
-        action = role.with_user(self.admin).action_new_version()
-        configured = role.draft_version_id
+        other = self.Roles.create({'name': 'Independent contract reader', 'code': 'other_contract_reader'})
+        self.env['sc.business.role.version'].with_user(self.admin).create({
+            'role_id': other.id,
+            'capability_group_line_ids': [(0, 0, {
+                'group_xmlid': 'smart_construction_core.group_sc_cap_contract_read',
+            })],
+        }).action_publish()
+        self._assignment(other, people[2]).action_activate()
+
+        action = role.action_new_version()
         self.assertEqual(action['res_model'], role._name)
         self.assertEqual(action['res_id'], role.id)
-        self.assertTrue(configured.capability_line_ids)
-        from ..services.handling_capability_catalog import (
-            handling_capability_catalog,
-        )
-
-        finance_handling = next(
-            row
-            for row in handling_capability_catalog(self.env)
-            if 'finance.view' in row['industry_capabilities']
-        )
+        configured = role.draft_version_id
+        self.assertEqual(configured.sudo().base_group_xmlids, ['base.group_user'])
         self.assertIn(
-            'smart_construction_core.group_sc_role_project_user',
-            configured.sudo().base_group_xmlids,
+            'smart_construction_core.group_sc_cap_contract_read',
+            configured.capability_group_line_ids.mapped('group_xmlid'),
         )
-        configured.with_user(self.admin).write({
-            'capability_line_ids': [
-                (5, 0, 0),
-                (0, 0, {'capability_key': finance_handling['key']}),
-            ],
-        })
-        configured.action_publish()
-        self.assertEqual(role.with_user(self.admin).pending_user_count, 1)
+        configured.write({'capability_group_line_ids': [(5, 0, 0)]})
+        action = role.action_review_draft()
+        batch = self.env[action['res_model']].with_user(self.admin).browse(action['res_id'])
+        self.assertEqual(batch.state, 'draft')
+        self.assertEqual(role.current_version_id, previous)
+        self.assertEqual(assignments.version_id, previous)
+        batch.action_preview()
+        self.assertEqual(batch.assignment_ids, assignments)
+        batch.action_cancel()
+        self.assertEqual(role.current_version_id, previous)
+        self.assertEqual(assignments.version_id, previous)
 
-        role.with_user(self.admin).action_update_assigned_users()
+        action = role.action_review_draft()
+        batch = self.env[action['res_model']].with_user(self.admin).browse(action['res_id'])
+        batch.write({'publication_scope': 'selected', 'assignment_ids': [
+            (6, 0, assignments[0:1].ids + assignments[2:3].ids),
+        ]})
+        batch.action_preview()
+        self.assertIn('其他企业角色', batch.impact_text)
+        self.assertEqual(role.current_version_id, previous)
+        self.assertEqual(assignments.version_id, previous)
+        batch.action_execute()
+        self.assertEqual(batch.state, 'done', batch.result_text)
+        self.assertEqual(role.current_version_id, configured)
+        assignments.invalidate_recordset()
+        self.assertEqual(assignments[0].version_id, role.current_version_id)
+        self.assertEqual(assignments[1].version_id, previous)
+        self.assertEqual(assignments[2].version_id, role.current_version_id)
+        self.assertEqual(role.pending_user_count, 1)
 
-        assignment.invalidate_recordset()
-        self.assertEqual(assignment.version_id, role.current_version_id)
-        self.assertEqual(assignment.state, 'active')
-        self.assertEqual(role.with_user(self.admin).pending_user_count, 0)
-        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_finance_read'))
-        self.assertTrue(user.has_group('smart_construction_core.group_sc_role_project_user'))
-        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_data_read'))
+        future = self._subject('executive_role_future')
+        self._assignment(role, future).action_activate()
+        contract = self.env['construction.contract']
+        for user in (people[0], future):
+            self.assertTrue(user.has_group('base.group_user'))
+            self.assertFalse(user.has_group('smart_construction_core.group_sc_role_executive'))
+            for model in ('construction.contract', 'payment.request', 'purchase.order'):
+                self.assertFalse(self.env[model].with_user(user).check_access_rights('read', False))
+        self.assertTrue(contract.with_user(people[1]).check_access_rights('read', False))
+        self.assertTrue(contract.with_user(people[2]).check_access_rights('read', False))
 
     def test_custom_role_assignment_wizard_authorizes_multiple_users(self):
         role = self._role()
@@ -1964,6 +1992,38 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(assignment.state, 'active')
             self.assertEqual(batch.review_ids.ids, review_ids)
             self.assertEqual(self.env['sc.business.role.change'].search_count([('role_id', '=', role.id)]), 1)
+
+    def test_new_role_rights_can_apply_only_to_future_users_after_approval(self):
+        role = self._role()
+        previous = self._version(role)
+        previous.action_publish()
+        user = self._subject('role_future_scope_existing')
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+        role.action_new_version()
+        draft = role.draft_version_id
+        draft.write({'capability_group_line_ids': [(0, 0, {
+            'group_xmlid': 'smart_construction_core.group_sc_cap_finance_read',
+        })]})
+        policy, reviewer = self._approval_policy()
+        policy.sequence = 1
+        action = role.action_review_draft()
+        batch = self.env[action['res_model']].with_user(self.admin).browse(action['res_id'])
+        batch.write({'publication_scope': 'future'})
+        batch.action_preview()
+        self.assertFalse(batch.assignment_ids)
+        batch.action_execute()
+        self.assertIn(batch.validation_status, ('waiting', 'pending'))
+        self.assertEqual(role.current_version_id, previous)
+        self.assertEqual(assignment.version_id, previous)
+        batch.with_user(reviewer).validate_tier()
+        self.assertEqual(batch.state, 'done', batch.result_text)
+        self.assertEqual(role.current_version_id, draft)
+        self.assertEqual(assignment.version_id, previous)
+        finance_group = 'smart_construction_core.group_sc_cap_finance_read'
+        self.assertFalse(user.has_group(finance_group))
+        next_assignment = self._assignment(role, self._subject('role_future_scope_new'))
+        self.assertEqual(next_assignment.version_id, draft)
 
     def test_pending_review_cannot_be_bypassed_by_disabling_policy(self):
         with self._qualified_mapping():

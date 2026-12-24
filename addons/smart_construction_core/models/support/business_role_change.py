@@ -27,6 +27,15 @@ class BusinessRoleChange(models.Model):
     operation = fields.Selection([('grant', '授予角色职责'), ('migrate', '采用当前角色职责'), ('revoke', '移除角色职责')], required=True, default='migrate', string='办理事项')
     assignment_ids = fields.Many2many('sc.user.role.assignment', string='本批涉及的用户授权')
     target_version_id = fields.Many2one('sc.business.role.version', string='目标授权依据', readonly=True, copy=False, ondelete='restrict')
+    publication_version_id = fields.Many2one(
+        'sc.business.role.version', string='待保存的业务权限',
+        readonly=True, copy=False, ondelete='restrict',
+    )
+    publication_scope = fields.Selection([
+        ('all', '全部已授权人员及以后新增人员'),
+        ('selected', '仅指定人员及以后新增人员'),
+        ('future', '仅以后新增人员'),
+    ], string='生效范围', default='all', required=True, copy=False)
     state = fields.Selection([('draft', '待预览'), ('preview', '待确认'), ('done', '已完成'), ('failed', '未执行成功'), ('cancelled', '已取消，未生效')], default='draft', required=True, readonly=True, copy=False)
     preview_by = fields.Many2one('res.users', string='预览人', readonly=True, copy=False)
     confirmed_by = fields.Many2one('res.users', string='确认人', readonly=True, copy=False)
@@ -85,7 +94,12 @@ class BusinessRoleChange(models.Model):
 
     def write(self, vals):
         self._check_management()
-        if any(batch.state != 'draft' for batch in self) or set(vals) - {'name', 'assignment_ids'}:
+        editable = {'name', 'assignment_ids', 'publication_scope'}
+        if (
+            any(batch.state != 'draft' for batch in self)
+            or set(vals) - editable
+            or ('publication_scope' in vals and any(not batch.publication_version_id for batch in self))
+        ):
             raise AccessError(_('已预览的调整依据不可修改；请新建调整批次。'))
         result = super().write(vals)
         self._validate_selection()
@@ -102,10 +116,43 @@ class BusinessRoleChange(models.Model):
             assignments = batch.assignment_ids
             assignments.check_access_rights('read')
             assignments.check_access_rule('read')
-            if len(assignments) > CHANGE_BATCH_LIMIT:
+            if not batch.publication_version_id and len(assignments) > CHANGE_BATCH_LIMIT:
                 raise UserError(_('每批最多处理 %s 人，请分批办理。') % CHANGE_BATCH_LIMIT)
             if any(a.role_id != batch.role_id for a in assignments):
                 raise ValidationError(_('本批用户授权必须属于同一个企业角色。'))
+
+    def _bind_publication(self, version):
+        self.ensure_one()
+        if self.publication_version_id or self.state != 'draft' or self.operation != 'migrate':
+            raise UserError(_('业务权限变更的来源无效。'))
+        if version != self.role_id.draft_version_id or version.state != 'draft':
+            raise UserError(_('角色职责已变化，请重新打开保存确认。'))
+        before = self.role_id.current_version_id.sudo().authority_snapshot or {}
+        after = version._resolve_authority()
+        before_groups = set(before.get('capability_group_xmlids') or [])
+        after_groups = set(after.get('capability_group_xmlids') or [])
+        before_facts = before.get('capability_group_facts') or {}
+        after_facts = after.get('capability_group_facts') or {}
+        additions = '、'.join(after_facts[key]['label'] for key in sorted(after_groups - before_groups))
+        removals = '、'.join(before_facts[key]['label'] for key in sorted(before_groups - after_groups))
+        summary = _('角色职责新增：%(added)s\n角色职责移除：%(removed)s\n当前已授权 %(count)s 人。',
+                    added=additions or _('无'), removed=removals or _('无'),
+                    count=self.role_id.active_user_count)
+        super(BusinessRoleChange, self.sudo()).write({
+            'publication_version_id': version.id,
+            'impact_text': summary,
+        })
+
+    def _publication_assignments(self):
+        self.ensure_one()
+        Assignment = self.env['sc.user.role.assignment']
+        if self.publication_scope == 'future':
+            return Assignment
+        if self.publication_scope == 'selected':
+            return self.assignment_ids
+        return Assignment.search([
+            ('role_id', '=', self.role_id.id), ('state', '=', 'active'),
+        ])
 
     def _closure(self, roots):
         groups = self.env['res.groups'].sudo().browse(sorted(roots)).exists()
@@ -128,14 +175,25 @@ class BusinessRoleChange(models.Model):
     def _plan(self, *, historical_users=None):
         self.ensure_one()
         self._validate_selection()
-        assignments = self.assignment_ids.sorted('user_id')
-        if not assignments:
-            raise UserError(_('请明确选择本批需要调整的用户授权。'))
-        assignments._check_management()
-        assignments.user_id._sc_lock_group_authority()
+        publication = self.publication_version_id
+        assignments = (self._publication_assignments() if publication else self.assignment_ids).sorted('user_id')
+        if not assignments and (not publication or self.publication_scope == 'selected'):
+            raise UserError(_('请明确选择本次需要调整的用户授权。'))
+        if assignments:
+            assignments._check_management()
+            assignments.user_id._sc_lock_group_authority()
         target = self.role_id.current_version_id if self.operation == 'migrate' else self.env['sc.business.role.version']
-        if self.operation == 'migrate' and not target:
-            raise UserError(_('角色尚未发布可用的业务授权方案。'))
+        if publication:
+            if publication != self.role_id.draft_version_id or publication.state != 'draft':
+                raise UserError(_('角色职责已变化，请重新打开保存确认。'))
+            publication._check_edit()
+            target = publication
+            mapping = target._resolve_authority()
+            target._sc_enterprise_assignment_groups(preview_roots=mapping['roots'])
+        else:
+            if self.operation == 'migrate' and not target:
+                raise UserError(_('角色尚未发布可用的业务授权方案。'))
+            mapping = deepcopy(target.sudo().authority_snapshot) if target else None
         result = []
         for assignment in assignments:
             if self.operation == 'grant':
@@ -143,6 +201,7 @@ class BusinessRoleChange(models.Model):
                     raise UserError(_('该用户已获得此角色授权。'))
                 assignment._check_target()
                 target = assignment.version_id
+                mapping = deepcopy(target.sudo().authority_snapshot)
             elif assignment.state != 'active':
                 raise UserError(_('预览只接受当前有效的用户授权。'))
             user = assignment.user_id
@@ -151,7 +210,9 @@ class BusinessRoleChange(models.Model):
                 if assignment.version_id == target:
                     raise UserError(_('所选用户已采用当前角色职责，无需重复调整。'))
             target_roots = []
-            if target:
+            if publication:
+                target_roots = mapping['roots']
+            elif target:
                 target._sc_enterprise_assignment_groups()
                 target_roots = target._grant_roots()
             try:
@@ -217,7 +278,7 @@ class BusinessRoleChange(models.Model):
                     )
                 },
             }
-            target_snapshot = deepcopy(target.sudo().authority_snapshot) if target else {}
+            target_snapshot = mapping or {}
             target_capability_facts = (
                 target_snapshot.get('capability_group_facts') or {}
             )
@@ -246,7 +307,7 @@ class BusinessRoleChange(models.Model):
                 'from_version': assignment.version_id.id, 'to_version': target.id or False,
                 'before': before_snapshot,
                 'after_sources': {key: sorted(values) for key, values in new_sources.items()},
-                'target_mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
+                'target_mapping': mapping,
                 'before_model_permissions': before, 'after_model_permissions': after,
                 'model_permission_delta': delta,
                 'before_data_scope': before_scope,
@@ -288,9 +349,31 @@ class BusinessRoleChange(models.Model):
                     raise AccessError(
                         _('角色调整会使本人获得新增权限或数据范围，必须由其他授权人独立办理。')
                     )
-        return {'role_id': self.role_id.id, 'operation': self.operation, 'target': target.id or False,
-                'mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
-                'users': result}
+        plan = {'role_id': self.role_id.id, 'operation': self.operation, 'target': target.id or False,
+                'mapping': mapping, 'users': result}
+        if publication:
+            plan.update(publication_scope=self.publication_scope, role_previous_version=self.role_id.current_version_id.id or False)
+        return plan
+
+    def _retained_capability_sources(self, row):
+        sources = {}
+        assignment_prefix = 'business_role_assignment:%s:' % row['assignment_id']
+        for source, roots in row['after_sources'].items():
+            if source.startswith(assignment_prefix):
+                label = _('本角色的其他业务权限')
+            elif source.startswith('business_role_assignment:'):
+                label = _('其他企业角色')
+            else:
+                label = _('独立授权')
+            sources.setdefault(label, set()).update(self._closure(roots))
+        for xmlid in row['removed_capabilities']:
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group:
+                retained_by = [label for label, groups in sources.items() if group.id in groups]
+                if retained_by:
+                    yield _('%(permission)s（来源：%(sources)s）',
+                            permission=row['before_business_facts'][xmlid]['label'],
+                            sources='、'.join(sorted(retained_by)))
 
     def _impact_text(self, plan):
         labels = {'read': _('查看'), 'create': _('新建'), 'write': _('修改'), 'unlink': _('删除')}
@@ -307,6 +390,9 @@ class BusinessRoleChange(models.Model):
             lines.append(user.name)
             lines.append(_('  角色职责新增：%s') % ('、'.join(row['after_business_facts'][key]['label'] for key in row['added_capabilities']) or _('无')))
             lines.append(_('  角色职责移除：%s') % ('、'.join(row['before_business_facts'][key]['label'] for key in row['removed_capabilities']) or _('无')))
+            retained = list(self._retained_capability_sources(row))
+            if retained:
+                lines.append(_('  仍然有效的业务权限：%s') % '；'.join(retained))
             scope_delta = row.get('data_scope_delta') or {}
             lines.append(_('  公司数据范围新增：%s') % (
                 '、'.join(
@@ -360,10 +446,13 @@ class BusinessRoleChange(models.Model):
             raise UserError(_('本批已有固定预览，请新建调整批次。'))
         plan = self._plan()
         active_count = self.env['sc.user.role.assignment'].search_count([('role_id', '=', self.role_id.id), ('state', '=', 'active')])
-        super(BusinessRoleChange, self.sudo()).write({'state': 'preview', 'preview_by': self.env.uid, 'preview_at': fields.Datetime.now(),
-                       'target_version_id': plan['target'], 'preview_snapshot': plan,
-                       'affected_count': len(plan['users']), 'retained_count': active_count if self.operation == 'grant' else active_count - len(plan['users']),
-                       'impact_text': self._impact_text(plan)})
+        values = {'state': 'preview', 'preview_by': self.env.uid, 'preview_at': fields.Datetime.now(),
+                  'target_version_id': plan['target'], 'preview_snapshot': plan,
+                  'affected_count': len(plan['users']), 'retained_count': active_count if self.operation == 'grant' else active_count - len(plan['users']),
+                  'impact_text': self._impact_text(plan)}
+        if self.publication_version_id:
+            values['assignment_ids'] = [(6, 0, [row['assignment_id'] for row in plan['users']])]
+        super(BusinessRoleChange, self.sudo()).write(values)
         return True
 
     def action_schedule(self):
@@ -493,6 +582,11 @@ class BusinessRoleChange(models.Model):
             raise UserError(_('本批已提交后台办理，请勿重复执行；尚未生效时可取消。'))
         if self.state != 'preview' or self.preview_by != self.env.user:
             raise UserError(_('请由预览本批的管理员明确确认；其他人需要重新预览。'))
+        if (
+            self.publication_version_id and self.affected_count > CHANGE_BATCH_LIMIT
+            and self.queue_state == 'none' and not self.review_ids
+        ):
+            return self.action_schedule()
         # Existing instances win over later edits to company/default policy.
         if self.review_ids:
             if self.validation_status != 'validated':
@@ -587,7 +681,7 @@ class BusinessRoleChange(models.Model):
         if self.review_ids and self.validation_status != 'validated':
             raise UserError(_('审批未通过，不能应用授权。'))
         expected = deepcopy(self.sudo().preview_snapshot)
-        if self.operation == 'migrate':
+        if self.operation == 'migrate' and not self.publication_version_id:
             self.target_version_id._sc_enterprise_assignment_groups()
         try:
             with self.env.cr.savepoint():
@@ -596,6 +690,9 @@ class BusinessRoleChange(models.Model):
                     historical_users = self._grant_submission_history(expected, current)
                     if not historical_users or self._plan(historical_users=historical_users) != expected:
                         raise UserError(_('预览后授权来源、角色方案或用户范围发生变化，请新建预览，未覆盖新的授权事实。'))
+                if self.publication_version_id:
+                    self.role_id._publish_confirmed_draft()
+                    self.target_version_id._sc_enterprise_assignment_groups()
                 readback = []
                 for row in current['users']:
                     assignment = self.env['sc.user.role.assignment'].browse(row['assignment_id'])
