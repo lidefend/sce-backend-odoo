@@ -2177,6 +2177,61 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(created.assignment_ids.state, 'active')
         self.assertTrue(person.has_group('smart_construction_core.group_sc_cap_purchase_read'))
 
+    def test_first_default_role_edit_previews_only_actual_scope_changes(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=self.company.ids, role_codes=['executive'],
+        )
+        role = self.Roles.search([('company_id', '=', self.company.id), ('code', '=', 'executive')])
+        user = self._subject('role_first_scope_edit')
+        user.write({'company_ids': [(4, self.other.id)]})
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+        original = assignment.version_id
+        baseline = user._sc_business_role_effective_scope()
+        self.assertIn(self.other.id, baseline['company_ids'])
+        self.assertIn('joint', baseline['operation_strategies'])
+
+        # A historical default role can carry a handling label for a native
+        # capability already present in its frozen group facts.
+        snapshot = deepcopy(original.sudo().authority_snapshot)
+        snapshot['handling_capability_facts']['fixture.contract.lookup'] = {'label': '示例合同查询'}
+        odoo_models.Model.write(original.sudo(), {'authority_snapshot': snapshot})
+
+        role.action_new_version()
+        draft = role.draft_version_id
+        draft.write({'company_scope_mode': 'role_company', 'operation_strategy_scope': 'direct'})
+        drafted = draft._resolve_authority()
+        self.assertEqual(set(drafted['capability_group_xmlids']), set(snapshot['capability_group_xmlids']))
+        self.assertFalse(drafted['handling_capability_facts'])
+        policy, reviewer = self._approval_policy()
+        policy.sequence = 1
+        action = role.action_review_draft()
+        batch = self.Roles.env[action['res_model']].browse(action['res_id'])
+        self.assertIn('角色职责移除：无', batch.impact_text)
+        self.assertNotIn('示例合同查询', batch.impact_text)
+        batch.action_preview()
+        preview = batch.impact_text
+        self.assertEqual(preview.count('角色职责新增：无'), 2)
+        self.assertEqual(preview.count('角色职责移除：无'), 2)
+        self.assertNotIn('示例合同查询', preview)
+        self.assertIn('公司数据范围移除：' + self.other.name, preview)
+        self.assertIn('经营方式范围移除：仅联营项目', preview)
+        batch.action_execute()
+        self.assertEqual(batch.with_user(reviewer).read(['impact_text'])[0]['impact_text'], preview)
+        self.assertEqual(user._sc_business_role_effective_scope(), baseline)
+
+        batch.with_user(reviewer).validate_tier()
+        self.assertEqual(batch.state, 'done', batch.result_text)
+        self.assertEqual(assignment.version_id, draft)
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_contract_read'))
+        effective = user._sc_business_role_effective_scope()
+        self.assertEqual(effective['company_ids'], self.company.ids)
+        self.assertEqual(effective['operation_strategies'], ['direct'])
+        self.assertEqual(effective, batch.sudo().execution_snapshot['users'][0]['after_data_scope'])
+        self.assertEqual(batch.impact_text, preview)
+        self.assertIn('其中 1 人的数据范围发生变化', batch.result_text)
+        self.assertNotIn('公司、项目范围保持不变', batch.result_text)
+
     def test_new_role_rights_can_apply_only_to_future_users_after_approval(self):
         role = self._role()
         previous = self._version(role)

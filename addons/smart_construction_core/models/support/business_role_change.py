@@ -315,20 +315,13 @@ class BusinessRoleChange(models.Model):
                 },
             }
             target_snapshot = mapping or {}
-            target_capability_facts = (
-                target_snapshot.get('capability_group_facts') or {}
+            before_version_snapshot = (
+                assignment.version_id.sudo().authority_snapshot or {}
+                if self.operation != 'grant'
+                else {}
             )
-            target_capability_keys = (
-                target_snapshot.get('capability_group_xmlids') or []
-            )
-            before_version_snapshot = deepcopy(
-                assignment.version_id.sudo().authority_snapshot
-            ) if assignment.version_id else {}
-            before_capability_facts = (
-                before_version_snapshot.get('capability_group_facts') or {}
-            )
-            before_capability_keys = (
-                before_version_snapshot.get('capability_group_xmlids') or []
+            added_capabilities, removed_capabilities = self._capability_delta(
+                before_version_snapshot, target_snapshot,
             )
             before = self._model_permissions(self._closure(roots))
             after = self._model_permissions(self._closure(source_union(new_sources)))
@@ -349,19 +342,10 @@ class BusinessRoleChange(models.Model):
                 'before_data_scope': before_scope,
                 'after_data_scope': after_scope,
                 'data_scope_delta': scope_delta,
-                'before_business_facts': (
-                    {} if self.operation == 'grant'
-                    else before_capability_facts
-                ),
-                'after_business_facts': target_capability_facts,
-                'removed_capabilities': sorted(
-                    set([] if self.operation == 'grant' else before_capability_keys)
-                    - set(target_capability_keys)
-                ),
-                'added_capabilities': sorted(
-                    set(target_capability_keys)
-                    - set([] if self.operation == 'grant' else before_capability_keys)
-                ),
+                'before_business_facts': before_version_snapshot.get('capability_group_facts') or {},
+                'after_business_facts': target_snapshot.get('capability_group_facts') or {},
+                'removed_capabilities': removed_capabilities,
+                'added_capabilities': added_capabilities,
             })
             if user == self.env.user:
                 if self.operation == 'grant':
@@ -411,18 +395,26 @@ class BusinessRoleChange(models.Model):
                             permission=row['before_business_facts'][xmlid]['label'],
                             sources='、'.join(sorted(retained_by)))
 
+    def _capability_delta(self, before, after):
+        # Handling entries describe where work is done. The same business
+        # permission can be represented by those entries or by explicit groups.
+        previous = set(before.get('capability_group_xmlids') or [])
+        proposed = set(after.get('capability_group_xmlids') or [])
+        return sorted(proposed - previous), sorted(previous - proposed)
+
+    def _capability_change_lines(self, before, after, added, removed):
+        return [
+            _('角色职责新增：%s') % ('、'.join(after.get(key, {}).get('label') or key for key in added) or _('无')),
+            _('角色职责移除：%s') % ('、'.join(before.get(key, {}).get('label') or key for key in removed) or _('无')),
+        ]
+
     def _publication_differences(self, before, after):
         scope_labels = dict(COMPANY_SCOPE_MODES)
         strategy_labels = dict(OPERATION_STRATEGY_SCOPES)
-
-        def capabilities(snapshot):
-            return {
-                key: fact['label']
-                for fact_set in ('handling_capability_facts', 'capability_group_facts')
-                for key, fact in (snapshot.get(fact_set) or {}).items()
-            }
-
-        previous, proposed = capabilities(before), capabilities(after)
+        added, removed = self._capability_delta(before, after)
+        lines = self._capability_change_lines(
+            before.get('capability_group_facts') or {}, after.get('capability_group_facts') or {}, added, removed,
+        )
         scope_values = {
             'role_company': {_('角色所属公司')},
             'authorized_companies': {_('角色所属公司'), _('其他已授权公司')},
@@ -432,9 +424,7 @@ class BusinessRoleChange(models.Model):
             'joint': {_('联营项目')},
             'all': {_('公司直营'), _('联营项目')},
         }
-        return [
-            _('角色职责新增：%s') % ('、'.join(proposed[key] for key in sorted(proposed.keys() - previous.keys())) or _('无')),
-            _('角色职责移除：%s') % ('、'.join(previous[key] for key in sorted(previous.keys() - proposed.keys())) or _('无')),
+        return lines + [
             self._scope_transition(_('角色公司范围'), 'company_scope_mode', before, after, scope_labels, scope_values),
             self._scope_transition(_('角色经营方式范围'), 'operation_strategy_scope', before, after, strategy_labels, strategy_values),
         ]
@@ -470,8 +460,11 @@ class BusinessRoleChange(models.Model):
         for row in plan['users']:
             user = self.env['res.users'].browse(row['user_id'])
             lines.append(user.name)
-            lines.append(_('  角色职责新增：%s') % ('、'.join(row['after_business_facts'][key]['label'] for key in row['added_capabilities']) or _('无')))
-            lines.append(_('  角色职责移除：%s') % ('、'.join(row['before_business_facts'][key]['label'] for key in row['removed_capabilities']) or _('无')))
+            changes = self._capability_change_lines(
+                row['before_business_facts'], row['after_business_facts'],
+                row['added_capabilities'], row['removed_capabilities'],
+            )
+            lines.extend('  ' + line for line in changes)
             retained = list(self._retained_capability_sources(row))
             if retained:
                 lines.append(_('  仍然有效的业务权限：%s') % '；'.join(retained))
@@ -778,6 +771,7 @@ class BusinessRoleChange(models.Model):
                     self.role_id._publish_confirmed_draft()
                     self.target_version_id._sc_enterprise_assignment_groups()
                 readback = []
+                scope_changes = 0
                 for row in current['users']:
                     assignment = self.env['sc.user.role.assignment'].browse(row['assignment_id'])
                     if self.operation == 'revoke':
@@ -795,15 +789,27 @@ class BusinessRoleChange(models.Model):
                     user = assignment.user_id
                     user._sc_explicit_group_roots()
                     sources = {key: sorted(values) for key, values in verified_sources(user.sudo().sc_group_authority_state).items()}
-                    if sources != row['after_sources'] or self._model_permissions(set(user.sudo().groups_id.ids)) != row['after_model_permissions']:
+                    data_scope = user._sc_business_role_effective_scope()
+                    if (
+                        sources != row['after_sources']
+                        or self._model_permissions(set(user.sudo().groups_id.ids)) != row['after_model_permissions']
+                        or data_scope != row['after_data_scope']
+                    ):
                         raise UserError(_('授权回读与预览不一致，本批全部回滚。'))
+                    scope_changes += data_scope != row['before_data_scope']
                     readback.append(user._sc_authority_review_snapshot())
                 review_facts, review_text = self._review_facts()
+                result_text = _(
+                    '本批已执行并回读 %(users)s 人，其中 %(scoped)s 人的数据范围发生变化。',
+                    users=len(readback), scoped=scope_changes,
+                )
+                if self.publication_version_id:
+                    result_text = _('角色职责已发布。') + result_text
                 super(BusinessRoleChange, self.sudo()).write({'state': 'done', 'confirmed_by': self.env.uid, 'completed_at': fields.Datetime.now(),
                                'executed_count': len(readback), 'failed_count': 0, 'readback_snapshot': readback, 'execution_snapshot': current,
                                'completed_review_snapshot': review_facts,
                                'completed_review_text': review_text or _('按企业审批默认机制生效。'),
-                               'result_text': _('本批已全部执行并回读，其他来源和公司、项目范围保持不变。')})
+                               'result_text': result_text})
         except (UserError, GroupAuthorityGap) as error:
             # The savepoint rolls back every user's binding, projection, token and audit.
             super(BusinessRoleChange, self.sudo().with_context(skip_validation_check=True)).write({'state': 'failed', 'confirmed_by': self.env.uid, 'completed_at': fields.Datetime.now(),

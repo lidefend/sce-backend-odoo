@@ -77,7 +77,7 @@
       ]
     }
   },
-  "next_exact_step": "执行企业角色专项及唯一产品安装事实验证，更新 #1363 的 Draft 及精确 HEAD 四项 CI。",
+  "next_exact_step": "复验默认角色首次编辑只缩小范围的预览、审批和回读。更新 #1363 精确 HEAD 后保持 Draft，等待终审。",
   "id": "ENTERPRISE-ROLE-CONTROL-01",
   "branch": "fix/1360-enterprise-role-control",
   "goal": ".agent/goals/ENTERPRISE-ROLE-CONTROL-01.yaml",
@@ -91,11 +91,11 @@
     }
   },
   "native_reuse": {
-    "candidate_digest": "74b9c73358376533f682f12a980a41b371833565bec69c7d54c133f16035e917",
+    "candidate_digest": "8f33ccc542b774c8f0831837ad018a3c82551a9e57e295f029f4af866811872e",
     "decision": "reuse native groups, the existing role snapshot and tier validation",
     "upstream": "Odoo res.groups implied_ids, native ACL and company rules; existing tier.validation, source reconciliation and reviewed authorization batches.",
     "gap": "A native default-role template also acted as an immutable privilege source; the role detail could apply migration before displaying a preview. Purchase readers were missing the order and order-line native read ACLs.",
-    "extension": "Keep historical versions and defaults unchanged. The next tenant-authored version uses native selectable groups and an internal user baseline. Extend the existing approval record to preview the draft and apply it within the approved transaction. Complete purchase viewing with two product-owned native ACL rows. Existing snapshots accept only those exact additive read rows, leaving the group graph, other ACL drift checks and company isolation in place. Initialize permissions and data scope from the existing native create form and route selected people through the same grant and approval pipeline used by the existing assignment wizard. Keep technical routes available but omit them from the product scenario navigation. In the existing grant planner bind all new grants to the currently published role version. Revalidate that version before applying and preserve revocation events. Keep the native review snapshot and expose role-level and per-user scope changes through the existing change form.",
+    "extension": "Keep historical versions and defaults unchanged. The next tenant-authored version uses native selectable groups and an internal user baseline. Extend the existing approval record to preview the draft and apply it within the approved transaction. Complete purchase viewing with two product-owned native ACL rows. Existing snapshots accept only those exact additive read rows, leaving the group graph, other ACL drift checks and company isolation in place. Initialize permissions and data scope from the existing native create form and route selected people through the same grant and approval pipeline used by the existing assignment wizard. Keep technical routes available but omit them from the product scenario navigation. In the existing grant planner bind all new grants to the currently published role version. Revalidate that version before applying and preserve revocation events. Keep the native review snapshot and expose role-level and per-user scope changes through the existing change form. Compare published native capability group identities for role and person previews. Read back effective user scope with the same existing scope resolver and report the number of affected users with actual scope changes.",
     "verification": "The daily installation fact test verifies native declarations and projected consumer contracts. Separate named business acceptance tests cover regranting, future scope, change progress, and correct purchase read and company isolation."
   },
   "verification_observations": {
