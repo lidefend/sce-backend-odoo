@@ -31,7 +31,8 @@ def _load_handler():
     _install_module("odoo")
     _install_module("odoo.tools")
     _install_module("odoo.tools.safe_eval", safe_eval=lambda value, *args, **kwargs: value)
-    _install_module("odoo.exceptions", AccessError=type("AccessError", (Exception,), {}),
+    user_error = type("UserError", (Exception,), {})
+    _install_module("odoo.exceptions", UserError=user_error, AccessError=type("AccessError", (user_error,), {}),
                     MissingError=type("MissingError", (Exception,), {}),
                     ValidationError=type("ValidationError", (Exception,), {}))
     _install_module("odoo.http", request=None)
@@ -738,6 +739,39 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         )
         with self.assertRaises(native.NativeRelationDraftContextRequired):
             native.resolve_candidate_domain(parent, "project_id", domain)
+
+    def test_candidate_policy_handles_unconfigured_native_draft_without_weakening_requests(self):
+        from odoo.exceptions import AccessError, UserError
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        fields = {
+            "journal_id": types.SimpleNamespace(type="many2one", comodel_name="account.journal"),
+            "company_id": types.SimpleNamespace(type="many2one", comodel_name="res.company"),
+        }
+        parent = MagicMock(_name="account.move", _fields=fields)
+        parent.__bool__.return_value = False
+        parent.env.context = {}
+        parent.env.uid = 7
+        draft = MagicMock(_fields=fields)
+        parent.new.return_value = draft
+        domain = "[('company_id', 'in', [company_id])]"
+
+        draft.__getitem__.side_effect = UserError("No journal could be found")
+        self.assertEqual(
+            native.candidate_dependency_status(parent, 0, "journal_id", "{}", domain),
+            ("requires_saved_parent", None),
+        )
+        with self.assertRaisesRegex(UserError, "No journal could be found"):
+            native.resolve_candidate_domain(parent, "journal_id", domain)
+
+        draft.__getitem__.side_effect = AccessError("field access denied")
+        self.assertEqual(
+            native.candidate_dependency_status(parent, 0, "journal_id", "{}", domain),
+            ("unresolved", None),
+        )
+        draft.__getitem__.side_effect = RuntimeError("unexpected compute failure")
+        with self.assertRaisesRegex(RuntimeError, "unexpected compute failure"):
+            native.candidate_dependency_status(parent, 0, "journal_id", "{}", domain)
 
     def test_read_rejects_invalid_ids(self):
         cases = [

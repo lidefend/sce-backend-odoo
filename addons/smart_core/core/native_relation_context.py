@@ -145,14 +145,20 @@ def candidate_dependency_status(parent, record_id, field_name, raw_context, raw_
         return "saved_parent", None
     if parent is None:
         return "unresolved", None
-    from odoo.exceptions import AccessError
+    from odoo.exceptions import AccessError, UserError
     try:
         record_context(parent, 0, raw_context or "{}")
         raw_domain = _domain_source(parent, field_name, raw_domain)
         try:
             _evaluate_domain(parent, raw_domain)
         except NativeRelationDraftContextRequired:
-            defaults = _draft_domain_default_values(parent, field_name, raw_domain)
+            try:
+                defaults = _draft_domain_default_values(parent, field_name, raw_domain)
+            except AccessError:
+                raise
+            except UserError:
+                # A virtual record may need company setup before its defaults can be read.
+                defaults = None
             if defaults is not None:
                 _evaluate_domain(parent, raw_domain, defaults)
                 return "independent", {"draft_defaults": defaults}
