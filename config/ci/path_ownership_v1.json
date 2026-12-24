@@ -276,9 +276,12 @@
       "id": "local_test_execution_tooling",
       "patterns": [
         "scripts/dev/local_test_runner.py",
+        "scripts/dev/product_test_template_archive.py",
         "scripts/dev/local_test_inputs.py",
         "scripts/ci/prepare_local_test_profile.py",
+        "scripts/ci/prepare_product_template_identity.py",
         "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_product_test_template_archive.py",
         "scripts/verify/test_local_test_inputs.py"
       ],
       "risk": "high",

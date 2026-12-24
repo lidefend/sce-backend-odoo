@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c23f72f3384fb9976008e7e27e7dcc8aca94e382",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CI-PERF-01.yaml",
+    ".agent/runs/CI-PERF-01/run.json",
+    ".github/workflows/merge_policy_gate.yml",
+    ".github/workflows/professional_quality_gate.yml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/delivery/edition_release_snapshot_promotion_service.py",
+    "addons/smart_core/delivery/edition_release_snapshot_service.py",
+    "addons/smart_core/tests/test_release_preflight_target_validation.py",
+    "config/ci/path_ownership_v1.json",
+    "make/dev.mk",
+    "scripts/ci/main_full_release_evidence.py",
+    "scripts/ci/prepare_product_template_identity.py",
+    "scripts/ci/product_fact_closure_evidence.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ci/test_merge_policy_gate.py",
+    "scripts/ci/test_product_fact_closure_evidence.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/dev/product_test_template_archive.py",
+    "scripts/test/odoo_ordered_tests.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/test_product_test_template_archive.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.published_face.target.unit",
+      "reason": "Test native target integrity and publication behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Verify the exact PR candidate including product fact evidence."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "preflight": {
+      "target": "verify.daily.published_face.target.unit",
+      "inputs": [
+        "addons/smart_core/delivery/",
+        "addons/smart_core/tests/test_release_preflight_target_validation.py",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify hosted template reuse after a workflow-test-only revision, with the full release ORM already rehearsed locally.",
+  "id": "CI-PERF-01",
+  "branch": "fix/ci-perf-01",
+  "status": "active",
+  "goal": ".agent/goals/CI-PERF-01.yaml",
+  "record": ".agent/runs/CI-PERF-01/run.json"
+}

@@ -55,6 +55,7 @@ def fixture(
             "installed_facts_to_generated_contract",
         ],
         "published_snapshot_checked": published_snapshot_checked,
+        "release_verification": "iteration",
         "result": "matched",
         "roles": 19,
         "scenario_entries": 1,

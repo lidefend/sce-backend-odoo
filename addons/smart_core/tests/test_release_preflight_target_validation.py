@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 # -*- coding: utf-8 -*-
 import importlib.util
 import sys
@@ -221,6 +222,38 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         self.assertEqual(len(issues), 2)
         self.assertTrue(all(issue["code"] == "SOURCE_ACTION_WIDGET_NOT_DELIVERED" for issue in issues))
         sample_records.assert_not_called()
+    def test_immediate_release_preflights_distinct_draft_and_frozen_targets_once(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        frozen = {"page_key": "menu.a", "enabled": True, "release_state": "released", "action_id": 12}
+        changed = {**frozen, "action_id": 15}
+        draft_only = {"page_key": "menu.b", "menu_id": 20}
+        snapshot = SimpleNamespace(
+            meta_json={"release_draft": {"pages": [frozen]}},
+            snapshot_json={"policy": {"menu_groups": []}},
+        )
+        with patch.object(service, "_target_integrity_check", return_value={"blocking": False}), patch.object(
+            service, "_source_target_check", return_value={"blocking": False},
+        ) as check:
+            service.assert_release_native_widget_support(
+                snapshot, additional_targets=[deepcopy(frozen), changed, draft_only],
+            )
+        check.assert_called_once_with([frozen, changed, draft_only], validate_widgets=True)
+
+    def test_deferred_check_still_blocks_a_draft_only_native_target(self):
+        service = TARGET.EditionReleaseSnapshotService(env={})
+        frozen = {"page_key": "menu.a", "enabled": True, "release_state": "released", "action_id": 12}
+        snapshot = SimpleNamespace(
+            meta_json={"release_draft": {"pages": [frozen]}},
+            snapshot_json={"policy": {"menu_groups": []}},
+        )
+        with patch.object(service, "_target_integrity_check", return_value={"blocking": False}), patch.object(
+            service, "_source_target_check",
+            return_value={"blocking": True, "issues": [{"message": "native widget unsupported"}]},
+        ):
+            with self.assertRaisesRegex(ValueError, "RELEASE_PREFLIGHT_BLOCKED:.*native widget unsupported"):
+                service.assert_release_native_widget_support(
+                    snapshot, additional_targets=[{"page_key": "draft-only", "action_id": 25}],
+                )
 
     def test_native_widget_preflight_checks_nondefault_views(self):
         source_env = {"test.native": SimpleNamespace(get_view=lambda **options: {
@@ -691,7 +724,7 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
             ),
         )
         class Env:
-            cr = SimpleNamespace(dbname="product_db")
+            cr = SimpleNamespace(dbname="product_db", savepoint=nullcontext)
 
             def __getitem__(self, model_name):
                 if model_name == "ir.ui.menu":
@@ -836,7 +869,7 @@ class TestReleasePreflightTargetValidation(unittest.TestCase):
         menu.exists = lambda: menu
 
         class Env:
-            cr = SimpleNamespace(dbname="product_db")
+            cr = SimpleNamespace(dbname="product_db", savepoint=nullcontext)
             context = {}
 
             def __getitem__(self, model_name):

@@ -112,6 +112,7 @@ def validate_evidence(
     expected_configuration_scope=None,
     expected_native_field_scope=None,
     require_clean_head: bool = False,
+    expected_release_mode: str = "iteration",
     root: Path = ROOT,
 ) -> dict:
     """Validate one exact execution without requiring any external service."""
@@ -217,6 +218,7 @@ def validate_evidence(
         or alignment.get("installed_module") != expected["module"]
         or alignment.get("obligations") != expected["obligations"]
         or alignment.get("scope_sha256") != expected_scope_sha256
+        or alignment.get("release_verification") != expected_release_mode
     ):
         raise ValueError("product fact closure alignment identity mismatch")
     for key in (
@@ -280,6 +282,7 @@ def validate_evidence(
             "published_snapshot_checked"
         ],
         "enterprise_settings_checks": enterprise_settings_checks,
+        "release_verification": alignment["release_verification"],
         "receipt_sha256": hashlib.sha256(receipt_bytes).hexdigest(),
         "execution_log_sha256": hashlib.sha256(log_bytes).hexdigest(),
     }
@@ -288,6 +291,7 @@ def validate_evidence(
 def run_current(*, root: Path = ROOT) -> int:
     expected = identity(root)
     try:
+        release_mode = local_test_runner.product_fact_release_mode()
         configuration_scope, native_field_scope, _ = scope_identity(
             local_test_runner.normalized_test_scope(
                 "SC_CONFIGURATION_FACT_SCOPE",
@@ -350,6 +354,7 @@ def run_current(*, root: Path = ROOT) -> int:
             expected_head=expected_head,
             expected_configuration_scope=configuration_scope,
             expected_native_field_scope=native_field_scope,
+            expected_release_mode=release_mode,
             require_clean_head=(
                 os.environ.get("GITHUB_ACTIONS") == "true"
             ),

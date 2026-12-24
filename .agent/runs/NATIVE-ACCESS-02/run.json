@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c23f72f3384fb9976008e7e27e7dcc8aca94e382",
+  "baseline_sha": "49e364eb91a5f0376207231ac9f79965269b7786",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/NATIVE-ACCESS-02.yaml",
@@ -106,7 +106,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify R2-01 in the installed Odoo invoice and journal entry, and await the four exact-head required gates on draft PR 1351.",
+  "next_exact_step": "Verify current-head CI after integrating CI-PERF-01, then submit the draft for independent final review.",
   "id": "NATIVE-ACCESS-02",
   "branch": "fix/native-account-tax-totals",
   "status": "active",
