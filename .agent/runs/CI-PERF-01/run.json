@@ -11,6 +11,8 @@
     "addons/smart_core/delivery/edition_release_snapshot_promotion_service.py",
     "addons/smart_core/delivery/edition_release_snapshot_service.py",
     "addons/smart_core/tests/test_release_preflight_target_validation.py",
+    "config/ci/path_ownership_v1.json",
+    "make/dev.mk",
     "scripts/ci/main_full_release_evidence.py",
     "scripts/ci/product_fact_closure_evidence.py",
     "scripts/ci/test_ci_risk_workflow_contract.py",
