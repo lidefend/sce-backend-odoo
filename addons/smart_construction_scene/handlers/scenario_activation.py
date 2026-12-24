@@ -243,7 +243,7 @@ def _catalog(env, company_id=0, *, include_menus=True):
     can_manage = bool(env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"))
     menu_labels = {}
     for menu, location in (index.items() if include_menus else ()):
-        if location.get("location") != "scenario" or location.get("direct_platform_exempt"):
+        if location.get("location") != "scenario":
             continue
         native_menu = env.ref(menu, raise_if_not_found=False)
         menu_labels[menu] = getattr(native_menu, "name", "") or menu

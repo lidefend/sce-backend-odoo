@@ -126,3 +126,41 @@ defects:
   R2-04 section: D-01's native-handling projection fails earlier on the
   unchanged `NATIVE_HANDLING_BUTTON_REQUIRES_ACTION` path. No rerun through a
   broad test tag is allowed or counted as evidence.
+
+## Independent R3 review
+
+The second independent review at `3400ecdc3` found two remaining product
+defects and required an installed-state and browser closure:
+
+- R3-01: the catalog skipped direct-exempt menu details and returned counts
+  without the corresponding menu rows; the real activation handler therefore
+  returned 404 for eight published business entries.
+- R3-02: a normal enabled direct menu was marked `direct_exempt`, and the
+  formal navigation filter excludes that marker for non-configuration menus.
+
+### R3 correction
+
+- Catalog menu-label projection includes every published business placement;
+  direct exemptions no longer remove menu details.
+- `direct_exempt` is emitted only when the selected route exists because the
+  scenario switch is disabled and the direct exemption preserves route
+  authority. Normally enabled direct entries remain ordinary navigation
+  entries.
+- The formal catalog and `scenario.activation.set` handler are exercised
+  against all 127 installed business menus and all eight direct business
+  entries in the isolated Odoo test database.
+- The installed-state check verifies native menu labels and that normal direct
+  selections do not carry the fallback-only route marker.
+
+### R3 evidence
+
+- Isolated Odoo installed-state method
+  `TestScenarioDirectInitialization.test_installed_catalog_delivers_and_toggles_every_direct_business_menu`:
+  1/1 PASS, receipt
+  `.runtime/test-baseline/1798124563522319887/receipt.json`.
+- `python3 addons/smart_construction_scene/tests/test_tenant_scene_activation.py`:
+  116 tests PASS, including formal handler activation for all eight direct
+  business menus and the normal-navigation eligibility counterexample.
+- `make ci.local.iteration`: PASS for the exact affected plan, 6 required
+  targets, receipt
+  `.runtime/frontend-dev-validation/executions/20261224T152024Z-2759095-688656154/receipt.json`.

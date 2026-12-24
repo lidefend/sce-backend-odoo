@@ -16,6 +16,7 @@
     "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
     "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
     "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
     "addons/smart_construction_core/services/product_menu_source.py",

@@ -521,20 +521,20 @@ def scenario_composition_selection(surface_index, enabled, *, company_id=0, menu
                 route_exemption=True,
             )
         ]
+        route_exempted = False
         if enabled_locations:
             selected = dict(enabled_locations[0])
         elif location.get("direct_platform_exempt") and scoped_locations:
             selected = dict(scoped_locations[0])
+            route_exempted = True
         elif location.get("direct_platform_exempt") and not candidates:
             selected = {"location": "exempt", "scenario_active": False}
+            route_exempted = True
         elif candidates:
             selected = {}
         else:
             continue
-        if (
-            location.get("direct_platform_exempt")
-            and selected.get("location") in ("scenario", "exempt")
-        ):
+        if route_exempted:
             selected["direct_exempt"] = True
             selected["direct_platform_kind"] = str(
                 location.get("direct_platform_kind") or ""

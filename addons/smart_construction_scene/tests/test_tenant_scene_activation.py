@@ -498,6 +498,23 @@ class TestActualPublicationConsumers(unittest.TestCase):
         surface = copy.deepcopy(scenario_surface.load_surface())
         surface["runtime_scope"] = "published_release"
         expected_business_scene_keys = _business_scenario_keys(surface)
+        business_menu_pairs = {
+            (binding["menu_key"], scene["key"])
+            for scene in surface["scenarios"]
+            if (scene.get("enablement_scope") or business_enablement.BUSINESS_SCOPE)
+            == business_enablement.BUSINESS_SCOPE
+            for binding in scene.get("bindings") or []
+        }
+        direct_kinds = {
+            row["menu_xmlid"]: row["kind"]
+            for row in surface["direct_platform_pages"]
+        }
+        direct_business_menus = {
+            pair for pair in business_menu_pairs
+            if pair[0] in direct_kinds
+        }
+        self.assertEqual(len(business_menu_pairs), 127)
+        self.assertEqual(len(direct_business_menus), 8)
         with patch.object(
             scenario_surface,
             "load_runtime_surface",
@@ -512,6 +529,15 @@ class TestActualPublicationConsumers(unittest.TestCase):
             )
             self.assertTrue(all(row["effective_enabled"] for row in business_rows))
             self.assertEqual(sum(row["cross_center"] for row in business_rows), 6)
+            self.assertEqual(
+                {
+                    (menu["menu_xmlid"], row["scene_key"])
+                    for row in business_rows
+                    for placement in row["placements"]
+                    for menu in placement["menus"]
+                },
+                business_menu_pairs,
+            )
             workbench_rows = [
                 row
                 for row in business_rows
@@ -579,19 +605,28 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 },
                 {"reporting.project_portfolio", "work.my_queue", "workspace.home"},
             )
-            direct_menu = "smart_construction_core.menu_sc_workspace_home"
-            params[tenant_scene_activation.enablement_param_key(
-                1,
-                business_enablement.menu_key("workspace.home", direct_menu),
-            )] = "0"
-            after_menu_stop = handlers._catalog(env, company_id=1)
+            menu_handler = handlers.ScenarioActivationSetHandler()
+            menu_handler.env = env
+            for menu_xmlid, scene_key in sorted(direct_business_menus):
+                for enabled in (False, True):
+                    result = menu_handler.handle({
+                        "company_id": 1,
+                        "scene_key": scene_key,
+                        "enablement_scope": business_enablement.MENU_SCOPE,
+                        "menu_xmlid": menu_xmlid,
+                        "enabled": enabled,
+                    })
+                    self.assertTrue(result["ok"], (scene_key, menu_xmlid, result))
+                    self.assertEqual(
+                        result["data"]["catalog_readback"]["configured_enabled"],
+                        enabled,
+                    )
             workspace_home = next(
                 row
-                for row in after_menu_stop["business_scenarios"]
+                for row in handlers._catalog(env, company_id=1)["business_scenarios"]
                 if row["scene_key"] == "workspace.home"
             )
-            self.assertFalse(workspace_home["effective_enabled"])
-            self.assertEqual(workspace_home["status_label"], "已配置启用，全部菜单已停用")
+            self.assertTrue(workspace_home["effective_enabled"])
 
     def test_center_enablement_uses_only_effective_placements_in_that_center(self):
         params = {}
@@ -2175,6 +2210,45 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
                 "construction.center.administration"
             ]
         )
+
+    def test_enabled_direct_entry_remains_eligible_for_formal_navigation(self):
+        location = {
+            "location": "scenario",
+            "scenario_key": "admin.organization",
+            "scenario_active": True,
+            "center_key": "construction.center.administration",
+            "scenario_locations": [{
+                "location": "scenario",
+                "menu_id": 1,
+                "scenario_key": "admin.organization",
+                "scenario_active": True,
+                "company_center_enabled": True,
+                "company_menu_enabled": True,
+                "scenario_sequence": 10,
+                "sequence": 10,
+                "intent": "view",
+                "center_key": "construction.center.administration",
+            }],
+            "menu_id": 1,
+            "direct_platform_exempt": True,
+            "direct_platform_kind": "workbench_direct",
+        }
+        source = {"primary_actions": [{
+            "menu_id": 1,
+            "action_id": 11,
+            "menu_xmlid": "test.workbench",
+        }]}
+        result = business_enablement.filter_business_authority(
+            source,
+            surface_index={"test.workbench": location},
+            enabled={"admin.organization": True},
+            entries=[],
+            menu_xmlids_by_id={1: "test.workbench"},
+            company_id=9,
+        )
+        selected = result["scenario_composition"]["selected_by_menu"]["1"]
+        self.assertNotIn("direct_exempt", selected)
+        self.assertTrue(scenario_surface._scenario_navigation_eligible(selected))
 
     def test_unselected_shared_menu_is_denied_without_losing_composition(self):
         location = {
