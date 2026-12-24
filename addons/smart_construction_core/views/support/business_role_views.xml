@@ -9,29 +9,33 @@
     <record id="view_business_role_form" model="ir.ui.view">
         <field name="name">sc.business.role.form</field><field name="model">sc.business.role</field>
         <field name="arch" type="xml"><form string="企业业务角色"><header>
-            <button name="action_new_version" type="object" string="配置业务职责" invisible="state != 'enabled' or draft_version_id != False" class="oe_highlight"/>
-            <button name="action_publish_draft" type="object" string="保存职责并生效" invisible="draft_version_id == False" class="oe_highlight"/>
+            <button name="action_new_version" type="object" string="编辑业务权限" invisible="not id or state != 'enabled' or draft_version_id != False" class="oe_highlight"/>
+            <button name="action_review_draft" type="object" string="保存业务权限" invisible="draft_version_id == False" class="oe_highlight"/>
             <button name="action_discard_draft" type="object" string="取消调整" invisible="draft_version_id == False" confirm="取消后不会改变当前已生效的业务职责和人员权限。"/>
             <button name="action_assign_users" type="object" string="分配人员" invisible="state != 'enabled' or configuration_state != 'effective'" class="oe_highlight"/>
-            <button name="action_update_assigned_users" type="object" string="更新已授权人员" invisible="pending_user_count == 0" class="oe_highlight"/>
-            <button name="action_open_role_assignments" type="object" string="查看人员授权" invisible="active_user_count == 0"/>
+            <button name="action_update_assigned_users" type="object" string="预览已授权人员变更" invisible="pending_user_count == 0" class="oe_highlight"/>
+            <button name="action_open_role_assignments" type="object" string="查看授权人员" invisible="active_user_count == 0 and pending_initial_user_count == 0"/>
+            <button name="action_open_role_changes" type="object" string="查看授权进度" invisible="not id"/>
             <button name="action_reset_product_default" type="object" string="恢复产品默认职责" invisible="source_kind != 'product_default'" confirm="将从产品默认数据恢复角色名称、职责说明和默认业务职责；已有人员的授权不会被静默改写。"/>
             <button name="action_disable" type="object" string="停用角色" invisible="state != 'enabled'"/>
             <button name="action_enable" type="object" string="启用角色" invisible="state != 'disabled'"/>
             <field name="state" invisible="1"/>
         </header><sheet><group>
-            <field name="name"/><field name="code" readonly="id"/>
-            <field name="company_id" readonly="id" options="{'no_create': True}"/><field name="source_kind"/><field name="configuration_state"/>
+            <field name="name"/><field name="code" readonly="1" invisible="1"/>
+            <field name="company_id" readonly="id" options="{'no_create': True}"/><field name="source_kind" invisible="not id"/><field name="configuration_state" invisible="not id"/>
             <field name="description"/>
-            <field name="current_capabilities_text"/>
-            <field name="active_user_count"/><field name="pending_user_count"/>
+            <field name="current_capabilities_text" invisible="not id"/>
+            <field name="active_user_count" invisible="not id"/>
+            <field name="pending_initial_user_count" invisible="not id or pending_initial_user_count == 0"/>
+            <field name="pending_user_count" invisible="not id or pending_user_count == 0"/>
             <field name="draft_version_id" invisible="1"/>
+            <field name="draft_uses_group_permissions" invisible="1"/>
         </group>
-        <group string="调整业务职责" invisible="draft_version_id == False">
+        <group string="数据范围" invisible="id and draft_version_id == False">
             <field name="draft_company_scope_mode"/>
             <field name="draft_operation_strategy_scope"/>
         </group>
-        <field name="draft_capability_line_ids" string="产品办理能力" invisible="draft_version_id == False">
+        <field name="draft_capability_line_ids" string="产品办理能力" invisible="not id or draft_version_id == False or draft_uses_group_permissions">
             <tree editable="bottom">
                 <field name="capability_key" string="办理能力"/>
                 <field name="business_surface" readonly="1"/>
@@ -39,7 +43,28 @@
                 <field name="industry_capabilities" readonly="1"/>
             </tree>
         </field>
-        <notebook><page string="人员授权"><field name="assignment_ids"><tree create="0" edit="0" delete="0">
+        <group string="业务权限" invisible="id">
+            <field name="initial_capability_group_ids" widget="many2many_tags" required="not id"
+                   domain="[('sc_business_capability_selectable', '=', True)]"
+                   options="{'no_create': True, 'no_open': True}">
+                <tree create="0" edit="0" delete="0"><field name="display_name"/></tree>
+            </field>
+        </group>
+        <field name="draft_capability_group_line_ids" string="业务权限" invisible="not id or draft_version_id == False or not draft_uses_group_permissions">
+            <tree editable="bottom">
+                <field name="group_xmlid" string="业务权限"/>
+                <field name="business_surface" readonly="1"/>
+                <field name="capability_description" readonly="1"/>
+            </tree>
+        </field>
+        <group string="授权人员" invisible="id">
+            <field name="initial_user_ids" widget="many2many_tags"
+                   domain="[('active', '=', True), ('share', '=', False), ('company_ids', 'in', [company_id]), ('sc_runtime_company_maintainable', '=', True)]"
+                   options="{'no_create': True, 'no_open': True}">
+                <tree create="0" edit="0" delete="0"><field name="display_name"/></tree>
+            </field>
+        </group>
+        <notebook invisible="not id"><page string="授权人员"><field name="assignment_ids"><tree create="0" edit="0" delete="0">
             <field name="user_id"/><field name="company_id" string="所属公司"/><field name="state" string="授权状态"/>
         </tree></field></page></notebook></sheet></form></field>
     </record>
@@ -152,27 +177,41 @@
             <button name="action_schedule" type="object" string="确认批量办理" confirm="按每批预览的用户及权限变化提交后台办理；各批独立处理并遵循企业审批配置。" context="{'execution_scope': 'recordset'}"/>
         </header>
             <field name="name"/><field name="role_id"/><field name="company_id"/><field name="operation"/>
-            <field name="affected_count"/><field name="executed_count"/><field name="failed_count"/><field name="state"/><field name="queue_state"/>
+            <field name="affected_count"/><field name="executed_count"/><field name="failed_count"/><field name="state"/><field name="approval_progress_text"/>
         </tree></field>
     </record>
     <record id="view_business_role_change_form" model="ir.ui.view">
         <field name="name">sc.business.role.change.form</field><field name="model">sc.business.role.change</field>
-        <field name="arch" type="xml"><form string="角色授权调整"><header>
+        <field name="arch" type="xml"><form string="业务权限变更"><header>
             <button name="action_preview" type="object" string="预览用户权限变化" invisible="state != 'draft'" class="oe_highlight"/>
-            <button name="action_execute" type="object" string="确认办理本批调整" invisible="state != 'preview' or queue_state == 'queued'" class="oe_highlight" confirm="请确认本批用户和有效权限差异。按企业审批配置办理，生效前重新检查授权事实；有变化则拒绝旧预览。"/>
+            <button name="action_open_role" type="object" string="打开企业业务角色" invisible="not role_id"
+                    groups="smart_construction_core.group_sc_cap_business_config_admin"/>
+            <button name="action_execute" type="object" string="确认变更" invisible="state != 'preview' or queue_state == 'queued'" class="oe_highlight" confirm="请确认本批用户和有效权限差异。按企业审批配置办理，生效前重新检查授权事实；有变化则拒绝旧预览。"/>
             <button name="action_cancel" type="object" string="取消本次待办调整" invisible="state not in ('draft', 'preview')" groups="smart_construction_core.group_sc_cap_business_config_admin" confirm="取消不会改变用户现有权限。"/>
             <button name="validate_tier" type="object" string="批准授权调整" invisible="state != 'preview' or not can_review"/>
             <button name="reject_tier" type="object" string="驳回授权调整" invisible="state != 'preview' or not can_review"/>
             <field name="can_review" invisible="1"/><field name="state" widget="statusbar"/>
         </header><sheet><group>
-            <field name="validation_status"/><field name="name" readonly="state != 'draft'"/><field name="role_id" readonly="id" options="{'no_create': True}"/>
-            <field name="company_id"/><field name="operation" readonly="id"/><field name="batch_limit"/>
-            <field name="affected_count"/><field name="retained_count"/>
-            <field name="preview_by"/><field name="preview_at"/><field name="queue_state"/><field name="scheduled_by"/><field name="scheduled_at"/>
-        </group><field name="assignment_ids" groups="smart_construction_core.group_sc_cap_business_config_admin" readonly="state != 'draft'" domain="[('role_id', '=', role_id), ('state', '!=' if operation == 'grant' else '=', 'active')]" options="{'no_create': True}">
-            <tree create="0" edit="0"><field name="user_id"/><field name="role_id"/><field name="version_id"/><field name="state"/></tree>
-        </field><group><field name="impact_text" nolabel="1"/></group>
-        <group string="处理结果"><field name="confirmed_by"/><field name="completed_at"/><field name="executed_count"/><field name="failed_count"/><field name="result_text"/><field name="cancelled_by"/><field name="cancelled_at"/><field name="cancelled_review_text"/><field name="completed_review_text"/></group>
+            <field name="role_id" readonly="id" options="{'no_create': True}"/>
+            <field name="publication_version_id" invisible="1"/>
+            <field name="publication_scope" invisible="publication_version_id == False" required="publication_version_id != False" readonly="state != 'draft'"/>
+            <field name="operation" readonly="id" invisible="publication_version_id != False"/>
+            <field name="name" string="调整说明" readonly="state != 'draft'" invisible="publication_version_id != False"/>
+            <field name="affected_count" invisible="state == 'draft'"/>
+            <field name="retained_count" invisible="state == 'draft'"/>
+            <field name="approval_progress_text" invisible="state == 'draft' or not approval_progress_text"/>
+            <field name="queue_state" invisible="1"/>
+        </group><field name="assignment_ids" groups="smart_construction_core.group_sc_cap_business_config_admin" readonly="state != 'draft'" invisible="publication_version_id != False and state == 'draft' and publication_scope != 'selected'" domain="[('role_id', '=', role_id), ('state', '!=' if operation == 'grant' else '=', 'active')]" options="{'no_create': True}">
+            <tree create="0" edit="0"><field name="user_id"/><field name="state"/></tree>
+        </field><group invisible="not next_step_text"><field name="next_step_text" nolabel="1"/></group>
+        <group string="权限影响" invisible="not impact_text"><field name="impact_text" nolabel="1"/></group>
+        <group string="处理结果" invisible="state not in ('done', 'failed', 'cancelled')">
+            <field name="result_text" nolabel="1"/>
+            <field name="completed_at" invisible="not completed_at"/>
+            <field name="cancelled_at" invisible="not cancelled_at"/>
+            <field name="completed_review_text" invisible="not completed_review_text"/>
+            <field name="cancelled_review_text" invisible="not cancelled_review_text"/>
+        </group>
         </sheet></form></field>
     </record>
     <record id="action_business_role_change" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">角色授权调整</field><field name="res_model">sc.business.role.change</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_change_tree"/></record>

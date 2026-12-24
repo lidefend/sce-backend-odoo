@@ -221,7 +221,10 @@ ROLE_SURFACE_OVERRIDES = {
         "role_home_menu_xmlids": [
             "smart_construction_core.menu_sc_workspace_home",
         ],
-        "contextual_menu_xmlids": [],
+        "contextual_menu_xmlids": [
+            "smart_construction_core.menu_user_role_assignment",
+            "smart_construction_core.menu_business_role_change",
+        ],
         "contextual_action_authorities": [],
         "admin_menu_xmlids": [
             "smart_construction_core.menu_sc_dictionary",
@@ -229,8 +232,6 @@ ROLE_SURFACE_OVERRIDES = {
             "smart_construction_core.menu_sc_project_stage_requirement_items",
             "smart_construction_core.menu_sc_approval_scope",
             "smart_construction_core.menu_business_role",
-            "smart_construction_core.menu_user_role_assignment",
-            "smart_construction_core.menu_business_role_change",
             "smart_construction_core.menu_business_role_event",
             "smart_construction_core.menu_sc_product_scenario_business_config",
             "smart_construction_core.menu_sc_employee_management",
@@ -858,6 +859,10 @@ ROLE_SURFACE_OVERRIDES = {
         "group_key_blocklist": [],
     },
 }
+
+ROLE_MANAGEMENT_CONTEXTUAL_MENUS = tuple(
+    ROLE_SURFACE_OVERRIDES["business_config_admin"]["contextual_menu_xmlids"]
+)
 
 ROLE_GROUPS_EXPLICIT = {
     "restricted": {

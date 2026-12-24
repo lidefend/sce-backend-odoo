@@ -145,6 +145,27 @@ def _native_authority_digest(env, roots, closure, graph, acl):
     })
 
 
+def is_purchase_read_acl_completion(env, frozen_acl, current_acl):
+    """Recognize the two installed purchase-read ACLs in older role snapshots."""
+    frozen = {tuple(row) for row in frozen_acl or []}
+    current = {tuple(row) for row in current_acl or []}
+    if not frozen <= current:
+        return False
+    added = current - frozen
+    if not added:
+        return True
+    group = env.ref("smart_construction_core.group_sc_cap_purchase_read")
+    expected = {
+        (access.id, model, group.id, True, False, False, False)
+        for xmlid, model in (
+            ("access_purchase_order_purchase_read", "purchase.order"),
+            ("access_purchase_order_line_purchase_read", "purchase.order.line"),
+        )
+        if (access := env.ref("smart_construction_core." + xmlid, raise_if_not_found=False))
+    }
+    return added <= expected
+
+
 def is_install_reconcilable_authority(env, frozen, current):
     """Whether an unassigned default can adopt completed installation facts.
 

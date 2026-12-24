@@ -1459,7 +1459,12 @@ def project_authorized_nav_with_env(
     not silently disappear. Center ownership comes from scenario composition;
     policy grouping is the explicit fallback for unconfigured entries.
     """
-    leaves = flatten_authorized_nav_leaves(nav, route_authority=route_authority)
+    from odoo.addons.smart_construction_core.core_extension_policy_maps import ROLE_MANAGEMENT_CONTEXTUAL_MENUS
+
+    leaves = [
+        leaf for leaf in flatten_authorized_nav_leaves(nav, route_authority=route_authority)
+        if leaf.get("menu_xmlid") not in ROLE_MANAGEMENT_CONTEXTUAL_MENUS
+    ]
     workspace_center = resolve_horizontal_work_center(env)
     if not workspace_center and any(is_workspace_home_leaf(leaf) for leaf in leaves):
         workspace_center = {
@@ -1474,7 +1479,10 @@ def project_authorized_nav_with_env(
     candidates_by_menu = {}
     for bucket in ("primary_actions", "role_home_actions"):
         for row in (route_authority.get(bucket) if isinstance(route_authority, dict) else []) or []:
-            if not isinstance(row, dict):
+            if (
+                not isinstance(row, dict)
+                or (row.get("menu_xmlid") or row.get("menu_key")) in ROLE_MANAGEMENT_CONTEXTUAL_MENUS
+            ):
                 continue
             menu_id, action_id = int(row.get("menu_id") or 0), int(row.get("action_id") or 0)
             if menu_id > 0 and action_id > 0:

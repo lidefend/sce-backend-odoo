@@ -56,6 +56,13 @@ PRODUCT_MENU_SOURCE_SPEC = importlib.util.spec_from_file_location(
 PRODUCT_MENU_SOURCE = importlib.util.module_from_spec(PRODUCT_MENU_SOURCE_SPEC)
 sys.modules[PRODUCT_MENU_SOURCE_NAME] = PRODUCT_MENU_SOURCE
 PRODUCT_MENU_SOURCE_SPEC.loader.exec_module(PRODUCT_MENU_SOURCE)
+ROLE_POLICY_SPEC = importlib.util.spec_from_file_location(
+    "odoo.addons.smart_construction_core.core_extension_policy_maps",
+    ROOT / "addons/smart_construction_core/core_extension_policy_maps.py",
+)
+ROLE_POLICY = importlib.util.module_from_spec(ROLE_POLICY_SPEC)
+sys.modules[ROLE_POLICY_SPEC.name] = ROLE_POLICY
+ROLE_POLICY_SPEC.loader.exec_module(ROLE_POLICY)
 SPEC = importlib.util.spec_from_file_location(
     "smart_construction_core.services.scenario_surface_projection",
     ROOT / "addons/smart_construction_core/services/scenario_surface_projection.py",
@@ -367,6 +374,23 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
             direct_leaf["canonical_navigation"]["route"],
             "/a/4011?menu_id=401",
         )
+        self.assertEqual(authority, before)
+
+    def test_role_authorization_placements_are_context_only(self):
+        env = _Env()
+        role_routes = [
+            _leaf(401, 4011, "企业角色分配", "smart_construction_core.menu_user_role_assignment"),
+            _leaf(402, 4021, "角色授权调整", "smart_construction_core.menu_business_role_change"),
+        ]
+        authority = {
+            "contextual_actions": copy.deepcopy(role_routes),
+            "primary_actions": copy.deepcopy(role_routes),
+        }
+        before = copy.deepcopy(authority)
+        with _canonical_projection():
+            result = PROJ.project_authorized_nav_with_env(env, role_routes[:1], authority)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(_canonical_leaves(result["nav"]), [])
         self.assertEqual(authority, before)
 
     def test_existing_navigation_identity_survives_other_executable_actions(self):

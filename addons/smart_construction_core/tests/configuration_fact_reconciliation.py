@@ -43,6 +43,14 @@ INITIALIZATION_FUNCTIONS = {
     },
 }
 CONFIGURATION_AUXILIARY_CONSUMERS = {
+    "purchase.order": {
+        "models": ("project.material.plan", "sc.material.acceptance"),
+        "reason": "材料计划的采购单按钮及材料进场验收的来源采购单均读取原生订单。",
+    },
+    "purchase.order.line": {
+        "models": ("sc.material.acceptance",),
+        "reason": "材料进场验收的明细通过来源采购明细字段读取原生采购订单行。",
+    },
     "project.budget": {
         "models": ("project.project",),
         "reason": "项目详情通过项目预算快捷动作呈现当前项目的预算版本。",
