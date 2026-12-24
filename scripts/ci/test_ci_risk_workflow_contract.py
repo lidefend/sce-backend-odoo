@@ -633,20 +633,37 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         ])
         producer = next(step["run"] for step in owned["steps"] if step.get("name") == "Execute product fact closure")
         python = producer.split("<<'PY' | tee", 1)[1].split("\n", 1)[1].split("\nPY\n", 1)[0]
+        from scripts.ci.ci_risk_classifier import classify
+        from scripts.ci.contract_mechanism_impact import product_fact_closure_scope
+        from scripts.ci.owned_logic_validation_plan import build_plan
+
+        current = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        no_diff_plan = build_plan(base=current, head=current, channel="backend", root=ROOT)
+        self.assertNotIn("product_fact_closure", no_diff_plan)
         candidate_cases = (
-            ("release branch workflow_dispatch", {}, "workflow_dispatch"),
-            ("frontend-only candidate", {}, "pull_request"),
-            ("identical BASE and HEAD", {"native_field_scope": {"fields": []}}, "workflow_dispatch"),
+            ("release branch workflow_dispatch", [], {}, "workflow_dispatch"),
+            ("frontend-only candidate", ["frontend/apps/web/src/App.vue"], {}, "pull_request"),
+            ("identical BASE and HEAD", [], no_diff_plan.get("product_fact_closure") or {}, "workflow_dispatch"),
+            ("candidate with a scoped native field change", [], {"native_field_scope": {"fields": []}}, "pull_request"),
         )
-        for scenario, closure, event in candidate_cases:
+        for scenario, paths, closure, event in candidate_cases:
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                classification = classify(
+                    paths,
+                    event_name=event,
+                    ref="refs/heads/release/test-orm-admission",
+                    head_ref="release/test-orm-admission",
+                    candidate_requested=True,
+                )
+                self.assertFalse(classification.candidate_publication_blocked)
+                planned = bool(closure or product_fact_closure_scope(paths))
                 evidence = Path(directory)
                 plan = evidence / "plan.json"
                 plan.write_text(json.dumps({"product_fact_closure": closure}))
                 authorization = {
                     "mainline_release": "false",
                     "candidate_requested": "true",
-                    "product_fact_closure_required": "false",
+                    "product_fact_closure_required": str(planned).lower(),
                 }
                 self.assertTrue(any(
                     authorization[condition.split(".")[-1].split(" ")[0]] == "true"

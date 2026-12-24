@@ -86,11 +86,11 @@ Generated from repository source files. This report is informational during the 
 | 1769 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1750 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
+| 1736 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1734 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1731 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1725 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
-| 1719 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1691 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1680 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
@@ -389,11 +389,11 @@ Generated from repository source files. This report is informational during the 
 | 1769 | split_plan_required | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1763 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1750 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
+| 1736 | split_plan_required | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1734 | split_plan_required | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1731 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | split_plan_required | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1725 | split_plan_required | Python source | `addons/smart_construction_core/models/support/business_role.py` |
-| 1719 | split_plan_required | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1691 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 
 ## Interpretation

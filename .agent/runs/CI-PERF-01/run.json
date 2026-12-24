@@ -70,7 +70,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify stable installation identity across hosted runners and full release ORM selection for formal candidates.",
+  "next_exact_step": "Verify hosted template reuse after a workflow-test-only revision, with the full release ORM already rehearsed locally.",
   "id": "CI-PERF-01",
   "branch": "fix/ci-perf-01",
   "status": "active",
