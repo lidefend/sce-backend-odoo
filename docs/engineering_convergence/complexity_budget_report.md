@@ -226,8 +226,8 @@ Generated from repository source files. This report is informational during the 
 | 974 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 972 | Python source | `scripts/ci/ci_risk_classifier.py` |
+| 971 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 964 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
-| 963 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |

@@ -18,7 +18,8 @@
     "addons/smart_construction_core/services/scenario_surface_projection.py",
     "scripts/verify/scenario_center_projection_guard.py",
     "frontend/apps/web/src/components/template/contractFormValidationRules.ts",
-    "frontend/apps/web/scripts/adopted_form_engine_decision_test.ts"
+    "frontend/apps/web/scripts/adopted_form_engine_decision_test.ts",
+    "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -55,7 +56,8 @@
         "addons/smart_construction_core/security/ir.model.access.csv",
         "addons/smart_construction_core/services/product_default_roles.py",
         "addons/smart_construction_core/core_extension_policy_maps.py",
-        "addons/smart_construction_core/services/scenario_surface_projection.py"
+        "addons/smart_construction_core/services/scenario_surface_projection.py",
+        "addons/smart_construction_core/tests/configuration_fact_reconciliation.py"
       ]
     },
     "contextual_navigation": {
