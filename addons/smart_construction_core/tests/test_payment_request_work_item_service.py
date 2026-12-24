@@ -244,9 +244,46 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         )
         self.assertEqual(
             draft["target"]["route"],
-            "/r/payment.request/%s?action_id=%s&menu_id=%s" % (self.draft.id, action.id, menu.id),
+            "/s/entry.smart_construction_core.menu_sc_user_payment_apply?record_id=%s" % self.draft.id,
         )
         self.assertNotIn("model", draft["record"])
+
+    def test_payment_detail_requires_one_published_readable_form_for_the_native_pair(self):
+        env = self.env(user=self.finance)
+        service = PaymentRequestWorkItemService(env)
+        native = service._record_target_context()
+        scene = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        row = {
+            **native, "model": service.MODEL, "scene_key": scene, "view_modes": ["list", "form"],
+            "allowed_operation": "read", "route": "/a/123?menu_id=456",
+        }
+        authority_path = "odoo.addons.smart_construction_core.services.payment_request_work_item_service.build_runtime_route_authority"
+        cases = (
+            ("published", [row], scene),
+            ("unpublished", [], ""),
+            ("denied", [{**row, "allowed": False}], ""),
+            ("write only", [{**row, "allowed_operation": "write"}], ""),
+            ("list only", [{**row, "view_modes": ["list"]}], ""),
+            ("missing scene", [{**row, "scene_key": ""}], ""),
+            ("unresolved required query", [{**row, "context_requirements": {"required_query": ["project_id"]}}], ""),
+            ("wrong carrier", [{**row, "menu_id": native["menu_id"] + 1}], ""),
+            ("wrong action", [{**row, "action_id": native["action_id"] + 1}], ""),
+            ("two published scenes", [row, {**row, "scene_key": "entry.payment.alternative"}], ""),
+            ("scene shared by a different native pair", [row, {**row, "action_id": native["action_id"] + 1}], ""),
+        )
+        for description, rows, expected in cases:
+            with self.subTest(description=description), patch(
+                authority_path, return_value={"primary_actions": rows},
+            ) as authority:
+                service = PaymentRequestWorkItemService(env)
+                target = service._target(self.draft)
+                self.assertEqual(target["scene_key"], expected)
+                expected_route = f"/s/{expected}?record_id={self.draft.id}" if expected else ""
+                self.assertEqual(target["route"], expected_route)
+                self.assertEqual(target["action_id"], native["action_id"])
+                self.assertEqual(target["menu_id"], native["menu_id"])
+                self.assertEqual(target["record_id"], self.draft.id)
+                authority.assert_called_once_with(env)
 
     def test_work_item_actions_do_not_resolve_handoff_roles(self):
         service = PaymentRequestWorkItemService(self.env(user=self.finance))

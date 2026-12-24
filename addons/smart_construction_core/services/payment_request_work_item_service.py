@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from odoo.exceptions import AccessError
-from odoo.addons.smart_core.delivery.runtime_route_authority import build_runtime_route_authority
-from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
+from odoo.addons.smart_core.core.navigation_entry_target import scene_route
+from odoo.addons.smart_core.delivery.runtime_route_authority import (
+    build_runtime_route_authority,
+    iter_published_entries,
+)
 
 from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
     PaymentActionProjection,
@@ -45,6 +48,7 @@ class PaymentRequestWorkItemService:
         self._state_labels = dict(self.PaymentRequest._fields["state"].selection or [])
         self._allowed_actions_cache = {}
         self._record_target_context_cache = None
+        self._record_scene_key_cache = None
 
     def _active_company_id(self):
         raw = self.params.get("company_id") or self.context.get("company_id")
@@ -137,32 +141,52 @@ class PaymentRequestWorkItemService:
         self._record_target_context_cache = dict(context)
         return context
 
+    def _record_scene_key(self, action_context):
+        if self._record_scene_key_cache is not None:
+            return self._record_scene_key_cache
+        action_id = action_context["action_id"]
+        menu_id = action_context["menu_id"]
+        self._record_scene_key_cache = ""
+        if not action_id or not menu_id:
+            return self._record_scene_key_cache
+
+        authority = build_runtime_route_authority(self.env)
+        admitted_entries = [
+            row for row in iter_published_entries(authority)
+            if row.get("allowed") is not False and row.get("allowed_operation") != "none"
+        ]
+        candidates = [
+            row for row in admitted_entries
+            if row.get("model") == self.MODEL
+            and row.get("action_id") == action_id
+            and row.get("menu_id") == menu_id
+            and row.get("allowed_operation") == "read"
+            and not (row.get("context_requirements") or {}).get("required_query")
+            and "form" in (row.get("view_modes") or ())
+            and row.get("scene_key")
+            and row.get("route")
+        ]
+        if len(candidates) == 1:
+            scene_key = candidates[0]["scene_key"]
+            # The detail URL carries only the scene key and record id. It
+            # cannot disambiguate another published use of the same scene.
+            if sum(row.get("scene_key") == scene_key for row in admitted_entries) == 1:
+                self._record_scene_key_cache = scene_key
+        return self._record_scene_key_cache
+
     def _target(self, record):
         action_context = self._record_target_context()
-        action_id = int(action_context.get("action_id") or 0)
-        menu_id = int(action_context.get("menu_id") or 0)
-        query = []
-        if action_id:
-            query.append("action_id=%s" % action_id)
-        if menu_id:
-            query.append("menu_id=%s" % menu_id)
-        route = "/r/%s/%s" % (self.MODEL, record.id)
-        if query:
-            route = "%s?%s" % (route, "&".join(query))
+        scene_key = self._record_scene_key(action_context)
         return {
             "kind": "record",
             "model": self.MODEL,
-            "scene_key": (
-                native_delegate_scene_key(menu_xmlid=self.MENU_XMLID)
-                if action_id and menu_id else ""
-            ),
+            "scene_key": scene_key,
             "record_id": int(record.id),
             "action_ref": self.ACTION_XMLID,
             "action_xmlid": self.ACTION_XMLID,
             "menu_xmlid": self.MENU_XMLID,
-            "action_id": action_id,
-            "menu_id": menu_id,
-            "route": route,
+            **action_context,
+            "route": f"{scene_route(scene_key)}?record_id={record.id}" if scene_key else "",
         }
 
     def _list_target(self):

@@ -426,6 +426,7 @@
     "fix/native-field-09-clean": ".agent/runs/NATIVE-FIELD-09/run.json",
     "fix/native-field-10": ".agent/runs/NATIVE-FIELD-10/run.json",
     "fix/list-filter-domain-composition": ".agent/runs/LIST-FILTER-DOMAIN-COMPOSITION/run.json",
-    "fix/native-access-01": ".agent/runs/NATIVE-ACCESS-01/run.json"
+    "fix/native-access-01": ".agent/runs/NATIVE-ACCESS-01/run.json",
+    "fix/payment-work-01": ".agent/runs/PAYMENT-WORK-01/run.json"
   }
 }

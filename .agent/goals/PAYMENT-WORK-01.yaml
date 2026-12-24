@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: PAYMENT-WORK-01
+  title: Secure payment work-item detail navigation
+  status: active
+  formal_product_layer: P1
+  layer_target: P1 current-principal route projection and P3 detail navigation
+  module: [smart_construction_core, web]
+  standard_vs_user_specific: industry_standard
+  objective: Resolve one published payment form with its native bindings and reject incomplete detail identity.
+  why_here: The work-item producer owns the target and the two existing UI consumers own its navigation.
+  why_not_elsewhere: [Existing publication and native permission engines remain authoritative.]
+  blast_radius:
+    paths: [payment work items, My Work details, home todo cards]
+  acceptance:
+    - Published authorized native form opens for a valid payment record.
+    - Missing or ambiguous routes and invalid record identities cannot open a detail page.
+    - Real installed work-item and narrow-screen J10 verification have explicit receipts.
+  exclusions: [contract expansion, permission engine changes, old CI, merging PR 1274, deployment]
+  rollback: Revert the isolated PR.
+  run: .agent/runs/PAYMENT-WORK-01/run.json

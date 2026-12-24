@@ -3,7 +3,28 @@ import {
   formatProductMyWorkFact,
   partitionProductMyWorkFacts,
   productMyWorkSearchMatches,
+  resolveProductMyWorkDetail,
 } from '../src/app/presentation/productMyWorkPresentation.ts';
+
+const paymentScene = 'entry.smart_construction_core.menu_sc_user_payment_apply';
+const paymentTarget = { scene_key: paymentScene, record_id: 14, route: '/r/payment.request/14', model: 'payment.request' };
+assert.deepEqual(resolveProductMyWorkDetail({ target: paymentTarget }), {
+  recordId: 14,
+  route: `/p/${paymentScene}?record_id=14`,
+});
+assert.equal(resolveProductMyWorkDetail({ scene_key: paymentScene, target: { ...paymentTarget, scene_key: undefined } })?.recordId, 14);
+assert.equal(resolveProductMyWorkDetail({ scene_key: 'entry.other', target: paymentTarget }), null);
+for (const scene_key of ['', ' ', '/p/other', 'entry.site?record_id=14']) {
+  assert.equal(resolveProductMyWorkDetail({ target: { ...paymentTarget, scene_key } }), null);
+}
+for (const record_id of [undefined, null, 0, -1, 1.5, -0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, true, [], '0x42']) {
+  assert.equal(resolveProductMyWorkDetail({
+    target: { ...paymentTarget, record_id: record_id as number },
+  }), null, `invalid record id: ${String(record_id)}`);
+}
+assert.equal(resolveProductMyWorkDetail({
+  target: { ...paymentTarget, record_id: '14' as unknown as number },
+})?.recordId, 14);
 
 const facts = [
   { key: 'project', label: '项目', value: '城市更新项目', field_group: 'business', display_role: 'text' },
