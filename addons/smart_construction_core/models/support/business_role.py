@@ -112,8 +112,7 @@ class BusinessRole(models.Model):
     _order = 'company_id, sequence, name, id'
 
     name = fields.Char('角色名称', required=True)
-    code = fields.Char('角色编码', required=True, index=True, copy=False,
-                       default=lambda self: 'role_' + uuid4().hex)
+    code = fields.Char('角色编码', required=True, index=True, copy=False)
     company_id = fields.Many2one('res.company', string='所属公司', required=True, default=lambda self: self.env.company)
     sequence = fields.Integer(default=10, readonly=True, copy=False)
     source_kind = fields.Selection(
@@ -258,6 +257,13 @@ class BusinessRole(models.Model):
         self._lock()
         for role in self:
             _company(self.env, role.company_id)
+
+    @api.model
+    def default_get(self, fields_list):
+        values = super().default_get(fields_list)
+        if 'code' in fields_list and 'code' not in values:
+            values['code'] = 'role_' + uuid4().hex
+        return values
 
     @api.model_create_multi
     def create(self, vals_list):

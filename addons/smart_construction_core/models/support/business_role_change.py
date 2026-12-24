@@ -35,7 +35,7 @@ class BusinessRoleChange(models.Model):
         ('all', '全部已授权人员及以后新增人员'),
         ('selected', '仅指定人员及以后新增人员'),
         ('future', '仅以后新增人员'),
-    ], string='生效范围', default='all', required=True, copy=False)
+    ], string='生效范围', copy=False)
     state = fields.Selection([('draft', '待预览'), ('preview', '待确认'), ('done', '已完成'), ('failed', '未执行成功'), ('cancelled', '已取消，未生效')], default='draft', required=True, readonly=True, copy=False)
     preview_by = fields.Many2one('res.users', string='预览人', readonly=True, copy=False)
     confirmed_by = fields.Many2one('res.users', string='确认人', readonly=True, copy=False)
@@ -151,6 +151,8 @@ class BusinessRoleChange(models.Model):
 
     def _validate_selection(self):
         for batch in self:
+            if batch.publication_version_id and not batch.publication_scope:
+                raise ValidationError(_('请选择本次业务权限变更的生效范围。'))
             assignments = batch.assignment_ids
             assignments.check_access_rights('read')
             assignments.check_access_rule('read')
@@ -178,6 +180,7 @@ class BusinessRoleChange(models.Model):
                     count=self.role_id.active_user_count)
         super(BusinessRoleChange, self.sudo()).write({
             'publication_version_id': version.id,
+            'publication_scope': 'all',
             'impact_text': summary,
         })
 

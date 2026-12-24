@@ -92,7 +92,7 @@
     }
   },
   "native_reuse": {
-    "candidate_digest": "0bdde5b87ad6e82e2d4a1480ffc69ff150d29dec343f830da654f69fc73a8dfd",
+    "candidate_digest": "59d9158a7a86681cb5ea86b87d3e34eb3d5fe66fa9e83edc244fe139d8dd9061",
     "decision": "reuse native groups, the existing role snapshot and tier validation",
     "upstream": "Odoo res.groups implied_ids, native ACL and company rules; existing tier.validation, source reconciliation and reviewed authorization batches.",
     "gap": "A native default-role template also acted as an immutable privilege source; the role detail could apply migration before displaying a preview. Purchase readers were missing the order and order-line native read ACLs.",
