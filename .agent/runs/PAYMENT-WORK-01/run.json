@@ -10,7 +10,15 @@
     "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
     "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
     "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
-    "frontend/apps/web/scripts/product_my_work_presentation_test.ts"
+    "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+    "addons/smart_construction_core/services/review_work_item_service.py",
+    "frontend/apps/web/src/api/myWork.ts",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
+    "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+    "frontend/apps/web/src/pages/contractForm/relationActionOrigin.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -53,13 +61,18 @@
         "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
         "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "frontend/apps/web/src/api/myWork.ts",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/pages/contractForm/relationActionOrigin.ts"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify principal-scoped payment targets, invalid frontend detail identity and the installed J10 journey.",
+  "next_exact_step": "Verify R1 with current reviewer aggregation, approved scene entry and independently validated work-item action provenance.",
   "id": "PAYMENT-WORK-01",
   "branch": "fix/payment-work-01",
   "status": "active",

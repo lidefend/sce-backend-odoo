@@ -119,6 +119,7 @@ function applyCommonOptions(params: ContractV2Dictionary, options: ContractV2Loa
   if (normalizedRecordId(options.viewId)) params.view_id = normalizedRecordId(options.viewId);
   if (options.previewToken) params.preview_token = options.previewToken;
   if (options.previewRoleKey) params.preview_role_key = options.previewRoleKey;
+  if (options.workItemOrigin) params.work_item_origin = options.workItemOrigin;
   params.delivery_profile = 'full';
   params.client_type = 'web_pc';
   params.accepted_contract_versions = ['2.7.x'];
@@ -331,7 +332,6 @@ export function loadModelContractV2(model: string, options: ContractV2LoadOption
   }, { ...options, renderProfile: renderProfile || undefined });
   const actionId = normalizedRecordId(options.actionId);
   if (actionId) params.action_id = actionId;
-  if (options.workItemOrigin) params.work_item_origin = options.workItemOrigin;
   const cacheable = renderProfile === 'create'
     && !normalizedRecordId(options.recordId)
     && !hasConfigurationPreviewContext(options.previewToken);

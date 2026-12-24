@@ -49,9 +49,9 @@ Generated from repository source files. This report is informational during the 
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2317 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
+| 2312 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2305 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2303 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
-| 2278 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
@@ -352,9 +352,9 @@ Generated from repository source files. This report is informational during the 
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2317 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
+| 2312 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2305 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2303 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
-| 2278 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2234 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |

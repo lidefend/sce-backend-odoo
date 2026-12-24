@@ -1,9 +1,6 @@
 import type { RelationActionOrigin } from '@sc/schema';
 
-export function workItemActionOrigin(query: Record<string, unknown>) {
-  if (query.work_item_id === undefined && query.work_item_source === undefined) return undefined;
-  return { source: String(query.work_item_source || ''), id: Number(query.work_item_id || 0) };
-}
+export { workItemActionOrigin } from '../../app/contracts/v2/pageEntry';
 
 // Transport navigation provenance; the backend must revalidate every field.
 export function relationActionOrigin(query: Record<string, unknown>): RelationActionOrigin | undefined {

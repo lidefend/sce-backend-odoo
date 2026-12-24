@@ -174,7 +174,7 @@ class PaymentRequestWorkItemService:
                 self._record_scene_key_cache = scene_key
         return self._record_scene_key_cache
 
-    def _target(self, record):
+    def detail_target(self, record):
         action_context = self._record_target_context()
         scene_key = self._record_scene_key(action_context)
         return {
@@ -302,7 +302,7 @@ class PaymentRequestWorkItemService:
             },
             "actions": list(actions or []),
             "completed_event": dict(completed_event or {}),
-            "target": self._target(record),
+            "target": self.detail_target(record),
             "source_authority": "payment.request + native action projection",
         }
 

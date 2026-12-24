@@ -26,7 +26,13 @@ export function resolveProductMyWorkDetail(item: Pick<ProductMyWorkItem, 'scene_
     ? Number(rawId)
     : rawId;
   if (typeof recordId !== 'number' || !Number.isSafeInteger(recordId) || recordId <= 0) return null;
-  return { recordId, route: buildPagePath(sceneKey, { record_id: recordId }) };
+  const origin = item.target.work_item_origin;
+  if (origin && (origin.source !== 'tier.review' || !Number.isSafeInteger(origin.id) || origin.id <= 0)) return null;
+  const query = {
+    record_id: recordId,
+    ...(origin ? { work_item_source: origin.source, work_item_id: origin.id } : {}),
+  };
+  return { recordId, route: buildPagePath(sceneKey, query) };
 }
 
 function normalizedDigits(value: unknown) {

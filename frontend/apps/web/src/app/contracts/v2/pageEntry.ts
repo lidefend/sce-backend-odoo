@@ -127,6 +127,11 @@ export function pageContractQueryHasLegacyIdentity(query: Record<string, unknown
     || (normalizeScenePageViewType(query.view_mode) !== '' && hasRecordPageRequest(query));
 }
 
+export function workItemActionOrigin(query: Record<string, unknown>) {
+  if (query.work_item_id === undefined && query.work_item_source === undefined) return undefined;
+  return { source: String(query.work_item_source || ''), id: Number(query.work_item_id || 0) };
+}
+
 export function hasRecordPageRequest(query: Record<string, unknown>): boolean {
   return Boolean(text(query.record_id))
     || ['create', 'edit', 'readonly'].includes(text(query.render_profile));

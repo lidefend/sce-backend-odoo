@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { workItemActionOrigin } from '../src/app/contracts/v2/pageEntry';
 import {
   formatProductMyWorkFact,
   partitionProductMyWorkFacts,
@@ -25,6 +26,19 @@ for (const record_id of [undefined, null, 0, -1, 1.5, -0.5, NaN, Infinity, Numbe
 assert.equal(resolveProductMyWorkDetail({
   target: { ...paymentTarget, record_id: '14' as unknown as number },
 })?.recordId, 14);
+
+const approvalTarget = { ...paymentTarget, work_item_origin: { source: 'tier.review', id: 17 } };
+assert.deepEqual(resolveProductMyWorkDetail({ target: approvalTarget }), {
+  recordId: 14,
+  route: `/p/${paymentScene}?record_id=14&work_item_source=tier.review&work_item_id=17`,
+});
+const approvalRoute = resolveProductMyWorkDetail({ target: approvalTarget })!.route;
+const approvalQuery = Object.fromEntries(new URL(approvalRoute, 'https://fixture.invalid').searchParams);
+assert.deepEqual(workItemActionOrigin(approvalQuery), approvalTarget.work_item_origin);
+assert.equal(resolveProductMyWorkDetail({ target: { ...approvalTarget, scene_key: '' } }), null);
+assert.equal(resolveProductMyWorkDetail({
+  target: { ...approvalTarget, work_item_origin: { source: 'tier.review', id: 0 } },
+}), null);
 
 const facts = [
   { key: 'project', label: '项目', value: '城市更新项目', field_group: 'business', display_role: 'text' },

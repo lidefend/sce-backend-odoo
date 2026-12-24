@@ -5,12 +5,16 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 from odoo.tests.common import tagged
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+from odoo.addons.smart_core.delivery.runtime_route_authority import index_published_scene_targets
+from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from .business_case import BusinessTransactionCase
 
 from odoo.addons.smart_construction_core.services.payment_request_work_item_service import (
     PaymentRequestWorkItemService,
 )
 from odoo.addons.smart_construction_core.handlers.my_work_summary import MyWorkSummaryHandler
+from odoo.addons.smart_construction_core.services.review_work_item_service import CurrentWorkItemService
 
 
 class _ReadyPaymentRecord:
@@ -276,7 +280,7 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
                 authority_path, return_value={"primary_actions": rows},
             ) as authority:
                 service = PaymentRequestWorkItemService(env)
-                target = service._target(self.draft)
+                target = service.detail_target(self.draft)
                 self.assertEqual(target["scene_key"], expected)
                 expected_route = f"/s/{expected}?record_id={self.draft.id}" if expected else ""
                 self.assertEqual(target["route"], expected_route)
@@ -284,6 +288,84 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
                 self.assertEqual(target["menu_id"], native["menu_id"])
                 self.assertEqual(target["record_id"], self.draft.id)
                 authority.assert_called_once_with(env)
+
+    def test_current_work_keeps_published_payment_detail_and_independent_review_origin(self):
+        service = PaymentRequestWorkItemService(self.env(user=self.finance))
+        scene = "entry.smart_construction_core.menu_sc_user_payment_apply"
+        published = {
+            **service._record_target_context(),
+            "model": service.MODEL, "scene_key": scene, "view_modes": ["tree", "form"],
+            "allowed_operation": "read", "route": f"/s/{scene}",
+        }
+        policy_type = type(self.env["sc.product.policy"])
+
+        def published_snapshot(rows):
+            authority = {"primary_actions": rows, "principal_scope": {"company_id": self.company.id}}
+            return patch.object(policy_type, "_published_route_snapshot",
+                                return_value=(authority, index_published_scene_targets(authority)))
+
+        def todo_item(env, record):
+            workspace = CurrentWorkItemService(env).build()
+            section = next(section for section in workspace["sections"] if section["key"] == "todo")
+            items = [item for item in section["items"] if item["key"] == f"payment.request:{record.id}"]
+            self.assertEqual(len(items), 1)
+            return items[0]
+
+        with published_snapshot([published]):
+            ordinary = todo_item(self.env(user=self.finance), self.draft)["target"]
+            self.assertEqual(ordinary["scene_key"], scene)
+            self.assertEqual(ordinary["route"], f"/s/{scene}?record_id={self.draft.id}")
+            self.assertNotIn("work_item_origin", ordinary)
+
+        reviewer_env = self.env(user=self.executive)
+        review = self.submitted.review_ids.filtered(
+            lambda row: self.executive in row.reviewer_ids and row.status in ("waiting", "pending")
+        )
+        self.assertEqual(len(review), 1)
+        origin = {"source": "tier.review", "id": review.id}
+        with published_snapshot([published]):
+            overlaid = todo_item(reviewer_env, self.submitted)
+            self.assertEqual(overlaid["target"]["scene_key"], scene)
+            self.assertEqual(
+                overlaid["target"]["route"],
+                f"/s/{scene}?record_id={self.submitted.id}&work_item_source=tier.review&work_item_id={review.id}",
+            )
+            self.assertEqual(overlaid["target"]["work_item_origin"], origin)
+            self.assertTrue(overlaid["actions"], "the payment card must carry its existing approval actions")
+            for action in overlaid["actions"]:
+                self.assertEqual(action["params"]["meta"], {"work_item_origin": origin})
+
+            with patch.object(PaymentRequestWorkItemService, "_allowed_actions", return_value=[]):
+                independent = todo_item(reviewer_env, self.submitted)
+                self.assertFalse(independent["actions"])
+                self.assertEqual(independent["target"], overlaid["target"])
+
+            request = {
+                "source_type": "scene_contract", "scene_key": scene, "record_id": self.submitted.id,
+                "view_type": "form", "render_profile": "readonly", "work_item_origin": origin,
+                "delivery_profile": "full", "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            }
+            handler = UiContractV2Handler(reviewer_env, su_env=reviewer_env["ir.model"].sudo().env)
+            result = handler.handle(request)
+            self.assertTrue(result.ok, result.to_legacy_dict())
+            self.assertEqual(result.data["dataContract"]["mainData"]["id"], self.submitted.id)
+            self.assertTrue(any(
+                row.get("sourceChannel") == "assigned_work_item_action"
+                for row in result.data["actionContract"]["actionRuleList"]
+            ))
+
+        with published_snapshot([{**published, "allowed": False}]):
+            for ordinary_actions in (True, False):
+                with self.subTest(ordinary_actions=ordinary_actions):
+                    if ordinary_actions:
+                        denied = todo_item(reviewer_env, self.submitted)
+                    else:
+                        with patch.object(PaymentRequestWorkItemService, "_allowed_actions", return_value=[]):
+                            denied = todo_item(reviewer_env, self.submitted)
+                    self.assertEqual(denied["target"]["work_item_origin"], origin)
+                    self.assertEqual(denied["target"]["scene_key"], "")
+                    self.assertEqual(denied["target"]["route"], "")
 
     def test_work_item_actions_do_not_resolve_handoff_roles(self):
         service = PaymentRequestWorkItemService(self.env(user=self.finance))

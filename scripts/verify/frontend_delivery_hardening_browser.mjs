@@ -1068,6 +1068,34 @@ async function verifyPaymentRouteRecovery(page, runtime, errorRecovery) {
   errorRecovery.expected_injected_browser_errors = { console: runtime.console.length, http: runtime.http.length };
 }
 
+async function verifyAssignedPaymentDetail(page) {
+  const target = TARGETS.payment_approval;
+  check(target?.review_id > 0 && target.reviewer_login, 'missing assigned payment-review fixture');
+  await login(page, target.reviewer_login);
+  await page.getByRole('button', { name: '我的工作', exact: true }).click();
+  const card = page.locator('.work-section[data-section-key="todo"] .work-card'
+    + `[data-work-item-key="${target.model}:${target.record_id}"]`);
+  await card.waitFor({ state: 'visible', timeout: 45000 });
+  check(await card.count() === 1, 'assigned payment appears more than once in My Work');
+
+  const [response] = await Promise.all([
+    waitForRecordContractResponse(page, target),
+    card.getByRole('button', { name: '打开详情', exact: true }).click(),
+  ]);
+  check(response.ok(), `assigned payment form returned HTTP ${response.status()}`);
+  const request = JSON.parse(response.request().postData() || '{}');
+  const origin = request.params?.work_item_origin;
+  check(origin?.source === 'tier.review' && origin?.id === target.review_id,
+    'assigned detail dropped the independent approval origin');
+  await page.locator(readyRecordSelector(target)).waitFor({ state: 'visible', timeout: 45000 });
+  const url = new URL(page.url());
+  check(url.pathname === new URL(recordRoute(target), BASE_URL).pathname
+    && url.searchParams.get('record_id') === String(target.record_id), 'assigned approval opened the wrong payment');
+  const approve = page.getByRole('button', { name: /^(审批|审批通过)$/ });
+  await approve.waitFor({ state: 'visible', timeout: 15000 });
+  check(await approve.count() === 1, 'assigned payment must expose one allowed approval action');
+}
+
 async function verifyNarrowWorkKeyboard(page, journeyIdentity) {
   // J10: narrow-screen keyboard path and native dialog focus containment/restore.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1265,13 +1293,19 @@ async function main() {
       } finally {
         await keyboardPage.close();
       }
+      const approvalContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
+      try {
+        await verifyAssignedPaymentDetail(await approvalContext.newPage());
+      } finally {
+        await approvalContext.close();
+      }
       fs.writeFileSync(
         path.join(OUT, 'payment-request-diagnostic.json'),
         `${JSON.stringify({
           schema_version: 'frontend-payment-request-diagnostic/v1',
           git_sha: process.env.GIT_SHA || '',
           result: 'PASS',
-          journeys: { J10: 'PASS' },
+          journeys: { J10: 'PASS', payment_approval_detail: 'PASS' },
           route: recordRoute(TARGETS.payment_request),
           action_id: TARGETS.payment_request.action_id,
           menu_id: TARGETS.payment_request.menu_id,
