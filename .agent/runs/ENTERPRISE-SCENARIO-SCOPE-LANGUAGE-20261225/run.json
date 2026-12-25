@@ -112,7 +112,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run complete ci.local.iteration on synced candidate 97cc9e4f0d2cdc1d3202a991f9eae48148418e95, then bind exact-candidate browser, product-fact ORM and remote CI evidence.",
+  "next_exact_step": "Commit the final governance record, then rerun exact-head rendering, product-fact ORM, complete ci.local.iteration and isolated browser acceptance before publishing to PR #1367 and waiting for the four required remote checks.",
   "id": "ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225",
   "branch": "fix/enterprise-scenario-scope-language-20261225",
   "status": "verification_pending",

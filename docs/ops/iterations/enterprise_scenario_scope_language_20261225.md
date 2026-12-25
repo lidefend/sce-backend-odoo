@@ -135,3 +135,33 @@ HEAD `17b5b8cbc8e46d7e8295611c8de3d5185d5eb955` 与 clean 前端构建摘要
   `verify.system_init.contract.schema.guard`、
   `verify.test.coverage.registry`；原始日志为
   `.runtime/agent-runs/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225/r1-post-failure-gates.log`。
+
+## 主线同步与 R1-01/R1-02 最终收口
+
+- #1368 已合入主线 `3add18c391e370181339f699b0016e4d918abe9d`。本分支通过受管
+  `workspace.branch.merge-main` 保留已发布历史，形成普通双亲同步提交
+  `97cc9e4f0d2cdc1d3202a991f9eae48148418e95`，没有 rebase、强推或修改远端主线。
+- 同步冲突严格收敛为三份源码及其生成清单：
+  `EnterpriseSidebarCatalog.vue` 保留 #1367 的后端授权 `navigation` 消费，并采用
+  #1368 的 `menu-search-nodes` / `has-navigation` 短横线规范；
+  `generate_frontend_rendering_detail_inventory.py` 与对应测试同步使用短横线绑定，
+  保留两项 camelCase 严格拒绝反例；三个受影响渲染清单由既有生成器重建。
+- 导航刷新瞬态回执已绑定生产方上下文 epoch、会话令牌、公司身份和操作 actor。
+  公司身份未确定、令牌变化、公司变化、epoch 失效或目录返回的 actor 不一致时不恢复
+  历史回执；目录返回后再次核对公司和目录归属。场景/菜单回执与中心回执统一处理。
+- 生命周期反例覆盖：公司未知时的场景、菜单和中心回执；场景和中心在 epoch 变化后的
+  旧回执；目录 actor 与操作 actor 不一致。原“同账号同公司保留、切公司和换令牌清除”
+  正例继续通过。
+
+同步后实现候选 `342c0c25282c33f2df513a972b1aa9815c66997e` 的本地结果：
+
+| 检查入口 | 结果 | 原始证据 |
+|---|---|---|
+| `make ci.local.iteration` | PASS / 31 个目标 | `.runtime/agent-runs/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225/final-ci-local-iteration-342c0c2-exact.log` |
+| `make verify.frontend.rendering_detail_state.unit` | PASS / 82 项，渲染缺口 0 | 同上 |
+| `make verify.product.fact_closure.orm` | VERIFIED / 1 项 | `.runtime/test-baseline/1798180376779781931/receipt.json` |
+| `make verify.frontend.workspace_scenario_lifecycle.unit` | PASS / 14 个场景组件用例 | 同上 |
+
+上轮记录中绑定 `17b5b8cbc` 的 54 项浏览器证据与当前候选存在产品代码差异，已明确失效，
+不作为本候选通过证明。最终提交后的精确 HEAD 必须重新绑定源码修订和 clean 前端构建
+摘要，完成有权/无权账号的隔离浏览器对照；四项远端必需 CI 也只接受该精确 HEAD。
