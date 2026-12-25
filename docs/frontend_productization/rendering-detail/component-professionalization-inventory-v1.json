@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "edbfce274b66ce88eda7229eb903057607e8410026ff139bbcf55fafdeb3da56",
-  "generatorDigest": "4a86e45d775cd67391eafb9b921d49137126e5f2cacbb96a1783a5840acd8746",
-  "ownershipDigest": "ea4740611991272c12d99accfdbaf7a194e6beec0827f3823c968ba235c411d2",
-  "inputDigest": "dc8a37d8732a46847e503c0a8b23215f3ce5991c34367f37a65690a9720990aa",
+  "sourceIdentity": "07e9436bcc61f35196c471511c834715b0a674f81863f9b5821c0182b10c014d",
+  "generatorDigest": "ebc1a78e337426e16e0b85561dcfdaaf35a114d4ab3cc51cdeedce3c610165fa",
+  "ownershipDigest": "de86168b6b8a8c5a247913449b1f6766f9a45512bef8d3f1d6075fa77cf86ea9",
+  "inputDigest": "1fdb6f480c9e053ad732e1764b443b4a964107f39afa7ded3eead859ad629752",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -24,18 +24,14 @@
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
-    "gap": 3,
-    "governed_composite": 128,
+    "gap": 0,
+    "governed_composite": 131,
     "governed_primitive": 49,
     "p3_out_of_scope": 19,
-    "unassignedGapSourceCount": 3
+    "unassignedGapSourceCount": 0
   },
   "nextBatch": null,
-  "unassignedGapSources": [
-    "frontend/apps/web/src/components/professional-fields/NativeRelationBarcodeScan.vue",
-    "frontend/apps/web/src/components/template/NativeColorPicker.vue",
-    "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue"
-  ],
+  "unassignedGapSources": [],
   "surfaces": [
     {
       "source": "frontend/apps/web/src/App.vue",
@@ -1491,15 +1487,9 @@
       "formalProductLayer": "P0",
       "status": "governed_composite",
       "reason": "formal ownership and parsed SFC component bindings are present",
-      "stateTypes": [
-        "loading",
-        "error",
-        "disabled"
-      ],
+      "stateTypes": [],
       "rawControls": {},
-      "governedStatePrimitives": [
-        "ScInlineState"
-      ],
+      "governedStatePrimitives": [],
       "targetBatch": "p0-navigation-hierarchy-composite-completion-v1"
     },
     {
@@ -1586,8 +1576,8 @@
     {
       "source": "frontend/apps/web/src/components/professional-fields/NativeRelationBarcodeScan.vue",
       "formalProductLayer": "P0",
-      "status": "gap",
-      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
         "error",
         "disabled"
@@ -1596,7 +1586,7 @@
       "governedStatePrimitives": [
         "ScInlineState"
       ],
-      "targetBatch": null
+      "targetBatch": "p0-form-relation-workflow-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/components/professional-fields/PaymentSettlementDetailCollectionControl.vue",
@@ -1780,14 +1770,14 @@
     {
       "source": "frontend/apps/web/src/components/template/NativeColorPicker.vue",
       "formalProductLayer": "P0",
-      "status": "gap",
-      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
         "disabled"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
-      "targetBatch": null
+      "targetBatch": "p0-form-relation-workflow-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
@@ -2219,8 +2209,8 @@
     {
       "source": "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue",
       "formalProductLayer": "P0",
-      "status": "gap",
-      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
         "loading",
         "empty",
@@ -2231,7 +2221,7 @@
       "governedStatePrimitives": [
         "ScInlineState"
       ],
-      "targetBatch": null
+      "targetBatch": "p0-form-relation-workflow-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/pages/contractForm/LowCodeFieldCreateDialog.vue",

@@ -186,15 +186,7 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/MenuTree.vue": {"tdesignmenu": {"attrs": {"data-semantic-component": "MenuTree", "data-semantic-driver": "tdesign-menu", ":data-state": "nodes.length ? 'ready' : 'empty'"}}},
         "frontend/apps/web/src/components/product-shell/CanonicalNavigationMenuNode.vue": {"tdesignmenuitem": {"attrs": {"data-navigation-node": "canonical"}}, "tdesignsubmenu": {"attrs": {"data-navigation-node": "canonical"}}},
         "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue": {
-            "scinlinestate": {"attribute_groups": [
-                {"v-if": "canRead && catalog.state.value === 'loading'", "state": "loading"},
-                {"v-else-if": "catalogUnavailable", "state": "error"},
-            ]},
-            "scbutton": {"slotted_action": {
-                "button": {"@click": "catalog.refresh"},
-                "state": {"v-else-if": "catalogUnavailable", "state": "error"},
-            }},
-            "slot": {"attrs": {":menu-search-nodes": "menuSearchNodes", ":has-navigation": "nodes.length > 0"}},
+            "slot": {"attrs": {":menu-search-nodes": "menuSearchNodes", ":has-navigation": "navigation.length > 0"}},
         },
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue": {"section": {"attrs": {"data-semantic-component": "HierarchicalWorksheet", ":data-load-state": "backgroundLoading ? 'loading' : 'ready'", ":aria-busy": "loading || undefined"}}},
         "frontend/apps/web/src/components/action/HierarchyBrowser.vue": {"section": {"attrs": {"data-semantic-component": "HierarchyBrowser", ":aria-busy": "loading || undefined"}}},
@@ -222,7 +214,13 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue": {"div": {"attrs": {"data-semantic-component": "ProfessionalManyToManySelect"}}},
         "frontend/apps/web/src/components/template/FormSection.vue": {"sccard": {"attrs": {"data-semantic-component": "FormSection"}}},
         "frontend/apps/web/src/components/template/NativeActionOverflowMenu.vue": {"div": {"attrs": {"data-semantic-component": "NativeActionOverflowMenu"}}},
+        "frontend/apps/web/src/components/template/NativeColorPicker.vue": {"scbutton": {"minimum": 1}},
         "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue": {"div": {"attrs": {"data-semantic-component": "NativeFormTreeRenderer"}}},
+        "frontend/apps/web/src/components/professional-fields/NativeRelationBarcodeScan.vue": {
+            "scbutton": {"minimum": 1},
+            "scdialog": {"minimum": 1},
+            "scinlinestate": {"states": {"error"}, "minimum": 1},
+        },
         "frontend/apps/web/src/components/template/NativeSmartAction.vue": {"scbutton": {"minimum": 1}},
         "frontend/apps/web/src/components/template/One2ManyCellEditor.vue": {"div": {"attrs": {"data-semantic-component": "One2ManyCellEditor"}}},
         "frontend/apps/web/src/pages/ContractFormPage.vue": {"layoutshell": {"attrs": {"data-semantic-component": "ContractFormPage", ":data-state": "status"}}},
@@ -234,6 +232,11 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue": {"section": {"attrs": {"data-semantic-component": "ContractFormNativeCanvas", ":data-state": "mode"}}},
         "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue": {"pageheadertemplate": {"attrs": {"data-semantic-component": "ContractFormProductHeader"}}},
         "frontend/apps/web/src/pages/contractForm/FormSectionNavigation.vue": {"nav": {"attrs": {"data-semantic-component": "FormSectionNavigation"}}, "scbutton": {"attrs": {"appearance": "section-tab"}, "minimum": 1}},
+        "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue": {
+            "scdialog": {"minimum": 1},
+            "scinlinestate": {"states": {"error"}, "minimum": 1},
+            "scbutton": {"minimum": 1},
+        },
         "frontend/apps/web/src/pages/contractForm/ContractModeSupportPanel.vue": {"scbutton": {"import": "ScButton", "minimum": 2}},
         "frontend/apps/web/src/pages/contractForm/ContractPromptActionForm.vue": {"form": {"attrs": {"data-semantic-component": "ContractPromptActionForm"}}},
         "frontend/apps/web/src/pages/contractForm/ProfessionalAttachmentManager.vue": {"section": {"attrs": {"data-semantic-component": "ProfessionalAttachmentManager"}}},

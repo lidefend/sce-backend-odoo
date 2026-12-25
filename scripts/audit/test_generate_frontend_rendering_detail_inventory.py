@@ -59,7 +59,7 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
     def test_form_relation_workflow_sources_have_machine_proven_completion(self) -> None:
         batch = "p0-form-relation-workflow-completion-v1"
         sources = INVENTORY.BATCH_BINDINGS[batch]
-        self.assertEqual(len(sources), 26)
+        self.assertEqual(len(sources), 29)
         for source in sources:
             self.assertEqual(self.by_source[source]["status"], "governed_composite")
             self.assertEqual(self.by_source[source]["targetBatch"], batch)
@@ -102,9 +102,8 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
             ('pages/ContractPageRoute.vue', ':contract-defect="routeError.contractDefect"', ':contract-defect="undefined"'),
             ('pages/AnalysisPage.vue', ':label="error || labels.chartUnavailable"', ':label="null"'),
             ('pages/AnalysisPivotControls.vue', '@submit.prevent="apply"', '@submit.prevent="noop"'),
-            ('components/product-shell/EnterpriseSidebarCatalog.vue', '@click="catalog.refresh"', '@click="noop"'),
             ('components/product-shell/EnterpriseSidebarCatalog.vue', ':menu-search-nodes="menuSearchNodes"', ':menusearchnodes="menuSearchNodes"'),
-            ('components/product-shell/EnterpriseSidebarCatalog.vue', ':has-navigation="nodes.length > 0"', ':hasnavigation="nodes.length > 0"'),
+            ('components/product-shell/EnterpriseSidebarCatalog.vue', ':has-navigation="navigation.length > 0"', ':hasnavigation="navigation.length > 0"'),
             ('components/scene/EnterpriseReadinessPanel.vue', 'variant="primary" @click="loadCatalog"', 'variant="primary" @click="noop"'),
         ]
         for suffix, before, after in cases:
@@ -131,7 +130,6 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
 
     def test_retry_buttons_require_the_error_state_actions_slot(self) -> None:
         for source in (
-            "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
             "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue",
         ):
             text = (ROOT / source).read_text(encoding="utf-8")

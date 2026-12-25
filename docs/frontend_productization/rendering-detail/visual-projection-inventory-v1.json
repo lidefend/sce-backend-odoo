@@ -1817,16 +1817,13 @@
     },
     {
       "category": "shell",
-      "digest": "51ee8732859a77fa156125fe2a1bb609b417e3a7f434a2ac820d90063eda617a",
+      "digest": "fbd14d68dd3f3ddd5d40813ea263189cbc6ea47d27fff64e812be358e0414040",
       "nativeStyleSelectors": [],
       "path": "components/product-shell/EnterpriseSidebarCatalog.vue",
       "referenceNativeStyleSelectors": [],
       "referencePresent": false,
       "referenceScComponents": [],
-      "scComponents": [
-        "ScButton",
-        "ScInlineState"
-      ]
+      "scComponents": []
     },
     {
       "category": "shell",
@@ -2127,7 +2124,7 @@
     },
     {
       "category": "other",
-      "digest": "5a42c29fbe49777d91fbb66ab60fefff56d11dac45b72868165208189cd340ec",
+      "digest": "c64a9fc8c361e01046bdb93658085ea25b2036c4ebd948d10c1bf61c53728bde",
       "nativeStyleSelectors": [],
       "path": "components/scene/ScenarioActivationPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -2315,7 +2312,7 @@
     },
     {
       "category": "shell",
-      "digest": "0e02f1587f24344d56043116d03567c1530393ea14b43318748eee6a8526bd18",
+      "digest": "9470cd88d8c70385a1d2072b5593500380ccc54c061fbe33d4c79c5c6e9cdfc7",
       "nativeStyleSelectors": [],
       "path": "layouts/AppShell.vue",
       "referenceNativeStyleSelectors": [],
@@ -3520,7 +3517,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "09004181c9b60c2400b21430d95059649af86dce0f2f40a1e0722c1b46184ae5",
+  "currentInputDigest": "bf5d6a3c978b800c34b08c4b11a1565cd0cc4d985c4bb50e76c7be43360f8aec",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

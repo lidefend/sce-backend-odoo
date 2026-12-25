@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "3add18c391e370181339f699b0016e4d918abe9d",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225.yaml",
+    ".agent/runs/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225/run.json",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/ops/iterations/enterprise_scenario_scope_language_20261225.md",
+    "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+    "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
+    "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "frontend/apps/web/src/layouts/AppShell.vue",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/verify/frontend_decision_authority.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing governed local test, generation and disposable local.clean browser entrypoints; no persistent practice-tenant, customer or production database writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the affected P1 catalog copy and authorization-language projection, shared sidebar consumption, focused regressions and generated evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact independent product PR head against current GitHub main before integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a bounded product-expression and navigation-consumption correction; scheduled release qualification remains a separate post-integration gate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend scenario catalog supplies the enterprise status and formal center-label copy consumed by the configuration page; the authorized navigation path remains unchanged."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "scenario_catalog": {
+      "kind": "offline",
+      "target": "verify.navigation.publication_consumers.unit",
+      "inputs": [
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ]
+    },
+    "product_shell": {
+      "kind": "offline",
+      "target": "verify.frontend.navigation_shell.unit",
+      "inputs": [
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+        "frontend/apps/web/scripts/canonical_navigation_model_test.ts"
+      ]
+    },
+    "workspace_scenario_lifecycle": {
+      "kind": "offline",
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
+        "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts"
+      ]
+    },
+    "generated_evidence": {
+      "kind": "offline",
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "scripts/verify/frontend_decision_authority.py"
+      ]
+    },
+    "product_fact_closure": {
+      "kind": "offline",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit R3-01, build the exact clean frontend, run the affected lifecycle/component/browser checks, publish to PR #1367 and wait for the four exact-head required checks without merging.",
+  "id": "ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225",
+  "branch": "fix/enterprise-scenario-scope-language-20261225",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225.yaml",
+  "record": "docs/ops/iterations/enterprise_scenario_scope_language_20261225.md"
+}

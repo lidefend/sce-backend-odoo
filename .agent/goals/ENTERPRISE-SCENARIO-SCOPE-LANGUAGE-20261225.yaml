@@ -1,0 +1,45 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225
+  title: Separate enterprise scenario enablement from personal menu authorization
+  status: active
+  kind: governed_delivery
+  baseline_sha: b760412a3c81ada7199731b3f96b01fd8978610d
+  formal_product_layer: P1 construction industry standard product
+  layer_target: enterprise scenario configuration projection and authorized product navigation
+  module: smart_construction_scene + shared product shell consumption
+  standard_vs_user_specific: standard construction product
+  why_here: >-
+    The scenario catalog owns the enterprise enablement fact and formal center
+    labels. The shared product shell consumes the already-authorized canonical
+    navigation and must not reconstruct or supplement access from that catalog.
+  why_not_elsewhere: >-
+    Product administration permissions, business roles and data rules remain
+    owned by their existing Odoo declarations. The frontend must not infer
+    authorization from enterprise enablement, and no second status, permission
+    or route mechanism may be introduced.
+  blast_radius:
+    behavior:
+      - enterprise scenario configuration status and count wording
+      - cross-center owner display labels
+      - authorized business sidebar contents
+      - scenario catalog and navigation regression fixtures
+    exclusions:
+      - Odoo ACLs, role definitions, field access and record rules
+      - business scenario enablement semantics and stored choices
+      - release orchestration PR #1366
+      - tenant data, snapshot refresh and deployment
+  objective: >-
+    State clearly that configuration controls what the enterprise enables,
+    display formal Chinese center names, and keep the business sidebar limited
+    to menus already authorized by canonical navigation.
+  acceptance:
+    - Configuration labels use enterprise enablement wording and never imply personal access.
+    - Menu and center counts use 已启用 wording consistent with the backend fact.
+    - Cross-center owner text resolves the published Chinese center name and never falls back to a technical center key.
+    - The business sidebar consumes authorized canonical navigation without adding enterprise-only disabled placeholders or requesting the scenario catalog.
+    - ACL, business-role and data-authority behavior remains unchanged.
+    - Focused backend and frontend regressions, generated-evidence guards, exact product-fact ORM and required PR CI pass.
+  rollback: >-
+    Revert this branch. No schema, stored enablement choice, authorization
+    declaration, or product fact data is changed.

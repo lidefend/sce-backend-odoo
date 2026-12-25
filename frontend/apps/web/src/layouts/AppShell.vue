@@ -170,7 +170,6 @@
         <EnterpriseSidebarCatalog
           v-else
           v-slot="{ menuSearchNodes, hasNavigation }"
-          :can-read="canOpenEnterpriseInitialization"
           :navigation="navigationNodes"
           :search="query"
         >
@@ -403,7 +402,6 @@ import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import EnterpriseSidebarCatalog from '../components/product-shell/EnterpriseSidebarCatalog.vue';
 import ProductSideNavigation from '../components/product-shell/ProductSideNavigation.vue';
-import { findAuthorizedActionByXmlid } from '../app/routeAuthority';
 import { createNavigationSelectionSnapshot } from '../app/navigationSelectionCore';
 import ProductAppShell from '../components/product-shell/ProductAppShell.vue';
 import ProductMobileNavigationDrawer from '../components/product-shell/ProductMobileNavigationDrawer.vue';
@@ -634,9 +632,6 @@ const roleLandingPath = computed(() => session.resolveLandingPath('/'));
 const initMeta = computed(() => asDict(session.initMeta));
 const isTenantConfigAdmin = computed(() => session.user?.is_tenant_config_admin === true);
 const isPlatformAdmin = computed(() => session.user?.is_platform_admin === true);
-const canOpenEnterpriseInitialization = computed(() => Boolean(findAuthorizedActionByXmlid(
-  session.routeAuthority, 'smart_construction_core.action_sc_enterprise_initialization', selectedCompanyId.value,
-)));
 const visiblePublishedApps = computed(() => (isTenantConfigAdmin.value ? appCatalog.value : []));
 const showPublishedApps = computed(() => isTenantConfigAdmin.value && (visiblePublishedApps.value.length > 0 || appCatalogLoading.value));
 const activeAppId = computed(() => {

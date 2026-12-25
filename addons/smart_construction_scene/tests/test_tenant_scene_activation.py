@@ -408,7 +408,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             result["catalog_presentation"]["summary"],
             f"已发布产品页面 {len(self.expected)} 项"
             f" · 可选业务中心 {len(result['business_centers'])} 个"
-            f" · 已生效业务场景 {cardinality['effective_business_scenario_count']}"
+            f" · 企业已启用业务场景 {cardinality['effective_business_scenario_count']}"
             f"/{len(result['business_scenarios'])} 个"
             " · 页面均已纳入办理场景",
         )
@@ -445,6 +445,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             "construction.center.product_configuration",
             {center["key"] for center in centers},
         )
+
         self.assertEqual(
             centers[0]["scene_keys"],
             ["workspace.home", "work.my_queue", "reporting.project_portfolio"],
@@ -548,6 +549,37 @@ class TestActualPublicationConsumers(unittest.TestCase):
             [3, 3],
         )
         self.assertIn("2 个业务中心", labor["cross_center_label"])
+
+    def test_catalog_center_labels_never_fall_back_to_technical_keys(self):
+        handlers, _env = self._handlers_and_env()
+        center_key = "construction.center.reporting"
+        rows = handlers._business_center_catalog(
+            {
+                "centers": [{
+                    "key": center_key,
+                    "name": center_key,
+                    "sequence": 9,
+                }],
+            },
+            [{
+                "scene_key": "reporting.project_portfolio",
+                "scenario_sequence": 10,
+                "product_released": True,
+                "enable_allowed": True,
+                "effective_enabled": False,
+                "placements": [{
+                    "center_key": center_key,
+                    "center_label": center_key,
+                    "center_sequence": 9,
+                    "released_menu_count": 1,
+                    "effective_enabled": False,
+                }],
+            }],
+            {},
+        )
+
+        self.assertEqual(rows[0]["name"], "未命名业务中心")
+        self.assertNotIn(center_key, rows[0]["name"])
 
     def test_formal_workbench_direct_entries_keep_catalog_and_company_state(self):
         params = {}
@@ -795,8 +827,8 @@ class TestActualPublicationConsumers(unittest.TestCase):
         )
         self.assertEqual(
             project["status_label"],
-            f"本中心 {project['effective_menu_count']}/"
-            f"{project['released_menu_count']} 个菜单生效",
+            f"本中心已启用 {project['effective_menu_count']}/"
+            f"{project['released_menu_count']} 个菜单",
         )
 
     def test_all_disabled_menus_are_not_counted_as_effective_anywhere(self):
@@ -1105,7 +1137,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertTrue(row["configured_enabled"])
             self.assertTrue(row["effective_enabled"])
             self.assertTrue(row["product_released"])
-            self.assertEqual(row["status_label"], "企业已启用")
+            self.assertEqual(row["status_label"], "本企业已启用")
             self.assertEqual(row["actions"], [
                 {"key": "disable", "label": "停用", "enabled": False},
             ])
@@ -1726,6 +1758,10 @@ class TestActualPublicationConsumers(unittest.TestCase):
         self.assertEqual(
             result["data"]["target_scope"]["target_role_scope"]["mode"],
             "not_role_scoped",
+        )
+        self.assertEqual(
+            result["data"]["target_scope"]["target_role_scope"]["meaning"],
+            "本页只决定当前企业启用哪些业务；用户能否办理由企业角色授权决定，可操作哪些数据由数据权限决定。",
         )
         self.assertTrue(result["data"]["readback"]["enabled"])
         self.assertFalse(result["data"]["readback"]["access_granted"])
@@ -2816,6 +2852,57 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             and menu["status_label"] == "所属业务中心已停用"
             for menu in row["placements"][0]["menus"]
         ))
+
+    def test_cross_center_copy_omits_original_center_metadata_and_technical_keys(self):
+        owner_center_key = "construction.center.reporting"
+        handling_center_key = "workspace.home.workbench"
+        surface = {
+            "runtime_scope": "published_release",
+            "centers": [
+                {
+                    "key": owner_center_key,
+                    "name": owner_center_key,
+                    "sequence": 9,
+                },
+                {
+                    "key": handling_center_key,
+                    "name": "工作台",
+                    "sequence": 1,
+                },
+            ],
+            "scenarios": [{
+                "key": "reporting.project_portfolio",
+                "name": "项目驾驶舱",
+                "active": True,
+                "enablement_scope": "business.v1",
+                "owner_center": owner_center_key,
+                "bindings": [{
+                    "menu_key": "test.project.portfolio",
+                    "intent": "handle",
+                    "sequence": 10,
+                    "center_key": handling_center_key,
+                    "center_name": "工作台",
+                    "center_sequence": 1,
+                }],
+            }],
+        }
+        index = scenario_surface.build_menu_index(surface)
+        row = business_enablement.business_catalog(
+            surface,
+            {},
+            {},
+            company_selection=({"reporting.project_portfolio": True}, {}, index),
+            menu_labels={"test.project.portfolio": "项目驾驶舱"},
+        )[0]
+
+        self.assertTrue(row["cross_center"])
+        self.assertEqual(
+            row["cross_center_label"],
+            "已按实际导航归属到 工作台；场景开关影响该入口",
+        )
+        self.assertNotIn(owner_center_key, row["cross_center_label"])
+        self.assertNotIn(handling_center_key, row["cross_center_label"])
+        self.assertNotIn("原维护中心", row["cross_center_label"])
 
     def test_inactive_false_selection_has_no_enable_action(self):
         surface = {

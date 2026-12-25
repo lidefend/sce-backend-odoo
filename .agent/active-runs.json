@@ -214,6 +214,7 @@
     "fix/enterprise-role-user-workflow-20261208": ".agent/runs/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208/run.json",
     "fix/enterprise-scenario-activation-menu-20261224": ".agent/runs/ENTERPRISE-SCENARIO-ACTIVATION-MENU-20261224/run.json",
     "fix/enterprise-scenario-activation-r1-20261224": ".agent/runs/ENTERPRISE-SCENARIO-ACTIVATION-R1-20261224/run.json",
+    "fix/enterprise-scenario-scope-language-20261225": ".agent/runs/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225/run.json",
     "fix/enterprise-scene-status-20261220": ".agent/runs/ENTERPRISE-SCENE-STATUS-20261220/run.json",
     "fix/enterprise-scenes-in-business-sidebar-20261220": ".agent/runs/ENTERPRISE-SCENES-IN-SIDEBAR-20261220/run.json",
     "fix/enterprise-settings-p0-baseline-20261222": ".agent/runs/ENTERPRISE-SETTINGS-SYSTEM-USER-P0-20261222/run.json",

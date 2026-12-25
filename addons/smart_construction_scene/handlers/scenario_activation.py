@@ -130,9 +130,14 @@ def _business_center_catalog(surface, business_scenarios, choices):
             continue
         key = str(center.get("key") or "").strip()
         if key:
+            center_name = str(center.get("name") or "").strip()
             centers[key] = {
                 "key": key,
-                "name": str(center.get("name") or key).strip(),
+                "name": (
+                    center_name
+                    if center_name and center_name != key
+                    else "未命名业务中心"
+                ),
                 "sequence": int(center.get("sequence") or 999),
             }
     placements_by_center = {}
@@ -145,9 +150,14 @@ def _business_center_catalog(surface, business_scenarios, choices):
             key = str(placement.get("center_key") or "").strip()
             if not key:
                 continue
+            center_name = str(placement.get("center_label") or "").strip()
             centers.setdefault(key, {
                 "key": key,
-                "name": str(placement.get("center_label") or key).strip(),
+                "name": (
+                    center_name
+                    if center_name and center_name != key
+                    else "未命名业务中心"
+                ),
                 "sequence": int(placement.get("center_sequence") or 999),
             })
             placements_by_center.setdefault(key, []).append((scene, placement))
@@ -191,19 +201,19 @@ def _business_center_catalog(surface, business_scenarios, choices):
             state_label = "产品未就绪"
         elif not selected:
             state = "not_enabled"
-            state_label = "已停用"
+            state_label = "本企业已停用"
         elif not entries:
             state = "selected"
-            state_label = "已启用，暂无场景"
+            state_label = "本企业已启用，暂无场景"
         elif enabled_scene_count == len(entries):
             state = "enabled"
-            state_label = "已启用"
+            state_label = "本企业已启用"
         elif enabled_scene_count:
             state = "partial"
-            state_label = "部分启用"
+            state_label = "部分场景已启用"
         else:
             state = "selected"
-            state_label = "已启用，当前无生效场景"
+            state_label = "本企业已启用，当前无启用场景"
         rows.append({
             "key": center_key,
             "name": center["name"],
@@ -330,7 +340,7 @@ def _catalog(env, company_id=0, *, include_menus=True):
     else:
         catalog_summary = (
             f"已发布产品页面 {len(published_menu_keys)} 项 · 可选业务中心 {business_center_count} 个"
-            f" · 已生效业务场景 {effective_scene_count}/{len(business_scenarios)} 个"
+            f" · 企业已启用业务场景 {effective_scene_count}/{len(business_scenarios)} 个"
         )
         if unassigned_page_count:
             catalog_summary += f" · {unassigned_page_count} 个页面尚未纳入办理场景"
@@ -379,7 +389,7 @@ def _catalog(env, company_id=0, *, include_menus=True):
             "title": "业务中心、场景和菜单",
             "description": (
                 "请确认企业准备使用的业务中心。"
-                "停用业务中心后，其下场景和菜单暂不生效，但下级单独设置会保留；"
+                "停用业务中心后，其下场景和菜单暂不启用，但下级单独设置会保留；"
                 "重新启用后按已保存的下级设置恢复。本页不改变角色授权和数据权限。"
             ),
             "selection_label": "已选择业务中心",

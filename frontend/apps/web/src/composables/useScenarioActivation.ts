@@ -1,6 +1,10 @@
 import { onScopeDispose, ref, watch } from 'vue';
 import { intentRequest } from '../api/intents';
-import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
+import {
+  currentContextEpoch,
+  isCurrentContextEpoch,
+  onContextEpochChange,
+} from '../app/contextEpoch';
 import { contractGapError } from '../app/contract/contractGap';
 import { useSessionStore } from '../stores/session';
 
@@ -184,6 +188,20 @@ export type ScenarioCenterReadback = {
     access_granted: boolean;
   };
 };
+let retainedScenarioReadback: {
+  epoch: number;
+  token: string | null;
+  companyId: number;
+  actorId: number;
+  value: ScenarioReadback;
+} | null = null;
+let retainedCenterReadback: {
+  epoch: number;
+  token: string | null;
+  companyId: number;
+  actorId: number;
+  value: ScenarioCenterReadback;
+} | null = null;
 type Catalog = {
   contract_version: string;
   published_page_count: number;
@@ -545,6 +563,30 @@ export function requireScenarioReadback(
 
 export function useScenarioActivation(enabled: () => boolean = () => true) {
   const session = useSessionStore();
+  const retainedCompanyId = Number(
+    session.recordContext?.company_id
+      ?? session.recordContext?.selected?.company_id
+      ?? 0,
+  );
+  const retainedEpoch = currentContextEpoch();
+  const initialScenarioRetention = retainedScenarioReadback
+    && retainedCompanyId > 0
+    && Boolean(session.token)
+    && retainedScenarioReadback.token === session.token
+    && retainedScenarioReadback.epoch === retainedEpoch
+    && retainedScenarioReadback.companyId === retainedCompanyId
+    ? retainedScenarioReadback
+    : null;
+  const initialCenterRetention = retainedCenterReadback
+    && retainedCompanyId > 0
+    && Boolean(session.token)
+    && retainedCenterReadback.token === session.token
+    && retainedCenterReadback.epoch === retainedEpoch
+    && retainedCenterReadback.companyId === retainedCompanyId
+    ? retainedCenterReadback
+    : null;
+  retainedScenarioReadback = null;
+  retainedCenterReadback = null;
   const rows = ref<BusinessScenario[]>([]);
   const businessCenters = ref<ScenarioBusinessCenter[]>([]);
   const centerActivation = ref<ScenarioCenterActivation | null>(null);
@@ -555,8 +597,8 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
   const catalogBlockers = ref<string[]>([]);
   const actor = ref<ScenarioActor | null>(null);
   const targetScope = ref<ScenarioTargetScope | null>(null);
-  const readback = ref<ScenarioReadback | null>(null);
-  const centerReadback = ref<ScenarioCenterReadback | null>(null);
+  const readback = ref<ScenarioReadback | null>(initialScenarioRetention?.value ?? null);
+  const centerReadback = ref<ScenarioCenterReadback | null>(initialCenterRetention?.value ?? null);
   const state = ref<'loading' | 'ready' | 'error'>('loading');
   const errorMessage = ref('');
   const busy = ref(false);
@@ -567,9 +609,25 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
   let mutation = 0;
   let disposed = false;
   let refreshRequired = false;
+  let readbackEpoch = initialScenarioRetention?.epoch ?? -1;
+  let readbackActorId = initialScenarioRetention?.actorId ?? 0;
+  let centerReadbackEpoch = initialCenterRetention?.epoch ?? -1;
+  let centerReadbackActorId = initialCenterRetention?.actorId ?? 0;
   const contextKey = () => JSON.stringify([enabled(), session.token, session.recordContext?.company_id,
     session.recordContext?.selected?.company_id]);
   const current = (key: string, epoch: number) => !disposed && contextKey() === key && isCurrentContextEpoch(epoch);
+  const removeContextEpochListener = onContextEpochChange(() => {
+    if (readback.value && !isCurrentContextEpoch(readbackEpoch)) {
+      readback.value = null;
+      readbackEpoch = -1;
+      readbackActorId = 0;
+    }
+    if (centerReadback.value && !isCurrentContextEpoch(centerReadbackEpoch)) {
+      centerReadback.value = null;
+      centerReadbackEpoch = -1;
+      centerReadbackActorId = 0;
+    }
+  });
 
   async function load() {
     const request = ++sequence;
@@ -601,7 +659,15 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
         params: company ? { company_id: company } : {} });
       if (!current(key, epoch) || request !== sequence) return;
       const catalog = requireCatalog(response);
-      if (company && catalog.company_id !== company) throw new Error('场景目录公司与当前上下文不一致');
+      if (company && catalog.company_id !== company) {
+        readback.value = null;
+        readbackEpoch = -1;
+        readbackActorId = 0;
+        centerReadback.value = null;
+        centerReadbackEpoch = -1;
+        centerReadbackActorId = 0;
+        throw new Error('场景目录公司与当前上下文不一致');
+      }
       catalogCardinality.value = catalog.catalog_cardinality;
       catalogPresentation.value = catalog.catalog_presentation;
       catalogStatus.value = catalog.catalog_status;
@@ -615,6 +681,79 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
       actor.value = catalog.actor;
       targetScope.value = catalog.target_scope;
       companyId = catalog.company_id;
+      if (readback.value) {
+        const receipt = readback.value;
+        const scene = catalog.business_scenarios.find(
+          row => row.scene_key === receipt.scene_key,
+        );
+        const menu = receipt.menu_xmlid
+          ? scene?.placements.flatMap(placement => placement.menus)
+            .find(row => row.menu_xmlid === receipt.menu_xmlid)
+          : undefined;
+        const currentStateMatches = !receipt.catalog_readback || Boolean(
+          receipt.catalog_readback.company_id === catalog.company_id
+          && receipt.catalog_readback.scene_key === receipt.scene_key
+          && receipt.catalog_readback.menu_xmlid === receipt.menu_xmlid
+          && (receipt.menu_xmlid
+            ? menu
+              && menu.configured_enabled === receipt.catalog_readback.configured_enabled
+              && menu.effective_enabled === receipt.catalog_readback.effective_enabled
+            : scene
+              && scene.configured_enabled === receipt.catalog_readback.configured_enabled
+              && scene.effective_enabled === receipt.catalog_readback.effective_enabled)
+        );
+        if (
+          receipt.readback.company_id !== catalog.company_id
+          || readbackActorId !== catalog.actor.user_id
+          || !isCurrentContextEpoch(readbackEpoch)
+          || !scene
+          || (receipt.menu_xmlid && !menu)
+          || !currentStateMatches
+        ) {
+          readback.value = null;
+          readbackEpoch = -1;
+          readbackActorId = 0;
+        }
+      }
+      if (centerReadback.value) {
+        const receipt = centerReadback.value;
+        const currentCenterKeys = catalog.business_centers
+          .filter(center => center.configured_enabled)
+          .map(center => center.key)
+          .sort();
+        const currentSceneKeys = catalog.business_scenarios
+          .filter(row => row.effective_enabled)
+          .map(row => row.scene_key)
+          .sort();
+        const selectionMatches = currentCenterKeys.join('\n')
+          === [...receipt.center_keys].sort().join('\n');
+        const sceneKeysMatch = currentSceneKeys.join('\n')
+          === [...receipt.scene_keys].sort().join('\n');
+        const updatesBelong = receipt.center_updates.every(update => {
+          const center = catalog.business_centers.find(
+            row => row.key === update.center_key,
+          );
+          return Boolean(
+            center
+            && center.configured_enabled === update.configured_enabled
+            && center.scene_count === update.scene_count
+            && center.enabled_scene_count === update.enabled_scene_count
+            && new Set(receipt.affected_center_keys).has(update.center_key),
+          );
+        });
+        if (
+          receipt.company_id !== catalog.company_id
+          || centerReadbackActorId !== catalog.actor.user_id
+          || !isCurrentContextEpoch(centerReadbackEpoch)
+          || !selectionMatches
+          || !sceneKeysMatch
+          || !updatesBelong
+        ) {
+          centerReadback.value = null;
+          centerReadbackEpoch = -1;
+          centerReadbackActorId = 0;
+        }
+      }
       catalogKey = key;
       catalogEpoch = epoch;
       state.value = 'ready';
@@ -634,6 +773,8 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     else selected.add(centerKey);
     selectedCenterKeys.value = [...selected];
     centerReadback.value = null;
+    centerReadbackEpoch = -1;
+    centerReadbackActorId = 0;
     errorMessage.value = '';
   }
 
@@ -650,7 +791,11 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     busy.value = true;
     errorMessage.value = '';
     centerReadback.value = null;
+    centerReadbackEpoch = -1;
+    centerReadbackActorId = 0;
     readback.value = null;
+    readbackEpoch = -1;
+    readbackActorId = 0;
     let verifiedReadback: ScenarioCenterReadback | null = null;
     try {
       const response = await intentRequest<ScenarioCenterReadback>({
@@ -661,6 +806,8 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
       refreshRequired = true;
       verifiedReadback = requireScenarioCenterReadback(response, expected);
       centerReadback.value = verifiedReadback;
+      centerReadbackEpoch = epoch;
+      centerReadbackActorId = actor.value?.user_id ?? 0;
       selectedCenterKeys.value = verifiedReadback.center_keys;
       await session.loadAppInit({ force: true });
       if (current(key, epoch) && operation === mutation) {
@@ -759,7 +906,11 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     busy.value = true;
     errorMessage.value = '';
     readback.value = null;
+    readbackEpoch = -1;
+    readbackActorId = 0;
     centerReadback.value = null;
+    centerReadbackEpoch = -1;
+    centerReadbackActorId = 0;
     let verifiedReadback: ScenarioReadback | null = null;
     const prior = {
       rows: rows.value,
@@ -781,6 +932,8 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
       refreshRequired = true;
       verifiedReadback = requireScenarioReadback(response, expected);
       readback.value = verifiedReadback;
+      readbackEpoch = epoch;
+      readbackActorId = actor.value?.user_id ?? 0;
       centerReadback.value = null;
       await session.loadAppInit({ force: true });
       if (current(key, epoch) && operation === mutation) {
@@ -865,7 +1018,11 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     busy.value = false;
     refreshRequired = false;
     readback.value = null;
+    readbackEpoch = -1;
+    readbackActorId = 0;
     centerReadback.value = null;
+    centerReadbackEpoch = -1;
+    centerReadbackActorId = 0;
     rows.value = [];
     businessCenters.value = [];
     centerActivation.value = null;
@@ -897,7 +1054,35 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     if (session.initStatus === 'ready') refreshRequired = false;
     void load();
   }, { immediate: true });
-  onScopeDispose(() => { disposed = true; sequence += 1; mutation += 1; });
+  onScopeDispose(() => {
+    if (
+      refreshRequired
+      && session.initStatus === 'loading'
+    ) {
+      if (readback.value && isCurrentContextEpoch(readbackEpoch)) {
+        retainedScenarioReadback = {
+          epoch: readbackEpoch,
+          token: session.token,
+          companyId: readback.value.readback.company_id,
+          actorId: readbackActorId,
+          value: readback.value,
+        };
+      }
+      if (centerReadback.value && isCurrentContextEpoch(centerReadbackEpoch)) {
+        retainedCenterReadback = {
+          epoch: centerReadbackEpoch,
+          token: session.token,
+          companyId: centerReadback.value.company_id,
+          actorId: centerReadbackActorId,
+          value: centerReadback.value,
+        };
+      }
+    }
+    removeContextEpochListener();
+    disposed = true;
+    sequence += 1;
+    mutation += 1;
+  });
   return {
     rows, businessCenters, centerActivation, selectedCenterKeys, catalogCardinality,
     catalogPresentation, catalogStatus, catalogBlockers, actor, targetScope,
