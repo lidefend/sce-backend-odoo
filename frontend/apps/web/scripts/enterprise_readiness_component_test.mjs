@@ -890,6 +890,92 @@ for (const receiptCase of receiptCases) {
   app.unmount();
 }
 
+const staleReceiptRoot = hostNode('root');
+const beforeStaleReceiptMount = pending.length;
+const staleReceiptApp = renderer.createApp(defineComponent({
+  render: () => h(ScenarioActivationPanel),
+}));
+staleReceiptApp.mount(staleReceiptRoot);
+await waitFor(
+  () => pending.length === beforeStaleReceiptMount + 1,
+  'stale receipt initial catalog',
+);
+pending.at(-1).resolve(normalBefore);
+await waitFor(() => textOf(staleReceiptRoot).includes('已停用场景样例'), 'stale receipt panel');
+const staleReceiptControl = all(staleReceiptRoot).find(node => (
+  node.type === 'test-switch' && node.props?.['aria-label'] === '切换业务场景：已停用场景样例'
+));
+assert.ok(staleReceiptControl, 'stale receipt mutation control');
+const beforeStaleReceiptMutation = pending.length;
+staleReceiptControl.props.onClick();
+await waitFor(
+  () => pending.length === beforeStaleReceiptMutation + 1
+    && pending.at(-1).body.intent === 'scenario.activation.set',
+  'stale receipt mutation',
+);
+const staleReceiptMutation = pending.at(-1);
+const beforeStaleReceiptRefresh = pending.length;
+staleReceiptMutation.resolve({
+  scene_key: 'project.stopped',
+  stored_scene_key: 'business.v1:project.stopped',
+  enablement_scope: 'business.v1',
+  enabled: true,
+  target_scope: {
+    kind: 'enterprise_scenario_enablement',
+    company_id: 1,
+    company_name: '示例企业',
+    is_global_product_release: false,
+    source: 'res.company + ir.config_parameter',
+    target_role_scope: {
+      mode: 'not_role_scoped',
+      target_role_key: '',
+      reason_code: 'SCENARIO_ENABLEMENT_COMPANY_SCOPED',
+      meaning: 'company scoped',
+    },
+  },
+  catalog_readback: {
+    company_id: 1,
+    scene_key: 'project.stopped',
+    configured_enabled: true,
+    effective_enabled: false,
+    effective_business_scene_count: 0,
+  },
+  readback: {
+    enabled: true,
+    company_id: 1,
+    requested_scene_key: 'project.stopped',
+    stored_scene_key: 'business.v1:project.stopped',
+    enablement_scope: 'business.v1',
+    target_state: true,
+    source: 'ir.config_parameter',
+    storage_key: 'sc.scene.tenant.enablement.1.business.v1:project.stopped',
+    write_committed: true,
+    access_granted: false,
+  },
+});
+await waitFor(
+  () => pending.length === beforeStaleReceiptRefresh + 1
+    && pending.at(-1).body.intent === 'scenario.activation.catalog.get',
+  'stale receipt refresh',
+);
+pending.at(-1).resolve(normalAfter);
+await waitFor(
+  () => textOf(staleReceiptRoot).includes('本企业已启用'),
+  'latest effective catalog after stale receipt',
+);
+assert.equal(
+  all(staleReceiptRoot).filter(node => (
+    node.type === 'test-state' && textOf(node).includes('本次操作不改变用户授权')
+  )).length,
+  0,
+  'stale historical receipt is not rendered after the catalog fact changes',
+);
+assert.doesNotMatch(
+  textOf(staleReceiptRoot),
+  /已保存启用，但尚未生效|已回读：本企业已启用该业务场景/,
+);
+staleReceiptApp.unmount();
+
 const duplicateStatusCatalog = scenarioCatalog(1, true);
 const duplicateScene = duplicateStatusCatalog.business_scenarios[0];
 duplicateScene.effective_enabled = true;
@@ -925,4 +1011,4 @@ await waitFor(() => textOf(duplicateRoot).includes('项目立项'), 'populated d
 assert.doesNotMatch(textOf(duplicateRoot), /项目立项本企业已启用本企业已启用/);
 duplicateApp.unmount();
 
-console.log('[enterprise_business_scope_receipt_test] PASS effective state, reasons, authorization wording and deduplicated status');
+console.log('[enterprise_business_scope_receipt_test] PASS effective state, reasons, authorization wording, stale receipt and deduplicated status');

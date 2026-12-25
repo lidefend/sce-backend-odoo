@@ -686,15 +686,29 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
         const scene = catalog.business_scenarios.find(
           row => row.scene_key === receipt.scene_key,
         );
-        const menuBelongs = !receipt.menu_xmlid || Boolean(scene?.placements.some(
-          placement => placement.menus.some(menu => menu.menu_xmlid === receipt.menu_xmlid),
-        ));
+        const menu = receipt.menu_xmlid
+          ? scene?.placements.flatMap(placement => placement.menus)
+            .find(row => row.menu_xmlid === receipt.menu_xmlid)
+          : undefined;
+        const currentStateMatches = !receipt.catalog_readback || Boolean(
+          receipt.catalog_readback.company_id === catalog.company_id
+          && receipt.catalog_readback.scene_key === receipt.scene_key
+          && receipt.catalog_readback.menu_xmlid === receipt.menu_xmlid
+          && (receipt.menu_xmlid
+            ? menu
+              && menu.configured_enabled === receipt.catalog_readback.configured_enabled
+              && menu.effective_enabled === receipt.catalog_readback.effective_enabled
+            : scene
+              && scene.configured_enabled === receipt.catalog_readback.configured_enabled
+              && scene.effective_enabled === receipt.catalog_readback.effective_enabled)
+        );
         if (
           receipt.readback.company_id !== catalog.company_id
           || readbackActorId !== catalog.actor.user_id
           || !isCurrentContextEpoch(readbackEpoch)
           || !scene
-          || !menuBelongs
+          || (receipt.menu_xmlid && !menu)
+          || !currentStateMatches
         ) {
           readback.value = null;
           readbackEpoch = -1;
@@ -703,6 +717,18 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
       }
       if (centerReadback.value) {
         const receipt = centerReadback.value;
+        const currentCenterKeys = catalog.business_centers
+          .filter(center => center.configured_enabled)
+          .map(center => center.key)
+          .sort();
+        const currentSceneKeys = catalog.business_scenarios
+          .filter(row => row.effective_enabled)
+          .map(row => row.scene_key)
+          .sort();
+        const selectionMatches = currentCenterKeys.join('\n')
+          === [...receipt.center_keys].sort().join('\n');
+        const sceneKeysMatch = currentSceneKeys.join('\n')
+          === [...receipt.scene_keys].sort().join('\n');
         const updatesBelong = receipt.center_updates.every(update => {
           const center = catalog.business_centers.find(
             row => row.key === update.center_key,
@@ -710,6 +736,8 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
           return Boolean(
             center
             && center.configured_enabled === update.configured_enabled
+            && center.scene_count === update.scene_count
+            && center.enabled_scene_count === update.enabled_scene_count
             && new Set(receipt.affected_center_keys).has(update.center_key),
           );
         });
@@ -717,6 +745,8 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
           receipt.company_id !== catalog.company_id
           || centerReadbackActorId !== catalog.actor.user_id
           || !isCurrentContextEpoch(centerReadbackEpoch)
+          || !selectionMatches
+          || !sceneKeysMatch
           || !updatesBelong
         ) {
           centerReadback.value = null;

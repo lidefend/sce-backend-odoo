@@ -1124,7 +1124,7 @@ await flush();
 assert.equal(management.readback.value?.readback.access_granted, false);
 assert.equal(bootstraps, 1);
 assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
-pending.at(-1)!.settle(catalogResponse());
+pending.at(-1)!.settle(centerStateCatalog(true));
 await mutationRequest.result;
 assert.equal(management.state.value, 'ready');
 assert.equal(management.targetScope.value?.company_id, 1);
@@ -1223,7 +1223,7 @@ assert.equal(bootstraps, retryBootstraps, 'duplicate refresh cannot bootstrap tw
 releaseBootstrap();
 await flush();
 assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
-pending.at(-1)!.settle(catalogResponse());
+pending.at(-1)!.settle(centerStateCatalog(true));
 await recovering;
 assert.equal(management.state.value, 'ready');
 assert.equal(management.busy.value, false);
@@ -1545,7 +1545,7 @@ const firstMutation = await nextRequest(() => staleReadback.execute(
 ));
 firstMutation.request.settle(validReadback(true));
 await flush();
-pending.at(-1)!.settle(catalogResponse());
+pending.at(-1)!.settle(centerStateCatalog(true));
 await firstMutation.result;
 assert.equal(staleReadback.readback.value?.readback.enabled, true);
 const disableAction = staleReadback.rows.value[0].actions.find(action => action.key === 'disable')!;
@@ -1600,7 +1600,7 @@ session.initStatus = 'ready';
 await nextTick();
 await flush();
 assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
-pending.at(-1)!.settle(catalogResponse());
+pending.at(-1)!.settle(centerStateCatalog(true));
 await flush();
 assert.equal(retainedRemount.readback.value?.readback.enabled, retainedAction.enabled);
 releaseRetainedBootstrap();
@@ -1766,6 +1766,290 @@ await actorMutation.result;
 actorRemountScope.stop();
 session.loadAppInit = guardBootstrap;
 session.initStatus = 'ready';
+
+session.recordContext = {
+  ...session.recordContext,
+  company_id: 1,
+  selected: null,
+} as NonNullable<typeof session.recordContext>;
+const receiptFreshnessBootstrap = session.loadAppInit;
+
+const sceneDisabledBefore = catalogResponse();
+const sceneDisabledRow = sceneDisabledBefore.business_scenarios[0];
+sceneDisabledRow.configured_enabled = false;
+sceneDisabledRow.effective_enabled = false;
+sceneDisabledRow.status_label = '本企业未启用';
+sceneDisabledRow.actions = [{ key: 'enable', label: '启用', enabled: true }];
+sceneDisabledBefore.catalog_cardinality.configured_business_scenario_count = 0;
+
+const menuDisabledBefore = catalogResponse();
+const menuDisabled = menuDisabledBefore.business_scenarios[0].placements[0].menus[0];
+menuDisabled.configured_enabled = false;
+menuDisabled.effective_enabled = false;
+menuDisabled.status_label = '本企业未启用';
+menuDisabled.actions = [{ key: 'enable', label: '启用菜单', enabled: true }];
+
+const centerSelectedNoScene = centerStateCatalog(true);
+const centerSelectedScene = centerSelectedNoScene.business_scenarios[0];
+centerSelectedScene.configured_enabled = false;
+centerSelectedScene.effective_enabled = false;
+centerSelectedScene.status_label = '本企业未启用';
+centerSelectedScene.actions = [{ key: 'enable', label: '启用', enabled: true }];
+const centerSelectedPlacement = centerSelectedScene.placements[0];
+centerSelectedPlacement.effective_enabled = false;
+centerSelectedPlacement.effective_menu_count = 0;
+centerSelectedPlacement.status_label = '本中心暂无启用菜单';
+centerSelectedPlacement.menus = centerSelectedPlacement.menus.map(menu => ({
+  ...menu,
+  configured_enabled: false,
+  effective_enabled: false,
+  status_label: '本企业未启用',
+  actions: [{ key: 'enable', label: '启用菜单', enabled: true }],
+}));
+centerSelectedNoScene.business_centers[0].enabled_scene_count = 0;
+centerSelectedNoScene.business_centers[0].status = 'selected';
+centerSelectedNoScene.business_centers[0].status_label = '本企业已启用，当前无启用场景';
+centerSelectedNoScene.catalog_cardinality.configured_business_scenario_count = 0;
+centerSelectedNoScene.catalog_cardinality.effective_business_scenario_count = 0;
+
+const sceneSavedWithoutEffect = {
+  ...validReadback(true),
+  catalog_readback: {
+    ...validReadback(true).catalog_readback,
+    effective_enabled: false,
+    effective_business_scene_count: 0,
+  },
+};
+const menuStoredKey = `business.menu.v1:project.management:${menuDisabled.menu_xmlid}`;
+const menuSavedWithoutEffect = {
+  ...validReadback(true),
+  menu_xmlid: menuDisabled.menu_xmlid,
+  stored_scene_key: menuStoredKey,
+  enablement_scope: 'business.menu.v1',
+  catalog_readback: {
+    ...validReadback(true).catalog_readback,
+    menu_xmlid: menuDisabled.menu_xmlid,
+    effective_enabled: false,
+    effective_business_scene_count: 0,
+  },
+  readback: {
+    ...validReadback(true).readback,
+    menu_xmlid: menuDisabled.menu_xmlid,
+    stored_scene_key: menuStoredKey,
+    enablement_scope: 'business.menu.v1',
+  },
+};
+const scenarioReloadCases = [
+  {
+    label: 'center enabled elsewhere after ineffective scene save',
+    initial: sceneDisabledBefore,
+    menuXmlid: undefined,
+    response: sceneSavedWithoutEffect,
+    reloaded: centerStateCatalog(true),
+  },
+  {
+    label: 'center enabled elsewhere after ineffective menu save',
+    initial: menuDisabledBefore,
+    menuXmlid: menuDisabled.menu_xmlid,
+    response: menuSavedWithoutEffect,
+    reloaded: centerStateCatalog(true),
+  },
+  {
+    label: 'center disabled elsewhere after effective scene save',
+    initial: centerSelectedNoScene,
+    menuXmlid: undefined,
+    response: validReadback(true),
+    reloaded: centerStateCatalog(false),
+  },
+] as const;
+
+for (const reloadCase of scenarioReloadCases) {
+  const scope = effectScope();
+  const consumer = scope.run(() => useScenarioActivation())!;
+  await flush();
+  pending.at(-1)!.settle(reloadCase.initial);
+  await flush();
+  session.loadAppInit = async () => {
+    session.initStatus = 'loading';
+    await nextTick();
+    session.initStatus = 'ready';
+    await nextTick();
+  };
+  const row = consumer.rows.value[0];
+  const menu = reloadCase.menuXmlid
+    ? row.placements.flatMap(placement => placement.menus)
+      .find(item => item.menu_xmlid === reloadCase.menuXmlid)
+    : undefined;
+  const action = (menu ?? row).actions.find(item => item.key === 'enable')!;
+  const mutation = await nextRequest(() => consumer.execute(row, action, menu));
+  mutation.request.settle(reloadCase.response);
+  await flush();
+  assert.ok(consumer.readback.value, reloadCase.label);
+  assert.equal(pending.at(-1)?.intent, 'scenario.activation.catalog.get', reloadCase.label);
+  pending.at(-1)!.settle(reloadCase.reloaded);
+  await mutation.result;
+  assert.equal(
+    consumer.readback.value,
+    null,
+    `${reloadCase.label} clears the stale scenario/menu receipt`,
+  );
+  scope.stop();
+}
+
+session.initStatus = 'ready';
+const centerReceiptScope = effectScope();
+const centerReceiptConsumer = centerReceiptScope.run(() => useScenarioActivation())!;
+await flush();
+pending.at(-1)!.settle(catalogResponse());
+await flush();
+session.loadAppInit = async () => {
+  session.initStatus = 'loading';
+  await nextTick();
+  session.initStatus = 'ready';
+  await nextTick();
+};
+const centerKey = centerReceiptConsumer.businessCenters.value[0].key;
+const centerMutation = await nextRequest(
+  () => centerReceiptConsumer.setCenterEnabled(centerKey, true),
+);
+centerMutation.request.settle(validCenterReadback(
+  'center',
+  [centerKey],
+  [centerKey],
+  [projectUpdate(true)],
+  ['project.management'],
+));
+await flush();
+assert.ok(centerReceiptConsumer.centerReadback.value);
+assert.equal(pending.at(-1)?.intent, 'scenario.activation.catalog.get');
+pending.at(-1)!.settle(centerSelectedNoScene);
+await centerMutation.result;
+assert.equal(
+  centerReceiptConsumer.centerReadback.value,
+  null,
+  'center receipt clears when its effective scene count no longer matches the latest catalog',
+);
+centerReceiptScope.stop();
+
+const twoCenterBefore = centerStateCatalog(true);
+const twoCenterScene = twoCenterBefore.business_scenarios[0];
+const twoCenterProject = twoCenterScene.placements[0];
+const twoCenterFinance = {
+  ...structuredClone(twoCenterProject),
+  center_key: 'construction.center.finance',
+  center_label: '财务中心',
+  center_sequence: 3,
+  menus: twoCenterProject.menus.map(menu => ({
+    ...menu,
+    menu_xmlid: 'test.finance.management',
+  })),
+};
+twoCenterProject.effective_enabled = false;
+twoCenterProject.effective_menu_count = 0;
+twoCenterProject.status_label = '所属业务中心已停用';
+twoCenterProject.menus = twoCenterProject.menus.map(menu => ({
+  ...menu,
+  effective_enabled: false,
+  status_label: '所属业务中心已停用',
+}));
+twoCenterScene.placements = [twoCenterProject, twoCenterFinance];
+twoCenterScene.center_keys = [
+  'construction.center.project',
+  'construction.center.finance',
+];
+twoCenterScene.cross_center = true;
+twoCenterScene.cross_center_label = '场景开关同时影响 2 个业务中心：项目中心、财务中心';
+const twoCenterProjectCenter = twoCenterBefore.business_centers[0];
+twoCenterProjectCenter.configured_enabled = false;
+twoCenterProjectCenter.enabled_scene_count = 0;
+twoCenterProjectCenter.status = 'not_enabled';
+twoCenterProjectCenter.status_label = '本企业已停用';
+twoCenterBefore.business_centers = [
+  twoCenterProjectCenter,
+  {
+    ...structuredClone(twoCenterProjectCenter),
+    key: 'construction.center.finance',
+    name: '财务中心',
+    sequence: 3,
+    configured_enabled: true,
+    enabled_scene_count: 1,
+    status: 'enabled',
+    status_label: '本企业已启用',
+  },
+];
+twoCenterBefore.catalog_cardinality.center_count = 2;
+twoCenterBefore.catalog_cardinality.placement_scenario_count = 2;
+
+const projectOnlyCatalog = structuredClone(twoCenterBefore);
+const projectOnlyScene = projectOnlyCatalog.business_scenarios[0];
+const projectOnlyProject = projectOnlyScene.placements.find(
+  placement => placement.center_key === 'construction.center.project',
+)!;
+projectOnlyProject.effective_enabled = true;
+projectOnlyProject.effective_menu_count = 1;
+projectOnlyProject.status_label = '本企业已启用';
+projectOnlyProject.menus = projectOnlyProject.menus.map(menu => ({
+  ...menu,
+  effective_enabled: true,
+  status_label: '本企业已启用',
+  actions: [{ key: 'disable', label: '停用菜单', enabled: false }],
+}));
+const projectOnlyFinance = projectOnlyScene.placements.find(
+  placement => placement.center_key === 'construction.center.finance',
+)!;
+projectOnlyFinance.effective_enabled = false;
+projectOnlyFinance.effective_menu_count = 0;
+projectOnlyFinance.status_label = '所属业务中心已停用';
+projectOnlyFinance.menus = projectOnlyFinance.menus.map(menu => ({
+  ...menu,
+  effective_enabled: false,
+  status_label: '所属业务中心已停用',
+}));
+projectOnlyCatalog.business_centers = projectOnlyCatalog.business_centers.map(center => ({
+  ...center,
+  configured_enabled: center.key === 'construction.center.project',
+  enabled_scene_count: center.key === 'construction.center.project' ? 1 : 0,
+  status: center.key === 'construction.center.project' ? 'enabled' : 'not_enabled',
+  status_label: center.key === 'construction.center.project' ? '本企业已启用' : '本企业已停用',
+}));
+
+session.initStatus = 'ready';
+const centerSelectionScope = effectScope();
+const centerSelectionConsumer = centerSelectionScope.run(() => useScenarioActivation())!;
+await flush();
+pending.at(-1)!.settle(twoCenterBefore);
+await flush();
+session.loadAppInit = async () => {
+  session.initStatus = 'loading';
+  await nextTick();
+  session.initStatus = 'ready';
+  await nextTick();
+};
+const centerSelectionMutation = await nextRequest(
+  () => centerSelectionConsumer.setCenterEnabled('construction.center.project', true),
+);
+centerSelectionMutation.request.settle(validCenterReadback(
+  'center',
+  ['construction.center.finance', 'construction.center.project'],
+  ['construction.center.project'],
+  [projectUpdate(true)],
+  ['project.management'],
+));
+await flush();
+assert.ok(centerSelectionConsumer.centerReadback.value);
+assert.equal(pending.at(-1)?.intent, 'scenario.activation.catalog.get');
+pending.at(-1)!.settle(projectOnlyCatalog);
+await centerSelectionMutation.result;
+assert.equal(
+  centerSelectionConsumer.centerReadback.value,
+  null,
+  'center receipt clears when the latest selected-center set changes',
+);
+centerSelectionScope.stop();
+
+session.loadAppInit = receiptFreshnessBootstrap;
+session.initStatus = 'ready';
+console.log('[business_scenario_receipt_freshness_test] PASS catalog-conflict cases=4 selection-conflict cases=1 consumer=actual');
 
 // Enterprise setup entries preserve the originating company/page and return path.
 const { withEnterpriseSetupReturnTarget } = await import('../src/app/enterpriseSetupNavigation.ts');

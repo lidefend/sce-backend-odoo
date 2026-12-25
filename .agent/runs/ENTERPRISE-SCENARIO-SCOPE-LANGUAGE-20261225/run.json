@@ -112,7 +112,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the final governance record, then rerun exact-head rendering, product-fact ORM, complete ci.local.iteration and isolated browser acceptance before publishing to PR #1367 and waiting for the four required remote checks.",
+  "next_exact_step": "Commit R3-01, build the exact clean frontend, run the affected lifecycle/component/browser checks, publish to PR #1367 and wait for the four exact-head required checks without merging.",
   "id": "ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225",
   "branch": "fix/enterprise-scenario-scope-language-20261225",
   "status": "verification_pending",
