@@ -2296,7 +2296,7 @@ class TestMenuConfigurationAudit(unittest.TestCase):
         approval_scope = _Menu(414, "审批岗位人员", parent=business_base, sequence=30, action="ir.actions.act_window(1012,)")
         approval_policy = _Menu(413, "审批配置", parent=business_base, sequence=31, action="ir.actions.act_window(1013,)")
         stage_requirement = _Menu(451, "阶段要求配置", parent=business_base, sequence=45, action="ir.actions.act_window(1015,)")
-        cost_code = _Menu(406, "预算类型", parent=business_base, sequence=50, action="ir.actions.act_window(1016,)")
+        cost_code = _Menu(406, "成本科目", parent=business_base, sequence=50, action="ir.actions.act_window(1016,)")
         workbench = _Menu(827, "配置工作台", parent=lowcode, sequence=5, action="ir.actions.act_window(1009,)")
         menu_config = _Menu(646, "菜单配置", parent=lowcode, sequence=6, action="ir.actions.act_window(1014,)")
         form_policy = _Menu(644, "表单字段配置", parent=lowcode, sequence=15, action="ir.actions.act_window(1017,)")
@@ -2408,7 +2408,7 @@ class TestMenuConfigurationAudit(unittest.TestCase):
         lowcode_node = next(child for child in config_node["children"] if child["menu_id"] == 853)
         self.assertEqual(
             [node_label(child) for child in business_base_node["children"]],
-            ["审批岗位人员", "审批配置", "阶段要求配置", "预算类型", "数据字典"],
+            ["审批岗位人员", "审批配置", "阶段要求配置", "成本科目", "数据字典"],
         )
         self.assertEqual(
             [node_label(child) for child in lowcode_node["children"]],

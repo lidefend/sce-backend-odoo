@@ -945,7 +945,7 @@
           "release_state": "released"
         },
         {
-          "name": "预算类型",
+          "name": "成本科目",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"
         },

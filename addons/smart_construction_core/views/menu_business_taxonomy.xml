@@ -1097,7 +1097,7 @@
         <field name="sequence">31</field>
     </record>
     <record id="menu_sc_project_cost_code" model="ir.ui.menu">
-        <field name="name">预算类型</field>
+        <field name="name">成本科目</field>
         <field name="parent_id" ref="smart_construction_core.menu_sc_business_base_config_group" />
         <field name="sequence">50</field>
     </record>

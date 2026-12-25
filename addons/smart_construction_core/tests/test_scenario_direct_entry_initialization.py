@@ -1,3 +1,4 @@
+import ast
 import base64
 import csv
 from io import StringIO
@@ -15,6 +16,7 @@ from psycopg2.errors import UniqueViolation
 from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from lxml import etree
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
     WEB_CLIENT_CONTRACT_CAPABILITIES,
@@ -1536,6 +1538,113 @@ class TestScenarioDirectInitialization(
             verified.add(inherited.id)
         return verified
 
+    def _assert_cost_code_product_fact(self):
+        menu_xmlid = "smart_construction_core.menu_sc_project_cost_code"
+        action_xmlid = "smart_construction_core.action_project_cost_code"
+        menu = self.env.ref(menu_xmlid)
+        action = self.env.ref(action_xmlid)
+        self.assertEqual(menu.with_context(lang="en_US").name, "成本科目")
+        self.assertEqual(action.with_context(lang="en_US").name, "成本科目")
+        self.assertEqual(menu.action, action)
+        self.assertEqual(action.res_model, "project.cost.code")
+        metadata = self.env["ir.model.data"].search([
+            ("module", "=", "smart_construction_core"),
+            ("name", "=", "menu_sc_project_cost_code"),
+            ("model", "=", "ir.ui.menu"),
+        ], limit=1)
+        self.assertTrue(metadata)
+        self.assertTrue(metadata.noupdate)
+
+        tree = self.env.ref(
+            "smart_construction_core.view_project_cost_code_tree"
+        )
+        effective_view, resolved_view = self.env["project.cost.code"]._get_view(
+            tree.id,
+            "tree",
+        )
+        self.assertEqual(resolved_view, tree)
+        arch = effective_view
+        self.assertEqual(arch.get("js_class"), "smart_hierarchy_planner")
+        self.assertEqual(arch.get("default_order"), "parent_path, code, id")
+        fields = {
+            row.get("name"): row
+            for row in arch.findall("field")
+        }
+        for hidden in (
+            "parent_id",
+            "level",
+            "note",
+            "create_uid",
+            "create_date",
+        ):
+            self.assertEqual(fields[hidden].get("optional"), "hide")
+        visible = [
+            row.get("name")
+            for row in arch.findall("field")
+            if row.get("optional") != "hide"
+        ]
+        self.assertEqual(visible, ["code", "name", "type", "active"])
+        context = ast.literal_eval(action.context)
+        self.assertEqual(
+            context["hierarchy_levels"][0]["field"],
+            "parent_id",
+        )
+        self.assertEqual(
+            context["hierarchy_levels"][0]["self_parent_field"],
+            "parent_id",
+        )
+        self.assertEqual(
+            context["hierarchy_create"]["label"],
+            "新增成本科目",
+        )
+
+    def _assert_cost_code_menu_upgrade_refresh(self):
+        from odoo.tools.convert import convert_file
+
+        data_model = self.env["ir.model.data"]
+        menu = self.env.ref("smart_construction_core.menu_sc_project_cost_code")
+        target = data_model.search([
+            ("module", "=", "smart_construction_core"),
+            ("name", "=", "menu_sc_project_cost_code"),
+            ("model", "=", "ir.ui.menu"),
+        ], limit=1)
+        other = data_model.search([
+            ("module", "=", "smart_construction_core"),
+            ("name", "=", "menu_sc_dictionary"),
+            ("model", "=", "ir.ui.menu"),
+        ], limit=1)
+        self.assertTrue(target and other)
+        with self.env.cr.savepoint() as savepoint:
+            menu.write({"name": "预算类型"})
+            target.write({"noupdate": True})
+            other.write({"noupdate": True})
+            convert_file(
+                self.env,
+                "smart_construction_core",
+                "data/menu_config_runtime_params.xml",
+                {},
+                mode="update",
+            )
+            target.invalidate_recordset()
+            other.invalidate_recordset()
+            self.assertFalse(target.noupdate)
+            self.assertTrue(other.noupdate)
+            convert_file(
+                self.env,
+                "smart_construction_core",
+                "views/menu_business_taxonomy.xml",
+                {},
+                mode="update",
+            )
+            menu.invalidate_recordset()
+            self.assertEqual(menu.name, "成本科目")
+            self.env["sc.product.policy"].protect_product_menu_records()
+            target.invalidate_recordset()
+            other.invalidate_recordset()
+            self.assertTrue(target.noupdate)
+            self.assertTrue(other.noupdate)
+            savepoint.rollback()
+
     def test_installed_database_facts_match_contract(self):
         """Core closure: installed facts -> generated product contracts."""
         from ..services.scenario_surface_projection import (
@@ -1557,6 +1666,8 @@ class TestScenarioDirectInitialization(
             supplier_fixture.rollback()
 
         self._assert_employee_role_shortcut_action_identity()
+        self._assert_cost_code_product_fact()
+        self._assert_cost_code_menu_upgrade_refresh()
         role_definitions, materialized_roles = (
             self._assert_product_default_role_materialization()
         )
