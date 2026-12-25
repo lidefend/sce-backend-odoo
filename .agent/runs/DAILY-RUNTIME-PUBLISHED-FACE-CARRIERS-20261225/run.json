@@ -133,6 +133,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Record the R2-01 receipt checks, commit the release-scope correction independently, then fix R2-02/R2-03 in a separate governance commit.",
+  "next_exact_step": "Commit the R2-02/R2-03 governance correction separately, push the new exact head, and request independent final review without merge or deployment.",
   "status": "verification_pending"
 }

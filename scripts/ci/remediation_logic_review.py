@@ -71,7 +71,7 @@ JS_FUNCTION = re.compile(
 JS_CLASS = re.compile(r"\bclass\s+([A-Za-z_$][\w$]*)")
 JS_ARROW = re.compile(
     r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*"
-    r"(?:async\s*)?\(([^)]*)\)\s*=>"
+    r"(?:async\s*)?(?:\(([^)]*)\)|([A-Za-z_$][\w$]*))\s*=>"
 )
 SHELL_FUNCTION = re.compile(
     r"^\s*(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{",
@@ -128,6 +128,7 @@ def _git_text(root: Path, revision: str, path: str) -> str:
         ["git", "show", f"{revision}:{path}"],
         cwd=root,
         text=True,
+        errors="replace",
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
@@ -163,36 +164,31 @@ def _is_runtime_path(path: str) -> bool:
     )
 
 
-def _governance_paths(root: Path, base: str, head: str) -> set[str]:
-    allowed: set[str] = set()
-    revisions = _git(
+def _commit_paths(root: Path, revision: str) -> list[str]:
+    return _git(
         root,
-        "rev-list",
-        "--no-merges",
-        "--reverse",
-        f"{base}..{head}",
+        "diff-tree",
+        "--no-commit-id",
+        "--name-only",
+        "-r",
+        revision,
     ).splitlines()
-    for revision in revisions:
-        subject = _git(
-            root,
-            "show",
-            "-s",
-            "--format=%s",
-            revision,
-        ).strip()
-        if not subject.startswith(GOVERNANCE_COMMIT_PREFIX):
-            continue
-        paths = _git(
-            root,
-            "diff-tree",
-            "--no-commit-id",
-            "--name-only",
-            "-r",
-            revision,
-        ).splitlines()
-        if paths and all(_is_governance_path(path) for path in paths):
-            allowed.update(paths)
-    return allowed
+
+
+def _governance_commit_paths(root: Path, revision: str) -> set[str]:
+    subject = _git(
+        root,
+        "show",
+        "-s",
+        "--format=%s",
+        revision,
+    ).strip()
+    if not subject.startswith(GOVERNANCE_COMMIT_PREFIX):
+        return set()
+    paths = _commit_paths(root, revision)
+    if paths and all(_is_governance_path(path) for path in paths):
+        return set(paths)
+    return set()
 
 
 def _committed_entries(
@@ -213,6 +209,8 @@ def _committed_entries(
     for index in range(0, len(tokens), 2):
         status = tokens[index][:1]
         path = tokens[index + 1]
+        if not _is_runtime_path(path):
+            continue
         old = _git_text(root, base, path) if status != "A" else ""
         new = _git_text(root, head, path) if status != "D" else ""
         entries.append((status, path, old, new))
@@ -239,6 +237,8 @@ def _worktree_entries(
         status = tokens[index][:1]
         path = tokens[index + 1]
         seen.add(path)
+        if not _is_runtime_path(path):
+            continue
         old = _git_text(root, base, path) if status != "A" else ""
         target = root / path
         new = (
@@ -256,6 +256,8 @@ def _worktree_entries(
     )
     for path in (item for item in untracked.split("\0") if item):
         if path in seen:
+            continue
+        if not _is_runtime_path(path):
             continue
         target = root / path
         entries.append(("A", path, "", target.read_text(encoding="utf-8")))
@@ -301,6 +303,8 @@ class _PythonVisitor(ast.NodeVisitor):
             *(item.arg for item in node.args.posonlyargs),
             *(item.arg for item in node.args.args),
             *(item.arg for item in node.args.kwonlyargs),
+            *([node.args.vararg.arg] if node.args.vararg else []),
+            *([node.args.kwarg.arg] if node.args.kwarg else []),
         )
         self.signatures[qualified] = arguments
         self.scope.append(node.name)
@@ -362,7 +366,11 @@ def _script_surface(source: str) -> ScriptSurface:
     }
     functions.update(
         {
-            match.group(1): _parameters(match.group(2))
+            match.group(1): _parameters(
+                match.group(2)
+                if match.group(2) is not None
+                else match.group(3)
+            )
             for match in JS_ARROW.finditer(cleaned)
         }
     )
@@ -428,12 +436,15 @@ def _compare(
             )
         for name, signature in sorted(after.signatures.items()):
             previous = before.signatures.get(name)
-            if previous is not None and set(previous) < set(signature):
+            if previous is not None and len(signature) > len(previous):
+                added = sorted(set(signature) - set(previous))
+                if not added:
+                    added = list(signature[len(previous):])
                 violations.append(
                     Violation(
                         "callable_api_expanded",
                         path,
-                        f"{name}: added {','.join(sorted(set(signature) - set(previous)))}",
+                        f"{name}: added {','.join(added)}",
                     )
                 )
         for name in sorted(after.constants - before.constants):
@@ -457,12 +468,15 @@ def _compare(
             )
         for name, signature in sorted(after.functions.items()):
             previous = before.functions.get(name)
-            if previous is not None and set(previous) < set(signature):
+            if previous is not None and len(signature) > len(previous):
+                added = sorted(set(signature) - set(previous))
+                if not added:
+                    added = list(signature[len(previous):])
                 violations.append(
                     Violation(
                         "callable_api_expanded",
                         path,
-                        f"{name}: added {','.join(sorted(set(signature) - set(previous)))}",
+                        f"{name}: added {','.join(added)}",
                     )
                 )
     elif suffix == ".mk" or path.endswith("Makefile"):
@@ -494,24 +508,13 @@ def _compare(
                 Violation("shell_function_added", path, name)
             )
     return violations
-def _assess_entries(
-    root: Path,
-    base: str,
-    head: str,
-    head_ref: str,
+
+
+def _entry_violations(
     entries: list[tuple[str, str, str, str]],
-) -> dict:
-    if not str(head_ref or "").startswith(REMEDIATION_PREFIX):
-        return {
-            "status": "not_required",
-            "head_ref": head_ref,
-            "violations": [],
-        }
-    allowed_governance_paths = _governance_paths(root, base, head)
+) -> list[Violation]:
     violations: list[Violation] = []
     for status, path, old, new in entries:
-        if path in allowed_governance_paths:
-            continue
         if not _is_runtime_path(path):
             continue
         if status == "A":
@@ -523,9 +526,17 @@ def _assess_entries(
                 )
             )
             continue
-        if status == "D" or not old or not new:
+        if status == "D" or not new:
             continue
         violations.extend(_compare(path, old, new))
+    return violations
+
+
+def _result(
+    head_ref: str,
+    violations: list[Violation],
+    governance_paths: set[str],
+) -> dict:
     violations = sorted(
         set(violations),
         key=lambda item: (item.path, item.kind, item.detail),
@@ -533,9 +544,37 @@ def _assess_entries(
     return {
         "status": "blocked" if violations else "convergence_only",
         "head_ref": head_ref,
-        "governance_paths": sorted(allowed_governance_paths),
+        "governance_paths": sorted(governance_paths),
         "violations": [item.as_dict() for item in violations],
     }
+
+
+def _assess_commits(
+    root: Path,
+    base: str,
+    head: str,
+) -> tuple[list[Violation], set[str]]:
+    violations: list[Violation] = []
+    governance_paths: set[str] = set()
+    revisions = _git(
+        root,
+        "rev-list",
+        "--no-merges",
+        "--reverse",
+        f"{base}..{head}",
+    ).splitlines()
+    for revision in revisions:
+        parent = _git(root, "rev-parse", f"{revision}^").strip()
+        qualified = _governance_commit_paths(root, revision)
+        if qualified:
+            governance_paths.update(qualified)
+            continue
+        violations.extend(
+            _entry_violations(
+                _committed_entries(root, parent, revision)
+            )
+        )
+    return violations, governance_paths
 
 
 def assess(root: Path, base: str, head: str, head_ref: str, paths=()) -> dict:
@@ -549,13 +588,12 @@ def assess(root: Path, base: str, head: str, head_ref: str, paths=()) -> dict:
     comparison_base = _git(root, "merge-base", base, head).strip()
     if not comparison_base:
         raise RuntimeError(f"no merge base for {base} and {head}")
-    return _assess_entries(
+    violations, governance_paths = _assess_commits(
         root,
         comparison_base,
         head,
-        head_ref,
-        _committed_entries(root, comparison_base, head),
     )
+    return _result(head_ref, violations, governance_paths)
 
 
 def _default_base(root: Path) -> str:
@@ -580,13 +618,21 @@ def assess_worktree(root: Path, base: str = "", head_ref: str = "") -> dict:
         "--show-current",
     ).strip()
     resolved_base = base or _default_base(root)
-    return _assess_entries(
+    if not branch.startswith(REMEDIATION_PREFIX):
+        return {
+            "status": "not_required",
+            "head_ref": branch,
+            "violations": [],
+        }
+    violations, governance_paths = _assess_commits(
         root,
         resolved_base,
         "HEAD",
-        branch,
-        _worktree_entries(root, resolved_base),
     )
+    violations.extend(
+        _entry_violations(_worktree_entries(root, "HEAD"))
+    )
+    return _result(branch, violations, governance_paths)
 
 
 def main() -> int:

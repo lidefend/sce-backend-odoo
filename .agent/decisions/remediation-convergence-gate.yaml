@@ -26,6 +26,10 @@ decision:
         - AGENTS.md
         - make/ci.mk
       boundary: every path in the commit must be governance-only
+      exact_commit_only: >-
+        Exemption applies only to the diff introduced by the qualified governance
+        commit. Later fix commits and uncommitted worktree edits are reviewed
+        again, even when they touch the same path.
   enforcement:
     classifier: scripts/ci/remediation_logic_review.py
     local_entry: make ci.local.iteration
@@ -38,3 +42,4 @@ decision:
   accepted_limits:
     - Inline edits inside an existing function body require independent review; no syntax rule can prove semantic intent.
     - The gate blocks structural additions and fails closed on parse errors rather than guessing intent.
+    - Governance files are not globally exempt; exemption is evaluated per commit.

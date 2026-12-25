@@ -51,3 +51,13 @@ external commands. No real tenant account is used.
   per declared product, and matching refresh/guard snapshot IDs.
 - Removed the server-wide two-edition default from the direct published-face
   entry; empty input resolves from the bound duty declaration.
+
+## Independent review R2-02/R2-03 correction
+
+- Governance exemption is now evaluated per commit. Only the diff introduced by
+  a qualified independent `governance:` commit is exempt; later fix commits and
+  uncommitted worktree edits are checked again on the same paths.
+- Empty modules gaining a function, parameter rename plus addition, and
+  single-parameter arrows without parentheses are blocked.
+- Non-runtime paths are filtered before reading, so binary acceptance evidence
+  under `docs/` is allowed without UTF-8 decoding.

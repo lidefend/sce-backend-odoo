@@ -26,6 +26,14 @@ class Repository:
             "config/ops/example.json",
             '{"existing": true}\n',
         )
+        self.write(
+            "scripts/ops/empty.py",
+            "",
+        )
+        self.write(
+            "frontend/apps/web/src/runtime.ts",
+            "export const existing = value => value;\n",
+        )
         self.git("add", ".")
         self.git("commit", "-q", "-m", "base")
         self.base = self.git("rev-parse", "HEAD").strip()
@@ -131,6 +139,43 @@ class RemediationLogicReviewTests(unittest.TestCase):
             {item["kind"] for item in result["violations"]},
         )
 
+    def test_renamed_parameter_plus_new_parameter_is_blocked(self) -> None:
+        self.repo.write(
+            "scripts/ops/runtime.py",
+            "def existing(renamed, extra=None):\n    return renamed\n",
+        )
+        result = self.repo.assess(self.repo.commit())
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn(
+            "callable_api_expanded",
+            {item["kind"] for item in result["violations"]},
+        )
+
+    def test_function_added_to_an_empty_module_is_blocked(self) -> None:
+        self.repo.write(
+            "scripts/ops/empty.py",
+            "def added():\n    return True\n",
+        )
+        result = self.repo.assess(self.repo.commit())
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn(
+            "runtime_definition_added",
+            {item["kind"] for item in result["violations"]},
+        )
+
+    def test_unparenthesized_single_parameter_arrow_is_blocked(self) -> None:
+        self.repo.write(
+            "frontend/apps/web/src/runtime.ts",
+            "export const existing = value => value;\n"
+            "export const added = value => value;\n",
+        )
+        result = self.repo.assess(self.repo.commit())
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn(
+            "runtime_function_added",
+            {item["kind"] for item in result["violations"]},
+        )
+
     def test_new_runtime_file_is_blocked(self) -> None:
         self.repo.write(
             "addons/smart_core/handlers/new_adapter.py",
@@ -191,6 +236,47 @@ class RemediationLogicReviewTests(unittest.TestCase):
             ["scripts/ci/new_guard.py"],
         )
 
+    def test_later_fix_commit_cannot_reuse_governance_exemption(self) -> None:
+        self.repo.write(
+            "scripts/ci/new_guard.py",
+            "def guard():\n    return True\n",
+        )
+        self.repo.commit("governance: add review gate")
+        self.repo.write(
+            "scripts/ci/new_guard.py",
+            "def guard():\n    return True\n\n"
+            "def later_addition():\n    return True\n",
+        )
+        head = self.repo.commit("fix: extend the governance file")
+        result = self.repo.assess(head)
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn(
+            "runtime_definition_added",
+            {item["kind"] for item in result["violations"]},
+        )
+
+    def test_worktree_cannot_reuse_committed_governance_exemption(self) -> None:
+        self.repo.write(
+            "scripts/ci/new_guard.py",
+            "def guard():\n    return True\n",
+        )
+        self.repo.commit("governance: add review gate")
+        self.repo.write(
+            "scripts/ci/new_guard.py",
+            "def guard():\n    return True\n\n"
+            "def uncommitted_addition():\n    return True\n",
+        )
+        result = review.assess_worktree(
+            self.repo.root,
+            self.repo.base,
+            "fix/example",
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn(
+            "runtime_definition_added",
+            {item["kind"] for item in result["violations"]},
+        )
+
     def test_governance_label_cannot_exempt_product_logic(self) -> None:
         self.repo.write(
             "scripts/ops/runtime.py",
@@ -216,6 +302,17 @@ class RemediationLogicReviewTests(unittest.TestCase):
             "runtime_file_added",
             {item["kind"] for item in result["violations"]},
         )
+
+    def test_binary_acceptance_evidence_under_docs_is_allowed(self) -> None:
+        target = self.repo.root / "docs" / "acceptance.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe\x00")
+        result = review.assess_worktree(
+            self.repo.root,
+            self.repo.base,
+            "fix/example",
+        )
+        self.assertEqual(result["status"], "convergence_only")
 
 
 if __name__ == "__main__":
