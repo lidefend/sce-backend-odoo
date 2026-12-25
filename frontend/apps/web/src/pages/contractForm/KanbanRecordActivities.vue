@@ -16,6 +16,10 @@
     />
     <ProfessionalCollaborationComposer
       v-if="activeMode === 'activity'"
+      v-model:activity-assignee-id="activityAssigneeId"
+      v-model:activity-summary="activitySummary"
+      v-model:activity-deadline="activityDeadline"
+      v-model:activity-note="activityNote"
       activity
       :posting="posting"
       :users-loading="usersLoading"
@@ -36,10 +40,6 @@
       :selected-mention-users="[]"
       :collaboration-user-choices="[]"
       :activity-assignee-options="userOptions"
-      v-model:activity-assignee-id="activityAssigneeId"
-      v-model:activity-summary="activitySummary"
-      v-model:activity-deadline="activityDeadline"
-      v-model:activity-note="activityNote"
       activity-assignee-label="负责人"
       activity-summary-label="事项"
       activity-deadline-label="截止日期"

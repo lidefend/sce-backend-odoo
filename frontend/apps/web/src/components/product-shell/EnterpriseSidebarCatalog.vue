@@ -9,7 +9,7 @@
       <ScButton variant="ghost" size="small" type="button" @click="catalog.refresh">重试</ScButton>
     </template>
   </ScInlineState>
-  <slot :menuSearchNodes="menuSearchNodes" :hasNavigation="nodes.length > 0" />
+  <slot :menu-search-nodes="menuSearchNodes" :has-navigation="nodes.length > 0" />
 </template>
 
 <script setup lang="ts">

@@ -1957,6 +1957,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/audit/generate_frontend_rendering_detail_inventory.py": "verify.frontend.rendering_detail_state.unit",
             "scripts/audit/generate_frontend_visual_projection_inventory.py": "verify.frontend.rendering_detail_state.unit",
             "scripts/verify/frontend_rendering_detail_state_guard.py": "verify.frontend.rendering_detail_state.unit",
+            "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue": "verify.frontend.rendering_detail_state.unit",
+            "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json": "verify.frontend.rendering_detail_state.unit",
             "frontend/apps/web/scripts/view_type_render_coverage_probe.ts": "verify.frontend.view_type_render_coverage.guard",
             "scripts/verify/frontend_project_domain_rollout.py": "verify.frontend.project_domain_rollout.unit",
             "scripts/verify/frontend_state_dashboard_browser.mjs": "verify.frontend.state_dashboard.unit",

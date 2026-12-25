@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "065381a3dd2bfe2ed1eae2b429e63c2ae0e84c7242db551376bc989e6a74c59a",
+  "inputDigest": "08947aea52953dbd0ad4e8c1d3cd5fc5ccdd7ac534ace73e8231d0f38801ec01",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -717,7 +717,7 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 237,
+    "formalStyleSourceCount": 239,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,

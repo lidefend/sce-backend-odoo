@@ -6,7 +6,8 @@
           <th scope="col" :rowspan="2">{{ labels.rowGroup }}</th>
           <th v-for="column in matrix.columns" :key="column.key" scope="colgroup" :colspan="model.measures.length">
             {{ column.label || labels.totalLabel }}
-            <ScButton v-if="model.pivotLinks.column[column.key]" type="button" size="small" variant="ghost"
+            <ScButton
+v-if="model.pivotLinks.column[column.key]" type="button" size="small" variant="ghost"
               :aria-label="branchLabel('column', column.key, column.label)"
               :aria-expanded="isExpanded('column', column.key)" data-analysis-expand="column"
               @click="openBranch('column', column.key, column.label)"
@@ -27,7 +28,8 @@
           <tr v-for="row in matrix.rows" :key="row.key">
             <th scope="row">
             {{ row.label || labels.totalLabel }}
-              <ScButton v-if="model.pivotLinks.row[row.key]" type="button" size="small" variant="ghost"
+              <ScButton
+v-if="model.pivotLinks.row[row.key]" type="button" size="small" variant="ghost"
                 :aria-label="branchLabel('row', row.key, row.label)"
                 :aria-expanded="isExpanded('row', row.key)" data-analysis-expand="row"
                 @click="openBranch('row', row.key, row.label)"

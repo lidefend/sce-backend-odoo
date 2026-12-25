@@ -1629,6 +1629,8 @@ RULES = (
         "verify.frontend.component_driver_takeover.unit",
     )),
     Rule((
+        "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
         "scripts/audit/generate_frontend_rendering_detail_inventory.py",
         "scripts/audit/generate_frontend_visual_projection_inventory.py",
         "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",

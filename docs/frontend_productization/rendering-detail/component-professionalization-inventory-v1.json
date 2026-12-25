@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "de1f21e9ae6d784cb5b9bdacb7e52a23a2c73ee64d9da45162d962a7d4cbdeec",
-  "generatorDigest": "527797a953cb2d6c6455b3959247e5a555633d65ca2afd26cb187aec9b5a7e53",
+  "sourceIdentity": "edbfce274b66ce88eda7229eb903057607e8410026ff139bbcf55fafdeb3da56",
+  "generatorDigest": "4a86e45d775cd67391eafb9b921d49137126e5f2cacbb96a1783a5840acd8746",
   "ownershipDigest": "ea4740611991272c12d99accfdbaf7a194e6beec0827f3823c968ba235c411d2",
-  "inputDigest": "78e1d18e9a37dc211a2cb9b64a8d457f587bae67d11c57b8e969581ca4c7b5ef",
+  "inputDigest": "dc8a37d8732a46847e503c0a8b23215f3ce5991c34367f37a65690a9720990aa",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -20,18 +20,19 @@
     "permission and route authority changes"
   ],
   "summary": {
-    "surfaceCount": 198,
+    "surfaceCount": 199,
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
-    "gap": 2,
+    "gap": 3,
     "governed_composite": 128,
     "governed_primitive": 49,
     "p3_out_of_scope": 19,
-    "unassignedGapSourceCount": 2
+    "unassignedGapSourceCount": 3
   },
   "nextBatch": null,
   "unassignedGapSources": [
+    "frontend/apps/web/src/components/professional-fields/NativeRelationBarcodeScan.vue",
     "frontend/apps/web/src/components/template/NativeColorPicker.vue",
     "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue"
   ],
@@ -1492,7 +1493,8 @@
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
         "loading",
-        "error"
+        "error",
+        "disabled"
       ],
       "rawControls": {},
       "governedStatePrimitives": [
@@ -1582,6 +1584,21 @@
       "targetBatch": "p0-navigation-hierarchy-composite-completion-v1"
     },
     {
+      "source": "frontend/apps/web/src/components/professional-fields/NativeRelationBarcodeScan.vue",
+      "formalProductLayer": "P0",
+      "status": "gap",
+      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "stateTypes": [
+        "error",
+        "disabled"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScInlineState"
+      ],
+      "targetBatch": null
+    },
+    {
       "source": "frontend/apps/web/src/components/professional-fields/PaymentSettlementDetailCollectionControl.vue",
       "formalProductLayer": "P0",
       "status": "governed_composite",
@@ -1662,6 +1679,7 @@
       "status": "governed_composite",
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
+        "disabled",
         "focus"
       ],
       "rawControls": {},
