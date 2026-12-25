@@ -1,0 +1,138 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225",
+  "baseline_sha": "ec6327f8566d0d4d1a959999918c3d52ff815087",
+  "branch": "fix/daily-published-face-carriers-20261225",
+  "goal": ".agent/goals/DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225.yaml",
+  "record": "docs/ops/iterations/daily_runtime_published_face_carriers_20261225.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/decisions/remediation-convergence-gate.yaml",
+    ".agent/goals/DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225.yaml",
+    ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    "AGENTS.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/iterations/daily_runtime_published_face_carriers_20261225.md",
+    "make/ci.mk",
+    "make/codex.mk",
+    "make/dev.mk",
+    "make/guards.mk",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/remediation_logic_review.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/ci/test_remediation_logic_review.py",
+    "scripts/ops/daily_runtime_duty_edition_release.py",
+    "scripts/ops/daily_runtime_duty_odoo_shell.py",
+    "scripts/ops/daily_runtime_release_orchestration.py",
+    "scripts/ops/daily_runtime_published_face_converge.py",
+    "scripts/ops/test_daily_runtime_duty_edition_release.py",
+    "scripts/ops/test_daily_runtime_duty_odoo_shell.py",
+    "scripts/ops/test_daily_runtime_release_orchestration.py",
+    "scripts/ops/test_daily_runtime_published_face_converge.py",
+    "scripts/verify/frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database, tenant account or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.ci.workflow.contract",
+      "reason": "R3-01 only converges the existing remediation gate so merge-conflict resolutions cannot introduce runtime logic outside the independent governance-commit exemption."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass the existing pull-request gates at its exact head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This repair does not claim scheduled mainline release qualification, deployment, or post-deployment tenant acceptance."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "focused": {
+      "target": "verify.daily.runtime.release_orchestration.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_release_orchestration.py",
+        "scripts/ops/test_daily_runtime_release_orchestration.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "published_face_binding": {
+      "target": "verify.daily.runtime.published_face.converge",
+      "inputs": [
+        "scripts/ops/daily_runtime_duty_edition_release.py",
+        "scripts/ops/daily_runtime_duty_odoo_shell.py",
+        "scripts/ops/daily_runtime_published_face_converge.py",
+        "make/dev.mk",
+        "make/guards.mk",
+        "scripts/ops/test_daily_runtime_published_face_converge.py",
+        "scripts/ops/test_daily_runtime_duty_edition_release.py",
+        "scripts/ops/test_daily_runtime_duty_odoo_shell.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "edition_resolution": {
+      "target": "verify.daily.duty.edition_release",
+      "inputs": [
+        "scripts/ops/daily_runtime_duty_edition_release.py",
+        "scripts/ops/test_daily_runtime_duty_edition_release.py"
+      ],
+      "kind": "offline"
+    },
+    "duty_shell_identity": {
+      "target": "verify.daily.runtime.duty.identity.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_odoo_shell.py",
+        "scripts/ops/test_daily_runtime_duty_identity.py",
+        "scripts/ops/test_daily_runtime_duty_odoo_shell.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "incremental_selection": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "make/codex.mk",
+        "make/dev.mk",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "remediation_convergence_gate": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "AGENTS.md",
+        ".agent/decisions/remediation-convergence-gate.yaml",
+        ".github/workflows/professional_quality_gate.yml",
+        "make/ci.mk",
+        "scripts/ci/backend_impact_plan.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/remediation_logic_review.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "scripts/ci/test_remediation_logic_review.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit R3-01 as an independent governance change, rerun the precise gate on the clean candidate, push the exact head, and verify all required PR CI before protected merge.",
+  "status": "verification_pending"
+}

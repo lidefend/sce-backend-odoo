@@ -20,6 +20,7 @@ try:
     from scripts.ci import native_view_label_scope
     from scripts.ci import contract_mechanism_impact, backend_test_scope
     from scripts.ci import candidate_publication_boundary, native_reuse_review
+    from scripts.ci import remediation_logic_review
 except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import ci_path_ownership
     import contract_only_scope
@@ -28,6 +29,7 @@ except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import backend_test_scope
     import candidate_publication_boundary
     import native_reuse_review
+    import remediation_logic_review
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -957,8 +959,17 @@ def main() -> int:
     }
     if args.event == "pull_request" and args.base and args.head:
         native_review = native_reuse_review.assess(ROOT, args.base, args.head, args.head_ref, paths)
+        remediation_review = remediation_logic_review.assess(
+            ROOT,
+            args.base,
+            args.head,
+            args.head_ref,
+            paths,
+        )
         report["native_reuse_review"] = native_review
         outputs["native_reuse_review_status"] = native_review["status"]
+        report["remediation_logic_review"] = remediation_review
+        outputs["remediation_logic_review_status"] = remediation_review["status"]
     print(json.dumps(report, indent=2, sort_keys=True))
     output_path = args.github_output or (
         Path(os.environ["GITHUB_OUTPUT"]) if os.environ.get("GITHUB_OUTPUT") else None

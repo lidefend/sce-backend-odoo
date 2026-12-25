@@ -82,6 +82,25 @@ class DutyResolutionTests(unittest.TestCase):
         self.assertEqual(duty["edition"]["allowed_product_keys"], [STANDARD])
         self.assertEqual(duty["edition"]["version_prefix"], "daily-navigation")
 
+    def test_ambient_database_must_match_the_resolved_duty(self):
+        duty = ENTRY.resolve_release_duty(CUSTOMER_DUTY)
+        with mock.patch.dict(
+            os.environ,
+            {"DB_NAME": "sc_demo"},
+        ), mock.patch.object(
+            ENTRY,
+            "resolve_release_duty",
+            return_value=dict(duty),
+        ):
+            with self.assertRaisesRegex(
+                ENTRY.EditionReleaseEntryError,
+                "does not belong to duty customer_tenant_dev",
+            ):
+                ENTRY.execute(
+                    CUSTOMER_DUTY,
+                    action="readback",
+                )
+
     def test_the_platform_control_duty_is_refused(self):
         # The parameter names the database that *carries* the effective release
         # snapshot; it is not the platform's publication authority.

@@ -1006,6 +1006,8 @@ verify.ci.frontend_performance_control_checkout.unit: guard.prod.forbid
 
 verify.ci.workflow.contract: guard.prod.forbid verify.ci.orm_selection.unit verify.ci.path_ownership.unit verify.test.dependency_baseline.unit
 	@python3 -m unittest scripts.ci.test_ci_risk_classifier.NativeReuseReviewTests
+	@python3 -m py_compile scripts/ci/remediation_logic_review.py scripts/ci/test_remediation_logic_review.py
+	@PYTHONPATH=. python3 -m unittest scripts.ci.test_remediation_logic_review
 	@python3 -m py_compile scripts/ci/product_fact_closure_evidence.py scripts/ci/test_product_fact_closure_evidence.py
 	@PYTHONPATH=. python3 scripts/ci/test_product_fact_closure_evidence.py
 	@python3 -m py_compile scripts/ci/test_self_hosted_runner_cleanup.py
@@ -1365,6 +1367,7 @@ ci.local.iteration: guard.prod.forbid verify.baseline.iteration.execution.policy
 	@python3 scripts/ops/agent_run_context.py
 	@$(MAKE) --no-print-directory ci.delivery.plan.merge
 	@git diff --check
+	@python3 scripts/ci/remediation_logic_review.py --worktree
 	@python3 scripts/ops/local_quick_evidence.py preflight
 	@python3 scripts/verify/construction_core_extension_intent_handlers_split_guard.py
 	@python3 scripts/verify/frontend_page_contract_boundary_guard.py --check-only

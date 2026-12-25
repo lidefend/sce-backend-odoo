@@ -1408,13 +1408,12 @@ release.daily_dev.acceptance.publish: DAILY_RUNTIME_EXPECTED_SHA := $(DAILY_ACCE
 release.daily_dev.acceptance.publish: guard.prod.forbid verify.daily_dev.acceptance.env.guard env.matrix.check verify.daily_dev.runtime_repo.clean verify.daily_dev.product_menu_release_gate.guard daily.runtime.entry.verify verify.daily_dev.acceptance.formal_surface verify.daily_dev.acceptance.release
 	@echo "[release.daily_dev.acceptance.publish] PASS base_url=$(ACCEPTANCE_BASE_URL) db=$(DB_NAME) head=$$(git rev-parse --short HEAD)"
 
-DAILY_PRODUCT_NAVIGATION_DUTY ?= demo
-DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS ?= $(if $(strip $(PRODUCT_MENU_CATALOG_PRODUCT_KEYS)),$(PRODUCT_MENU_CATALOG_PRODUCT_KEYS),construction.standard construction.preview)
+DAILY_PRODUCT_NAVIGATION_DUTY ?=
 
 release.daily_product_navigation.snapshot: guard.prod.forbid
 	@test "$(ENV)" = "dev" || { echo "daily product navigation snapshot requires ENV=dev" >&2; exit 2; }
-	@test "$(DB_NAME)" = "sc_demo" || { echo "daily product navigation snapshot requires DB_NAME=sc_demo" >&2; exit 2; }
-	@case "$(DAILY_PRODUCT_NAVIGATION_PRODUCT_KEY)" in construction.standard|construction.preview) ;; *) echo "daily product navigation snapshot product key is not allowed" >&2; exit 2;; esac
+	@test -n "$(DAILY_PRODUCT_NAVIGATION_DUTY)" || { echo "daily product navigation snapshot requires a duty" >&2; exit 2; }
+	@test -n "$(DAILY_PRODUCT_NAVIGATION_PRODUCT_KEY)" || { echo "daily product navigation snapshot requires a declared product key" >&2; exit 2; }
 	@test "$${CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT:-}" = "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION" || { echo "daily product navigation snapshot confirmation is required" >&2; exit 2; }
 	@CONFIRM_DAILY_DUTY_EDITION_RELEASE=RELEASE_DECLARED_EDITION_INTO_DAILY_DUTY \
 	  python3 scripts/ops/daily_runtime_duty_edition_release.py publish \
@@ -1427,7 +1426,8 @@ release.daily_product_navigation.snapshot: guard.prod.forbid
 # never be separated into two manual steps again.
 release.daily_product_navigation.refresh: guard.prod.forbid
 	@test "$${CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT:-}" = "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION" || { echo "daily product navigation refresh requires CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT=RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION" >&2; exit 2; }
-	@set -e; for key in $$(printf '%s' "$(DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS)" | tr ',' ' '); do \
+	@test -n "$(strip $(PRODUCT_MENU_CATALOG_PRODUCT_KEYS))" || { echo "daily product navigation refresh requires the duty's declared product scope" >&2; exit 2; }
+	@set -e; for key in $$(printf '%s' "$(PRODUCT_MENU_CATALOG_PRODUCT_KEYS)" | tr ',' ' '); do \
 	  $(MAKE) --no-print-directory release.daily_product_navigation.snapshot DAILY_PRODUCT_NAVIGATION_PRODUCT_KEY="$$key"; \
 	done
 

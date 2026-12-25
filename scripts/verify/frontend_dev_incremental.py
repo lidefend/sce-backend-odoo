@@ -4456,11 +4456,13 @@ RULES = (
         "config/ops/daily_runtime_duty_stack",
         "config/nginx/templates/default.conf.template",
         "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_odoo_shell.py",
         "scripts/ops/daily_runtime_database_duty.py",
         "scripts/ops/daily_runtime_tenant_topology_inventory.py",
         "scripts/ops/daily_runtime_tenant_addons_deliver.py",
         "scripts/ops/daily_runtime_tenant_recovery_contract_v1.json",
         "scripts/ops/test_daily_runtime_duty_identity.py",
+        "scripts/ops/test_daily_runtime_duty_odoo_shell.py",
         "scripts/verify/tenant_product_payload_boundary_guard.py",
     ), (
         "verify.tenant.product_payload_boundary",

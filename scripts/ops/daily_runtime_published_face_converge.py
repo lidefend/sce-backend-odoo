@@ -45,7 +45,7 @@ REMOTE_ROOT = "/opt/projects/repos/sce-product-odoo"
 DEFAULT_ENV_NAME = "dev"
 DEFAULT_ENV_FILE = ""
 DEFAULT_DATABASE = ""
-DEFAULT_PRODUCT_KEYS = "construction.standard,construction.preview"
+DEFAULT_PRODUCT_KEYS = ""
 CONFIRMATION = "REFRESH_DAILY_RUNTIME_PUBLISHED_FACE_FROM_LOCKED_CONTRACT"
 SNAPSHOT_CONFIRMATION = "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -78,8 +78,8 @@ if root != fixed_root or not root.is_dir():
     emit({"status": "BLOCKED", "reason": "INVALID_REMOTE_REPOSITORY", "remote_root": str(root)}, 1)
 if not full_sha.fullmatch(expected_sha):
     emit({"status": "BLOCKED", "reason": "INVALID_CANDIDATE_REVISION", "remote_root": str(root)}, 1)
-if not login or not product_keys:
-    emit({"status": "BLOCKED", "reason": "MISSING_PRINCIPAL_OR_PRODUCT_SCOPE", "remote_root": str(root)}, 1)
+if not login:
+    emit({"status": "BLOCKED", "reason": "MISSING_PRINCIPAL", "remote_root": str(root)}, 1)
 
 lock_path = Path("/run/lock/sc_daily-runtime-published-face.lock")
 lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -141,6 +141,7 @@ reuse_reason = (
 
 sys.path.insert(0, str(root / "scripts" / "ops"))
 import daily_runtime_duty_identity as duty_identity
+import daily_runtime_duty_edition_release as edition_release
 
 
 def refuse(reason, **extra):
@@ -151,8 +152,11 @@ def refuse(reason, **extra):
 
 try:
     declaration = duty_identity.load_declaration()
-    resolved_duty = duty_identity.resolve(duty_name)
-except duty_identity.DutyIdentityError as exc:
+    resolved_duty = edition_release.resolve_release_duty(duty_name)
+except (
+    duty_identity.DutyIdentityError,
+    edition_release.EditionReleaseEntryError,
+) as exc:
     refuse("DUTY_IDENTITY_UNRESOLVED", detail=str(exc))
 
 resolved_database = str(resolved_duty.get("database") or "")
@@ -162,6 +166,30 @@ if not resolved_database or not carrier or not role:
     refuse("DUTY_IDENTITY_INCOMPLETE", duty=duty_name)
 if resolved_database != database:
     refuse("DUTY_DATABASE_MISMATCH", duty=duty_name, resolved=resolved_database, asked=database)
+
+declared_product_keys = list(resolved_duty["edition"]["allowed_product_keys"])
+if product_keys:
+    try:
+        for product_key in product_keys:
+            edition_release.assert_declared_product_key(
+                resolved_duty,
+                product_key,
+            )
+    except edition_release.EditionReleaseEntryError as exc:
+        refuse(
+            "DUTY_PRODUCT_SCOPE_MISMATCH",
+            duty=duty_name,
+            detail=str(exc),
+        )
+    if sorted(product_keys) != sorted(declared_product_keys):
+        refuse(
+            "DUTY_PRODUCT_SCOPE_MISMATCH",
+            duty=duty_name,
+            requested=product_keys,
+            declared=declared_product_keys,
+        )
+else:
+    product_keys = declared_product_keys
 
 ops_root = Path(str(declaration.get("ops_root") or ""))
 if not str(ops_root).startswith("/"):
@@ -226,7 +254,7 @@ env.update(
         "COMPOSE_PROJECT_NAME": carrier,
         "DB_USER": role,
         "PRODUCT_MENU_CATALOG_FULL_PRODUCT_LOGIN": login,
-        "PRODUCT_MENU_CATALOG_PRODUCT_KEYS": product_keys_arg,
+        "PRODUCT_MENU_CATALOG_PRODUCT_KEYS": ",".join(product_keys),
         "CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT": "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION",
         "DAILY_PRODUCT_NAVIGATION_DUTY": duty_name,
         # ``guard.codex.fast.upgrade`` refuses a module upgrade under CODEX_MODE=fast
@@ -251,6 +279,8 @@ MAKE_BINDINGS = [
     "DB_NAME=" + resolved_database,
     "COMPOSE_PROJECT_NAME=" + carrier,
     "DB_USER=" + role,
+    "DAILY_PRODUCT_NAVIGATION_DUTY=" + duty_name,
+    "PRODUCT_MENU_CATALOG_PRODUCT_KEYS=" + ",".join(product_keys),
 ]
 
 # The module upgrade is *not* run here.  The checkout's ``mod.upgrade`` entry
@@ -330,6 +360,21 @@ if isinstance(guard, dict):
 
 declared = sorted(product_keys)
 observed = sorted(row["product_key"] for row in products)
+products_by_key = {
+    row["product_key"]: row
+    for row in products
+    if row.get("product_key")
+}
+refreshed = sorted(refreshes)
+refresh_matches = (
+    refreshed == declared
+    and all(
+        int((refreshes.get(key) or {}).get("snapshot_id") or 0) > 0
+        and int((refreshes.get(key) or {}).get("snapshot_id") or 0)
+        == int((products_by_key.get(key) or {}).get("snapshot_id") or 0)
+        for key in declared
+    )
+)
 # The declared delivery rule is the locked P1 product definition: a product
 # profile serves its released entries plus (for a preview profile) its explicitly
 # declared preview entries. So the released count must equal the policy's released
@@ -337,7 +382,7 @@ observed = sorted(row["product_key"] for row in products)
 # gate must expose exactly the effective sum. Comparing the gate count to the
 # released count alone used to reject a preview product that had converged
 # correctly.
-agreed = bool(products) and observed == declared and all(
+agreed = bool(products) and observed == declared and refresh_matches and all(
     row["snapshot_id"] > 0
     and row["snapshot_version"]
     and row["snapshot_released_page_count"] > 0
@@ -472,8 +517,8 @@ def preflight(
         raise ConvergeError("ssh host must be a configured host alias")
     if not LOGIN.fullmatch(login or ""):
         raise ConvergeError("the daily full-product principal must be a plain login")
-    if not product_keys:
-        raise ConvergeError("product keys must be a non-empty comma-separated product key list")
+    if product_keys and any(not PRODUCT_KEY.fullmatch(item) for item in product_keys):
+        raise ConvergeError("product keys must be a comma-separated product key list")
     if any(not MODULE_KEY.fullmatch(item) for item in modules):
         raise ConvergeError("upgrade modules must be a comma-separated module name list")
 
@@ -563,6 +608,19 @@ def converge(
             + (f" converge_tail={str(evidence.get('converge_tail') or '').strip()[-1500:]}"
                if str(evidence.get('converge_tail') or '').strip() else "")
         )
+    if not product_keys:
+        product_keys = list(evidence.get("product_keys") or [])
+        if (
+            not product_keys
+            or len(set(product_keys)) != len(product_keys)
+            or any(
+                not isinstance(item, str) or not PRODUCT_KEY.fullmatch(item)
+                for item in product_keys
+            )
+        ):
+            raise ConvergeError(
+                "remote evidence did not bind the duty's declared product scope"
+            )
     if (
         evidence.get("expected_sha") != expected_sha
         or evidence.get("head") != expected_sha
@@ -573,6 +631,34 @@ def converge(
         or (modules and evidence.get("upgrade_mode") not in ("run", "reused", "governed_entry"))
     ):
         raise ConvergeError("daily runtime published-face evidence differs from the declared scope")
+    evidence_products = evidence.get("products")
+    if (
+        not isinstance(evidence_products, list)
+        or any(not isinstance(row, dict) for row in evidence_products)
+        or sorted(
+            str(row.get("product_key") or "")
+            for row in evidence_products
+        )
+        != sorted(product_keys)
+    ):
+        raise ConvergeError("daily runtime published-face products differ from the declared scope")
+    products_by_key = {
+        str(row.get("product_key") or ""): row
+        for row in evidence_products
+        if isinstance(row, dict) and row.get("product_key")
+    }
+    refreshes = evidence.get("refreshes")
+    if (
+        not isinstance(refreshes, dict)
+        or sorted(refreshes) != sorted(product_keys)
+        or any(
+            int((refreshes.get(key) or {}).get("snapshot_id") or 0) <= 0
+            or int((refreshes.get(key) or {}).get("snapshot_id") or 0)
+            != int((products_by_key.get(key) or {}).get("snapshot_id") or 0)
+            for key in product_keys
+        )
+    ):
+        raise ConvergeError("daily runtime published-face refresh snapshot identity differs from the declared scope")
     if binding is not None:
         # The remote resolves the carrier from the duty declaration; a run that
         # upgraded or frozen another carrier must never be accepted as this
@@ -744,7 +830,11 @@ def main() -> int:
     parser.add_argument("--expected-sha", required=True, help="exact candidate revision the remote tree must be at")
     parser.add_argument("--ssh-host", required=True, help="governed ssh host alias of the daily runtime")
     parser.add_argument("--login", required=True, help="daily full-product release-acceptance principal")
-    parser.add_argument("--product-keys", default=DEFAULT_PRODUCT_KEYS, help="declared published product scope")
+    parser.add_argument(
+        "--product-keys",
+        default=DEFAULT_PRODUCT_KEYS,
+        help="optional narrowing of the bound duty's declared published product scope",
+    )
     parser.add_argument(
         "--upgrade-modules",
         default="",
@@ -766,10 +856,14 @@ def main() -> int:
         help="run the module upgrade even when the recorded module trees still match",
     )
     args = parser.parse_args()
-    product_keys = parse_product_keys(args.product_keys)
+    product_keys = (
+        parse_product_keys(args.product_keys)
+        if args.product_keys
+        else []
+    )
+    binding = bind_target(args)
     modules = parse_modules(args.upgrade_modules)
     tree_ids = module_tree_ids(Path(args.repository), args.expected_sha, modules)
-    binding = bind_target(args)
     declared_modules = declared_duty_modules(args)
     if modules and not set(modules).issubset(declared_modules):
         raise ConvergeError(
@@ -806,7 +900,7 @@ def main() -> int:
         "login": args.login,
         "database": binding["database"],
         "database_binding": binding,
-        "product_keys": product_keys,
+        "product_keys": list(evidence.get("product_keys") or product_keys),
         "upgrade_modules": modules,
         "declared_duty_modules": declared_modules,
         "governed_upgrade": governed_upgrade,
@@ -817,7 +911,9 @@ def main() -> int:
     target.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
         "[daily.runtime.published_face.converge] PASS "
-        f"sha={args.expected_sha[:12]} products={','.join(product_keys)} report={target}"
+        f"sha={args.expected_sha[:12]} "
+        f"products={','.join(evidence.get('product_keys') or product_keys)} "
+        f"report={target}"
     )
     return 0
 

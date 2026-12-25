@@ -281,9 +281,7 @@ verify.daily_dev.acceptance.env.guard:
 # declare the daily lane's published product scope explicitly. The declaration is
 # fail-closed (an unknown product key aborts the run) and defaults to the full
 # published scope, so a lane can never silently narrow its way past drift.
-DAILY_PRODUCT_MENU_PRODUCT_KEYS ?= construction.standard,construction.preview
 DAILY_PRODUCT_MENU_FULL_PRODUCT_LOGIN ?= $(or $(PRODUCT_MENU_CATALOG_FULL_PRODUCT_LOGIN),$(ACCEPTANCE_LOGIN))
-DAILY_DEV_PRODUCT_MENU_DUTY ?= demo
 
 verify.product_menu_release_gate.contract.unit:
 	@python3 -m py_compile scripts/verify/production_menu_release_gate_guard.py scripts/verify/test_product_menu_release_gate_contract.py
@@ -297,15 +295,17 @@ verify.daily.published_face.target.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_release_preflight_target_validation.py
 
 verify.daily_dev.product_menu_release_gate.guard: guard.prod.forbid verify.product_menu_release_gate.contract.unit verify.daily.published_face.target.unit
+	@test -n "$(DAILY_PRODUCT_NAVIGATION_DUTY)" || { echo "[DENY] DAILY_PRODUCT_NAVIGATION_DUTY must name the bound daily duty" >&2; exit 2; }
+	@test -n "$(PRODUCT_MENU_CATALOG_PRODUCT_KEYS)" || { echo "[DENY] PRODUCT_MENU_CATALOG_PRODUCT_KEYS must use the bound duty's declared product scope" >&2; exit 2; }
 	@test -n "$(DAILY_PRODUCT_MENU_FULL_PRODUCT_LOGIN)" || { echo "[DENY] DAILY_PRODUCT_MENU_FULL_PRODUCT_LOGIN must name the daily full-product principal (set PRODUCT_MENU_CATALOG_FULL_PRODUCT_LOGIN or ACCEPTANCE_LOGIN)" >&2; exit 2; }
 	@python3 -m py_compile scripts/ops/daily_runtime_duty_odoo_shell.py scripts/ops/test_daily_runtime_duty_odoo_shell.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_duty_odoo_shell
 	@python3 scripts/ops/daily_runtime_duty_odoo_shell.py \
-		--duty "$(DAILY_DEV_PRODUCT_MENU_DUTY)" \
+		--duty "$(DAILY_PRODUCT_NAVIGATION_DUTY)" \
 		--database "$(DB_NAME)" \
 		--env SC_ENVIRONMENT=dev \
 		--env PRODUCT_MENU_CATALOG_FULL_PRODUCT_LOGIN="$(DAILY_PRODUCT_MENU_FULL_PRODUCT_LOGIN)" \
-		--env PRODUCT_MENU_CATALOG_PRODUCT_KEYS="$(DAILY_PRODUCT_MENU_PRODUCT_KEYS)" \
+		--env PRODUCT_MENU_CATALOG_PRODUCT_KEYS="$(PRODUCT_MENU_CATALOG_PRODUCT_KEYS)" \
 		< scripts/verify/production_menu_release_gate_guard.py
 
 gate.compose.config: check-compose-env

@@ -1,0 +1,21 @@
+schema_version: 1
+goal:
+  id: DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225
+  title: Converge the published product face for every serving daily runtime duty
+  status: active
+  formal_product_layer: P4
+  layer_target: daily runtime release orchestration
+  native_reuse:
+    decision: extend_existing_orchestration
+    upstream: existing namespace route declaration and daily.runtime.published_face.converge
+    gap: the release plan invokes the existing published-face convergence only for the demo duty
+    extension: derive every non-platform serving duty from the generated runtime entry and invoke the existing convergence for each
+    verification: verify.daily.runtime.release_orchestration.unit
+  exclusions:
+    - product_code
+    - product_facts
+    - permissions
+    - database_writes
+    - merge
+    - deployment
+    - browser_acceptance

@@ -1322,8 +1322,9 @@ DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE ?= .runtime/final-acceptance/daily-deplo
 # routes those files to, so an in-place edit of the declaration or the resolver
 # stops in the inner loop instead of at the frozen candidate.
 verify.daily.runtime.duty.identity.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/ops/daily_runtime_duty_identity.py scripts/ops/daily_runtime_database_duty.py scripts/ops/test_daily_runtime_duty_identity.py
+	@python3 -m py_compile scripts/ops/daily_runtime_duty_identity.py scripts/ops/daily_runtime_database_duty.py scripts/ops/test_daily_runtime_duty_identity.py scripts/ops/daily_runtime_duty_odoo_shell.py scripts/ops/test_daily_runtime_duty_odoo_shell.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_duty_identity
+	@python3 -m unittest scripts.ops.test_daily_runtime_duty_odoo_shell
 
 verify.daily.runtime.database.duty: guard.prod.forbid verify.daily.runtime.duty.identity.unit verify.daily.runtime.entry
 	@python3 -m py_compile scripts/ops/daily_runtime_database_duty.py scripts/ops/test_daily_runtime_database_duty.py
@@ -1873,7 +1874,9 @@ daily.runtime.record_identity.resolve: guard.prod.forbid verify.daily.runtime.re
 # revision back.
 DAILY_RUNTIME_PUBLISHED_FACE_EXPECTED_SHA ?= $(DAILY_CANDIDATE_EXPECTED_SHA)
 DAILY_RUNTIME_PUBLISHED_FACE_LOGIN ?= $(DAILY_PRODUCT_MENU_FULL_PRODUCT_LOGIN)
-DAILY_RUNTIME_PUBLISHED_FACE_PRODUCT_KEYS ?= construction.standard,construction.preview
+# The bound duty declaration owns the product scope. An explicit value may
+# only confirm that full scope; an empty value lets the remote entry derive it.
+DAILY_RUNTIME_PUBLISHED_FACE_PRODUCT_KEYS ?=
 # The published face is frozen *from* the locked contract through the module code
 # that projects it, so the projection code must be live before the freeze; a face
 # frozen from stale projection code silently publishes the previous contract.

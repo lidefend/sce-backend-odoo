@@ -507,6 +507,16 @@ def execute(
     if action not in ACTIONS:
         _fail("unsupported edition release action: %s" % action)
     duty = resolve_release_duty(duty_name, declaration)
+    requested_database = str(os.environ.get("DB_NAME") or "").strip()
+    if requested_database and requested_database != duty["database"]:
+        _fail(
+            "database %s does not belong to duty %s (%s)"
+            % (
+                requested_database,
+                duty["duty"],
+                duty["database"],
+            )
+        )
     ops_root = Path(duty_identity.load_declaration(declaration).get("ops_root") or "")
     if not ops_root.is_absolute():
         _fail("the declaration must name an absolute ops root")

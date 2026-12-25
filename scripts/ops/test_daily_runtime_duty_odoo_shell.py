@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -16,6 +17,7 @@ assert SPEC.loader
 SPEC.loader.exec_module(MODULE)
 
 DOCUMENT = {
+    "schema": "daily.runtime.database_duties.v1",
     "duties": [
         {
             "duty": "demo",
@@ -28,6 +30,31 @@ DOCUMENT = {
 
 
 class DutyOdooShellTest(unittest.TestCase):
+    def test_managed_customer_duty_is_resolved_through_the_shared_declaration(self):
+        declaration = ROOT / "config" / "ops" / "daily_runtime_database_duties.v1.json"
+        instances = ROOT / "scripts" / "ops" / "synthetic_duty_instances.sample.json"
+        with mock.patch.dict(
+            os.environ,
+            {"SC_DAILY_RUNTIME_DUTY_INSTANCES": str(instances)},
+        ), mock.patch.object(
+            MODULE,
+            "restart_container",
+            return_value="healthy",
+        ) as restart:
+            code = MODULE.main(
+                [
+                    "--duty",
+                    "customer_tenant_dev",
+                    "--database",
+                    "sc_tenant_sample_dev",
+                    "--declaration",
+                    str(declaration),
+                    "--restart",
+                ]
+            )
+        self.assertEqual(code, 0)
+        restart.assert_called_once_with("sc-tenant-sample-dev-odoo-1")
+
     def test_duty_resolution_and_container_binding(self):
         duty = MODULE.resolve_duty(DOCUMENT, "demo")
         self.assertEqual(duty["database"], "sc_demo")
