@@ -7,10 +7,23 @@
   "record": "docs/ops/iterations/daily_runtime_published_face_carriers_20261225.md",
   "scope": [
     ".agent/active-runs.json",
+    ".agent/decisions/remediation-convergence-gate.yaml",
     ".agent/goals/DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225.yaml",
     ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    "AGENTS.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
     "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
     "docs/ops/iterations/daily_runtime_published_face_carriers_20261225.md",
+    "make/ci.mk",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/remediation_logic_review.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/ci/test_remediation_logic_review.py",
     "scripts/ops/daily_runtime_release_orchestration.py",
     "scripts/ops/daily_runtime_published_face_converge.py",
     "scripts/ops/test_daily_runtime_release_orchestration.py",
@@ -69,9 +82,24 @@
         "scripts/ops/test_daily_runtime_duty_edition_release.py"
       ],
       "kind": "offline"
+    },
+    "remediation_convergence_gate": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "AGENTS.md",
+        ".agent/decisions/remediation-convergence-gate.yaml",
+        ".github/workflows/professional_quality_gate.yml",
+        "make/ci.mk",
+        "scripts/ci/backend_impact_plan.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/remediation_logic_review.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "scripts/ci/test_remediation_logic_review.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the exact convergence fix, publish it through the governed PR entry, and consume current-head required CI before merge.",
+  "next_exact_step": "Push the two-commit exact head, consume current-head required CI, merge PR #1366, deploy, and verify issue #1362 on the practice tenant.",
   "status": "verification_pending"
 }

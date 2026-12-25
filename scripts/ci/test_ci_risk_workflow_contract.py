@@ -1572,6 +1572,22 @@ class ParallelQualityExecutionTest(unittest.TestCase):
         self.assertIn("not_required|ready_for_review", gate["run"])
         self.assertIn("exit 1", gate["run"])
 
+    def test_new_remediation_logic_blocks_the_existing_pr_authorization(self):
+        steps = self.jobs()["professional_authorization"]["steps"]
+        gate = next(
+            step
+            for step in steps
+            if step.get("name") == "Block new logic in remediation candidates"
+        )
+        self.assertEqual(gate["if"], "github.event_name == 'pull_request'")
+        self.assertEqual(
+            gate["env"]["REMEDIATION_LOGIC_STATUS"],
+            "${{ steps.risk.outputs.remediation_logic_review_status }}",
+        )
+        self.assertIn("not_required|convergence_only", gate["run"])
+        self.assertIn("REMEDIATION_CONVERGENCE_REQUIRED", gate["run"])
+        self.assertIn("exit 1", gate["run"])
+
     def test_independent_work_is_parallel_and_protected_name_is_unique(self):
         jobs = self.jobs()
         self.assertEqual(jobs['professional_quality_checks']['needs'], 'professional_authorization')

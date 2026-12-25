@@ -116,6 +116,10 @@ jobs:
             echo '```json'
             jq -c '.native_reuse_review // {"status":"not_required"}' "${RUNNER_TEMP}/risk.json"
             echo '```'
+            echo '#### Remediation convergence review'
+            echo '```json'
+            jq -c '.remediation_logic_review // {"status":"not_required"}' "${RUNNER_TEMP}/risk.json"
+            echo '```'
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Require native reuse evidence for changed candidates
@@ -126,6 +130,19 @@ jobs:
           case "${NATIVE_REUSE_STATUS}" in
             not_required|ready_for_review) ;;
             *) echo "NATIVE_REUSE_REVIEW_EVIDENCE_REQUIRED (see risk summary and AGENTS.md)" >&2; exit 1 ;;
+          esac
+
+      - name: Block new logic in remediation candidates
+        if: github.event_name == 'pull_request'
+        env:
+          REMEDIATION_LOGIC_STATUS: ${{ steps.risk.outputs.remediation_logic_review_status }}
+        run: |
+          case "${REMEDIATION_LOGIC_STATUS}" in
+            not_required|convergence_only) ;;
+            *)
+              echo "REMEDIATION_CONVERGENCE_REQUIRED: fix/* candidates may only converge existing owners and consumers; move new runtime structure to a separate feature topic (see risk summary and AGENTS.md)" >&2
+              exit 1
+              ;;
           esac
 
       - name: Block unmapped product responsibility

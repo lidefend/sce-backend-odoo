@@ -73,6 +73,8 @@ CONTROL_PLANE = {
     'scripts/ci/backend_test_receipt.py': 'verify.ci.workflow.contract',
     'scripts/ci/ci_risk_classifier.py': 'verify.ci.workflow.contract',
     'scripts/ci/native_reuse_review.py': 'verify.ci.precise_selection.unit',
+    'scripts/ci/remediation_logic_review.py': 'verify.ci.workflow.contract',
+    'scripts/ci/test_remediation_logic_review.py': 'verify.ci.workflow.contract',
     'scripts/ci/main_full_release_dispatch.py': 'verify.ci.scheduled_gates',
     'scripts/ci/test_main_full_release_dispatch.py': 'verify.ci.scheduled_gates',
     'scripts/ci/main_full_release_evidence.py': 'verify.ci.scheduled_gates',

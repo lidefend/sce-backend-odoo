@@ -1,0 +1,40 @@
+decision:
+  id: ARCH-DECISION-REMEDIATION-CONVERGENCE-GATE
+  topic: remediation_convergence_and_new_logic_isolation
+  status: active
+  recorded_on: '2026-12-25'
+  owner_request: >-
+    整改过程中新增逻辑必须拦截，专题论证必须增加单独执行；只需要独立提交即可。
+  rule:
+    remediation_branch_prefix: fix/
+    allowed_shape: convergence_only
+    blocked_shape:
+      - new runtime file
+      - new runtime function, class, method or public parameter
+      - new configuration key
+      - new Make target
+      - new XML record
+      - new shell function
+    governance_exception:
+      commit_prefix: 'governance:'
+      paths:
+        - scripts/ci/**
+        - scripts/verify/**
+        - .github/workflows/**
+        - .agent/**
+        - docs/**
+        - AGENTS.md
+        - make/ci.mk
+      boundary: every path in the commit must be governance-only
+  enforcement:
+    classifier: scripts/ci/remediation_logic_review.py
+    local_entry: make ci.local.iteration
+    github_entry: professional_quality_gate
+    workflow_target: verify.ci.workflow.contract
+  rationale:
+    - Remediation restores existing authority; adding a mechanism changes the target instead of correcting drift.
+    - Structural additions are mechanically distinguishable from edits to existing bodies.
+    - A governance exception is visible as an independent commit and cannot hide product code in the same commit.
+  accepted_limits:
+    - Inline edits inside an existing function body require independent review; no syntax rule can prove semantic intent.
+    - The gate blocks structural additions and fails closed on parse errors rather than guessing intent.
