@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "ec6327f8566d0d4d1a959999918c3d52ff815087",
+  "baseline_sha": "b760412a3c81ada7199731b3f96b01fd8978610d",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225.yaml",
@@ -106,7 +106,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the unique installed product-fact ORM on the final committed candidate, then complete the local iteration gate and prepare the independent product PR.",
+  "next_exact_step": "Push the exact rebased product candidate and open the independent PR for review without merge or deployment.",
   "id": "ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225",
   "branch": "fix/enterprise-scenario-scope-language-20261225",
   "status": "active",
