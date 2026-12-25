@@ -331,10 +331,18 @@ async function reload(ownsOperation = () => true): Promise<void> {
   try {
     const nextRoots = await loadHierarchyTree(levels.value, ownsOperation);
     if (!ownsOperation()) return;
-    const result = await loadHierarchyRows({ config: listConfig.value, selectedNode: null, keyword: '', offset: 0 });
-    if (!ownsOperation()) return;
+    const config = listConfig.value;
+    const nextRecords = new Map<number, Dict>();
+    let nextOffset = 0;
+    while (ownsOperation()) {
+      const result = await loadHierarchyRows({ config, selectedNode: null, keyword: '', offset: nextOffset });
+      if (!ownsOperation()) return;
+      result.rows.forEach((row) => nextRecords.set(Number(row.id), row));
+      nextOffset += result.rows.length;
+      if (!result.rows.length || result.rows.length < config.pageSize || nextOffset >= result.total) break;
+    }
     roots.value = nextRoots;
-    records.value = new Map(result.rows.map((row) => [Number(row.id), row]));
+    records.value = nextRecords;
     const nodeKeys = new Set(allPlannerNodes.value.map((node) => node.key));
     expandedKeys.value = expandedKeys.value.size ? new Set([...expandedKeys.value].filter((key) => nodeKeys.has(key))) : defaultExpandedNodeKeys();
     if (selectedRecord.value) selectedRecord.value = records.value.get(Number(selectedRecord.value.id)) || null;

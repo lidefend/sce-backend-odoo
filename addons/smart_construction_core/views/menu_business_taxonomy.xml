@@ -1101,6 +1101,14 @@
         <field name="parent_id" ref="smart_construction_core.menu_sc_business_base_config_group" />
         <field name="sequence">50</field>
     </record>
+    <!-- Correct only the historical wrong label without replacing operator-maintained menu fields. -->
+    <function model="ir.ui.menu" name="write" context="{'lang': 'en_US'}">
+        <function model="ir.ui.menu" name="search">
+            <value eval="[('id', '=', ref('smart_construction_core.menu_sc_project_cost_code')), ('name', '=', '预算类型')]"/>
+            <value name="context" eval="{'active_test': False, 'ir.ui.menu.full_list': True}"/>
+        </function>
+        <value eval="{'name': '成本科目'}"/>
+    </function>
     <record id="menu_sc_approval_scope" model="ir.ui.menu">
         <field name="sequence">30</field>
     </record>

@@ -1614,35 +1614,88 @@ class TestScenarioDirectInitialization(
             ("model", "=", "ir.ui.menu"),
         ], limit=1)
         self.assertTrue(target and other)
+        other_menu = self.env.ref("smart_construction_core.menu_sc_dictionary")
         with self.env.cr.savepoint() as savepoint:
-            menu.write({"name": "预算类型"})
+            menu_en = menu.with_context(lang="en_US")
+            menu_en.write({
+                "name": "预算类型",
+                "parent_id": other_menu.id,
+                "sequence": 777,
+                "active": False,
+            })
             target.write({"noupdate": True})
             other.write({"noupdate": True})
-            convert_file(
-                self.env,
-                "smart_construction_core",
-                "data/menu_config_runtime_params.xml",
-                {},
-                mode="update",
+            menu_en.flush_recordset([
+                "name",
+                "parent_id",
+                "sequence",
+                "active",
+            ])
+            target.flush_recordset(["noupdate"])
+            other.flush_recordset(["noupdate"])
+            self.assertEqual(menu_en.name, "预算类型")
+            self.assertIn(
+                menu,
+                self.env["ir.ui.menu"].with_context(
+                    active_test=False,
+                    lang="en_US",
+                    **{"ir.ui.menu.full_list": True},
+                ).search([("id", "=", menu.id)]),
             )
-            target.invalidate_recordset()
-            other.invalidate_recordset()
-            self.assertFalse(target.noupdate)
-            self.assertTrue(other.noupdate)
-            convert_file(
-                self.env,
-                "smart_construction_core",
-                "views/menu_business_taxonomy.xml",
-                {},
-                mode="update",
-            )
-            menu.invalidate_recordset()
-            self.assertEqual(menu.name, "成本科目")
-            self.env["sc.product.policy"].protect_product_menu_records()
-            target.invalidate_recordset()
-            other.invalidate_recordset()
-            self.assertTrue(target.noupdate)
-            self.assertTrue(other.noupdate)
+            historical = self.env["ir.ui.menu"].with_context(
+                active_test=False,
+                lang="en_US",
+                **{"ir.ui.menu.full_list": True},
+            ).search([
+                ("id", "=", menu.id),
+                ("name", "=", "预算类型"),
+            ])
+            self.assertEqual(historical, menu)
+            for _attempt in range(2):
+                convert_file(
+                    self.env,
+                    "smart_construction_core",
+                    "views/menu_business_taxonomy.xml",
+                    {},
+                    mode="update",
+                )
+                self.env.invalidate_all()
+                target.invalidate_recordset()
+                other.invalidate_recordset()
+                self.assertEqual(
+                    menu.with_context(lang="en_US").name,
+                    "成本科目",
+                )
+                self.assertEqual(menu.parent_id, other_menu)
+                self.assertEqual(menu.sequence, 777)
+                self.assertFalse(menu.active)
+                self.assertTrue(target.noupdate)
+                self.assertTrue(other.noupdate)
+            menu_en = menu.with_context(lang="en_US")
+            menu_en.write({
+                "name": "企业自定义科目",
+            })
+            menu_en.flush_recordset(["name"])
+            for _attempt in range(2):
+                convert_file(
+                    self.env,
+                    "smart_construction_core",
+                    "views/menu_business_taxonomy.xml",
+                    {},
+                    mode="update",
+                )
+                self.env.invalidate_all()
+                target.invalidate_recordset()
+                other.invalidate_recordset()
+                self.assertEqual(
+                    menu.with_context(lang="en_US").name,
+                    "企业自定义科目",
+                )
+                self.assertEqual(menu.parent_id, other_menu)
+                self.assertEqual(menu.sequence, 777)
+                self.assertFalse(menu.active)
+                self.assertTrue(target.noupdate)
+                self.assertTrue(other.noupdate)
             savepoint.rollback()
 
     def test_installed_database_facts_match_contract(self):
