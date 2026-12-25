@@ -94,10 +94,19 @@
         "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
         "scripts/verify/frontend_decision_authority.py"
       ]
+    },
+    "product_fact_closure": {
+      "kind": "offline",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Implement the scoped status, center-label and authorized-sidebar convergence, then run focused checks before product-fact ORM.",
+  "next_exact_step": "Run the unique installed product-fact ORM on the final committed candidate, then complete the local iteration gate and prepare the independent product PR.",
   "id": "ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225",
   "branch": "fix/enterprise-scenario-scope-language-20261225",
   "status": "active",
