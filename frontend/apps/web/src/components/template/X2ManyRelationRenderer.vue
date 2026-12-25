@@ -211,28 +211,26 @@
         <span v-if="adapter.one2manySummary(field.name)" class="o2m-summary" data-detail-collection-summary>{{ adapter.one2manySummary(field.name) }}</span>
         <span class="o2m-spacer" />
         <span class="o2m-actions" data-detail-collection-actions><slot name="collection-actions" /></span>
-        <template v-if="adapter.one2manyCanCreate(field.name) && sectionCreateControls.length">
+        <template
+          v-for="control in sectionCreateControls.length
+            ? sectionCreateControls
+            : [{ key: '', label: adapter.one2manyCreateLabel(field.name, field.label) }]"
+          :key="control.key || 'default'"
+        >
           <ScButton
-            v-for="control in sectionCreateControls"
-            :key="control.key"
-            type="button"
-            variant="ghost"
-            size="small"
-            :disabled="adapter.busy"
-            @click="adapter.addOne2manyRow(field.name, control.key)"
-          >{{ control.label }}</ScButton>
-        </template>
-        <ScButton
-          v-else-if="adapter.one2manyCanCreate(field.name)"
-          class="o2m-create"
+          v-if="adapter.one2manyCanCreate(field.name)"
+          :class="sectionCreateControls.length ? undefined : 'o2m-create'"
           type="button"
-          variant="primary"
+          :variant="sectionCreateControls.length ? 'ghost' : 'primary'"
           size="small"
           :disabled="adapter.busy"
-          @click="adapter.addOne2manyRow(field.name)"
-        >
-          {{ adapter.one2manyCreateLabel(field.name, field.label) }}
-        </ScButton>
+          @click="sectionCreateControls.length
+            ? adapter.addOne2manyRow(field.name, control.key)
+            : adapter.addOne2manyRow(field.name)"
+          >
+            {{ control.label }}
+          </ScButton>
+        </template>
       </header>
 
       <div

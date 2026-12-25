@@ -3,7 +3,8 @@
     <slot name="toolbar" />
     <div v-if="!model" class="analysis-pivot-controls">
       <ScInlineState state="error" :label="error || labels.chartUnavailable" />
-      <ScButton v-if="viewType === 'pivot' && pivotCustomized" type="button" size="small" variant="secondary"
+      <ScButton
+v-if="viewType === 'pivot' && pivotCustomized" type="button" size="small" variant="secondary"
         @click="emit('pivotReset')">{{ labels.resetLayout }}</ScButton>
     </div>
     <template v-else>
@@ -26,17 +27,20 @@
       {{ labels.defaultFilters }} {{ model.defaultFilters.join('、') }}
     </p>
     <div v-if="model.dateFilters.length" class="analysis-pivot-controls">
-      <ScDisclosure v-for="filter in model.dateFilters" :key="filter.key" :data-analysis-date-filter="filter.key"
+      <ScDisclosure
+v-for="filter in model.dateFilters" :key="filter.key" :data-analysis-date-filter="filter.key"
         :title="dateFilterTitle(filter)" :open="expandedDateFilter === filter.key"
         @update:open="emit('toggleDateFilter', filter.key)">
         <div class="analysis-period-options" role="group" :aria-label="filter.label">
-          <ScCheckbox v-for="option in filter.options" :key="option.key" :label="option.label"
+          <ScCheckbox
+v-for="option in filter.options" :key="option.key" :label="option.label"
             :checked="filter.activePeriods.includes(option.key)"
             @change="emit('searchPeriod', filter.key, option.key, $event)" />
         </div>
       </ScDisclosure>
     </div>
-    <ScDisclosure v-if="model.panel.length" :title="labels.searchPanel" :open="searchPanelOpen" data-analysis-search-panel
+    <ScDisclosure
+v-if="model.panel.length" :title="labels.searchPanel" :open="searchPanelOpen" data-analysis-search-panel
       @update:open="emit('toggleSearchPanel')">
       <fieldset v-for="section in model.panel" :key="section.id" :data-panel-section="section.id" class="analysis-facet">
         <legend>{{ section.label }}</legend>
@@ -45,22 +49,27 @@
         </span>
         <template v-else>
           <div class="analysis-period-options" :class="{ 'analysis-facet-tree': section.hierarchical }">
-            <div v-for="option in section.values" :key="option.id"
+            <div
+v-for="option in section.values" :key="option.id"
               :style="section.hierarchical ? { marginInlineStart: `${option.depth * 1.25}rem` } : undefined">
-              <ScRadio v-if="section.select === 'one'" :value="option.id" :name="section.id"
+              <ScRadio
+v-if="section.select === 'one'" :value="option.id" :name="section.id"
                 :label="panelOptionLabel(option)" :checked="section.activeValues.includes(option.id)"
                 @change="selectPanelValue(section, option.id, $event)"
               >{{ panelOptionLabel(option) }}</ScRadio>
-              <ScCheckbox v-else :label="panelOptionLabel(option)" :checked="section.activeValues.includes(option.id)"
+              <ScCheckbox
+v-else :label="panelOptionLabel(option)" :checked="section.activeValues.includes(option.id)"
                 @change="selectPanelValue(section, option.id, $event)" />
             </div>
           </div>
-          <ScButton v-if="section.activeValues.length" type="button" size="small" variant="ghost"
+          <ScButton
+v-if="section.activeValues.length" type="button" size="small" variant="ghost"
             @click="emit('searchPanel', section.id, [])">{{ labels.panelClear }}</ScButton>
         </template>
       </fieldset>
     </ScDisclosure>
-    <AnalysisPivotControls v-if="model.pivotOptions" :options="model.pivotOptions"
+    <AnalysisPivotControls
+v-if="model.pivotOptions" :options="model.pivotOptions"
       :measures="activeMeasureNames" :axis-locked="model.selectedSearchGroups.length > 0"
       :customized="pivotCustomized" :labels="labels" @apply="emit('pivotEdit', $event)" @reset="emit('pivotReset')"
     />
@@ -98,7 +107,8 @@
       state="error" :label="labels.chartNumericMeasureRequired"
     />
     <ScEmptyState v-else-if="!model.recordCount" :title="labels.emptyTitle" :description="labels.emptyHint" />
-    <AnalysisPivotTable v-else-if="model.viewType === 'pivot' && (model.groups.length || (model.dimensionCount && model.pivotAxisEntries?.row.length))"
+    <AnalysisPivotTable
+v-else-if="model.viewType === 'pivot' && (model.groups.length || (model.dimensionCount && model.pivotAxisEntries?.row.length))"
       :title="title" :model="model" :labels="labels" :expanded="expanded"
       @branch="(axis, key, label) => emit('branch', axis, key, label)"
       @drilldown="emit('drilldown', $event)"
@@ -106,14 +116,17 @@
     <ChartDatasetPanel v-else-if="chart" :model="chart" @point="openChartGroup" />
     <ScInlineState v-else-if="model.viewType === 'graph'" state="error" :label="labels.chartUnavailable" />
     <template v-if="model.pivotWindow">
-      <div v-for="axis in pivotAxes" v-show="model.pivotWindow[axis].previousOffset !== null || model.pivotWindow[axis].nextOffset !== null"
+      <div
+v-for="axis in pivotAxes" v-show="model.pivotWindow[axis].previousOffset !== null || model.pivotWindow[axis].nextOffset !== null"
         :key="axis" class="analysis-pagination" :data-analysis-axis-page="axis"
       >
         <span>{{ axis === 'row' ? labels.rowGroup : labels.columnGroup }} {{ labels.axisPage }}</span>
-        <ScButton v-if="model.pivotWindow[axis].previousOffset !== null" type="button" size="small" variant="secondary"
+        <ScButton
+v-if="model.pivotWindow[axis].previousOffset !== null" type="button" size="small" variant="secondary"
           @click="emit('pivotPage', axis, model.pivotWindow[axis].previousOffset)"
         >{{ labels.previous }}</ScButton>
-        <ScButton v-if="model.pivotWindow[axis].nextOffset !== null" type="button" size="small" variant="secondary"
+        <ScButton
+v-if="model.pivotWindow[axis].nextOffset !== null" type="button" size="small" variant="secondary"
           @click="emit('pivotPage', axis, model.pivotWindow[axis].nextOffset)"
         >{{ labels.next }}</ScButton>
       </div>
@@ -126,12 +139,14 @@
         {{ labels.next }}
       </ScButton>
     </div>
-    <section v-for="branch in branches" :key="branch.id" class="analysis-branch"
+    <section
+v-for="branch in branches" :key="branch.id" class="analysis-branch"
       :data-analysis-branch="branch.query.axis" :aria-busy="branch.loading"
     >
       <header class="analysis-branch-header">
         <h3>{{ branch.label }}</h3>
-        <ScButton v-if="branch.model?.pivotExport" type="button" size="small" variant="secondary"
+        <ScButton
+v-if="branch.model?.pivotExport" type="button" size="small" variant="secondary"
           :disabled="exporting || !branch.model.recordCount" @click="emit('exportPivot', branch.id)"
         >{{ labels.exportBranch }}</ScButton>
         <ScButton type="button" size="small" variant="ghost" @click="emit('closeBranch', branch.id)">
@@ -141,15 +156,18 @@
       <p v-if="branch.loading" role="status">{{ labels.loadingBranch }}</p>
       <ScInlineState v-else-if="branch.error" state="error" :label="branch.error" />
       <template v-else-if="branch.model">
-        <AnalysisPivotTable :title="branch.label" :model="branch.model" :labels="labels" :expanded="expanded"
+        <AnalysisPivotTable
+:title="branch.label" :model="branch.model" :labels="labels" :expanded="expanded"
           @branch="(axis, key, label) => emit('branch', axis, key, label, branch.id)"
           @drilldown="emit('drilldown', $event, branch.id)"
         />
         <div v-if="branch.previous.length || branch.model.nextOffset !== null" class="analysis-pagination">
-          <ScButton v-if="branch.previous.length" type="button" size="small" variant="secondary"
+          <ScButton
+v-if="branch.previous.length" type="button" size="small" variant="secondary"
             @click="emit('branchPage', branch.id, branch.previous[branch.previous.length - 1])"
           >{{ labels.previous }}</ScButton>
-          <ScButton v-if="branch.model.nextOffset !== null" type="button" size="small" variant="secondary"
+          <ScButton
+v-if="branch.model.nextOffset !== null" type="button" size="small" variant="secondary"
             @click="emit('branchPage', branch.id, branch.model.nextOffset)"
           >{{ labels.next }}</ScButton>
         </div>

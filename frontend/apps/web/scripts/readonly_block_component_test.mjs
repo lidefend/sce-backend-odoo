@@ -16,18 +16,24 @@ const component = { 'native-layout': 'components/template/NativeFormTreeRenderer
 const entry = `${root}/frontend/apps/web/src/${component}`;
 // This is a real relation renderer dependency, not an attachment presentation stub.
 const weightedRelationEntry = `${root}/frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue`;
+const nativeColorPickerEntry = `${root}/frontend/apps/web/src/components/template/NativeColorPicker.vue`;
 function attachmentDependencyMode(file) {
-  if (file === weightedRelationEntry) return 'actual';
+  if (file === weightedRelationEntry || file === nativeColorPickerEntry) return 'actual';
   assert.ok(/\/(ScButton|ScDisclosure|ScEmptyState|ScFileField|ScIcon|ScInput|ScInlineState|ScPopover|ScTable|ProfessionalManyToManySelect|One2ManyCellEditor)\.vue$/.test(file), `unexpected attachment stub ${file}`);
   return 'stub';
 }
 if (kind === 'attachment') {
   assert.equal(attachmentDependencyMode(weightedRelationEntry), 'actual');
+  assert.equal(attachmentDependencyMode(nativeColorPickerEntry), 'actual');
   assert.equal(attachmentDependencyMode(`${root}/frontend/apps/web/src/components/design-system/ScButton.vue`), 'stub');
-  for (const file of [weightedRelationEntry.replace('/template/', '/unregistered/'), weightedRelationEntry.replace('NativeWeightedRelationDisplay', 'UnknownRelationDisplay')]) {
+  for (const file of [
+    weightedRelationEntry.replace('/template/', '/unregistered/'),
+    weightedRelationEntry.replace('NativeWeightedRelationDisplay', 'UnknownRelationDisplay'),
+    nativeColorPickerEntry.replace('NativeColorPicker', 'UnknownColorPicker'),
+  ]) {
     assert.throws(() => attachmentDependencyMode(file), /unexpected attachment stub/);
   }
-  console.log('[attachment-boundary] PASS 4 assertions: exact real dependency, existing stub, wrong path, unknown component');
+  console.log('[attachment-boundary] PASS 6 assertions: exact real dependencies, existing stub, wrong paths, unknown components');
 }
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), `readonly-block-${kind}-`));
 const output = path.join(temporary, 'mounted.mjs');

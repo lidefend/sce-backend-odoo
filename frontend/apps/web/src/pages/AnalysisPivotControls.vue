@@ -7,21 +7,25 @@
           <ol v-if="draftAxes[axis].length" class="pivot-axis-fields">
             <li v-for="(name, index) in draftAxes[axis]" :key="name" :data-pivot-dimension="name">
               <span>{{ dimensionLabels[name] }}</span>
-              <ScButton type="button" size="small" variant="ghost"
+              <ScButton
+type="button" size="small" variant="ghost"
                 :aria-label="axisActionLabel(labels.moveUp, name)" :disabled="index === 0"
                 @click="moveDimension(axis, index, -1)"
               ><ScIcon name="chevron-up" :size="14" /></ScButton>
-              <ScButton type="button" size="small" variant="ghost"
+              <ScButton
+type="button" size="small" variant="ghost"
                 :aria-label="axisActionLabel(labels.moveDown, name)" :disabled="index === draftAxes[axis].length - 1"
                 @click="moveDimension(axis, index, 1)"
               ><ScIcon name="chevron-down" :size="14" /></ScButton>
-              <ScButton type="button" size="small" variant="ghost"
+              <ScButton
+type="button" size="small" variant="ghost"
                 :aria-label="axisActionLabel(labels.removeDimension, name)"
                 @click="draftAxes[axis].splice(index, 1)"
               >{{ labels.removeDimension }}</ScButton>
             </li>
           </ol>
-          <ScNativeSelect :data-pivot-add-dimension="axis" :aria-label="labels.addDimension"
+          <ScNativeSelect
+:data-pivot-add-dimension="axis" :aria-label="labels.addDimension"
             :disabled="!remainingDimensions.length" :value="''" @change="addDimension(axis, $event)">
             <option value="">{{ labels.addDimension }}</option>
             <option v-for="field in remainingDimensions" :key="field.name" :value="field.name">{{ field.label }}</option>
@@ -30,7 +34,8 @@
       </div>
       <fieldset class="pivot-measures">
         <legend>{{ labels.measure }}</legend>
-        <ScCheckbox v-for="field in options.measures" :key="field.name" :label="field.label"
+        <ScCheckbox
+v-for="field in options.measures" :key="field.name" :label="field.label"
           :checked="draftMeasures.includes(field.name)" :data-pivot-measure="field.name"
           @change="selectMeasure(field.name, $event)" />
       </fieldset>
