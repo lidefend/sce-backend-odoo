@@ -76,11 +76,21 @@ external commands. No real tenant account is used.
 
 - The remediation history walk now includes merge commits instead of excluding
   them with `--no-merges`.
-- A merge commit is attributed only with violations present relative to every
-  parent. New mainline logic inherited from one parent is not reclassified as
-  remediation logic, while a callable, signature, configuration key or other
-  runtime structure introduced only by conflict resolution is blocked.
+- A merge commit is compared as structured runtime facts rather than by
+  intersecting human-readable violation records. File presence, Python and
+  JavaScript definitions, callable arity, constants, classes, Make targets,
+  XML records, configuration keys and shell functions are compared against the
+  union of every parent's facts.
+- New mainline logic inherited from one parent is not reclassified as
+  remediation logic. A structure introduced only by conflict resolution is
+  blocked even when its parent-relative descriptions differ, including new
+  functions in a mainline-added file, delete/modify conflicts and expanded
+  signatures.
 - A merge commit cannot receive the independent `governance:` exemption; that
   exemption remains limited to a non-merge governance-only commit.
-- Regression coverage creates real Git merge conflicts and verifies both the
-  blocking conflict-resolution case and the allowed mainline-import case.
+- Multiple violations are sorted by their structured identity, avoiding a
+  `TypeError` when more than one merge-resolution addition is present.
+- Regression coverage creates real Git merge conflicts and covers normal
+  resolution, inherited mainline logic, one and two added functions,
+  parameter rename plus addition, a mainline-added file, a delete/modify
+  conflict and expansion of a mainline function signature.

@@ -413,20 +413,47 @@ def _json_key_paths(source: str) -> set[str] | str:
     return paths
 
 
-def _compare(
+def _expanded_signature_detail(
+    name: str,
+    signature: tuple[str, ...],
+    previous: list[tuple[str, ...]],
+) -> str:
+    if not previous:
+        return ""
+    previous_arity = max(len(item) for item in previous)
+    if len(signature) <= previous_arity:
+        return ""
+    known = set().union(*(set(item) for item in previous))
+    added = [item for item in signature if item not in known]
+    if added:
+        return f"{name}: added {','.join(added)}"
+    return f"{name}: arity {previous_arity}->{len(signature)}"
+
+
+def _compare_many(
     path: str,
-    old: str,
+    old_sources: list[str],
     new: str,
 ) -> list[Violation]:
     suffix = PurePosixPath(path).suffix.lower()
     violations: list[Violation] = []
     if suffix in PYTHON_SUFFIXES:
-        before = _python_surface(old)
+        before = [_python_surface(source) for source in old_sources]
         after = _python_surface(new)
-        if isinstance(before, str) or isinstance(after, str):
-            detail = before if isinstance(before, str) else after
+        errors = sorted(
+            [surface for surface in before if isinstance(surface, str)]
+            + ([after] if isinstance(after, str) else [])
+        )
+        if errors:
+            detail = errors[0]
             return [Violation("runtime_parse_failed", path, detail)]
-        for symbol in sorted(after.definitions - before.definitions):
+        before_surfaces = [
+            surface for surface in before if isinstance(surface, PythonSurface)
+        ]
+        known_definitions = set().union(
+            *(surface.definitions for surface in before_surfaces)
+        )
+        for symbol in sorted(after.definitions - known_definitions):
             violations.append(
                 Violation(
                     "runtime_definition_added",
@@ -435,79 +462,129 @@ def _compare(
                 )
             )
         for name, signature in sorted(after.signatures.items()):
-            previous = before.signatures.get(name)
-            if previous is not None and len(signature) > len(previous):
-                added = sorted(set(signature) - set(previous))
-                if not added:
-                    added = list(signature[len(previous):])
+            previous = [
+                surface.signatures[name]
+                for surface in before_surfaces
+                if name in surface.signatures
+            ]
+            detail = _expanded_signature_detail(
+                name,
+                signature,
+                previous,
+            )
+            if detail:
                 violations.append(
                     Violation(
                         "callable_api_expanded",
                         path,
-                        f"{name}: added {','.join(added)}",
+                        detail,
                     )
                 )
-        for name in sorted(after.constants - before.constants):
+        known_constants = set().union(
+            *(surface.constants for surface in before_surfaces)
+        )
+        for name in sorted(after.constants - known_constants):
             violations.append(
                 Violation("runtime_constant_added", path, name)
             )
-        for name in sorted(after.class_fields - before.class_fields):
+        known_class_fields = set().union(
+            *(surface.class_fields for surface in before_surfaces)
+        )
+        for name in sorted(after.class_fields - known_class_fields):
             violations.append(
                 Violation("runtime_state_added", path, name)
             )
     elif suffix in SCRIPT_SUFFIXES:
-        before = _script_surface(old)
+        before = [_script_surface(source) for source in old_sources]
         after = _script_surface(new)
-        for name in sorted(set(after.functions) - set(before.functions)):
+        known_functions = set().union(
+            *(set(surface.functions) for surface in before)
+        )
+        for name in sorted(set(after.functions) - known_functions):
             violations.append(
                 Violation("runtime_function_added", path, name)
             )
-        for name in sorted(set(after.classes) - set(before.classes)):
+        known_classes = set().union(
+            *(surface.classes for surface in before)
+        )
+        for name in sorted(set(after.classes) - known_classes):
             violations.append(
                 Violation("runtime_class_added", path, name)
             )
         for name, signature in sorted(after.functions.items()):
-            previous = before.functions.get(name)
-            if previous is not None and len(signature) > len(previous):
-                added = sorted(set(signature) - set(previous))
-                if not added:
-                    added = list(signature[len(previous):])
+            previous = [
+                surface.functions[name]
+                for surface in before
+                if name in surface.functions
+            ]
+            detail = _expanded_signature_detail(
+                name,
+                signature,
+                previous,
+            )
+            if detail:
                 violations.append(
                     Violation(
                         "callable_api_expanded",
                         path,
-                        f"{name}: added {','.join(added)}",
+                        detail,
                     )
                 )
     elif suffix == ".mk" or path.endswith("Makefile"):
-        for target in sorted(_make_targets(new) - _make_targets(old)):
+        known = set().union(*(_make_targets(source) for source in old_sources))
+        for target in sorted(_make_targets(new) - known):
             violations.append(
                 Violation("make_target_added", path, target)
             )
     elif suffix in XML_SUFFIXES:
+        known = set().union(
+            *(set(XML_RECORD_ID.findall(source)) for source in old_sources)
+        )
         for record in sorted(
-            set(XML_RECORD_ID.findall(new)) - set(XML_RECORD_ID.findall(old))
+            set(XML_RECORD_ID.findall(new)) - known
         ):
             violations.append(
                 Violation("xml_record_added", path, record)
             )
     elif suffix in JSON_SUFFIXES and path.startswith(("config/", "contracts/")):
-        before = _json_key_paths(old)
+        before = [_json_key_paths(source) for source in old_sources]
         after = _json_key_paths(new)
-        if isinstance(before, str) or isinstance(after, str):
-            detail = before if isinstance(before, str) else after
+        errors = sorted(
+            [surface for surface in before if isinstance(surface, str)]
+            + ([after] if isinstance(after, str) else [])
+        )
+        if errors:
+            detail = errors[0]
             return [Violation("config_parse_failed", path, detail)]
-        for key in sorted(after - before):
+        known = set().union(
+            *(
+                surface
+                for surface in before
+                if isinstance(surface, set)
+            )
+        )
+        for key in sorted(after - known):
             violations.append(
                 Violation("config_key_added", path, key)
             )
     elif suffix == ".sh":
         functions = set(SHELL_FUNCTION.findall(new))
-        for name in sorted(functions - set(SHELL_FUNCTION.findall(old))):
+        known = set().union(
+            *(set(SHELL_FUNCTION.findall(source)) for source in old_sources)
+        )
+        for name in sorted(functions - known):
             violations.append(
                 Violation("shell_function_added", path, name)
             )
     return violations
+
+
+def _compare(
+    path: str,
+    old: str,
+    new: str,
+) -> list[Violation]:
+    return _compare_many(path, [old], new)
 
 
 def _entry_violations(
@@ -558,21 +635,70 @@ def _merge_resolution_violations(
 
     A merge commit may import changes that already exist on another parent.
     Those changes belong to their source commits and must not be reclassified
-    as remediation additions. A violation is therefore attributable to the
-    resolution only when it is present relative to every parent.
+    as remediation additions. Compare the result with the union of structured
+    facts from all parents so parent-relative descriptions cannot hide a new
+    file, symbol, target, key or expanded callable signature.
     """
-    comparisons: list[set[Violation]] = []
+    changed_paths: set[str] = set()
     for parent in parents:
-        comparisons.append(
-            set(
-                _entry_violations(
-                    _committed_entries(root, parent, revision)
+        output = _git(
+            root,
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            parent,
+            revision,
+        )
+        changed_paths.update(
+            path for path in output.split("\0") if path
+        )
+    violations: list[Violation] = []
+    for path in sorted(item for item in changed_paths if _is_runtime_path(item)):
+        if not _git(
+            root,
+            "ls-tree",
+            "-r",
+            "--name-only",
+            revision,
+            "--",
+            path,
+        ).strip():
+            continue
+        new = _git_text(root, revision, path)
+        parent_sources = [
+            _git_text(root, parent, path)
+            for parent in parents
+            if _git(
+                root,
+                "ls-tree",
+                "-r",
+                "--name-only",
+                parent,
+                "--",
+                path,
+            ).strip()
+        ]
+        if not parent_sources:
+            violations.append(
+                Violation(
+                    "runtime_file_added",
+                    path,
+                    "new runtime files belong to a separate feature topic",
                 )
             )
+            continue
+        violations.extend(
+            _compare_many(
+                path,
+                parent_sources,
+                new,
+            )
         )
-    if len(comparisons) < 2:
-        return []
-    return sorted(set.intersection(*comparisons))
+    return sorted(
+        set(violations),
+        key=lambda item: (item.path, item.kind, item.detail),
+    )
 
 
 def _assess_commits(
