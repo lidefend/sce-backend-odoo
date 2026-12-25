@@ -1,0 +1,44 @@
+schema_version: 1
+goal:
+  id: COST-CODE-01-20261225
+  title: Correct cost code product identity and default hierarchy view
+  status: active
+  kind: governed_delivery
+  baseline_sha: b760412a3c81ada7199731b3f96b01fd8978610d
+  formal_product_layer: P1 construction industry standard product
+  layer_target: cost code product configuration facts and native hierarchy projection
+  module: smart_construction_core + existing shared hierarchy renderer
+  standard_vs_user_specific: standard construction product
+  objective: >-
+    Restore the cost code menu identity across native declarations, generated
+    product facts and maintenance guidance, while using the existing hierarchy
+    planner for the model's native parent/child structure without losing
+    create, edit or collection-scope import capabilities.
+  why_here: >-
+    Cost code is a P1 business master-data model. Its native menu, tree view and
+    action are the product facts; the shared hierarchy renderer consumes those
+    facts and must preserve existing collection capabilities.
+  why_not_elsewhere: >-
+    Do not redefine budget type, create a separate cost-code page, duplicate
+    hierarchy logic, alter permissions, or globally replace unrelated budget
+    type terminology.
+  blast_radius:
+    behavior:
+      - cost code menu, action title and product navigation labels
+      - cost code tree default hierarchy presentation and search
+      - create, edit and collection-scope import toolbar continuity
+      - protected-menu upgrade replay for the corrected label
+    exclusions:
+      - new models, fields, permissions or data rules
+      - budget type business definitions outside the cost-code menu
+      - a dedicated cost-code frontend page or hierarchy engine
+      - deployment or real-tenant writes
+  acceptance:
+    - All released product surfaces label project.cost.code as 成本科目.
+    - Existing protected menus reload the corrected name during managed upgrade.
+    - The default tree uses smart_hierarchy_planner with parent/child expand and collapse and search.
+    - New, edit and batch import capabilities remain available after the view switch.
+    - Installed product facts and a real browser journey verify navigation, page identity, hierarchy rows and refresh recovery.
+  rollback: >-
+    Revert this branch. Product records and permissions are not migrated beyond
+    restoring the protected menu label to its declared native value.

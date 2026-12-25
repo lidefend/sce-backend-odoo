@@ -1,0 +1,159 @@
+{
+  "schema_version": 2,
+  "id": "COST-CODE-01-20261225",
+  "goal": ".agent/goals/COST-CODE-01-20261225.yaml",
+  "record": "docs/ops/iterations/cost_code_01_20261225.md",
+  "branch": "fix/cost-code-01-20261225",
+  "baseline_sha": "b760412a3c81ada7199731b3f96b01fd8978610d",
+  "candidate_code_head": "37ec4c3d655ef5739f9123159bcc7c0499e3f4eb",
+  "status": "verification_pending",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COST-CODE-01-20261225.yaml",
+    ".agent/runs/COST-CODE-01-20261225/run.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/menu_config_runtime_params.xml",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/core/cost_domain_views.xml",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/views/support/audit_list_fields_views.xml",
+    "addons/smart_core/tests/test_menu_configuration_audit.py",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "docs/ops/iterations/cost_code_01_20261225.md",
+    "docs/product/product_scenario_organization_v1.md",
+    "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue",
+    "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
+    "frontend/apps/web/src/components/product-list/ProductListHeader.vue",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "make/ci.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_cost_domain_browser.mjs",
+    "scripts/verify/frontend_page_identity_runtime_metadata.py",
+    "scripts/verify/hierarchy_browser_architecture_guard.py",
+    "scripts/verify/test_product_menu_contract_v1_guard.py"
+  ],
+  "environment": {
+    "kind": "isolated_local",
+    "acceptance_profile": "local",
+    "compose_project": "sc-fe-r2-p1-01",
+    "database": "sc_frontend_acceptance",
+    "user": "fixture_role_config_admin",
+    "tenant_data": "synthetic_disposable"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "passed",
+      "entrypoint": "registered COST-CODE-01 precise checks",
+      "evidence": [
+        "make verify.product.menu.contract_v1.guard",
+        "make verify.product.scenario.organization.unit",
+        "make verify.product.fact_closure.orm",
+        "make verify.frontend.hierarchy_browser.architecture.guard",
+        "make verify.frontend.collection_action_toolbar.unit",
+        "make verify.frontend.product_page_header.unit",
+        "make verify.frontend.typecheck.strict",
+        "make verify.frontend.cost_code.hierarchy.browser"
+      ]
+    },
+    "remote_integration": {
+      "status": "pending_publication",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The independent PR has not yet been pushed."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Bounded P1 product correction; release qualification remains a separate post-integration gate."
+    }
+  },
+  "checks": {
+    "product_menu_contract": {
+      "target": "verify.product.menu.contract_v1.guard",
+      "status": "passed",
+      "test_count": 9
+    },
+    "product_scenario_organization": {
+      "target": "verify.product.scenario.organization.unit",
+      "status": "passed",
+      "test_count": 16
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "status": "passed",
+      "test_count": 1,
+      "result": "VERIFIED",
+      "source_log": ".runtime/test-baseline/1798179032388694690/odoo.log"
+    },
+    "module_upgrade": {
+      "target": "acceptance.module.upgrade",
+      "status": "passed",
+      "candidate": "4ed8e21ee628490c7f5002e28c5341910c7ad91a",
+      "environment": "sc-fe-r2-p1-01/sc_frontend_acceptance",
+      "result": "UPGRADED; no repeat required because later changes are frontend and verification only"
+    },
+    "hierarchy_architecture": {
+      "target": "verify.frontend.hierarchy_browser.architecture.guard",
+      "status": "passed"
+    },
+    "collection_action_toolbar": {
+      "target": "verify.frontend.collection_action_toolbar.unit",
+      "status": "passed",
+      "test_count": 42
+    },
+    "product_page_header": {
+      "target": "verify.frontend.product_page_header.unit",
+      "status": "passed",
+      "test_count": 79,
+      "additional_cases": 28
+    },
+    "frontend_strict_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "status": "passed"
+    },
+    "cost_code_browser": {
+      "target": "verify.frontend.cost_code.hierarchy.browser",
+      "status": "passed",
+      "candidate_code_head": "37ec4c3d655ef5739f9123159bcc7c0499e3f4eb",
+      "checks": [
+        "menu_action_identity",
+        "browser_title",
+        "page_title",
+        "default_columns",
+        "hierarchy_expand_collapse",
+        "hierarchy_search",
+        "create_entry",
+        "edit_entry",
+        "batch_import",
+        "refresh_restore"
+      ],
+      "errors": 0,
+      "mutations": 0,
+      "source_log": ".runtime/agent-runs/COST-CODE-01-20261225/cost-code-browser.log",
+      "summary_artifact": "artifacts/playwright/cost-code-hierarchy/summary.json"
+    },
+    "full_page_identity_baseline": {
+      "status": "reused",
+      "candidate": "4ed8e21ee628490c7f5002e28c5341910c7ad91a",
+      "environment": "sc-fe-r2-p1-01/sc_frontend_acceptance",
+      "result": "157/157 page identity PASS; not rerun for this view-specific correction",
+      "artifact": "artifacts/frontend-page-identity/full-surface-report.json"
+    }
+  },
+  "verification_scope_correction": {
+    "status": "closed",
+    "rule": "A product configuration correction is proven by its own precise acceptance entry; full page identity and unrelated preparation are not prerequisites.",
+    "entrypoint": "verify.frontend.cost_code.hierarchy.browser",
+    "full_baseline_rerun": false
+  },
+  "blockers": [],
+  "next_exact_step": "Push the clean branch through the governed PR entry, create the independent COST-CODE-01 PR, and wait for exact-head four-check CI and independent review. Do not merge or deploy.",
+  "write_replay_authorized": false,
+  "candidate_evidence": true
+}
