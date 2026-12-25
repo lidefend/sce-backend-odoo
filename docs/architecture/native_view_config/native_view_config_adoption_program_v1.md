@@ -154,7 +154,7 @@ Odoo 原生配置形态。对每个业务入口，先回答：
 | --- | ---: | --- |
 | Action 身份不同 | 1 | `menu_sc_product_scenario_business_config`：策略声明 `action_sc_product_scenario_business_scope`，验收表记录 `action_sc_product_scenario` |
 | 菜单名称不同 | 3 | 项目驾驶仓/项目看板、系统用户/人员档案、企业设置/企业初始化 |
-| 所属中心不同 | 5 | 供应商档案、供应商黑名单、材料入库、材料出库、材料退料：策略归供应链与资源中心，验收表归项目中心 |
+| 所属中心不同 | 5 | 供应商档案、客商黑名单、材料入库、材料出库、材料退货：策略归供应链与资源中心，验收表归项目中心 |
 | 模型不同 | 0 | 无 |
 
 这些差异必须分别回到正式菜单策略、验收表和实际生效事实确认，不能因为入口数都是 144
@@ -201,6 +201,13 @@ Odoo 原生配置形态。对每个业务入口，先回答：
 
 `NVC-01` 至 `NVC-03` 是下一项只读审计任务的三个必需交付；`NVC-04` 必须在前三项给出
 可执行结论后再开始。现阶段不承诺任何业务入口已经完成安装态和浏览器验证。
+
+`NATIVE-VIEW-CONFIG-01A` 的三项只读结果见
+[审计目录](../../audit/native-view-config-01/README.md)、
+[原生配置能力矩阵](../../audit/native-view-config-01/native_configuration_capability_matrix_v1.md)、
+[144 个正式入口配置机会清单](../../audit/native-view-config-01/formal_entry_configuration_opportunities_144_v1.csv)
+和
+[已证实契约与消费缺口台账](../../audit/native-view-config-01/proven_contract_consumption_gap_ledger_v1.md)。
 
 ## 7. 优先评估方向
 

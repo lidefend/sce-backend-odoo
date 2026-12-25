@@ -1,10 +1,10 @@
 {
   "schema_version": 2,
-  "id": "NATIVE-VIEW-CONFIG-01",
+  "id": "NATIVE-VIEW-CONFIG-00",
   "branch": "audit/native-view-config-01-20261225",
-  "status": "verification_pending",
+  "status": "completed",
   "baseline_sha": "2b8a3381fb90ff935ef8de6cb4d8c032147d4b0b",
-  "goal": ".agent/goals/NATIVE-VIEW-CONFIG-01.yaml",
+  "goal": ".agent/goals/NATIVE-VIEW-CONFIG-00.yaml",
   "record": "docs/ops/iterations/native_view_config_01_fact_and_plan_20261225.md",
   "scope": [
     ".agent/active-runs.json",
@@ -16,23 +16,23 @@
   ],
   "environment": {
     "kind": "offline",
-    "authority": "source audit, existing repository documentation, and static repository guards; no database or service access"
+    "authority": "source audit and static repository guards; no database or service access"
   },
   "verification_responsibility": {
     "local_targeted": {
-      "status": "required",
-      "entrypoint": "make ci.local.iteration",
-      "reason": "documentation-only R1 candidate: validate bilingual links, the existing goal/run ledger and the 144-entry acceptance universe without runtime validation."
+      "status": "completed",
+      "entrypoint": "verify.docs.links; verify.agent.ledger.unit; verify.frontend.business_entry.matrix.universe",
+      "reason": "NVC-00 documentation, ledger and 144-entry universe were verified with non-zero offline checks."
     },
     "remote_integration": {
-      "status": "required",
-      "entrypoint": "exact-head required PR CI",
-      "reason": "the published planning candidate must be checked against the current target base."
+      "status": "completed",
+      "entrypoint": "PR #1370 exact-head required checks",
+      "reason": "public_guard, professional_quality_gate, frontend_release_gate and merge_policy_gate passed on candidate head 5b29cf71e2e8cd62ddb8e8e41a4111ede041709b before squash merge."
     },
     "scheduled_release": {
       "status": "excluded",
-      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
-      "reason": "release qualification belongs to mainline scheduled or operator full audit; this planning PR does not claim release eligibility."
+      "entrypoint": "scheduled mainline CI",
+      "reason": "NVC-00 was planning documentation and made no deployment or release claim."
     }
   },
   "validation_baseline": {
@@ -44,8 +44,6 @@
       "target": "verify.docs.links",
       "kind": "offline",
       "inputs": [
-        ".agent/goals/NATIVE-VIEW-CONFIG-01.yaml",
-        ".agent/runs/NATIVE-VIEW-CONFIG-01/run.json",
         "docs/architecture/native_view_config/native_view_config_adoption_program_v1.md",
         "docs/architecture/native_view_config/native_view_config_adoption_program_v1.en.md",
         "docs/ops/iterations/native_view_config_01_fact_and_plan_20261225.md",
@@ -72,10 +70,7 @@
       "target": "verify.agent.ledger.unit",
       "kind": "offline",
       "inputs": [
-        ".agent/active-runs.json",
         ".agent/context.yaml",
-        ".agent/goals/NATIVE-VIEW-CONFIG-01.yaml",
-        ".agent/runs/NATIVE-VIEW-CONFIG-01/run.json",
         "scripts/verify/agent_ledger_consistency_guard.py",
         "scripts/verify/test_agent_ledger_consistency_guard.py",
         "make/codex.mk"
@@ -83,5 +78,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the clean R1 planning candidate to PR #1370 and require all four exact-head remote checks to rerun; do not enter ORM, module upgrade or browser validation for this documentation-only revision."
+  "next_exact_step": "Completed. Continue from merged main in NATIVE-VIEW-CONFIG-01A."
 }

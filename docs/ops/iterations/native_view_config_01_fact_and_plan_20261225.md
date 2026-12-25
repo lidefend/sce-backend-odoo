@@ -3,6 +3,8 @@
 ## Identity and boundary
 
 - Goal: `NATIVE-VIEW-CONFIG-01`
+- Completed batch goal: `NATIVE-VIEW-CONFIG-00`
+- Completed batch run: `.agent/runs/NATIVE-VIEW-CONFIG-00/run.json`
 - Batch: `NVC-00`
 - Branch: `audit/native-view-config-01-20261225`
 - Exact review baseline: `2b8a3381fb90ff935ef8de6cb4d8c032147d4b0b`
@@ -12,6 +14,16 @@
   configuration and generic frontend capability facts
 - Standard vs User-Specific: reusable standard product capability; no customer preference
 - Blast Radius: documentation and `.agent` program records only
+
+## Mainline closeout
+
+- Pull request: `#1370`
+- Final candidate head: `5b29cf71e2e8cd62ddb8e8e41a4111ede041709b`
+- Squash merge commit and current main readback:
+  `97f673f55221597905c7c6ca781725f5cfec93b0`
+- NVC-00 is archived as completed in `.agent/goals/NATIVE-VIEW-CONFIG-00.yaml`; the
+  long-term program remains in `.agent/goals/NATIVE-VIEW-CONFIG-01.yaml`.
+- Next read-only batch: `NATIVE-VIEW-CONFIG-01A`.
 
 The planning PR changes no runtime source, contract, XML, configuration, component, model,
 handler, route, database, fixture or platform code. It opens no issue-specific frontend
@@ -95,7 +107,7 @@ Comparing governed policy `menu_groups` with the acceptance CSV gives:
 | --- | ---: | --- |
 | Action identity | 1 | `menu_sc_product_scenario_business_config` |
 | Menu name | 3 | project dashboard, system users, enterprise settings |
-| Center | 5 | supplier record, supplier blacklist, material inbound, material outbound, material return |
+| Center | 5 | supplier record, partner blacklist, material inbound, material outbound, material return |
 | Model | 0 | — |
 
 The first research set is daily contracts, income/expense contracts, project ledger, tax reports

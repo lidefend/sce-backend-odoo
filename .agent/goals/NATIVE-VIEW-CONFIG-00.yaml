@@ -1,0 +1,39 @@
+goal:
+  id: NATIVE-VIEW-CONFIG-00
+  title: NVC-00 factual boundary and long-term direction
+  status: completed
+  formal_product_layer: P4 planning and documentation
+  layer_target:
+    - native_configuration_fact_baseline
+    - long_term_program_boundary
+  baseline:
+    branch: origin/main
+    full_sha: 2b8a3381fb90ff935ef8de6cb4d8c032147d4b0b
+  objective: >-
+    Freeze native-configuration product adoption judgments, correct the 144-entry
+    count analysis, record capability limits, and establish the long-term route
+    without changing runtime behavior.
+  completion:
+    batch: NVC-00
+    status: completed
+    pull_request: 1370
+    candidate_head: 5b29cf71e2e8cd62ddb8e8e41a4111ede041709b
+    merge_commit: 97f673f55221597905c7c6ca781725f5cfec93b0
+    mainline: integrated
+    deployment: not_applicable
+    user_acceptance: not_applicable
+  acceptance:
+    - factual judgments bind to exact baseline and source
+    - formal 144-entry universe is 143 Action entries plus one independent Scene role home
+    - field differences remain explicit without adding an artificial Action row
+    - native and platform-interpreted configuration remain distinct
+    - no runtime, product code, component, contract or mechanism is changed
+    - long-term program remains in NATIVE-VIEW-CONFIG-01
+  exclusions:
+    - NVC-01 through NVC-05 delivery
+    - product source or runtime configuration changes
+    - database, fixture, ORM or browser validation
+  rollback: >-
+    Revert the planning PR through protected history; the merged NVC-00 record
+    changes no product behavior, data or deployment state.
+  run: .agent/runs/NATIVE-VIEW-CONFIG-00/run.json
