@@ -115,3 +115,23 @@ HEAD `17b5b8cbc8e46d7e8295611c8de3d5185d5eb955` 与 clean 前端构建摘要
 `One2ManyCellEditor.vue` 既有 Unicode 图标基线上停止，分类为
 `baseline_evidence_defect`。远端精确 HEAD CI 与独立复审仍待完成；本轮不合并、
 不部署。
+
+## 当前候选失败点与补跑记录
+
+- 当前候选：`2bcdc900941480af2c5ecb86669516575fa47cc2`。
+- `make ci.local.iteration` 复跑仍在前两个已执行目标中的
+  `verify.frontend.style_system.guard` 停止，根因仍是未修改的
+  `One2ManyCellEditor.vue` Unicode 图标，分类 `baseline_evidence_defect`；
+  该主线问题由独立 PR #1368（STYLE-01）处理，不混入 #1367。
+- 原始失败记录完整保留在
+  `.runtime/agent-runs/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225/ci-local-iteration-r1-final-failure.log`，
+  执行回执为
+  `.runtime/frontend-dev-validation/executions/20261225T053518Z-441704-553080208/receipt.json`。
+- 失败点之后与本轮 R1-01/R1-02 直接相关的登记目标已显式补跑并通过：
+  `verify.frontend.system_init.contract.unit`、
+  `verify.frontend.systemic.convergence.static`、
+  `verify.intent.execution_boundary.guard`、
+  `verify.scenario.center_projection.guard`、
+  `verify.system_init.contract.schema.guard`、
+  `verify.test.coverage.registry`；原始日志为
+  `.runtime/agent-runs/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225/r1-post-failure-gates.log`。

@@ -110,9 +110,10 @@
     }
   },
   "blockers": [
+    "baseline_evidence_defect: frontend/apps/web/src/components/template/One2ManyCellEditor.vue contains the pre-existing Unicode icon violation in verify.frontend.style_system.guard; it is excluded from #1367 and fixed by independent STYLE-01 PR #1368.",
     "Exact-head required PR CI and independent re-review are required after publication."
   ],
-  "next_exact_step": "Commit and push the exact candidate through the governed PR entry, then obtain fresh exact-head CI and independent re-review without merge or deployment.",
+  "next_exact_step": "Push candidate 2bcdc900941480af2c5ecb86669516575fa47cc2 to PR #1367, update its verification evidence, and obtain fresh exact-head CI without mixing STYLE-01 or merging automatically.",
   "id": "ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225",
   "branch": "fix/enterprise-scenario-scope-language-20261225",
   "status": "verification_pending",
