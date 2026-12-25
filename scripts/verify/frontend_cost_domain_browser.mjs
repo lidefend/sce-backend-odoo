@@ -46,10 +46,14 @@ function observe(page, evidence) {
     let body = {};
     try { body = JSON.parse(request.postData() || '{}'); } catch {}
     const intent = String(body?.intent || '');
+    const operation = String(body?.params?.op || '').toLowerCase();
+    const phase = String(body?.params?.phase || '').toLowerCase();
     const method = String(body?.params?.method || body?.method || '');
-    if (/(^|\.)(create|write|unlink|execute_button|upload)(\.|$)/.test(intent)
+    if ((intent === 'api.data' && /^(create|write|unlink|web_save)$/.test(operation))
+      || (intent === 'api.data.import' && phase === 'execute')
+      || /(^|\.)(create|write|unlink|execute_button|upload)(\.|$)/.test(intent)
       || /^(create|write|unlink|web_save|action_)/.test(method)) {
-      evidence.mutations.push({ intent, method, url: request.url() });
+      evidence.mutations.push({ intent, operation, phase, method, url: request.url() });
     }
   });
   page.on('response', async (response) => {
@@ -83,25 +87,55 @@ async function runCostCodeJourney() {
 
     await login(page, target.user.login);
     await page.locator('.layout-shell').waitFor({ timeout: 45000 });
-    report.checks.push('menu_action_identity');
 
+    const navigation = page.locator('.nav-shell[data-navigation-state="ready"]:visible').first();
+    await navigation.waitFor({ timeout: 45000 });
+    await navigation.getByRole('searchbox', { name: '搜索菜单', exact: true }).fill('成本科目');
+    const navigationEntry = navigation.locator(
+      `[data-navigation-node="canonical"][data-navigation-menu-id="${target.menu.id}"]`
+        + `[data-navigation-action-id="${target.action.id}"]:visible`,
+    ).first();
+    await navigationEntry.waitFor({ timeout: 30000 });
+    check(
+      (await navigationEntry.getAttribute('data-navigation-label')) === '成本科目',
+      'sidebar menu still uses the wrong cost-code label',
+      await navigationEntry.getAttribute('data-navigation-label'),
+    );
+    await navigationEntry.click();
+    await page.waitForURL((url) => (
+      url.pathname.includes(target.menu.xmlid)
+        || url.pathname === `/m/${target.menu.id}`
+        || url.searchParams.get('menu_id') === String(target.menu.id)
+    ), { timeout: 45000 });
+    const landed = new URL(page.url());
+    check(
+      landed.pathname.includes(target.menu.xmlid)
+        || landed.pathname === `/m/${target.menu.id}`
+        || landed.searchParams.get('menu_id') === String(target.menu.id),
+      'sidebar entry did not navigate through the released cost-code menu',
+      landed.href,
+    );
     const actionRoute = `${frontendUrl}/m/${target.menu.id}?action_id=${target.action.id}`;
-    await page.goto(actionRoute, { waitUntil: 'domcontentloaded', timeout: 45000 });
     const planner = page.locator('[data-semantic-component="HierarchyPlanner"]:visible').first();
     await planner.locator('.planner-grid').waitFor({ timeout: 45000 });
+    report.checks.push('menu_action_identity');
     const title = await page.title();
     check(title.includes('成本科目'), 'browser document title does not identify cost code', { title });
     check((await page.locator('body').innerText()).includes('成本科目'), 'page does not identify the cost-code surface');
-    check(await page.locator('h1:visible').count() === 1, 'page title is not unique');
+    const pageHeadings = page.locator('h1:visible');
+    check(await pageHeadings.count() === 1, 'page title is not unique');
+    const pageHeading = (await pageHeadings.first().innerText()).trim();
+    check(pageHeading === '成本科目', 'page title does not exactly identify cost code', { pageHeading });
     report.checks.push('browser_title', 'page_title');
 
-    const headers = (await planner.locator('thead th').allInnerTexts()).map((value) => value.trim());
-    for (const visible of ['编码', '名称', '成本类别', '有效']) {
-      check(headers.includes(visible), `missing default hierarchy column ${visible}`, headers);
-    }
-    for (const hidden of ['上级科目', '层级', '说明']) {
-      check(!headers.includes(hidden), `auxiliary hierarchy column remains visible: ${hidden}`, headers);
-    }
+    const headers = (await planner.locator('thead th:visible').allInnerTexts())
+      .map((value) => value.trim())
+      .filter(Boolean);
+    check(
+      JSON.stringify(headers) === JSON.stringify(['编码', '名称', '成本类别', '有效']),
+      'visible hierarchy columns differ from the declared default columns',
+      headers,
+    );
     report.checks.push('default_columns');
 
     const childRow = planner.locator('tbody tr').filter({ hasText: '零星用工' }).first();
@@ -161,6 +195,76 @@ async function runCostCodeJourney() {
     await page.locator('.planner-grid tbody tr').filter({ hasText: '零星用工' }).first().waitFor({ state: 'visible', timeout: 30000 });
     check((await page.title()).includes('成本科目'), 'cost-code title was not restored after refresh');
     report.checks.push('refresh_restore');
+
+    const boundaryTotal = 5001;
+    const boundaryRequests = [];
+    await page.route('**/api/v1/intent', async (route) => {
+      let requestBody = {};
+      try { requestBody = JSON.parse(route.request().postData() || '{}'); } catch {}
+      const params = requestBody?.params || {};
+      if (
+        requestBody?.intent !== 'api.data'
+        || params?.op !== 'list'
+        || params?.model !== 'project.cost.code'
+      ) {
+        await route.continue();
+        return;
+      }
+      const offset = Number(params.offset || 0);
+      const limit = Number(params.limit || 0);
+      const count = Math.max(0, Math.min(limit, boundaryTotal - offset));
+      boundaryRequests.push({ offset, limit, fields: params.fields || [] });
+      const records = Array.from({ length: count }, (_unused, index) => {
+        const ordinal = offset + index + 1;
+        return {
+          id: 900000000 + ordinal,
+          code: `BND-${String(ordinal).padStart(4, '0')}`,
+          name: ordinal === boundaryTotal ? '边界末项' : `边界科目 ${ordinal}`,
+          type: 'labor',
+          active: true,
+          parent_id: false,
+        };
+      });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          data: {
+            records,
+            total: boundaryTotal,
+            next_offset: offset + records.length < boundaryTotal ? offset + records.length : null,
+          },
+          meta: { trace_id: 'cost-code-pagination-boundary' },
+        }),
+      });
+    });
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.locator('[data-semantic-component="HierarchyPlanner"]:visible .planner-grid').waitFor({ timeout: 45000 });
+    await page.waitForFunction(() => {
+      const visiblePlanner = [...document.querySelectorAll('[data-semantic-component="HierarchyPlanner"]')]
+        .find((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
+      const rows = [...(visiblePlanner?.querySelectorAll('.planner-grid tbody tr') || [])];
+      return rows.length === 5001;
+    }, null, { timeout: 45000 });
+    check(
+      boundaryRequests.some((request) => request.offset === 5000 && request.limit === 5000),
+      'planner did not load the second hierarchy page',
+      boundaryRequests,
+    );
+    const boundarySearch = page.locator('input[type="search"][placeholder="请输入关键词"]:visible').first();
+    await boundarySearch.fill('BND-5001');
+    await page.locator('.planner-grid tbody tr').filter({ hasText: '边界末项' }).first()
+      .waitFor({ state: 'visible', timeout: 30000 });
+    report.checks.push('hierarchy_pagination_boundary');
+    await page.unroute('**/api/v1/intent');
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.locator('[data-semantic-component="HierarchyPlanner"]:visible .planner-grid').waitFor({ timeout: 45000 });
+    await page.locator('.planner-grid tbody tr').filter({ hasText: '零星用工' }).first().waitFor({ state: 'visible', timeout: 30000 });
+
     check(evidence.errors.length === 0, 'cost-code hierarchy browser emitted errors', evidence.errors);
     check(evidence.mutations.length === 0, 'cost-code hierarchy browser performed a business mutation', evidence.mutations);
     await page.screenshot({ path: path.join(outputDir, 'cost-code-hierarchy.png'), fullPage: true });

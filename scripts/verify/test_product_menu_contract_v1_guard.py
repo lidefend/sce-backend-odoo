@@ -174,24 +174,60 @@ class ProductMenuContractGuardTest(unittest.TestCase):
             "新增成本科目",
         )
 
-        refresh = ElementTree.parse(
+        runtime_params = ElementTree.parse(
             CORE / "data/menu_config_runtime_params.xml"
+        ).getroot()
+        self.assertFalse(
+            any(
+                row.get("model") == "ir.ui.menu"
+                for row in runtime_params.findall(".//function")
+            )
+        )
+        refresh = ElementTree.parse(
+            CORE / "views/menu_business_taxonomy.xml"
         ).getroot()
         refresh_write = next(
             row
-            for row in refresh.findall(".//function")
-            if row.get("model") == "ir.model.data"
+            for row in refresh.findall("function")
+            if row.get("model") == "ir.ui.menu"
             and row.get("name") == "write"
         )
+        self.assertIsNotNone(refresh_write)
+        self.assertEqual(
+            ast.literal_eval(refresh_write.get("context")),
+            {"lang": "en_US"},
+        )
+        self.assertFalse(
+            any(
+                row.get("model") == "ir.model.data"
+                and row.get("name") == "write"
+                for row in refresh.findall(".//function")
+            )
+        )
+        self.assertNotIn(
+            "{'noupdate': False}",
+            [value.get("eval") for value in refresh.findall(".//value")],
+        )
         refresh_search = refresh_write.find(
-            "function[@model='ir.model.data'][@name='search']"
+            "function[@model='ir.ui.menu'][@name='search']"
         )
         self.assertIsNotNone(refresh_search)
         domain = refresh_search.find("value").get("eval")
         self.assertIn("menu_sc_project_cost_code", domain)
-        self.assertIn("ir.ui.menu", domain)
+        self.assertIn("预算类型", domain)
+        search_context = refresh_search.find(
+            "value[@name='context']"
+        )
+        self.assertIsNotNone(search_context)
+        self.assertEqual(
+            ast.literal_eval(search_context.get("eval")),
+            {
+                "active_test": False,
+                "ir.ui.menu.full_list": True,
+            },
+        )
         self.assertIn(
-            "{'noupdate': False}",
+            "{'name': '成本科目'}",
             [value.get("eval") for value in refresh_write.findall("value")],
         )
 

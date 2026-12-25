@@ -1078,6 +1078,12 @@ class ContractMechanismImpactTests(unittest.TestCase):
     def test_initialization_function_files_have_scoped_obligations(self):
         for path, expected_names in (
             (
+                'addons/smart_construction_core/data/menu_config_runtime_params.xml',
+                {
+                    'set_param',
+                },
+            ),
+            (
                 'addons/smart_construction_core/data/product_scenario_seed.xml',
                 {
                     'initialize_navigation_entry_exemptions',
@@ -1174,6 +1180,140 @@ class ContractMechanismImpactTests(unittest.TestCase):
                     removed['unresolved_fact_scope'],
                 )
 
+    def test_menu_taxonomy_deletes_are_explicit_and_fact_scoped(self):
+        path = 'addons/smart_construction_core/views/menu_business_taxonomy.xml'
+        tree = ElementTree.parse(impact.ROOT / path)
+        deletions = tree.findall('.//delete')
+        self.assertEqual(len(deletions), 6)
+        for node in deletions:
+            self.assertEqual(set(node.attrib), {'model', 'search'})
+            self.assertEqual(node.get('model'), 'ir.ui.menu')
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            target = root / path
+            target.parent.mkdir(parents=True)
+            original = (impact.ROOT / path).read_text(encoding='utf-8')
+            target.write_text(original, encoding='utf-8')
+            (root / 'addons/smart_construction_core/__manifest__.py').write_text(
+                repr({'data': ['views/menu_business_taxonomy.xml']}),
+                encoding='utf-8',
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            target.write_text(original + '\n', encoding='utf-8')
+            scope = impact.native_configuration_scope(
+                [path],
+                root=root,
+                base=base,
+            )
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual(6, len(scope['deletions'][path]))
+            self.assertEqual(
+                ['write'],
+                [
+                    row['name']
+                    for row in scope['initialization_functions'][path]
+                ],
+            )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            target = root / path
+            target.parent.mkdir(parents=True)
+            original = (
+                '<odoo><data><menuitem id="current" name="当前菜单" '
+                'parent="parent" action="action"/></data></odoo>'
+            )
+            target.write_text(original, encoding='utf-8')
+            (root / 'addons/smart_construction_core/__manifest__.py').write_text(
+                repr({'data': ['views/menu_business_taxonomy.xml']}),
+                encoding='utf-8',
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            search = (
+                "[('name', 'in', ['旧菜单']), "
+                "('id', 'not in', [ref('smart_construction_core.current')])]"
+            )
+            target.write_text(
+                original.replace(
+                    '</data>',
+                    f'<delete model="ir.ui.menu" search="{search}"/></data>',
+                ),
+                encoding='utf-8',
+            )
+            scope = impact.native_configuration_scope(
+                [path],
+                root=root,
+                base=base,
+            )
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual(
+                [{'model': 'ir.ui.menu', 'search': search}],
+                scope['deletions'][path],
+            )
+            self.assertNotIn(
+                path,
+                scope.get('initialization_functions', {}),
+            )
+
+            invalid = {
+                'unsupported-model': (
+                    '<delete model="res.partner" '
+                    'search="[(\'name\', \'=\', \'旧值\')]"/>'
+                ),
+                'extra-attribute': (
+                    '<delete model="ir.ui.menu" '
+                    'search="[(\'name\', \'=\', \'旧值\')]" '
+                    'method="unlink"/>'
+                ),
+                'dynamic-search': (
+                    '<delete model="ir.ui.menu" '
+                    'search="__import__(\'os\').system(\'true\')"/>'
+                ),
+            }
+            for label, directive in invalid.items():
+                with self.subTest(label=label):
+                    target.write_text(
+                        original.replace('</data>', directive + '</data>'),
+                        encoding='utf-8',
+                    )
+                    failed = impact.native_configuration_scope(
+                        [path],
+                        root=root,
+                        base=base,
+                    )
+                    self.assertIn('unresolved_fact_scope', failed)
+
     def test_initialization_function_parser_rejects_bypasses(self):
         valid = (
             '<odoo><data>'
@@ -1186,6 +1326,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 'model': 'sc.product.policy',
                 'name': 'protect_product_menu_records',
                 'argument_count': 0,
+                'arguments': [],
             }],
             impact.initialization_function_declarations(
                 'data/example.xml',
@@ -1210,6 +1351,25 @@ class ContractMechanismImpactTests(unittest.TestCase):
             'non-literal': (
                 '<odoo><data><function model="sc.product.policy" '
                 'name="sync_construction_menu_product_policies">'
+                '<value eval="unsafe()"/></function></data></odoo>'
+            ),
+            'nested-wrong-model': (
+                '<odoo><data><function model="ir.ui.menu" name="write">'
+                '<function model="ir.model.data" name="search">'
+                '<value eval="[]"/></function>'
+                '<value eval="{\'name\': \'成本科目\'}"/>'
+                '</function></data></odoo>'
+            ),
+            'nested-dynamic-search': (
+                '<odoo><data><function model="ir.ui.menu" name="write">'
+                '<function model="ir.ui.menu" name="search">'
+                '<value eval="unsafe()"/></function>'
+                '<value eval="{\'name\': \'成本科目\'}"/>'
+                '</function></data></odoo>'
+            ),
+            'config-param-dynamic': (
+                '<odoo><data><function model="ir.config_parameter" '
+                'name="set_param"><value>key</value>'
                 '<value eval="unsafe()"/></function></data></odoo>'
             ),
         }

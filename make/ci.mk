@@ -1922,13 +1922,21 @@ verify.frontend.cost_code.hierarchy.browser: guard.prod.forbid check-compose-pro
 	@set -e; \
 	test -f frontend/apps/web/dist-release/index.html || { echo '[verify.frontend.cost_code.hierarchy.browser] existing frontend release build is required' >&2; exit 2; }; \
 	SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-$(SC_ACCEPTANCE_FIXTURE_PASSWORD)}"; export SC_ACCEPTANCE_FIXTURE_PASSWORD; \
-	runtime_output="$$( SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" bash scripts/dev/frontend_acceptance_operation_entry.sh page-identity-runtime-ids 2>&1 )"; \
-	cost_code_line="$$(echo "$$runtime_output" | grep '^FRONTEND_COST_CODE_TARGET=' | tail -1)"; \
-	test -n "$$cost_code_line" || { printf '%s\n' "$$runtime_output" >&2; exit 2; }; export "$$cost_code_line"; \
+	runtime_before="$$( SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_METADATA_SCOPE=cost_code SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" bash scripts/dev/frontend_acceptance_operation_entry.sh page-identity-runtime-ids 2>&1 )"; \
+	cost_code_line_before="$$(echo "$$runtime_before" | grep '^FRONTEND_COST_CODE_TARGET=' | tail -1)"; \
+	test -n "$$cost_code_line_before" || { printf '%s\n' "$$runtime_before" >&2; exit 2; }; \
+	FRONTEND_COST_CODE_BEFORE="$${cost_code_line_before#FRONTEND_COST_CODE_TARGET=}"; export FRONTEND_COST_CODE_BEFORE; \
+	export "$$cost_code_line_before"; \
 	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)"; \
 	FRONTEND_ACCEPTANCE_MODE=production FRONTEND_ACCEPTANCE_STATIC_DIST="$$(pwd)/frontend/apps/web/dist-release" $(MAKE) --no-print-directory frontend.acceptance.up SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)"; \
-	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 E2E_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}" FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} FRONTEND_COST_DOMAIN_TARGET="$${FRONTEND_COST_CODE_TARGET}" CANDIDATE_HEAD=$$(git rev-parse HEAD) node scripts/verify/frontend_cost_domain_browser.mjs
+	browser_status=0; \
+	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 E2E_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}" FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} FRONTEND_COST_DOMAIN_TARGET="$${FRONTEND_COST_CODE_TARGET}" CANDIDATE_HEAD=$$(git rev-parse HEAD) node scripts/verify/frontend_cost_domain_browser.mjs || browser_status=$$?; \
+	runtime_after="$$( SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_METADATA_SCOPE=cost_code SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" bash scripts/dev/frontend_acceptance_operation_entry.sh page-identity-runtime-ids 2>&1 )"; \
+	cost_code_line_after="$$(echo "$$runtime_after" | grep '^FRONTEND_COST_CODE_TARGET=' | tail -1)"; \
+	test -n "$$cost_code_line_after" || { printf '%s\n' "$$runtime_after" >&2; exit 2; }; \
+	FRONTEND_COST_CODE_AFTER="$${cost_code_line_after#FRONTEND_COST_CODE_TARGET=}" python3 -c 'import json, os; before = json.loads(os.environ["FRONTEND_COST_CODE_BEFORE"]); after = json.loads(os.environ["FRONTEND_COST_CODE_AFTER"]); fingerprint = before.get("business_fingerprint"); assert fingerprint and fingerprint == after.get("business_fingerprint"), "cost-code browser changed governed business facts"'; \
+	test "$$browser_status" -eq 0
 
 # Sole product-iteration proof: installation plus direct fact/contract reconciliation.
 .PHONY: verify.product.fact_closure.orm

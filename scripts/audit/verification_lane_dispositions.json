@@ -1961,12 +1961,6 @@
       "owner": "construction-product-team",
       "reason": "CLOSE-03 governed browser journey for save, restore prompt, relation hydration, validation retry, real create/readback/cleanup, and payment/detail isolation. It requires the existing acceptance carrier and is intentionally not part of offline lanes."
     },
-    "verify.frontend.cost_code.hierarchy.browser": {
-      "disposition": "browser_acceptance_probe",
-      "owner": "construction-product",
-      "reason": "COST-CODE-01 precise browser acceptance for menu identity, hierarchy columns, search, create, edit, import dialog and refresh restore. It reuses the existing acceptance carrier and frontend build and intentionally does not trigger the full page identity baseline.",
-      "review_by": "2027-02-28"
-    },
     "verify.frontend.contract_consumer_intrusion.report": {
       "disposition": "candidate",
       "owner": "platform-team",
