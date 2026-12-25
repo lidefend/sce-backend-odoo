@@ -44,8 +44,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.daily.runtime.release_orchestration.unit",
-      "reason": "The change only derives published-face release steps from the existing generated runtime entry declaration."
+      "entrypoint": "make verify.ci.workflow.contract",
+      "reason": "R3-01 only converges the existing remediation gate so merge-conflict resolutions cannot introduce runtime logic outside the independent governance-commit exemption."
     },
     "remote_integration": {
       "status": "required",
@@ -133,6 +133,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the all-declared-duty main deployment plan, record focused verification, push the exact head, and request independent final review without merge.",
+  "next_exact_step": "Commit R3-01 as an independent governance change, rerun the precise gate on the clean candidate, push the exact head, and verify all required PR CI before protected merge.",
   "status": "verification_pending"
 }

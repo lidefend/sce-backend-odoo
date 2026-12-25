@@ -71,3 +71,16 @@ external commands. No real tenant account is used.
   execute their applicable refresh, upgrade, source revision, and build
   verification steps. Product-face convergence remains limited to product
   duties because platform control carries no published edition.
+
+## Independent review R3-01 correction
+
+- The remediation history walk now includes merge commits instead of excluding
+  them with `--no-merges`.
+- A merge commit is attributed only with violations present relative to every
+  parent. New mainline logic inherited from one parent is not reclassified as
+  remediation logic, while a callable, signature, configuration key or other
+  runtime structure introduced only by conflict resolution is blocked.
+- A merge commit cannot receive the independent `governance:` exemption; that
+  exemption remains limited to a non-merge governance-only commit.
+- Regression coverage creates real Git merge conflicts and verifies both the
+  blocking conflict-resolution case and the allowed mainline-import case.

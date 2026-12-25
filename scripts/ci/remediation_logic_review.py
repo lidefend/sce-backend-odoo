@@ -549,6 +549,32 @@ def _result(
     }
 
 
+def _merge_resolution_violations(
+    root: Path,
+    revision: str,
+    parents: list[str],
+) -> list[Violation]:
+    """Return additions introduced by the merge resolution itself.
+
+    A merge commit may import changes that already exist on another parent.
+    Those changes belong to their source commits and must not be reclassified
+    as remediation additions. A violation is therefore attributable to the
+    resolution only when it is present relative to every parent.
+    """
+    comparisons: list[set[Violation]] = []
+    for parent in parents:
+        comparisons.append(
+            set(
+                _entry_violations(
+                    _committed_entries(root, parent, revision)
+                )
+            )
+        )
+    if len(comparisons) < 2:
+        return []
+    return sorted(set.intersection(*comparisons))
+
+
 def _assess_commits(
     root: Path,
     base: str,
@@ -559,16 +585,32 @@ def _assess_commits(
     revisions = _git(
         root,
         "rev-list",
-        "--no-merges",
         "--reverse",
+        "--topo-order",
         f"{base}..{head}",
     ).splitlines()
     for revision in revisions:
-        parent = _git(root, "rev-parse", f"{revision}^").strip()
+        parents = _git(
+            root,
+            "show",
+            "-s",
+            "--format=%P",
+            revision,
+        ).split()
         qualified = _governance_commit_paths(root, revision)
         if qualified:
             governance_paths.update(qualified)
             continue
+        if len(parents) > 1:
+            violations.extend(
+                _merge_resolution_violations(
+                    root,
+                    revision,
+                    parents,
+                )
+            )
+            continue
+        parent = parents[0]
         violations.extend(
             _entry_violations(
                 _committed_entries(root, parent, revision)

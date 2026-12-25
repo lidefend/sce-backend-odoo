@@ -287,6 +287,97 @@ class RemediationLogicReviewTests(unittest.TestCase):
         result = self.repo.assess(head)
         self.assertEqual(result["status"], "blocked")
 
+    def test_merge_resolution_addition_is_blocked(self) -> None:
+        self.repo.git("switch", "-q", "main")
+        self.repo.write(
+            "scripts/ops/runtime.py",
+            "def existing(value):\n"
+            "    return value if value is not None else 0\n",
+        )
+        main_head = self.repo.commit("main: converge runtime value")
+        self.repo.git("switch", "-q", "fix/example")
+        self.repo.write(
+            "scripts/ops/runtime.py",
+            "def existing(value):\n"
+            "    return value if value else 0\n",
+        )
+        self.repo.commit("fix: converge runtime value")
+        merge = subprocess.run(
+            ["git", "merge", "--no-edit", "main"],
+            cwd=self.repo.root,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertNotEqual(merge.returncode, 0)
+        self.repo.write(
+            "scripts/ops/runtime.py",
+            "def existing(value):\n"
+            "    return value if value is not None else 0\n\n"
+            "def conflict_addition():\n"
+            "    return True\n",
+        )
+        self.repo.git("add", "scripts/ops/runtime.py")
+        self.repo.git(
+            "commit",
+            "-q",
+            "-m",
+            "governance: merge with an added runtime resolver",
+        )
+        head = self.repo.git("rev-parse", "HEAD").strip()
+        result = review.assess(
+            self.repo.root,
+            main_head,
+            head,
+            "fix/example",
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertIn(
+            "runtime_definition_added",
+            {item["kind"] for item in result["violations"]},
+        )
+        self.assertEqual(result["governance_paths"], [])
+
+    def test_merge_from_mainline_does_not_claim_its_existing_runtime_logic(self) -> None:
+        self.repo.write(
+            "scripts/ops/runtime.py",
+            "def existing(value):\n"
+            "    return value if value is not None else value\n",
+        )
+        self.repo.commit("fix: preserve existing value")
+        self.repo.git("switch", "-q", "main")
+        mainline = (
+            "def existing(value):\n"
+            "    return value\n\n"
+            "def mainline_addition():\n"
+            "    return True\n"
+        )
+        self.repo.write("scripts/ops/runtime.py", mainline)
+        main_head = self.repo.commit("main: add released runtime logic")
+        self.repo.git("switch", "-q", "fix/example")
+        merge = subprocess.run(
+            ["git", "merge", "--no-edit", "main"],
+            cwd=self.repo.root,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertNotEqual(merge.returncode, 0)
+        self.repo.write("scripts/ops/runtime.py", mainline)
+        self.repo.git("add", "scripts/ops/runtime.py")
+        self.repo.git("commit", "-q", "-m", "Merge main into fix/example")
+        head = self.repo.git("rev-parse", "HEAD").strip()
+        result = review.assess(
+            self.repo.root,
+            main_head,
+            head,
+            "fix/example",
+        )
+        self.assertEqual(result["status"], "convergence_only")
+        self.assertEqual(result["violations"], [])
+
     def test_uncommitted_runtime_file_is_blocked(self) -> None:
         self.repo.write(
             "addons/smart_core/handlers/new_adapter.py",
