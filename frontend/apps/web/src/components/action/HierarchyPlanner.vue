@@ -23,6 +23,14 @@
       <template #leading><div class="planner-title"><strong>{{ title }}</strong><span>{{ labels.total_prefix }} {{ displayedTotal }} {{ labels.total_suffix }}</span></div></template>
       <template #actions>
         <ScButton v-if="createConfig.enabled" variant="primary" @click="createRecord">{{ createConfig.label }}</ScButton>
+        <ScButton
+          v-for="action in collectionActions"
+          :key="`collection-${action.key}`"
+          variant="secondary"
+          :disabled="!action.enabled"
+          :title="action.hint || undefined"
+          @click="emit('collection-action', action.key)"
+        >{{ action.label }}</ScButton>
         <ScButton v-for="action in actions" :key="action.key" :variant="action.variant === 'primary' ? 'primary' : 'secondary'" @click="emit('open-action', action)">{{ action.label }}</ScButton>
       </template>
     </ProductListHeader>
@@ -104,6 +112,7 @@ import {
   type HierarchyTreeNode,
 } from '../../app/action_runtime/hierarchyCollectionDataSource';
 import { useHierarchyCommandRuntime } from '../../app/action_runtime/useHierarchyCommandRuntime';
+import type { SurfaceCapabilityAction } from '../../app/runtime/actionViewCollectionCapabilityRuntime';
 import { formatDisplayValue } from '../../utils/display';
 import { requireDeclaredNumber } from '../../app/contract/contractGap';
 import ScButton from '../design-system/ScButton.vue';
@@ -133,8 +142,19 @@ type OutlineEntry = { node: HierarchyTreeNode; record: Dict; depth: number };
 type DetailSection = { title: string; fields: Column[] };
 type GovernanceFact = { key: string; label: string; value: string };
 
-const props = withDefaults(defineProps<{ config: Dict; preferenceScope?: string }>(), { preferenceScope: 'default' });
-const emit = defineEmits<{ 'open-record': [row: Dict]; 'open-action': [action: SurfaceAction] }>();
+const props = withDefaults(defineProps<{
+  config: Dict;
+  preferenceScope?: string;
+  collectionActions?: SurfaceCapabilityAction[];
+}>(), {
+  preferenceScope: 'default',
+  collectionActions: () => [],
+});
+const emit = defineEmits<{
+  'open-record': [row: Dict];
+  'open-action': [action: SurfaceAction];
+  'collection-action': [key: string];
+}>();
 const defaultLabels: Record<string, string> = {
   surface_aria: 'hierarchy planner', search_label: 'Search', search_placeholder: '', total_prefix: '', total_suffix: '',
   loading: 'Loading…', refresh: 'Refresh', load_error: 'Unable to load data', open: 'Open', expand_all: 'Expand all', collapse_all: 'Collapse all', more: 'More', view: 'View', details: 'Details', close_details: 'Close details', selected_prefix: 'Selected', select_hint: 'Select a record',

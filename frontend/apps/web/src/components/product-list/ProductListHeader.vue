@@ -31,7 +31,7 @@
             :placeholder="searchPlaceholder"
             @compositionstart="$emit('composition-start')"
             @compositionend="$emit('composition-end', $event)"
-            @input="(value) => $emit('search-input', value)"
+            @update:model-value="(value) => $emit('search-input', value)"
           >
             <template #suffix>
               <ScIcon name="search" :size="16" />
@@ -58,7 +58,7 @@
             :placeholder="searchPlaceholder"
             @compositionstart="$emit('composition-start')"
             @compositionend="$emit('composition-end', $event)"
-            @input="(value) => $emit('search-input', value)"
+            @update:model-value="(value) => $emit('search-input', value)"
           >
             <template #suffix>
               <ScIcon name="search" :size="16" />
@@ -142,6 +142,9 @@ defineEmits<{
   gap: var(--sc-toolbar-group-gap);
   min-width: 0;
   width: 100%;
+}
+.product-list-header__tools :deep(.t-space-item) {
+  display: contents;
 }
 .product-list-header__tools :deep(.action-toolbar) {
   grid-area: main;
