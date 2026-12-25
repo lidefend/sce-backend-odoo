@@ -167,6 +167,7 @@
     "fix/daily-permission-truth-20261022": ".agent/runs/DAILY-PERMISSION-TRUTH-CLOSURE-20261022/run.json",
     "fix/daily-platform-job-status-20261018": ".agent/runs/PLATFORM-DUTY-JOB-LIST-20261018/run.json",
     "fix/daily-published-face-action-target-20261109": ".agent/runs/DAILY-PUBLISHED-FACE-ACTION-TARGET-20261109/run.json",
+    "fix/daily-published-face-carriers-20261225": ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-CARRIERS-20261225/run.json",
     "fix/daily-published-face-merged-entry-identity-20261109": ".agent/runs/DAILY-PUBLISHED-FACE-MERGED-ENTRY-IDENTITY-20261109/run.json",
     "fix/daily-published-face-test-order-20261206": ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206/run.json",
     "fix/daily-release-orchestration-digest-derivation": ".agent/runs/DAILY-RELEASE-ORCHESTRATION-DIGEST-DERIVATION/run.json",

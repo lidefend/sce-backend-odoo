@@ -45,7 +45,7 @@ REMOTE_ROOT = "/opt/projects/repos/sce-product-odoo"
 DEFAULT_ENV_NAME = "dev"
 DEFAULT_ENV_FILE = ""
 DEFAULT_DATABASE = ""
-DEFAULT_PRODUCT_KEYS = "construction.standard,construction.preview"
+DEFAULT_PRODUCT_KEYS = ""
 CONFIRMATION = "REFRESH_DAILY_RUNTIME_PUBLISHED_FACE_FROM_LOCKED_CONTRACT"
 SNAPSHOT_CONFIRMATION = "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION"
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -141,6 +141,7 @@ reuse_reason = (
 
 sys.path.insert(0, str(root / "scripts" / "ops"))
 import daily_runtime_duty_identity as duty_identity
+import daily_runtime_duty_edition_release as edition_release
 
 
 def refuse(reason, **extra):
@@ -151,8 +152,11 @@ def refuse(reason, **extra):
 
 try:
     declaration = duty_identity.load_declaration()
-    resolved_duty = duty_identity.resolve(duty_name)
-except duty_identity.DutyIdentityError as exc:
+    resolved_duty = edition_release.resolve_release_duty(duty_name)
+except (
+    duty_identity.DutyIdentityError,
+    edition_release.EditionReleaseEntryError,
+) as exc:
     refuse("DUTY_IDENTITY_UNRESOLVED", detail=str(exc))
 
 resolved_database = str(resolved_duty.get("database") or "")
@@ -162,6 +166,22 @@ if not resolved_database or not carrier or not role:
     refuse("DUTY_IDENTITY_INCOMPLETE", duty=duty_name)
 if resolved_database != database:
     refuse("DUTY_DATABASE_MISMATCH", duty=duty_name, resolved=resolved_database, asked=database)
+
+if not product_keys:
+    product_keys = list(resolved_duty["edition"]["allowed_product_keys"])
+else:
+    try:
+        for product_key in product_keys:
+            edition_release.assert_declared_product_key(
+                resolved_duty,
+                product_key,
+            )
+    except edition_release.EditionReleaseEntryError as exc:
+        refuse(
+            "DUTY_PRODUCT_SCOPE_MISMATCH",
+            duty=duty_name,
+            detail=str(exc),
+        )
 
 ops_root = Path(str(declaration.get("ops_root") or ""))
 if not str(ops_root).startswith("/"):
@@ -472,8 +492,8 @@ def preflight(
         raise ConvergeError("ssh host must be a configured host alias")
     if not LOGIN.fullmatch(login or ""):
         raise ConvergeError("the daily full-product principal must be a plain login")
-    if not product_keys:
-        raise ConvergeError("product keys must be a non-empty comma-separated product key list")
+    if product_keys and any(not PRODUCT_KEY.fullmatch(item) for item in product_keys):
+        raise ConvergeError("product keys must be a comma-separated product key list")
     if any(not MODULE_KEY.fullmatch(item) for item in modules):
         raise ConvergeError("upgrade modules must be a comma-separated module name list")
 
@@ -563,6 +583,19 @@ def converge(
             + (f" converge_tail={str(evidence.get('converge_tail') or '').strip()[-1500:]}"
                if str(evidence.get('converge_tail') or '').strip() else "")
         )
+    if not product_keys:
+        product_keys = list(evidence.get("product_keys") or [])
+        if (
+            not product_keys
+            or len(set(product_keys)) != len(product_keys)
+            or any(
+                not isinstance(item, str) or not PRODUCT_KEY.fullmatch(item)
+                for item in product_keys
+            )
+        ):
+            raise ConvergeError(
+                "remote evidence did not bind the duty's declared product scope"
+            )
     if (
         evidence.get("expected_sha") != expected_sha
         or evidence.get("head") != expected_sha
@@ -744,7 +777,11 @@ def main() -> int:
     parser.add_argument("--expected-sha", required=True, help="exact candidate revision the remote tree must be at")
     parser.add_argument("--ssh-host", required=True, help="governed ssh host alias of the daily runtime")
     parser.add_argument("--login", required=True, help="daily full-product release-acceptance principal")
-    parser.add_argument("--product-keys", default=DEFAULT_PRODUCT_KEYS, help="declared published product scope")
+    parser.add_argument(
+        "--product-keys",
+        default=DEFAULT_PRODUCT_KEYS,
+        help="optional narrowing of the bound duty's declared published product scope",
+    )
     parser.add_argument(
         "--upgrade-modules",
         default="",
@@ -766,10 +803,14 @@ def main() -> int:
         help="run the module upgrade even when the recorded module trees still match",
     )
     args = parser.parse_args()
-    product_keys = parse_product_keys(args.product_keys)
+    product_keys = (
+        parse_product_keys(args.product_keys)
+        if args.product_keys
+        else []
+    )
+    binding = bind_target(args)
     modules = parse_modules(args.upgrade_modules)
     tree_ids = module_tree_ids(Path(args.repository), args.expected_sha, modules)
-    binding = bind_target(args)
     declared_modules = declared_duty_modules(args)
     if modules and not set(modules).issubset(declared_modules):
         raise ConvergeError(
@@ -806,7 +847,7 @@ def main() -> int:
         "login": args.login,
         "database": binding["database"],
         "database_binding": binding,
-        "product_keys": product_keys,
+        "product_keys": list(evidence.get("product_keys") or product_keys),
         "upgrade_modules": modules,
         "declared_duty_modules": declared_modules,
         "governed_upgrade": governed_upgrade,
@@ -817,7 +858,9 @@ def main() -> int:
     target.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(
         "[daily.runtime.published_face.converge] PASS "
-        f"sha={args.expected_sha[:12]} products={','.join(product_keys)} report={target}"
+        f"sha={args.expected_sha[:12]} "
+        f"products={','.join(evidence.get('product_keys') or product_keys)} "
+        f"report={target}"
     )
     return 0
 

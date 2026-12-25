@@ -83,22 +83,53 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
     def test_preflight_requires_confirmation(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(module.ConvergeError, "confirmation"):
-                module.preflight(SHA, "sc-root", "wutao", PRODUCTS, MODULES)
+                module.preflight(
+                    SHA, "sc-root", "fixture_release_operator", PRODUCTS, MODULES
+                )
 
     def test_preflight_rejects_unbound_inputs(self) -> None:
         with mock.patch.dict(
             os.environ, {"CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE": module.CONFIRMATION}
         ):
             with self.assertRaisesRegex(module.ConvergeError, "commit SHA"):
-                module.preflight("HEAD", "sc-root", "wutao", PRODUCTS, MODULES)
+                module.preflight(
+                    "HEAD", "sc-root", "fixture_release_operator", PRODUCTS, MODULES
+                )
             with self.assertRaisesRegex(module.ConvergeError, "host alias"):
-                module.preflight(SHA, "sc-root; rm -rf /", "wutao", PRODUCTS, MODULES)
+                module.preflight(
+                    SHA,
+                    "sc-root; rm -rf /",
+                    "fixture_release_operator",
+                    PRODUCTS,
+                    MODULES,
+                )
             with self.assertRaisesRegex(module.ConvergeError, "principal"):
-                module.preflight(SHA, "sc-root", "wutao; whoami", PRODUCTS, MODULES)
+                module.preflight(
+                    SHA,
+                    "sc-root",
+                    "fixture_release_operator; whoami",
+                    PRODUCTS,
+                    MODULES,
+                )
+            module.preflight(
+                SHA, "sc-root", "fixture_release_operator", [], MODULES
+            )
             with self.assertRaisesRegex(module.ConvergeError, "product keys"):
-                module.preflight(SHA, "sc-root", "wutao", [], MODULES)
+                module.preflight(
+                    SHA,
+                    "sc-root",
+                    "fixture_release_operator",
+                    ["../../etc/passwd"],
+                    MODULES,
+                )
             with self.assertRaisesRegex(module.ConvergeError, "module name list"):
-                module.preflight(SHA, "sc-root", "wutao", PRODUCTS, ["smart_core; rm -rf /"])
+                module.preflight(
+                    SHA,
+                    "sc-root",
+                    "fixture_release_operator",
+                    PRODUCTS,
+                    ["smart_core; rm -rf /"],
+                )
 
     def test_product_keys_reject_duplicates_and_invalid_keys(self) -> None:
         with self.assertRaisesRegex(module.ConvergeError, "unique"):
@@ -118,7 +149,15 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
 
     def test_remote_command_binds_exact_revision_and_declared_scope(self) -> None:
         command = module.remote_command(
-            SHA, "dev", ".env.dev", "sc_demo", "wutao", PRODUCTS, MODULES, dict(TREE_IDS), "demo"
+            SHA,
+            "dev",
+            ".env.dev",
+            "sc_demo",
+            "fixture_release_operator",
+            PRODUCTS,
+            MODULES,
+            dict(TREE_IDS),
+            "demo",
         )
         self.assertEqual(
             shlex.split(command),
@@ -130,7 +169,7 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 "dev",
                 ".env.dev",
                 "sc_demo",
-                "wutao",
+                "fixture_release_operator",
                 ",".join(PRODUCTS),
                 ",".join(MODULES),
                 "smart_core=" + TREE_IDS["smart_core"],
@@ -141,7 +180,15 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
 
     def test_remote_command_declares_no_reuse_without_a_hint(self) -> None:
         command = module.remote_command(
-            SHA, "dev", ".env.dev", "sc_demo", "wutao", PRODUCTS, MODULES, {}, "demo"
+            SHA,
+            "dev",
+            ".env.dev",
+            "sc_demo",
+            "fixture_release_operator",
+            PRODUCTS,
+            MODULES,
+            {},
+            "demo",
         )
         self.assertEqual(shlex.split(command)[-3], "")
 
@@ -200,11 +247,13 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
 
             def fake_converge(*args, **kwargs):
                 captured["reuse"] = args[9]
+                captured["product_keys"] = list(args[6])
                 return {"status": "PASS"}
 
             argv = [
                 "daily_runtime_published_face_converge",
-                "--expected-sha", SHA, "--ssh-host", "sc-root", "--login", "wutao",
+                "--expected-sha", SHA, "--ssh-host", "sc-root",
+                "--login", "fixture_release_operator",
                 "--report", str(report), "--repository", str(ROOT),
             ]
             binding = {
@@ -223,6 +272,7 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                     mock.patch.object(sys, "argv", argv):
                 self.assertEqual(module.main(), 0)
             self.assertEqual(captured["reuse"], TREE_IDS)
+            self.assertEqual(captured["product_keys"], [])
 
             with mock.patch.dict(os.environ, {"CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE": module.CONFIRMATION}), \
                     mock.patch.object(module, "bind_target", return_value=dict(binding)), \
@@ -234,6 +284,69 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                     mock.patch.object(sys, "argv", argv + ["--force-upgrade"]):
                 self.assertEqual(module.main(), 0)
             self.assertEqual(captured["reuse"], {})
+
+    def test_main_lets_the_remote_duty_declaration_own_product_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "report.json"
+            captured = {}
+
+            def fake_converge(*args, **kwargs):
+                captured["product_keys"] = list(args[6])
+                return {
+                    "status": "PASS",
+                    "product_keys": ["construction.standard"],
+                }
+
+            argv = [
+                "daily_runtime_published_face_converge",
+                "--expected-sha",
+                SHA,
+                "--ssh-host",
+                "sc-root",
+                "--duty",
+                "customer_tenant_sample",
+                "--login",
+                "fixture_release_operator",
+                "--report",
+                str(report),
+                "--repository",
+                str(ROOT),
+            ]
+            binding = {
+                "bound_by": "duty",
+                "id": "customer_tenant_sample",
+                "duty": "customer_tenant_sample",
+                "database": "sc_tenant_sample_dev",
+                "database_role": "sc_tenant_sample_dev_app",
+                "dbfilter": "^sc_tenant_sample_dev$",
+                "data_purpose": "customer",
+                "compose_project": "sc-tenant-sample-dev",
+                "database_container": "sc-tenant-sample-dev-db-1",
+                "database_volume": "sc_tenant_sample_dev_db_data",
+            }
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE":
+                        module.CONFIRMATION
+                },
+            ), mock.patch.object(
+                module, "bind_target", return_value=dict(binding)
+            ), mock.patch.object(
+                module, "module_tree_ids", return_value={}
+            ), mock.patch.object(
+                module, "declared_duty_modules", return_value=list(MODULES)
+            ), mock.patch.object(
+                module, "converge", side_effect=fake_converge
+            ), mock.patch.object(
+                sys, "argv", argv
+            ):
+                self.assertEqual(module.main(), 0)
+            self.assertEqual(captured["product_keys"], [])
+            self.assertEqual(
+                json.loads(report.read_text(encoding="utf-8"))["product_keys"],
+                ["construction.standard"],
+            )
 
     def test_a_bare_database_name_no_longer_binds_a_carrier(self) -> None:
         """``sc_demo`` names a rebuilt duty *and* a preserved source, so it stops.
@@ -299,13 +412,21 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
         returncode: int = 0,
         reuse_tree_ids: dict[str, str] | None = None,
         binding: dict | None = None,
+        product_keys: list[str] | None = None,
     ) -> dict[str, object]:
         completed = mock.Mock(returncode=returncode, stdout=stdout, stderr=b"")
         with mock.patch.dict(
             os.environ, {"CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE": module.CONFIRMATION}
         ), mock.patch.object(module, "run", return_value=completed):
             return module.converge(
-                SHA, "sc-root", "dev", ".env.dev", "sc_demo", "wutao", PRODUCTS, MODULES,
+                SHA,
+                "sc-root",
+                "dev",
+                ".env.dev",
+                "sc_demo",
+                "fixture_release_operator",
+                PRODUCTS if product_keys is None else product_keys,
+                MODULES,
                 "demo", reuse_tree_ids, binding,
             )
 
@@ -313,6 +434,26 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
         result = self._converge(evidence())
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["expected_sha"], SHA)
+
+    def test_converge_accepts_the_remote_duty_declared_product_scope(self) -> None:
+        standard = [product("construction.standard")]
+        payload = evidence_payload(
+            product_keys=["construction.standard"],
+            products=standard,
+        )
+        result = self._converge(
+            (json.dumps(payload) + "\n").encode(),
+            product_keys=[],
+        )
+        self.assertEqual(result["product_keys"], ["construction.standard"])
+
+    def test_converge_rejects_empty_remote_product_scope(self) -> None:
+        payload = evidence_payload(product_keys=[], products=[])
+        with self.assertRaisesRegex(module.ConvergeError, "product scope"):
+            self._converge(
+                (json.dumps(payload) + "\n").encode(),
+                product_keys=[],
+            )
 
     def test_converge_rejects_face_scope_drift(self) -> None:
         drift = evidence(
@@ -444,6 +585,16 @@ class DailyRuntimeCandidateReleaseCouplingTests(unittest.TestCase):
         self.assertRegex(
             self._makefile_text(),
             r"DAILY_RUNTIME_PUBLISHED_FACE_UPGRADE_MODULES \?= smart_core",
+        )
+
+    def test_remote_product_scope_reuses_the_existing_duty_authority(self) -> None:
+        self.assertIn(
+            "edition_release.resolve_release_duty(duty_name)",
+            module.REMOTE_CONVERGE,
+        )
+        self.assertIn(
+            "edition_release.assert_declared_product_key(",
+            module.REMOTE_CONVERGE,
         )
 
     def test_remote_converge_binds_make_environment_on_the_command_line(self) -> None:

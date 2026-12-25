@@ -497,6 +497,9 @@ def plan_steps(
     entry_path = resolve_entry_path(repository, args)
     entry = load_entry(repository, entry_path)
     duties = namespace_duties(entry)
+    product_face_duties = [
+        duty for duty in duties if duty != "platform_control"
+    ]
     if identity.mode == "frontend_hotfix":
         return frontend_hotfix_steps(
             repository,
@@ -524,9 +527,9 @@ def plan_steps(
     upgrade_report = report_root / "duty-upgrade.json"
     demo_align_report = report_root / "source-revision-demo.json"
     platform_align_report = report_root / "source-revision-platform.json"
-    face_report = report_root / "published-face.json"
     entry_report = report_root / "entry-verify.json"
     identity_report = report_root / "build-identity-verification.json"
+    common = {"DAILY_RUNTIME_SSH_HOST": args.ssh_host}
 
     if identity.mode == "main":
         sync = Step(
@@ -561,7 +564,6 @@ def plan_steps(
                     "SYNC_EXACT_DAILY_CANDIDATE_SHA_WITH_BUNDLE",
             },
         )
-    common = {"DAILY_RUNTIME_SSH_HOST": args.ssh_host}
     steps = [
         sync,
         Step(
@@ -660,21 +662,41 @@ def plan_steps(
                     "ALIGN_DAILY_RUNTIME_SOURCE_REVISION_WITH_DEPLOYED_HEAD",
             },
         ),
-        Step(
-            key="published-face",
-            target="daily.runtime.published_face.converge",
-            variables={
-                **common,
-                "DAILY_RUNTIME_PUBLISHED_FACE_EXPECTED_SHA": identity.expected_sha,
-                "DAILY_RUNTIME_DUTY": "demo",
-                "DAILY_RUNTIME_PUBLISHED_FACE_LOGIN": args.published_face_login,
-                "DAILY_RUNTIME_PUBLISHED_FACE_REPORT": str(face_report),
-            },
-            environment={
-                "CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE":
-                    "REFRESH_DAILY_RUNTIME_PUBLISHED_FACE_FROM_LOCKED_CONTRACT",
-            },
-        ),
+        *[
+            Step(
+                key=(
+                    "published-face"
+                    if duty == "demo"
+                    else f"published-face-{duty}"
+                ),
+                target="daily.runtime.published_face.converge",
+                variables={
+                    **common,
+                    "DAILY_RUNTIME_PUBLISHED_FACE_EXPECTED_SHA":
+                        identity.expected_sha,
+                    "DAILY_RUNTIME_DUTY": duty,
+                    "DAILY_RUNTIME_PUBLISHED_FACE_LOGIN":
+                        args.published_face_login,
+                    "DAILY_RUNTIME_PUBLISHED_FACE_REPORT": str(
+                        report_root
+                        / (
+                            "published-face.json"
+                            if duty == "demo"
+                            else f"published-face-{duty}.json"
+                        )
+                    ),
+                },
+                environment={
+                    "CONFIRM_DAILY_RUNTIME_PUBLISHED_FACE":
+                        "REFRESH_DAILY_RUNTIME_PUBLISHED_FACE_FROM_LOCKED_CONTRACT",
+                    # The converged duty declaration owns its product keys.
+                    # Clearing an operator-global value keeps one tenant's
+                    # edition scope from being applied to every serving duty.
+                    "DAILY_RUNTIME_PUBLISHED_FACE_PRODUCT_KEYS": "",
+                },
+            )
+            for duty in product_face_duties
+        ],
         Step(
             key="entry-verify",
             target="daily.runtime.entry.verify",
