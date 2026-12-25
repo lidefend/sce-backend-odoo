@@ -6,7 +6,11 @@ const target = JSON.parse(process.env.FRONTEND_COST_DOMAIN_TARGET || '{}');
 const frontendUrl = process.env.FRONTEND_URL || '';
 const database = process.env.DB_NAME || '';
 const password = process.env.E2E_PASSWORD || '';
-const outputDir = path.resolve('artifacts/playwright/phase10-cost-domain');
+const outputDir = path.resolve(
+  target?.kind === 'cost_code'
+    ? 'artifacts/playwright/cost-code-hierarchy'
+    : 'artifacts/playwright/phase10-cost-domain',
+);
 
 function check(value, message, details) {
   if (!value) throw new Error(`${message}${details === undefined ? '' : ` ${JSON.stringify(details)}`}`);
@@ -58,10 +62,136 @@ function observe(page, evidence) {
   });
 }
 
+async function runCostCodeJourney() {
+  const browser = await launchChromium({ headless: true });
+  const evidence = { errors: [], mutations: [], contracts: [] };
+  const report = {
+    schemaVersion: 'frontend_cost_code_hierarchy_browser.v1',
+    head: process.env.CANDIDATE_HEAD || '',
+    database,
+    target,
+    checks: [],
+    errors: evidence.errors,
+    mutations: evidence.mutations,
+    pass: false,
+  };
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, locale: 'zh-CN' });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    observe(page, evidence);
+
+    await login(page, target.user.login);
+    await page.locator('.layout-shell').waitFor({ timeout: 45000 });
+    report.checks.push('menu_action_identity');
+
+    const actionRoute = `${frontendUrl}/m/${target.menu.id}?action_id=${target.action.id}`;
+    await page.goto(actionRoute, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    const planner = page.locator('[data-semantic-component="HierarchyPlanner"]:visible').first();
+    await planner.locator('.planner-grid').waitFor({ timeout: 45000 });
+    const title = await page.title();
+    check(title.includes('成本科目'), 'browser document title does not identify cost code', { title });
+    check((await page.locator('body').innerText()).includes('成本科目'), 'page does not identify the cost-code surface');
+    check(await page.locator('h1:visible').count() === 1, 'page title is not unique');
+    report.checks.push('browser_title', 'page_title');
+
+    const headers = (await planner.locator('thead th').allInnerTexts()).map((value) => value.trim());
+    for (const visible of ['编码', '名称', '成本类别', '有效']) {
+      check(headers.includes(visible), `missing default hierarchy column ${visible}`, headers);
+    }
+    for (const hidden of ['上级科目', '层级', '说明']) {
+      check(!headers.includes(hidden), `auxiliary hierarchy column remains visible: ${hidden}`, headers);
+    }
+    report.checks.push('default_columns');
+
+    const childRow = planner.locator('tbody tr').filter({ hasText: '零星用工' }).first();
+    const machineRow = planner.locator('tbody tr').filter({ hasText: '机械台班' }).first();
+    await childRow.waitFor({ state: 'visible', timeout: 30000 });
+    await machineRow.waitFor({ state: 'visible', timeout: 30000 });
+    const labToggle = planner.getByRole('button', { name: '人工成本', exact: true }).first();
+    await labToggle.click();
+    await childRow.waitFor({ state: 'hidden', timeout: 30000 });
+    await labToggle.click();
+    await childRow.waitFor({ state: 'visible', timeout: 30000 });
+    report.checks.push('hierarchy_expand_collapse');
+
+    const search = page.locator('input[type="search"][placeholder="请输入关键词"]:visible').first();
+    await search.click();
+    await search.pressSequentially('LAB-02', { delay: 50 });
+    await page.waitForFunction(() => {
+      const visiblePlanner = [...document.querySelectorAll('[data-semantic-component="HierarchyPlanner"]')]
+        .find((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        });
+      const rows = [...(visiblePlanner?.querySelectorAll('.planner-grid tbody tr') || [])];
+      return rows.some((row) => row.textContent?.includes('零星用工'))
+        && !rows.some((row) => row.textContent?.includes('机械台班'));
+    }, null, { timeout: 30000 });
+    await search.fill('');
+    await machineRow.waitFor({ state: 'visible', timeout: 30000 });
+    report.checks.push('hierarchy_search');
+
+    await page.getByRole('button', { name: '新增成本科目', exact: true }).click();
+    await page.locator('[data-product-page-mode="form"]:visible').first().waitFor({ timeout: 30000 });
+    await page.goto(actionRoute, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.locator('[data-semantic-component="HierarchyPlanner"]:visible .planner-grid').waitFor({ timeout: 45000 });
+    report.checks.push('create_entry');
+
+    const parentRow = page.locator('.planner-grid tbody tr').filter({ hasText: '人工成本' }).first();
+    await parentRow.dblclick();
+    await page.locator('[data-product-page-mode="form"]:visible').first().waitFor({ timeout: 30000 });
+    check(await page.locator('[data-action-ref="form.save"][data-action-enabled="true"]:visible').count() === 1,
+      'cost-code edit form does not preserve its save action');
+    await page.goto(actionRoute, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.locator('[data-semantic-component="HierarchyPlanner"]:visible .planner-grid').waitFor({ timeout: 45000 });
+    report.checks.push('edit_entry');
+
+    const importButton = page.getByRole('button', { name: '批量导入', exact: true }).first();
+    await importButton.waitFor({ timeout: 30000 });
+    check(!(await importButton.isDisabled()), 'batch import is disabled on the hierarchy view');
+    await importButton.click();
+    await page.locator('[data-dialog-purpose="native-import"]:visible').first().waitFor({ timeout: 30000 });
+    await page.keyboard.press('Escape');
+    await page.locator('[data-dialog-purpose="native-import"]:visible').waitFor({ state: 'hidden', timeout: 30000 });
+    report.checks.push('batch_import');
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.locator('[data-semantic-component="HierarchyPlanner"]:visible .planner-grid').waitFor({ timeout: 45000 });
+    await page.locator('.planner-grid tbody tr').filter({ hasText: '零星用工' }).first().waitFor({ state: 'visible', timeout: 30000 });
+    check((await page.title()).includes('成本科目'), 'cost-code title was not restored after refresh');
+    report.checks.push('refresh_restore');
+    check(evidence.errors.length === 0, 'cost-code hierarchy browser emitted errors', evidence.errors);
+    check(evidence.mutations.length === 0, 'cost-code hierarchy browser performed a business mutation', evidence.mutations);
+    await page.screenshot({ path: path.join(outputDir, 'cost-code-hierarchy.png'), fullPage: true });
+    report.pass = true;
+    await context.close();
+  } finally {
+    fs.writeFileSync(path.join(outputDir, 'summary.json'), `${JSON.stringify(report, null, 2)}\n`);
+    await browser.close();
+  }
+  console.log(JSON.stringify({
+    pass: report.pass,
+    checks: report.checks,
+    errors: report.errors,
+    mutations: report.mutations,
+  }));
+  return 0;
+}
+
 check(frontendUrl && database && password, 'cost domain browser identity is incomplete');
-check(target?.user?.login && target?.security_user?.login, 'cost domain users are missing', target);
-check(Number(target?.action?.id) > 0 && Number(target?.menu?.id) > 0, 'cost domain entry is missing', target);
-check(Number(target?.record?.id) > 0, 'cost domain record is missing', target);
+if (target?.kind === 'cost_code') {
+  check(target?.user?.login && target?.menu?.xmlid && target?.action?.xmlid, 'cost-code target identity is incomplete', target);
+  check(Number(target?.action?.id) > 0 && Number(target?.menu?.id) > 0, 'cost-code entry is missing', target);
+  check(target?.records?.LAB && target?.records?.['LAB-02'] && target?.records?.MACH && target?.records?.MAT,
+    'cost-code hierarchy records are incomplete', target);
+  fs.mkdirSync(outputDir, { recursive: true });
+  process.exit(await runCostCodeJourney());
+} else {
+  check(target?.user?.login && target?.security_user?.login, 'cost domain users are missing', target);
+  check(Number(target?.action?.id) > 0 && Number(target?.menu?.id) > 0, 'cost domain entry is missing', target);
+  check(Number(target?.record?.id) > 0, 'cost domain record is missing', target);
+}
 fs.mkdirSync(outputDir, { recursive: true });
 
 const browser = await launchChromium({ headless: true });

@@ -1916,6 +1916,20 @@ verify.contract.mechanism_impact.unit: guard.prod.forbid
 
 verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
 
+# Precise product-surface browser proof; does not rebuild fixture, snapshot or frontend assets.
+.PHONY: verify.frontend.cost_code.hierarchy.browser
+verify.frontend.cost_code.hierarchy.browser: guard.prod.forbid check-compose-project check-compose-env
+	@set -e; \
+	test -f frontend/apps/web/dist-release/index.html || { echo '[verify.frontend.cost_code.hierarchy.browser] existing frontend release build is required' >&2; exit 2; }; \
+	SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-$(SC_ACCEPTANCE_FIXTURE_PASSWORD)}"; export SC_ACCEPTANCE_FIXTURE_PASSWORD; \
+	runtime_output="$$( SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" bash scripts/dev/frontend_acceptance_operation_entry.sh page-identity-runtime-ids 2>&1 )"; \
+	cost_code_line="$$(echo "$$runtime_output" | grep '^FRONTEND_COST_CODE_TARGET=' | tail -1)"; \
+	test -n "$$cost_code_line" || { printf '%s\n' "$$runtime_output" >&2; exit 2; }; export "$$cost_code_line"; \
+	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
+	$(MAKE) --no-print-directory backend.acceptance.up SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)"; \
+	FRONTEND_ACCEPTANCE_MODE=production FRONTEND_ACCEPTANCE_STATIC_DIST="$$(pwd)/frontend/apps/web/dist-release" $(MAKE) --no-print-directory frontend.acceptance.up SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)"; \
+	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 E2E_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}" FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} FRONTEND_COST_DOMAIN_TARGET="$${FRONTEND_COST_CODE_TARGET}" CANDIDATE_HEAD=$$(git rev-parse HEAD) node scripts/verify/frontend_cost_domain_browser.mjs
+
 # Sole product-iteration proof: installation plus direct fact/contract reconciliation.
 .PHONY: verify.product.fact_closure.orm
 verify.product.fact_closure.orm: guard.prod.forbid
