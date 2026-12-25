@@ -15,7 +15,14 @@
     "frontend/apps/web/src/pages/AnalysisPivotTable.vue",
     "frontend/apps/web/src/pages/contractForm/KanbanRecordActivities.vue",
     "frontend/packages/ui/src/components/primitives/SceneFieldControl.vue",
-    "frontend/apps/web/scripts/readonly_block_component_test.mjs"
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
   ],
   "environment": {
     "kind": "offline",
@@ -108,10 +115,37 @@
         "frontend/packages/ui/src",
         "frontend/packages/ui/package.json"
       ]
+    },
+    "rendering_detail_state": {
+      "kind": "offline",
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/generate_frontend_visual_projection_inventory.py",
+        "scripts/audit/generate_frontend_official_design_alignment_inventory.py",
+        "scripts/verify/frontend_rendering_detail_state_guard.py"
+      ]
+    },
+    "frontend_incremental": {
+      "kind": "offline",
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ]
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit the verified independent candidate, push it, and open the STYLE-01 PR against main; do not merge it with PR #1367.",
+  "blockers": [
+    "baseline_evidence_defect: verify.frontend.rendering_detail_state.unit still has three pre-existing unassigned rendering gaps after R1-01 is fixed: NativeRelationBarcodeScan.vue, NativeColorPicker.vue and KanbanRecordActivities.vue. The R1-01 navigation binding and strict mutation checks pass; the baseline gap is outside this bounded rectification."
+  ],
+  "next_exact_step": "Commit the R1-01 rendering-binding and incremental-selection correction separately from #1367, push it, and obtain fresh exact-head required CI without merging.",
   "id": "STYLE-01-MAINLINE-ICON-20261225",
   "branch": "fix/style-01-one2many-icon-20261225",
   "status": "active",

@@ -51,3 +51,34 @@
 完整失败日志保留在 `.runtime/agent-runs/STYLE-01-MAINLINE-ICON-20261225/ci-local-iteration.log`。
 修复夹具后从同一候选续跑，复用了未变化的已通过目标，最终 41/41 目标全部通过。
 精确 HEAD 的远端必需 CI 仍待提交推送后执行。
+
+## 独立终审 R1-01 收口
+
+- `scripts/audit/generate_frontend_rendering_detail_inventory.py` 的
+  `EnterpriseSidebarCatalog.vue` 绑定检查已同步为规范短横线属性
+  `:menu-search-nodes` 与 `:has-navigation`；新增反例继续严格拒绝旧的 camelCase
+  属性，不扩大匹配集合或增加豁免。
+- 已通过受管生成入口 `make refresh.frontend.rendering_detail.inventory` 重新生成
+  三份受影响清单。
+- 增量选择已补充
+  `EnterpriseSidebarCatalog.vue` 与
+  `component-professionalization-inventory-v1.json` 到
+  `verify.frontend.rendering_detail_state.unit` 的依赖关系。
+
+R1-01 核验结果：
+
+- `test_navigation_hierarchy_sources_have_machine_proven_completion`：PASS。
+- 新增的 camelCase 属性反例测试：PASS，严格匹配保持。
+- `verify.frontend.dev.incremental.unit`：PASS，386 tests。
+- 三份渲染清单的 `--check`：PASS，生成结果 deterministic/current。
+- `frontend_rendering_detail_state_guard.py`：PASS。
+
+完整执行
+`verify.frontend.rendering_detail_state.unit` 仍被主线既有的 3 个未归属渲染缺口阻断
+（`NativeRelationBarcodeScan.vue`、`NativeColorPicker.vue`、
+`KanbanRecordActivities.vue`），因此该目标保持真实的 FAILED 记录，不记为通过；
+本轮 R1-01 未扩大范围去处理这些与样式整改无关的既有基线缺口。
+完整前后日志位于
+`.runtime/agent-runs/STYLE-01-MAINLINE-ICON-20261225/rendering-detail-r1-before.log`
+与
+`.runtime/agent-runs/STYLE-01-MAINLINE-ICON-20261225/rendering-detail-r1-after.log`。
