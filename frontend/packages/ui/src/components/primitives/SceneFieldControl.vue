@@ -67,8 +67,8 @@ function updateFromValue(value: unknown): void {
     <template v-else>
       <input
         v-if="field.kind === 'date'"
-        data-focus-ring-owner="component"
         :id="field.id"
+        data-focus-ring-owner="component"
         class="scene-native-control"
         type="date"
         :value="modelValue"
@@ -84,8 +84,8 @@ function updateFromValue(value: unknown): void {
       </select>
       <textarea
         v-else-if="field.kind === 'textarea'"
-        data-focus-ring-owner="component"
         :id="field.id"
+        data-focus-ring-owner="component"
         class="scene-native-control scene-native-control--textarea"
         :value="modelValue"
         :placeholder="field.placeholder"
@@ -97,8 +97,8 @@ function updateFromValue(value: unknown): void {
       />
       <div v-else-if="field.kind === 'amount'" class="scene-primitive-amount">
         <input
-          data-focus-ring-owner="component"
           :id="field.id"
+          data-focus-ring-owner="component"
           class="scene-native-control"
           type="text"
           inputmode="decimal"
@@ -113,8 +113,8 @@ function updateFromValue(value: unknown): void {
       </div>
       <input
         v-else
-        data-focus-ring-owner="component"
         :id="field.id"
+        data-focus-ring-owner="component"
         class="scene-native-control"
         type="text"
         :value="modelValue"

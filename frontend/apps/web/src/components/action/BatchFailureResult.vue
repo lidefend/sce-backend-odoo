@@ -12,13 +12,17 @@
       </li>
     </ul>
     <template #actions>
-      <ScButton v-if="state.error && !state.page && !state.unavailable" type="button"
+      <ScButton
+v-if="state.error && !state.page && !state.unavailable" type="button"
         :disabled="state.busy" @click="$emit('retry')">重试</ScButton>
-      <ScButton v-if="state.previous.length && !state.unavailable" variant="secondary" type="button"
+      <ScButton
+v-if="state.previous.length && !state.unavailable" variant="secondary" type="button"
         :disabled="state.busy" @click="$emit('previous')">上一页</ScButton>
-      <ScButton v-if="state.page?.next" variant="secondary" type="button"
+      <ScButton
+v-if="state.page?.next" variant="secondary" type="button"
         :disabled="state.busy" @click="$emit('next')">下一页</ScButton>
-      <ScButton v-if="state.page" type="button"
+      <ScButton
+v-if="state.page" type="button"
         :disabled="state.busy" @click="$emit('export')">导出失败明细</ScButton>
     </template>
   </ScDialog>

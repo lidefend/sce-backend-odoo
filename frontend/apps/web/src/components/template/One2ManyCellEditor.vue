@@ -33,10 +33,18 @@
     />
     <div v-else-if="column.widget === 'autosave_many2many_tags'" class="o2m-autosave-tags">
       <span v-for="tag in selectedTags" :key="tag.id">
-        <ScButton v-if="!column.readonly" type="button" variant="ghost" size="small"
-          :disabled="!canEditRelation" :aria-label="`移除 ${tag.label}`"
+        <ScButton
+          v-if="!column.readonly"
+          type="button"
+          variant="ghost"
+          size="small"
+          :disabled="!canEditRelation"
+          :aria-label="`移除 ${tag.label}`"
           @click="toggleTag(tag.id, false)"
-        >{{ tag.label }} ×</ScButton>
+        >
+          {{ tag.label }}
+          <ScIcon name="close" :size="14" />
+        </ScButton>
         <template v-else>{{ tag.label }}</template>
       </span>
       <ScRelationField
@@ -155,6 +163,7 @@ import NativeWeightedRelationDisplay from './NativeWeightedRelationDisplay.vue';
 import { computed, getCurrentInstance, onBeforeUnmount, reactive, ref, watch, watchEffect } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
+import ScIcon from '../design-system/ScIcon.vue';
 import ScInput from '../design-system/ScInput.vue';
 import ScTextarea from '../design-system/ScTextarea.vue';
 import ScSelect from '../design-system/ScSelect.vue';
@@ -187,6 +196,7 @@ const props = withDefaults(defineProps<{
   amount: false,
   error: '',
   relationError: '',
+  rowDisplayType: undefined,
   relationOptions: () => [],
   relationLoading: false,
   relationEmptyText: '暂无可选内容',

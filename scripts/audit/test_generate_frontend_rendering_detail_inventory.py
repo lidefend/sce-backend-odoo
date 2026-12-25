@@ -102,6 +102,8 @@ class FrontendRenderingDetailInventoryTest(unittest.TestCase):
             ('pages/ContractPageRoute.vue', ':contract-defect="routeError.contractDefect"', ':contract-defect="undefined"'),
             ('pages/AnalysisPage.vue', ':label="error || labels.chartUnavailable"', ':label="null"'),
             ('pages/AnalysisPivotControls.vue', '@submit.prevent="apply"', '@submit.prevent="noop"'),
+            ('components/product-shell/EnterpriseSidebarCatalog.vue', ':menu-search-nodes="menuSearchNodes"', ':menusearchnodes="menuSearchNodes"'),
+            ('components/product-shell/EnterpriseSidebarCatalog.vue', ':has-navigation="navigation.length > 0"', ':hasnavigation="navigation.length > 0"'),
             ('components/scene/EnterpriseReadinessPanel.vue', 'variant="primary" @click="loadCatalog"', 'variant="primary" @click="noop"'),
         ]
         for suffix, before, after in cases:

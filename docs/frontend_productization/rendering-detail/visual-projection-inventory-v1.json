@@ -273,7 +273,7 @@
     },
     {
       "category": "other",
-      "digest": "3162e98073a9bfc4a26836d43feea33f2f2e7569fbcfd858292cf960ade3d755",
+      "digest": "3eb7efea4a997658cbb05e8f2913fa448f3a2d9873f4bcd109791f23dbdbaac1",
       "nativeStyleSelectors": [],
       "path": "components/action/BatchFailureResult.vue",
       "referenceNativeStyleSelectors": [],
@@ -1817,7 +1817,7 @@
     },
     {
       "category": "shell",
-      "digest": "a36be3180070970bb7705ae6542d146420f955e4b522f421f4965989392c8f8e",
+      "digest": "fbd14d68dd3f3ddd5d40813ea263189cbc6ea47d27fff64e812be358e0414040",
       "nativeStyleSelectors": [],
       "path": "components/product-shell/EnterpriseSidebarCatalog.vue",
       "referenceNativeStyleSelectors": [],
@@ -2260,7 +2260,7 @@
     },
     {
       "category": "other",
-      "digest": "b0a70617179c3d40ef3be50b223a5088d94026b5ea7c0be7e1172319970cc9e2",
+      "digest": "cbb4067fdc8b7b0d4d95347741c5927c6f6331e7fade9ada5c61ffc758aa248a",
       "nativeStyleSelectors": [],
       "path": "components/template/One2ManyCellEditor.vue",
       "referenceNativeStyleSelectors": [],
@@ -2269,6 +2269,7 @@
       "scComponents": [
         "ScButton",
         "ScCheckbox",
+        "ScIcon",
         "ScInput",
         "ScRelationField",
         "ScSelect",
@@ -2287,7 +2288,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "411d03fa784a9df7e9719ce7087f768b5a28d86c713d8bb83f2690e8d7fa2fec",
+      "digest": "d41fc3a41115bcef3f701f7aef58b0cfb48401760b3ecd3b90ec6dea3632c454",
       "nativeStyleSelectors": [],
       "path": "components/template/X2ManyRelationRenderer.vue",
       "referenceNativeStyleSelectors": [
@@ -2361,7 +2362,7 @@
     },
     {
       "category": "other",
-      "digest": "de59636230228687021cfa051836466bd5fc0767a180ac432df5962482e9d24c",
+      "digest": "648516a157097d3376b3bead63ce39fde5f4666d58cadb4667eee4a98dd82d89",
       "nativeStyleSelectors": [],
       "path": "pages/AnalysisPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2379,7 +2380,7 @@
     },
     {
       "category": "other",
-      "digest": "5ff47a86db36e0c4b138c1410326f294b4732113fb90533b547aeb4d8eee938b",
+      "digest": "bbceb4010a135eb9f4aeea9898a6608759e3b67a1244760514d0763179b88189",
       "nativeStyleSelectors": [],
       "path": "pages/AnalysisPivotControls.vue",
       "referenceNativeStyleSelectors": [],
@@ -2395,7 +2396,7 @@
     },
     {
       "category": "other",
-      "digest": "1eef1d3777668ea0b2bef5e4dc0be45fc70f25848c87338f182af70ad1e5796a",
+      "digest": "ee31f6eef78d33cf00d55bbae3361dd22c1cb6262cdfdeb5027a2ce04cc07fdc",
       "nativeStyleSelectors": [],
       "path": "pages/AnalysisPivotTable.vue",
       "referenceNativeStyleSelectors": [],
@@ -2691,7 +2692,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "fbb99fe8815089928da43b19c318b2c5293d2b0e64b809e03444d2d8de83e247",
+      "digest": "203a72a2db91c6599fc291e8ade4329d92618f1ad13be21b6921f16212bfb56a",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/KanbanRecordActivities.vue",
       "referenceNativeStyleSelectors": [],
@@ -3516,7 +3517,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "696fbe849e0b2bf790a81c75109c0f500d15d503fafcb38ae0356dfe9da2eca3",
+  "currentInputDigest": "bf5d6a3c978b800c34b08c4b11a1565cd0cc4d985c4bb50e76c7be43360f8aec",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

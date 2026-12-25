@@ -1,0 +1,43 @@
+schema_version: 1
+goal:
+  id: STYLE-01-MAINLINE-ICON-20261225
+  title: Replace One2ManyCellEditor Unicode icon with the formal design-system icon
+  status: active
+  kind: governed_delivery
+  baseline_sha: b760412a3c81ada7199731b3f96b01fd8978610d
+  formal_product_layer: P0 platform kernel product
+  layer_target: shared One2Many cell editor presentation
+  module: frontend shared form component
+  standard_vs_user_specific: standard product
+  why_here: >-
+    One2ManyCellEditor owns the remove-tag control markup and already consumes
+    the design-system components. The design system already exposes the
+    official close icon adapter.
+  why_not_elsewhere: >-
+    The style-system guard is correct and must remain unchanged. No business
+    behavior, interaction handler, product fact, exemption, or second icon
+    implementation is needed.
+  blast_radius:
+    behavior:
+      - remove-tag button icon markup in the shared One2Many cell editor
+    exclusions:
+      - business behavior, event bindings, autosave semantics, labels and ARIA names
+      - style-system guard, official icon adapter, allowlists and exemptions
+      - unrelated components, backend contracts, permissions, data and runtime
+  objective: >-
+    Replace the Unicode multiplication-sign icon in One2ManyCellEditor with the
+    existing design-system ScIcon close icon while preserving the button,
+    accessible label, click behavior, and autosave interaction; also converge
+    the mainline-owned relational primitive guard failure and existing frontend
+    lint warnings without changing guards, rules, or product behavior.
+  acceptance:
+    - One2ManyCellEditor consumes the existing design-system icon component.
+    - The remove-tag button keeps its existing label, click behavior and autosave semantics.
+    - verify.frontend.style_system.guard passes without guard or exemption changes.
+    - verify.frontend.relational_action_primitives.unit passes without changing its guard.
+    - verify.frontend.lint.src completes with zero mainline-owned warnings and no rule changes.
+    - make ci.local.iteration completes successfully on the exact candidate.
+    - Exact-head required PR CI passes for an independent PR against main.
+  rollback: >-
+    Revert this branch. The change is limited to replacing one icon glyph with
+    the existing design-system icon component and adds no schema or data state.

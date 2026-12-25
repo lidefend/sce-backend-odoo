@@ -1,5 +1,5 @@
 <template>
-  <slot :menuSearchNodes="menuSearchNodes" :hasNavigation="navigation.length > 0" />
+  <slot :menu-search-nodes="menuSearchNodes" :has-navigation="navigation.length > 0" />
 </template>
 
 <script setup lang="ts">

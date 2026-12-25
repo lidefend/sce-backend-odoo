@@ -186,7 +186,7 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/MenuTree.vue": {"tdesignmenu": {"attrs": {"data-semantic-component": "MenuTree", "data-semantic-driver": "tdesign-menu", ":data-state": "nodes.length ? 'ready' : 'empty'"}}},
         "frontend/apps/web/src/components/product-shell/CanonicalNavigationMenuNode.vue": {"tdesignmenuitem": {"attrs": {"data-navigation-node": "canonical"}}, "tdesignsubmenu": {"attrs": {"data-navigation-node": "canonical"}}},
         "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue": {
-            "slot": {"attrs": {":menusearchnodes": "menuSearchNodes", ":hasnavigation": "navigation.length > 0"}},
+            "slot": {"attrs": {":menu-search-nodes": "menuSearchNodes", ":has-navigation": "navigation.length > 0"}},
         },
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue": {"section": {"attrs": {"data-semantic-component": "HierarchicalWorksheet", ":data-load-state": "backgroundLoading ? 'loading' : 'ready'", ":aria-busy": "loading || undefined"}}},
         "frontend/apps/web/src/components/action/HierarchyBrowser.vue": {"section": {"attrs": {"data-semantic-component": "HierarchyBrowser", ":aria-busy": "loading || undefined"}}},
