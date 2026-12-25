@@ -1609,6 +1609,164 @@ retainedRemountScope.stop();
 session.loadAppInit = retainedBootstrap;
 session.initStatus = 'ready';
 
+const retentionGuardCases = [
+  { label: 'scene with unknown company', kind: 'scene', invalidation: 'company' },
+  { label: 'menu with unknown company', kind: 'menu', invalidation: 'company' },
+  { label: 'center with unknown company', kind: 'center', invalidation: 'company' },
+  { label: 'scene after context epoch change', kind: 'scene', invalidation: 'epoch' },
+  { label: 'center after context epoch change', kind: 'center', invalidation: 'epoch' },
+] as const;
+const guardBootstrap = session.loadAppInit;
+for (const retentionCase of retentionGuardCases) {
+  session.initStatus = 'ready';
+  session.recordContext = {
+    ...session.recordContext,
+    company_id: 1,
+    selected: null,
+  } as NonNullable<typeof session.recordContext>;
+  const guardedScope = effectScope();
+  const guarded = guardedScope.run(() => useScenarioActivation())!;
+  await flush();
+  pending.at(-1)!.settle(catalogResponse());
+  await flush();
+  let releaseGuardBootstrap!: () => void;
+  session.loadAppInit = async () => {
+    session.initStatus = 'loading';
+    await nextTick();
+    await new Promise<void>(resolve => { releaseGuardBootstrap = resolve; });
+    session.initStatus = 'ready';
+  };
+  let guardMutation;
+  if (retentionCase.kind === 'center') {
+    const centerKey = guarded.businessCenters.value[0].key;
+    guardMutation = await nextRequest(() => guarded.setCenterEnabled(centerKey, true));
+    guardMutation.request.settle(validCenterReadback(
+      'center',
+      [centerKey],
+      [centerKey],
+      [projectUpdate(true)],
+      [],
+    ));
+  } else {
+    const row = guarded.rows.value[0];
+    if (retentionCase.kind === 'menu') {
+      const menu = row.placements[0].menus[0];
+      const action = menu.actions[0];
+      const storedKey = `business.menu.v1:${row.scene_key}:${menu.menu_xmlid}`;
+      const menuReadback = validReadback(action.enabled, row.scene_key);
+      guardMutation = await nextRequest(() => guarded.execute(row, action, menu));
+      guardMutation.request.settle({
+        ...menuReadback,
+        menu_xmlid: menu.menu_xmlid,
+        stored_scene_key: storedKey,
+        enablement_scope: 'business.menu.v1',
+        readback: {
+          ...menuReadback.readback,
+          menu_xmlid: menu.menu_xmlid,
+          stored_scene_key: storedKey,
+          enablement_scope: 'business.menu.v1',
+        },
+        catalog_readback: {
+          ...menuReadback.catalog_readback,
+          menu_xmlid: menu.menu_xmlid,
+        },
+      });
+    } else {
+      const action = row.actions[0];
+      guardMutation = await nextRequest(() => guarded.execute(row, action));
+      guardMutation.request.settle(validReadback(action.enabled, row.scene_key));
+    }
+  }
+  await flush();
+  assert.equal(session.initStatus, 'loading', retentionCase.label);
+  assert.equal(
+    Boolean(guarded.readback.value || guarded.centerReadback.value),
+    true,
+    `${retentionCase.label} establishes a receipt before unmount`,
+  );
+  guardedScope.stop();
+
+  if (retentionCase.invalidation === 'company') {
+    session.recordContext = {
+      ...session.recordContext,
+      company_id: 0,
+      selected: null,
+    } as NonNullable<typeof session.recordContext>;
+  } else {
+    beginContextTransition();
+  }
+  const remountScope = effectScope();
+  const remounted = remountScope.run(() => useScenarioActivation())!;
+  assert.equal(remounted.readback.value, null, `${retentionCase.label} hides scene receipt`);
+  assert.equal(remounted.centerReadback.value, null, `${retentionCase.label} hides center receipt`);
+
+  session.initStatus = 'ready';
+  await nextTick();
+  await flush();
+  assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
+  pending.at(-1)!.settle(catalogResponse(
+    retentionCase.invalidation === 'company' ? 2 : 1,
+    false,
+  ));
+  await flush();
+  assert.equal(remounted.readback.value, null);
+  assert.equal(remounted.centerReadback.value, null);
+  releaseGuardBootstrap();
+  await guardMutation.result;
+  remountScope.stop();
+  session.loadAppInit = guardBootstrap;
+  session.initStatus = 'ready';
+  session.recordContext = {
+    ...session.recordContext,
+    company_id: 1,
+    selected: null,
+  } as NonNullable<typeof session.recordContext>;
+}
+
+session.initStatus = 'ready';
+session.recordContext = {
+  ...session.recordContext,
+  company_id: 1,
+  selected: null,
+} as NonNullable<typeof session.recordContext>;
+const actorGuardScope = effectScope();
+const actorGuarded = actorGuardScope.run(() => useScenarioActivation())!;
+await flush();
+pending.at(-1)!.settle(catalogResponse());
+await flush();
+let releaseActorBootstrap!: () => void;
+session.loadAppInit = async () => {
+  session.initStatus = 'loading';
+  await nextTick();
+  await new Promise<void>(resolve => { releaseActorBootstrap = resolve; });
+  session.initStatus = 'ready';
+};
+const actorAction = actorGuarded.rows.value[0].actions[0];
+const actorMutation = await nextRequest(() => actorGuarded.execute(
+  actorGuarded.rows.value[0],
+  actorAction,
+));
+actorMutation.request.settle(validReadback(actorAction.enabled));
+await flush();
+actorGuardScope.stop();
+const actorRemountScope = effectScope();
+const actorRemounted = actorRemountScope.run(() => useScenarioActivation())!;
+assert.equal(actorRemounted.readback.value?.readback.enabled, actorAction.enabled);
+session.initStatus = 'ready';
+await nextTick();
+await flush();
+assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
+const actorMismatchCatalog = catalogResponse();
+actorMismatchCatalog.actor = { ...actorMismatchCatalog.actor, user_id: 10 };
+pending.at(-1)!.settle(actorMismatchCatalog);
+await flush();
+assert.equal(actorRemounted.readback.value, null);
+releaseActorBootstrap();
+await actorMutation.result;
+actorRemountScope.stop();
+session.loadAppInit = guardBootstrap;
+session.initStatus = 'ready';
+
 // Enterprise setup entries preserve the originating company/page and return path.
 const { withEnterpriseSetupReturnTarget } = await import('../src/app/enterpriseSetupNavigation.ts');
 const setupSourceQuery = { scene_key: 'enterprise.setup', ctx: 'company-1' };
