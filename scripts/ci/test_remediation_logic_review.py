@@ -94,6 +94,31 @@ class RemediationLogicReviewTests(unittest.TestCase):
             {item["kind"] for item in result["violations"]},
         )
 
+    def test_review_uses_the_merge_base_when_the_target_branch_advanced(self) -> None:
+        value = (
+            "def existing(value):\n    return value\n\n"
+            "def added():\n    return True\n"
+        )
+        self.repo.write("scripts/ops/runtime.py", value)
+        fix_head = self.repo.commit()
+        self.repo.git("switch", "-q", "main")
+        self.repo.write("scripts/ops/runtime.py", value)
+        target_head = self.repo.commit("target advanced")
+        result = self.repo.assess(
+            fix_head,
+            "fix/example",
+        )
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(
+            review.assess(
+                self.repo.root,
+                target_head,
+                fix_head,
+                "fix/example",
+            )["status"],
+            "blocked",
+        )
+
     def test_public_parameter_expansion_is_blocked(self) -> None:
         self.repo.write(
             "scripts/ops/runtime.py",

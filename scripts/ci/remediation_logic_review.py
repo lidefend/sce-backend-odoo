@@ -546,12 +546,15 @@ def assess(root: Path, base: str, head: str, head_ref: str, paths=()) -> dict:
             "head_ref": head_ref,
             "violations": [],
         }
+    comparison_base = _git(root, "merge-base", base, head).strip()
+    if not comparison_base:
+        raise RuntimeError(f"no merge base for {base} and {head}")
     return _assess_entries(
         root,
-        base,
+        comparison_base,
         head,
         head_ref,
-        _committed_entries(root, base, head),
+        _committed_entries(root, comparison_base, head),
     )
 
 
