@@ -5,8 +5,7 @@
   "record": "docs/ops/iterations/cost_code_01_20261225.md",
   "branch": "fix/cost-code-01-20261225",
   "baseline_sha": "2b8a3381fb90ff935ef8de6cb4d8c032147d4b0b",
-  "candidate_code_head": "8d174cfb7f9a9b2958b27ada5baa77353b3f2b6f",
-  "status": "verification_pending",
+  "status": "active",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/COST-CODE-01-20261225.yaml",
@@ -42,8 +41,10 @@
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/verify/frontend_cost_domain_browser.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_page_identity_runtime_metadata.py",
     "scripts/verify/hierarchy_browser_architecture_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_frontend_release_local_entry.py",
     "scripts/verify/test_product_menu_contract_v1_guard.py"
   ],
@@ -58,7 +59,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "registered COST-CODE-01 precise checks",
-      "reason": "R1 fixes affect installed product facts, menu upgrade idempotency, shared hierarchy pagination, and the precise cost-code browser journey."
+      "reason": "R2 fixes affect initialization function identity, complete-scope transport, and proof of the real main-to-candidate product fact scope."
     },
     "remote_integration": {
       "status": "required",
@@ -172,7 +173,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Push the evidence commit to PR #1369, wait for the exact-head four required CI checks, then submit for independent R1 review. Do not merge or deploy.",
+  "next_exact_step": "Commit and push the R2 governance fix to PR #1369, update the PR validation description, and wait for the exact-head four required CI checks and independent review. Do not merge or deploy.",
   "write_replay_authorized": false,
   "candidate_evidence": false
 }

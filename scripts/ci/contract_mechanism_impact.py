@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from collections import Counter
 import csv
 import io
 import fnmatch
@@ -19,6 +20,10 @@ import sys
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.test.product_fact_scope_transport import encode_scope
+
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
 NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
@@ -1224,6 +1229,11 @@ def initialization_function_declarations(path, text):
             'name': name,
             'argument_count': len(values),
             'arguments': arguments,
+            'identity': (
+                [model, name, arguments[0]]
+                if (model, name) == ('ir.config_parameter', 'set_param')
+                else [model, name]
+            ),
         })
     if not declarations:
         raise ValueError(
@@ -1455,9 +1465,13 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 path,
                 source(path, head),
             )
-            if any(
-                row not in declarations for row in old_declarations
-            ):
+            old_identities = Counter(
+                tuple(row['identity']) for row in old_declarations
+            )
+            new_identities = Counter(
+                tuple(row['identity']) for row in declarations
+            )
+            if old_identities - new_identities:
                 return unresolved(
                     'removed initialization fact function requires '
                     'explicit presence/absence mapping: '
@@ -1493,7 +1507,13 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             # Existing declarations have an exact persisted-record identity.
             if not set(old_records).issubset(set(new_records)):
                 return unresolved('record lifecycle requires explicit presence/absence mapping: ' + path)
-            if any(row not in new_functions for row in old_functions):
+            old_function_identities = Counter(
+                tuple(row['identity']) for row in old_functions
+            )
+            new_function_identities = Counter(
+                tuple(row['identity']) for row in new_functions
+            )
+            if old_function_identities - new_function_identities:
                 return unresolved(
                     'removed configuration fact function requires '
                     'explicit presence/absence mapping: '
@@ -1753,7 +1773,9 @@ def main():
         closure = product_fact_closure_policy()
         env = dict(
             os.environ,
-            SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope, separators=(',', ':')),
+            SC_CONFIGURATION_FACT_SCOPE=encode_scope(
+                json.dumps(scope, separators=(',', ':'))
+            ),
         )
         try:
             status = _run_local_test_with_evidence(
@@ -1801,9 +1823,11 @@ def main():
         expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
         env = dict(
             os.environ,
-            SC_NATIVE_FIELD_SCOPE=json.dumps(
-                scope,
-                separators=(',', ':'),
+            SC_NATIVE_FIELD_SCOPE=encode_scope(
+                json.dumps(
+                    scope,
+                    separators=(',', ':'),
+                )
             ),
         )
         evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')

@@ -655,6 +655,12 @@ class ConfigurationFactReconciliationMixin:
                 "name": name,
                 "argument_count": len(values),
                 "arguments": argument_signatures,
+                "identity": (
+                    [model, name, argument_signatures[0]]
+                    if (model, name)
+                    == ("ir.config_parameter", "set_param")
+                    else [model, name]
+                ),
             })
             if model == "ir.config_parameter" and name == "set_param":
                 self.assertEqual(

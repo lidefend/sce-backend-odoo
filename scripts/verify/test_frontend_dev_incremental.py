@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -44,6 +45,7 @@ from scripts.verify.frontend_dev_incremental import (
 )
 from scripts.ops.incremental_execution import current_identity, reuse_identity
 from scripts.ops.incremental_execution import committed_runtime_tree_sha256
+from scripts.test.product_fact_scope_transport import decode_scope
 from scripts.verify import frontend_dev_incremental as incremental
 from scripts.verify.frontend_style_system_guard import (
     RECORD_RUNTIME_SIZE_LIMITS,
@@ -6000,7 +6002,15 @@ class IncrementalExecutionTest(unittest.TestCase):
         path = "addons/smart_construction_core/views/a.xml"
         self.root.joinpath(path).parent.mkdir(parents=True, exist_ok=True)
         self.root.joinpath(path).write_text("<odoo/>\n", encoding="utf-8")
-        configuration = {"paths": [path], "scope": "configuration"}
+        configuration = {
+            "paths": [path],
+            "scope": "configuration",
+            "padding": "scope-" * 22000,
+        }
+        self.assertGreater(
+            len(json.dumps(configuration, separators=(",", ":")).encode()),
+            131000,
+        )
         native = {"mapping_status": "ready", "scope": "field"}
         digest = "d" * 64
         scope = {
@@ -6027,6 +6037,24 @@ class IncrementalExecutionTest(unittest.TestCase):
             **_kwargs,
         ):
             calls.append(environment)
+            self.assertTrue(
+                environment["SC_CONFIGURATION_FACT_SCOPE"].startswith(
+                    "zlib-base64:"
+                )
+            )
+            self.assertEqual(
+                json.loads(
+                    decode_scope(
+                        environment["SC_CONFIGURATION_FACT_SCOPE"]
+                    )
+                ),
+                configuration,
+            )
+            subprocess.run(
+                ["/bin/true"],
+                env={**os.environ, **environment},
+                check=True,
+            )
             log_path.write_text(
                 "[product.fact.closure] VERIFIED "
                 f"selector={scope['selector']} "
@@ -6081,11 +6109,15 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(calls), 1)
         self.assertEqual(
-            json.loads(calls[0]["SC_CONFIGURATION_FACT_SCOPE"]),
+            json.loads(
+                decode_scope(calls[0]["SC_CONFIGURATION_FACT_SCOPE"])
+            ),
             configuration,
         )
         self.assertEqual(
-            json.loads(calls[0]["SC_NATIVE_FIELD_SCOPE"]),
+            json.loads(
+                decode_scope(calls[0]["SC_NATIVE_FIELD_SCOPE"])
+            ),
             native,
         )
         receipt = json.loads(
