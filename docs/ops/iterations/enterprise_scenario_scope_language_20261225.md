@@ -39,5 +39,21 @@
 | `make verify.frontend.navigation_shell.unit` | PASS | 296 |
 | `make verify.frontend.workspace_scenario_lifecycle.unit` | PASS | 480 |
 | `make verify.frontend.rendering_detail_state.unit` | PASS | 82 |
+| `make verify.product.fact_closure.orm` | PASS / VERIFIED | 1 |
 
-唯一产品事实 ORM 与精确 HEAD 必需 CI 在最终提交后执行。
+`make ci.local.iteration` 执行到 16 个目标后被既有基线问题阻断：
+未修改的 `frontend/apps/web/src/components/template/One2ManyCellEditor.vue`
+仍混用 Unicode 图标，触发 `verify.frontend.style_system.guard`。该文件由
+主线既有提交 `cea41b0d7` 引入，本分支未修改，分类为
+`baseline_evidence_defect`，不纳入本次产品整改。
+
+该失败点之后的直接相关目标已通过精确入口补跑：
+
+- `verify.frontend.system_init.contract.unit`
+- `verify.frontend.systemic.convergence.static`
+- `verify.intent.execution_boundary.guard`
+- `verify.scenario.center_projection.guard`
+- `verify.system_init.contract.schema.guard`
+- `verify.test.coverage.registry`
+
+精确 HEAD 必需 CI 留待远端 PR 执行。
