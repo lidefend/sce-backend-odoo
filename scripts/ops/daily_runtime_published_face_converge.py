@@ -167,9 +167,8 @@ if not resolved_database or not carrier or not role:
 if resolved_database != database:
     refuse("DUTY_DATABASE_MISMATCH", duty=duty_name, resolved=resolved_database, asked=database)
 
-if not product_keys:
-    product_keys = list(resolved_duty["edition"]["allowed_product_keys"])
-else:
+declared_product_keys = list(resolved_duty["edition"]["allowed_product_keys"])
+if product_keys:
     try:
         for product_key in product_keys:
             edition_release.assert_declared_product_key(
@@ -182,6 +181,15 @@ else:
             duty=duty_name,
             detail=str(exc),
         )
+    if sorted(product_keys) != sorted(declared_product_keys):
+        refuse(
+            "DUTY_PRODUCT_SCOPE_MISMATCH",
+            duty=duty_name,
+            requested=product_keys,
+            declared=declared_product_keys,
+        )
+else:
+    product_keys = declared_product_keys
 
 ops_root = Path(str(declaration.get("ops_root") or ""))
 if not str(ops_root).startswith("/"):
@@ -271,6 +279,8 @@ MAKE_BINDINGS = [
     "DB_NAME=" + resolved_database,
     "COMPOSE_PROJECT_NAME=" + carrier,
     "DB_USER=" + role,
+    "DAILY_PRODUCT_NAVIGATION_DUTY=" + duty_name,
+    "PRODUCT_MENU_CATALOG_PRODUCT_KEYS=" + ",".join(product_keys),
 ]
 
 # The module upgrade is *not* run here.  The checkout's ``mod.upgrade`` entry
@@ -350,6 +360,21 @@ if isinstance(guard, dict):
 
 declared = sorted(product_keys)
 observed = sorted(row["product_key"] for row in products)
+products_by_key = {
+    row["product_key"]: row
+    for row in products
+    if row.get("product_key")
+}
+refreshed = sorted(refreshes)
+refresh_matches = (
+    refreshed == declared
+    and all(
+        int((refreshes.get(key) or {}).get("snapshot_id") or 0) > 0
+        and int((refreshes.get(key) or {}).get("snapshot_id") or 0)
+        == int((products_by_key.get(key) or {}).get("snapshot_id") or 0)
+        for key in declared
+    )
+)
 # The declared delivery rule is the locked P1 product definition: a product
 # profile serves its released entries plus (for a preview profile) its explicitly
 # declared preview entries. So the released count must equal the policy's released
@@ -357,7 +382,7 @@ observed = sorted(row["product_key"] for row in products)
 # gate must expose exactly the effective sum. Comparing the gate count to the
 # released count alone used to reject a preview product that had converged
 # correctly.
-agreed = bool(products) and observed == declared and all(
+agreed = bool(products) and observed == declared and refresh_matches and all(
     row["snapshot_id"] > 0
     and row["snapshot_version"]
     and row["snapshot_released_page_count"] > 0
@@ -606,6 +631,34 @@ def converge(
         or (modules and evidence.get("upgrade_mode") not in ("run", "reused", "governed_entry"))
     ):
         raise ConvergeError("daily runtime published-face evidence differs from the declared scope")
+    evidence_products = evidence.get("products")
+    if (
+        not isinstance(evidence_products, list)
+        or any(not isinstance(row, dict) for row in evidence_products)
+        or sorted(
+            str(row.get("product_key") or "")
+            for row in evidence_products
+        )
+        != sorted(product_keys)
+    ):
+        raise ConvergeError("daily runtime published-face products differ from the declared scope")
+    products_by_key = {
+        str(row.get("product_key") or ""): row
+        for row in evidence_products
+        if isinstance(row, dict) and row.get("product_key")
+    }
+    refreshes = evidence.get("refreshes")
+    if (
+        not isinstance(refreshes, dict)
+        or sorted(refreshes) != sorted(product_keys)
+        or any(
+            int((refreshes.get(key) or {}).get("snapshot_id") or 0) <= 0
+            or int((refreshes.get(key) or {}).get("snapshot_id") or 0)
+            != int((products_by_key.get(key) or {}).get("snapshot_id") or 0)
+            for key in product_keys
+        )
+    ):
+        raise ConvergeError("daily runtime published-face refresh snapshot identity differs from the declared scope")
     if binding is not None:
         # The remote resolves the carrier from the duty declaration; a run that
         # upgraded or frozen another carrier must never be accepted as this

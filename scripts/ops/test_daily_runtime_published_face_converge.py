@@ -73,6 +73,17 @@ def evidence_payload(**overrides: object) -> dict[str, object]:
         "converge_tail": "",
     }
     payload.update(overrides)
+    if "refreshes" not in overrides:
+        payload["refreshes"] = {
+            str(row.get("product_key")): {
+                "snapshot_id": int(row.get("snapshot_id") or 0),
+                "policy_menu_count": int(row.get("policy_released_menu_count") or 0),
+                "snapshot_menu_count": int(row.get("snapshot_released_page_count") or 0),
+                "changed": True,
+            }
+            for row in payload["products"]
+            if isinstance(row, dict) and row.get("product_key")
+        }
     return payload
 
 
@@ -151,6 +162,9 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 "'env': {key: os.environ.get(key, '') for key in "
                 "('DB_NAME','PRODUCT_MENU_CATALOG_PRODUCT_KEYS',"
                 "'DAILY_PRODUCT_NAVIGATION_DUTY')}}, handle)\n"
+                "print(json.dumps({'status':'PASS',"
+                "'product_key':'construction.standard','snapshot_id':1,"
+                "'policy_menu_count':1,'snapshot_menu_count':1,'changed':True}))\n"
                 "print(json.dumps({'status':'PASS','products':[{"
                 "'product_key':'construction.standard','snapshot_id':1,"
                 "'snapshot_version':'daily-navigation-fixture',"
@@ -185,6 +199,9 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 **os.environ,
                 "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
                 "TEST_CAPTURE": str(capture),
+                "DAILY_PRODUCT_NAVIGATION_DUTY": "demo",
+                "DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS": "construction.preview",
+                "PRODUCT_MENU_CATALOG_PRODUCT_KEYS": "construction.preview",
             }
             completed = subprocess.run(
                 command,
@@ -215,6 +232,69 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 captured["env"]["DAILY_PRODUCT_NAVIGATION_DUTY"],
                 "customer_tenant_dev",
             )
+            self.assertIn(
+                "DAILY_PRODUCT_NAVIGATION_DUTY=customer_tenant_dev",
+                captured["argv"],
+            )
+            self.assertIn(
+                "PRODUCT_MENU_CATALOG_PRODUCT_KEYS=construction.standard",
+                captured["argv"],
+            )
+
+            def run_with_refresh_id(refresh_snapshot_id):
+                refresh = (
+                    "print(json.dumps({'status':'PASS',"
+                    "'product_key':'construction.standard',"
+                    "'snapshot_id':%d,'policy_menu_count':1,"
+                    "'snapshot_menu_count':1,'changed':True}))\n"
+                    % refresh_snapshot_id
+                    if refresh_snapshot_id is not None
+                    else ""
+                )
+                fake_make.write_text(
+                    f"#!{sys.executable}\n"
+                    "import json\n"
+                    + refresh
+                    + "print(json.dumps({'status':'PASS','products':[{"
+                    "'product_key':'construction.standard','snapshot_id':1,"
+                    "'snapshot_version':'daily-navigation-fixture',"
+                    "'policy_released_menu_count':1,'policy_preview_menu_count':0,"
+                    "'snapshot_released_page_count':1,"
+                    "'snapshot_preview_page_count':0,'gate_page_count':1}]}))\n",
+                    encoding="utf-8",
+                )
+                fake_make.chmod(0o755)
+                return subprocess.run(
+                    command,
+                    cwd=root,
+                    env=environment,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+
+            missing_refresh = run_with_refresh_id(None)
+            self.assertNotEqual(missing_refresh.returncode, 0)
+            missing_payload = json.loads(
+                missing_refresh.stdout.splitlines()[-1]
+            )
+            self.assertEqual(missing_payload["status"], "FAIL")
+            self.assertEqual(
+                missing_payload["reason"],
+                "PUBLISHED_FACE_SCOPE_DRIFT",
+            )
+
+            mismatched_refresh = run_with_refresh_id(999)
+            self.assertNotEqual(mismatched_refresh.returncode, 0)
+            mismatch_payload = json.loads(
+                mismatched_refresh.stdout.splitlines()[-1]
+            )
+            self.assertEqual(mismatch_payload["status"], "FAIL")
+            self.assertEqual(
+                mismatch_payload["reason"],
+                "PUBLISHED_FACE_SCOPE_DRIFT",
+            )
 
     def test_snapshot_and_guard_make_rules_use_the_bound_customer_identity(
         self,
@@ -236,6 +316,9 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 **os.environ,
                 "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
                 "TEST_CAPTURE": str(capture),
+                "DAILY_PRODUCT_NAVIGATION_DUTY": "demo",
+                "DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS": "construction.preview",
+                "PRODUCT_MENU_CATALOG_PRODUCT_KEYS": "construction.preview",
                 "CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT":
                     "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION",
             }
@@ -800,6 +883,24 @@ class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
                 product_keys=[],
             )
 
+    def test_converge_rejects_a_missing_refreshed_product(self) -> None:
+        payload = evidence_payload()
+        payload["refreshes"].pop("construction.preview")
+        with self.assertRaisesRegex(
+            module.ConvergeError,
+            "refresh snapshot identity",
+        ):
+            self._converge((json.dumps(payload) + "\n").encode())
+
+    def test_converge_rejects_a_refresh_snapshot_id_mismatch(self) -> None:
+        payload = evidence_payload()
+        payload["refreshes"]["construction.preview"]["snapshot_id"] = 999
+        with self.assertRaisesRegex(
+            module.ConvergeError,
+            "refresh snapshot identity",
+        ):
+            self._converge((json.dumps(payload) + "\n").encode())
+
     def test_converge_rejects_face_scope_drift(self) -> None:
         drift = evidence(
             products=[
@@ -931,6 +1032,16 @@ class DailyRuntimeCandidateReleaseCouplingTests(unittest.TestCase):
             self._makefile_text(),
             r"DAILY_RUNTIME_PUBLISHED_FACE_UPGRADE_MODULES \?= smart_core",
         )
+
+    def test_published_face_has_no_parallel_server_wide_product_scope(self) -> None:
+        text = self._makefile_text()
+        self.assertIn(
+            "DAILY_RUNTIME_PUBLISHED_FACE_PRODUCT_KEYS ?=\n",
+            text,
+        )
+        self.assertNotIn("DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS", text)
+        self.assertNotIn("DAILY_PRODUCT_MENU_PRODUCT_KEYS", text)
+        self.assertNotIn("DAILY_DEV_PRODUCT_MENU_DUTY", text)
 
     def test_remote_product_scope_reuses_the_existing_duty_authority(self) -> None:
         self.assertIn(

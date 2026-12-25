@@ -1874,7 +1874,9 @@ daily.runtime.record_identity.resolve: guard.prod.forbid verify.daily.runtime.re
 # revision back.
 DAILY_RUNTIME_PUBLISHED_FACE_EXPECTED_SHA ?= $(DAILY_CANDIDATE_EXPECTED_SHA)
 DAILY_RUNTIME_PUBLISHED_FACE_LOGIN ?= $(DAILY_PRODUCT_MENU_FULL_PRODUCT_LOGIN)
-DAILY_RUNTIME_PUBLISHED_FACE_PRODUCT_KEYS ?= construction.standard,construction.preview
+# The bound duty declaration owns the product scope. An explicit value may
+# only confirm that full scope; an empty value lets the remote entry derive it.
+DAILY_RUNTIME_PUBLISHED_FACE_PRODUCT_KEYS ?=
 # The published face is frozen *from* the locked contract through the module code
 # that projects it, so the projection code must be live before the freeze; a face
 # frozen from stale projection code silently publishes the previous contract.

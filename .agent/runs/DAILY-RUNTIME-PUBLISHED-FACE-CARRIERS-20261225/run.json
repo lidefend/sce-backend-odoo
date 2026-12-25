@@ -109,7 +109,10 @@
     "incremental_selection": {
       "target": "verify.frontend.dev.incremental.unit",
       "inputs": [
-        "scripts/verify/frontend_dev_incremental.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "make/codex.mk",
+        "make/dev.mk",
+        "make/guards.mk"
       ],
       "kind": "offline"
     },
@@ -130,6 +133,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Push the R1 repair commit, consume exact-head required CI, and request independent re-review before merge or deployment.",
+  "next_exact_step": "Record the R2-01 receipt checks, commit the release-scope correction independently, then fix R2-02/R2-03 in a separate governance commit.",
   "status": "verification_pending"
 }

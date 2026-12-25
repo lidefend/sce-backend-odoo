@@ -1409,7 +1409,6 @@ release.daily_dev.acceptance.publish: guard.prod.forbid verify.daily_dev.accepta
 	@echo "[release.daily_dev.acceptance.publish] PASS base_url=$(ACCEPTANCE_BASE_URL) db=$(DB_NAME) head=$$(git rev-parse --short HEAD)"
 
 DAILY_PRODUCT_NAVIGATION_DUTY ?=
-DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS ?= $(PRODUCT_MENU_CATALOG_PRODUCT_KEYS)
 
 release.daily_product_navigation.snapshot: guard.prod.forbid
 	@test "$(ENV)" = "dev" || { echo "daily product navigation snapshot requires ENV=dev" >&2; exit 2; }
@@ -1427,8 +1426,8 @@ release.daily_product_navigation.snapshot: guard.prod.forbid
 # never be separated into two manual steps again.
 release.daily_product_navigation.refresh: guard.prod.forbid
 	@test "$${CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT:-}" = "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION" || { echo "daily product navigation refresh requires CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT=RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION" >&2; exit 2; }
-	@test -n "$(strip $(DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS))" || { echo "daily product navigation refresh requires the duty's declared product scope" >&2; exit 2; }
-	@set -e; for key in $$(printf '%s' "$(DAILY_PRODUCT_NAVIGATION_PRODUCT_KEYS)" | tr ',' ' '); do \
+	@test -n "$(strip $(PRODUCT_MENU_CATALOG_PRODUCT_KEYS))" || { echo "daily product navigation refresh requires the duty's declared product scope" >&2; exit 2; }
+	@set -e; for key in $$(printf '%s' "$(PRODUCT_MENU_CATALOG_PRODUCT_KEYS)" | tr ',' ' '); do \
 	  $(MAKE) --no-print-directory release.daily_product_navigation.snapshot DAILY_PRODUCT_NAVIGATION_PRODUCT_KEY="$$key"; \
 	done
 

@@ -40,3 +40,14 @@ argued and executed independently.
 The isolated tests execute the remote script body with a synthetic customer
 duty and execute the real Make snapshot, refresh, and guard rules with stubbed
 external commands. No real tenant account is used.
+
+## Independent review R2-01 correction
+
+- Removed duplicate Make variables that could narrow refresh independently
+  from the duty declaration and guard.
+- Bound the resolved duty and product scope on the remote make command line so
+  inherited environment values cannot override the legitimate target.
+- Required receipt evidence to contain the declared product scope, one refresh
+  per declared product, and matching refresh/guard snapshot IDs.
+- Removed the server-wide two-edition default from the direct published-face
+  entry; empty input resolves from the bound duty declaration.
