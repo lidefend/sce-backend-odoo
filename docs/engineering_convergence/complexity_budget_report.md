@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5526`
 - Files requiring split plan: `104`
-- Files above warning threshold: `193`
+- Files above warning threshold: `194`
 
 ## Split Plan Required
 
@@ -15,7 +15,7 @@ Generated from repository source files. This report is informational during the 
 | 8624 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8211 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7962 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7951 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7953 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7251 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7103 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7090 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
@@ -208,6 +208,7 @@ Generated from repository source files. This report is informational during the 
 | 1026 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1021 | Python source | `addons/smart_construction_core/tests/test_boq_version_contract.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
+| 1013 | Python source | `scripts/ops/test_daily_runtime_published_face_converge.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1008 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts` |
 | 1005 | Python source | `addons/smart_core/core/scene_dsl_compiler.py` |
@@ -227,12 +228,12 @@ Generated from repository source files. This report is informational during the 
 | 975 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 971 | Python source | `addons/smart_construction_core/tests/configuration_fact_reconciliation.py` |
+| 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 964 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 950 | Python source | `scripts/dev/local_test_runner.py` |
-| 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 941 | Python source | `scripts/release/test_production_release_contract.py` |
 | 940 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
@@ -322,7 +323,7 @@ Generated from repository source files. This report is informational during the 
 | 8624 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 8211 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7962 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7951 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7953 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7251 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 7103 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7090 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |

@@ -1322,8 +1322,9 @@ DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE ?= .runtime/final-acceptance/daily-deplo
 # routes those files to, so an in-place edit of the declaration or the resolver
 # stops in the inner loop instead of at the frozen candidate.
 verify.daily.runtime.duty.identity.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/ops/daily_runtime_duty_identity.py scripts/ops/daily_runtime_database_duty.py scripts/ops/test_daily_runtime_duty_identity.py
+	@python3 -m py_compile scripts/ops/daily_runtime_duty_identity.py scripts/ops/daily_runtime_database_duty.py scripts/ops/test_daily_runtime_duty_identity.py scripts/ops/daily_runtime_duty_odoo_shell.py scripts/ops/test_daily_runtime_duty_odoo_shell.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_duty_identity
+	@python3 -m unittest scripts.ops.test_daily_runtime_duty_odoo_shell
 
 verify.daily.runtime.database.duty: guard.prod.forbid verify.daily.runtime.duty.identity.unit verify.daily.runtime.entry
 	@python3 -m py_compile scripts/ops/daily_runtime_database_duty.py scripts/ops/test_daily_runtime_database_duty.py

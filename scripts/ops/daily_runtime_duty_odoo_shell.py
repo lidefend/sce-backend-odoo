@@ -11,7 +11,6 @@ uses the same binding to restart the duty's own container and wait for health.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
@@ -30,6 +29,8 @@ FORWARDED_ENV = (
     "PRODUCT_MENU_CATALOG_FULL_PRODUCT_LOGIN",
     "PRODUCT_MENU_CATALOG_PRODUCT_KEYS",
 )
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import daily_runtime_duty_identity as duty_identity  # noqa: E402
 
 
 class DutyShellError(RuntimeError):
@@ -38,12 +39,9 @@ class DutyShellError(RuntimeError):
 
 def load_declaration(path: Path) -> dict:
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        return duty_identity.load_declaration(path)
+    except duty_identity.DutyIdentityError as exc:
         raise DutyShellError(f"duty declaration unreadable: {path} ({exc})") from exc
-    if not isinstance(document, dict):
-        raise DutyShellError("duty declaration must be a JSON object")
-    return document
 
 
 def resolve_duty(document: dict, duty_key: str) -> dict:

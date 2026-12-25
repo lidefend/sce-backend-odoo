@@ -19,15 +19,23 @@
     "docs/engineering_convergence/test_inventory_summary.md",
     "docs/ops/iterations/daily_runtime_published_face_carriers_20261225.md",
     "make/ci.mk",
+    "make/codex.mk",
+    "make/dev.mk",
+    "make/guards.mk",
     "scripts/ci/backend_impact_plan.py",
     "scripts/ci/ci_risk_classifier.py",
     "scripts/ci/remediation_logic_review.py",
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/ci/test_remediation_logic_review.py",
+    "scripts/ops/daily_runtime_duty_edition_release.py",
+    "scripts/ops/daily_runtime_duty_odoo_shell.py",
     "scripts/ops/daily_runtime_release_orchestration.py",
     "scripts/ops/daily_runtime_published_face_converge.py",
+    "scripts/ops/test_daily_runtime_duty_edition_release.py",
+    "scripts/ops/test_daily_runtime_duty_odoo_shell.py",
     "scripts/ops/test_daily_runtime_release_orchestration.py",
-    "scripts/ops/test_daily_runtime_published_face_converge.py"
+    "scripts/ops/test_daily_runtime_published_face_converge.py",
+    "scripts/verify/frontend_dev_incremental.py"
   ],
   "environment": {
     "kind": "offline",
@@ -68,9 +76,13 @@
       "target": "verify.daily.runtime.published_face.converge",
       "inputs": [
         "scripts/ops/daily_runtime_duty_edition_release.py",
+        "scripts/ops/daily_runtime_duty_odoo_shell.py",
         "scripts/ops/daily_runtime_published_face_converge.py",
+        "make/dev.mk",
+        "make/guards.mk",
         "scripts/ops/test_daily_runtime_published_face_converge.py",
         "scripts/ops/test_daily_runtime_duty_edition_release.py",
+        "scripts/ops/test_daily_runtime_duty_odoo_shell.py",
         "make/codex.mk"
       ],
       "kind": "offline"
@@ -80,6 +92,24 @@
       "inputs": [
         "scripts/ops/daily_runtime_duty_edition_release.py",
         "scripts/ops/test_daily_runtime_duty_edition_release.py"
+      ],
+      "kind": "offline"
+    },
+    "duty_shell_identity": {
+      "target": "verify.daily.runtime.duty.identity.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_odoo_shell.py",
+        "scripts/ops/test_daily_runtime_duty_identity.py",
+        "scripts/ops/test_daily_runtime_duty_odoo_shell.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "incremental_selection": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "kind": "offline"
     },
@@ -100,6 +130,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Push the two-commit exact head, consume current-head required CI, merge PR #1366, deploy, and verify issue #1362 on the practice tenant.",
+  "next_exact_step": "Push the R1 repair commit, consume exact-head required CI, and request independent re-review before merge or deployment.",
   "status": "verification_pending"
 }

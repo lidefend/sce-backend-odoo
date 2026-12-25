@@ -78,8 +78,8 @@ if root != fixed_root or not root.is_dir():
     emit({"status": "BLOCKED", "reason": "INVALID_REMOTE_REPOSITORY", "remote_root": str(root)}, 1)
 if not full_sha.fullmatch(expected_sha):
     emit({"status": "BLOCKED", "reason": "INVALID_CANDIDATE_REVISION", "remote_root": str(root)}, 1)
-if not login or not product_keys:
-    emit({"status": "BLOCKED", "reason": "MISSING_PRINCIPAL_OR_PRODUCT_SCOPE", "remote_root": str(root)}, 1)
+if not login:
+    emit({"status": "BLOCKED", "reason": "MISSING_PRINCIPAL", "remote_root": str(root)}, 1)
 
 lock_path = Path("/run/lock/sc_daily-runtime-published-face.lock")
 lock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -246,7 +246,7 @@ env.update(
         "COMPOSE_PROJECT_NAME": carrier,
         "DB_USER": role,
         "PRODUCT_MENU_CATALOG_FULL_PRODUCT_LOGIN": login,
-        "PRODUCT_MENU_CATALOG_PRODUCT_KEYS": product_keys_arg,
+        "PRODUCT_MENU_CATALOG_PRODUCT_KEYS": ",".join(product_keys),
         "CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT": "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION",
         "DAILY_PRODUCT_NAVIGATION_DUTY": duty_name,
         # ``guard.codex.fast.upgrade`` refuses a module upgrade under CODEX_MODE=fast

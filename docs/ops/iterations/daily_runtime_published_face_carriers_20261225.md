@@ -24,3 +24,19 @@ No model, configuration key, registry, adapter, public parser interface, or
 parallel publication path is added. If a later change requires new logic rather
 than correcting these existing consumers, it is a separate topic that must be
 argued and executed independently.
+
+## Independent review R1 corrections
+
+- The remote convergence script now resolves empty caller product scope from
+  the bound duty instead of rejecting it before resolution.
+- Snapshot publishing no longer requires `DB_NAME=sc_demo`; the existing duty
+  edition release entry owns duty resolution and rejects an ambient database
+  that belongs to another duty.
+- The Odoo shell/restart helper now resolves duty identity through the shared
+  declaration loader, including managed customer instances.
+- Refresh and release-gate validation inherit the same resolved duty, database,
+  and declared product scope. Missing scope or a wrong database fails closed.
+
+The isolated tests execute the remote script body with a synthetic customer
+duty and execute the real Make snapshot, refresh, and guard rules with stubbed
+external commands. No real tenant account is used.

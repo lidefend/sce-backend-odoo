@@ -88,6 +88,7 @@ CONTROL_PLANE = {
     'scripts/ops/daily_runtime_bundle_sync.py': 'verify.daily.runtime.main.bundle_sync',
     'scripts/ops/daily_candidate_bundle_sync.py': 'verify.daily.runtime.candidate.bundle_sync',
     'scripts/ops/daily_runtime_published_face_converge.py': 'verify.daily.runtime.published_face.converge',
+    'scripts/ops/daily_runtime_duty_odoo_shell.py': 'verify.daily.runtime.duty.identity.unit',
     'scripts/ops/quick_input_scope.py': 'verify.quick.input_scope.unit',
     'scripts/ops/git_safe_push.sh': 'verify.pr.push.unit',
     'scripts/verify/test_pr_publish_preflight.py': 'verify.pr.push.unit',

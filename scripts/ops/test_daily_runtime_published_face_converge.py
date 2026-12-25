@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -80,6 +81,350 @@ def evidence(**overrides: object) -> bytes:
 
 
 class DailyRuntimePublishedFaceConvergeTests(unittest.TestCase):
+    def test_remote_converge_derives_empty_requested_scope_from_the_bound_duty(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "runtime"
+            (root / "scripts" / "ops").mkdir(parents=True)
+            (root / "config" / "ops").mkdir(parents=True)
+            (root / "ops").mkdir()
+            for name in (
+                "daily_runtime_duty_identity.py",
+                "daily_runtime_duty_payload.py",
+                "daily_runtime_duty_edition_release.py",
+            ):
+                shutil.copy2(
+                    ROOT / "scripts" / "ops" / name,
+                    root / "scripts" / "ops" / name,
+                )
+            sample = json.loads(SYNTHETIC_INSTANCES.read_text(encoding="utf-8"))
+            customer = sample["duties"][0]
+            declaration = {
+                "schema": "daily.runtime.database_duties.v1",
+                "ops_root": str(root / "ops"),
+                "duties": [customer],
+            }
+            (root / "config" / "ops" / "daily_runtime_database_duties.v1.json").write_text(
+                json.dumps(declaration, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            (root / "ops" / "sc-tenant-sample-dev.env").write_text(
+                "COMPOSE_PROJECT_NAME=sc-tenant-sample-dev\n"
+                "DB_USER=sc_tenant_sample_dev_app\n"
+                "DB_NAME=sc_tenant_sample_dev\n"
+                "DB_PASSWORD=synthetic-test-only\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(
+                ["git", "config", "user.name", "Test"],
+                cwd=root,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.invalid"],
+                cwd=root,
+                check=True,
+            )
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(
+                ["git", "commit", "-q", "-m", "fixture"],
+                cwd=root,
+                check=True,
+            )
+            expected_sha = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"],
+                cwd=root,
+                text=True,
+            ).strip()
+            fake_bin = Path(directory) / "bin"
+            fake_bin.mkdir()
+            capture = Path(directory) / "make-capture.json"
+            fake_make = fake_bin / "make"
+            fake_make.write_text(
+                f"#!{sys.executable}\n"
+                "import json, os, sys\n"
+                "capture = os.environ['TEST_CAPTURE']\n"
+                "with open(capture, 'w', encoding='utf-8') as handle:\n"
+                "    json.dump({'argv': sys.argv[1:], "
+                "'env': {key: os.environ.get(key, '') for key in "
+                "('DB_NAME','PRODUCT_MENU_CATALOG_PRODUCT_KEYS',"
+                "'DAILY_PRODUCT_NAVIGATION_DUTY')}}, handle)\n"
+                "print(json.dumps({'status':'PASS','products':[{"
+                "'product_key':'construction.standard','snapshot_id':1,"
+                "'snapshot_version':'daily-navigation-fixture',"
+                "'policy_released_menu_count':1,'policy_preview_menu_count':0,"
+                "'snapshot_released_page_count':1,"
+                "'snapshot_preview_page_count':0,'gate_page_count':1}]}))\n",
+                encoding="utf-8",
+            )
+            fake_make.chmod(0o755)
+            fixed_root = 'fixed_root = Path("/opt/projects/repos/sce-product-odoo")'
+            self.assertIn(fixed_root, module.REMOTE_CONVERGE)
+            source = module.REMOTE_CONVERGE.replace(
+                fixed_root,
+                f"fixed_root = Path({str(root)!r})",
+            )
+            command = [
+                sys.executable,
+                "-c",
+                source,
+                expected_sha,
+                "dev",
+                "",
+                "sc_tenant_sample_dev",
+                "fixture_release_operator",
+                "",
+                "",
+                "",
+                str(root),
+                "customer_tenant_dev",
+            ]
+            environment = {
+                **os.environ,
+                "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+                "TEST_CAPTURE": str(capture),
+            }
+            completed = subprocess.run(
+                command,
+                cwd=root,
+                env=environment,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            evidence = json.loads(completed.stdout.splitlines()[-1])
+            self.assertEqual(evidence["status"], "PASS")
+            self.assertEqual(
+                evidence["product_keys"],
+                ["construction.standard"],
+            )
+            captured = json.loads(capture.read_text(encoding="utf-8"))
+            self.assertEqual(
+                captured["env"]["PRODUCT_MENU_CATALOG_PRODUCT_KEYS"],
+                "construction.standard",
+            )
+            self.assertEqual(
+                captured["env"]["DB_NAME"],
+                "sc_tenant_sample_dev",
+            )
+            self.assertEqual(
+                captured["env"]["DAILY_PRODUCT_NAVIGATION_DUTY"],
+                "customer_tenant_dev",
+            )
+
+    def test_snapshot_and_guard_make_rules_use_the_bound_customer_identity(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            fake_bin = Path(directory) / "bin"
+            fake_bin.mkdir()
+            capture = Path(directory) / "python-calls.jsonl"
+            python = fake_bin / "python3"
+            python.write_text(
+                f"#!{sys.executable}\n"
+                "import json, os, sys\n"
+                "with open(os.environ['TEST_CAPTURE'], 'a', encoding='utf-8') as handle:\n"
+                "    handle.write(json.dumps(sys.argv[1:]) + '\\n')\n",
+                encoding="utf-8",
+            )
+            python.chmod(0o755)
+            environment = {
+                **os.environ,
+                "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+                "TEST_CAPTURE": str(capture),
+                "CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT":
+                    "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION",
+            }
+            make = shutil.which("make")
+            self.assertIsNotNone(make)
+            snapshot = subprocess.run(
+                [
+                    make,
+                    "--no-print-directory",
+                    "-o",
+                    "guard.prod.forbid",
+                    "release.daily_product_navigation.snapshot",
+                    "ENV=dev",
+                    "DB_NAME=sc_tenant_sample_dev",
+                    "DAILY_PRODUCT_NAVIGATION_DUTY=customer_tenant_dev",
+                    "DAILY_PRODUCT_NAVIGATION_PRODUCT_KEY=construction.standard",
+                ],
+                cwd=ROOT,
+                env=environment,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(snapshot.returncode, 0, snapshot.stderr)
+            calls = [
+                json.loads(line)
+                for line in capture.read_text(encoding="utf-8").splitlines()
+            ]
+            publish = next(
+                call
+                for call in calls
+                if "daily_runtime_duty_edition_release.py" in " ".join(call)
+            )
+            self.assertIn("publish", publish)
+            self.assertIn("customer_tenant_dev", publish)
+            self.assertIn("construction.standard", publish)
+
+            guard = subprocess.run(
+                [
+                    make,
+                    "--no-print-directory",
+                    "-o",
+                    "guard.prod.forbid",
+                    "-o",
+                    "verify.product_menu_release_gate.contract.unit",
+                    "-o",
+                    "verify.daily.published_face.target.unit",
+                    "verify.daily_dev.product_menu_release_gate.guard",
+                    "DB_NAME=sc_tenant_sample_dev",
+                    "DAILY_PRODUCT_NAVIGATION_DUTY=customer_tenant_dev",
+                    "PRODUCT_MENU_CATALOG_PRODUCT_KEYS=construction.standard",
+                    "PRODUCT_MENU_CATALOG_FULL_PRODUCT_LOGIN=fixture_release_operator",
+                ],
+                cwd=ROOT,
+                env=environment,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(guard.returncode, 0, guard.stderr)
+            calls = [
+                json.loads(line)
+                for line in capture.read_text(encoding="utf-8").splitlines()
+            ]
+            shell = next(
+                call
+                for call in calls
+                if call
+                and call[0] == "scripts/ops/daily_runtime_duty_odoo_shell.py"
+            )
+            self.assertEqual(
+                shell[shell.index("--duty") + 1],
+                "customer_tenant_dev",
+            )
+            self.assertEqual(
+                shell[shell.index("--database") + 1],
+                "sc_tenant_sample_dev",
+            )
+            self.assertIn(
+                "PRODUCT_MENU_CATALOG_PRODUCT_KEYS=construction.standard",
+                shell,
+            )
+            capture.unlink()
+            refresh = subprocess.run(
+                [
+                    make,
+                    "--no-print-directory",
+                    "-o",
+                    "guard.prod.forbid",
+                    "release.daily_product_navigation.refresh",
+                    "ENV=dev",
+                    "DB_NAME=sc_tenant_sample_dev",
+                    "DAILY_PRODUCT_NAVIGATION_DUTY=customer_tenant_dev",
+                    "PRODUCT_MENU_CATALOG_PRODUCT_KEYS=construction.standard",
+                ],
+                cwd=ROOT,
+                env=environment,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(refresh.returncode, 0, refresh.stderr)
+            refresh_calls = [
+                json.loads(line)
+                for line in capture.read_text(encoding="utf-8").splitlines()
+            ]
+            publish = [
+                call
+                for call in refresh_calls
+                if "daily_runtime_duty_edition_release.py" in " ".join(call)
+            ]
+            self.assertEqual(len(publish), 1)
+            self.assertIn("construction.standard", publish[0])
+
+            capture.unlink()
+            empty_scope = subprocess.run(
+                [
+                    make,
+                    "--no-print-directory",
+                    "-o",
+                    "guard.prod.forbid",
+                    "release.daily_product_navigation.refresh",
+                    "ENV=dev",
+                    "DB_NAME=sc_tenant_sample_dev",
+                    "DAILY_PRODUCT_NAVIGATION_DUTY=customer_tenant_dev",
+                    "PRODUCT_MENU_CATALOG_PRODUCT_KEYS=",
+                ],
+                cwd=ROOT,
+                env=environment,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertNotEqual(empty_scope.returncode, 0)
+            self.assertIn(
+                "requires the duty's declared product scope",
+                empty_scope.stderr,
+            )
+            if capture.exists():
+                empty_calls = [
+                    json.loads(line)
+                    for line in capture.read_text(encoding="utf-8").splitlines()
+                ]
+                self.assertFalse(
+                    any(
+                        "daily_runtime_duty_edition_release.py" in " ".join(call)
+                        for call in empty_calls
+                    )
+                )
+
+    def test_snapshot_make_rule_refuses_a_database_owned_by_another_duty(
+        self,
+    ) -> None:
+        make = shutil.which("make")
+        self.assertIsNotNone(make)
+        completed = subprocess.run(
+            [
+                make,
+                "--no-print-directory",
+                "-o",
+                "guard.prod.forbid",
+                "release.daily_product_navigation.snapshot",
+                "ENV=dev",
+                "DB_NAME=sc_demo",
+                "DAILY_PRODUCT_NAVIGATION_DUTY=customer_tenant_dev",
+                "DAILY_PRODUCT_NAVIGATION_PRODUCT_KEY=construction.standard",
+            ],
+            cwd=ROOT,
+            env={
+                **os.environ,
+                "SC_DAILY_RUNTIME_DUTY_INSTANCES": str(SYNTHETIC_INSTANCES),
+                "CONFIRM_DAILY_PRODUCT_NAVIGATION_SNAPSHOT":
+                    "RELEASE_EXACT_DAILY_PRODUCT_NAVIGATION",
+            },
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn(
+            "database sc_demo does not belong to duty customer_tenant_dev",
+            completed.stdout + completed.stderr,
+        )
+
     def test_preflight_requires_confirmation(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(module.ConvergeError, "confirmation"):
