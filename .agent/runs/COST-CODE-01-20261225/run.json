@@ -4,8 +4,8 @@
   "goal": ".agent/goals/COST-CODE-01-20261225.yaml",
   "record": "docs/ops/iterations/cost_code_01_20261225.md",
   "branch": "fix/cost-code-01-20261225",
-  "baseline_sha": "2b8a3381fb90ff935ef8de6cb4d8c032147d4b0b",
-  "candidate_code_head": "8af8828f5d0f6973e66639c10601d78308b1a705",
+  "baseline_sha": "97f673f55221597905c7c6ca781725f5cfec93b0",
+  "candidate_code_head": "44c8dc76015ece1967c559fa16db008f1f2f159f",
   "status": "verification_pending",
   "scope": [
     ".agent/active-runs.json",
@@ -174,7 +174,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Push the R2 governance fix and evidence commit to PR #1369, update the PR validation description, and wait for the exact-head four required CI checks and independent review. Do not merge or deploy.",
+  "next_exact_step": "Run affected validation on the synced candidate, push the new HEAD to PR #1369, wait for four required CI checks, then merge through the protected PR path and verify main without deploying.",
   "write_replay_authorized": false,
   "candidate_evidence": false
 }
