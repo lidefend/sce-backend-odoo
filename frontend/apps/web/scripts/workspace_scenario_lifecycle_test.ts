@@ -808,18 +808,18 @@ const centerStateCatalog = (enabled: boolean) => ({
   ...catalogResponse(),
   business_scenarios: catalogResponse().business_scenarios.map(row => ({
     ...row,
-    status_label: enabled ? '企业已启用' : '未启用',
+    status_label: enabled ? '本企业已启用' : '未启用',
     effective_enabled: enabled,
     placements: row.placements.map(placement => ({
       ...placement,
       menus: placement.menus.map(menu => ({
         ...menu,
         effective_enabled: enabled,
-        status_label: enabled ? '已生效' : '所属业务中心已停用',
+        status_label: enabled ? '本企业已启用' : '所属业务中心已停用',
       })),
       effective_menu_count: enabled ? placement.released_menu_count : 0,
       effective_enabled: enabled && placement.released_menu_count > 0,
-      status_label: enabled ? '本中心已生效' : '本中心暂无生效菜单',
+      status_label: enabled ? '本企业已启用' : '本中心暂无启用菜单',
     })),
     actions: enabled
       ? [{ key: 'disable', label: '停用', enabled: false }]
@@ -872,7 +872,7 @@ await assertCatalogContractRejected(
 const inconsistentEffectiveMenuCount = centerStateCatalog(true);
 inconsistentEffectiveMenuCount.business_scenarios[0].placements[0].menus[0].effective_enabled = false;
 inconsistentEffectiveMenuCount.business_scenarios[0].placements[0].menus[0].status_label =
-  '已配置启用，当前未生效';
+  '已配置启用，当前无启用菜单';
 await assertCatalogContractRejected(
   inconsistentEffectiveMenuCount,
   'effective menu count must equal effective menu details',
@@ -1422,7 +1422,7 @@ const unavailableCatalog = (disabled: boolean) => ({
       released_menu_count: 0,
       effective_menu_count: 0,
       effective_enabled: false,
-      status_label: '产品未发布，当前不可生效',
+      status_label: '产品未发布，当前不可启用',
     }],
     center_keys: ['construction.center.project'],
     cross_center: false,
@@ -1448,7 +1448,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     enabled_scene_count: 0,
     configured_enabled: false,
     status: 'blocked',
-    status_label: disabled ? '未启用' : '部分启用',
+    status_label: disabled ? '未启用' : '部分场景已启用',
     recommended: true,
     enable_allowed: false,
   }],

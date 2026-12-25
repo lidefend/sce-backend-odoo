@@ -159,7 +159,7 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 center.get("name")
                 or placement.get("center_name")
                 or scene.get("owner_center_name")
-                or placement_center_key
+                or "未命名业务中心"
             ).strip()
             placement_center_sequence = _int_or(
                 center.get("sequence"),
@@ -197,7 +197,7 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             if company_selection is None or menu not in (menu_labels or {}):
                 continue
             if effective_enabled:
-                status = "已生效"
+                status = "本企业已启用"
             elif not selected:
                 status = "所属业务场景已停用"
             elif not center_enabled:
@@ -205,7 +205,7 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             elif not menu_enabled:
                 status = "本企业已停用"
             else:
-                status = "已配置启用，当前未生效"
+                status = "已配置启用，当前无启用菜单"
             bucket["menus"].append({
                     "menu_xmlid": menu,
                     "enablement_scope": MENU_SCOPE,
@@ -228,7 +228,7 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 "center_label": str(
                     fallback_center.get("name")
                     or scene.get("owner_center_name")
-                    or fallback_center_key
+                    or "未命名业务中心"
                 ).strip(),
                 "center_sequence": _int_or(fallback_center.get("sequence"), 999),
                 "_released_menu_count": 0,
@@ -250,12 +250,12 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 "_configured_menu_count"
             )
             if not released:
-                placement_status = "产品未发布，当前不可生效"
+                placement_status = "产品未发布，当前不可启用"
             elif effective_menu_count == released_menu_count and effective_menu_count:
-                placement_status = "本中心已生效"
+                placement_status = "本企业已启用"
             elif effective_menu_count:
                 placement_status = (
-                    f"本中心 {effective_menu_count}/{released_menu_count} 个菜单生效"
+                    f"本中心已启用 {effective_menu_count}/{released_menu_count} 个菜单"
                 )
             elif not selected:
                 placement_status = "所属业务场景已停用"
@@ -264,7 +264,7 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
             elif configured_menu_count_by_center[bucket["center_key"]] == 0:
                 placement_status = "本中心菜单均已停用"
             else:
-                placement_status = "本中心暂无生效菜单"
+                placement_status = "本中心暂无启用菜单"
             placement_rows.append({
                 **bucket,
                 "released_menu_count": released_menu_count,
@@ -297,13 +297,13 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
         elif not selected:
             status = "本企业已停用"
         elif effective_enabled:
-            status = "企业已启用"
+            status = "本企业已启用"
         elif center_choices and all(not enabled for enabled in center_choices):
             status = "已配置启用，全部所属业务中心已停用"
         elif all_menus_disabled:
             status = "已配置启用，全部菜单已停用"
         else:
-            status = "已配置启用，当前未生效"
+            status = "已配置启用，当前无启用菜单"
         owner_center = str(scene.get("owner_center") or "").strip()
         cross_center = len(placement_rows) > 1 or any(
             center_key != owner_center
@@ -317,13 +317,20 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 + "、".join(row["center_label"] for row in placement_rows)
             )
         elif cross_center:
+            owner_center_definition = centers.get(owner_center) or {}
             owner_label = str(
-                scene.get("owner_center_name")
-                or owner_center
+                owner_center_definition.get("name")
+                or scene.get("owner_center_name")
+                or ""
             ).strip()
+            owner_context = (
+                f"（原维护中心：{owner_label}）"
+                if owner_label
+                else ""
+            )
             cross_center_label = (
                 f"已按实际导航归属到 {placement_rows[0]['center_label']}"
-                f"（原维护中心：{owner_label}）；场景开关影响该入口"
+                f"{owner_context}；场景开关影响该入口"
             )
         else:
             cross_center_label = ""

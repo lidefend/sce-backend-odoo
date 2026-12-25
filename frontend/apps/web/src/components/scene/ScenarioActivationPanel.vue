@@ -27,12 +27,12 @@
     <ScInlineState
       v-if="readback"
       state="success"
-      :label="`已回读：${readback.readback.enabled ? '已启用' : '已停用'} · 公司 ${readback.readback.company_id} · ${readback.readback.source} · 未授予用户访问权限`"
+      :label="`已回读：本企业${readback.readback.enabled ? '已启用' : '已停用'} · 公司 ${readback.readback.company_id} · ${readback.readback.source} · 未授予用户访问权限`"
     />
     <ScInlineState
       v-if="centerReadback"
       state="success"
-      :label="`已启用 ${centerReadback.center_keys.length} 个业务中心、${centerReadback.enabled_scene_count} 个业务场景 · 公司 ${centerReadback.company_id} · 未授予用户访问权限`"
+      :label="`本企业已启用 ${centerReadback.center_keys.length} 个业务中心、${centerReadback.enabled_scene_count} 个业务场景 · 公司 ${centerReadback.company_id} · 未授予用户访问权限`"
     />
     <ScInlineState v-if="state === 'loading'" state="loading" label="正在读取场景目录…" />
     <ScInlineState v-else-if="state === 'error'" state="error" :label="errorMessage" />
@@ -69,14 +69,14 @@
                 <strong>{{ group.center.name }}</strong>
                 <span>{{ group.center.status_label }}</span>
                 <span class="scenario-activation-panel__node-count">
-                  {{ group.center.enabled_scene_count }}/{{ group.center.scene_count }} 个场景生效
+                  {{ group.center.enabled_scene_count }}/{{ group.center.scene_count }} 个场景已启用
                 </span>
               </div>
               <ScDisclosure
                 v-if="group.scenarios.length"
                 class="scenario-activation-panel__branch"
                 :open="expandedCenters.has(group.center.key)"
-                :title="`${group.scenarios.length} 个场景 · ${group.center.enabled_scene_count} 个生效`"
+                :title="`${group.scenarios.length} 个场景 · 企业已启用 ${group.center.enabled_scene_count} 个`"
                 @update:open="rememberExpansion(expandedCenters, group.center.key, $event)"
               >
                 <ul class="scenario-activation-panel__tree">
@@ -108,7 +108,7 @@
                       v-if="item.placement.menus.length"
                       class="scenario-activation-panel__branch"
                       :open="expandedScenarios.has(scenarioPlacementKey(group.center.key, item.row.scene_key))"
-                      :title="`${item.placement.menus.length} 个菜单 · ${item.placement.effective_menu_count} 个生效`"
+                      :title="`${item.placement.menus.length} 个菜单 · 企业已启用 ${item.placement.effective_menu_count} 个`"
                       @update:open="rememberExpansion(
                         expandedScenarios,
                         scenarioPlacementKey(group.center.key, item.row.scene_key),
