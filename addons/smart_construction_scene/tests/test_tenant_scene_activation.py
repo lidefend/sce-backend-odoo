@@ -445,6 +445,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             "construction.center.product_configuration",
             {center["key"] for center in centers},
         )
+
         self.assertEqual(
             centers[0]["scene_keys"],
             ["workspace.home", "work.my_queue", "reporting.project_portfolio"],
@@ -548,6 +549,37 @@ class TestActualPublicationConsumers(unittest.TestCase):
             [3, 3],
         )
         self.assertIn("2 个业务中心", labor["cross_center_label"])
+
+    def test_catalog_center_labels_never_fall_back_to_technical_keys(self):
+        handlers, _env = self._handlers_and_env()
+        center_key = "construction.center.reporting"
+        rows = handlers._business_center_catalog(
+            {
+                "centers": [{
+                    "key": center_key,
+                    "name": center_key,
+                    "sequence": 9,
+                }],
+            },
+            [{
+                "scene_key": "reporting.project_portfolio",
+                "scenario_sequence": 10,
+                "product_released": True,
+                "enable_allowed": True,
+                "effective_enabled": False,
+                "placements": [{
+                    "center_key": center_key,
+                    "center_label": center_key,
+                    "center_sequence": 9,
+                    "released_menu_count": 1,
+                    "effective_enabled": False,
+                }],
+            }],
+            {},
+        )
+
+        self.assertEqual(rows[0]["name"], "未命名业务中心")
+        self.assertNotIn(center_key, rows[0]["name"])
 
     def test_formal_workbench_direct_entries_keep_catalog_and_company_state(self):
         params = {}
@@ -2821,7 +2853,7 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             for menu in row["placements"][0]["menus"]
         ))
 
-    def test_cross_center_copy_resolves_the_formal_owner_center_name(self):
+    def test_cross_center_copy_omits_original_center_metadata_and_technical_keys(self):
         owner_center_key = "construction.center.reporting"
         handling_center_key = "workspace.home.workbench"
         surface = {
@@ -2829,7 +2861,7 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
             "centers": [
                 {
                     "key": owner_center_key,
-                    "name": "报表中心",
+                    "name": owner_center_key,
                     "sequence": 9,
                 },
                 {
@@ -2866,10 +2898,11 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
         self.assertTrue(row["cross_center"])
         self.assertEqual(
             row["cross_center_label"],
-            "已按实际导航归属到 工作台（原维护中心：报表中心）；"
-            "场景开关影响该入口",
+            "已按实际导航归属到 工作台；场景开关影响该入口",
         )
         self.assertNotIn(owner_center_key, row["cross_center_label"])
+        self.assertNotIn(handling_center_key, row["cross_center_label"])
+        self.assertNotIn("原维护中心", row["cross_center_label"])
 
     def test_inactive_false_selection_has_no_enable_action(self):
         surface = {

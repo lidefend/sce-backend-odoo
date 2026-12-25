@@ -155,12 +155,24 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 or ""
             ).strip()
             center = centers.get(placement_center_key) or {}
-            placement_center_label = str(
-                center.get("name")
-                or placement.get("center_name")
-                or scene.get("owner_center_name")
+            center_name = str(center.get("name") or "").strip()
+            if center_name == placement_center_key:
+                center_name = ""
+            placement_name = str(placement.get("center_name") or "").strip()
+            if placement_name == placement_center_key:
+                placement_name = ""
+            owner_name = str(scene.get("owner_center_name") or "").strip()
+            if owner_name in {
+                str(scene.get("owner_center") or "").strip(),
+                placement_center_key,
+            }:
+                owner_name = ""
+            placement_center_label = (
+                center_name
+                or placement_name
+                or owner_name
                 or "未命名业务中心"
-            ).strip()
+            )
             placement_center_sequence = _int_or(
                 center.get("sequence"),
                 _int_or(placement.get("center_sequence"), 999),
@@ -223,13 +235,15 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
         if not placements:
             fallback_center_key = str(scene.get("owner_center") or "").strip()
             fallback_center = centers.get(fallback_center_key) or {}
+            center_name = str(fallback_center.get("name") or "").strip()
+            if center_name == fallback_center_key:
+                center_name = ""
+            owner_name = str(scene.get("owner_center_name") or "").strip()
+            if owner_name == fallback_center_key:
+                owner_name = ""
             placements[fallback_center_key] = {
                 "center_key": fallback_center_key,
-                "center_label": str(
-                    fallback_center.get("name")
-                    or scene.get("owner_center_name")
-                    or "未命名业务中心"
-                ).strip(),
+                "center_label": center_name or owner_name or "未命名业务中心",
                 "center_sequence": _int_or(fallback_center.get("sequence"), 999),
                 "_released_menu_count": 0,
                 "_effective_menu_count": 0,
@@ -317,20 +331,9 @@ def business_catalog(surface, release_states, stored, *, can_manage=False, compa
                 + "、".join(row["center_label"] for row in placement_rows)
             )
         elif cross_center:
-            owner_center_definition = centers.get(owner_center) or {}
-            owner_label = str(
-                owner_center_definition.get("name")
-                or scene.get("owner_center_name")
-                or ""
-            ).strip()
-            owner_context = (
-                f"（原维护中心：{owner_label}）"
-                if owner_label
-                else ""
-            )
             cross_center_label = (
                 f"已按实际导航归属到 {placement_rows[0]['center_label']}"
-                f"{owner_context}；场景开关影响该入口"
+                "；场景开关影响该入口"
             )
         else:
             cross_center_label = ""

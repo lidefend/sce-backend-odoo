@@ -57,3 +57,61 @@
 - `verify.test.coverage.registry`
 
 精确 HEAD 必需 CI 留待远端 PR 执行。
+
+## 独立评审 R1 收口
+
+独立评审在原有两项产品语义整改之外发现：
+
+- 操作成功回执只读取保存开关，部分保存成功但未生效的组合仍显示“本企业已启用”。
+- 上游中心名称缺失且与中心 key 相同时，跨中心说明仍可能显示技术编码；正常跨中心
+  场景还会重复显示两次相同的“本企业已启用”。
+
+整改后：
+
+- 场景/菜单回执分别消费既有 `configured_enabled` 与 `effective_enabled`：
+  生效时显示实际启用状态，停用时显示实际停用状态；保存成功但未生效时显示对应
+  业务中心、场景或菜单状态原因。
+- 回执固定说明“本次操作不改变用户授权”，不再从单次企业场景操作推导用户已有授权。
+- 场景目录投影省略“原维护中心”信息；中心显示名与中心 key 相同时回退为
+  “未命名业务中心”，不再把技术编码送上页面。
+- 跨中心场景只在场景状态与当前归属中心状态不同时追加场景级状态，消除重复的
+  “本企业已启用”。
+- 导航刷新会重载 `system.init` 并短暂卸载配置路由。既有 scenario composable 现仅在
+  同账号、同公司、导航刷新期间保留本次已校验的瞬态回执，下次挂载消费；权限、
+  场景事实和导航刷新机制均未改变。
+- 变更的 `business_scene_enablement.py` 属于既有 Contract V2 装配缓存输入，
+  缓存版本推进到 `v328` 并重新绑定输入摘要 `ab6ef3dd...5a4d`。
+
+## R1 验证
+
+| 检查入口 | 结果 |
+|---|---|
+| `make verify.navigation.publication_consumers.unit` | PASS |
+| `make verify.frontend.workspace_scenario_lifecycle.unit` | PASS |
+| `make verify.frontend.typecheck.strict` | PASS |
+| `make verify.frontend.lint.src` | PASS（仅有既有 warning） |
+| `make verify.frontend.build` | PASS |
+| `make verify.frontend.component_driver_takeover.unit` | PASS |
+| `make verify.frontend.rendering_detail_state.unit` | PASS / 82 |
+| `make verify.unified_page_contract.v2.assembler` | PASS |
+| `make verify.product.fact_closure.orm` | PASS / VERIFIED / 1 |
+
+隔离浏览器验收入口为一次性 `sc-local-clean/sc_clean`（`/t/clean`），绑定当前
+HEAD `17b5b8cbc8e46d7e8295611c8de3d5185d5eb955` 与 clean 前端构建摘要
+`67bf2ea9ce4b8303edbfcb4181e96e1a19a06a69e60da18deb6f4cb51cc90ada`，共
+54 项断言全部通过：
+
+- 有权账号完成正常启停、全部菜单停用、所属业务中心停用三类回执反例，验证实际
+  生效状态、具体原因和“本次操作不改变用户授权”。
+- 跨中心说明为“已按实际导航归属到 工作台；场景开关影响该入口”，不含维护中心
+  技术编码，跨中心标题不重复“本企业已启用”。
+- 无权财务账号没有“业务中心维护”导航入口；直达配置页仅只读、所有开关禁用；
+  带真实会话令牌的 `scenario.activation.set` 请求返回 `403 PERMISSION_DENIED`。
+- 全部临时开关变更均恢复，结束时配置摘要与开始时一致。
+- 浏览器原始回执：
+  `.runtime/agent-runs/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225/browser/receipt.json`。
+
+最终 `make ci.local.iteration` 已通过整改范围和生成证据守卫；仍仅在未修改的
+`One2ManyCellEditor.vue` 既有 Unicode 图标基线上停止，分类为
+`baseline_evidence_defect`。远端精确 HEAD CI 与独立复审仍待完成；本轮不合并、
+不部署。

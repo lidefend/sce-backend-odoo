@@ -29,7 +29,7 @@ Generated from repository source files. This report is informational during the 
 | 4305 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4082 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3972 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
-| 3817 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
+| 3850 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3606 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
@@ -231,6 +231,7 @@ Generated from repository source files. This report is informational during the 
 | 967 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 964 | Python source | `addons/smart_core/models/platform_tenant_management.py` |
 | 961 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
+| 954 | TypeScript source | `frontend/apps/web/src/composables/useScenarioActivation.ts` |
 | 954 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 950 | Python source | `scripts/dev/local_test_runner.py` |
@@ -247,7 +248,6 @@ Generated from repository source files. This report is informational during the 
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 916 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 907 | Python source | `addons/smart_construction_core/tests/test_cost_fact_model_v2.py` |
-| 907 | TypeScript source | `frontend/apps/web/src/composables/useScenarioActivation.ts` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 902 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
 | 896 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
@@ -255,12 +255,12 @@ Generated from repository source files. This report is informational during the 
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 888 | Python source | `scripts/verify/frontend_page_contract_boundary_guard.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
+| 883 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 877 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
-| 873 | Python source | `addons/smart_construction_scene/handlers/scenario_activation.py` |
 | 873 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
 | 872 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
@@ -338,7 +338,7 @@ Generated from repository source files. This report is informational during the 
 | 4305 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 4082 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3972 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
-| 3817 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
+| 3850 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3606 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |

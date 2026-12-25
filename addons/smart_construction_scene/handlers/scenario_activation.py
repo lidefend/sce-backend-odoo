@@ -130,9 +130,14 @@ def _business_center_catalog(surface, business_scenarios, choices):
             continue
         key = str(center.get("key") or "").strip()
         if key:
+            center_name = str(center.get("name") or "").strip()
             centers[key] = {
                 "key": key,
-                "name": str(center.get("name") or key).strip(),
+                "name": (
+                    center_name
+                    if center_name and center_name != key
+                    else "未命名业务中心"
+                ),
                 "sequence": int(center.get("sequence") or 999),
             }
     placements_by_center = {}
@@ -145,9 +150,14 @@ def _business_center_catalog(surface, business_scenarios, choices):
             key = str(placement.get("center_key") or "").strip()
             if not key:
                 continue
+            center_name = str(placement.get("center_label") or "").strip()
             centers.setdefault(key, {
                 "key": key,
-                "name": str(placement.get("center_label") or key).strip(),
+                "name": (
+                    center_name
+                    if center_name and center_name != key
+                    else "未命名业务中心"
+                ),
                 "sequence": int(placement.get("center_sequence") or 999),
             })
             placements_by_center.setdefault(key, []).append((scene, placement))

@@ -25,14 +25,37 @@
       :label="actor.read_only_notice"
     />
     <ScInlineState
-      v-if="readback"
+      v-if="readback && !readback.catalog_readback"
       state="success"
-      :label="`已回读：本企业${readback.readback.enabled ? '已启用' : '已停用'} · 公司 ${readback.readback.company_id} · ${readback.readback.source} · 未授予用户访问权限`"
+      :label="`已回读：本企业${readback.readback.enabled ? '已启用' : '已停用'} · 公司 ${readback.readback.company_id} · ${readback.readback.source} · 本次操作不改变用户授权`"
+    />
+    <ScInlineState
+      v-else-if="readback?.catalog_readback?.effective_enabled"
+      state="success"
+      :label="`已回读：本企业已启用该业务${readback.catalog_readback.menu_xmlid ? '菜单' : '场景'} · 公司 ${readback.readback.company_id} · ${readback.readback.source} · 本次操作不改变用户授权`"
+    />
+    <ScInlineState
+      v-else-if="readback && !readback.readback.target_state"
+      state="success"
+      :label="`已回读：本企业已停用该业务${readback.catalog_readback?.menu_xmlid ? '菜单' : '场景'} · 公司 ${readback.readback.company_id} · ${readback.readback.source} · 本次操作不改变用户授权`"
+    />
+    <ScInlineState
+      v-else-if="readback"
+      state="info"
+      :label="`已保存启用，但尚未生效：${
+        (readback.catalog_readback?.menu_xmlid
+          ? rows.find(row => row.scene_key === readback.catalog_readback?.scene_key)?.placements
+            .find(placement => placement.menus.some(
+              menu => menu.menu_xmlid === readback.catalog_readback?.menu_xmlid,
+            ))?.status_label
+          : rows.find(row => row.scene_key === readback.catalog_readback?.scene_key)?.status_label)
+        || '目录尚未刷新'
+      } · 公司 ${readback.readback.company_id} · ${readback.readback.source} · 本次操作不改变用户授权`"
     />
     <ScInlineState
       v-if="centerReadback"
       state="success"
-      :label="`本企业已启用 ${centerReadback.center_keys.length} 个业务中心、${centerReadback.enabled_scene_count} 个业务场景 · 公司 ${centerReadback.company_id} · 未授予用户访问权限`"
+      :label="`本企业已启用 ${centerReadback.center_keys.length} 个业务中心、${centerReadback.enabled_scene_count} 个业务场景 · 公司 ${centerReadback.company_id} · 本次操作不改变用户授权`"
     />
     <ScInlineState v-if="state === 'loading'" state="loading" label="正在读取场景目录…" />
     <ScInlineState v-else-if="state === 'error'" state="error" :label="errorMessage" />
@@ -96,7 +119,9 @@
                       />
                       <strong>{{ item.row.name }}</strong>
                       <span>{{ item.placement.status_label }}</span>
-                      <span v-if="item.row.cross_center">{{ item.row.status_label }}</span>
+                      <span v-if="item.row.cross_center && item.row.status_label !== item.placement.status_label">
+                        {{ item.row.status_label }}
+                      </span>
                     </div>
                     <p v-if="item.row.cross_center" class="scenario-activation-panel__cross-center">
                       {{ item.row.cross_center_label }}

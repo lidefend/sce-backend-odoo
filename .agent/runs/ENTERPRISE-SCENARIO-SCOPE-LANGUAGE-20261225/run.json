@@ -11,6 +11,7 @@
     "addons/smart_core/handlers/ui_contract_v2.py",
     "frontend/apps/web/src/layouts/AppShell.vue",
     "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
     "frontend/apps/web/src/components/product-shell/EnterpriseSidebarCatalog.vue",
     "frontend/apps/web/src/app/enterpriseScenarioNavigation.ts",
     "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
@@ -30,7 +31,7 @@
   ],
   "environment": {
     "kind": "offline",
-    "authority": "existing governed local test and generation entrypoints; no persistent database or service writes"
+    "authority": "existing governed local test, generation and disposable local.clean browser entrypoints; no persistent practice-tenant, customer or production database writes"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -84,6 +85,7 @@
       "target": "verify.frontend.workspace_scenario_lifecycle.unit",
       "inputs": [
         "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
         "frontend/apps/web/scripts/enterprise_readiness_component_test.mjs",
         "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts"
       ]
@@ -107,11 +109,13 @@
       ]
     }
   },
-  "blockers": [],
-  "next_exact_step": "Push the exact rebased product candidate and open the independent PR for review without merge or deployment.",
+  "blockers": [
+    "Exact-head required PR CI and independent re-review are required after publication."
+  ],
+  "next_exact_step": "Commit and push the exact candidate through the governed PR entry, then obtain fresh exact-head CI and independent re-review without merge or deployment.",
   "id": "ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225",
   "branch": "fix/enterprise-scenario-scope-language-20261225",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/ENTERPRISE-SCENARIO-SCOPE-LANGUAGE-20261225.yaml",
   "record": "docs/ops/iterations/enterprise_scenario_scope_language_20261225.md"
 }

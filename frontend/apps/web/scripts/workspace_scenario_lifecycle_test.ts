@@ -1564,6 +1564,51 @@ session.recordContext = {
 } as NonNullable<typeof session.recordContext>;
 console.log('[business_scenario_mutation_receipt_isolation_test] PASS cases=4');
 
+const retainedBootstrap = session.loadAppInit;
+session.initStatus = 'ready';
+session.recordContext = { ...session.recordContext, company_id: 1 } as NonNullable<typeof session.recordContext>;
+const retainedScope = effectScope();
+const retained = retainedScope.run(() => useScenarioActivation())!;
+await flush();
+pending.at(-1)!.settle(catalogResponse());
+await flush();
+let releaseRetainedBootstrap!: () => void;
+session.loadAppInit = async () => {
+  session.initStatus = 'loading';
+  await nextTick();
+  await new Promise<void>(resolve => { releaseRetainedBootstrap = resolve; });
+  session.initStatus = 'ready';
+};
+const retainedAction = retained.rows.value[0].actions[0];
+const retainedMutation = await nextRequest(() => retained.execute(
+  retained.rows.value[0],
+  retainedAction,
+));
+retainedMutation.request.settle(validReadback(retainedAction.enabled));
+await flush();
+assert.equal(session.initStatus, 'loading');
+assert.equal(retained.readback.value?.readback.enabled, retainedAction.enabled);
+retainedScope.stop();
+const retainedRemountScope = effectScope();
+const retainedRemount = retainedRemountScope.run(() => useScenarioActivation())!;
+assert.equal(
+  retainedRemount.readback.value?.readback.enabled,
+  retainedAction.enabled,
+  'same-account company receipt survives the authoritative shell refresh',
+);
+session.initStatus = 'ready';
+await nextTick();
+await flush();
+assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
+pending.at(-1)!.settle(catalogResponse());
+await flush();
+assert.equal(retainedRemount.readback.value?.readback.enabled, retainedAction.enabled);
+releaseRetainedBootstrap();
+await retainedMutation.result;
+retainedRemountScope.stop();
+session.loadAppInit = retainedBootstrap;
+session.initStatus = 'ready';
+
 // Enterprise setup entries preserve the originating company/page and return path.
 const { withEnterpriseSetupReturnTarget } = await import('../src/app/enterpriseSetupNavigation.ts');
 const setupSourceQuery = { scene_key: 'enterprise.setup', ctx: 'company-1' };

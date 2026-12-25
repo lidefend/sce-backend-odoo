@@ -723,3 +723,206 @@ assert.equal(
 );
 scopeApp.unmount();
 console.log('[enterprise_business_scope_component_test] PASS center, scenario and menu switches render directly in the published tree');
+
+session.loadAppInit = async () => {};
+
+const normalBefore = scenarioCatalog(1, true);
+const normalAfter = scenarioCatalog(1, true);
+const normalStopped = normalAfter.business_scenarios.find(row => row.scene_key === 'project.stopped');
+normalStopped.configured_enabled = true;
+normalStopped.effective_enabled = true;
+normalStopped.status_label = '本企业已启用';
+normalStopped.actions = [{ key: 'disable', label: '停用', enabled: false }];
+const normalPlacement = normalStopped.placements[0];
+normalPlacement.effective_enabled = true;
+normalPlacement.effective_menu_count = 1;
+normalPlacement.status_label = '本企业已启用';
+normalPlacement.menus[0].configured_enabled = true;
+normalPlacement.menus[0].effective_enabled = true;
+normalPlacement.menus[0].status_label = '本企业已启用';
+normalPlacement.menus[0].actions = [{ key: 'disable', label: '停用菜单', enabled: false }];
+normalAfter.business_centers[0].enabled_scene_count = 1;
+normalAfter.business_centers[0].status = 'partial';
+normalAfter.business_centers[0].status_label = '部分场景已启用';
+normalAfter.catalog_cardinality.configured_business_scenario_count = 2;
+normalAfter.catalog_cardinality.effective_business_scenario_count = 1;
+
+const allMenusBefore = scenarioCatalog(1, true);
+const allMenusAfter = scenarioCatalog(1, true);
+const allMenusStopped = allMenusAfter.business_scenarios.find(row => row.scene_key === 'project.stopped');
+allMenusStopped.configured_enabled = true;
+allMenusStopped.status_label = '已配置启用，全部菜单已停用';
+allMenusStopped.actions = [{ key: 'disable', label: '停用', enabled: false }];
+allMenusStopped.placements[0].status_label = '本中心菜单均已停用';
+allMenusAfter.catalog_cardinality.configured_business_scenario_count = 2;
+
+const disabledCenterBefore = scenarioCatalog(1, true);
+disabledCenterBefore.business_scenarios[0].placements[1].menus[0].label = '财务办理单据';
+const disabledCenterAfter = scenarioCatalog(1, true);
+disabledCenterAfter.business_scenarios[0].placements[1].menus[0].label = '财务办理单据';
+const disabledCenterMenu = disabledCenterAfter.business_scenarios[0].placements[1].menus[0];
+disabledCenterMenu.configured_enabled = true;
+disabledCenterMenu.status_label = '所属业务中心已停用';
+disabledCenterMenu.actions = [{ key: 'disable', label: '停用菜单', enabled: false }];
+
+const receiptCases = [
+  {
+    initial: normalBefore,
+    updated: normalAfter,
+    sceneKey: 'project.stopped',
+    ariaLabel: '切换业务场景：已停用场景样例',
+    targetState: true,
+    effectiveEnabled: true,
+    expectedState: 'success',
+    expectedLabel: '已回读：本企业已启用该业务场景 · 公司 1 · ir.config_parameter · 本次操作不改变用户授权',
+  },
+  {
+    initial: allMenusBefore,
+    updated: allMenusAfter,
+    sceneKey: 'project.stopped',
+    ariaLabel: '切换业务场景：已停用场景样例',
+    targetState: true,
+    effectiveEnabled: false,
+    expectedState: 'info',
+    expectedLabel: '已保存启用，但尚未生效：已配置启用，全部菜单已停用 · 公司 1 · ir.config_parameter · 本次操作不改变用户授权',
+  },
+  {
+    initial: disabledCenterBefore,
+    updated: disabledCenterAfter,
+    sceneKey: 'project.initiation',
+    menuXmlid: 'test.finance.operation',
+    ariaLabel: '切换业务菜单：财务办理单据',
+    targetState: true,
+    effectiveEnabled: false,
+    expectedState: 'info',
+    expectedLabel: '已保存启用，但尚未生效：所属业务中心已停用 · 公司 1 · ir.config_parameter · 本次操作不改变用户授权',
+  },
+];
+
+for (const receiptCase of receiptCases) {
+  const rootNode = hostNode('root');
+  const beforeMount = pending.length;
+  const app = renderer.createApp(defineComponent({
+    render: () => h(ScenarioActivationPanel),
+  }));
+  app.mount(rootNode);
+  await waitFor(
+    () => pending.length === beforeMount + 1,
+    `scenario receipt catalog for ${receiptCase.ariaLabel}`,
+  );
+  assert.equal(pending.at(-1).body.intent, 'scenario.activation.catalog.get');
+  pending.at(-1).resolve(receiptCase.initial);
+  await waitFor(() => textOf(rootNode).includes('项目中心'), 'scenario receipt panel');
+
+  const control = all(rootNode).find(node => (
+    node.type === 'test-switch' && node.props?.['aria-label'] === receiptCase.ariaLabel
+  ));
+  assert.ok(control, receiptCase.ariaLabel);
+  const beforeMutation = pending.length;
+  control.props.onClick();
+  await waitFor(
+    () => pending.length === beforeMutation + 1
+      && pending.at(-1).body.intent === 'scenario.activation.set',
+    `mutation for ${receiptCase.ariaLabel}`,
+  );
+  const mutation = pending.at(-1);
+  const beforeRefresh = pending.length;
+  const enablementScope = receiptCase.menuXmlid ? 'business.menu.v1' : 'business.v1';
+  const storedKey = receiptCase.menuXmlid
+    ? `${enablementScope}:${receiptCase.sceneKey}:${receiptCase.menuXmlid}`
+    : `business.v1:${receiptCase.sceneKey}`;
+  mutation.resolve({
+    ...(receiptCase.menuXmlid ? { menu_xmlid: receiptCase.menuXmlid } : {}),
+    scene_key: receiptCase.sceneKey,
+    stored_scene_key: storedKey,
+    enablement_scope: enablementScope,
+    enabled: receiptCase.targetState,
+    target_scope: {
+      kind: 'enterprise_scenario_enablement',
+      company_id: 1,
+      company_name: '示例企业',
+      is_global_product_release: false,
+      source: 'res.company + ir.config_parameter',
+      target_role_scope: {
+        mode: 'not_role_scoped',
+        target_role_key: '',
+        reason_code: 'SCENARIO_ENABLEMENT_COMPANY_SCOPED',
+        meaning: 'company scoped',
+      },
+    },
+    catalog_readback: {
+      company_id: 1,
+      scene_key: receiptCase.sceneKey,
+      ...(receiptCase.menuXmlid ? { menu_xmlid: receiptCase.menuXmlid } : {}),
+      configured_enabled: receiptCase.targetState,
+      effective_enabled: receiptCase.effectiveEnabled,
+      effective_business_scene_count: receiptCase.effectiveEnabled ? 1 : 0,
+    },
+    readback: {
+      ...(receiptCase.menuXmlid ? { menu_xmlid: receiptCase.menuXmlid } : {}),
+      enabled: receiptCase.targetState,
+      company_id: 1,
+      requested_scene_key: receiptCase.sceneKey,
+      stored_scene_key: storedKey,
+      enablement_scope: enablementScope,
+      target_state: receiptCase.targetState,
+      source: 'ir.config_parameter',
+      storage_key: `sc.scene.tenant.enablement.1.${storedKey}`,
+      write_committed: true,
+      access_granted: false,
+    },
+  });
+  await waitFor(
+    () => pending.length === beforeRefresh + 1
+      && pending.at(-1).body.intent === 'scenario.activation.catalog.get',
+    `refresh for ${receiptCase.ariaLabel}`,
+  );
+  pending.at(-1).resolve(receiptCase.updated);
+  await waitFor(
+    () => textOf(rootNode).includes(receiptCase.expectedLabel),
+    receiptCase.expectedLabel,
+  );
+  const receipt = all(rootNode).find(node => (
+    node.type === 'test-state' && textOf(node).includes(receiptCase.expectedLabel)
+  ));
+  assert.equal(receipt?.props?.state, receiptCase.expectedState);
+  assert.doesNotMatch(textOf(rootNode), /未授予用户访问权限/);
+  app.unmount();
+}
+
+const duplicateStatusCatalog = scenarioCatalog(1, true);
+const duplicateScene = duplicateStatusCatalog.business_scenarios[0];
+duplicateScene.effective_enabled = true;
+duplicateScene.status_label = '本企业已启用';
+duplicateScene.placements.forEach(placement => {
+  placement.effective_enabled = true;
+  placement.effective_menu_count = 1;
+  placement.status_label = '本企业已启用';
+  placement.menus[0].configured_enabled = true;
+  placement.menus[0].effective_enabled = true;
+  placement.menus[0].status_label = '本企业已启用';
+  placement.menus[0].actions = [{ key: 'disable', label: '停用菜单', enabled: false }];
+});
+duplicateStatusCatalog.business_centers[0].enabled_scene_count = 1;
+duplicateStatusCatalog.business_centers[1].configured_enabled = true;
+duplicateStatusCatalog.business_centers[1].enabled_scene_count = 1;
+duplicateStatusCatalog.business_centers[1].status = 'enabled';
+duplicateStatusCatalog.business_centers[1].status_label = '本企业已启用';
+duplicateStatusCatalog.catalog_cardinality.effective_business_scenario_count = 1;
+
+const duplicateRoot = hostNode('root');
+const beforeDuplicateMount = pending.length;
+const duplicateApp = renderer.createApp(defineComponent({
+  render: () => h(ScenarioActivationPanel),
+}));
+duplicateApp.mount(duplicateRoot);
+await waitFor(
+  () => pending.length === beforeDuplicateMount + 1,
+  'duplicate-status catalog',
+);
+pending.at(-1).resolve(duplicateStatusCatalog);
+await waitFor(() => textOf(duplicateRoot).includes('项目立项'), 'populated duplicate-status catalog');
+assert.doesNotMatch(textOf(duplicateRoot), /项目立项本企业已启用本企业已启用/);
+duplicateApp.unmount();
+
+console.log('[enterprise_business_scope_receipt_test] PASS effective state, reasons, authorization wording and deduplicated status');

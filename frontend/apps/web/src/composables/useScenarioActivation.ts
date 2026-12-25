@@ -184,6 +184,16 @@ export type ScenarioCenterReadback = {
     access_granted: boolean;
   };
 };
+let retainedScenarioReadback: {
+  token: string | null;
+  companyId: number;
+  value: ScenarioReadback;
+} | null = null;
+let retainedCenterReadback: {
+  token: string | null;
+  companyId: number;
+  value: ScenarioCenterReadback;
+} | null = null;
 type Catalog = {
   contract_version: string;
   published_page_count: number;
@@ -545,6 +555,23 @@ export function requireScenarioReadback(
 
 export function useScenarioActivation(enabled: () => boolean = () => true) {
   const session = useSessionStore();
+  const retainedCompanyId = Number(
+    session.recordContext?.company_id
+      ?? session.recordContext?.selected?.company_id
+      ?? 0,
+  );
+  const initialReadback = retainedScenarioReadback
+    && retainedScenarioReadback.token === session.token
+    && (!retainedCompanyId || retainedScenarioReadback.companyId === retainedCompanyId)
+    ? retainedScenarioReadback.value
+    : null;
+  const initialCenterReadback = retainedCenterReadback
+    && retainedCenterReadback.token === session.token
+    && (!retainedCompanyId || retainedCenterReadback.companyId === retainedCompanyId)
+    ? retainedCenterReadback.value
+    : null;
+  retainedScenarioReadback = null;
+  retainedCenterReadback = null;
   const rows = ref<BusinessScenario[]>([]);
   const businessCenters = ref<ScenarioBusinessCenter[]>([]);
   const centerActivation = ref<ScenarioCenterActivation | null>(null);
@@ -555,8 +582,8 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
   const catalogBlockers = ref<string[]>([]);
   const actor = ref<ScenarioActor | null>(null);
   const targetScope = ref<ScenarioTargetScope | null>(null);
-  const readback = ref<ScenarioReadback | null>(null);
-  const centerReadback = ref<ScenarioCenterReadback | null>(null);
+  const readback = ref<ScenarioReadback | null>(initialReadback);
+  const centerReadback = ref<ScenarioCenterReadback | null>(initialCenterReadback);
   const state = ref<'loading' | 'ready' | 'error'>('loading');
   const errorMessage = ref('');
   const busy = ref(false);
@@ -897,7 +924,27 @@ export function useScenarioActivation(enabled: () => boolean = () => true) {
     if (session.initStatus === 'ready') refreshRequired = false;
     void load();
   }, { immediate: true });
-  onScopeDispose(() => { disposed = true; sequence += 1; mutation += 1; });
+  onScopeDispose(() => {
+    if (refreshRequired && session.initStatus === 'loading') {
+      if (readback.value) {
+        retainedScenarioReadback = {
+          token: session.token,
+          companyId: readback.value.readback.company_id,
+          value: readback.value,
+        };
+      }
+      if (centerReadback.value) {
+        retainedCenterReadback = {
+          token: session.token,
+          companyId: centerReadback.value.company_id,
+          value: centerReadback.value,
+        };
+      }
+    }
+    disposed = true;
+    sequence += 1;
+    mutation += 1;
+  });
   return {
     rows, businessCenters, centerActivation, selectedCenterKeys, catalogCardinality,
     catalogPresentation, catalogStatus, catalogBlockers, actor, targetScope,
