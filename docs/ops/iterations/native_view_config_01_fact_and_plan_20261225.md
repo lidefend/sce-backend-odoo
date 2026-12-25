@@ -55,9 +55,13 @@ gaps.
 - A worksheet domain tab is a complete replacement scope; callers cannot assume the original
   Action Domain is automatically combined with it.
 - Worksheet inline editing is limited to the BOQ line model in the reviewed implementation.
-- The governed menu policy declares 144 formal entries, while the corresponding acceptance CSV
-  has 143 data rows. This discrepancy must be resolved before the future opportunity inventory
-  can claim full 144-entry coverage.
+- The 144-entry universe is closed: 143 Action entries in the acceptance CSV plus one independent
+  Scene role-home entry. Missing, duplicate and extra entries are all zero. The earlier
+  "missing 144th row" judgment is withdrawn.
+- Count closure does not prove field parity. Policy-to-acceptance differences are one Action
+  identity, three menu names, five centers and zero models.
+- Page optimization must demonstrate user-handling benefit. Retaining the current native
+  configuration is a valid review conclusion when no benefit is proven.
 
 These are source-level judgments at the exact review baseline. This planning batch performs no
 installed-runtime or browser verification and makes no claim about an individual product entry.
@@ -66,28 +70,57 @@ installed-runtime or browser verification and makes no claim about an individual
 
 | Batch | Outcome |
 | --- | --- |
-| `NVC-00` | Establish the factual boundary and long-term route |
-| `NVC-01` | Produce the native-configuration adoption matrix and stable gap reasons |
-| `NVC-02` | Produce the configuration opportunity inventory for the governed 144 formal entries |
-| `NVC-03` | Converge evidence-backed contract/consumption gaps and route them to their owners |
-| `NVC-04` | Run a small configuration-first pilot set using only ready capabilities |
-| `NVC-05` | Scale by page archetype and review results without adding parallel mechanisms |
+| `NVC-00` | Freeze direction, correct entry facts and keep the R1 boundary |
+| `NVC-01` | Trace declaration, contract, presentation, execution and evidence for each capability |
+| `NVC-02` | Produce the 144-entry opportunity inventory with explicit user-handling value and retain-status-quo conditions |
+| `NVC-03` | Produce the proven-gap ledger with first-loss location, owner, attempted configuration and retest conditions |
+| `NVC-04` | Prove three to five pilots improve user handling while preserving business results and permissions |
+| `NVC-05` | Replicate by page type with precise difference validation |
+
+## R1 independent review correction
+
+The existing offline universe guard produces:
+
+```text
+scenario_pages=144
+matrix_action_rows=143
+scene_rows=1
+missing=0
+extra=0
+```
+
+Comparing governed policy `menu_groups` with the acceptance CSV gives:
+
+| Difference | Count | Subjects requiring authoritative follow-up |
+| --- | ---: | --- |
+| Action identity | 1 | `menu_sc_product_scenario_business_config` |
+| Menu name | 3 | project dashboard, system users, enterprise settings |
+| Center | 5 | supplier record, supplier blacklist, material inbound, material outbound, material return |
+| Model | 0 | — |
+
+The first research set is daily contracts, income/expense contracts, project ledger, tax reports
+and cost subjects after PR #1369. For daily contracts, the existing
+`search_default_group_project` declaration must first be proven through the effective contract
+and collection consumer before a worksheet switch is justified.
 
 ## Validation
 
 Validation is recorded through the current run:
 
 - `make verify.docs.links`: passed, `6` tests, log
-  `.runtime/native-view-config-documentation-links.log`.
+  `.runtime/native-view-config-r1-documentation-links.log`.
 - `make verify.agent.ledger.unit`: passed, `18` tests, log
-  `.runtime/native-view-config-agent-ledger.log`.
+  `.runtime/native-view-config-r1-agent-ledger.log`.
+- `make verify.frontend.business_entry.matrix.universe`: passed, `6` tests; counts are
+  `scenario_pages=144`, `matrix_action_rows=143`, `scene_rows=1`, with no missing, duplicate or
+  extra entries; log `.runtime/native-view-config-r1-entry-universe.log`.
 - `make ci.local.iteration`: after the missing frontend cache was restored, the unified
   selector expanded an `.agent`-only candidate into 19 frontend/backend/governance targets and
   entered an ORM contract producer check. This was outside the explicit factual-planning scope,
   so the owner stopped the process before completion. The interrupted invocation is not used
-  as product evidence; the two registered affected checks above passed directly.
-- remote: exact-head required PR checks remain required against the current target base and
-  are not claimed before publication.
+  as product evidence; the registered affected checks above passed directly.
+- Previous candidate `728ecf21118c0aafe5b39d6c8cfebec54e09adcb` had all four required PR checks
+  passing. The R1 candidate must rerun those checks on its own exact HEAD before final review.
 - runtime/database/browser: excluded because this candidate changes only documentation and
   planning metadata.
 

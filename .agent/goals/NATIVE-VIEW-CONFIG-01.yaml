@@ -35,42 +35,48 @@ goal:
     status: active
     result:
       - factual judgments and known limits bound to 2b8a3381f
+      - 143 Action entries plus one independent Scene role-home entry close the governed 144-entry universe
+      - policy-to-acceptance field differences are registered without inventing a 144th Action row
       - native versus platform-interpreted configuration classification
       - complementary boundary with NATIVE-VIEW-CONTRACT-CAPABILITY-CLOSURE
+      - page optimization must prove user-handling benefit; retaining current state is a valid verdict
       - long-term batches NVC-01 through NVC-05
       - no runtime, contract, component, XML, database or browser change
   next_audit:
     id: NATIVE-VIEW-CONFIG-01A
     status: planned
     required_outputs:
-      - native configuration adoption matrix
+      - native configuration adoption matrix tracing declaration, contract, presentation, execution and evidence
       - configuration opportunity inventory reconciled to 144 governed formal entries
-      - evidence-backed gap register routed to its existing owning program
+      - proven gap ledger with first-loss location, owning layer, attempted native configuration and retest condition
   batches:
     - id: NVC-00
       title: factual_judgment_and_long_term_direction
       status: active
     - id: NVC-01
-      title: native_configuration_adoption_matrix
+      title: native_configuration_declaration_to_execution_matrix
       status: planned
     - id: NVC-02
-      title: formal_entry_configuration_opportunity_inventory
+      title: formal_entry_opportunity_with_user_handling_benefit
       status: planned
     - id: NVC-03
-      title: real_contract_and_consumption_gap_convergence
+      title: proven_capability_gap_ledger
       status: planned
     - id: NVC-04
-      title: configuration_first_representative_pilots
+      title: representative_configuration_pilots_with_user_benefit
       status: planned
     - id: NVC-05
-      title: archetype_rollout_and_long_term_review
+      title: page_type_incremental_replication
       status: planned
   acceptance:
     - source facts, product adoption judgments and runtime proof remain distinct
-    - each formal entry is evaluated from the governed 144-entry authority
+    - the 144-entry universe is reconciled as 143 Action entries plus one independent Scene role home
+    - policy and acceptance field differences remain explicit until their authoritative owner is verified
     - configuration is classified as native or platform-interpreted
     - page optimization first exhausts native View, Action, Domain, Context and Search View
     - existing hierarchy, worksheet and analysis configuration is reused before new mechanisms
+    - every page opportunity states user-handling benefit and allows the current state to remain
+    - capability gaps identify declaration, contract, presentation, execution and first-loss evidence
     - configuration never widens ACL, record rules, field permission or business eligibility
     - page adoption proves effective Odoo facts through contract generation, consumption and affected behavior
     - known worksheet identity and complete-domain alternatives are admission conditions

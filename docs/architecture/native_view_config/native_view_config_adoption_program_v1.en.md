@@ -156,16 +156,35 @@ field default must not be marked “configuration ready” before `NVC-01` close
 | View attributes do not prove end-to-end support | Tree/Form parsers recognize several attributes while individual renderers may consume subsets | Record column sums, decoration, conditional column visibility, inline edit, multi-edit, widgets and complex views by capability atom |
 | Context does not create logic | An uninterpreted key has no persistence or server execution meaning | Do not use Context to wish for approval, generation, state transition or calculation |
 
-### 4.6 The Formal Entry Inventory Has One Count Discrepancy to Resolve
+### 4.6 Formal Entry Count Is Closed; Policy and Acceptance Fields Still Need Reconciliation
 
-The governed formal menu policy declares `144` formal entries for the standard product; see
-`scripts/verify/baselines/formal_business_product_menu_policy_v1.json:29-35`.
-At the same baseline, `docs/product/frontend_business_entry_acceptance_v1.csv` contains only
-`143` data rows.
+At baseline, `make verify.frontend.business_entry.matrix.universe` reports:
 
-The later 144-entry review must enumerate and reconcile against the governed menu policy. It
-cannot treat the current CSV as a complete 144-row list. This is a P4 inventory consistency
-issue and does not change runtime product facts.
+| Entry type | Count | Source |
+| --- | ---: | --- |
+| Action-backed entries | 143 | `docs/product/frontend_business_entry_acceptance_v1.csv` |
+| Independent scene entry, role home | 1 | `config/frontend/role_surface_exposure_declarations_v1.json` |
+| Formal entry total | **144** | Matches `formal_business_product_menu_policy_v1.json` |
+| Missing, duplicate or extra entries | 0 | `verify.frontend.business_entry.matrix.universe` |
+
+The earlier judgment that the policy had 144 entries while the acceptance table was missing a
+144th row is therefore incorrect and withdrawn. The CSV intentionally contains only the 143
+Action entries. Role home is carried by an independent Scene entry and belongs to the same
+144-unit universe. No artificial 144th Action row is needed.
+
+A closed count does not prove entry facts agree. Comparing governed policy `menu_groups` with
+the acceptance CSV still finds:
+
+| Policy-to-acceptance difference | Count | Current subjects |
+| --- | ---: | --- |
+| Different Action identity | 1 | `menu_sc_product_scenario_business_config`: policy declares `action_sc_product_scenario_business_scope`, while the acceptance table records `action_sc_product_scenario` |
+| Different menu name | 3 | project dashboard/project kanban, system users/personnel records, enterprise settings/enterprise initialization |
+| Different center | 5 | supplier record, supplier blacklist, material inbound, material outbound, material return: policy assigns supply-chain/resources center while acceptance records project center |
+| Different model | 0 | None |
+
+Each difference must be checked against the formal menu policy, acceptance table and effective
+runtime fact. Equal totals of 144 do not prove the same page delegates, handling actions,
+permission scope or display labels.
 
 ## 5. Configuration-First Adoption Rules
 
@@ -196,16 +215,23 @@ Configuration may narrow visible capability and reuse existing authorization; it
 ACL, record rules, field permission or business eligibility. Equal names, labels or field copy
 never establish stable business identity.
 
+Page optimization also needs an explicit user-handling benefit, such as fewer entry choices,
+less repeated filtering, a clearer current-work scope or a shorter common handling path. If
+current native configuration is already correct, a changed view increases comprehension or
+operating cost, or user-task benefit cannot be demonstrated, **retaining the current state is a
+valid review conclusion**. Configuration opportunity cannot be counted merely by replacing one
+view with another.
+
 ## 6. Long-Term Batch Route
 
 | Batch | Single objective | Exit condition |
 | --- | --- | --- |
-| `NVC-00` | Freeze factual judgments, limits and the long-term route | This bilingual program, long-term goal and concrete future batches exist; no runtime changes |
-| `NVC-01` | Establish the native-configuration adoption matrix | Every Action, View, Domain, Context, Search, Field and Button item has native fact, configuration class, real consumer, terminal state, prerequisite and evidence; new gaps go to the existing closure program |
-| `NVC-02` | Establish the configuration opportunity inventory for 144 formal entries | Enumerate from the governed menu policy and reconcile the current 143-row acceptance table; each entry records candidate views, configuration, dependencies, risks, data volume and non-configurable items; opening a page is not an opportunity verdict |
-| `NVC-03` | Converge real contract and consumption gaps | Register only items with existing native facts, explicit business demand and reproducible execution difference; assign them to P0, P1 or P4 and state attempted native configuration |
-| `NVC-04` | Complete a small configuration-first pilot set | Select three to five formal entries of distinct page types that do not depend on known blocked capabilities; change only owning fact configuration and verify effective facts, final contract, affected behavior and unchanged permissions |
-| `NVC-05` | Replicate by page archetype and review continuously | Reach adoption conclusions for hierarchy master data, handling worksheets, ordinary lists/boards and analysis reports; route blocked archetypes to capability closure instead of leaving them indefinitely unclassified |
+| `NVC-00` | Freeze overall direction, limits and entry facts | Correct the count judgment, record field differences inside the 144-entry universe and preserve the read-only audit boundary; no runtime change |
+| `NVC-01` | Establish the native-configuration capability matrix | Trace every capability through declaration, contract, presentation, execution and evidence; record first-loss location, prerequisites and terminal state without creating a parallel mechanism here |
+| `NVC-02` | Establish the configuration opportunity inventory for 144 formal entries | State user-handling benefit, optimization value, candidate configuration route, dependencies, risks and retain-status-quo conditions for every entry; replacing a view is not sufficient |
+| `NVC-03` | Establish the proven capability-gap ledger | Register only existing native facts, explicit business demand and reproducible consumption differences; state first-loss location, owner, attempted native configuration and retest conditions |
+| `NVC-04` | Complete three to five representative configuration pilots | Demonstrate improved user handling while business results, write/readback and permission scope stay unchanged; retaining current state must remain an acceptable verdict |
+| `NVC-05` | Replicate in batches by page type | Reuse proven common configuration within an accepted page type and verify only candidate differences; do not force adoption for underperforming or low-benefit types |
 
 `NVC-01` through `NVC-03` are the three required deliverables of the next read-only audit.
 `NVC-04` begins only after those three yield an actionable conclusion. This PR does not claim
@@ -213,16 +239,16 @@ that any business entry has passed installed-runtime or browser verification.
 
 ## 7. Priority Evaluation Areas
 
-The following table orders future evidence; it is not an implementation promise:
+The first studies follow the order below; the table orders future evidence and is not an
+implementation promise:
 
 | Area | Existing path to evaluate first | Required questions |
 | --- | --- | --- |
-| Cost/accounting subject master data | Hierarchy browser or planner | Actual parent relation, code/label, sibling uniqueness, and whether existing create/edit actions are carried |
-| Project ledger | Native Tree/Form/Kanban and Search View | Whether default grouping, empty state, card primary fields and handling actions come from effective views |
-| Contract, settlement, payment, invoice and purchase | Existing worksheet or navigation grouping | Whether relation grouping relies on display names, whether tab domains are complete, whether data volume fits worksheet loading, and whether inline editing is being overpromised |
-| Fund and operating reports | Registered Pivot/Graph and analysis execution | Whether current dimensions, measures, default layout, filters and drilldown come from existing native analysis facts |
-| Material and similar catalogues | Hierarchy browser plus collection detail | Whether relation direction, scope, volume and common maintenance actions agree |
-| Calendar, Gantt and special widgets | Native View plus existing renderer status | When no renderer is ready, classify this as a capability-closure item, not a configuration-only optimization |
+| Daily contracts | Native Search, default project grouping, Tree/Form and worksheet | The Action already declares `search_default_group_project` at `general_contract_views.xml:223`; first prove whether that default reaches the effective contract and current collection consumer before proposing a worksheet |
+| Income and expense contracts | Existing hierarchical worksheet | Establish reuse limits around equal relation names, complete tab scopes, data volume, detail tabs and handling actions |
+| Project ledger | Tree, Kanban and Search composition with default entry | Whether the default entry, card primary fields, grouped search, empty state and handling actions all come from effective Views |
+| Tax reports | Pivot, Graph, filters and drilldown | Whether native default dimensions/measures, filters, view switching, drilldown scope and amount semantics come from the current analysis chain |
+| Cost subjects | Hierarchy browser or planner | Evaluate after PR #1369 merges as a reuse sample; verify the parent relation, code, permission and create/edit actions first |
 
 ## 8. Future Verification
 
@@ -247,13 +273,16 @@ The long-term program is complete when:
 
 - every one of the 144 formal entries has a configuration-adoption conclusion from one
   authoritative source;
+- the 143 Action entries and one independent Scene entry are always reconciled in the same
+  144-unit universe, with an explicit disposition for field differences;
 - every enabled native or existing-extension configuration traces to a real consumer and
   affected-page evidence;
 - issues solvable through configuration no longer create dedicated pages, synonymous
   configuration or frontend special cases;
 - every genuine gap that configuration cannot solve enters an owning existing program without
   silent degradation;
-- configuration optimization preserves business outcomes, authorization scope and readback.
+- configuration optimization proves user-handling benefit and preserves business outcomes,
+  authorization scope and readback; retaining current state is allowed when benefit is absent.
 
 This planning PR contains only documentation and `.agent` program records. Rollback removes
 this goal, run, active-run binding and bilingual program documents. No database, runtime

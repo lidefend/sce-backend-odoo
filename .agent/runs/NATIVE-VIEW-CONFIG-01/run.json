@@ -22,7 +22,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "documentation-only candidate: validate the changed bilingual links and the existing goal/run ledger without runtime validation."
+      "reason": "documentation-only R1 candidate: validate bilingual links, the existing goal/run ledger and the 144-entry acceptance universe without runtime validation."
     },
     "remote_integration": {
       "status": "required",
@@ -54,6 +54,20 @@
         "make/dev_test.mk"
       ]
     },
+    "entry_universe_reconciliation": {
+      "target": "verify.frontend.business_entry.matrix.universe",
+      "kind": "offline",
+      "inputs": [
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/business_entry_matrix_universe_guard.py",
+        "scripts/verify/test_business_entry_matrix_universe_guard.py",
+        "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+        "make/frontend.mk"
+      ]
+    },
     "agent_ledger_consistency": {
       "target": "verify.agent.ledger.unit",
       "kind": "offline",
@@ -69,5 +83,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the clean exact planning candidate and open its pull request; bind the required exact-head remote checks without changing runtime or database state."
+  "next_exact_step": "Publish the clean R1 planning candidate to PR #1370 and require all four exact-head remote checks to rerun; do not enter ORM, module upgrade or browser validation for this documentation-only revision."
 }
