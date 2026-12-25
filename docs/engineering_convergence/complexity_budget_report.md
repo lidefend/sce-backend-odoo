@@ -217,10 +217,10 @@ Generated from repository source files. This report is informational during the 
 | 998 | Python source | `addons/smart_core/tests/test_platform_database_governance_orm.py` |
 | 996 | Python source | `scripts/contract/snapshot_export.py` |
 | 996 | Python source | `scripts/ops/daily_runtime_legacy_stack_retire.py` |
-| 996 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 995 | Python source | `scripts/ops/test_daily_runtime_duty_identity.py` |
 | 992 | Python source | `addons/smart_construction_core/tests/test_boq_dangerous_import_handler.py` |
 | 991 | Python source | `addons/smart_construction_core/models/core/labor_management.py` |
+| 988 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 983 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 982 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |

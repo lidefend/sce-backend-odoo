@@ -61,3 +61,13 @@ external commands. No real tenant account is used.
   single-parameter arrows without parentheses are blocked.
 - Non-runtime paths are filtered before reading, so binary acceptance evidence
   under `docs/` is allowed without UTF-8 decoding.
+
+## Main deployment duty completeness
+
+- The main/candidate release plan now derives source-revision readback steps
+  from every duty declared by the generated runtime entry, not from a
+  `demo + platform_control` literal.
+- `demo`, `platform_control`, and every declared customer tenant therefore
+  execute their applicable refresh, upgrade, source revision, and build
+  verification steps. Product-face convergence remains limited to product
+  duties because platform control carries no published edition.

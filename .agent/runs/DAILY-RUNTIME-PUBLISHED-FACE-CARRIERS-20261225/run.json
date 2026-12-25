@@ -133,6 +133,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the R2-02/R2-03 governance correction separately, push the new exact head, and request independent final review without merge or deployment.",
+  "next_exact_step": "Commit the all-declared-duty main deployment plan, record focused verification, push the exact head, and request independent final review without merge.",
   "status": "verification_pending"
 }

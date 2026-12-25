@@ -271,8 +271,30 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             steps[4].variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
             "demo platform_control customer_tenant_alpha",
         )
+        aligned = [
+            step
+            for step in steps
+            if step.target == "daily.runtime.source_revision.align"
+        ]
         self.assertEqual(
-            steps[9].variables["DAILY_RUNTIME_ENTRY_DECLARATION"],
+            [step.variables["DAILY_RUNTIME_DUTY"] for step in aligned],
+            ["demo", "platform_control", "customer_tenant_alpha"],
+        )
+        self.assertEqual(
+            [step.key for step in aligned],
+            ["align-demo", "align-platform", "align-customer_tenant_alpha"],
+        )
+        self.assertEqual(
+            [step.variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"] for step in aligned],
+            [
+                "http://127.0.0.1:18081/t/demo",
+                "http://127.0.0.1:18082/platform-admin",
+                "http://127.0.0.1:18081/t/alpha",
+            ],
+        )
+        entry_verify = next(step for step in steps if step.key == "entry-verify")
+        self.assertEqual(
+            entry_verify.variables["DAILY_RUNTIME_ENTRY_DECLARATION"],
             str(entry),
         )
         published = [

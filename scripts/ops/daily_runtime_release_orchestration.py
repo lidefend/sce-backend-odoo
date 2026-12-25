@@ -343,14 +343,19 @@ def namespace_route_base_urls(
         if duty == "platform_control":
             urls[duty] = f"http://127.0.0.1:{platform_port}{platform_path}"
             continue
+        duty_rows = by_duty.get(duty, ())
         tenant = next(
             (
                 row
-                for row in by_duty.get(duty, ())
+                for row in duty_rows
                 if row.get("audience") == "tenant"
             ),
             None,
         )
+        if tenant is None and duty == "demo":
+            # The tracked, pre-projection entry predates the explicit audience
+            # field; its single demo namespace is still unambiguous.
+            tenant = next(iter(duty_rows), None)
         alias = str((tenant or {}).get("alias") or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9._-]+", alias):
             raise ReleaseError(f"generated entry has no valid tenant route for duty {duty}")
@@ -509,24 +514,13 @@ def plan_steps(
             duties=duties,
         )
     duty_selection = " ".join(duties)
-    public = entry["public_entry"]
-    duty_ports = load_duty_routing(repository, ("demo", "platform_control"))
-    demo_base = (
-        f"http://127.0.0.1:{duty_ports['demo']}"
-        f"{public['demo_path']}"
-    )
-    platform_base = (
-        f"http://127.0.0.1:{duty_ports['platform_control']}"
-        f"{public['platform_admin_path']}"
-    )
+    base_urls = namespace_route_base_urls(repository, entry, duties)
     report_root = repository / args.report_root / identity.mode / identity.expected_sha
     bundle_report = report_root / "bundle-sync.json"
     version_report = report_root / "product-version.json"
     build_report = report_root / "frontend-build.json"
     refresh_report = report_root / "duty-refresh.json"
     upgrade_report = report_root / "duty-upgrade.json"
-    demo_align_report = report_root / "source-revision-demo.json"
-    platform_align_report = report_root / "source-revision-platform.json"
     entry_report = report_root / "entry-verify.json"
     identity_report = report_root / "build-identity-verification.json"
     common = {"DAILY_RUNTIME_SSH_HOST": args.ssh_host}
@@ -630,38 +624,36 @@ def plan_steps(
                     "UPGRADE_DAILY_RUNTIME_DUTY_DECLARED_MODULES",
             },
         ),
-        Step(
-            key="align-demo",
-            target="daily.runtime.source_revision.align",
-            variables={
-                **common,
-                "DAILY_RUNTIME_SOURCE_REVISION_SHA": identity.expected_sha,
-                "DAILY_RUNTIME_DUTY": "demo",
-                "DAILY_RUNTIME_DEPLOY_ENV": DEPLOYMENT_ENVIRONMENT,
-                "DAILY_RUNTIME_SOURCE_REVISION_BASE_URL": demo_base,
-                "DAILY_RUNTIME_SOURCE_REVISION_REPORT": str(demo_align_report),
-            },
-            environment={
-                "CONFIRM_DAILY_RUNTIME_SOURCE_REVISION_ALIGN":
-                    "ALIGN_DAILY_RUNTIME_SOURCE_REVISION_WITH_DEPLOYED_HEAD",
-            },
-        ),
-        Step(
-            key="align-platform",
-            target="daily.runtime.source_revision.align",
-            variables={
-                **common,
-                "DAILY_RUNTIME_SOURCE_REVISION_SHA": identity.expected_sha,
-                "DAILY_RUNTIME_DUTY": "platform_control",
-                "DAILY_RUNTIME_DEPLOY_ENV": DEPLOYMENT_ENVIRONMENT,
-                "DAILY_RUNTIME_SOURCE_REVISION_BASE_URL": platform_base,
-                "DAILY_RUNTIME_SOURCE_REVISION_REPORT": str(platform_align_report),
-            },
-            environment={
-                "CONFIRM_DAILY_RUNTIME_SOURCE_REVISION_ALIGN":
-                    "ALIGN_DAILY_RUNTIME_SOURCE_REVISION_WITH_DEPLOYED_HEAD",
-            },
-        ),
+        *[
+            Step(
+                key=(
+                    "align-platform"
+                    if duty == "platform_control"
+                    else f"align-{duty}"
+                ),
+                target="daily.runtime.source_revision.align",
+                variables={
+                    **common,
+                    "DAILY_RUNTIME_SOURCE_REVISION_SHA": identity.expected_sha,
+                    "DAILY_RUNTIME_DUTY": duty,
+                    "DAILY_RUNTIME_DEPLOY_ENV": DEPLOYMENT_ENVIRONMENT,
+                    "DAILY_RUNTIME_SOURCE_REVISION_BASE_URL": base_urls[duty],
+                    "DAILY_RUNTIME_SOURCE_REVISION_REPORT": str(
+                        report_root
+                        / (
+                            "source-revision-platform.json"
+                            if duty == "platform_control"
+                            else f"source-revision-{duty}.json"
+                        )
+                    ),
+                },
+                environment={
+                    "CONFIRM_DAILY_RUNTIME_SOURCE_REVISION_ALIGN":
+                        "ALIGN_DAILY_RUNTIME_SOURCE_REVISION_WITH_DEPLOYED_HEAD",
+                },
+            )
+            for duty in duties
+        ],
         *[
             Step(
                 key=(
