@@ -194,7 +194,7 @@ BATCH_BINDINGS = {
                 "button": {"@click": "catalog.refresh"},
                 "state": {"v-else-if": "catalogUnavailable", "state": "error"},
             }},
-            "slot": {"attrs": {":menusearchnodes": "menuSearchNodes", ":hasnavigation": "nodes.length > 0"}},
+            "slot": {"attrs": {":menu-search-nodes": "menuSearchNodes", ":has-navigation": "nodes.length > 0"}},
         },
         "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue": {"section": {"attrs": {"data-semantic-component": "HierarchicalWorksheet", ":data-load-state": "backgroundLoading ? 'loading' : 'ready'", ":aria-busy": "loading || undefined"}}},
         "frontend/apps/web/src/components/action/HierarchyBrowser.vue": {"section": {"attrs": {"data-semantic-component": "HierarchyBrowser", ":aria-busy": "loading || undefined"}}},
