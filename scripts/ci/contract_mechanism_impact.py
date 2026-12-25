@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from collections import Counter
 import csv
 import io
 import fnmatch
@@ -19,6 +20,10 @@ import sys
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.test.product_fact_scope_transport import encode_scope
+
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
 NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
@@ -37,10 +42,17 @@ CONFIGURATION_PATH = re.compile(
     rf'addons/{CONFIG_MODULE}/(?:views|data|security)/.+\.(?:xml|json|csv)'
 )
 INITIALIZATION_PATHS = frozenset({
+    f'addons/{CONFIG_MODULE}/data/menu_config_runtime_params.xml',
     f'addons/{CONFIG_MODULE}/data/product_scenario_seed.xml',
     f'addons/{CONFIG_MODULE}/data/product_policy_menu_sync.xml',
 })
 INITIALIZATION_FUNCTIONS = {
+    'ir.config_parameter': {
+        'set_param': 2,
+    },
+    'ir.ui.menu': {
+        'write': ('search', 'literal'),
+    },
     'sc.product.scenario': {
         'initialize_navigation_entry_exemptions': 1,
         'import_scenario_product_surface': 1,
@@ -1068,29 +1080,160 @@ def initialization_function_declarations(path, text):
         model = node.get('model')
         name = node.get('name')
         allowed = INITIALIZATION_FUNCTIONS.get(model, {})
-        if name not in allowed or set(node.attrib) != {'model', 'name'}:
+        required_attributes = {'model', 'name'}
+        if (
+            name not in allowed
+            or not required_attributes.issubset(node.attrib)
+            or set(node.attrib) - required_attributes
+            not in (set(), {'context'})
+        ):
             raise ValueError(
                 'unregistered installation fact function: '
                 f'{model}.{name}'
             )
-        values = list(node)
         if (
-            len(values) != allowed[name]
-            or any(
-                value.tag != 'value'
-                or set(value.attrib) != {'eval'}
-                for value in values
+            model == 'ir.ui.menu'
+            and name == 'write'
+            and ast.literal_eval(node.get('context', '{}'))
+            != {'lang': 'en_US'}
+        ):
+            raise ValueError(
+                'installation menu correction context is not registered'
             )
+        if (
+            (model, name) != ('ir.ui.menu', 'write')
+            and node.get('context') is not None
+        ):
+            raise ValueError(
+                'installation function context is not registered'
+            )
+        values = list(node)
+        spec = allowed[name]
+        expected_count = len(spec) if isinstance(spec, tuple) else spec
+        if (
+            len(values) != expected_count
         ):
             raise ValueError(
                 'installation function requires literal fact arguments'
             )
-        for value in values:
-            ast.literal_eval(value.get('eval'))
+        argument_kinds = spec if isinstance(spec, tuple) else ('literal',) * expected_count
+        arguments = []
+        for argument, expected_kind in zip(values, argument_kinds):
+            if expected_kind == 'search':
+                operands = list(argument)
+                if (
+                    argument.tag != 'function'
+                    or argument.get('model') != model
+                    or argument.get('name') != 'search'
+                    or set(argument.attrib) != {'model', 'name'}
+                    or not 1 <= len(operands) <= 2
+                ):
+                    raise ValueError(
+                        'installation function requires a same-model search argument'
+                    )
+                operand = operands[0]
+                if (
+                    operand.tag != 'value'
+                    or set(operand.attrib) != {'eval'}
+                ):
+                    raise ValueError(
+                        'installation search requires one literal-evaluable domain'
+                    )
+                raw_domain = operand.get('eval')
+                if not isinstance(raw_domain, str) or not raw_domain.strip():
+                    raise ValueError(
+                        'native reference expression must be nonempty'
+                    )
+                domain_tree = ast.parse(raw_domain, mode='eval')
+                allowed_nodes = (
+                    ast.Expression,
+                    ast.List,
+                    ast.Tuple,
+                    ast.Constant,
+                    ast.Call,
+                    ast.Name,
+                    ast.Load,
+                )
+                if any(
+                    not isinstance(item, allowed_nodes)
+                    for item in ast.walk(domain_tree)
+                ):
+                    raise ValueError(
+                        'unsupported native reference expression'
+                    )
+                for item in ast.walk(domain_tree):
+                    if (
+                        isinstance(item, ast.Name)
+                        and item.id != 'ref'
+                    ):
+                        raise ValueError(
+                            'unsupported native reference name'
+                        )
+                    if not isinstance(item, ast.Call):
+                        continue
+                    if (
+                        not isinstance(item.func, ast.Name)
+                        or item.func.id != 'ref'
+                        or len(item.args) != 1
+                        or item.keywords
+                        or not isinstance(item.args[0], ast.Constant)
+                        or not isinstance(item.args[0].value, str)
+                    ):
+                        raise ValueError(
+                            'native reference call requires one XML-ID string'
+                        )
+                if len(operands) == 2:
+                    context = operands[1]
+                    if (
+                        context.tag != 'value'
+                        or set(context.attrib) != {'name', 'eval'}
+                        or context.get('name') != 'context'
+                        or ast.literal_eval(context.get('eval'))
+                        != {
+                            'active_test': False,
+                            'ir.ui.menu.full_list': True,
+                        }
+                    ):
+                        raise ValueError(
+                            'installation search context is not registered'
+                        )
+                    arguments.append(
+                        'search:'
+                        + raw_domain
+                        + ';context:'
+                        + context.get('eval')
+                    )
+                else:
+                    arguments.append('search:' + raw_domain)
+            else:
+                if (
+                    argument.tag != 'value'
+                    or not (
+                        set(argument.attrib) == {'eval'}
+                        or (
+                            not argument.attrib
+                            and argument.text is not None
+                        )
+                    )
+                ):
+                    raise ValueError(
+                        'installation function requires literal fact arguments'
+                    )
+                if argument.get('eval') is not None:
+                    ast.literal_eval(argument.get('eval'))
+                    arguments.append('eval:' + argument.get('eval'))
+                else:
+                    arguments.append('text:' + argument.text)
         declarations.append({
             'model': model,
             'name': name,
             'argument_count': len(values),
+            'arguments': arguments,
+            'identity': (
+                [model, name, arguments[0]]
+                if (model, name) == ('ir.config_parameter', 'set_param')
+                else [model, name]
+            ),
         })
     if not declarations:
         raise ValueError(
@@ -1156,7 +1299,7 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         tree = ElementTree.fromstring(text)
         if tree.tag != 'odoo':
             raise ValueError('not a native configuration document')
-        records, security = [], []
+        records, deletions, functions, security = [], [], [], []
         def walk(node):
             if node.tag in ('odoo', 'data'):
                 for child in node:
@@ -1176,15 +1319,87 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 records.append((node.get('id'), 'ir.ui.menu'))
                 if node.get('groups') is not None:
                     security.append((node.get('id'), node.get('groups')))
+            elif node.tag == 'delete':
+                if (
+                    set(node.attrib) != {'model', 'search'}
+                    or node.get('model') not in NATIVE_MODELS
+                    or list(node)
+                ):
+                    raise ValueError(
+                        'native delete requires one supported model and search'
+                    )
+                raw_domain = node.get('search')
+                if not isinstance(raw_domain, str) or not raw_domain.strip():
+                    raise ValueError(
+                        'native reference expression must be nonempty'
+                    )
+                domain_tree = ast.parse(raw_domain, mode='eval')
+                allowed_nodes = (
+                    ast.Expression,
+                    ast.List,
+                    ast.Tuple,
+                    ast.Constant,
+                    ast.Call,
+                    ast.Name,
+                    ast.Load,
+                )
+                if any(
+                    not isinstance(item, allowed_nodes)
+                    for item in ast.walk(domain_tree)
+                ):
+                    raise ValueError(
+                        'unsupported native reference expression'
+                    )
+                for item in ast.walk(domain_tree):
+                    if (
+                        isinstance(item, ast.Name)
+                        and item.id != 'ref'
+                    ):
+                        raise ValueError(
+                            'unsupported native reference name'
+                        )
+                    if not isinstance(item, ast.Call):
+                        continue
+                    if (
+                        not isinstance(item.func, ast.Name)
+                        or item.func.id != 'ref'
+                        or len(item.args) != 1
+                        or item.keywords
+                        or not isinstance(item.args[0], ast.Constant)
+                        or not isinstance(item.args[0].value, str)
+                    ):
+                        raise ValueError(
+                            'native reference call requires one XML-ID string'
+                        )
+                deletions.append({
+                    'model': node.get('model'),
+                    'search': node.get('search'),
+                })
+            elif node.tag == 'function':
+                fragment = ElementTree.fromstring(
+                    '<odoo><data>'
+                    + ElementTree.tostring(node, encoding='unicode')
+                    + '</data></odoo>'
+                )
+                functions.extend(
+                    initialization_function_declarations(
+                        path,
+                        ElementTree.tostring(
+                            fragment,
+                            encoding='unicode',
+                        ),
+                    )
+                )
             else:
                 raise ValueError('outside native configuration facts')
         walk(tree)
-        if not records:
-            raise ValueError('zero native configuration records')
-        return records, security
+        if not records and not deletions and not functions:
+            raise ValueError('zero native configuration facts')
+        return records, deletions, functions, security
 
     try:
         records = {}
+        deletions = {}
         changed_values = {}
         authorization_paths = []
         def values(text, *, allow_native_update=False):
@@ -1197,10 +1412,10 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 if not identity:
                     continue
                 if node.tag == 'menuitem':
-                    declaration = ('menuitem', 'ir.ui.menu')
+                    declaration = 'ir.ui.menu'
                     fields = {key: value for key, value in node.attrib.items() if key != 'id'}
                 else:
-                    declaration = ('record', node.get('model'))
+                    declaration = node.get('model')
                     fields = {field.get('name'): ElementTree.tostring(field, encoding='unicode') for field in node}
                 if identity in result and not allow_native_update:
                     raise ValueError('repeated declaration requires separate reconciliation')
@@ -1250,9 +1465,13 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
                 path,
                 source(path, head),
             )
-            if any(
-                row not in declarations for row in old_declarations
-            ):
+            old_identities = Counter(
+                tuple(row['identity']) for row in old_declarations
+            )
+            new_identities = Counter(
+                tuple(row['identity']) for row in declarations
+            )
+            if old_identities - new_identities:
                 return unresolved(
                     'removed initialization fact function requires '
                     'explicit presence/absence mapping: '
@@ -1265,17 +1484,47 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             relative = path.removeprefix(f'addons/{CONFIG_MODULE}/')
             if relative in previously_declared:
                 old_text = native_configuration_xml(path, source(path, base))
-                old_records, old_security = configuration(old_text)
+                (
+                    old_records,
+                    _old_deletions,
+                    old_functions,
+                    old_security,
+                ) = configuration(old_text)
             else:
                 old_text = '<odoo/>'
-                old_records, old_security = [], []
-            new_records, new_security = configuration(new_text)
+                old_records, _old_deletions, old_functions, old_security = (
+                    [],
+                    [],
+                    [],
+                    [],
+                )
+            (
+                new_records,
+                new_deletions,
+                new_functions,
+                new_security,
+            ) = configuration(new_text)
             # Existing declarations have an exact persisted-record identity.
             if not set(old_records).issubset(set(new_records)):
                 return unresolved('record lifecycle requires explicit presence/absence mapping: ' + path)
+            old_function_identities = Counter(
+                tuple(row['identity']) for row in old_functions
+            )
+            new_function_identities = Counter(
+                tuple(row['identity']) for row in new_functions
+            )
+            if old_function_identities - new_function_identities:
+                return unresolved(
+                    'removed configuration fact function requires '
+                    'explicit presence/absence mapping: '
+                    + path
+                )
+            if new_functions:
+                initialization_functions[path] = new_functions
             if old_security != new_security or (path.endswith('.csv') and old_text != new_text):
                 authorization_paths.append(path)
             records[path] = [list(record) for record in new_records]
+            deletions[path] = new_deletions
             allow_native_update = path.endswith('.xml')
             before = values(old_text, allow_native_update=allow_native_update)
             after = values(new_text, allow_native_update=allow_native_update)
@@ -1300,6 +1549,7 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             'initialization_paths': initialization_paths,
             'initialization_functions': initialization_functions,
             'record_identities': records,
+            'deletions': deletions,
             'base': base,
             'head': head,
             'changed_values': changed_values,
@@ -1523,7 +1773,9 @@ def main():
         closure = product_fact_closure_policy()
         env = dict(
             os.environ,
-            SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope, separators=(',', ':')),
+            SC_CONFIGURATION_FACT_SCOPE=encode_scope(
+                json.dumps(scope, separators=(',', ':'))
+            ),
         )
         try:
             status = _run_local_test_with_evidence(
@@ -1571,9 +1823,11 @@ def main():
         expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
         env = dict(
             os.environ,
-            SC_NATIVE_FIELD_SCOPE=json.dumps(
-                scope,
-                separators=(',', ':'),
+            SC_NATIVE_FIELD_SCOPE=encode_scope(
+                json.dumps(
+                    scope,
+                    separators=(',', ':'),
+                )
             ),
         )
         evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')

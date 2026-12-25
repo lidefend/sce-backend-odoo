@@ -31,6 +31,12 @@ POLICY_INITIALIZATION_PATH = (
     f"{CONFIGURATION_PREFIX}data/product_policy_menu_sync.xml"
 )
 INITIALIZATION_FUNCTIONS = {
+    "ir.config_parameter": {
+        "set_param": ("literal", "literal"),
+    },
+    "ir.ui.menu": {
+        "write": ("search", "literal"),
+    },
     "sc.product.scenario": {
         "initialize_navigation_entry_exemptions": 1,
         "import_scenario_product_surface": 1,
@@ -227,7 +233,8 @@ class ConfigurationFactReconciliationMixin:
                         path,
                         initialization_functions[path],
                     )
-                    continue
+                    if path in scope.get("initialization_paths", []):
+                        continue
                 identities = scope.get("record_identities", {}).get(path, [])
                 if relative.endswith(".csv"):
                     for identity, model in identities:
@@ -294,6 +301,51 @@ class ConfigurationFactReconciliationMixin:
                     sorted(declared_identities),
                     sorted(identities),
                     (path, "installed record identities differ from plan"),
+                )
+                declared_deletions = []
+                for declaration in tree.xpath("//delete"):
+                    self.assertEqual(
+                        set(declaration.attrib),
+                        {"model", "search"},
+                        (path, "delete declaration attributes"),
+                    )
+                    self.assertEqual(
+                        declaration.get("model"),
+                        "ir.ui.menu",
+                        (path, "delete declaration model"),
+                    )
+                    self.assertEqual(
+                        len(declaration),
+                        0,
+                        (path, "delete declaration children"),
+                    )
+                    search = safe_eval(
+                        declaration.get("search"),
+                        {
+                            "ref": lambda xmlid: self.env.ref(xmlid).id,
+                        },
+                    )
+                    self.assertIsInstance(search, list)
+                    rows = self.env[
+                        declaration.get("model")
+                    ].sudo().with_context(active_test=False).search(search)
+                    self.assertFalse(
+                        rows,
+                        (
+                            path,
+                            "installed records remain after delete declaration",
+                            rows.ids,
+                        ),
+                    )
+                    declared_deletions.append({
+                        "model": declaration.get("model"),
+                        "search": declaration.get("search"),
+                    })
+                    checked += 1
+                self.assertEqual(
+                    declared_deletions,
+                    scope.get("deletions", {}).get(path, []),
+                    (path, "delete declarations differ from plan"),
                 )
         finally:
             if previous_scope is None:
@@ -448,13 +500,19 @@ class ConfigurationFactReconciliationMixin:
         relative = path.removeprefix(CONFIGURATION_PREFIX)
         root = Path(__file__).resolve().parents[1]
         tree = etree.parse(str(root / relative))
-        self.assertFalse(
-            tree.xpath("//record[@id] | //menuitem[@id]"),
-            path + " mixes initialization functions with record declarations",
-        )
+        pure_functions = path in getattr(
+            self,
+            "fact_scope",
+            {},
+        ).get("initialization_paths", [])
+        if pure_functions:
+            self.assertFalse(
+                tree.xpath("//record[@id] | //menuitem[@id] | //delete"),
+                path + " mixes initialization functions with record declarations",
+            )
         functions = []
         checked = 0
-        for node in tree.xpath("//function"):
+        for node in tree.xpath("/odoo/function | /odoo/data/function"):
             model = node.get("model")
             name = node.get("name")
             allowed = INITIALIZATION_FUNCTIONS.get(model, {})
@@ -463,27 +521,173 @@ class ConfigurationFactReconciliationMixin:
                 allowed,
                 "unregistered initialization function",
             )
+            required_attributes = {"model", "name"}
+            self.assertTrue(
+                required_attributes.issubset(node.attrib)
+                and set(node.attrib) - required_attributes
+                in (set(), {"context"}),
+                (path, model, name, "function attributes"),
+            )
+            if model == "ir.ui.menu" and name == "write":
+                self.assertEqual(
+                    ast.literal_eval(node.get("context", "{}")),
+                    {"lang": "en_US"},
+                    (path, model, name, "menu correction context"),
+                )
+            else:
+                self.assertNotIn(
+                    "context",
+                    node.attrib,
+                    (path, model, name, "function context"),
+                )
             values = list(node)
+            argument_kinds = (
+                allowed[name]
+                if isinstance(allowed[name], tuple)
+                else ("literal",) * allowed[name]
+            )
             self.assertEqual(
                 len(values),
-                allowed[name],
+                len(argument_kinds),
                 (path, model, name, "argument count"),
             )
             args = []
-            for value in values:
+            argument_signatures = []
+            for value, kind in zip(values, argument_kinds):
+                if kind == "search":
+                    self.assertEqual(
+                        value.tag,
+                        "function",
+                        (path, model, name, "search argument required"),
+                    )
+                    self.assertEqual(
+                        value.get("model"),
+                        model,
+                        (path, model, name, "search model"),
+                    )
+                    self.assertEqual(
+                        value.get("name"),
+                        "search",
+                        (path, model, name, "search method"),
+                    )
+                    self.assertEqual(
+                        set(value.attrib),
+                        {"model", "name"},
+                        (path, model, name, "search attributes"),
+                    )
+                    operands = list(value)
+                    self.assertTrue(
+                        1 <= len(operands) <= 2,
+                        (path, model, name, "search operand count"),
+                    )
+                    operand = operands[0]
+                    self.assertEqual(
+                        operand.tag,
+                        "value",
+                        (path, model, name, "search domain"),
+                    )
+                    self.assertEqual(
+                        set(operand.attrib),
+                        {"eval"},
+                        (path, model, name, "search domain eval"),
+                    )
+                    args.append(safe_eval(
+                        operand.get("eval"),
+                        {
+                            "ref": lambda xmlid: self.env.ref(xmlid).id,
+                        },
+                    ))
+                    signature = "search:" + operand.get("eval")
+                    if len(operands) == 2:
+                        context = operands[1]
+                        self.assertEqual(
+                            context.tag,
+                            "value",
+                            (path, model, name, "search context"),
+                        )
+                        self.assertEqual(
+                            set(context.attrib),
+                            {"name", "eval"},
+                            (path, model, name, "search context attributes"),
+                        )
+                        self.assertEqual(
+                            context.get("name"),
+                            "context",
+                            (path, model, name, "search context name"),
+                        )
+                        self.assertEqual(
+                            ast.literal_eval(context.get("eval")),
+                            {
+                                "active_test": False,
+                                "ir.ui.menu.full_list": True,
+                            },
+                            (
+                                path,
+                                model,
+                                name,
+                                "search context differs",
+                            ),
+                        )
+                        signature += ";context:" + context.get("eval")
+                    argument_signatures.append(signature)
+                    continue
                 self.assertEqual(value.tag, "value", (path, model, name))
-                self.assertEqual(
-                    set(value.attrib),
-                    {"eval"},
+                self.assertTrue(
+                    set(value.attrib) == {"eval"}
+                    or (
+                        not value.attrib
+                        and value.text is not None
+                    ),
                     (path, model, name, "literal argument required"),
                 )
-                args.append(ast.literal_eval(value.get("eval")))
+                args.append(
+                    ast.literal_eval(value.get("eval"))
+                    if value.get("eval") is not None
+                    else value.text
+                )
+                argument_signatures.append(
+                    "eval:" + value.get("eval")
+                    if value.get("eval") is not None
+                    else "text:" + value.text
+                )
             functions.append({
                 "model": model,
                 "name": name,
                 "argument_count": len(values),
+                "arguments": argument_signatures,
+                "identity": (
+                    [model, name, argument_signatures[0]]
+                    if (model, name)
+                    == ("ir.config_parameter", "set_param")
+                    else [model, name]
+                ),
             })
-            if model == "sc.product.scenario" and name == (
+            if model == "ir.config_parameter" and name == "set_param":
+                self.assertEqual(
+                    self.env["ir.config_parameter"].sudo().get_param(args[0]),
+                    args[1],
+                    (path, model, name, "installed parameter differs"),
+                )
+                checked += 1
+            elif model == "ir.ui.menu" and name == "write":
+                target = self.env.ref(
+                    "smart_construction_core.menu_sc_project_cost_code"
+                )
+                self.assertEqual(
+                    args[0],
+                    [
+                        ("id", "=", target.id),
+                        ("name", "=", "预算类型"),
+                    ],
+                    (path, model, name, "menu correction scope differs"),
+                )
+                self.assertEqual(
+                    args[1],
+                    {"name": "成本科目"},
+                    (path, model, name, "menu correction fields differ"),
+                )
+                checked += 1
+            elif model == "sc.product.scenario" and name == (
                 "initialize_navigation_entry_exemptions"
             ):
                 checked += self._assert_direct_platform_declarations(args[0])

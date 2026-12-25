@@ -2349,7 +2349,7 @@
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_project_cost_code",
-          "purpose": "维护预算类型。",
+          "purpose": "维护成本科目。",
           "mode": "办理",
           "declared_intent": "master_data",
           "direct_kind": "configuration"

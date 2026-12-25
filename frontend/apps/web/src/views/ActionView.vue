@@ -42,8 +42,10 @@
       :descriptor="surfaceRendererDescriptor"
       :action-meta="{ action_id: actionId, menu_id: menuId, scene_key: actionContract?.snapshot.sceneEnvelope?.identity?.key || sceneKey }"
       :preference-scope="String(actionId || 'default')"
+      :collection-actions="collectionActions"
       @open-record="handleRowClick"
       @open-action="openHierarchyAction"
+      @collection-action="handleCollectionAction"
       @driver-change="handleSceneDriverChange"
     >
     <template #standard>

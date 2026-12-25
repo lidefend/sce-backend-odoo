@@ -7,6 +7,7 @@ COMPONENTS = (
     ROOT / "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
 )
 ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
+HOST = ROOT / "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue"
 HEADER = ROOT / "frontend/apps/web/src/components/product-list/ProductListHeader.vue"
 
 
@@ -23,6 +24,8 @@ def forbid(text: str, needle: str, message: str, errors: list[str]) -> None:
 def main() -> int:
     components = [(path.stem, path.read_text(encoding="utf-8")) for path in COMPONENTS]
     action_view = ACTION_VIEW.read_text(encoding="utf-8")
+    host = HOST.read_text(encoding="utf-8")
+    planner = dict(components)["HierarchyPlanner"]
     header = HEADER.read_text(encoding="utf-8")
     errors: list[str] = []
 
@@ -54,6 +57,12 @@ def main() -> int:
 
     require(action_view, '@open-record="handleRowClick"', "Hierarchy record navigation must use ActionView navigation runtime", errors)
     require(action_view, '@open-action="openHierarchyAction"', "Hierarchy actions must use the ActionView navigation adapter", errors)
+    require(action_view, ':collection-actions="collectionActions"', "Hierarchy planner must receive the declared collection actions", errors)
+    require(action_view, '@collection-action="handleCollectionAction"', "Hierarchy collection actions must reuse the existing ActionView executor", errors)
+    require(host, ":collection-actions=", "ActionSurfaceRendererHost must bridge collection actions to the active planner", errors)
+    require(host, "@collection-action=\"emit('collection-action', $event)\"", "ActionSurfaceRendererHost must forward declared collection actions", errors)
+    require(planner, "collectionActions", "HierarchyPlanner must consume declared collection actions", errors)
+    require(planner, "emit('collection-action'", "HierarchyPlanner must emit the declared collection action key", errors)
     require(action_view, "provide(hierarchyCommandSurface", "Hierarchy commands must consume the current ActionView contract and executor", errors)
     require(header, "product-list-header__tools--aligned", "ProductListHeader must own the reusable aligned-toolbar mode", errors)
 
