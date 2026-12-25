@@ -5,7 +5,7 @@
   "record": "docs/ops/iterations/cost_code_01_20261225.md",
   "branch": "fix/cost-code-01-20261225",
   "baseline_sha": "b760412a3c81ada7199731b3f96b01fd8978610d",
-  "candidate_code_head": "37ec4c3d655ef5739f9123159bcc7c0499e3f4eb",
+  "candidate_code_head": "551280f4ac9d0d2fe11d4f22ef2b110a180330bd",
   "status": "verification_pending",
   "scope": [
     ".agent/active-runs.json",
@@ -120,7 +120,7 @@
     "cost_code_browser": {
       "target": "verify.frontend.cost_code.hierarchy.browser",
       "status": "passed",
-      "candidate_code_head": "37ec4c3d655ef5739f9123159bcc7c0499e3f4eb",
+      "candidate_code_head": "551280f4ac9d0d2fe11d4f22ef2b110a180330bd",
       "checks": [
         "menu_action_identity",
         "browser_title",
