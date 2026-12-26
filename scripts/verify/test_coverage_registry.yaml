@@ -191,6 +191,13 @@ entries:
   dispose: class-selected
   gate: 'make:verify.business_role.orm :: business_role'
   reason: Native administration, batch load and company/state authorization boundaries.
+- group: first_authorization
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.first_authorization.orm :: first_authorization'
+  reason: A verified V2 opening may authorize only its bound first business_config_admin assignment through the existing role, approval, execution and revocation chain.
 - group: canonical_navigation_projection
   kind: odoo_tag
   status: on-demand

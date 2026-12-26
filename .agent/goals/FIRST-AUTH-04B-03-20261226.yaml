@@ -1,0 +1,56 @@
+schema_version: 1
+goal:
+  id: FIRST-AUTH-04B-03-20261226
+  status: active
+  title: Verified first authorization through managed enterprise opening
+  formal_product_layer: P0 managed enterprise opening authority plus P1 enterprise role assignment boundary
+  layer_target: First-auth eligibility and one-time consumption in the existing onboarding task, role assignment, approval and audit chain
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: Platform-owned verified opening qualification and standard enterprise role authorization; each enterprise remains the owner of its users and role assignments.
+  objective: Allow only the verified first administrator named by a signed V2 enterprise opening declaration to receive business_config_admin through the existing role assignment and approval chain, exactly once for the certified task, instance generation, company, executor, beneficiary, role and published version.
+  why_here: The platform owns the verified opening declaration, task lifecycle, instance generation and executor identity; the construction product owns enterprise role assignment, approval execution and role audit. The existing native role model remains the enforcement point.
+  why_not_elsewhere:
+    - Do not broaden generic _admin(env), ACL, record rules or company scope.
+    - Do not create a generic first-authorization API or a second permission or approval engine.
+    - Do not move role identity, approval state or tenure into the frontend.
+    - Do not alter ordinary self-grant protection or historical practice authorization.
+  blast_radius:
+    product_behavior:
+      - Signed V2 opening declarations acquire only a narrowly bound first-auth qualification.
+      - The named first administrator can receive only business_config_admin through the existing assignment and approval path.
+      - The exact qualification is rechecked from persisted task identity on approval completion and consumed once under concurrency.
+      - Enterprise opening receipts and activation gates include the role assignment becoming effective.
+      - Revocation is terminal for the qualification and cannot be undone by replaying the opening task.
+      - V1 opening proofs remain readable but cannot authorize a new grant.
+    paths:
+      - addons/smart_core
+      - addons/smart_construction_core
+      - scripts/ops
+      - scripts/verify
+      - docs
+      - .agent
+  acceptance:
+    - A verified V2 declaration creates a task-bound qualification for exactly its named first administrator, executor, company, instance generation, role and published version.
+    - The existing role assignment and approval policy chain completes the first business_config_admin grant.
+    - Cross-transaction approval completion reloads and revalidates the original persisted task and qualification rather than trusting transient context.
+    - Concurrent submission of the same task produces exactly one effective grant.
+    - A valid first-auth task cannot grant another user or another enterprise role.
+    - A valid first-auth task cannot modify or publish an enterprise role.
+    - Revocation removes effective authority and replaying the opening task cannot restore it.
+    - Completed, rejected, cancelled and expired qualifications cannot be used.
+    - New customer opening no longer performs a duplicate direct configuration-group assignment.
+    - The formal role becoming effective is required by the opening receipt and activation gate.
+    - A V1 proof remains readable and is rejected as authority for a new grant.
+    - The isolated acceptance covers the prior ten cases and the four new negative cases on real PostgreSQL and Odoo.
+  exclusions:
+    - Permanent technical administrators
+    - Permission-engine or approval-engine redesign
+    - A generic first-authorization API
+    - Changes to ordinary self-grant protection
+    - Practice-tenant historical authorization
+    - 04C proof correction or historical backfill
+    - Deployment
+    - Unrelated full-page inspection
+  rollback: Revert the independent 04B-03 candidate. Existing role assignments and audit rows remain authoritative; any candidate-test database is disposable and governed.

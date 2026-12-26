@@ -381,7 +381,17 @@ def exercise_customer_opening_queue(env):
         if scalar(connection, "SELECT COUNT(*) FROM pg_database WHERE datname = ANY(%s)", (database_names,)):
             raise ValueError("REHEARSAL_OPENING_TARGET_DATABASE_ALREADY_EXISTS")
 
-    proof = {"company_id": 1, "registration_id": 2, "admin_id": 3, "enterprise_initialization_allowed": True}
+    proof = {
+        "company_id": 1,
+        "registration_id": 2,
+        "admin_id": 3,
+        "first_authorization_change_id": 4,
+        "first_authorization_assignment_id": 5,
+        "first_authorization_role_id": 6,
+        "first_authorization_role_version_id": 7,
+        "first_authorization_state": "completed",
+        "enterprise_initialization_allowed": True,
+    }
     outcomes = []
     try:
         control = Namespace.create({
@@ -447,6 +457,8 @@ def exercise_customer_opening_queue(env):
             Namespace._record_business_opening(
                 **first_target, claim=first_claim, proof={
                     **proof, "instance_generation": first_claim["instance_generation"], "database_uuid": first_claim["database_uuid"],
+                    "first_authorization_instance_generation": first_claim["instance_generation"],
+                    "first_authorization_task_id": first_claim["job_id"],
                 },
             )
         except ValidationError as error:
@@ -460,6 +472,8 @@ def exercise_customer_opening_queue(env):
             if Namespace._record_business_opening(
                 **target, claim=claim, proof={
                     **proof, "instance_generation": claim["instance_generation"], "database_uuid": claim["database_uuid"],
+                    "first_authorization_instance_generation": claim["instance_generation"],
+                    "first_authorization_task_id": claim["receipt_source_task_id"],
                 },
             ) != record.namespace_id:
                 raise ValueError("REHEARSAL_OPENING_RECEIPT_IDENTITY_MISMATCH")

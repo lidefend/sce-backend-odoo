@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 251,
+    "odoo_tags": 252,
     "gated": 5,
-    "on_demand": 122,
+    "on_demand": 123,
     "unwired": 124,
-    "odoo_tag_declarations": 503,
+    "odoo_tag_declarations": 504,
     "gated_declarations": 111,
-    "uncovered_declarations": 392,
+    "uncovered_declarations": 393,
     "ci_unit_scripts": 33,
     "ci_unit_scripts_wired": 33,
     "ci_unit_scripts_unwired": 0
@@ -1570,6 +1570,20 @@
       "owner": "construction-product",
       "evidence": [
         "make:verify.feedback_evaluation.rt.restore :: feedback_evaluation_rt_restore"
+      ],
+      "disposition": "class-selected"
+    },
+    {
+      "group": "first_authorization",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_first_authorization.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.first_authorization.orm :: first_authorization"
       ],
       "disposition": "class-selected"
     },

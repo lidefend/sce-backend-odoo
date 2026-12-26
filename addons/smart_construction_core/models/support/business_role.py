@@ -22,6 +22,9 @@ from ...services.product_default_roles import (
 AUTHORITY_BATCH_LIMIT = 50
 ENTERPRISE_SOURCE = "enterprise"
 ENTERPRISE_ROLE_BASE_GROUPS = ["base.group_user"]
+AUTHORITY_SOURCE_ENTERPRISE_ADMIN = "enterprise_admin"
+AUTHORITY_SOURCE_VERIFIED_OPENING = "verified_opening"
+FIRST_AUTHORIZATION_ROLE_CODE = "business_config_admin"
 ROLE_SETUP_VERSION_FIELDS = {
     'draft_company_scope_mode': 'company_scope_mode',
     'draft_operation_strategy_scope': 'operation_strategy_scope',
@@ -1429,8 +1432,22 @@ class UserRoleAssignment(models.Model):
         readonly=True,
     )
     state = fields.Selection([('draft', '未生效'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
+    first_authorization_change_id = fields.Many2one(
+        "sc.business.role.change",
+        string="首次授权任务",
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+    )
     note = fields.Text('授权说明')
-    _sql_constraints = [('role_user_unique', 'unique(role_id,user_id)', '该用户已有此角色的分配记录。')]
+    _sql_constraints = [
+        ('role_user_unique', 'unique(role_id,user_id)', '该用户已有此角色的分配记录。'),
+        (
+            'role_first_authorization_change_unique',
+            'unique(first_authorization_change_id)',
+            'A first-authorization change may own only one role assignment.',
+        ),
+    ]
 
     @api.model
     def _sc_parse_business_role_codes(self, value):
@@ -1677,7 +1694,7 @@ class UserRoleAssignment(models.Model):
 
     def unlink(self):
         self._check_management()
-        if any(a.state != 'draft' for a in self):
+        if any(a.state != 'draft' or a.first_authorization_change_id for a in self):
             raise UserError(_('授权历史必须保留审计记录。'))
         return super().unlink()
 
@@ -1799,16 +1816,23 @@ class UserRoleAssignment(models.Model):
     def action_revoke(self):
         return self._route_authority_change('revoke')
 
-    def _apply_activation(self):
+    def _apply_activation(self, *, first_authorization=None):
         if len(self) > AUTHORITY_BATCH_LIMIT:
             raise UserError(_("每次最多处理 %s 人，请分批办理。") % AUTHORITY_BATCH_LIMIT)
-        self._check_management()
+        if first_authorization:
+            first_authorization._assert_first_authorization(assignment=self)
+        else:
+            self._check_management()
         self.user_id._sc_lock_group_authority()
         with self.env.cr.savepoint():
             for assignment in self:
                 if assignment.state == 'active':
                     continue
-                version = assignment.role_id.current_version_id
+                version = (
+                    first_authorization.target_version_id
+                    if first_authorization
+                    else assignment.role_id.current_version_id
+                )
                 assignment._check_target(version)
                 assignment.user_id._sc_replace_group_authority_source(assignment._source(version), version._grant_roots())
                 assignment.user_id._sc_explicit_group_roots()

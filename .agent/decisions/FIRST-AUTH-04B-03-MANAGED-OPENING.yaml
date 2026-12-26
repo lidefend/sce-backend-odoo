@@ -1,0 +1,47 @@
+schema_version: 1
+id: FIRST-AUTH-04B-03-MANAGED-OPENING
+status: approved
+decision: Path B - a verified V2 enterprise opening declaration is an independent authorization source for one narrowly bound first business_config_admin assignment.
+authority:
+  source: Owner architecture ruling in the FIRST-AUTH-04B-03 execution request, 2026-12-26.
+  precedence: Owner instruction overrides historical research-only or default-role-shortcut assumptions.
+authorization:
+  opening:
+    basis: Independently signed and verified V2 enterprise opening declaration.
+    executor: Existing declared signed-import operator identity.
+    beneficiary: The first administrator named by that declaration.
+    role: business_config_admin only.
+    operation: First assignment and completion through the existing role-change and approval path only.
+  daily:
+    basis: Ordinary enterprise business configuration administrator authority.
+    unchanged: true
+qualification:
+  durable_owner: Existing sc.business.role.change record.
+  binding:
+    - platform opening task id
+    - database instance generation
+    - company
+    - executor identity
+    - beneficiary
+    - role
+    - published role version
+  approval_rule: Approval completion reloads and revalidates the persisted original role-change task and qualification.
+  terminal_states:
+    - completed
+    - rejected
+    - cancelled
+    - expired
+  revocation_rule: A revoked first-role assignment is terminal; replaying an opening task cannot recreate or reactivate authority.
+  version_rule: Reconcile product-default role authority before binding the signed version; execution must fail rather than replace a changed version.
+constraints:
+  - Generic _admin(env) is not widened.
+  - The qualification cannot edit, publish or migrate a role, authorize another beneficiary, or grant another role.
+  - No generic first-authorization API is exposed.
+  - Existing native assignment, approval, execution, revocation and audit mechanisms are reused.
+  - V1 declarations and historical proofs remain readable but cannot create new first authorization.
+  - Direct business_config_admin group assignment is removed from customer opening.
+  - The opening receipt and namespace activation gate require the formal role assignment to be effective.
+exclusions:
+  - Permission-engine or approval-engine redesign.
+  - Permanent technical administrator identities.
+  - Practice-tenant historical correction or backfill.

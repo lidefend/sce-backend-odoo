@@ -1,0 +1,377 @@
+{
+  "schema_version": 2,
+  "id": "FIRST-AUTH-04B-03-20261226",
+  "goal": ".agent/goals/FIRST-AUTH-04B-03-20261226.yaml",
+  "branch": "feature/first-auth-04b-03-managed-authorized-role-20261226",
+  "baseline_sha": "f5bc2e62ca7f63d81db4241ff8dc2eb877d88ab0",
+  "status": "verification_pending",
+  "scope": [
+    "addons/smart_core/security/first_authorization.py",
+    "addons/smart_core/models/platform_namespace.py",
+    "addons/smart_core/models/platform_tenant_management.py",
+    "addons/smart_core/tests/test_platform_database_governance_orm.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_first_authorization.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/platform_database_rehearsal_runtime.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "make/role_authority.mk",
+    ".agent/decisions/FIRST-AUTH-04B-03-MANAGED-OPENING.yaml",
+    ".agent/active-runs.json",
+    ".agent/goals/FIRST-AUTH-04B-03-20261226.yaml",
+    ".agent/runs/FIRST-AUTH-04B-03-20261226/run.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered worktree-scoped isolated local.test/PostgreSQL/Odoo entries; no persistent development, acceptance, practice or production database writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration plus registered first-auth isolated acceptance and sole product-fact closure entries",
+      "reason": "The P0 opening authority and P1 role/approval behavior require affected non-zero unit tests, real isolated cross-transaction concurrency and revocation cases, module install/upgrade reconciliation, and the product-fact closure."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The independent 04B-03 candidate must pass the current target-base integration checks before independent review and merge eligibility."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This batch publishes an independent PR and does not select, deploy or qualify a product release."
+    }
+  },
+  "checks": {
+    "opening_unit": {
+      "kind": "offline",
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "addons/smart_core/security/first_authorization.py"
+      ]
+    },
+    "opening_orm": {
+      "kind": "runtime",
+      "target": "verify.first_authorization.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/tests/test_first_authorization.py",
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/tests/test_platform_database_governance_orm.py"
+      ]
+    },
+    "product_fact_closure": {
+      "kind": "runtime",
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_construction_core/models/support/business_role_change.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "核对 #1376 R2 精确候选四项 CI，保持 Draft，等待独立复审。",
+  "record": ".agent/runs/FIRST-AUTH-04B-03-20261226/run.json",
+  "native_reuse": {
+    "candidate_digest": "be06f01695c98e34ce9c9cd76c580513a7c6fe71a0f523ddb090713be4165991",
+    "decision": "复用 Odoo 用户、公司范围、角色版本、分配、审批、原生组来源和事件。首授仅由私有受管入口建立，使用角色变更批次保存一次性资格。",
+    "upstream": "sc.business.role、sc.user.role.assignment、sc.business.role.change、现有 tier review 与用户组来源机制。平台通过原有实例登记和开通任务确认回执。",
+    "gap": "隔离验证已证明开通旧执行人等于被授权人，独立导入身份和窄 ACL 仍被企业角色管理检查拒绝。原生配置没有签名任务、版本及对象限定的办理权限。",
+    "extension": "只在首授批次执行和回调中按持久化任务重新核验角色、世代、公司、原发起人、受益人和签名发布摘要。普通管理入口保留各自原生权限和记录规则。平台只在正式角色回读有效时登记开通。配置初始化保持原生登录组。 恢复预留在既有平台实例事务内验证当前正式证明。写入结果未知时沿用现有开通任务和读回入口。",
+    "verification": "受管开通签名、实例与版本专项单测，首授精确 ORM，隔离客户与平台库的实际受管调用、审批、并发、撤销与重试。"
+  },
+  "isolated_verification": {
+    "status": "passed",
+    "profile_scope": "独立 PostgreSQL/Odoo 平台与两套客户实例。受管签名入口使用本地隔离传输；审核人与签名导入身份均为合成夹具。",
+    "source_sha256": {
+      "addons/smart_core/security/first_authorization.py": "5fb3e5c828285d96f9120cf2002f0755d84a60c30ca1bf297dca0bbc52084d34",
+      "addons/smart_core/models/platform_namespace.py": "e8d578fe6a72e8c13c134cf07ba41c400955ab0bbf9df29ddbc5e8232a892ce7",
+      "addons/smart_core/models/platform_tenant_management.py": "e7542243d3b2edc6c22a193355c331f90f07c5a3aa319d5c9e47858ff1cd46be",
+      "addons/smart_construction_core/models/support/business_role.py": "e9834f1d4bb9bc38b46e2d7de3d0b8c72da88d2281ec468b9011547e2e72793d",
+      "addons/smart_construction_core/models/support/business_role_change.py": "7eab5c763ba7b60a686400c47a0fda1a4f832711e4c3a58bbec228bfe4b9d798",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py": "b42eeac0a01f1200e93d375f40da815029a2e7ee95ee9d72591402cfc25979f3"
+    },
+    "automatic_role": {
+      "assignment_id": 1,
+      "beneficiary_id": 2,
+      "change_id": 1,
+      "effective": true,
+      "role_code": "business_config_admin",
+      "role_id": 1,
+      "role_version_id": 22,
+      "state": "completed"
+    },
+    "concurrent_submissions": [
+      "busy",
+      "PASS"
+    ],
+    "approved_role": {
+      "assignment_id": 2,
+      "beneficiary_id": 2,
+      "change_id": 2,
+      "effective": true,
+      "role_code": "business_config_admin",
+      "role_id": 1,
+      "role_version_id": 85,
+      "state": "completed"
+    },
+    "cross_transaction_approval": {
+      "transaction": 3933,
+      "change_id": 2,
+      "actor": 6,
+      "reviewer": 7,
+      "disabled_executor_denied_before_rollback": true
+    },
+    "signed_rejections": {
+      "expired": "rejected",
+      "signed-company-mismatch": "rejected",
+      "signed-generation-mismatch": "rejected",
+      "signed-version-mismatch": "rejected"
+    },
+    "required_without_reviewer": {
+      "activation_blocked": true,
+      "registrations": 0,
+      "assignments": 0,
+      "changes": 0
+    },
+    "receipt_retry_no_business_writes": true,
+    "revocation_and_replay": {
+      "customer": {
+        "registrations": 1,
+        "assignments": 1,
+        "changes": 1,
+        "assignment_id": 1,
+        "change_id": 1,
+        "state": "revoked",
+        "grant_events": 1,
+        "executor": 6,
+        "login_credentials_valid": true
+      },
+      "approval": {
+        "registrations": 1,
+        "assignments": 1,
+        "changes": 1,
+        "assignment_id": 2,
+        "change_id": 2,
+        "state": "revoked",
+        "grant_events": 1,
+        "executor": 6,
+        "login_credentials_valid": true
+      }
+    },
+    "receipt": ".runtime/first-auth-04b-03/isolation-verified.json",
+    "unit_tests": 43,
+    "local_product_facts": {
+      "status": "VERIFIED",
+      "count": 1,
+      "receipt": ".runtime/test-baseline/1798294582275046004/receipt.json"
+    },
+    "first_authorization_orm": {
+      "status": "passed",
+      "count": 9,
+      "head": "5335c3d1c06d3c152fda3cfa67a8a90b5d59c2c9",
+      "source_unchanged": true,
+      "receipt": ".runtime/test-baseline/1798295097393625965/receipt.json"
+    }
+  },
+  "field_projection_followup": {
+    "reviewed_head": "5335c3d1c06d3c152fda3cfa67a8a90b5d59c2c9",
+    "reason": "远端原生字段分类要求静态选项并将不可核验的字段默认值阻断。常规变更新建时在现有服务器 create 入口写入日常授权来源，历史无值按日常授权检查。",
+    "scope": "只有授权来源的原生字段声明与常规变更来源的写入位置变化。首次授权、审批、执行、撤销和平台回执的方法内容继续复用。",
+    "projection_scope": "ready"
+  },
+  "review_r1": {
+    "parent_head": "3abfdc78917f60ec31ac8f5943e144c608c18588",
+    "receipt": ".runtime/first-auth-review-r1/evidence.json",
+    "status": "passed",
+    "scope": "真实隔离 PostgreSQL 和 Odoo。开通执行器签名校验、开通控制模型、角色分配及 SQL 备份恢复实际执行，SSH 传输与职责文件输入替换为隔离本地测试配置。",
+    "source_sha256": {
+      "addons/smart_core/security/first_authorization.py": "5fb3e5c828285d96f9120cf2002f0755d84a60c30ca1bf297dca0bbc52084d34",
+      "addons/smart_core/models/platform_namespace.py": "3ae0975a3a5bef1d4a1fcce2e910143786a76ab865cafb77dd64af552ddddabe",
+      "addons/smart_core/models/platform_tenant_management.py": "e7542243d3b2edc6c22a193355c331f90f07c5a3aa319d5c9e47858ff1cd46be",
+      "addons/smart_construction_core/models/support/business_role.py": "99ed1736c7ac9d909db08342edf818608451eb70260fbd22e43667d1b9b279e1",
+      "addons/smart_construction_core/models/support/business_role_change.py": "f207ff5a1dded70ffa243e2fdb646b78b865ff772e377ba6d82ef1847050d4b9",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py": "882cc48fd83a31b78fb05f23d101ca377c832abf9d612c0167faf0c405754197"
+    },
+    "opening": {
+      "database_uuid": "f22e1ebe-013a-11f2-b8bd-3a8ccee48bca",
+      "instance_generation": "3097d1f5-8421-490f-ac11-4db05ea45ecd",
+      "admin_id": 2,
+      "role_version": 22,
+      "platform_opening_job": "done",
+      "source_task_id": 3,
+      "formal_activation_precondition_passed": true,
+      "registrations": 1,
+      "assignments": 1,
+      "changes": 1,
+      "assignment_id": 1,
+      "change_id": 1,
+      "state": "active",
+      "grant_events": 1,
+      "executor": 6,
+      "ordinary_self_grant_denied": true
+    },
+    "receipt_task_binding": {
+      "original_task_id": 3,
+      "unrelated_task_id": 4,
+      "unrelated_task_rejected": true,
+      "linked_receipt_task_id": 5,
+      "linked_task_reused_original": 3,
+      "linked_retry_business_written": false
+    },
+    "restore_active": {
+      "before_oid": "16384",
+      "after_oid": "45159",
+      "backup_sha256": "d73573898996cf07ddb18193cd27c73aa261cb6e944b3244addc0c1ca581da20",
+      "generation_before": "3097d1f5-8421-490f-ac11-4db05ea45ecd",
+      "generation_after": "a5edb73b-70f0-4c14-abab-13b39cef96d7",
+      "opening_task_id": 3,
+      "first_authorization_generation": "3097d1f5-8421-490f-ac11-4db05ea45ecd",
+      "assignment_id": 1,
+      "change_id": 1,
+      "state": "completed",
+      "verified_effective_version": 22,
+      "enterprise_initialization_allowed": true,
+      "activation_blocked": false,
+      "business_written": false,
+      "retry_verified": true
+    },
+    "restore_revoked": {
+      "before_oid": "45159",
+      "after_oid": "73739",
+      "backup_sha256": "49ce028ea733828f1d2df76ee1ddbc3e99440abec6bc404ba62c9cae7420f55c",
+      "generation_before": "a5edb73b-70f0-4c14-abab-13b39cef96d7",
+      "generation_after": "5bced9d4-e61c-4b6c-80de-90730dc8369e",
+      "opening_task_id": 3,
+      "first_authorization_generation": "3097d1f5-8421-490f-ac11-4db05ea45ecd",
+      "assignment_id": 1,
+      "change_id": 1,
+      "state": "revoked",
+      "verified_effective_version": 0,
+      "enterprise_initialization_allowed": false,
+      "activation_blocked": true,
+      "business_written": false,
+      "retry_verified": true
+    },
+    "signed_active_for_revoked_backup_rejected_before_binding": true,
+    "post_restore_role_facts": {
+      "assignment_id": 1,
+      "change_id": 1,
+      "grant_events": 1,
+      "state": "revoked",
+      "config_capability_absent": true,
+      "login_credentials_valid": true
+    },
+    "orm": {
+      "platform_legacy_activation_and_task_link": {
+        "count": 1,
+        "receipt": ".runtime/test-baseline/1798296584009472431/receipt.json",
+        "source_unchanged": true,
+        "source_head_at_start": "3abfdc78917f60ec31ac8f5943e144c608c18588"
+      },
+      "first_authorization_model": {
+        "count": 9,
+        "receipt": ".runtime/test-baseline/1798296629161852215/receipt.json",
+        "source_unchanged": true,
+        "source_head_at_start": "3abfdc78917f60ec31ac8f5943e144c608c18588"
+      }
+    },
+    "unit_checks": {
+      "customer_opening": 43,
+      "role_capability": 13,
+      "coverage_registry": 20
+    }
+  },
+  "review_r2": {
+    "receipt": ".runtime/first-auth-review-r2/evidence.json",
+    "parent_head": "81309917554d11fb9e6f6e8b45b448f05b372cf9",
+    "status": "passed",
+    "source_sha256": {
+      "addons/smart_core/security/first_authorization.py": "5fb3e5c828285d96f9120cf2002f0755d84a60c30ca1bf297dca0bbc52084d34",
+      "addons/smart_core/models/platform_namespace.py": "c3e1c0df5265cc68616f3d00532fafffa77cbb947b302e935ac09ef08a007a57",
+      "addons/smart_core/models/platform_tenant_management.py": "e7542243d3b2edc6c22a193355c331f90f07c5a3aa319d5c9e47858ff1cd46be",
+      "addons/smart_construction_core/models/support/business_role.py": "99ed1736c7ac9d909db08342edf818608451eb70260fbd22e43667d1b9b279e1",
+      "addons/smart_construction_core/models/support/business_role_change.py": "f207ff5a1dded70ffa243e2fdb646b78b865ff772e377ba6d82ef1847050d4b9",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py": "7c3c0bc7f539b992b8914502ed73524d74053dabbef2b29b57692110f54e0051"
+    },
+    "reserve_restore": {
+      "verified_in": "real installed smart_core ORM",
+      "missing_formal_receipt": "rejected before transition",
+      "legacy_receipt": "rejected before transition and still readable",
+      "binding_opening_proof_and_audit_unchanged": true,
+      "valid_current_receipt_reservation": "passed",
+      "receipt": ".runtime/test-baseline/1798298308489149556/receipt.json",
+      "source_unchanged": true,
+      "count": 1
+    },
+    "lost_customer_response": {
+      "boundary": "Actual customer and platform Odoo transactions in isolated PostgreSQL. A local transport adapter dropped the verified customer response after commit. Platform failure acknowledgement and operator retry used the real model, and the managed dispatcher used a real signed carrier.",
+      "customer_instance": "sc_fa04b03_r2timeout_dev",
+      "platform_marked_failed": {
+        "job_id": 6,
+        "status": "failed",
+        "failure_stage": "tenant_unknown",
+        "formal_proof": false,
+        "authorization_task_id": null
+      },
+      "retry": {
+        "job_id": 6,
+        "status": "queued",
+        "failure_stage": "tenant_unknown",
+        "formal_proof": false,
+        "authorization_task_id": null
+      },
+      "completed": {
+        "job_id": 6,
+        "status": "done",
+        "failure_stage": null,
+        "formal_proof": true,
+        "authorization_task_id": 6
+      },
+      "retry_customer_operations": [
+        "readback"
+      ],
+      "retry_business_written": false,
+      "role_facts_before_after_equal": {
+        "registrations": 1,
+        "assignments": 1,
+        "changes": 1,
+        "assignment_id": 1,
+        "change_id": 1,
+        "state": "active",
+        "grant_events": 1,
+        "executor": 6,
+        "ordinary_self_grant_denied": true
+      },
+      "receipt": ".runtime/first-auth-review-r2/timeout-success.json"
+    },
+    "unit_tests": {
+      "customer_opening": 45
+    },
+    "reused_r1": {
+      "reviewed_head": "81309917554d11fb9e6f6e8b45b448f05b372cf9",
+      "scope": "Previously accepted physical active and revoked backup restores. Current formal predecessor now also required before reservation; current installed ORM checks valid reservation and both blocked predecessors.",
+      "unchanged_function_sha256": {
+        "addons/smart_core/models/platform_namespace.py": {
+          "_has_current_opening_receipt": "db4d7760ec07c3bf1ef9d0deabbd6743a08870af1da886f595114132c3c56ca4",
+          "_read_opening_restore": "6dd59b5950c876bc557c7373e2ffd447afa8a40530f30c42bd2354dd143b1cc6",
+          "_bind_database_instance": "9c796f32d024b225e89be56da7ab6a685a5b33fc7b87d6fcfc0a57c56abb0853",
+          "_record_business_opening": "d72eaa601eceb284835baf31ac00dc4daf33d3362e549509a4074cf56d991944"
+        },
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py": {
+          "remote_script": "912db71864673d4e2b176335fa86e19d8a877169dae9a7f6c116fe2c136e2429",
+          "validate_receipt": "2c0c0478de0557f8a42c78fbeb7c84a3cb80917f70e15cd0ae9d8c8a7ba44610",
+          "project_opening_instance": "d25b5d25a7668959bef54ff739b3304cbad330dff51498188beffd6ceeca32b4",
+          "publish_opening_proof": "acd60e22ffff7ba0d5b633d2e8013f70e2778af114ee0b95c634cb61aaa18291"
+        }
+      }
+    }
+  }
+}

@@ -8,9 +8,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+from addons.smart_core.security import first_authorization as policy
 from scripts.ops import daily_runtime_tenant_customer_bootstrap as bootstrap
 
 
@@ -19,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def manifest(password="practice-secret", tenant_key="practice") -> dict:
     display = "Practice" if tenant_key == "practice" else tenant_key.title()
+    issued = datetime.utcnow().replace(microsecond=0) - timedelta(minutes=1)
+    valid_until = issued + timedelta(hours=24)
     return {
         "schema_version": bootstrap.SCHEMA_VERSION,
         "tenant_key": tenant_key,
@@ -29,13 +33,19 @@ def manifest(password="practice-secret", tenant_key="practice") -> dict:
             "login": "admin",
             "name": "%s 业务管理员" % display,
             "email": "admin@%s.invalid" % tenant_key,
-            "group_xmlids": [
-                "smart_construction_core.group_sc_cap_business_config_admin",
-            ],
             "forbidden_group_xmlids": [
                 "base.group_system",
                 "smart_core.group_smart_core_tenant_payload_importer",
             ],
+        },
+        "first_authorization": {
+            "role_code": "business_config_admin",
+            "role_source_digest": "b" * 64,
+            "instance_generation": "current",
+            "database_uuid": "witnessed",
+            "executor_identity_key": "smart_core.svc_tenant_payload_operator_%s" % tenant_key,
+            "issued_at_utc": issued.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "valid_until_utc": valid_until.strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
         "password_sha256": hashlib.sha256(password.encode()).hexdigest(),
         "protected_models": [
@@ -46,6 +56,16 @@ def manifest(password="practice-secret", tenant_key="practice") -> dict:
             "payment.request",
         ],
     }
+
+
+def manifest_v1(password="practice-secret", tenant_key="practice") -> dict:
+    payload = manifest(password, tenant_key)
+    payload["schema_version"] = bootstrap.SCHEMA_VERSION_V1
+    payload.pop("first_authorization")
+    payload["admin"]["group_xmlids"] = [
+        "smart_construction_core.group_sc_cap_business_config_admin",
+    ]
+    return payload
 
 
 def declaration() -> dict:
@@ -59,6 +79,25 @@ def declaration() -> dict:
             "data_purpose": "customer",
             "cluster": {"compose_project": "sc-tenant-practice-dev"},
             "stack": {"services": ["db", "redis", "odoo", "nginx"]},
+            "payload_operator": {
+                "carrier": "unified_onboarding_service_identity",
+                "identity_key": "smart_core.svc_tenant_payload_operator_practice",
+                "login": "svc_payload_practice",
+                "name": "Practice signed import executor",
+                "company_xmlid": "base.main_company",
+                "authorization_basis": "test signed opening",
+                "import_capability": "migrate",
+                "expected_account_groups": ["base.group_user"],
+                "forbidden_account_groups": [
+                    "base.group_system",
+                    "base.group_erp_manager",
+                    "base.group_allow_export",
+                    "smart_core.group_smart_core_admin",
+                    "smart_core.group_smart_core_security_admin",
+                    "smart_core.group_smart_core_business_config_admin",
+                    "smart_core.group_smart_core_data_operator",
+                ],
+            },
         }],
     }
 
@@ -118,6 +157,44 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             payload["company"]["name"] = "Tampered"
             with self.assertRaisesRegex(bootstrap.BootstrapError, "signature"):
                 bootstrap.verify_signature(payload, signature, public_key)
+
+    def test_v1_manifest_remains_readable_but_cannot_authorize_a_new_opening(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, signature, public_key = self.write_manifest(
+                directory,
+                manifest_v1(),
+            )
+            payload = bootstrap.load_manifest(manifest_path)
+            bootstrap.verify_signature(payload, signature, public_key)
+            with self.assertRaisesRegex(
+                bootstrap.BootstrapError,
+                "readable but cannot authorize",
+            ):
+                bootstrap.execute(
+                    ssh_host="sc-root",
+                    declaration_path=Path("duties.json"),
+                    duty_name="customer_tenant_practice",
+                    manifest_path=manifest_path,
+                    signature_path=signature,
+                    public_key_path=public_key,
+                    operation="apply",
+                )
+
+    def test_signed_v1_manifest_cannot_reserve_a_restore(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path, signature, public_key = self.write_manifest(directory, manifest_v1())
+            with (
+                mock.patch.object(bootstrap, "opening_control") as control,
+                self.assertRaisesRegex(bootstrap.BootstrapError, "requires a signed V2"),
+            ):
+                bootstrap.execute(
+                    ssh_host="sc-root", declaration_path=Path("duties.json"),
+                    duty_name="customer_tenant_practice", manifest_path=manifest_path,
+                    signature_path=signature, public_key_path=public_key, operation="reserve-restore",
+                    opening_declaration=declaration(), reconcile_instance_evidence="reviewed-restore",
+                    previous_instance_generation="previous",
+                )
+            control.assert_not_called()
 
     def test_product_module_cannot_claim_customer_bootstrap(self):
         payload = manifest()
@@ -219,8 +296,9 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         compile(source, "<tenant-customer-bootstrap>", "exec")
         self.assertIn("sc_tenant_payload_import", source)
         self.assertIn("sc.tenant.company.registration", source)
-        self.assertIn("env(\n            user=admin,", source)
-        self.assertNotIn("env(user=admin).with_context", source)
+        self.assertIn("assert_signed_import_executor", source)
+        self.assertIn("_create_first_authorization", source)
+        self.assertNotIn("group_sc_cap_business_config_admin", source)
         self.assertIn("admin.with_user(admin)._check_credentials", source)
         self.assertIn('{"interactive": False}', source)
         self.assertNotIn("verify(password, admin.password)", source)
@@ -245,6 +323,18 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "admin": {"id": 13, "password": "do-not-forward"},
             "instance_generation": "00000000-0000-4000-8000-000000000001",
             "database_uuid": "00000000-0000-4000-8000-000000000002",
+            "first_authorization": {
+                "change_id": 21,
+                "task_id": 5,
+                "origin_generation": "signed-opening-generation",
+                "assignment_id": 22,
+                "beneficiary_id": 13,
+                "role_id": 23,
+                "role_version_id": 24,
+                "role_code": "business_config_admin",
+                "state": "completed",
+                "effective": True,
+            },
             "enterprise_initialization_allowed": True,
         }
         result = mock.Mock(returncode=0, stdout='PLATFORM_BUSINESS_OPENING="ns_0123456789ab"\n')
@@ -273,9 +363,16 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         duty = configured["duties"][0]
         with tempfile.TemporaryDirectory() as directory:
             manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            claim = {
+                "job_id": 7,
+                "attempt": "apply",
+                "instance_generation": "current",
+                "database_uuid": "witnessed",
+            }
             options = dict(ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
                            manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
-                           operation="apply", opening_declaration=configured)
+                           operation="apply", opening_declaration=configured,
+                           opening_claim=claim)
             with (
                 mock.patch.object(bootstrap, "read_duty_env", return_value=(
                     Path("carrier.env"), {"DB_NAME": duty["database"], "SC_DEMO_USER_PASSWORD": "practice-secret"},
@@ -287,11 +384,15 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 mock.patch.object(bootstrap, "publish_opening_proof") as publish,
             ):
                 control.return_value = {"generation": "current"}
-                with self.assertRaisesRegex(bootstrap.BootstrapError, "bind the current"):
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "database instance"):
                     bootstrap.execute(**options)
                 opening.assert_not_called()
-                control.return_value = {"generation": "current", "database_uuid": "witnessed"}
+                control.side_effect = [
+                    {"generation": "current", "database_uuid": "witnessed"},
+                    {"job_id": 7, "receipt_source_task_id": 3},
+                ]
                 bootstrap.execute(**options)
+                self.assertEqual(opening.call_args.args[2]["authorization_task_id"], 3)
                 self.assertEqual(opening.call_args.args[2]["instance_generation"], "current")
                 self.assertEqual(opening.call_args.args[2]["database_uuid"], "witnessed")
                 publish.assert_not_called()
@@ -301,10 +402,17 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         duty = configured["duties"][0]
         payload = {"instance_generation": "witnessed-predecessor", "database_uuid": "same-db",
                    "enterprise_initialization_allowed": True}
-        pending = {"generation": "current", "operation": "restore", "evidence_ref": "restore-1"}
+        pending = {"generation": "current", "operation": "restore", "evidence_ref": "restore-1",
+                   "previous_generation": "witnessed-predecessor"}
         bound = {**pending, "database_uuid": "same-db"}
         with tempfile.TemporaryDirectory() as directory:
-            manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            signed = manifest()
+            signed["first_authorization"]["database_uuid"] = "same-db"
+            signed["restore"] = {
+                "evidence_ref": "restore-1", "previous_instance_generation": "witnessed-predecessor",
+                "role_state": "active",
+            }
+            manifest_path, signature, public_key = self.write_manifest(directory, signed)
             options = dict(ssh_host="sc-root", declaration_path=Path("duties.json"), duty_name=duty["duty"],
                            manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
                            operation="readback", publish_platform_proof=True, opening_declaration=configured,
@@ -318,14 +426,17 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 mock.patch.object(bootstrap, "opening_control") as control,
                 mock.patch.object(bootstrap, "project_opening_instance") as project,
             ):
-                control.side_effect = [pending, pending, bound, bound, bound]
+                control.side_effect = [
+                    {"binding": pending, "previous_opening": {}}, bound,
+                    {"binding": bound, "previous_opening": {}},
+                ]
                 bootstrap.execute(**options)
                 project.assert_called_once_with("sc-root", duty, "current", "same-db", "witnessed-predecessor")
                 project.reset_mock()
                 bootstrap.execute(**options)
                 project.assert_not_called()
-                control.side_effect = [{**pending, "operation": "reset"}]
-                with self.assertRaisesRegex(bootstrap.BootstrapError, "only a restore"):
+                control.side_effect = [{"binding": {**pending, "generation": "unrelated"}, "previous_opening": {}}]
+                with self.assertRaisesRegex(bootstrap.BootstrapError, "does not match the reserved instance"):
                     bootstrap.execute(**options)
                 project.assert_not_called()
 
@@ -568,6 +679,39 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 self.assertEqual([call.kwargs["operation"] for call in run.call_args_list],
                                  ["readback", "apply", "readback"])
 
+    def test_dispatch_records_apply_timeout_and_checks_customer_before_retrying(self):
+        sha = "a" * 40
+        carrier = {field: Path(field) for field in ("manifest", "signature", "public_key")}
+        pending = {"status": "PENDING"}
+        complete = {"status": "PASS", "platform_opening": {"namespace_id": "ns_0123456789ab"}}
+        for committed in (True, False):
+            with self.subTest(committed=committed):
+                configured = declaration()
+                observed = self.dispatch_fixture(configured, sha)
+                claim = {"state": "claimed", "job_id": 9, "attempt": "first"}
+                retry = {**claim, "attempt": "retry"}
+                responses = [pending, subprocess.TimeoutExpired(["ssh"], 600)]
+                responses.extend([complete] if committed else [pending, complete])
+                with (
+                    mock.patch.object(bootstrap.duty_identity, "load_declaration", return_value=configured),
+                    mock.patch.object(bootstrap, "_ssh", side_effect=observed),
+                    mock.patch.object(bootstrap, "preflight_carrier", return_value=carrier),
+                    mock.patch.object(bootstrap, "opening_control",
+                                      side_effect=[claim, {"state": "failed"}, retry]) as control,
+                    mock.patch.object(bootstrap, "execute", side_effect=responses) as run,
+                ):
+                    inputs = dict(ssh_host="sc-root", declaration_path=Path("duties.json"),
+                                  duty_names=[configured["duties"][0]["duty"]],
+                                  carrier_root=Path("/carriers"), expected_sha=sha)
+                    failed = bootstrap.dispatch_opening_jobs(**inputs)["jobs"][0]
+                    self.assertEqual((failed["state"], failed["stage"]), ("failed", "tenant_unknown"))
+                    self.assertEqual(control.call_args.kwargs, {"claim": claim, "stage": "tenant_unknown"})
+                    resumed = bootstrap.dispatch_opening_jobs(**inputs)["jobs"][0]
+                    self.assertEqual(resumed["state"], "done")
+                operations = [call.kwargs["operation"] for call in run.call_args_list]
+                self.assertEqual(operations, ["readback", "apply", "readback"] + ([] if committed else ["apply"]))
+                self.assertEqual(run.call_args.kwargs["opening_claim"]["job_id"], claim["job_id"])
+
     def test_control_runtime_version_mismatch_refuses_before_any_claim(self):
         configured = declaration()
         duty_names = [configured["duties"][0]["duty"]]
@@ -612,6 +756,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 "active": True,
             },
             "admin": {
+                "id": 7,
                 "login": "admin",
                 "password_verified": True,
                 "company_ids": [7],
@@ -623,6 +768,18 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 "count": 2,
                 "codes": ["pm", "project_member"],
                 "import_result": {"created_roles": 2},
+            },
+            "first_authorization": {
+                "change_id": 11,
+                "task_id": 5,
+                "origin_generation": "signed-opening-generation",
+                "assignment_id": 12,
+                "beneficiary_id": 7,
+                "role_id": 13,
+                "role_version_id": 14,
+                "role_code": "business_config_admin",
+                "state": "completed",
+                "effective": True,
             },
             "before_counts": {"project.project": 0},
             "after_counts": {"project.project": 0},
@@ -829,7 +986,9 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         binding = {"generation": "replacement", "database_uuid": "current-db"}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            manifest_path, signature, public_key = self.write_manifest(directory, manifest())
+            signed = manifest()
+            signed["first_authorization"].update(instance_generation=binding["generation"], database_uuid=binding["database_uuid"])
+            manifest_path, signature, public_key = self.write_manifest(directory, signed)
             options = dict(ssh_host="sc-root", declaration_path=root/"duties.json", duty_name=duty["duty"],
                            manifest_path=manifest_path, signature_path=signature, public_key_path=public_key,
                            operation="reset", opening_declaration=configured, entry_path=root/"entry.json",
@@ -852,6 +1011,11 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 mock.patch.object(bootstrap, "publish_opening_proof") as publish,
             ):
                 report = bootstrap.execute(**options)
+                signed["first_authorization"]["instance_generation"] = "prior"
+                self.write_manifest(directory, signed)
+                pending = bootstrap.execute(**options)
+                self.assertEqual(pending["status"], "PENDING_AUTHORIZATION")
+                self.assertFalse(pending["reset"]["business_opening_written"])
             opening.assert_called_once()
             namespace.assert_called_once()
             self.assertTrue(all(call.args[2] == "readback" for call in validate.call_args_list))
@@ -1017,6 +1181,129 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         )
         self.assertEqual(process.returncode, 0, process.stderr)
         self.assertIn("usage:", process.stdout)
+
+
+class FirstAuthorizationPolicyTests(unittest.TestCase):
+    def declaration(self, **overrides):
+        issued = datetime(2026, 12, 26, 8, 0, 0)
+        valid_until = issued + timedelta(hours=24)
+        values = {
+            "role_code": "business_config_admin",
+            "role_source_digest": "b" * 64,
+            "instance_generation": "current",
+            "database_uuid": "witnessed",
+            "executor_identity_key": "smart_core.svc_practice_payload_import",
+            "issued_at_utc": issued.strftime(policy.UTC_TIMESTAMP),
+            "valid_until_utc": valid_until.strftime(policy.UTC_TIMESTAMP),
+        }
+        values.update(overrides)
+        return values
+
+    def binding(self, **overrides):
+        values = {
+            "opening_task_id": 41,
+            "instance_generation": "gen-current",
+            "database_uuid": "00000000-0000-4000-8000-000000000001",
+            "tenant_key": "practice",
+            "company_id": 7,
+            "executor_id": 8,
+            "beneficiary_id": 9,
+            "role_id": 10,
+            "role_version_id": 11,
+        }
+        values.update(overrides)
+        return values
+
+    def test_v2_declaration_is_bounded_and_current(self):
+        result = policy.validate_declaration(
+            self.declaration(),
+            now=datetime(2026, 12, 26, 9, 0, 0),
+        )
+        self.assertEqual(result["role_code"], "business_config_admin")
+        self.assertEqual(
+            result["valid_until_utc"],
+            "2026-12-27T08:00:00Z",
+        )
+
+    def test_shape_can_be_read_without_treating_it_as_current_authority(self):
+        result = policy.validate_declaration(
+            self.declaration(),
+            now=datetime(2026, 12, 29, 0, 0, 0),
+            check_window=False,
+        )
+        self.assertEqual(result["role_code"], "business_config_admin")
+
+    def test_expired_and_future_declarations_are_rejected(self):
+        for now, code in (
+            (datetime(2026, 12, 27, 8, 0, 0), "EXPIRED"),
+            (datetime(2026, 12, 26, 7, 59, 59), "NOT_YET_VALID"),
+        ):
+            with self.subTest(code=code), self.assertRaisesRegex(
+                policy.FirstAuthorizationPolicyError,
+                code,
+            ):
+                policy.validate_declaration(self.declaration(), now=now)
+
+    def test_declaration_cannot_extend_beyond_a_bounded_window(self):
+        issued = datetime(2026, 12, 26, 8, 0, 0)
+        payload = self.declaration(
+            valid_until_utc=(
+                issued + policy.MAX_AUTHORIZATION_WINDOW + timedelta(seconds=1)
+            ).strftime(policy.UTC_TIMESTAMP),
+        )
+        with self.assertRaisesRegex(
+            policy.FirstAuthorizationPolicyError,
+            "WINDOW_TOO_LONG",
+        ):
+            policy.validate_declaration(
+                payload,
+                now=datetime(2026, 12, 26, 9, 0, 0),
+            )
+
+    def test_declaration_has_exactly_one_role_target(self):
+        payload = self.declaration()
+        payload["group"] = "smart_construction_core.group_sc_cap_business_config_admin"
+        with self.assertRaisesRegex(
+            policy.FirstAuthorizationPolicyError,
+            "DECLARATION_INVALID",
+        ):
+            policy.validate_declaration(
+                payload,
+                now=datetime(2026, 12, 26, 9, 0, 0),
+            )
+
+    def test_binding_requires_an_independent_executor_and_task(self):
+        policy.validate_binding(**self.binding())
+        with self.assertRaisesRegex(
+            policy.FirstAuthorizationPolicyError,
+            "INDEPENDENT_EXECUTOR",
+        ):
+            policy.validate_binding(**self.binding(beneficiary_id=8))
+        with self.assertRaisesRegex(
+            policy.FirstAuthorizationPolicyError,
+            "OPENING_TASK_REQUIRED",
+        ):
+            policy.validate_binding(**self.binding(opening_task_id=0))
+
+    def test_qualification_key_changes_for_every_bound_scope_fact(self):
+        baseline = policy.qualification_key(self.binding())
+        for name, replacement in (
+            ("opening_task_id", 42),
+            ("instance_generation", "gen-next"),
+            ("database_uuid", "00000000-0000-4000-8000-000000000002"),
+            ("tenant_key", "other"),
+            ("company_id", 17),
+            ("executor_id", 18),
+            ("beneficiary_id", 19),
+            ("role_id", 20),
+            ("role_version_id", 21),
+        ):
+            with self.subTest(name=name):
+                self.assertNotEqual(
+                    baseline,
+                    policy.qualification_key(self.binding(**{name: replacement})),
+                )
+
 
 
 if __name__ == "__main__":
